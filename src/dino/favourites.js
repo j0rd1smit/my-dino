@@ -69,9 +69,9 @@ function standBeside(G, a, it, F, dist) {
   const dirs = [[sx, -0.3], [-sx, -0.3], [sx, 0.3], [-sx, 0.3], [0, 1], [-c.x, -c.z], [sx, -1], [-sx, -1]]; // (the last two, in front of it, only when every other side is taken)
   // (not in a decoration, nor in a gift box, a nest, a seesaw or on a trampoline standing beside it: it could never
   // get there, and gave up on every visit after 16 s, #126)
-  const free = (p) => !G.decor.list.some((o) => o !== it && o.solid && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.solid + a.radius * 0.6)
-    && !(G.obstacles ?? []).some((o) => Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.6)
+  const passing = (p) => !(G.obstacles ?? []).some((o) => Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.6)
     && !(G.items?.tramps ?? []).some((o) => !o.gone && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.7 + 0.1);
+  const free = (p) => passing(p) && !G.decor.list.some((o) => o !== it && o.solid && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.solid + a.radius * 0.6);
   let best = null, edge = null, first = null;
   for (const [x, z] of dirs) {
     const d = new V3(x, 0, z);
@@ -84,8 +84,11 @@ function standBeside(G, a, it, F, dist) {
     best = p; break;
   }
   // (a thing near the fence with a nest on its one open side: a free spot pulled in from the fence beats the first
-  // side, which may be the nest; the smoke step found a T. rex at its roar rock doing that, 11 in 40 layouts)
-  best ??= edge ?? first;
+  // side, which may be the nest; the smoke step found a T. rex at its roar rock doing that, 11 in 40 layouts. Every side
+  // taken: the first side as before when only decorations crowd it (they never move: it would never go), but never into
+  // a nest, a box, the seesaw or a trampoline: then no visit now (null), it tries again later, when they have gone)
+  best ??= edge ?? (passing(first) ? first : null);
+  if (!best) return null;
   F.face = Math.atan2(c.x - best.x, c.z - best.z);
   return best;
 }
@@ -710,6 +713,7 @@ export class Favourites {
   _visit(actor, it, def) {
     const F = { actor, it, def, t: 0, done: {}, face: actor.heading, ready: false, at: it.pos.clone() };
     const p = def.spot(this, actor, it, F);
+    if (!p) return false; // (nowhere free to stand beside it just now: standBeside)
     F.spot = p;
     it.user = actor; actor.fav = F;
     this.acts.push(F);

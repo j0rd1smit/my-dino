@@ -678,9 +678,11 @@ check('…and gets up again when the close-up ends', ((m, w, st) => m === 'play'
       F._end(a.fav); a.fav = null; a.stop(); a.setState('idle'); a.idleFor = 1e9;
       if (onIt) return { s1: [s1.x, s1.z].map((v) => +v.toFixed(2)), onIt: thing.id, clear: true };
       window.__nest = { pos: s1.clone(), radius: 0.8, test: true }; game.obstacles.push(window.__nest); window.__fv0 = F.visits;
-      a.favNow = true; a.cool.fav = 0; F.go(a); const s2 = a.fav?.spot;
+      a.favNow = true; a.cool.fav = 0; const g2 = F.go(a), s2 = a.fav?.spot;
+      // (every side taken, as near the fence: it does not go now, never into the nest; it tries again later)
+      if (!g2 && !a.fav) return { s1: [s1.x, s1.z].map((v) => +v.toFixed(2)), noSpot: true, clear: true, state: a.state };
       return { s1: [s1.x, s1.z].map((v) => +v.toFixed(2)), s2: s2 && [s2.x, s2.z].map((v) => +v.toFixed(2)), clear: !!s2 && s2.distanceTo(s1) > 0.8 + a.radius * 0.6 }; })()`);
-    const went = moved.onIt ? true : moved.clear && await page.waitForFunction('game.favourites.visits > window.__fv0', null, { timeout: 60000, polling: 100 }).then(() => true, () => false);
+    const went = moved.onIt || moved.noSpot ? true : moved.clear && await page.waitForFunction('game.favourites.visits > window.__fv0', null, { timeout: 60000, polling: 100 }).then(() => true, () => false);
     await state('(window.__nest && game.obstacles.includes(window.__nest) && game.obstacles.splice(game.obstacles.indexOf(window.__nest), 1), window.__nest = null, game.wishes.off = window.__wo, game.actors[0].cool.fav = 1e9, 1)');
     check('…with a nest where it would stand, it stands on another side and still uses it (#126)', went, `(${JSON.stringify(moved)}, state ${await state('game.actors[0].state')})`);
     await until('!game.actors[0].fav && game.actors[0].state !== "fav"');

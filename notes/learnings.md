@@ -1720,6 +1720,9 @@ A seeded repro (move the thing and the dinosaur to 40 random places, put a nest 
 it 11 times in 40; adding a free spot pulled in from the fence and the two sides in front of the thing as last
 choices made it 0 in 120. Lesson: when a step depends on where something random landed, write the 40-layout
 repro first: one failing run in the suite is a symptom, the repro gives the rate and proves the fix.
+A later run found a third layout (a big dinosaur in a small park, every side taken): now a side blocked only by
+decorations is still used as before (they never move), but a nest, a box, the seesaw or a trampoline on every side
+means no visit now; it tries again later.
 
 ## Touching, after the play test with parents (#130–#132, December 2026)
 
