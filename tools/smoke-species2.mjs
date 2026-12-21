@@ -15,15 +15,14 @@ export async function species2Steps({ browser, base, check }) {
   const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 } });
   const tp = await ctx.newPage();
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(tp)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU }); // (CPU=4: as on a slow machine)
-  // (as in the full suite: no games of their own, no shower of its own)
-  await tp.addInitScript(() => { const i = setInterval(() => { const G = window.game; if (!G?.together || G.__s2Off) return; G.__s2Off = true; G.together.off = true; const W = G.weather, s = W.start.bind(W); W.start = (why) => (why === 'test' ? s(why) : false); clearInterval(i); }, 20); });
+  // (as in the full suite: no games of their own, no shower of its own: calm=weather,games in the address, src/engine/testflags.js)
   const errs = [];
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
   const until = (js, ms = 60000) => gameWait(tp, js, ms, 100);
   const wait = (js, ms = 60000) => until(js, ms).then(() => true, () => false);
-  await tp.goto(base + '/?try=new-species&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0&fast=4', { waitUntil: 'load' });
+  await tp.goto(base + '/?try=new-species&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length === 4 && game.mode === "play"');
   // (a stage of its own: no gift box, no wishes, no ouches; the dinosaurs stand where the steps put them)
   await state(`(game._checkMeter = () => {}, game.save.settings.ouch = false, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)),
@@ -176,7 +175,7 @@ export async function species2Steps({ browser, base, check }) {
     unlocked: ['look', 'roarrock', 'ferns'], stars: 0, rewards: 3, wishes: 12, playT: 900, settings: { ouch: false, poop: false },
     dinos: eight.map((sp, i) => ({ id: i + 1, sp, seed: i + 3, xp: 90 + i, area: areas[i], tricks: ['jump'] })) };
   await op.addInitScript((s) => { if (!localStorage.getItem('my-dino-save-v1')) localStorage.setItem('my-dino-save-v1', s); }, JSON.stringify(save));
-  await op.goto(base + '/?autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0&fast=4', { waitUntil: 'load' });
+  await op.goto(base + '/?autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
   await gameWait(op, 'window.game && game.started && game.actors.length', 60000, 100);
   const opened = await op.evaluate(() => {
     game.wishes.off = true; game._checkMeter = () => {};

@@ -17,8 +17,7 @@ export async function runVisitors({ browser, base, check }) {
   page.on('pageerror', (e) => errs.push(`${e.message} (${(e.stack ?? '').split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')})`));
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
-  // (no shower and no games of their own: a game would pull the dinosaurs about)
-  await page.addInitScript(() => { const i = setInterval(() => { const G = window.game; if (!G?.together || !G.weather) return; G.together.off = true; const W = G.weather, s = W.start.bind(W); W.start = (why) => (why === 'test' ? s(why) : false); clearInterval(i); }, 20); });
+  // (as in the full suite: no games of their own, no shower of its own: calm=weather,games in the address, src/engine/testflags.js)
   const state = (js) => page.evaluate(js);
   const until = (js, ms = 30000) => gameWait(page, js, ms, 100).then(() => true, () => false);
   const gameSeconds = async (sec) => { await state('(window.__vT = game.time, 1)'); await until(`game.time > window.__vT + ${sec}`, 60000); };
@@ -30,7 +29,7 @@ export async function runVisitors({ browser, base, check }) {
   const calm = () => state('(() => { for (const a of game.actors) { if (a.fav) game.favourites._end?.(a.fav); a.stop(); a.setState("idle"); a.idleFor = 60; } return 1; })()');
   const sitting = 'game.visitors.here.ptero === "sit"';
   const T0 = Date.now();
-  await page.goto(base + '/?try=play-together&autostart=1&q=1&seed=1&fixed=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
+  await page.goto(base + '/?try=play-together&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&fast=8&still=0&nosw=1', { waitUntil: 'load' });
   await ready();
   const st = () => state('({ stars: game.save.stars, xp: game.save.dinos.reduce((s, d) => s + d.xp, 0), rewards: game.save.rewards })');
   // where on the screen to touch a point (js: a world point), with nothing in front of it: a dinosaur in the way walks

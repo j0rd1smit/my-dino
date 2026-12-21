@@ -90,6 +90,8 @@ export async function toysAwaySteps({ state, until, check }) {
   // free, it lands at the new spot, and the move pays nothing (the touch that starts it is a tap, answered and paid as a tap)
   await state('(__ta.quiet(), __ta.only("triceratops", "stegosaurus"), game.useItem("seesaw", null, null, true), 1)');
   const riding = await wait('(() => { const s = game.items.seesaws[0]; return s && s.ride.every((r) => r && !r.on); })()', 60000);
+  // (their first ride pays the bringing: wait for it, or it lands in the middle of the move and counts as paid by it)
+  await wait('(game.together.game?.rides ?? 0) >= 1 || (game.together.game?.log ?? []).includes("paid")', 30000);
   await state('(window.__pays = [], window.__t0 = game.time, 1)');
   const to1 = await state('(() => { const s = game.items.seesaws[0], p = __ta.at(s.pos.x > 0 ? -0.35 : 0.35, 0.25); return __ta.screen(p) ?? __ta.screen(__ta.at(0, 0.3)); })()');
   const d1 = riding ? await state(`(async () => { const s = game.items.seesaws[0]; window.__p0 = s.pos.clone(); return __ta.drag(s, ${JSON.stringify(to1)}); })()`) : {};
@@ -210,15 +212,14 @@ export async function toysAwaySteps({ state, until, check }) {
 export async function runToysAway({ browser, base, check, errors }) {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   const page = await ctx.newPage();
-  // (no games of their own and no shower at boot, as in the suite: the steps start theirs by hand; an init script runs on every load)
-  await page.addInitScript(() => { const i = setInterval(() => { const G = window.game; if (!G?.together || G.__taOff) return; G.__taOff = true; G.together.off = true; const W = G.weather, s = W.start.bind(W); W.start = (why) => (why === 'test' ? s(why) : false); clearInterval(i); }, 20); });
+  // (as in the full suite: no games of their own, no shower of its own: calm=weather,games in the address, src/engine/testflags.js)
   let last = '';
   page.on('pageerror', (e) => errors.push(`${e.message} (toysaway, after "${last}"; ${(e.stack ?? '').split('\n').slice(1, 4).map((l) => l.trim()).join(' < ')})`));
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
   const state = (js) => page.evaluate(js);
   const until = (js, ms = 60000) => gameWait(page, js, ms, 100);
-  await page.goto(base + '/?try=seesaw&autostart=1&q=1&seed=1&fixed=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
+  await page.goto(base + '/?try=seesaw&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&fast=8&still=0&nosw=1', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length === 3', 30000);
   await state('(game.save.settings.ouch = false, game.save.playT = -1e9, 1)');
   await until('game.mode === "play" && game.actors.every((a) => !a.frozen)', 30000);

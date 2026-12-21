@@ -198,14 +198,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const check = (name, ok, extra = '') => { last = name; console.log(`${ok ? '  ok ' : 'FAIL '} ${name} ${extra}`); if (!ok) failed = true; };
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'], ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}) });
   const page = await (await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true })).newPage();
-  await page.addInitScript(() => { const i = setInterval(() => { const G = window.game; if (!G?.together || G.__sgOff) return; G.__sgOff = true; G.together.off = true; const W = G.weather, s = W.start.bind(W); W.start = (why) => (why === 'test' ? s(why) : false); clearInterval(i); }, 20); });
   page.on('pageerror', (e) => errors.push(`${e.message} (after "${last}"; ${(e.stack ?? '').split('\n').slice(1, 4).map((l) => l.trim()).join(' < ')})`));
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
   if (+process.env.CPU > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
   const state = (js) => page.evaluate(js);
   const until = (js, ms = 60000) => gameWait(page, js, ms, 100);
   const T0 = Date.now();
-  await page.goto(base + '/?try=new-sight&autostart=1&q=1&seed=1&fixed=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
+  await page.goto(base + '/?try=new-sight&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&fast=8&still=0&nosw=1', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length === 2', 30000);
   await state('(game.save.settings.ouch = false, game.wishes.off = true, game._checkMeter = () => {}, 1)');
   await until('game.mode === "play"', 30000);

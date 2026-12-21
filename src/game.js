@@ -2183,7 +2183,7 @@ export class Game {
     if (this.turned) return; // (a phone held upright: the park waits behind the "turn me" picture, #84)
     let dt = Math.min(0.05, raw), n = this.fast;
     // ?fixed=1 (tests, #60): the same game time as above, but in steps of exactly 1/60 s (as many as the frame's time holds)
-    if (this.fixed) { this._acc = (this._acc ?? 0) + dt; const k = Math.floor(this._acc * 60 + 1e-6); this._acc -= k / 60; dt = 1 / 60; n = k * this.fast; }
+    if (this.fixed) { this._acc = (this._acc ?? 0) + dt; const k = Math.max(1, Math.floor(this._acc * 60 + 1e-6)); this._acc = Math.max(-1 / 60, this._acc - k / 60); dt = 1 / 60; n = k * this.fast; } // (at least one step a frame: a test that waits a frame for the game to read a touch)
     // ?fast=N runs N simulation steps per drawn frame (for slow headless test machines)
     if (!this._advancing && n > 0) { // (a test's advanceUntil steps the game itself meanwhile)
       for (let i = 0; i < n; i++) this.step(dt);

@@ -443,15 +443,40 @@ The root cause: game time follows the frame rate (`dt = min(0.05, frame)` × `fa
 test waits in wall time, and 116 `Math.random` calls are unseeded. A software-WebGL runner at
 5 fps runs the game at about 2× real time where a laptop runs 8×.
 
-- **Rules for new steps. The first three describe tools that do not exist yet: they are #60 (and
-  `?seed=`/`?fixed=` in notes/engine-review.md step 6). Until then: hold the clock a check is not
-  about, and wait with `until(...)`.**
-- Wait in game time: `game.advanceUntil(cond, maxGameSeconds)` steps the simulation inside
-  the page. Timeouts in game seconds are the same on every CPU. Polling is for the DOM only.
-- `?seed=N` for repeatable randomness, `?calm=1` for a quiet park. Switch on only what the step
-  tests.
-- Sections start from a fixture save and run alone (`node tools/smoke.mjs <section>`). A
-  failure ends its section, not the run.
+- **The tools (#60, December 2026).** Every page of the full suite opens with `&seed=1&fixed=1`
+  (src/engine/testflags.js; nothing happens without the parameters):
+  - `?seed=N`: `Math.random` is mulberry32 from before the first module runs (testflags.js is the
+    first import of main.js; the generator is copied there, not imported, or its imports would run first).
+  - `?fixed=1`: every step is exactly 1/60 s. The frame loop still runs as many of them as the frame's
+    time holds (× `fast`), so the game's speed is what it was, only the step size no longer depends on
+    the machine. It also gives `game.every(fn)` / `game.unwatch(fn)`: fn runs after every step.
+  - `game.advanceUntil(cond, gameSeconds)` steps the game without waiting for frames (0.05 ms a step;
+    a drawn frame costs ~100 ms in software WebGL), drawing now and then so that the page's own
+    animations and timers go on; while a star or a present flies or a double tap waits on the wall
+    clock, it goes at a frame's pace. The suite's `until` is `gameWait` (tools/smoke-lib.mjs): the
+    condition is checked after **every step** (a short phase cannot slip between two polls), and a
+    timeout of `ms` is `ms / 1000 × fast` game seconds, then the rest of `ms` as a plain poll (for the
+    DOM, a sound, a page load). `advance(page, sec)` lets the game go on for `sec` game seconds.
+  - `?calm=1` or `?calm=weather,games,…` (weather, ouch, piles, wishes, favourites, games): nothing of
+    that kind starts by itself. The suite uses `calm=weather,games` instead of the old init-script
+    patches; a step switches one on with `game.calm.weather = false` (wishes and games: the game's own
+    `wishes.off` / `together.off`).
+  - Sections: `section(name, fn)` in smoke.mjs. A failure (a timeout, an exception) is one FAIL line and
+    ends that section; the next one runs. Seconds per section are printed at the end, and the story
+    prints laps. `node tools/smoke.mjs tug toys2` runs only those sections (`story` is one section:
+    its steps play one park in order, and it cannot be cut without fixture saves for its middle).
+- **Writing a step with them.** Wait for what the step checks with `until(cond, ms)`: it costs
+  nothing when the condition comes quickly, so give generous timeouts. A sampler that must see a short
+  phase is `window.__x = game.every(() => …)` and `game.unwatch(window.__x)`, never `setInterval`
+  (advanceUntil can run 256 steps between two of its calls). A wait that only lets the game go on is
+  `await advance(page, sec)`. A `waitForTimeout` is for the wall clock only (a page animation, a
+  tap rhythm the game times with `performance.now()`) and says so in a comment. A navigation the page
+  starts by itself (a hash change, another copy saving) is waited for with `page.waitForEvent('load')`:
+  `gameWait` answers at once from the old page, where `waitForFunction` used to ride the reload out.
+- What stays on the wall clock in the game (#78 step 1 takes most of it off): the star's and the
+  present's flights (hud.js), a double tap's wait (`_visitDue`), the whistle's and the windows' tap
+  windows, held presses. Those are not deterministic between runs; advanceUntil slows down for the
+  first three.
 - Budgets: a step ≤ 5 s, a section ≤ 30 s, the CI smoke ≤ 90 s. Wait timeouts are 3–5 times
   the normal time, never a flat minute.
 - Read the effect, not the same frame. Wait for a popping-in button's animation. Check that a
