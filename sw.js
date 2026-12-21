@@ -4,12 +4,14 @@
 // the network fails or takes longer than 2.5 s, the saved copy answers instead.
 // Recorded voice clips (assets/voice/<lang>/<hash>.mp3, #140) are not in the install list: the game fetches the
 // clips of the language in use in the background after the start (src/engine/speech.js), and they are kept from
-// there. A clip's name is the hash of its content, so a kept clip never goes stale: it is answered from the cache
+// there (the voice list and the manifests are in the install list). Clips of an older recording are taken out of the
+// cache by speech.js once the new ones are in. A clip's name is the hash of its content, so a kept clip never goes stale: it is answered from the cache
 // without asking the network (cache first). A changed line gets a new name.
 // Bump VERSION when old caches must be thrown away.
 const VERSION = 'my-dino-v3';
 const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'assets/icon.svg', 'assets/icon-192.png',
+  'assets/voice/voices.json', 'assets/voice/en/manifest.json', 'assets/voice/nl/manifest.json', // (which clip says what: offline too)
   'vendor/three.min.js', 'vendor/qrcode.mjs',
   'src/main.js', 'src/game.js', 'src/ladder.js', 'src/three.js',
   'src/dino/actor.js', 'src/dino/ballplay.js', 'src/dino/build.js', 'src/dino/care.js', 'src/dino/emotes.js', 'src/dino/favourites.js', 'src/dino/growth.js', 'src/dino/learn.js', 'src/dino/meshbuilder.js', 'src/dino/model.js', 'src/dino/mud.js', 'src/dino/together.js', 'src/dino/tricks.js', 'src/dino/wishes.js',

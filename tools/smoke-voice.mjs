@@ -162,9 +162,47 @@ export async function runVoice({ browser, base, check, said = [] }) {
       await state(`game.speech.played === ${n0} && game.speech.rec.nl === null && !game.speech.clipFor("x", "nl")`) && !errs.length, JSON.stringify(errs));
   }
   await state('(game.save.settings.lang = "en", game.applySettings(), 1)');
+
+  // a clip that does not come in time (a slow network) is said by the device voice after LATE, not left silent;
+  // a clip that is playing stops when the language changes (review of #140)
+  const late = await state(`(async () => {
+    const S = game.speech, buf = S._buffer; let dev = 0; const d = S._device;
+    S._buffer = () => new Promise(() => {}); S._device = (...a) => { dev++; return d.apply(S, a); };
+    const n0 = S.played; S.say(game.dinoText?.(game.actors[0].species)?.name ?? 'Cheese!'); S.say('Cheese!');
+    await new Promise((r) => setTimeout(r, 1500)); const early = dev;
+    await new Promise((r) => setTimeout(r, 1500)); S._buffer = buf; S._device = d;
+    return { early, after: dev, played: S.played - n0 };
+  })()`);
+  check('…a clip that has not come after 2.5 s (a slow network): the device voice says the line instead of silence', late.early === 0 && late.after === 1 && late.played === 0, JSON.stringify(late));
+  const sw = await plays('game.speakFact(game.actors[0])');
+  await state('(game.save.settings.lang = "nl", game.applySettings(), 1)');
+  check('…changing the language stops the line that is playing', sw.ok && await state('!game.speech.src'), JSON.stringify(sw));
+  await state('(game.save.settings.lang = "en", game.applySettings(), 1)');
   check('recorded voice: no page errors', errs.length === 0, errs.join('\n'));
-  console.log(`  (voice: ${((Date.now() - T0) / 1000).toFixed(0)} s)`);
   await ctx.close();
+
+  // offline (review of #140): on a first visit the service worker takes charge only after the game has fetched the
+  // voice list, the manifest and the first line; once it is in charge they are asked again, so all of it is kept
+  const c2 = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  const p2 = await c2.newPage();
+  await p2.goto(base + '/?try=play-together&autostart=1&q=1&still=0', { waitUntil: 'load' });
+  const kept = await p2.waitForFunction('window.game && game.started && game.mode === "play" && !!game.speech.rec.en', null, { timeout: 60000 }).then(() => p2.evaluate(async () => {
+    const S = game.speech, line = 'Cheese!', url = S.clipFor(line);
+    await game.audio.ctx?.resume?.(); S.say(line); await new Promise((r) => setTimeout(r, 1200));
+    await navigator.serviceWorker.register('sw.js');
+    if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
+    S.keeps = true; S.warming = true; S._warmFor = null; await S._warm();
+    const has = async (u) => !!(await caches.match(new URL(u, location.href).href));
+    const all = [...new Set(Object.values(S.rec.en.clips))].map((h) => `assets/voice/en/${h}.mp3`);
+    let n = 0; for (const u of all) if (await has(u)) n++;
+    const out = { list: await has('assets/voice/voices.json'), manifest: await has('assets/voice/en/manifest.json'), first: await has(url), clips: n, of: all.length };
+    for (const k of await caches.keys()) if (k.startsWith('my-dino-')) await caches.delete(k);
+    await (await navigator.serviceWorker.getRegistration())?.unregister();
+    return out;
+  }), (e) => ({ err: String(e) }));
+  check('…the first visit keeps the voice list, the manifest, a line said early and every clip, for offline play', kept.list && kept.manifest && kept.first && kept.clips === kept.of, JSON.stringify(kept));
+  await c2.close();
+  console.log(`  (voice: ${((Date.now() - T0) / 1000).toFixed(0)} s)`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

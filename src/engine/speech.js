@@ -17,7 +17,7 @@ export const voiceKey = (text) => String(text ?? '').normalize('NFC').replace(/\
 
 const LANG = { en: ['en-GB', 'en-US', 'en'], nl: ['nl-NL', 'nl-BE', 'nl'] };
 const DIR = 'assets/voice/';
-const LATE = 2500; // ms: a clip that took longer than this to load is not said any more (it would come out of nowhere)
+const LATE = 2500; // ms: a clip not loaded by then is not said any more (it would come out of nowhere): the device voice says it
 const KEEP = 16; // decoded clips kept (a decoded clip is ~50 times its MP3: keep few on an old tablet)
 
 const getJSON = (url) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -40,6 +40,7 @@ export class Speech {
     this.n = 0; // counts every say() and stop(): a clip that arrives after a newer line is not played
     this.src = null; // the clip that is playing
     this.played = 0; // clips started (tools/smoke-voice.mjs)
+    this.early = new Set(); // clips fetched before the service worker was in charge (so not kept for offline)
     // ?voice=try also plays a language's try-out voice (tools/make-voice.mjs --try), to listen before choosing
     const tryOut = typeof location !== 'undefined' && /[?&]voice=try\b/.test(location.search);
     this.index = typeof fetch === 'undefined' ? Promise.resolve(null) : getJSON(DIR + 'voices.json').then((cfg) => {
@@ -49,7 +50,7 @@ export class Speech {
   }
 
   get lang() { return this._lang; }
-  set lang(l) { this._lang = l; this._load(l); if (this.warming) this._warm(); }
+  set lang(l) { if (l !== this._lang) this.stop(false); this._lang = l; this._load(l); if (this.warming) this._warm(); } // (a late clip of the other language is not said)
 
   /** The language's manifest, once (only for a language that has a chosen voice: no 404 for the others). */
   _load(lang) {
@@ -123,10 +124,17 @@ export class Speech {
     // On the very first visit the service worker takes charge of the page only after it is installed; what is
     // fetched before that is not kept. Wait for it (at most 20 s), then ask for the voice list and the manifest
     // again (cheap) so they are kept too: offline play needs all three.
+    // (sw.js also has both in its install list; asking again here is what keeps them when the worker took charge
+    // before this ran, which on ordinary wifi it usually has.) A clip said before the worker was in charge is asked
+    // again too: what is in memory was not kept.
     const sw = navigator.serviceWorker;
-    if (this.keeps && !sw.controller) {
-      await new Promise((ok) => { sw.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 20000); });
-      if (sw.controller) await Promise.all([getJSON(DIR + 'voices.json'), getJSON(`${r.base}manifest.json`)]);
+    if (this.keeps) {
+      if (!sw.controller) await new Promise((ok) => { sw.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 20000); });
+      if (sw.controller) {
+        await Promise.all([getJSON(DIR + 'voices.json'), getJSON(`${r.base}manifest.json`)]);
+        for (const url of this.early) await fetch(url).then((x) => x.arrayBuffer()).catch(() => {});
+        this.early.clear();
+      }
     }
     for (const url of this.bytes.keys()) if (!url.startsWith(r.base)) this.bytes.delete(url); // (the other language's)
     const todo = [...new Set(Object.values(r.clips))].map((h) => `${r.base}${h}.mp3`);
@@ -137,11 +145,26 @@ export class Speech {
       }
     };
     await Promise.all([next(), next()]);
+    if (this.keeps && this._warmFor === lang) this._trim(r).catch(() => {});
+  }
+
+  /** The kept clips of this language that its manifest no longer names (an older recording): out of the cache. */
+  async _trim(r) {
+    if (typeof caches === 'undefined') return;
+    const want = new Set(Object.values(r.clips).map((h) => `${r.base}${h}.mp3`));
+    for (const k of (await caches.keys()).filter((x) => x.startsWith('my-dino-'))) {
+      const c = await caches.open(k);
+      for (const req of await c.keys()) {
+        const p = new URL(req.url).pathname, i = p.indexOf('/' + r.base);
+        if (i >= 0 && p.endsWith('.mp3') && !want.has(p.slice(i + 1))) await c.delete(req);
+      }
+    }
   }
 
   _fetch(url) {
     const had = this.bytes.get(url);
     if (had) return had instanceof Promise ? had : Promise.resolve(had);
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker && !navigator.serviceWorker.controller) this.early.add(url); // (not kept: _warm asks again)
     const p = fetch(url).then((res) => { if (!res.ok) throw new Error(res.status); return res.arrayBuffer(); })
       .then((b) => { this.bytes.set(url, b); return b; }, (e) => { this.bytes.delete(url); throw e; });
     this.bytes.set(url, p);
@@ -168,9 +191,11 @@ export class Speech {
       const n = ++this.n, url = this.clipFor(text), c = this.audio?.ctx;
       if (url && c && c.state === 'running') {
         if (this.ok && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); // (a line without a clip before this one)
-        const t0 = performance.now(), fresh = () => n === this.n && performance.now() - t0 < LATE;
-        this._buffer(url).then((buf) => { if (fresh() && this.enabled) this._play(buf); },
-          () => { if (fresh()) this._device(text, rate, pitch); }); // (a clip that will not load: the device voice)
+        // a clip that will not load, or not in time (a slow network): the device voice, at once or after LATE
+        let done = false;
+        const fall = () => { if (!done && n === this.n) { done = true; this._device(text, rate, pitch); } };
+        this._late = setTimeout(fall, LATE);
+        this._buffer(url).then((buf) => { if (!done && n === this.n && this.enabled) { done = true; clearTimeout(this._late); this._play(buf); } }, fall);
         return;
       }
       this._device(text, rate, pitch);
@@ -209,7 +234,7 @@ export class Speech {
   /** Stop what is being said (and a clip still loading). `all`: the device voice's queue too. */
   stop(all = true) {
     this.n++;
-    clearTimeout(this._t);
+    clearTimeout(this._t); clearTimeout(this._late);
     if (this.src) { try { this.src.stop(); } catch { /* already over */ } this.src = null; }
     if (all && this.ok) try { speechSynthesis.cancel(); } catch { /* ignore */ }
   }

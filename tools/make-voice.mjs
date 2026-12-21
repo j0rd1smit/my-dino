@@ -103,6 +103,7 @@ if (flag('--check')) {
     for (const [key, w] of want) {
       if (m.clips?.[key] !== w.file.slice(0, -4)) { stale++; if (stale <= 5) problems.push(`${lang}: no clip for "${key}": run node tools/make-voice.mjs`); }
       else if (!existsSync(join(dir, w.file))) problems.push(`${lang}: ${w.file} ("${key}") is in the manifest but not in the folder`);
+      else if (statSync(join(dir, w.file)).size < 1000) problems.push(`${lang}: ${w.file} ("${key}") is almost empty (a failed recording?): delete it and run node tools/make-voice.mjs`);
     }
     if (stale > 5) problems.push(`${lang}: … and ${stale - 5} more lines without their clip`);
     for (const key of Object.keys(m.clips ?? {})) if (!want.has(key)) problems.push(`${lang}: the manifest has a line the game no longer says ("${key}"): run node tools/make-voice.mjs`);

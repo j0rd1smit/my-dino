@@ -1734,6 +1734,16 @@ failing step log more instead of re-running it:
   for voices.json and the manifest again, then the clips. Checked headless by registering sw.js on localhost by hand,
   warming, going offline and reloading: the clip played from the cache.
 
+- **A fresh review found what the voice's own tests could not** (21 Dec 2026). (1) "Ask again once the service
+  worker is in charge" only ran when the worker was *not yet* in charge, but on ordinary wifi it already is three
+  seconds after the start: the voice list and the manifest were never kept, so a second visit offline had no voice
+  at all (in Dutch on a tablet without a Dutch voice: silence). Now both are in sw.js's install list and are asked
+  again anyway; a clip said before the worker took charge is asked again too. (2) A clip that loaded too late was
+  dropped without a fallback: on a slow connection three lines in four were silent. Now the device voice says it
+  after LATE. (3) A language switch did not stop a playing line. (4) Old recordings stayed in the cache: speech.js
+  trims clips its manifest no longer names. Lesson: a fallback that only covers the *error* path misses the
+  *slow* path; and a "first visit" test must make the worker take charge as fast as the real network does.
+
 ## Reordering the gift ladder (#143, #144, December 2026)
 
 - **A reorder is safe because nothing stores a rung.** `save.unlocked` is a set of ids (in the order they came),
