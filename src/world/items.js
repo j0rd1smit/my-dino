@@ -432,6 +432,15 @@ export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick', 'fris
  */
 export const TOY_CAP = 3, BIG_CAP = 2;
 export const STARTER_TOYS = ['ball', 'bubbles', 'music'];
+/**
+ * The toys that stand in the park and take room (#127): a finger that moves with one of them under it carries it, like a
+ * decoration, and over the toy box it is put away (Items.grabToy / carryToy / releaseToy). The loose ones are not: the
+ * ball, the frisbee and the big ball are thrown by that same drag, and the stick, the kite and the tug rope are carried
+ * off by the dinosaurs anyway (and all of them go home by themselves when nobody plays with them).
+ */
+export const CARRY_TOYS = ['trampoline', 'drum', 'sandpit', 'seesaw'];
+/** Carried, a toy keeps this far inside the fence (its own spawn margins; the seesaw then finds its own room). */
+const CARRY_MARGIN = { trampoline: 1.1, drum: 0.9, sandpit: SAND_W * 0.62, seesaw: 1.0 };
 
 let UID = 1;
 
@@ -991,7 +1000,10 @@ class Drum {
     const G = this.items.game;
     if (!this.landed) {
       this.vy -= 18 * dt; this.y += this.vy * dt;
-      if (this.y <= 0) { this.y = 0; this.landed = true; G.fx.puff(this.pos.clone().setY(0.15), 5); G.obstacles?.push(this.ob); this.items.drumBeat(this); }
+      if (this.y <= 0) {
+        this.y = 0; this.landed = true; G.fx.puff(this.pos.clone().setY(0.15), 5); G.obstacles?.push(this.ob);
+        if (this.quiet) { this.quiet = false; this.hit = 0.6; G.audio.sfx('drumhit', { gain: 0.5 }); } else this.items.drumBeat(this); // (put down by him somewhere else: a soft boom, nobody dances, nothing is paid)
+      }
     }
     this.pop += (1 - this.pop) * Math.min(1, dt * 9);
     this.hit *= Math.exp(-dt * 9);
@@ -1716,8 +1728,8 @@ export class Items {
    * Move a wanted spot out of things that stand in the park (a waiting present, decorations,
    * the trampoline), so whatever lands there can be reached by a dinosaur.
    */
-  clearSpot(p, r = 0.3, margin = 0.7) {
-    const G = this.game, solids = this._solids();
+  clearSpot(p, r = 0.3, margin = 0.7, skip = null) {
+    const G = this.game, solids = this._solids().filter((o) => o !== skip); // (skip: the toy that is put down itself)
     for (let i = 0; i < 3; i++) {
       for (const o of solids) {
         let dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz);
@@ -2272,12 +2284,7 @@ export class Items {
   /** The sandpit out of the toy box: it drops onto the grass (at pos, or a spot in the front half), and a dinosaur comes to dig (the fan first). */
   spawnSand(pos = null, fan = null) {
     const G = this.game, B = G.world.bounds;
-    const p = pos ? pos.clone() : new V3(rand(-B.rx * 0.3, B.rx * 0.3), 0, rand(-B.rz * 0.05, B.rz * 0.35));
-    this.clearSpot(p, SAND_W * 0.6, SAND_W * 0.62);
-    for (const q of G.weather?.puddles ?? []) { // (and off a puddle: SandPit._under; puddles keep off it too)
-      const min = 1.1 * (q.k ?? 1) + SAND_W * 0.72, dx = p.x - q.pos.x, dz = p.z - q.pos.z, d = Math.hypot(dx, dz);
-      if (d < min) { p.x = q.pos.x + (d > 1e-3 ? dx / d : 0) * min; p.z = q.pos.z + (d > 1e-3 ? dz / d : 1) * min; G.world.clamp(p, SAND_W * 0.62); }
-    }
+    const p = this._sandAt(pos ? pos.clone() : new V3(rand(-B.rx * 0.3, B.rx * 0.3), 0, rand(-B.rz * 0.05, B.rz * 0.35)));
     let s = this.sandpits[0];
     if (s) { for (const a of [...s.diggers]) this._sandOff(s, a); s.drop(p); } else { s = new SandPit(this, p); this.sandpits.push(s); }
     s.byChild = false; this._sandBy(s); s.wantDig = true; s.fan = fan;
@@ -2285,6 +2292,17 @@ export class Items {
     for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = s.pos; a.lookTime = 2.5; }
     this._out(s);
     return s;
+  }
+
+  /** Where the sandpit lies when it is put at p: off things that stand in the park, and off a puddle (SandPit._under; puddles keep off it too). */
+  _sandAt(p) {
+    const G = this.game;
+    this.clearSpot(p, SAND_W * 0.6, SAND_W * 0.62);
+    for (const q of G.weather?.puddles ?? []) {
+      const min = 1.1 * (q.k ?? 1) + SAND_W * 0.72, dx = p.x - q.pos.x, dz = p.z - q.pos.z, d = Math.hypot(dx, dz);
+      if (d < min) { p.x = q.pos.x + (d > 1e-3 ? dx / d : 0) * min; p.z = q.pos.z + (d > 1e-3 ? dz / d : 1) * min; G.world.clamp(p, SAND_W * 0.62); }
+    }
+    return p;
   }
 
   /**
@@ -2545,7 +2563,7 @@ export class Items {
   }
 
   /** Before the dinosaurs move (Game.step): the seesaw rocks first, so a rider is drawn where its tub is this frame. */
-  early(dt) { for (const s of this.seesaws) if (!s.gone) s.step(dt); }
+  early(dt) { for (const s of this.seesaws) if (!s.gone && !s.held) s.step(dt); }
 
   // ------------------------------------------------------------ the toy cap (#107)
   /** The toys lying in the park (bubbles and music are moments, not things). */
@@ -2566,13 +2584,13 @@ export class Items {
    */
   _inUse(t) {
     const G = this.game;
-    if (t.carrier || t.claimedBy || t.puppet || t.user || t.visitor || t.thrown || t.flying || t.landed === false || t.beatT > 0) return true;
+    if (t.held || t.carrier || t.claimedBy || t.puppet || t.user || t.visitor || t.thrown || t.flying || t.landed === false || t.beatT > 0) return true;
     if (t.diggers?.length || t.finds?.length || t.wantPlay || t.waitT > 0 || t.ride?.some(Boolean)) return true; // (the sandpit: somebody digs, a find is up; the big ball: somebody is about to come)
     if (t.vel && (t.vel.length() > 0.3 || this._air(t))) return true;
     const tg = G.together?.game; if (tg && !tg.done && (tg.rope === t || tg.ball === t || tg.ss === t)) return true; // (a tug in its happy ending has let go already)
     if (G.actors.some((a) => !a.removed && a.toy === t && PLAYING.includes(a.state))) return true; // (a.toy may be left over from a game that ended)
     if (G.wishes?.list.some((w) => w.kind === 'play' && w.item === t.type)) return true;
-    for (const P of G.pointers?.values() ?? []) if (P.kind === t.type) return true;
+    for (const P of G.pointers?.values() ?? []) if (P.kind === t.type || P.toy === t) return true; // (a finger on it, #127)
     return false;
   }
 
@@ -2601,6 +2619,108 @@ export class Items {
     this.game.audio.sfx('pop', { gain: 0.6 });
     t.remove();
     this.homed++;
+  }
+
+  // ------------------------------------------------------------ carried and put away like a decoration (#127)
+  /** A tap on the trampoline: the mat dips with a boing (every tap gets an answer; a finger that then moves carries it). */
+  tapTramp(t) {
+    if (!t || t.gone) return false;
+    t.bounce(0.8); t.idle = 0;
+    this.game.audio.sfx('boing', { gain: 0.6 });
+    this.game.fx.stars(_v.copy(t.pos).setY(0.5), 2);
+    return true;
+  }
+
+  /**
+   * A finger picked up one of the toys that stand in the park (CARRY_TOYS), the way it picks up a decoration. Whoever plays
+   * with it stops kindly first (Items._letGo). false: it cannot be carried (a loose toy, still dropping in, gone).
+   */
+  grabToy(t) {
+    const G = this.game;
+    if (!t || t.gone || t.held || !t.landed || !CARRY_TOYS.includes(t.type)) return false;
+    this._letGo(t);
+    t.held = true; t.away = false; t.lift = 0; t.holdT = 0; t.idle = 0;
+    if (t.type === 'drum') { t.landed = false; t.beatT = 0; const i = G.obstacles?.indexOf(t.ob) ?? -1; if (i >= 0) G.obstacles.splice(i, 1); } // (lands again where he puts it)
+    else if (t.type === 'trampoline') { t.landed = false; t.dip = 0; }
+    else if (t.type === 'sandpit') { t.phase = 'drop'; for (const f of t.finds) G.scene.remove(f.mesh); t.finds = []; t.wob = 0; }
+    else if (t.type === 'seesaw') { t.phase = 'drop'; t._obsOff(); t.mv = null; t.land = null; t.wob = 0; }
+    G.audio.sfx('pop', { gain: 0.5 });
+    return true;
+  }
+
+  /** Whoever plays with this toy stops (it is picked up): a dinosaur on it hops off, one on its way turns back, happy. */
+  _letGo(t) {
+    const G = this.game;
+    const happy = (a) => { if (a.removed || a.asleep || a.frozen) return; a.stop(); a.setState('idle'); a.idleFor = 1.5; a.faceCamera(); a.play(Math.random() < 0.5 ? 'hop' : 'cheer', true); };
+    if (t.type === 'trampoline') {
+      t.user = null;
+      for (const a of G.actors) if (a.toy === t) { const on = ['tobounce', 'bounce', 'hopoff'].includes(a.state); a.toy = null; a.hopFrom = null; if (on) happy(a); }
+    } else if (t.type === 'drum') {
+      const a = t.visitor; t.visitor = null;
+      if (a && !a.removed && a.state === 'walk') { a.stop(); a.setState('idle'); a.idleFor = 1; }
+    } else if (t.type === 'sandpit') {
+      t.wantDig = false; t.fan = null;
+      for (const a of [...t.diggers]) { const dug = a.state === 'dig'; this._sandOff(t, a); if (dug) happy(a); }
+    } else if (t.type === 'seesaw') {
+      const tg = G.together?.game;
+      if (tg && !tg.done && tg.ss === t) G.together.end('toy'); // (they hop off: Seesaw.unboard, as at night)
+      t.unboardAll();
+      t.waitT = 0; t.wantPlay = null; t.fan = null; t.user = null;
+    }
+  }
+
+  /** …carried over the ground (the finger's spot, kept inside the park). away = over the toy box: it shrinks, it will be put away. */
+  carryToy(t, ground, away = false) {
+    if (!t?.held) return;
+    if (ground) { t.pos.set(ground.x, 0, ground.z); this.game.world.clamp(t.pos, CARRY_MARGIN[t.type] ?? 0.8); }
+    if (t.type === 'seesaw') t.yaw = t._yawAt(t.pos);
+    t.away = away;
+  }
+
+  /** In his hand: it floats a little over the grass with a wobble, where the finger is (Items.update calls this instead of its own). */
+  _hold(t, dt) {
+    t.holdT += dt;
+    t.lift += ((t.held ? 0.45 : 0) - t.lift) * Math.min(1, dt * 10);
+    t.pop += ((t.away ? 0.5 : 1) - t.pop) * Math.min(1, dt * 9);
+    const o = t.mesh, sq = 1 + Math.sin(t.holdT * 16) * 0.03;
+    o.position.set(t.pos.x, t.lift, t.pos.z);
+    o.scale.set(t.pop / Math.sqrt(sq), t.pop * sq, t.pop / Math.sqrt(sq));
+    if (t.type === 'seesaw') o.rotation.y = t.yaw;
+  }
+
+  /**
+   * The finger let go. Over the toy box it is put away (it is still in the toy pocket: nothing is lost); anywhere else it
+   * drops onto the grass there, off things that stand in the park (as when it came out of the pocket; the seesaw and the
+   * sandpit hop aside by themselves when they still do not fit). Nobody is called and nothing is paid: it was only moved.
+   */
+  releaseToy(t) {
+    if (!t || t.gone || !t.held) return false;
+    const G = this.game;
+    t.held = false; t.idle = 0;
+    if (t.away) { this.putAway(t); return false; }
+    const p = t.pos.clone(), from = Math.max(0.05, t.lift);
+    if (t.type === 'trampoline' || t.type === 'drum') {
+      this.clearSpot(p, t.type === 'drum' ? 0.45 : 0.85, CARRY_MARGIN[t.type], t);
+      t.pos.copy(p); t.y = from; t.vy = 0; t.quiet = t.type === 'drum'; // (it falls the last bit: a boing, or a soft boom)
+    } else if (t.type === 'sandpit') {
+      t.drop(this._sandAt(p), from);
+    } else if (t.type === 'seesaw') {
+      t.drop(p, from); t.lookT = 0.3; // (and if it does not fit there, it hops to where it does: Seesaw.update)
+    }
+    t.lift = 0;
+    this.moved = (this.moved ?? 0) + 1; // (tests)
+    return true;
+  }
+
+  /** Into the toy box: a puff, as a decoration is tidied away. Its picture is in the toy pocket, to take out again. */
+  putAway(t) {
+    const G = this.game;
+    if (!t || t.gone) return;
+    G.fx.puff(t.mesh.position.clone().setY(0.6), 8);
+    G.audio.sfx('poof');
+    t.remove();
+    if (this.newest === t) this.newest = null;
+    this.putAways = (this.putAways ?? 0) + 1; // (tests)
   }
 
   spawnBubbles(pos = null, n = 9) {
@@ -2664,6 +2784,7 @@ export class Items {
       else { test(r, 0.8, 'tugrope', _w.copy(r.pos).setY(0.1)); for (const e of r.lie) test(r, 0.5, 'tugrope', _w.copy(e).setY(0.1)); }
     }
     for (const b of this.sticks) if (!b.gone && !b.carrier && !b.flying) test(b, 0.6, 'stick');
+    for (const t of this.tramps) if (!t.gone && t.landed) test(t, t.radius + 0.15, 'trampoline', _w.copy(t.pos).setY(0.2)); // (the mat: a boing, and he can carry it, #127)
     for (const b of this.bigballs) if (!b.gone) test(b, b.radius + 0.3, 'bigball');
     for (const p of this.sandpits) if (!p.gone && p.landed && ray.direction.y < -1e-3) { // (flat: anywhere on it, and a hand's width round it)
       const t = (SAND_Y + 0.05 - ray.origin.y) / ray.direction.y, W = SAND_W / 2 + 0.4;
@@ -2694,7 +2815,7 @@ export class Items {
       f.top.scale.setScalar((1 + 0.4 * Math.sin(Math.PI * Math.min(1, f.bloom))) * (1 - 0.25 * d));
     });
     for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.frisbees, this.drums, this.kites, this.ropes, this.bigballs, this.sandpits, this.seesaws, this.hops, this.poops]) {
-      for (let i = list.length - 1; i >= 0; i--) { list[i].update(dt); if (list[i].gone) list.splice(i, 1); }
+      for (let i = list.length - 1; i >= 0; i--) { if (list[i].held) this._hold(list[i], dt); else list[i].update(dt); if (list[i].gone) list.splice(i, 1); } // (held: in his hand, #127)
     }
     this._capCheck(dt);
     // a toy nobody has touched for a long while goes home to keep the park tidy (the ball after 90 s, the others after 120 s)

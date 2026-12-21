@@ -10,6 +10,7 @@ import { togetherSteps } from './smoke-together.mjs';
 import { runTug } from './smoke-tug.mjs';
 import { runToys2 } from './smoke-toys2.mjs';
 import { runSeesaw } from './smoke-seesaw.mjs';
+import { runToysAway } from './smoke-toysaway.mjs';
 import { runTouch } from './smoke-touch.mjs';
 import { sightSteps } from './smoke-sights.mjs';
 import { binocSteps } from './smoke-binoc.mjs';
@@ -2123,6 +2124,8 @@ await runTug({ browser, base, check, errors });
 await runToys2({ browser, base, check, errors });
 // the seesaw (a pair rides it, or one alone with him as the other rider): in a page of its own (tools/smoke-seesaw.mjs)
 await runSeesaw({ browser, base, check, errors });
+// the big toys moved and put away like decorations (#127): in a page of its own (tools/smoke-toysaway.mjs)
+await runToysAway({ browser, base, check, errors });
 // touching (play test with parents, #130–#132): food let go beside a dinosaur, pats, a dinosaur that holds still
 await runTouch({ browser, base, check, errors });
 

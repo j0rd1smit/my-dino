@@ -932,7 +932,7 @@ export class Hud {
     else if (overPark) this.game.useItem(id, x, y); else if (!cancelled) this._use(id);
   }
 
-  /** A decoration is in the child's hand (over = it hovers over the toy box). */
+  /** A decoration or a big toy is in the child's hand (over = it hovers over the toy box, #127). */
   setCarrying(on, over = false) {
     if (on) this.root.dataset.carry = over ? 'over' : '1'; else delete this.root.dataset.carry;
   }

@@ -1180,7 +1180,7 @@ export class Actor {
     else if (this.outside && ((this.outside -= dt) <= 0 || G.world.clamp(_v.copy(this.pos), this.radius * 0.5).distanceTo(this.pos) < 0.05)) this.outside = 0;
     if (!this.frozen) { const c = G.world.clamp(_v.copy(this.pos), this.radius * 0.5, this.roam); this.pos.lerp(c, Math.min(1, dt * 5)); }
     for (const o of G.items.tramps) { // the trampoline is in the way, unless it is your turn on it (#69; after the fence: the trampoline wins)
-      if (o.gone || this._myTurn(o) || this.crossing === o || this.asleep) continue;
+      if (o.gone || o.held || this._myTurn(o) || this.crossing === o || this.asleep) continue; // (held: in his hand, it floats over them, #127)
       let dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z, d = Math.hypot(dx, dz);
       const min = this.radius * 0.7 + o.radius;
       if (d >= min) continue;
