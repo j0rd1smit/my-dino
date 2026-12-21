@@ -38,6 +38,8 @@ const ARRIVE_GAPS = [0, 8, 15, 25, 40];
 const BUDGET = 15;      // seconds of hand in any minute, at most
 const SESSION_CAP = 15; // shows of one skill in one visit without it being done: it is not working, it rests
 const APART = 3;        // seconds between two cues (0.6 for the next step of the same move: `move`)
+const EXIT_IDLE = 10;   // seconds without a touch in the binoculars, a close-up or the night before the hand shows the way out
+const EXIT_GAPS = [0, 8, 15, 25, 40]; // (the wait was the 10 s without a touch: the first one at once)
 
 /**
  * What the hand teaches, and how many times he must do it himself (owner: "2 or 3 times or so"; the harder and less
@@ -467,11 +469,12 @@ const CUES = [
     const S = G.save, id = Object.keys(S.areas ?? {}).find((k) => k !== S.area && S.areas[k]?.pending?.kind === 'egg');
     if (id) C._want('nest', { key: 'nest:' + id, at: { sel: `.areas .win[data-area="${id}"]`, dy: 0.6 }, prio: 55 });
   },
-  // the night: everybody has been asleep a while and he does nothing: the sun makes it morning
+  // the night: everybody is asleep and he has not touched anything for EXIT_IDLE seconds: the sun makes it morning
+  // (the way out of the night; owner's play test: "I didn't get a hint for exiting … sleep after a while")
   (G, C) => {
     if (!G.night) { C.nightAt = null; return; }
     C.nightAt ??= C.clock;
-    if (C.clock - C.nightAt > 20 && G.idle > 8 && G.actors.every((a) => a.asleep || a.removed)) C._want('sun', { key: 'sun', at: G.hud.cats.sleep, night: true, prio: 40 });
+    if (C.clock - C.nightAt > EXIT_IDLE && G.idle > EXIT_IDLE && G.actors.every((a) => a.asleep || a.removed)) C._want('sun', { key: 'sun', at: G.hud.cats.sleep, night: true, prio: 40, gaps: EXIT_GAPS });
   },
   // the binoculars (#136): the hand shows the move that finds things, a slide from the thing that shows itself (the comet,
   // #138) into the ring in the middle (with 1:1 sliding that is exactly the move); with none showing, a slide across the
@@ -483,12 +486,14 @@ const CUES = [
     if ((C.keys.get(key)?.shows ?? 0) >= 3 && C.cur?.key !== key) return;
     const ring = () => { const r = G.hud.glass.querySelector('.aim')?.getBoundingClientRect(); return r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; };
     const from = () => { const h = L.hintTarget(), c = ring(); if (!h && L.helping && G.time - (L.openedAt ?? 0) < 5) return null; return h ? { x: h.x, y: h.y } : c ? { x: Math.min(innerWidth - 40, c.x + innerWidth * 0.28), y: c.y } : null; };
-    C._want('lookPan', { key, gesture: 'swipe', from, at: ring, when: () => L.idle > 1.5, gaps: [0, 6, 6], prio: 50 });
+    C._want('lookPan', { key, gesture: 'swipe', from, at: ring, when: () => L.idle > 1.5, prep: () => G.idle < EXIT_IDLE - 3.2, gaps: [0, 6, 6], prio: 50 }); // (prep: none that would run into the moment the way out is shown)
   },
-  // the way out (#137): the close-up or the binoculars untouched for a while (in the close-up: nothing asked there), the album
+  // the way out (#137): the close-up or the binoculars untouched for EXIT_IDLE seconds (in the close-up: nothing asked
+  // there), the album. Before the slide and stroking hands of those screens: he is not doing anything there, so the
+  // way back is the thing to show (owner's play test: he never saw it; it waited 15 s, behind them, and adults never wait)
   (G, C) => {
     const H = G.hud;
-    if ((G.mode === 'visit' && !['food', 'cuddle', 'play', 'teeth', 'trick', 'wash', 'outfit'].includes(G.wishes.of(G.visit.actor)?.kind) && !G.visit.actor?.data.ouch) || G.mode === 'look') { if (G.idle > 15) C._want('close', { key: 'close:' + G.mode, at: H.xBtn, prio: 30 }); }
+    if ((G.mode === 'visit' && !['food', 'cuddle', 'play', 'teeth', 'trick', 'wash', 'outfit'].includes(G.wishes.of(G.visit.actor)?.kind) && !G.visit.actor?.data.ouch) || G.mode === 'look') { if (G.idle > EXIT_IDLE) C._want('close', { key: 'close:' + G.mode, at: H.xBtn, prio: 55, gaps: EXIT_GAPS }); }
     else if (H.albumOpen && H.albumIdle > 10) C._want('close', { key: 'close:album', at: { sel: '.overlay.album .close' }, over: true, prio: 30 });
   },
   // a quiet moment (nothing asked, nothing to do): now and then one of the buttons that is easy to miss, calmly

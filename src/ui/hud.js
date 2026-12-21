@@ -96,7 +96,7 @@ export class Hud {
     this.lookBtn = el('button', 'round small look', svgIcon('binoculars'));
     onPress(this.lookBtn, () => game.toggleLook());
     this.lookExit = el('button', 'round cat lookx', svgIcon('binoculars'));
-    onPress(this.lookExit, () => { game.coach.done('close'); game.closeLook(); });
+    onPress(this.lookExit, () => game.closeLook()); // (a way out too; only the ✕ counts as knowing the ✕, which the hand shows)
     this.glass = el('div', 'glass');
     this.glass.innerHTML = '<svg width="100%" height="100%"><defs><mask id="glassmask"><rect width="100%" height="100%" fill="#fff"/><circle class="h1" fill="#000"/><circle class="h2" fill="#000"/></mask></defs>'
       + '<rect width="100%" height="100%" fill="#0d1018" mask="url(#glassmask)"/><circle class="aim" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="3"/></svg>';
@@ -480,7 +480,7 @@ export class Hud {
     if (id === 'sleep') { G.setNight(!G.night); return; }
     if (id === 'water') { G.waterHere(); return; }
     if (id === 'call') { G.callAll(false); return; } // (no button any more: kept for the grown-ups' tools)
-    if (id === 'visit') { if (G.mode === 'visit') { G.coach.done('close'); G.closeVisit(); } else { this.foldPocket(); G.openVisit(this.doorActor, via); } return; } // (the one whose face is on the door) // the door: in, and the same door out
+    if (id === 'visit') { if (G.mode === 'visit') { G.closeVisit(); } /* (the door out is a way out too, but the hand teaches the ✕: only the ✕ counts) */ else { this.foldPocket(); G.openVisit(this.doorActor, via); } return; } // (the one whose face is on the door) // the door: in, and the same door out
     if (id === 'dress' && G.mode !== 'visit') { G.openDress(); return; }
     if (this.open === id) { this.foldPocket(); return; }
     this.openPocket(id);

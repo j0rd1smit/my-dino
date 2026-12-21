@@ -353,14 +353,35 @@ export async function coachSteps({ browser, base, check }) {
   check('…in the binoculars too (the other top buttons hidden), and a clean tap puts them down', xOk(inLook, 64) && palmLook === 'look' && await state('game.mode') === 'play', JSON.stringify({ inLook, palmLook }));
   const park = await state(xRect);
   check('…and not in the park (the gear is back)', !park.x && park.gear !== 'none', JSON.stringify(park));
-  // the close cue: the close-up untouched for 15 s, nothing asked: the hand shows the ✕
-  await state(calm);
-  await state('(game.save.learn.close = 0, game.openVisit(game.actors[0]), game.coach.ready(), game.coach.log.length = 0, game.idle = 16, 1)');
-  await run(5, 'game.coach.log.some((e) => e.skill === "close")');
-  const closeCue = await state('game.coach.log.find((e) => e.skill === "close") ?? null');
-  const xr = await state(xRect);
-  check('…the close-up untouched for 15 s: the hand shows the ✕', !!closeCue && closeCue.x >= xr.x[0] - 2 && closeCue.x <= xr.x[2] + 2, JSON.stringify({ closeCue, x: xr.x }));
-  await state('(game.closeVisit(), 1)');
+  // the way out shown (owner's play test: "I didn't get a hint for exiting the binoculars, sleep after a while, the
+  // close-up"): 10 s without a touch and nothing asked there, the hand shows the ✕ (in the night: the sun); before the
+  // slide and stroking hands of those screens. Only the ✕ counts as learning it (not the door out of a close-up).
+  {
+    const exitFirst = async (open, skill) => {
+      await state(calm);
+      await state(`(game.save.learn.close = 0, game.save.learn.sun = 0, ${open}, game.coach.ready(), game.coach.log.length = 0, game.idle = 0, window.__ex = game.coach.clock, 1)`);
+      await run(16, `game.coach.log.some((e) => e.skill === '${skill}')`);
+      return state(`(() => { const L = game.coach.log.find((e) => e.skill === '${skill}'); return L ? { ...L, after: +(L.t - window.__ex).toFixed(1), mode: game.mode, night: game.night } : { none: game.coach.log.map((e) => e.key), mode: game.mode, idle: game.idle, offers: [...game.coach.offers.keys()], learned: game.coach.learned('${skill}'), why: (() => { const C = game.coach, o = [...C.offers.values()].find((c) => c.skill === '${skill}'); if (!o) return null; const r = game.hud.xBtn.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { blocked: C._blocked(o), due: C._due(o), aim: C._aim(o), at: e && (e.className || e.tagName), xr: [r.left, r.top, r.width] }; })() }; })()`);
+    };
+    const lk = await exitFirst('game.openLook()', 'close');
+    const xl = await state(xRect);
+    await state('(game.closeLook(), 1)'); await wait('game.mode === "play"', 3000);
+    check('…the binoculars untouched for 10 s: the hand shows the ✕ (not later than 12 s)', !!lk?.t && lk.mode === 'look' && lk.after >= 10 && lk.after <= 12.5 && lk.x >= xl.x[0] - 2 && lk.x <= xl.x[2] + 2, JSON.stringify({ lk, x: xl.x }));
+    const vc = await exitFirst('game.openVisit(game.actors[0])', 'close');
+    const xr = await state(xRect);
+    check('…the close-up untouched for 10 s, nothing asked: the hand shows the ✕ (not later than 12 s)', !!vc?.t && vc.mode === 'visit' && vc.after >= 10 && vc.after <= 12.5 && vc.x >= xr.x[0] - 2 && vc.x <= xr.x[2] + 2, JSON.stringify({ vc, x: xr.x }));
+    const door = await state('(() => { game.hud._cat("visit"); return { mode: game.mode, close: game.save.learn.close ?? 0 }; })()'); // (out by the door)
+    await wait('game.mode === "play"', 3000);
+    await state('(game.openVisit(game.actors[0]), 1)'); await run(1);
+    const viaX = await state('(game.hud.xPress(), game.save.learn.close ?? 0)');
+    await wait('game.mode === "play"', 3000);
+    check('…the door out of a close-up does not count as knowing the ✕; the ✕ does', door.mode === 'play' && door.close === 0 && viaX === 1, JSON.stringify({ door, viaX }));
+    const nt = await exitFirst('game.setNight(true)', 'sun');
+    const sr = await state('(() => { const b = game.hud.cats.sleep.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })()');
+    await state('(game.setNight(false), 1)'); await run(2);
+    check('…the night, everybody asleep and no touch for 10 s: the hand shows the sun (the way to the morning)', !!nt?.t && nt.night && nt.after >= 10 && nt.after <= 14 && nt.x >= sr[0] - 40 && nt.x <= sr[2] + 2 && nt.y >= sr[1] && nt.y <= sr[3], JSON.stringify({ nt, sr }));
+  }
   // the album's ✕ looks the same
   await state('(game.hud.openAlbum(), 1)');
   const albumX = await state('getComputedStyle(document.querySelector(".overlay.album .close")).backgroundColor');

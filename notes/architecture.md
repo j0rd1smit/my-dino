@@ -711,7 +711,10 @@ carrying, time standing still) or under a
 sheet (unless `over`) or at night (unless `night`). A cue belongs to the mode it was offered in
 (`mode`, set by `_want`): an offer waits up to its `ttl` (3 s) and the finger gate holds it while he
 taps a button, so without this a park cue (the cuddle's rub) came up inside the binoculars or the
-close-up (owner's play test); a cue on screen when the mode changes ends at once. **One new thing at a time** (design.md §7 of the
+close-up (owner's play test); a cue on screen when the mode changes ends at once. **The way out** (`close`, `sun`): after `EXIT_IDLE` (10 s) without a touch, prio 55 with
+gaps `[0, 8, …]` (the idle wait is the delay), and the binoculars' slide hand does not start in
+the 3.2 s before it (`prep`), so it is not pushed back behind them; `close` counts only the ✕ itself.
+**One new thing at a time** (design.md §7 of the
 hints plan, #142): `_focus()` is a skill shown this visit (`sess`), not learned, not resting, whose
 reason is on screen now (wanted within 0.5 s, not blocked, aimable); while there is one, `_try` skips
 every cue of a skill that is new (`_new`: no shows this visit, never done), except a `move`, the ✕

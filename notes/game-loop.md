@@ -895,7 +895,7 @@ a hat, a wash) or a sore one waits, until he has opened the close-up by the door
 on a dinosaur whose wish lives there (or on its bubble) is a second way in, which does not count as
 the door. Inside, the coach keeps teaching: the ringed picture of what it asks for (its pocket opens
 again if he left another one alone for 6 s), stroking for a cuddle wish and, in the first close-ups,
-3 s in when nothing is asked, the brush and the sponge, and the red ✕ after 15 s without a touch.
+3 s in when nothing is asked, the brush and the sponge, and the red ✕ after 10 s without a touch.
 A sleepy or decoration wish cannot be answered there: it rests (no bubble, its time stands still)
 and asks again in the park.
 
