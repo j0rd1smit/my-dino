@@ -53,7 +53,7 @@ await check('an egg is chosen and a baby hatches', true, `(${await state('game.a
 await until('game.wishes.list.length === 1 && game.wishes.list[0].kind === "food" && game.arrivals.length === 0');
 const food = await state('(() => { const a = game.actors[0], w = game.wishes.list[0]; w.actT = 1e9; a.stop(); a.setState("idle"); a.idleFor = 30; window.__st = game.save.stars; return w.item; })()');
 await state('game.hud._cat("food")');
-await page.waitForFunction(`(() => { const b = game.hud.tray.querySelector('.item[data-id="${food}"]'); return b && b.getAnimations().every((x) => x.playState !== 'running'); })()`, null, { timeout: 10000 }).catch(() => {});
+await page.waitForFunction(`(() => { const b = game.hud.tray.querySelector('.item[data-id="${food}"]'); return b && b.getAnimations().every((x) => x.playState !== 'running' || x.animationName === 'want'); })()`, null, { timeout: 10000 }).catch(() => {});
 const at = await state(`(() => { const r = game.hud.tray.querySelector('.item[data-id="${food}"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
 await page.mouse.click(...at);
 await check('a food picture is taken in the hand', await state('game.held?.id') === food);

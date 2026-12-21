@@ -491,6 +491,7 @@ export class Hud {
     if (!b || b.hidden || b.dataset.room !== this.room) return false;
     this.foldPocket();
     this.open = id; this.page = page;
+    this.pocketTouchAt = G.coach?.clock ?? 0; // (the coach's clock: game time)
     if (this._seq) delete this._seq[id]; // (a fresh order for this opening: new things and the last used in front)
     this.root.dataset.open = id;
     b.classList.add('on');
@@ -575,9 +576,12 @@ export class Hud {
     };
     const add = (id, pic, o = {}) => out.push({ id, pic, fresh: fresh.includes(id), ...o });
     const a = G.visit?.actor, w = a ? G.wishes.of(a) : null;
-    if (cat === 'food') for (const f of FOOD_IDS) add(f, I.item(f), { drag: true });
     // (a wish in the park for a toy or a decoration: that one first, and it beckons – review of #52)
     const pw = (kind) => G.wishes.list.find((x) => x.kind === kind)?.item ?? null;
+    if (cat === 'food') { // (a park wish for a food: that one first and ringed, like a wished toy; its hand glides from it to the hungry one, #134)
+      const want = pw('food');
+      for (const f of want ? [want, ...FOOD_IDS.filter((x) => x !== want)] : FOOD_IDS) add(f, I.item(f), { drag: true, want: f === want });
+    }
     if (cat === 'toys') { const want = pw('play'); for (const id of order(G.toysOwned, want)) add(id, id === 'bubbles' || id === 'music' ? I.symbol(id) : I.item(id), { drag: id !== 'music', want: id === want, on: G.items.isOut(id) }); } // (on: out in the park, like a worn hat: #107)
     if (cat === 'place') {
       // (the places themselves are areas now: the windows down the left edge)
@@ -825,7 +829,11 @@ export class Hud {
   /** A food is in the child's hand: it hovers big beside the pocket until it is given to somebody (null: gone). */
   setHeld(id) {
     this.heldEl?.remove(); this.heldEl = null;
-    if (id) { this.heldEl = copyCanvas(this.game.icons.item(id), 'heldfood'); this.layer.append(this.heldEl); this._placeHeld(); }
+    if (id) { // it lies on an open hand, with a soft light behind it: "in my hand", not "a plant in the park" (#134)
+      this.heldEl = el('div', 'heldfood', '<i class="glow"></i>' + svgIcon('palm'));
+      this.heldEl.append(copyCanvas(this.game.icons.item(id)));
+      this.layer.append(this.heldEl); this._placeHeld();
+    }
     for (const b of this.pocket.querySelectorAll('.item')) b.classList.toggle('on', !!id && b.dataset.id === id && this.open === 'food');
   }
 
@@ -894,6 +902,7 @@ export class Hud {
     window.addEventListener('pointercancel', (e) => { if (this._drag?.pid === e.pointerId) this._endDrag(e, true); }, { capture: true });
     // (an old touch browser may start a pan on the pocket however touch-action is set: a touchmove that is not passive stops it)
     this.pocket.addEventListener('touchmove', (e) => { if (this._drag) e.preventDefault(); }, { passive: false });
+    this.pocket.addEventListener('pointerdown', () => { this.pocketTouchAt = this.game.coach?.clock ?? 0; }, { capture: true }); // (he is using it: a hint for another tile waits, ui/coach.js)
   }
 
   /** The finger of a pocket picture lifted (or the browser took it away: cancelled). */

@@ -934,7 +934,7 @@ export class Actor {
             // the star is for working out who gets what: food found on the ground fills the tummy, no more – unless he put it
             // down himself a moment ago and the one wishing for it came for it (#130: a parent drops it beside the dinosaur)
             const put = !f.squabbled && G.time - (f.putAt ?? -1e9) < PUT_DOWN_PAYS;
-            if (G.wishes.of(this)?.kind === 'food') { if (given || put) G.wishes.did(this, 'food'); else G.wishes.quiet(this); }
+            if (G.wishes.of(this)?.kind === 'food') { if (given || put) { G.wishes.did(this, 'food'); if (put && !given) G.coach?.done('feed'); } else G.wishes.quiet(this); } // (he put it down for it: that counts as feeding, ui/coach.js)
             else if (!wasFull) { if (given) this.reward('feed', 1, 45); else G.reward(this, 'feed', 1, 0); }
           }
         }

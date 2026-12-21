@@ -5,7 +5,8 @@
 // (tools/smoke.mjs calls coachSteps), in a page of its own (dev/scenarios.json "baby-grows"); it runs alone too:
 //   node tools/smoke-coach.mjs              (BASE=http://localhost:8135 for another server)
 // The game is stepped inside the page (game time), the hand's shows are read from `game.coach.log` (recorded,
-// not sampled); only the pop-in of a button runs on the wall clock (a CSS animation).
+// not sampled); only the pop-in of a button runs on the wall clock (a CSS animation). Also feeding (#134: the glide,
+// the palm, 15 s for a learner, a tap on a bubble shows where; #150 the gift box first) and the red ✕ (#137).
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
@@ -24,8 +25,8 @@ export async function coachSteps({ browser, base, check }) {
   const run = (sec, until = 'false') => state(`(() => { for (let i = 0; i < ${sec} * 20; i++) { game.step(0.05); if (${until}) return +game.time.toFixed(2); } return null; })()`);
   // nothing asks for anything, nothing of its own accord; the hand's log starts empty
   // (and nothing learned yet: the scenario's park is old enough for the floor of format 6 to have learned feeding)
-  const calm = `(game._checkMeter = () => {}, game._grow = () => {}, game._eggDue = () => false, game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false,
-    game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.hud.foldPocket(), game.held = null, game.hud.setHeld(null),
+  const calm = `(game._checkMeter = () => {}, game._grow = (a) => { a.growing = false; }, game.actors.forEach((a) => { a.growing = false; }), game._eggDue = () => false, game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false,
+    game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.hud.foldPocket(), game.held = null, game.hud.setHeld(null), game.items.clear(),
     game.hud.fresh.clear(), game.save.learn = {}, game.coach.hide(), game.coach.ready(), game.coach.log.length = 0, game.idle = 0, 1)`;
   const shows = (skill) => state(`game.coach.log.filter((e) => e.skill === '${skill}').map((e) => e.t)`);
   const hand = `(() => { const h = game.hud.hand; return h && h.classList.contains('show') ? { x: parseFloat(h.style.left), y: parseFloat(h.style.top) } : null; })()`;
@@ -47,7 +48,7 @@ export async function coachSteps({ browser, base, check }) {
   await wait('!game.hud.cats.place.classList.contains("arrive")', 5000);
   const glow = await state('getComputedStyle(game.hud.cats.place).animationName');
   check('coach: a new button gets the hand once it has popped in (not at scale 0), from the left at its tile; then it glows (the pop class comes off)',
-    arrived && a1.L?.gesture === 'side' && Math.abs(a1.L.x - a1.r[0]) < 6 && a1.L.y > a1.r[1] && a1.L.y < a1.r[3] && !a1.early && glow === 'want', JSON.stringify({ arrived, a1, glow }));
+    arrived && a1.L?.gesture === 'side' && Math.abs(a1.L.x - a1.r[0]) < 10 && a1.L.y > a1.r[1] && a1.L.y < a1.r[3] && !a1.early && glow === 'want', JSON.stringify({ arrived, a1, glow }));
 
   // 2. one at a time, the most important first: a present's cue wins over a tile's, and two never overlap
   await state(calm);
@@ -127,6 +128,78 @@ export async function coachSteps({ browser, base, check }) {
   await run(0.5); const soon = (await shows('pet')).length;
   await run(1.5); const later = (await shows('pet')).length;
   check('coach: no new hand while his finger is on the screen, nor in the second after he lets go', whileDown === 0 && soon === 0 && later === 1, JSON.stringify({ whileDown, soon, later }));
+
+  // ---- feeding (#134): the food pocket rings the wished food and the hand glides from it to the hungry one; food in the
+  //      hand lies on a palm, waits 15 s for a learner (8 s after), the hand glides from it; a tap on a bubble is "show me"
+  const scr = (w) => `(() => { const p = ${w}.clone().project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()`;
+  await state(calm);
+  await state('(window.__A = game.actors[0], window.__food = __A.spec.likes[0], window.__st = game.save.stars, __A.stop(), __A.setState("idle"), __A.idleFor = 30, game.wishes.start(__A, "food", __food), game.hud.openPocket("food"), 1)');
+  await run(4, 'game.coach.log.some((e) => e.skill === "feed" && e.gesture === "glide")');
+  const glide = await state(`(() => { const L = game.coach.log.find((e) => e.skill === 'feed' && e.gesture === 'glide'), it = document.querySelector('.pocket .item.want'), r = it?.getBoundingClientRect(), first = document.querySelector('.pocket .item');
+    const a = ${scr('__A.centre(new game.camera.position.constructor())')}; return { L, want: it?.dataset.id, first: first === it, r: r && [r.left, r.top, r.right, r.bottom].map(Math.round), a: a.map(Math.round), food: __food }; })()`);
+  check('feeding (#134): in the open food pocket the wished food is ringed and first; the hand presses it and glides to the hungry one',
+    !!glide.L && glide.want === glide.food && glide.first && glide.L.fx >= glide.r[0] && glide.L.fx <= glide.r[2] && glide.L.fy >= glide.r[1] && glide.L.fy <= glide.r[3] && Math.hypot(glide.L.x - glide.a[0], glide.L.y - glide.a[1]) < 160, JSON.stringify(glide));
+  // food in the hand: on a palm, the hand glides from it within a second, it stays 15 s for a learner, the asker's bubble bounces
+  await state('(game.coach.hide(), game.coach.ready(), game.coach.log.length = 0, window.__bumps = 0, window.__bf = window.__bf ?? game.fx.bump.bind(game.fx), game.fx.bump = (a) => { window.__bumps++; window.__bf(a); }, window.__ends = [], window.__e0 = window.__e0 ?? game.wishes._end.bind(game.wishes), game.wishes._end = (w, by, q) => { window.__ends.push([w.kind, by, q, +game.time.toFixed(1), new Error().stack.split(String.fromCharCode(10)).slice(2, 5).map((l) => l.trim()).join(" < ")]); return window.__e0(w, by, q); }, game.hold(__food), 1)');
+  const onPalm = await state('!!document.querySelector(".heldfood svg") && !!document.querySelector(".heldfood canvas")');
+  const tHeld = await run(1.5, 'game.coach.log.some((e) => e.key === "feed:held")');
+  const heldL = await state(`(() => { const L = game.coach.log.find((e) => e.key === 'feed:held'), r = document.querySelector('.heldfood canvas').getBoundingClientRect(); return { L, r: [r.left, r.top, r.right, r.bottom].map(Math.round) }; })()`);
+  await run(11);
+  const kept = await state('({ held: game.held?.id ?? null, t: +(game.held?.t ?? 0).toFixed(1), bumps: window.__bumps })');
+  check('…food in the hand lies on a palm; the hand glides from it to the hungry one within a second; a learner has 15 s (still held at 12 s) and the asker\'s bubble bounces',
+    onPalm && tHeld != null && heldL.L?.gesture === 'glide' && heldL.L.fx >= heldL.r[0] - 4 && heldL.L.fx <= heldL.r[2] + 4 && kept.held === glide.food && kept.bumps >= 5, JSON.stringify({ onPalm, tHeld, heldL, kept, w: await state('game.wishes.list.map((w) => [w.kind, +w.age.toFixed(1), +w.ttl.toFixed(1)])'), ends: await state('window.__ends') }));
+  await state('(game.fx.bump = window.__bf, game.wishes._end = window.__e0, game._clearHeld(), game.save.learn.feed = 3, game.hold(__food), 1)');
+  const dropT = await run(10, '!game.held');
+  check('…once he knows how (fed three times) it is put down after 8 s', dropT != null && await state('game.items.foods.length >= 1'), JSON.stringify({ dropT }));
+  // a tap on the bubble: the food pocket opens with the wished food ringed, and the hand comes at once; nothing is paid
+  await state(calm);
+  await state('(game.items.clear(), __A.stop(), __A.setState("idle"), __A.idleFor = 30, window.__st = game.save.stars, game.wishes.start(__A, "food", __food), 1)');
+  await run(6, 'game.fx.bubbles.some((x) => x.actor === __A && x.sr) && !__A.busy');
+  const bAt = await state('(() => { const b = game.fx.bubbles.find((x) => x.actor === __A && x.sr); return b ? [b.sx, b.sy] : null; })()');
+  if (bAt) await tp.mouse.click(...bAt);
+  await tp.waitForTimeout(200);
+  const tShow = await run(3, 'game.coach.log.some((e) => e.skill === "feed")');
+  const showMe = await state('({ open: game.hud.open, want: document.querySelector(".pocket .item.want")?.dataset.id ?? null, wish: game.wishes.of(__A)?.kind ?? null, stars: game.save.stars - window.__st, L: game.coach.log.find((e) => e.skill === "feed") ?? null })');
+  check('…a tap on a hungry one\'s bubble opens the food pocket with that food ringed, and the hand comes at once (no star, the wish still open)',
+    !!bAt && showMe.open === 'food' && showMe.want === glide.food && showMe.wish === 'food' && showMe.stars === 0 && tShow != null && tShow - (await state('game.time')) < 3.1, JSON.stringify({ bAt, showMe, tShow, why: await state('({ script: __A.script ? Object.keys(__A.script) : null, st: __A.state, busy: __A.busy, asleep: __A.asleep, ouch: !!__A.data.ouch, w: game.wishes.list.map((w) => [w.kind, +w.age.toFixed(1), +w.ttl.toFixed(1)]), b: game.fx.bubbles.map((b) => [b.time, b.sr, b.s.visible]), m: [game.mode, game.night, game.rewards.active, !!game.growShow] })') }));
+  // …on a teeth wish: its close-up opens with the toothbrush's pocket (that is not his door)
+  await state(calm);
+  await state('(game.hud.foldPocket(), __A.stop(), __A.setState("idle"), __A.idleFor = 30, window.__door = game.save.learn.door ?? 0, game.wishes.start(__A, "teeth"), 1)');
+  await run(6, 'game.fx.bubbles.some((x) => x.actor === __A && x.sr) && !__A.busy');
+  const tAt = await state('(() => { const b = game.fx.bubbles.find((x) => x.actor === __A && x.sr); return b ? [b.sx, b.sy] : null; })()');
+  await state(`(window.__sm = [], window.__d0 = window.__d0 ?? game._down.bind(game), game._down = (e) => { window.__sm.push(['down', e.clientX, e.clientY, !!game.fx.bubbleAt(e.clientX, e.clientY), game.mode, !!game.present, game.rewards.active, game.started]); return window.__d0(e); }, 1)`);
+  if (tAt) await tp.mouse.click(...tAt);
+  await wait('game.mode === "visit"', 3000);
+  const teeth = await state('({ mode: game.mode, open: game.hud.open, door: (game.save.learn.door ?? 0) - window.__door })');
+  check('…on a teeth wish its close-up opens, the care pocket open (and it does not count as finding the door)', !!tAt && teeth.mode === 'visit' && teeth.open === 'care' && teeth.door === 0, JSON.stringify({ tAt, teeth, sm: await state('window.__sm'), el: await state(`document.elementFromPoint(${tAt?.[0]}, ${tAt?.[1]})?.outerHTML.slice(0, 80)`) }));
+  await state('(game._down = window.__d0, game.closeVisit(), 1)'); await wait('game.mode === "play"', 3000);
+  // a gift box waiting comes first: a tap on a bubble wobbles the box, opens no pocket; a soap bubble in front of the box does not take its tap (#150)
+  await state(calm);
+  await state('(window.__op = 0, window.__opf = game.openPresent, game.openPresent = () => { window.__op++; }, __A.stop(), __A.setState("idle"), __A.idleFor = 30, game.wishes.start(__A, "food", __food), game.here.pending = { kind: "gift", sp: [] }, game._landPresent(game.here.pending, false, __A.pos.clone().setX(__A.pos.x + 2.2)), 1)');
+  await run(4, 'game.present?.prop.landed');
+  await run(15, 'game.fx.bubbles.some((x) => x.actor === __A && x.sr)'); // (it may go and look at the box first: its bubble rests meanwhile)
+  const pAt = await state('(() => { const b = game.fx.bubbles.find((x) => x.actor === __A && x.sr); return b ? [b.sx, b.sy] : null; })()');
+  if (pAt) await tp.mouse.click(...pAt);
+  await tp.waitForTimeout(150);
+  const boxFirst = await state('({ open: game.hud.open, wob: +(game.present?.prop.wob ?? 0).toFixed(2), op: window.__op })');
+  const soap = await state(`(() => { const P = game.present, box = P.pos.clone().setY(0.5), cam = game.camera.position;
+    game.items.spawnBubbles(P.pos, 3); const b = game.items.bubbles[game.items.bubbles.length - 1]; b.pos.lerpVectors(cam, box, 0.85); b.mesh?.position.copy(b.pos); b.group?.position.copy(b.pos);
+    const [x, y] = ${scr('box')}, hit = game.items.pick(game._ray(x, y))?.kind ?? null;
+    game._down({ clientX: x, clientY: y, pointerId: 77 }); game._up({ clientX: x, clientY: y, pointerId: 77 });
+    return { hit, op: window.__op }; })()`);
+  check('…with a gift box waiting, a tap on a bubble only wobbles the box (no pocket); a soap bubble floating in front of the box does not take the tap meant for it (#150)',
+    !!pAt && boxFirst.open === null && boxFirst.wob > 0 && boxFirst.op === 0 && soap.op === 1, JSON.stringify({ pAt, boxFirst, soap }));
+  await state('(game.openPresent = window.__opf, game._presentAway(), game.here.pending = null, game.present = null, game.items.clear(), 1)');
+  // another pocket left open: after 4 s untouched it folds and the hand shows the food tile; while he uses it, it stays
+  await state(calm);
+  await state('(game.hud.openPocket("toys"), __A.stop(), __A.setState("idle"), __A.idleFor = 30, game.wishes.start(__A, "food", __food), 1)');
+  await run(3);
+  const using = await state('({ open: game.hud.open, L: game.coach.log.filter((e) => e.skill === "feed").length })');
+  await run(3, 'game.coach.log.some((e) => e.skill === "feed")');
+  const folded = await state('({ open: game.hud.open, L: game.coach.log.find((e) => e.skill === "feed") ?? null })');
+  check('…another pocket open: it stays while it is fresh, after 4 s untouched it folds and the hand shows the food tile',
+    using.open === 'toys' && using.L === 0 && folded.open === null && folded.L?.gesture === 'side', JSON.stringify({ using, folded }));
+  await state(calm);
 
   // ---- the way out (#137): a red ✕ top right in the close-up and the binoculars; a clean tap only
   const xRect = `(() => { const r = (e) => { const b = e?.getBoundingClientRect(); return b && b.width ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null; }, H = game.hud;

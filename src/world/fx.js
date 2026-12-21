@@ -264,6 +264,20 @@ export class Fx {
     }));
   }
 
+  /** The thought bubble (one that stays: a wish's) under this screen point, generously (a finger is wide), or null. */
+  bubbleAt(x, y) {
+    let best = null, bd = 1e9;
+    for (const b of this.bubbles) {
+      if (!b.sr || b.time < 1e5 || !b.s.visible) continue;
+      const d = Math.hypot(x - b.sx, y - b.sy) / (b.sr + 12);
+      if (d < 1 && d < bd) { bd = d; best = b; }
+    }
+    return best;
+  }
+
+  /** A little bounce of this dinosaur's bubble. */
+  bump(actor) { for (const b of this.bubbles) if (b.actor === actor && b.time >= 1e5) b.bump = 0.45; }
+
   clearBubble(actor) { for (const b of this.bubbles) if (b.actor === actor) b.age = Math.max(b.age, b.time - 0.2); }
 
   update(dt) {
@@ -330,8 +344,10 @@ export class Fx {
       b.age += dt;
       if (b.age >= b.time || b.actor.removed) { this.scene.remove(b.s); b.s.material.dispose(); this.bubbles.splice(i, 1); continue; } // (its picture is kept: _bubbleTex)
       const k = Math.min(1, b.age * 6) * Math.min(1, (b.time - b.age) * 6);
-      const pop = k * (1 + 0.12 * Math.sin(b.age * 5));
+      b.bump = Math.max(0, (b.bump ?? 0) - dt); // (a bounce: "me! it is for me!", or the pop of a tap on it)
+      const pop = k * (1 + 0.12 * Math.sin(b.age * 5)) * (1 + (b.bump > 0 ? 0.3 * Math.sin((1 - b.bump / 0.45) * Math.PI) : 0));
       const at = this._onScreen(b.actor, W, H);
+      b.sr = 0;
       if (!at) { b.s.visible = false; continue; }
       b.s.visible = true;
       // 1.05 m in the park; never smaller than a picture a child can make out on a phone, never more than a fifth of the screen
@@ -349,6 +365,7 @@ export class Fx {
       y = Math.min(y, H - S / 2);
       this._put(b.s, x, y, at, W, H);
       b.s.scale.setScalar((S / at.perM) * pop);
+      b.sx = x; b.sy = y; b.sr = k > 0.5 ? 0.42 * S : 0; // (where it is on the screen: a tap on it is "show me", Fx.bubbleAt)
       const side = b.side < 0 ? -1 : 1;
       if (b.drawn !== side) { b.drawn = side; b.tex = b.s.material.map = this._bubbleTex(b.icon, side); } // (the tail to the other side; the picture stays the right way round)
     }

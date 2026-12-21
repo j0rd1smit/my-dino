@@ -1670,6 +1670,17 @@ failing step log more instead of re-running it:
   the distance to the last cue, the finger and the budget so each step starts clean.
 - A scenario save is format 5 and goes through the migration: `baby-grows` (12 wishes) already
   knows feeding and stroking. A test of a hand sets `save.learn = {}` first.
+- **An endless animation breaks "wait until it stops moving".** The quick smoke waited for every
+  animation on the food picture to end before tapping it; once the wished food got the endless
+  `want` wiggle (#134) the wait always ran its 10 s out, and at `fast=8` that is long enough for the
+  pocket's 25 s auto-fold: the tap hit nothing, one run in three. Wait for the animations that end
+  (the pop), name the endless ones.
+- **A test page carries over what the last step left lying.** Food from an earlier section was
+  eaten during a later one: it paid that section's wish (gone mid-check) and its reward set
+  `growing`, which hides a bubble for 1.4 s. `calm` now clears the items too, and a step that taps a
+  bubble steps the game until the bubble is drawn.
+- **`_grow` stubbed out must still clear `growing`**: `reward()` sets the flag and leaves the
+  clearing to `_grow`; a stub that does nothing hides every wish bubble of that dinosaur for good.
 
 ## The binoculars' handling and first looks (#138, #136, December 2026)
 

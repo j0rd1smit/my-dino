@@ -1497,7 +1497,7 @@ export class Game {
     // a present on its way or waiting in the park is the thing to do now: no close-up until it is opened (#66)
     if (!a || this.travelling || this.growShow || this.rewards.active || this.mode === 'visit' || this.present || this.presentFlying) return false;
     this.setMode('visit');
-    if (via !== 'tap') this.coach.done('door');
+    if (via !== 'tap' && via !== 'bubble') this.coach.done('door'); // (the door itself: not a tap on a sore one, nor on a bubble)
     this.visit.open(a);
     this.hud.enterVisit(); // (its face on the door, the others' faces, the pocket of its wish)
     this.visit.frame(); // (again, now that the faces along the top are there: the head goes below them)
@@ -1802,7 +1802,17 @@ export class Game {
     const ray = this._ray(e.clientX, e.clientY);
     if (this.rewards.active) { this.rewards.pointer(ray); return; }
     if (this.mode === 'intro') return;
+    // a thought bubble is drawn in front of everything: a tap on it is "show me" (#134): the pocket that helps opens with
+    // the thing ringed (Wishes.showMe). With food in his hand, a tap on a hungry one's bubble gives it to that one.
+    const bub = this.mode === 'play' && !(this.present && this._onPresent(ray)) ? this.fx.bubbleAt(e.clientX, e.clientY) : null;
+    if (bub && this.wishes.of(bub.actor)) {
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: 0, moved: 0, kind: 'bubble', down: performance.now() });
+      if (this.held && this.wishes.of(bub.actor).kind === 'food') this.give(this.held.id, bub.actor); else this.wishes.showMe(bub.actor);
+      return;
+    }
     if (this.mode === 'play' && (this.hud.open || this.hud.calling) && !this.held) this.hud.foldPocket(); // a touch on the park folds the open pocket (#52), and the whistle's faces
+    // a gift box waiting is the thing to do: a touch on it opens it, whatever lies or floats in front of it (a soap bubble, #150)
+    if (this.mode === 'play' && this.present && !this.held && this._onPresent(ray)) { this.openPresent(); return; }
     const P = { x: e.clientX, y: e.clientY, t: 0, moved: 0, kind: null, actor: null, petted: false, rippleT: 0, down: performance.now() };
     this.pointers.set(e.pointerId, P);
     if (this.mode === 'visit') { P.path = [{ x: P.x, y: P.y }]; P.t0 = performance.now(); } // a loop or a stroke down can ask for a trick (#46)
@@ -1857,7 +1867,7 @@ export class Game {
         }
         return;
       }
-      if (this.present && ray.distanceSqToPoint(_v.copy(this.present.pos).setY(0.5)) < 0.9 * 0.9) { this.openPresent(); return; }
+      if (this.present && this._onPresent(ray)) { this.openPresent(); return; }
     }
     // catch: a touch beside the dinosaur throws (#45); a swipe that starts on the ball throws it into the park (#50, #68);
     // a touch on the dinosaur is always a stroke, also where it and the ball overlap (a tap on it throws, Visit.tap)
@@ -1891,6 +1901,9 @@ export class Game {
       }
     }
   }
+
+  /** Does this ray touch the gift box waiting in the park? */
+  _onPresent(ray) { return !!this.present && ray.distanceSqToPoint(_v.copy(this.present.pos).setY(0.5)) < 0.9 * 0.9; }
 
   _up(e) {
     const P = this.pointers.get(e.pointerId);
@@ -2193,7 +2206,12 @@ export class Game {
     }
     if (this.held) { // food in the hand never gets stuck there
       this.held.t += dt;
-      if (this.mode !== 'play' || this.night) this._clearHeld(); else if (this.held.t > 6) this.dropHeld();
+      // (15 s while he is learning who gets it: a critic waited, it dropped after 6 s and he concluded "tap the food and it eats", #134)
+      if (this.mode !== 'play' || this.night) this._clearHeld(); else if (this.held.t > (this.coach.learned('feed') ? 8 : 15)) this.dropHeld();
+      else if (this.held && (this.held.bumpT = (this.held.bumpT ?? 1) - dt) < 0) { // the one that wants it: "me! me!", its bubble bounces
+        this.held.bumpT = 1.5;
+        for (const w of this.wishes.list) if (w.kind === 'food' && !w.actor.asleep) this.fx.bump(w.actor);
+      }
     }
     if (this.present) {
       const P = this.present;

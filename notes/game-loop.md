@@ -68,10 +68,30 @@ The director (`src/dino/wishes.js`; built for hungry, cuddle, play, sleepy, outf
 - only kinds he has met are used, and a new kind is introduced alone (see the schedule).
 
 **Giving.** One verb for everything in the tray: *take it, give it to somebody.* A tap on a
-picture puts the thing "in his hand" (it hovers big above the tray, everybody who wants it
-looks up); a tap on a dinosaur gives it to that one. Dragging the picture onto a dinosaur
-does the same in one move. A tap on the ground puts it on the ground like before. Held for
-six seconds without a second tap, it drops in front: never stuck.
+picture puts the thing "in his hand" (it lies on a drawn open palm with a soft light behind it,
+beside the pocket, so it reads as "in my hand" and not as a plant in the park; everybody who
+wants it looks up and the hungry one's bubble bounces every 1½ s); a tap on a dinosaur, or on
+its bubble, gives it to that one. Dragging the picture onto a dinosaur does the same in one
+move. A tap on the ground puts it on the ground like before. Held without a second tap, it drops
+in front after **15 s while he is still learning who gets it, 8 s once he has fed three times**
+(#134: a critic waited, it dropped after 6 s, and he concluded "tap the food and it eats"):
+never stuck.
+
+**Showing how (#134).** The owner: they "had a bit of trouble understanding they needed to click
+on the food and then where to drop it". In the open food pocket the food a park wish asks for is
+first and ringed, and the hand **presses it and glides along a low arc to the hungry one**: the
+whole move in one picture, right for both ways (a drag, or tap then tap). With food in his hand
+the hand glides from the palm to the one that wants it (0.6 s after he took it, then 3, 5, 8 s
+apart; these follow his hand, so they are not counted in the 15 s of hand a minute). Feeding is
+learned after three feeds (a tap or drag onto it, or food he put down that the hungry one ate).
+
+**A bubble is a "show me" button (#134).** The first thing a toddler taps is the bubble ("I want
+THAT"). A tap on it pops it with a bounce, the dinosaur turns to him and acts the wish once, and
+he is shown *where*, never helped further: food, a toy or a decoration opens its pocket with the
+thing ringed (and the hand comes at once); teeth, a trick, a hat or a wash opens its close-up with
+the right pocket; a cuddle brings the stroking hand; a sleepy one wiggles the moon (the bubble
+never makes night for him). No star, nothing counted. While a gift box waits, the box wobbles
+instead (the box first). With food in his hand a tap on a hungry one's bubble gives it to that one.
 
 - Right thing, right dinosaur: it is delighted, the wish is done, **a star and growth for
   that dinosaur**.

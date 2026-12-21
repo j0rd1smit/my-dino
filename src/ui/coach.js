@@ -103,7 +103,7 @@ export class Coach {
   /** He asked for it (a tap that can only mean "show me"): this reason's hand comes now, its back-off starts again. */
   poke(skill, key = skill) {
     const K = this.keys.get(key);
-    if (K) { K.shows = 0; K.since = this.clock - 99; }
+    if (K) { K.shows = 0; K.since = this.clock - 99; } else this.keys.set(key, { shows: 0, since: this.clock - 99, endAt: -1e9, seen: this.clock });
     this.endAt = Math.min(this.endAt, this.clock - APART);
   }
 
@@ -167,7 +167,8 @@ export class Coach {
     const K = this.keys.get(c.key), gaps = c.gaps ?? SKILLS[c.skill]?.gaps ?? GAPS;
     if (K && this.clock - (K.shows ? K.endAt : K.since) < gaps[Math.min(K.shows, gaps.length - 1)]) return false;
     if (this.clock - this.endAt < (c.move ? 0.6 : APART)) return false;
-    if (!c.move && (this.finger || this.clock - this.liftAt < 1)) return false;
+    if (this.finger || this.clock - this.liftAt < (c.move ? 0.5 : 1)) return false;
+    if (c.move) return true; // (the food is in his hand now: the hand that shows where it goes is not counted against the minute's budget)
     let used = 0; for (const x of this.ring) used += x;
     return used + (c.secs ?? SECS[c.gesture] ?? 2.6) <= BUDGET; // (the whole cue must fit: a hand is not cut short)
   }
@@ -183,6 +184,7 @@ export class Coach {
       best = c; bp = p;
     }
     if (!best) return false;
+    if (best.prep && !best.prep()) return false; // (something to do first, e.g. fold the pocket he left open; false: not yet)
     this.offers.delete(best.key);
     this._show(best, bp);
     return true;
@@ -196,7 +198,7 @@ export class Coach {
     this.sess[c.skill] = (this.sess[c.skill] ?? 0) + 1;
     G.hud.handShow(c.gesture, !!c.over);
     this._place(p);
-    this.log.push({ t: +this.clock.toFixed(2), skill: c.skill, key: c.key, gesture: c.gesture, x: Math.round(p.x), y: Math.round(p.y) });
+    this.log.push({ t: +this.clock.toFixed(2), skill: c.skill, key: c.key, gesture: c.gesture, x: Math.round(p.x), y: Math.round(p.y), ...(p.fx != null ? { fx: Math.round(p.fx), fy: Math.round(p.fy) } : {}) });
     if (this.log.length > 200) this.log.shift();
     (this.stats.bySkill[c.skill] ??= { shows: 0, secs: 0 }).shows++;
     c.onShow?.();
@@ -351,8 +353,22 @@ const tile = (G, cat) => G.hud.btnCue(G.hud.cats[cat]);
 /** A wish's cue: the tile that helps (pocket shut), the ringed picture in its open pocket, or nothing while another pocket is open. */
 function wishTile(G, C, w, cat, skill) {
   const H = G.hud, id = C.idOf(w);
-  if (H.open === cat) C._want('pick', { key: `pick#${id}`, at: { sel: '.pocket .item.want' }, prio: 70 });
-  else if (!H.open && !H.cats[cat]?.hidden) C._want(skill, { key: `${skill}:tile#${id}`, ...tile(G, cat), prio: 60 });
+  if (H.open === cat) {
+    // food: the whole move in one picture, press the ringed food and glide to the hungry one (a drag, or tap then tap: #134)
+    if (cat === 'food') C._want('feed', { key: `feed:glide#${id}`, gesture: 'glide', from: { sel: '.pocket .item.want' }, at: { actor: w.actor }, prio: 70 });
+    else C._want('pick', { key: `pick#${id}`, at: { sel: '.pocket .item.want' }, prio: 70 });
+  } else if (!H.cats[cat]?.hidden && (!H.open || (!G.held && !H.calling))) {
+    // another pocket is open: once he has left it alone a while (4 s) it folds, then the hand shows the tile (one lesson at a time)
+    const prep = H.open ? () => { if (C.clock - (H.pocketTouchAt ?? -1e9) < 4 || !H.open || H.open === cat) return false; H.foldPocket(); return true; } : null;
+    C._want(skill, { key: `${skill}:tile#${id}`, ...tile(G, cat), prio: 60, prep });
+  }
+}
+/** The middle of the food lying on the palm (it takes no touch, so it is never "on top" for elementFromPoint). */
+function heldPoint(G) {
+  const e = G.hud.heldEl?.querySelector('canvas');
+  if (!e?.isConnected) return null;
+  const r = e.getBoundingClientRect();
+  return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
 }
 const CUES = [
   // a button that has just arrived glows until it is pressed: the hand shows it, again now and then, for a minute at most
@@ -377,7 +393,8 @@ const CUES = [
       const a = w.actor;
       if (w.given || a.removed || a.asleep) continue;
       if (w.kind === 'food') {
-        if (G.held) C._want('feed', { key: 'feed:held', at: { actor: a }, prio: 75, gaps: [0.6, 3, 5, 8], move: true }); // the food is in his hand: now who gets it?
+        // the food is in his hand (it lies on the palm beside the pocket): the hand glides from it to the one that wants it
+        if (G.held) { if (G.held.id === w.item || !G.wishes.list.some((x) => x.kind === 'food' && x.item === G.held.id)) C._want('feed', { key: 'feed:held', gesture: 'glide', from: () => heldPoint(G), at: { actor: a }, prio: 75, gaps: [0.6, 3, 5, 8], move: true }); }
         else wishTile(G, C, w, 'food', 'feed');
       } else if (w.kind === 'cuddle') C._want('pet', { key: `pet:wish#${C.idOf(w)}`, at: { actor: a }, gesture: 'rub', prio: 60 }); // "stroke me": where
       else if (w.kind === 'play') wishTile(G, C, w, 'toys', 'toys');

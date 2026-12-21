@@ -688,10 +688,14 @@ What the hand taught is reported with `coach.done(skill)` from the game's own pa
 and a learned skill's offers are refused. Back-off per reason key (`keys`): `gaps` (default 1.5, 8, 15,
 25, 40 s; the present 1–20; the held food 0.6–8; arrivals start at 0) from the reason's start, then
 from the end of its last show; a key not offered for 30 s starts afresh. Globally: 3 s between cues
-(0.6 for `move`, the next step of a move in hand), ≤ 15 s of hand per rolling minute (`ring`), ≤ 15
-shows of a skill per page load, none while a finger is down or lifted < 1 s ago (window capture
-listeners), 1.5 s of quiet after a big moment. `coach.poke(skill)` restarts a reason's back-off (a
-tap on a sore one while a present waits); `coach.forget()` is the panel's "Show the hints again";
+(0.6 for `move`, the next step of a move in hand), ≤ 15 s of hand per rolling minute (`ring`; a cue
+starts only if all of its `secs` fit; `move` cues, which follow the food in his hand, are not counted
+against it), ≤ 15 shows of a skill per page load, none while a finger is down or lifted < 1 s ago
+(0.5 s for `move`; window capture listeners), 1.5 s of quiet after a big moment. A cue's `prep()`
+runs only for the cue that won, just before it shows (false: not yet): the tile cue of a park wish
+while another pocket is open folds that pocket once `hud.pocketTouchAt` (the coach's clock at its
+opening or its last touch) is 4 s old. `coach.poke(skill, key)` restarts a reason's back-off (a
+tap on a sore one while a present waits, a tap on a bubble); `coach.forget()` is the panel's "Show the hints again";
 `coach.ready()` is for the tests (no distances, no budget used). A cue (the waiting ones are
 `offers`) has `key`, `at` = an element, `{el, dy}`, `{sel, dy}`,
 `{actor, part}`, `{world}`, `{x, y}` or a function; `gesture` tap · side · rub · glide · swipe; `secs`,
@@ -707,7 +711,25 @@ carrying, time standing still) or under a
 sheet (unless `over`) or at night (unless `night`). `coach.hide(skill?)` ends it and drops the waiting
 offers. `coach.log` (the last 200 shows) and `coach.stats` (hand-seconds) are for the tests and
 `tools/pace.mjs`. The HUD only draws: `handShow(gesture, over)`, `handMove(x, y, press, up)`,
-`handHide()`. Arrivals use `popIn(node)`, which takes the `arrive` class off when its animation ends,
+`handHide()`.
+
+**Feeding and the bubble as "show me" (#134).** A park food wish with its pocket open: the cue is a
+`glide` from `.pocket .item.want` (`_pocketItems('food')` puts the food a park wish asks for first and
+rings it) to `{actor}`; with food in his hand a `move` glide from the food on the palm (`heldPoint`:
+`hud.heldEl`'s canvas; the palm takes no touch, so it is never "on top") to the asker. `hud.setHeld`
+builds `div.heldfood` = a white glow, `svgIcon('palm')`, the food's canvas; `.hand` has `z-index: 3`
+so it is drawn over it. `Game.step` drops held food after 15 s (8 s once `feed` is learned) and bumps
+every food wisher's bubble every 1.5 s meanwhile (`fx.bump`). `Fx.update` keeps each staying bubble's
+screen circle (`sx`, `sy`, `sr`); `fx.bubbleAt(x, y)` finds one under a finger (a wish's bubble: its
+`time` is 1e6). `Game._down` asks it first in the park (unless the touch is on the gift box): held food
+and a hungry one's bubble → `give`; else `wishes.showMe(a)`: bump, pop, the wish acted once, then
+`hud.openPocket` + `coach.poke` (food → `feed:glide#id`, toy / decoration → `pick#id`), `openVisit(a,
+'bubble')` for a close-up wish (not counted as `door`), `poke` for a cuddle, a moon wiggle and `poke`
+for a sleepy one; a present waiting: `prop.wob` and `poke('present')`. `Game._onPresent(ray)` is tested
+before anything lying or floating in front of the box (#150). Food he put down that the wisher ate
+(`putAt`) counts `feed` in `Actor` too.
+
+Arrivals use `popIn(node)`, which takes the `arrive` class off when its animation ends,
 so a new button's "press me" glow (`.fresh:not(.arrive)`) really plays.
 
 `openPocket(id)` fills `.pocket` (alias `hud.tray`, for the tests and scenes) from
