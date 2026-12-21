@@ -1688,6 +1688,12 @@ failing step log more instead of re-running it:
 - **A smoke step that needs a target on screen puts it there.** The box placed "2.2 m right of the
   dinosaur" was off screen one run in four (the dinosaur stood near the edge): its hand never came
   and the step failed for an unrelated reason. Place it under a screen point (`game._ray`).
+- **A help that finishes the move teaches nothing.** The first looks' pull steered any glide
+  towards the thing home (at least 0.5 rad/s for 2.5 s): one short slide in its direction found
+  it, so the slide hand's lesson ("slide it into the ring") was never needed (owner's play test).
+  Now the help acts only on the last fifth of the way. A smoke step that measures a help must
+  place a thing that keeps still (the dragonfly and the turtle wander out of a 4° zone) and
+  restrict `_visible` to it, or other finds on the way change the counters.
 - **"One new thing at a time" must be tied to a reason that is on screen, not to "unlearned".**
   Holding every new hand while *any* shown skill is unlearned would starve the game for good (a
   skill shown once whose reason never comes back). The coach's focus is a shown, unlearned skill

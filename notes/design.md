@@ -450,7 +450,9 @@ over. Decisions that came out of it:
   stuff"): until he has found three things himself, an easy thing shows itself a moment after the
   binoculars come up – a little comet of stars flies from the middle of the glass to it and circles
   it in a pulsing ring, or waits at the edge of the glass on its side, darting towards it ("this
-  way"). Tapping the comet, or swiping the view towards it, is helped home, gently; then the find
+  way"). Tapping the comet turns the view to it; a swipe towards it is helped home, gently, only
+  over the last stretch (owner's play test: one slide that found it by itself "undermines the
+  tutorial"): the way there is his to slide; then the find
   is celebrated more than usual (the comet bursts, a ta-da, a shower of stars). No words, nothing
   to get wrong: ignoring the comet is fine, and the help stops by itself after three own finds.
 - A pair of **binoculars on a strap** is the second gift outfit (neck slot).

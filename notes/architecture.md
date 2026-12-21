@@ -1865,10 +1865,14 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   `<b>`s and a `.ring`, moved by `transform` only, positions from `camera.matrixWorldInverse`,
   `hud.glassAt` = the windows' geometry from `layoutGlass`) circles it, or waits at the windows'
   edge on its side (binary search along the ray from the glass's middle). The help: `release`
-  towards it (cos > 0.5) sets `pull` (the glide is steered to it for up to 2.5 s, at least
-  0.5 rad/s, slower as it nears; ends 0.12 fov from it); a tap within 90 px of the comet, or on its
-  side of the glass (cos > 0.6), turns to it; either sets `help.toward`, and then, with no finger,
-  it is drawn to the middle (2.5/s) once it is within 0.6 fov. A find of it bursts the comet;
+  towards it (cos > 0.5) sets `pull`, but the glide is steered to it only over the last stretch:
+  within `_home(fov)` = a fifth of `help.ang0` (how far it was when it showed itself), clamped to
+  0.3–0.4 fov (owner's play test: "a single slide finds it, which undermines the tutorial"); further
+  out the glide is his own and slows down as any other. Steered: for up to 2.5 s, at least 0.5 rad/s,
+  slower as it nears; ends 0.12 fov from it. A tap within 90 px of the comet, or on its
+  side of the glass (cos > 0.6), turns to it (a tap still goes all the way: it is "look there");
+  either (or a slide that brought it nearer) sets `help.toward`, and then, with no finger, it is
+  drawn to the middle (2.5/s) once it is within `_home(fov)`. A find of it bursts the comet;
   first finds and helped finds play `hatch` and a star burst sized for the glass.
 - **Hooks for the hints** (pointing hand, swipe demo): `lookout.firstLookHelp()` →
   `{ on, target, x, y, off, dx, dy, finds }` (on: the help is on this look; x, y: the comet on the

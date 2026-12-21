@@ -11,7 +11,7 @@
 // tour. On his first looks (until he has found three things himself) an easy
 // thing shows itself: a little comet of sparks flies to it and circles it (or
 // waits at the edge of the glass, on its side), and a swipe or a tap towards it
-// is helped home (#136, #138).
+// is helped home – a swipe only over the last stretch: the way there is his (#136, #138).
 import * as THREE from '../three.js';
 import { t } from '../engine/i18n.js';
 import { clearLine } from '../world/sights.js';
@@ -45,6 +45,15 @@ const HELP_FINDS = 3;    // own finds of a sight after which the help stops for 
 const PANNED = 0.08;     // radians turned in one look that count as "he slid the view" (about a quarter of the glass: the coach's `lookPan`)
 const HELP_AFTER = 1.5;  // seconds after the glass comes up before an easy thing shows itself
 const HELP_AGAIN = 4;    // seconds after a find before the next one shows itself
+/**
+ * Owner play test, December 2026: "the auto-aim for the tutorial is slightly too strong: a single slide towards it
+ * finds it, which undermines the tutorial; it should only happen in the very last few parts". A swipe towards the thing
+ * that shows itself is helped home only once it is within the last fifth of the way it was from the middle when it
+ * showed itself (`help.ang0`), never further out than HOME_MAX of the glass's field and never closer in than HOME_MIN
+ * (a little more than the glass's own steadying, fov × 0.2, which catches anything near the middle anyway: a thing
+ * that walks or flies would slip out of a smaller zone).
+ */
+const HOME_SHARE = 0.2, HOME_MIN = 0.3, HOME_MAX = 0.4;
 const SPARKS = 6;        // the comet: a head and its trail
 
 export class Lookout {
@@ -302,8 +311,8 @@ export class Lookout {
 
     const H = this.help;
     if (this.helping) this._help(dt, targets, fov); else this.guide.idle(dt); // (the last find's burst flies on, then it is gone)
-    if (still && H.s && H.toward && this.helping && H.s.ang < fov * 0.6 && this.idle > 0.15) {
-      // he swiped or tapped towards the thing that shows itself and it is in the glass now: the glass helps it home, gently
+    if (still && H.s && H.toward && this.helping && H.s.ang < this._home(fov) && this.idle > 0.15) {
+      // he swiped or tapped towards the thing that shows itself and brought it most of the way: the glass helps it home, gently
       this._aimAt(H.s, Math.min(1, dt * 2.5));
     } else if (still && this.idle > DRIFT_AFTER && !(best && this.aimT < DRIFT_STAY)) {
       // nobody has steered for a good while: drift, very slowly, towards the nearest thing not seen yet (on the first
@@ -337,14 +346,20 @@ export class Lookout {
     B.yaw += dy * step; B.pitch += dp * step;
   }
 
-  /** A flick's glide: it slows down; it catches on something near the middle; a swipe towards the thing that shows itself is steered home. */
+  /** How near the middle the thing that shows itself must be before a swipe towards it is helped home (radians). */
+  _home(fov) { return clamp(HOME_SHARE * (this.help.ang0 || 0), fov * HOME_MIN, fov * HOME_MAX); }
+
+  /** A flick's glide: it slows down; it catches on something near the middle; a swipe towards the thing that shows itself is steered home over the last stretch. */
   _glide(dt, best, fov) {
     const B = this.game.world.binoc;
     let f = Math.exp(-dt / GLIDE_T);
-    const P = this.pull;
-    if (P && (this.pullT -= dt) < 0) this.pull = null;
-    else if (P) {
-      const [ay, ap] = this._angles(P.pos), dy = wrap(ay - B.yaw), dp = ap - B.pitch, d = Math.hypot(dy, dp);
+    let P = this.pull, d = 0, dy = 0, dp = 0;
+    if (P && (this.pullT -= dt) < 0) P = this.pull = null;
+    if (P) {
+      const [ay, ap] = this._angles(P.pos); dy = wrap(ay - B.yaw); dp = ap - B.pitch; d = Math.hypot(dy, dp);
+      if (d > this._home(fov)) P = null; // (still far: the glide is his own, it slows down as any other)
+    }
+    if (P) {
       if (d < fov * 0.12) { this.pull = null; this.vy = this.vp = 0; return; } // home: the glass's own steadying takes it from here
       const sp = Math.min(Math.max(Math.hypot(this.vy, this.vp), 0.5), d * 3), k = 1 - Math.exp(-dt * 4);
       this.vy += ((dy / d) * sp - this.vy) * k; this.vp += ((dp / d) * sp - this.vp) * k;
