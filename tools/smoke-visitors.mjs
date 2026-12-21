@@ -89,7 +89,7 @@ export async function runVisitors({ browser, base, check }) {
   await state('(game.visitors.pt.act = null, game.visitors.pt.stay = 0, 1)');
   const left = await until('game.visitors.here.ptero === "off"', 10000) && await until('game.visitors.here.ptero === "away"', 30000);
   const next = await state('import("./src/world/visitors.js").then((m) => ({ wait: game.visitors.pt.wait, again: m.PTERO.again, shown: game.visitors.ptero.visible }))');
-  check('…after a while it flies off, and the next visit is minutes away', left && !next.shown && next.wait >= next.again[0] && next.wait <= next.again[1], JSON.stringify(next));
+  check('…after a while it flies off, and the next visit is minutes away', left && !next.shown && next.wait >= next.again[0] - 10 && next.wait <= next.again[1], JSON.stringify(next)); // (the wait counts down from the moment it left: a slow page reads it seconds later)
 
   // night: it flies off, and none comes while it is dark
   await calm();

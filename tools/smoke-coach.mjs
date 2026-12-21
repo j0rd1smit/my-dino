@@ -25,7 +25,7 @@ export async function coachSteps({ browser, base, check }) {
   const run = (sec, until = 'false') => state(`(() => { for (let i = 0; i < ${sec} * 20; i++) { game.step(0.05); if (${until}) return +game.time.toFixed(2); } return null; })()`);
   // nothing asks for anything, nothing of its own accord; the hand's log starts empty
   // (and nothing learned yet: the scenario's park is old enough for the floor of format 6 to have learned feeding)
-  const calm = `(game._checkMeter = () => {}, game._grow = (a) => { a.growing = false; }, game.actors.forEach((a) => { a.growing = false; }), game._eggDue = () => false, game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false,
+  const calm = `(game._checkMeter = () => {}, game._grow = (a) => { a.growing = false; }, game.actors.forEach((a) => { a.growing = false; a.data.xp = [0, 20, 80][a.stage] ?? a.data.xp; }), /* (xp at the start of its stage: past the next one, the game starts a grow-up every second that the stub never ends, #40, and a growing one has no bubble and no wish) */ game._eggDue = () => false, game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false,
     game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.hud.foldPocket(), game.held = null, game.hud.setHeld(null), game.items.clear(),
     game.hud.fresh.clear(), game.save.learn = {}, game.coach.hide(), game.coach.ready(), game.coach.log.length = 0, game.idle = 0, 1)`;
   const shows = (skill) => state(`game.coach.log.filter((e) => e.skill === '${skill}').map((e) => e.t)`);
@@ -258,7 +258,8 @@ export async function coachSteps({ browser, base, check }) {
   await state('(game.save.learn.look = 0, game.hud.sightArrived(), 1)');
   const tLook = await run(3, 'game.coach.log.some((e) => e.key === "look:sight")');
   const lookL = await state(`(() => { const L = game.coach.log.find((e) => e.key === 'look:sight'), r = game.hud.lookBtn.getBoundingClientRect(); return { L, r: [r.left, r.top, r.right, r.bottom].map(Math.round) }; })()`);
-  check('the binoculars (#136): a new sight to find brings the hand to the binoculars button', tLook != null && lookL.L.x >= lookL.r[0] && lookL.L.x <= lookL.r[2], JSON.stringify({ tLook, lookL }));
+  const lookWhy = tLook != null ? null : await state(`(() => { const C = game.coach, H = game.hud; return { mode: game.mode, hidden: H.lookBtn.hidden, learned: C.learned('look'), learn: game.save.learn.look, cur: C.cur?.key ?? null, offers: [...C.offers.keys()], blocked: C._blocked(), big: C._big(), still: !!game.still, overlay: !H.overlay.classList.contains('hidden'), carry: H.root.dataset.carry ?? null, night: game.night, finger: C.finger, sess: C.sess.look ?? 0, keys: [...C.keys.entries()].map(([k, K]) => [k, K.shows]), log: C.log.slice(-4) }; })()`);
+  check('the binoculars (#136): a new sight to find brings the hand to the binoculars button', tLook != null && lookL.L.x >= lookL.r[0] && lookL.L.x <= lookL.r[2], JSON.stringify({ tLook, lookL, lookWhy }));
   await state(calm);
   await state('(window.__found = game.save.found.slice(), game.save.found = [], game.save.learn.lookFind = 0, game.save.learn.lookPan = 0, game.openLook(), 1)');
   await wait('game.mode === "look"', 3000);

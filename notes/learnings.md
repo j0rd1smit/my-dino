@@ -1854,3 +1854,16 @@ assumed one layout or one exact number, where the full suite's long-lived page h
   page older than a minute (a real bug only the long suite page showed).
 Lesson: a new module's steps should start from a known layout (place the dinosaur, clear the park) and compare
 with the state before them, not with absolute numbers; and a long page is a test condition of its own.
+
+## A test stub that never finishes what the game starts (21 Dec 2026)
+
+- The coach module's `calm` replaced the grow-up with a stub (`_grow = a => a.growing = false`) that never raises the
+  stage. Once a baby's xp passed the threshold (care in earlier steps adds xp), the game's "a show a reload cut off
+  comes again" check (#40) set `growing` again every second, and a growing dinosaur has no bubble and no new wish.
+  Steps then failed at random in the full suite only (where the timing differs), never alone. Fix: `calm` puts xp
+  back at the start of the stage. Lesson: when a test stubs out the end of something, also take away its cause.
+- A countdown read by a test (the Pteranodon's `wait` until its next visit) is already a few seconds lower when a
+  loaded page reads it: allow for the time between the event and the read.
+- A wish bubble pops in on the next frame and bobs: a spot on the body picked just after the wish started could be
+  under the bubble a moment later, and the bubble takes the finger first. The touch module, whose steps are about the
+  body, turns bubble hits off.
