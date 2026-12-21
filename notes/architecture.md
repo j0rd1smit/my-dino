@@ -167,7 +167,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   nextId, stars, rewards, unlocked: ['cowboy', 'beach', …],
   open: { food: true, … },      // which buttons have arrived (see "Buttons that arrive one at a time")
   intro, playT, dayT, wishes, flowers,   // the start, the clocks, wishes done, flowers (know, the meals learned for the empty bowl, went with #81)
-  tips: { food, toys, present, dress, visit, area, nestAway, … }, night,
+  tips: { food, toys, present, dress, visit, area, nestAway, seek (own finds with the binoculars: the first-look help stops at 3, #136), … }, night,
   found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
   sights: [sight ids], sightAt, // the later sights that have arrived (LATER_SIGHTS order) and the playT of the last (#109, optional, no version)
   settings: { lang, sound, music, voice, mic, ouch, poop, sideways }, t /* ms timestamp */, w /* id of the write: two copies of the game, below */,
@@ -1701,7 +1701,46 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   sight he found before only when `G.freeStarT <= 0`, and restarts it (`FREE_STAR`, 30 s), so
   panning between two known sights is no star farm. A first find pays as before.
 - Game: `openLook() / closeLook() / toggleLook()`, pointers of kind `look` are handled in
-  `_lookPointers()`, `giveStar(worldPos)` pays a star that does not belong to a dinosaur.
+  `_lookPointers()` (every step: `lookout.hold(n)`, then `drag` or pinch) and `_lookUp()` (the last
+  finger up: a tap when it moved < 16 px in < 0.7 s, else `release(vx, vy)` with the speed of the
+  last 120 ms of the path, from the events' own `timeStamp`s kept in `P.look`, none when the finger
+  rested 100 ms; a pinch marks its fingers `multi`: no tap, no glide), `giveStar(worldPos)` pays a
+  star that does not belong to a dinosaur.
+- **Handling (#138).** `drag` turns by `2·tan(fov/2)/height` radians a pixel (one to one in the middle of
+  the picture, the camera's current fov). `World.update` eases the look direction only for the first
+  0.6 s (`world.binocT`, the way in from the park's view); after that the camera points exactly
+  along `binoc`, no lag. `release` starts a glide (`vy`, `vp` rad/s, at most `GLIDE_MAX` 2.2, decay
+  `GLIDE_T` 0.55 s: it goes on for speed × 0.55; it brakes 6/s while something is near the middle,
+  so the glass catches on it). `tap` turns (`turn`, ≤ `TURN_SPEED` 1.6 rad/s, ease 6/s, gives up
+  after 3 s) to the thing within `max(0.12 fov, 1.6 × its size)` of the tap, else to the tapped
+  spot. `_move` makes the edges soft (`edge()`: past ±1.3 yaw / −0.7…0.8 pitch a step goes 40 %,
+  less the further out, at most `GIVE` 0.16 rad; `_edges` springs it back at 9/s once no finger
+  holds it). `idle` counts only while nothing moves the glass (no finger, glide or turn): the
+  steadying (`idle` > 0.35) and the drift (`DRIFT_AFTER`) never run against a finger or a glide.
+  `_targets()` rebuilds its list 4 times a second (`Sights.all()` makes new entries each call:
+  what the glass is busy with is found again by id), the dinosaurs' entries are kept per actor and
+  their centres updated in place. `update` costs about 0.1 ms with a glide and the comet (desktop,
+  shared CPU, December 2026).
+- **The first looks (#136).** `helping` while `save.tips.seek < HELP_FINDS` (3); `seek` counts his
+  own finds of a sight (not a dinosaur, not one the drift brought: `idle < DRIFT_AFTER`), any sight,
+  repeats too. `_help` picks `help.s` `HELP_AFTER` (1.5 s) after the glass comes up, `HELP_AGAIN`
+  (4 s) after a find: an easy (else medium) sight that can be seen, not yet toured this look, by
+  angle from the view (+0.6 rad when it is in `save.found`, so an unfound one with its star comes
+  first); hidden for 2 s: another. The comet (`Guide`, a `.seek` div in the HUD's glass: six star
+  `<b>`s and a `.ring`, moved by `transform` only, positions from `camera.matrixWorldInverse`,
+  `hud.glassAt` = the windows' geometry from `layoutGlass`) circles it, or waits at the windows'
+  edge on its side (binary search along the ray from the glass's middle). The help: `release`
+  towards it (cos > 0.5) sets `pull` (the glide is steered to it for up to 2.5 s, at least
+  0.5 rad/s, slower as it nears; ends 0.12 fov from it); a tap within 90 px of the comet, or on its
+  side of the glass (cos > 0.6), turns to it; either sets `help.toward`, and then, with no finger,
+  it is drawn to the middle (2.5/s) once it is within 0.6 fov. A find of it bursts the comet;
+  first finds and helped finds play `hatch` and a star burst sized for the glass.
+- **Hooks for the hints** (pointing hand, swipe demo): `lookout.firstLookHelp()` →
+  `{ on, target, x, y, off, dx, dy, finds }` (on: the help is on this look; x, y: the comet on the
+  screen; dx, dy: the way from the glass's middle to the thing); `lookout.hintTarget()` → `{ x, y,
+  off, dx, dy, id }` while the comet shows, else null; `lookout.panned` = radians he turned the glass
+  this look (slides, glides, a tap's turns; not the drift or the steadying); `lookout.helping` /
+  `save.tips.seek >= 3` = the help is over for good.
 - HUD: `.look` button (top right), `.glass` (an SVG mask laid out in `layoutGlass()`),
   `.lookx` (the big button that puts them down), `showSight(name, say)`, `pingGlass()`.
 

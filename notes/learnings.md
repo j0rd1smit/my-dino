@@ -1643,3 +1643,23 @@ failing step log more instead of re-running it:
   try a dozen spots in the game on a tablet; `neckPeek` (16 rays at the points where the pieces hang) picks the spot,
   and the check verifies the result with the thorough one. The first cheap look missed the binoculars' front ends in
   a baby Parasaurolophus's jaw (the thorough one said 32 %): probe the ends of the biggest piece, not only its middle.
+
+## The binoculars' handling and first looks (#138, #136, December 2026)
+
+- **"Slow" was not lag.** The slide was already one to one (fov / height radians a pixel) with a
+  60 ms camera ease; what felt slow is the glass's 13°: a whole screen of sliding turns 17°, the park
+  is 150° wide, and a slide stopped dead where the finger let go (400 px ≈ 7°, measured). A glide
+  after a flick and a tap that turns there fixed it without breaking "the spot stays under the finger".
+- **`Sights.all()` makes new entries on every call.** Holding one across a refresh (the thing that shows
+  itself, a pull, a turn) lost it four times a second (`list.includes(old)` was false). Look it up
+  again by `id` when the list is rebuilt.
+- **`el.style.display = ''` falls back to the stylesheet**, which said `display: none`: the comet was
+  "shown" and invisible. Set `'block'`.
+- **A flick in a test is a synthetic path in one page task.** Pointer events dispatched with busy waits
+  of 15 ms between them (no frame in between) carry their own `timeStamp`s, so the flick's speed is the
+  same on every machine; the game reads speed from `e.timeStamp`, never from when a frame handled it
+  (at 4 fps every move would look 250 ms apart and no flick would glide).
+- **At `fast=8` the glide has run before the test reads it.** Record the moment in the game's own call
+  (wrap `lookout.release` once) instead of sampling after the gesture.
+- In an upright phone viewport (412×860, `?try=` park) `game.time` did not advance at all (not looked
+  into; probably the "turn it sideways" rule): look at upright layouts on an upright tablet (768×1024).

@@ -57,7 +57,7 @@ Wrong dinosaur? It shakes its head and shows what it does eat. Pick the food up 
 - New buttons arrive one at a time, and none of them can be missed.
 - Every place holds four dinosaurs. When it is full, the next nest waits in another place: tap its round window on the left to go there. In the places you are not in, time stands still. The whistle (bottom left, beside the door) calls everybody here to the front, and shows the faces of who lives elsewhere: tap one and it comes running (no room here: you go to it).
 - A good way to stop: the moon button puts everybody to bed.
-- Binoculars: one finger slides the view, two fingers zoom. What comes into the middle is named. After a few hours of play something new to find appears now and then; the binoculars twinkle until it has been found.
+- Binoculars: one finger slides the view (a flick glides on), a tap turns it to that spot, two fingers zoom. What comes into the middle is named. After a few hours of play something new to find appears now and then; the binoculars twinkle until it has been found.
 - Squabbles, little ouches and poop can each be switched off.
 - The microphone is off unless you switch it on. Then a shout calls the dinosaurs; nothing is recorded.
 - It works offline and can be put on the home screen. A park moves to another tablet with a QR code. On an iPhone or iPad the game on the home screen keeps its own park, apart from Safari: put it on the home screen first, move a park into it with “Save to file” and “Load from file”, and save to a file now and then.
@@ -111,7 +111,7 @@ Verkeerde dino? Hij schudt zijn kop en laat zien wat hij wél eet. Pak het eten 
 - Nieuwe knoppen komen één voor één, en je kunt er geen missen.
 - Op elke plek wonen vier dino’s. Is die vol, dan wacht het volgende nest op een andere plek: tik op het ronde raampje links om erheen te gaan. Op de plekken waar je niet bent staat de tijd stil. Het fluitje (linksonder, naast de deur) roept iedereen hier naar voren, en laat de gezichtjes zien van wie ergens anders woont: tik er een aan en hij komt aanrennen (geen plaats hier: dan ga jij naar hem toe).
 - Een goede manier om te stoppen: de maanknop brengt iedereen naar bed.
-- Verrekijker: één vinger schuift het beeld, twee vingers zoomen. Wat in het midden komt wordt genoemd. Na een paar uur spelen verschijnt er af en toe iets nieuws om te zoeken; de verrekijker fonkelt tot het gevonden is.
+- Verrekijker: één vinger schuift het beeld (een veeg glijdt door), een tik draait het naar die plek, twee vingers zoomen. Wat in het midden komt wordt genoemd. Na een paar uur spelen verschijnt er af en toe iets nieuws om te zoeken; de verrekijker fonkelt tot het gevonden is.
 - Ruzietjes, kleine pijntjes en poep kun je elk uitzetten.
 - De microfoon staat uit tot jij hem aanzet. Dan roept een schreeuw de dino’s; er wordt niets opgenomen.
 - Het werkt zonder internet en kan op het beginscherm. Een park verhuist met een QR-code naar een andere tablet. Op een iPhone of iPad heeft het spel op het beginscherm een eigen park, los van Safari: zet het eerst op het beginscherm, verhuis een park erheen met “Opslaan als bestand” en “Bestand laden”, en sla af en toe op als bestand.
