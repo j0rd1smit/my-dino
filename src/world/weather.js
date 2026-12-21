@@ -78,7 +78,7 @@ export class Weather {
   /** May a shower start now? Only in the park, by day, with nothing else on the stage (not in a close-up: owner, #58). */
   _can() {
     const G = this.game;
-    return G.started && G.mode === 'play' && !G.night && !G.rewards.active && !G.growShow && G.actors.some((a) => !a.removed);
+    return G.director.free('weather') && G.actors.some((a) => !a.removed);
   }
 
   /** A shower comes over (why: 'time' | 'thirst' | a test). Returns false when it cannot now. */

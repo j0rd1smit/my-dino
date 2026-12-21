@@ -199,7 +199,7 @@ export class Learning {
       if (V.trick(k, { learn: true })) this.nextAt = G.time + GAP;
       return;
     }
-    if (G.mode !== 'play' || G.night || G.still || G.travelling || G.rewards?.active || G.growShow || G.presentFlying || G.held) return;
+    if (!G.director.free('learn')) return;
     for (const a of G.actors) {
       const k = this.due(a);
       if (!k || a.frozen || a.asleep || a.busy || a.script || a.growing || a.watching || G.wishes?.of(a) || !['idle', 'walk'].includes(a.state)) continue;

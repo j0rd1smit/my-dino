@@ -115,7 +115,7 @@ export class Wishes {
   update(dt) {
     const G = this.game;
     // wishes rest (and their bubbles hide) while something else has the stage
-    const live = G.started && !G.night && !G.rewards.active && !G.growShow && ['play', 'visit'].includes(G.mode);
+    const live = G.director.free('wish') && ['play', 'visit'].includes(G.mode);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const w = this.list[i], a = w.actor;
       if (a.removed) { this.list.splice(i, 1); continue; }
