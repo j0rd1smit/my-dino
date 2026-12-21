@@ -359,13 +359,38 @@ at the end; the keen run was faster than the 57-gift runs before the last three 
 dinosaurs grew up sooner (259 against 328 – 372): single runs vary by more than one new gift adds. The gap to 10 hours
 is still about 3½ hours of new things (#112).
 
+**The ladder ordered by gameplay** (#143, 21 December 2026: toys at rungs 4, 8, 13, 20, 27, 34, 41, 48, 55, places at
+5, 18, 45; "The gift ladder's order" below). One run per child, before (the old order, `pace.mjs 420 1 keen` and
+`600 1 casual` on 1dcd973) → after (`pace.mjs 600 1 keen`, `600 1 casual`):
+
+| | keen before → after | casual before → after |
+| --- | --- | --- |
+| toys arrive (minutes) | 5, 33, 205, 209, 235, 307, 361, 368, 379 → **6, 21, 51**, 92, 147, 198, 240, 283, 340 | 12, 56, 353, 363, 397, 492, 562, 572, 583 → **13, 43, 88**, 147, 231, 298, 353, 418, 499 |
+| places: beach, snow, desert | 10, 45, 75 → 9, 81, 262 | 19, 76, 126 → 19, 127, 387 |
+| fifth / eighth / tenth dinosaur | 42 / 76 / 203 → 35 / 68 / 200 | 49 / 102 / 292 → 58 / 108 / 292 |
+| every dinosaur grown up | 266 → 260 | 384 → 368 |
+| box 24 / 45 / every gift | 132 / 274 / 380 → 123 / 262 / **369** | 220 / 441 / 584 → 202 / 386 / **541** |
+| 5-minute windows without an event before the last gift | 10 of 73 → 14 of 73 (to minute 365) | 37 of 116 → 35 of 116 (to minute 580) |
+
+The pace did not move beyond the noise of single runs (the boxes cost the same; the dinosaurs grew a little sooner
+in both "after" runs, so the boxes came a little sooner too). What moved is what was asked: the first three toys now
+arrive inside the first hour for a keen child (before: two, then none for 2¾ hours) and inside an hour and a half for
+the casual one, and no stretch between two toys is longer than about an hour (57 minutes, keen) or an hour and a half (84, casual). The keen
+child's empty windows went from 10 to 14 of 73: nothing in the reorder adds or removes an event, so it is the run
+(tricks and growing came at other times). Time stood still: 0 s.
+
 **Making it last longer** (owner, December 2026: "10 h is the final goal … future content will make it happen …
 make sure the pace is easier to extend in the future with minimal migration"). Everything that paces the late game
-grows by appending, and none of it needs a save migration:
-- **A gift**: append its id at the end of `UNLOCK_ORDER` in `src/ladder.js` and at the end of `LINK_IDS` in
-  `src/engine/save.js` (`npm run check` names any id that is missing there). Every later gift costs the last of
-  `STAR_STEPS` (20 stars, about 5–10 minutes of keen play). A park that had everything (`allDone`) gets gift boxes
-  again. The "everything" scenario unlocks the whole ladder with `"*"`; `PINNED` in save-compat.mjs may lag behind.
+grows by adding, and none of it needs a save migration:
+- **A gift**: put its id in `UNLOCK_ORDER` in `src/ladder.js` **where it is nice to get** (owner, 19 December 2026,
+  #143: the ladder is ordered by gameplay value; see "The gift ladder's order" below), and append it at the end of
+  `LINK_IDS` in `src/engine/save.js` (`npm run check` names any id that is missing there; that list is the link's
+  number table and is never reordered). A gift in the middle is safe: a park gets the first id it has not got
+  (`Game._nextUnlock`), and star prices go by the number of boxes opened, not by the rung. Every later gift costs the
+  last of `STAR_STEPS` (20 stars, about 5–10 minutes of keen play). A park that had everything (`allDone`) gets gift
+  boxes again. `npm run check` checks the ladder's shape (below). `FIRST_LADDER` (the first ladder's 24, for a save
+  from before `allDone`) never changes. The "everything" scenario unlocks the whole ladder with `"*"`; `PINNED` in
+  save-compat.mjs may lag behind.
 - **A species**: add it at the end of `SPECIES` (the egg order); from the ninth egg on a nest waits until the
   youngest is grown up (`LATE_EGG`), so each late species adds roughly its whole growing-up time. Add it,
   grown up, to the "everything" scenario with its favourite thing (`npm run check` says so if you forget).
@@ -373,6 +398,30 @@ grows by appending, and none of it needs a save migration:
   45 minutes after the last.
 - Old saves keep what they have; unknown ids in a save or a link travel as plain names (`keepUnknown`, `toNum`).
 Then run `node tools/pace.mjs 600 1 keen` and add the numbers here and in the README.
+
+**The gift ladder's order** (owner, 19 December 2026, #143: "ordered by when it is nice to unlock it for the gameplay";
+this replaced "toys come last", when the big ball, the sandpit and the seesaw were the last three gifts and no toy came
+between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
+- **Toys change play the most**: they come early and spread out, at rungs 4, 8, 13, 20, 27, 34, 41, 48 and 55 (about
+  50 minutes apart for a keen child after the first hour; three in the first hour). Which toy where, by what it needs:
+  the trampoline (4) and the **sandpit** (8, every tap throws sand and turns up a find: it needs nobody, nothing can
+  fail; flat, so it fits a park of three) and the **drum** (13, tap, boom, they dance) work with anybody; the
+  **seesaw** (20) works alone (he is the other rider) and with 7–8 dinosaurs pairs are common; the **big ball** (27)
+  is best with many to pass to; the **stick** (34) is the ball again, so mid-game; the **kite** (41) is a spectacle for
+  the long late game; the **tug rope** (48) wants a same-eater pair of one size, plenty once everybody is grown up; the
+  **frisbee** (55) is the stick that flies. No toy needs two dinosaurs: each toy for two has a solo game that also pays
+  its wish.
+- **Places come when they are nice to have** (#144): the beach (5) half an hour before the fifth dinosaur even for a
+  slower child, the snow (18) once the family fills two places, the desert (45) late and scenic, after every species.
+  A place is never *needed* from the ladder: a nest that fits nowhere opens the next place itself ("Areas").
+- **Outfits and decorations** fill the rungs between (in the order they were added; the owner: "filler").
+- **Rules** (`npm run check`, `tools/save-compat.mjs`): rung 1 the binoculars, 2 a hat, 3 a decoration (each opens its
+  button: "When things arrive"); the places in `AREA_IDS` order; at most 12 rungs between two toys and never three
+  toys in a row.
+- **A park from before the reorder** goes on with the first gift of the new order it has not got, so a mid-game park
+  first catches up on the toys it missed (the sandpit, the drum, the seesaw, the big ball); `_nextUnlock` never gives a
+  third toy in a row (after two toys the first missing outfit, decoration or place comes first), so they come two at
+  a time. A new game never needs that rule.
 
 **The sights channel** (#109). Nine later binocular sights arrive on the play clock (`save.playT`:
 only play mode counts; not night, not time standing still, not a reward, a growing-up show or a
@@ -484,7 +533,7 @@ does something. Every tap is a boom at once; the pattern does not pile up under 
 those standing about, sitting or strolling dance (never one on its way to its food, playing, or in a
 squabble). Its free-play star is the dance's (36 s cool-down per dinosaur, the park-wide 30 s clock).
 
-**The tug rope** (a gift, after the kite): a thick knotted rope (blue and yellow bands, a red knot in the
+**The tug rope** (a gift, rung 48): a thick knotted rope (blue and yellow bands, a red knot in the
 middle, a knobbly knot at each end). Taken out it drops onto the grass with a small bounce, inside the park
 and never on top of a thing (it hops aside if something is put down on it). It is the prop of **tug of
 war** (see *They play together*): two free dinosaurs of about the same size come for it. With nobody to
@@ -506,7 +555,7 @@ pays its wisher through the dance (`party(fan)`). The big ball, the tug rope and
 somebody is called to play (`Items._granted`): the wisher's cheer is cut short so it is free to play (together.js
 leaves dinosaurs with a wish alone), it is the one that plays, and the toy's own pay is off for 30 s: one star.
 
-**The big ball** (the second-last rung, December 2026): a striped beach ball, radius 0.55 (`BIGBALL_R`),
+**The big ball** (a gift, rung 27; December 2026): a striped beach ball, radius 0.55 (`BIGBALL_R`),
 light and bouncy (its own flight, `bigStep`: high bounces, slow roll). Too big for a mouth: never carried or
 fetched. Brought (beside the one that wished for it) or flicked (a tap is a short push), it bounces in, and once
 it is down two free dinosaurs play **pass** with it (*They play together*); if only one is free it plays alone
@@ -517,7 +566,7 @@ nothing for 30 s (`paidAt`): flicking it again and again is no star farm. A game
 nothing, and now and then (one in 40–80 s) a free dinosaur plays with it alone, unpaid. Not a big standing toy;
 it counts for the cap.
 
-**The sandpit** (the last rung): a red toy frame of sand, 2.6 m across (a grown-up digs at it and an Ankylosaurus
+**The sandpit** (a gift, rung 8): a red toy frame of sand, 2.6 m across (a grown-up digs at it and an Ankylosaurus
 bathes in it; the bright frame shows it on the beach and in the desert too), flat (walkable, like the rope). Every
 tap on it or up to 0.4 m beside it answers: darker sand flies up at the finger with a ring and a soft scoop (one
 scoop sound per 0.12 s when mashed); at most once per 1.5 s a find pops up (duck, bone, shell, sea star; never an
@@ -530,8 +579,7 @@ sand, no pay. At night it stays out (the only toy that does, and it is not tidie
 puff, nobody comes, nothing turns up. It never lies under a thing
 (hops aside), puddles keep off it, rain darkens it. Not a big standing toy; it counts for the cap.
 
-**The seesaw** (rung 60, December 2026, appended after the sandpit; `tools/pace.mjs` was not re-run for it: with the
-pace above it arrives after every other gift, after every dinosaur has grown up in the keen run). How it plays: he
+**The seesaw** (a gift, rung 20; December 2026). How it plays: he
 brings it (or taps it) and two free ones of about the same size (`seesawSimilar`, looser than tug of war's `similar`:
 any kind of eater (`SEESAW_MIXED_EATERS` on, owner 21 December 2026), within one stage, bodies within 2.2×, no head-height rule) ride it,
 four to six rides, balance, hop off, cheer. With nobody to pair it waits up to 3 s, but only if two could come free soon
@@ -696,7 +744,7 @@ with a pop and the pointing hand exactly when its reason is on screen.
 | after his fourth wish | poop; **thirsty flowers** (a bed or the flower row; on a phone only a bed); with the close-up also **rain showers** (a puddle: mud → a wash; from the first mud on the sponge stays in the close-up, #72) | something new once the basics sit; each comes now and then, never two care tasks over the limit (thirsty flowers do not count, #73) | |
 | a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log, wobble-stone, cone heap; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
 | with its decoration | washing (the Ankylosaurus' mud puddle makes it muddy), watering (a flower bed can droop) | the thing brings its task | |
-| later gift boxes | more toys (trampoline, stick; then the frisbee and the drum, #107), hats, decorations, the other places | | |
+| later gift boxes | a toy about every seventh box (trampoline, sandpit, drum, seesaw, big ball, stick, kite, tug rope, frisbee: "The gift ladder's order"), the places, hats and decorations between | | |
 | after about 2½ hours of play | **a new thing to find with the binoculars**, one at a time (nine, #109): the binoculars pop and twinkle until it is found | the late game, when the gift boxes thin out, still brings something new; nothing he must do | `SIGHT_DUE` on `playT`: 150, 182, 217, 255, 295, 337, 381, 426, 471 min |
 
 **Never stuck** (owner: "the progress path is a bit too linear now. That is dangerous in
@@ -721,15 +769,27 @@ option")**. Brainstormed by four sub-agents (toddler game design, pre-reader UX,
 architecture, wild variations); the choice:
 
 - **The places are the areas**: valley, beach, snow, desert (in that order). The valley is his
-  from the start; a place opens with its gift box (as before: `beach`, `snow`, `desert` are
-  still in `UNLOCK_ORDER`, so the pace of gifts did not change), or when a nest fits nowhere
-  (below). The place tile no longer switches the scenery; each area has its own scenery, its
+  from the start; a place opens with its gift box (`beach`, `snow`, `desert` are rungs 5, 18 and 45 of
+  `UNLOCK_ORDER`, placed where a place is nice to have: #144, "The gift ladder's order"), or when a nest
+  fits nowhere (below). The ladder is a nicety, never a requirement. The place tile no longer switches the scenery; each area has its own scenery, its
   own decorations (the places pocket puts them in the area he is in) and its own waiting present.
 - **Four dinosaurs per area, on every screen** (`AREA_ROOM`). It was 4 on phones and tablets
   and 5 on a big screen (#94); a fixed number makes a save mean the same on every device (a
   park moved by link to a phone must not overflow). The big screen keeps its bigger paddock.
   Eight species fill two areas; the other two are room for later (more species, #101) and for
   spreading the family out.
+- **Room for everybody** (owner, 19 December 2026, #144: "there must never be a case where a dinosaur has no place to
+  live"; his decision: keep both, the ladder gives places as nice gifts and the nest opens one whenever a dinosaur
+  needs it). The room is `AREA_ROOM × AREA_IDS.length` = 4 × 4 = **16 dinosaurs**. A nest goes where he is if there is
+  room, else to a place he has with room and no present waiting, else **the next place opens for it** (`_eggArea`; the
+  ladder then skips that place's gift box). A park loaded from a link or a file that has too many in one place gets
+  the next place opened for them (`fitAreas`). Because a nest is due only while a species is missing, S species need
+  at most S − 1 dinosaurs and the nest: `npm run check` fails when there are more species than 16 (a 17th needs a new
+  place first, #114; past 16 `fitAreas` would put one over the limit), and prints a note past 12 (no spare place).
+  The one case where a nest waits: every place he has is full or (if he is not in it) has a present waiting. Nobody is
+  homeless then, the nest comes once he opens one of those boxes; nothing points at those windows. With the desert at
+  rung 45 (after every species in the measured runs) that needs a child who leaves boxes unopened in two places.
+  Checked by `tools/smoke-places.mjs` (full suite).
 - **Nobody ever leaves by itself.** No gate, no goodbyes, no change-overs, no choosing who
   goes. Every dinosaur stays in its area until he moves it.
 - **Time stands still in the other areas.** Only the area he is in is built (actors); the

@@ -113,7 +113,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 - **Stars buy gift boxes only.** Meter full (`STAR_STEPS` in game.js: 3, 5, 7 … 20 stars,
   indexed by `save.rewards`) → a gift box flies out of the meter into the park. Gift boxes
   hand out `UNLOCK_ORDER` (outfits, places, decorations and toys – ids are unique across the
-  catalogues; the favourite things are not in it). When everything is unlocked no box comes (`Game._nextUnlock()` is null: `_checkMeter` keeps the stars, owner: never an empty box). A box that would be empty (an old save's `party` box, or one waiting in another area when the last thing was unlocked) never lands: `_emptyBox` drops it and gives its stars back (`rewards` one less), `_sweepEmptyBoxes` at start and after every gift.
+  catalogues; the favourite things are not in it; ordered by gameplay value, #143: `Game._nextUnlock()` gives the first id not in `unlocked`, but never a third toy in a row). When everything is unlocked no box comes (`Game._nextUnlock()` is null: `_checkMeter` keeps the stars, owner: never an empty box). A box that would be empty (an old save's `party` box, or one waiting in another area when the last thing was unlocked) never lands: `_emptyBox` drops it and gives its stars back (`rewards` one less), `_sweepEmptyBoxes` at start and after every gift.
 - At most one present stands in the park (`game.present`, `game.here.pending` = `save.areas[save.area].pending`); a nest that is
   due waits until the gift box has been opened, and the other way round. Every area keeps its own
   waiting present; at most one nest waits in all areas together (`_eggDue`). A nest that does
@@ -1328,7 +1328,7 @@ directions are chosen with room to roll (`room()`: in a one-baby park 3 m deep t
 much), and `reAim` turns the plan round after 4 s. `game.ballChoice` (`'bring'`, `'play'`,
 `'friend'` or `{ moves, end, passes }`) fixes the choice for tests.
 
-**The big ball and the sandpit** (December 2026, the last two rungs; all in `items.js`, no new files).
+**The big ball and the sandpit** (December 2026, gifts; first the last two rungs, since #143 rungs 27 and 8; all in `items.js`, no new files).
 `BigBall extends Ball` with its own mesh (a gore-by-gore beach ball) and flight (`bigStep`: g 9, bounce 0.72,
 slow roll; `Items.bigSpeed(dist, up)` finds the speed for a distance by running that same flight). It is never
 carried: `findThrownBall` only looks at `balls[0]`. Fields: `user` (a game of pass), `claimedBy` (a solo

@@ -9,7 +9,7 @@ import { Beds } from './world/beds.js';
 import { Actor, WATCH_OUT } from './dino/actor.js';
 import { stageForXp } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
-import { UNLOCK_ORDER } from './ladder.js';
+import { UNLOCK_ORDER, FIRST_LADDER } from './ladder.js';
 import { OUTFITS, STARTER_OUTFITS, applyOutfit } from './dino/outfits.js';
 import { Squabble } from './dino/care.js';
 import { Together } from './dino/together.js';
@@ -293,8 +293,8 @@ export class Game {
       // (stars kept while everything was unlocked: a newer version with new gifts pays one box at once, then the usual
       // pace; without this a meter of 1,000 stars would hand out fifty boxes in a row, #112. Only then: stars earned
       // while a box waited unopened, or in a close-up, are his (review). allDone is new: a save from before it counts
-      // as "everything" when it had the first ladder's 24 things.)
-      const done = this.save.allDone ?? UNLOCK_ORDER.slice(0, 24).every((u) => this.save.unlocked.includes(u));
+      // as "everything" when it had the first ladder's 24 things: FIRST_LADDER, frozen, since the ladder was reordered, #143.)
+      const done = this.save.allDone ?? FIRST_LADDER.every((u) => this.save.unlocked.includes(u));
       if (done && this._nextUnlock() && this.save.stars > this.starsNeeded) this.save.stars = this.starsNeeded;
       this.save.allDone = !this._nextUnlock();
       this.persist();
@@ -749,8 +749,20 @@ export class Game {
     this.hud.setMeter(Math.min(1, this.save.stars / this.starsNeeded), !!this.present);
   }
 
-  /** What the next gift box holds (null: everything is unlocked. Then a full meter sends nothing, owner: no box with nothing in it). */
-  _nextUnlock() { return UNLOCK_ORDER.find((u) => !this.save.unlocked.includes(u)) ?? null; }
+  /**
+   * What the next gift box holds (null: everything is unlocked. Then a full meter sends nothing, owner: no box with nothing in it).
+   * The first id of the ladder he has not got; but never a third toy in a row (#143): when his last two gifts were toys
+   * (`unlocked` is in the order they came) the first missing outfit, decoration or place comes first. A new game never
+   * needs that (no two toys stand side by side in the ladder); a park from before the reorder catches up on the toys it
+   * missed two at a time.
+   */
+  _nextUnlock() {
+    const U = this.save.unlocked, missing = UNLOCK_ORDER.filter((u) => !U.includes(u));
+    if (!missing.length) return null;
+    const toy = (u) => TOY_IDS.includes(u);
+    if (toy(missing[0]) && U.length >= 2 && toy(U[U.length - 1]) && toy(U[U.length - 2])) return missing.find((u) => !toy(u)) ?? missing[0];
+    return missing[0];
+  }
 
   /**
    * A new egg is earned by raising the baby: as soon as nobody in the family is a baby any

@@ -1702,6 +1702,26 @@ failing step log more instead of re-running it:
 - In an upright phone viewport (412×860, `?try=` park) `game.time` did not advance at all (not looked
   into; probably the "turn it sideways" rule): look at upright layouts on an upright tablet (768×1024).
 
+## Reordering the gift ladder (#143, #144, December 2026)
+
+- **A reorder is safe because nothing stores a rung.** `save.unlocked` is a set of ids (in the order they came),
+  `_nextUnlock` takes the first id not in it, and a box's price goes by `save.rewards` (how many boxes), not by which id
+  is in it. The one rung assumption hid in a constant: `UNLOCK_ORDER.slice(0, 24)` meant "the ladder as it was before
+  `allDone`", which a reorder silently changes. Such a list must be written out and frozen (`FIRST_LADDER`). Grep for
+  `slice(`, `indexOf` and `[n]` on an ordered list before reordering it.
+- **A reorder reaches old parks in one go.** A mid-game park lacked exactly the toys that moved forward, so the new
+  order would have handed it four toys one box after another. Simulate "the next ten boxes for a park that stopped at
+  rung k" for several k before deciding (the design is in the #143 work); a three-line rule (`_nextUnlock`: never a
+  third toy in a row) fixed it for every park without a migration.
+- **The issue drafts' numbers were from older runs.** "Three and a half hours without a toy" came from the 45-gift
+  run (box 36 at 262 min); measured on the 60-gift game it was 2¾ h. "Stuck with 16 species" is off by one (a nest is
+  due only while a species is missing: 16 fit). Re-measure before quoting.
+- **`pace.mjs` prints only at the end**: a 600-minute run takes about an hour of wall time, and a server that dies in
+  between loses it all. Start the server as a background task of its own, not with `nohup … &` inside a shell call
+  (that one was gone after the call ended).
+- **A later baby grows at `BABY_RATE`** (0.5 from the fourth on): `xp = 19; reward(a, 'test', 1, 0)` leaves the fourth
+  at 19.5, still a baby. Start a test's "one more point" just under the line (19.95).
+
 ## A fallback that returns the first choice is often the blocked one (December 2026)
 
 `standBeside` (favourites.js) tried six sides of a favourite thing and, when none was free, fell back to the
@@ -1711,6 +1731,9 @@ A seeded repro (move the thing and the dinosaur to 40 random places, put a nest 
 it 11 times in 40; adding a free spot pulled in from the fence and the two sides in front of the thing as last
 choices made it 0 in 120. Lesson: when a step depends on where something random landed, write the 40-layout
 repro first: one failing run in the suite is a symptom, the repro gives the rate and proves the fix.
+A later run found a third layout (a big dinosaur in a small park, every side taken): now a side blocked only by
+decorations is still used as before (they never move), but a nest, a box, the seesaw or a trampoline on every side
+means no visit now; it tries again later.
 
 ## Touching, after the play test with parents (#130–#132, December 2026)
 
@@ -1744,3 +1767,19 @@ repro first: one failing run in the suite is a symptom, the repro gives the rate
   a new game's baby almost always has a wish open. The tap now shows the wish instead of a trick and keeps its star;
   whether it should is a question for the owner. Run pace on main and on the branch the same day: the table in
   game-loop.md is from an older game.
+
+## Steps that pass in a worktree and fail in the full suite (December 2026, play test 3 merges)
+
+Five merges in a row passed their own modules and failed in the full suite. Every failure was a step that
+assumed one layout or one exact number, where the full suite's long-lived page has another:
+- **the species in the main page varies** (a T. rex at its roar rock, an Ankylosaurus in its mud): a step about
+  "the spot beside its thing" must know things it stands on (`standOn`, up to 0.45 m from the middle);
+- **a moving sight** (the dragonfly) is gone by the time a step waits for it to be found "again";
+- **a first find always pays its star**, so a glide can pay two; "no second star" means "no more than before";
+- **a star too many fills the meter, and a gift box blocks the close-up** two steps later: a failure there is
+  usually an earlier step's extra star (open the box first);
+- **a stroked dinosaur holds still 1.5 s** (#132) and joins no game: a test's calm-down must clear `stillT`;
+- **a timer counted from a touch inside a sheet** that is opened from outside it closed the sheet at once on a
+  page older than a minute (a real bug only the long suite page showed).
+Lesson: a new module's steps should start from a known layout (place the dinosaur, clear the park) and compare
+with the state before them, not with absolute numbers; and a long page is a test condition of its own.

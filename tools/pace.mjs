@@ -128,7 +128,7 @@ for (const name of profilesArg.split(',')) {
     const nSpecies = await page.evaluate(`import('./src/dino/species.js').then((m) => m.SPECIES_IDS.length)`);
     if (nSpecies !== SPECIES_N) console.warn(`note: ${base} plays ${nSpecies} species, this checkout has ${SPECIES_N}: BASE serves another checkout`);
     await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES}, ${SESSION}, ${nSpecies}, ${XP_ADULT})`);
-    await page.waitForFunction('window.__bot.done', null, { timeout: (10 + MINUTES * 0.12) * 60000, polling: 1000 } /* (600 minutes of play take about 40 real ones) */);
+    await page.waitForFunction('window.__bot.done', null, { timeout: (30 + MINUTES * 0.2) * 60000, polling: 1000 } /* (600 minutes of play take about 40 real ones, an hour on a busy machine; 30 took over 13 there) */);
     const out = await page.evaluate(`({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events, still: Math.round(window.__bot.still ?? 0), trips: window.__bot.trips,
       hand: game.coach ? { perMin: Array.from(game.coach.stats.perMin, (x) => x ?? 0), n: Object.entries(game.save.learn ?? {}).filter(([k]) => game.coach.learned(k)).length, bySkill: game.coach.stats.bySkill } : null })`);
     // the longest stretch without any event, and how many sessions (SESSION minutes, else 5) had none

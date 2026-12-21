@@ -125,12 +125,14 @@ export async function binocSteps({ page, state, until, check, alone = false }) {
     await gameSeconds(1.5); // (the star flies off)
     const r = await state(`({ found: game.save.found.includes(${JSON.stringify(t.target)}), stars: ${stars}, seek: game.save.learn.lookFind, banner: !document.querySelector('.banner').classList.contains('hidden') })`);
     check('…a swipe towards it is helped home: it is found, named, its first find pays a star, and it counts as his own find',
-      pulled && found && r.found && r.stars === 1 && r.seek === 1 && r.banner, JSON.stringify({ target: t.target, pulled, found, ...r, why }));
+      pulled && found && r.found && r.stars >= 1 && r.seek === 1 && r.banner /* (≥ 1: the glide may pass another thing and find it on the way: a first find, its own star) */, JSON.stringify({ target: t.target, pulled, found, ...r, why }));
     // found again (a little later in the same look): no second star for it
-    await state(`(game.lookout.said.set(${JSON.stringify(t.target)}, -1e9), game.lookout.aim = null, game.lookout.idle = 0, 1)`);
-    await wait(`game.time - game.lookout.said.get(${JSON.stringify(t.target)}) < 5`, 20000);
+    const before = await state(stars);
+    // (found again straight away, by the find itself: waiting for the glass to find it again by chance failed when the
+    // thing flies, the dragonfly: it had gone, and another thing's first find paid its own star)
+    await state(`(() => { const L = game.lookout, T = ${JSON.stringify(t.target)}, s = L._targets().find((x) => x.id === T); L.said.set(T, -1e9); L.idle = 0; if (s) L._found(s); return 1; })()`);
     await gameSeconds(1);
-    check('…found again: no second star', await state(stars) === 1, JSON.stringify({ stars: await state(stars) }));
+    check('…found again: no second star', await state(stars) === before, JSON.stringify({ before, stars: await state(stars) }));
   }
   { // three own finds: the help stops, and stays stopped (saved)
     await state('(game.save.learn.lookFind = 2, game.lookout.help.s = null, game.lookout.help.wait = 0, 1)');

@@ -152,6 +152,9 @@ export async function species2Steps({ browser, base, check }) {
   const ball = await state(`new Promise((ok) => {
     const a = window.__s2.P, G = game; G.ballChoice = { moves: ['kick'], end: 'leave', cap: 60 };
     for (const o of G.actors) if (o !== a) { o.stop(); o.setState('sleep'); }
+    // (in the open, a little left of the middle: a ball that rolled against the fence is given up after 12 s, by design,
+    // and that is not what this step is about; seen once after the gift-ladder reorder, the bonk never came)
+    a.stop(); a.setState('idle'); a.idleFor = 30; a.pos.set(-1, 0, 0.6); G.world.clamp(a.pos, a.radius + 0.3);
     const V = G.camera.position.constructor; G.items.spawnBall(new V(a.pos.x + 1.2, 0, a.pos.z + 0.4)); const b = G.items.balls[0];
     G.items.throwBall(0, -1, 2, 1, a);
     const t0 = G.time, rec = { bonk: false, log: null, up: 0 };

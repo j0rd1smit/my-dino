@@ -29,7 +29,7 @@ export async function togetherSteps({ page, state, until, check, alone = false }
          G.wishes.off = true; G.squabble?.cancel(); G.items.clear(); G._clearHeld?.();
         for (const w of [...G.wishes.list]) G.wishes._end(w, false, true);
         for (const a of G.actors) { if (a.removed) continue; a.data.ouch = null; if (a.mud) { G.mud?.clean?.(a); a.mud = null; } if (a.frozen || a.asleep) continue; // (mud: a grown-up Ankylosaurus in the main page may have rolled in its own mud, and a muddy one does not play)
-          a.stop(); if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0; a.setState('idle'); a.idleFor = 30; a.cool.fav = 1e9; }
+          a.stop(); if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0; a.setState('idle'); a.idleFor = 30; a.cool.fav = 1e9; a.stillT = 0; } // (stillT: a dinosaur just stroked holds still a moment and joins no game, #132)
         window.__st = G.save.stars; window.__xp = G.actors.map((a) => a.data.xp);
         return 1;
       },
@@ -37,7 +37,7 @@ export async function togetherSteps({ page, state, until, check, alone = false }
       pair() { const L = G.actors.filter((a) => !a.removed).sort((p, q) => p.stage - q.stage || p.radius - q.radius); return [L[0], L[1]]; },
       lead() { const L = G.actors.filter((a) => !a.removed); const top = L.reduce((m, a) => (a.stage > m.stage ? a : m)); return [top, L.filter((a) => a.stage < top.stage).sort((p, q) => q.radius - p.radius)[0]]; },
       // (a game that did not start is a finished one with nothing in its log: the checks fail with that, nothing throws)
-      start(kind, players, opts) { const g = T.start(kind, players, opts); window.__g = g ?? { done: true, log: ['not started: ' + T.canStart() + ' ' + JSON.stringify((players ?? []).map((a) => [a?.data.sp, a && T.free(a), a?.state, !!a?.frozen, !!a?.script, !!a?.busy, !!a?.watching, !!a?.growing, !!a?.fav, !!a?.mate, !!a?.bp, !!G.wishes.of(a), !!a?.mud, !!(a?.food && !a.food.gone), !!a?.outside, G.zone?.owner === a]))], players: [], extra: new Map(), beat: 'none', its: [] }; window.__log = window.__g.log; return !!g; },
+      start(kind, players, opts) { const g = T.start(kind, players, opts); window.__g = g ?? { done: true, log: ['not started: ' + T.canStart() + ' ' + JSON.stringify((players ?? []).map((a) => [a?.data.sp, a && T.free(a), a?.state, !!a?.frozen, !!a?.script, !!a?.busy, !!a?.watching, !!a?.growing, !!a?.fav, !!a?.mate, !!a?.bp, !!G.wishes.of(a), !!a?.mud, !!(a?.food && !a.food.gone), !!a?.outside, G.zone?.owner === a, !!a?.underFinger]))], players: [], extra: new Map(), beat: 'none', its: [] }; window.__log = window.__g.log; return !!g; },
       // where a finger reaches this one (on the canvas, and the game's own picking says it is this one); null if nowhere
       at(a) {
         const V = a.pos.constructor, pts = [a.centre(), ...a.model.hitSpheres().map((s) => new V(s.x, s.y, s.z))];
