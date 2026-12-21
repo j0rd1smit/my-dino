@@ -852,8 +852,8 @@ export class Game {
     for (const a of this.actors) if (!a.busy) { a.lookTarget = pos; a.lookTime = 5; }
     const p = _v.copy(pos).setY(0.5).project(this.camera), area = this.save.area;
     // (the flight is a picture on the wall clock; the landing is on game time, so a slow frame or a hidden tab cannot reorder it, #78)
-    this.hud.flyPresent(kind, (p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, () => this._updateMeter(), null);
-    this.after(1.7, () => this._presentArrived(pending, pos, area));
+    const pic = this.hud.flyPresent(kind, (p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, () => this._updateMeter(), null);
+    this.after(1.7, () => { pic?.(); this._presentArrived(pending, pos, area); }); // (the picture waits at its end point until the box is in the park: a slow tablet's game clock runs behind the wall clock)
   }
 
   /**
@@ -864,7 +864,7 @@ export class Game {
   _presentArrived(pending, pos, area = this.save.area) {
     this.presentFlying = false;
     if (area !== this.save.area) return; // (he went elsewhere meanwhile: it waits in its own area)
-    if (this.mode === 'play' && !this.night && !this.rewards.active && !this.growShow) this._landPresent(pending, true, pos);
+    if (this.director.free('land')) this._landPresent(pending, true, pos); // (not under the album either: it waits in the save and comes when it closes)
   }
 
   /** Put the waiting present into the park (fresh = it just flew in; otherwise it was saved from last time). */
@@ -1345,7 +1345,7 @@ export class Game {
     this.save.stars++;
     const p = _v.copy(worldPos).project(this.camera);
     this.hud.flyStar((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, () => { this.audio.sfx('star'); this._updateMeter(); });
-      this.director.hold(1); // (the flight is a picture; a full meter turns into a present once the star is in: engine/director.js)
+    this.director.hold(1); // (the flight is a picture; a full meter turns into a present once the star is in: engine/director.js)
     this.persistSoon();
   }
 

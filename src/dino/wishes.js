@@ -322,7 +322,7 @@ export class Wishes {
     if (S.sleepy == null || G.night) return;
     const a = G.actorById(S.sleepy);
     if (!a || a.removed) { S.sleepy = null; return; } // (not in the park this morning: a reload on a smaller screen)
-    if (a.asleep || a.state === 'drowsy') { G.after(1, () => this.morning()); return; } // (still in bed: it is paid as it gets up, not over a sleeping head)
+    if (a.asleep || a.state === 'drowsy') { G.after(1, () => this.morning(), 'morning'); return; } // (still in bed: it is paid as it gets up, not over a sleeping head)
     this.woke(a);
   }
 

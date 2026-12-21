@@ -96,19 +96,28 @@ One answer to "is the stage free?", and the big moments worked out from the save
 - **`STAGE`**: per kind (`moment`, `grow`, `travel`, `look`, `visit`, `moon`, `game`, `learn`, `visitor`, `care`,
   `weather`, `garden`, `coach`, `arrive`, `wish`, `whistle`) the list of **`FACTS`** that block it (`off` = not
   started, `away` = travelling, `night`, `still`, `mode` ≠ play, `scene` = a reward scene, `show` = growing up,
-  `flying`, `present`, `growing`, `held`, `sheet` = the album or the grown-ups' page). `G.director.free(kind)` /
+  `flying`, `present`, `growing`, `held`, `playing` = a game of their own, `sheet` = the album or the grown-ups' page). `G.director.free(kind)` /
   `why(kind)` (the first fact that blocks, or ''). Callers add only what is about one dinosaur or one toy. When the
-  director came every kind kept exactly the blockers its old hand-written test had, with one addition: moments wait
-  under the album (`sheet`). A new big state is one row in `FACTS` and a word in the kinds it blocks.
+  director came every kind kept exactly the blockers its old hand-written test had, with these additions: moments wait
+  under the album (`sheet`), while he carries food (`held`) and while they play a game (`playing`), and a box that has
+  flown in lands only where `land` is free (else it waits in the save). A new big state is one row in `FACTS` and a
+  word in the kinds it blocks; `tools/smoke-director.mjs` has a copy of the table (`EXPECTED`) that must be changed
+  with it. Not every check asks it yet: the HUD's own ones (`hud.js`), the visitors' stay (`play` or `look`) and
+  `openPresent` are still written out.
 - **Moments from the save**: `Director.update` (in `Game.step`, every 0.5 s of game time) calls `Game._checkMeter()`
   when `free('moment')` and no `hold` runs. `_checkMeter` works out what is owed: a box waiting in `here.pending`, a
   favourite thing (`favourites.pay`), a nest (`_eggDue`), a full meter. A refused moment comes on a later tick by
-  itself (before, it needed the next star: a favourite thing waiting for its 40 s pause stalled). The old call sites
+  itself (before, it needed the next star: a favourite thing waiting for its 40 s pause stalled). **One at a time,
+  with a pause**: when a tick changes something (a box flies or lands, a nest goes to another place), the next moment
+  waits `PAUSE` (5 s; a nest sent elsewhere was followed by a box 0.5 s later in the review). The old call sites
   became pauses: `hold(2.5)` after the start, `hold(1.5)` after a trip or the first touch after time stood still,
   `hold(1)` after every star (the box flies once the star is in the meter), `hold(1.6)` after a growing-up show,
   `hold(3)` after a gift's scene, `hold(3.5)` in the morning.
 - **Logic on game time**: `hud.flyStar` and `hud.flyPresent` are pictures; the present's landing is
-  `G.after(1.7, _presentArrived)`, which still lands it only in the park (else it waits in the save).
+  `G.after(1.7, _presentArrived)`, which still lands it only in the park (else it waits in the save). The present's
+  picture waits at its end point until the game takes it away (`flyPresent` returns that function; at most 8 s): on a
+  slow tablet the game clock runs behind the wall clock (dt is clamped to 50 ms), and the box would otherwise vanish
+  for a second between the picture and the park.
 - **Tests**: `tools/smoke-director.mjs` (the table, without a browser, and the moments). A test that hides a waiting
   present by setting `game.present = null` must also `game.director.hold(1e9)` (and set `holdUntil = 0` after): the
   director sees the box owed in the save and lands it again. A test that calls

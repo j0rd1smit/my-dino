@@ -26,6 +26,7 @@ export const FACTS = {
   present: (G) => !!G.present, // a gift box, a big present or a nest stands in the park
   growing: (G) => G.actors.some((a) => a.growing && !a.removed), // somebody is about to grow up: the show comes first
   held: (G) => !!G.held, // food in his hand
+  playing: (G) => !!G.together?.on, // a game of their own (tag, tug …, #21): a present would end it
   sheet: (G) => !!G.hud?.overlay && !G.hud.overlay.classList.contains('hidden'), // the album or the grown-ups' page
 };
 
@@ -34,7 +35,8 @@ export const FACTS = {
  * Some callers add a check of their own about one dinosaur or one toy; this is only about the stage.
  */
 export const STAGE = {
-  moment: ['off', 'away', 'present', 'flying', 'show', 'scene', 'mode', 'night', 'still', 'growing', 'sheet'], // a present, a nest, a favourite thing (#62, #64, #66)
+  moment: ['off', 'away', 'present', 'flying', 'show', 'scene', 'mode', 'night', 'still', 'growing', 'sheet', 'held', 'playing'], // a present, a nest, a favourite thing (#62, #64, #66; not while he carries food or they play: review of #78)
+  land: ['mode', 'night', 'scene', 'show', 'sheet'], // a box that has flown in lands in the park (else it waits in the save, #66)
   grow: ['show', 'scene', 'flying', 'mode', 'night'], // a growing-up show (#62: it waits for the morning)
   travel: ['off', 'away', 'mode', 'night', 'scene', 'show', 'flying'], // going to another place
   look: ['off', 'away', 'mode', 'scene', 'show', 'flying'], // the binoculars
@@ -54,6 +56,8 @@ export const STAGE = {
 
 /** How often (game seconds) the director looks whether a moment is owed. */
 const TICK = 0.5;
+/** After a moment (a box flies or lands, a nest goes to another place, a favourite thing comes): the next one waits this long. */
+export const PAUSE = 5;
 
 export class Director {
   constructor(game) {
@@ -84,6 +88,14 @@ export class Director {
     const G = this.game;
     if (G.time < this.holdUntil || !this.free('moment')) return;
     this.ticks++;
+    const before = this._sig();
     G._checkMeter();
+    if (this._sig() !== before) this.hold(PAUSE); // (one at a time, with a pause: a nest sent elsewhere was followed by a box 0.5 s later, review of #78)
+  }
+
+  /** What the moments have done so far: changes when one comes. */
+  _sig() {
+    const G = this.game;
+    return `${!!G.present}|${!!G.presentFlying}|${Object.values(G.save?.areas ?? {}).filter((A) => A?.pending).length}|${G.save?.rewards}`;
   }
 }

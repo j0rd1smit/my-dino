@@ -1929,6 +1929,12 @@ A fresh reviewer found four ways a needed hand never came, none visible in the p
   (the table step in `tools/smoke-director.mjs` pins them); only one was added on purpose (moments wait under the
   album). Unifying them all would have changed when rain, piles or games may start, and that is a design decision,
   not a refactor.
+- **Polling changes the pace, not only the order.** The review of the director: moments started by events came
+  "just after a kind act" by accident; polled, they come the moment the stage is free, which can be while he carries
+  food or right after another moment (a nest sent elsewhere, then a box 0.5 s later). Polling needs its own pause
+  and must name what a child is in the middle of (`held`, `playing`), not only the big scenes.
+- **Two clocks need a hand-over.** With the landing on game time and the picture on the wall clock, a slow tablet
+  (game time runs slower below 20 fps) showed a second with no box anywhere. The picture now waits for the game.
 - **Two servers on one port.** A helper had a baseline copy of the site served on the port I picked; my server died
   with EADDRINUSE and my first quick smoke silently tested the wrong code. Check that the server serves the new file
   (`curl -s -o /dev/null -w "%{http_code}" …/src/engine/director.js`) before trusting a run.

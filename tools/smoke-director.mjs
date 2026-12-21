@@ -7,15 +7,27 @@
 // recorded in game time by a wrapper round the director's tick.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { Director, FACTS, STAGE } from '../src/engine/director.js';
+import { Director, FACTS, STAGE, PAUSE } from '../src/engine/director.js';
+
+// The table as it is meant to be (a copy on purpose: a fact that drops out of a row, or a new one, fails here until it
+// is changed in both places, deliberately). Every row kept the blockers of the hand-written test it replaced; moment
+// added sheet, held and playing (review of #78).
+const EXPECTED = {
+  moment: 'off away present flying show scene mode night still growing sheet held playing', land: 'mode night scene show sheet',
+  grow: 'show scene flying mode night', travel: 'off away mode night scene show flying', look: 'off away mode scene show flying',
+  visit: 'away show scene present flying', moon: 'away show flying scene', game: 'off mode night away scene show present flying held',
+  learn: 'mode night still away scene show flying held', visitor: 'off mode night still away scene show present flying', care: 'mode night still scene show',
+  weather: 'off mode night scene show', garden: 'off mode night still scene show', coach: 'off scene show away flying', arrive: 'mode night scene show',
+  wish: 'off night scene show', whistle: 'mode night away present flying scene show',
+};
 
 /** The table itself, without a browser: each fact blocks exactly the kinds that list it, and names itself. */
 function tableSteps(check) {
   const clear = () => ({ started: true, travelling: false, night: false, still: false, mode: 'play', rewards: { active: false }, growShow: null,
-    presentFlying: false, present: null, held: null, time: 0, actors: [{ growing: false, removed: false }], hud: { overlay: { classList: { contains: (c) => c === 'hidden' } } } });
+    presentFlying: false, present: null, held: null, time: 0, together: { on: false }, actors: [{ growing: false, removed: false }], hud: { overlay: { classList: { contains: (c) => c === 'hidden' } } } });
   const set = { off: (G) => { G.started = false; }, away: (G) => { G.travelling = true; }, night: (G) => { G.night = true; }, still: (G) => { G.still = true; },
     mode: (G) => { G.mode = 'visit'; }, scene: (G) => { G.rewards.active = true; }, show: (G) => { G.growShow = {}; }, flying: (G) => { G.presentFlying = true; },
-    present: (G) => { G.present = {}; }, growing: (G) => { G.actors[0].growing = true; }, held: (G) => { G.held = {}; }, sheet: (G) => { G.hud.overlay.classList.contains = () => false; } };
+    present: (G) => { G.present = {}; }, growing: (G) => { G.actors[0].growing = true; }, held: (G) => { G.held = {}; }, playing: (G) => { G.together.on = true; }, sheet: (G) => { G.hud.overlay.classList.contains = () => false; } };
   const wrong = [];
   const G0 = clear(), D0 = new Director(G0);
   for (const kind of Object.keys(STAGE)) if (D0.why(kind)) wrong.push(`${kind} blocked in a quiet park by ${D0.why(kind)}`);
@@ -29,6 +41,10 @@ function tableSteps(check) {
     }
   }
   for (const [kind, list] of Object.entries(STAGE)) for (const f of list) if (!FACTS[f]) wrong.push(`${kind} lists an unknown fact ${f}`);
+  for (const kind of new Set([...Object.keys(STAGE), ...Object.keys(EXPECTED)])) {
+    const has = [...(STAGE[kind] ?? [])].sort().join(' '), want = (EXPECTED[kind] ?? '').split(' ').filter(Boolean).sort().join(' ');
+    if (has !== want) wrong.push(`${kind}: [${has}], expected [${want}]`);
+  }
   check('the director (#78): one table says when the stage is free; every fact blocks exactly the kinds that list it', !wrong.length, wrong.slice(0, 6).join('; '));
 }
 
@@ -66,9 +82,10 @@ export async function directorSteps({ browser, base, check }) {
   const flight = JSON.parse(await state(look));
   const landed = await wait('game.present && game.present.prop.landed', 30000);
   const land = JSON.parse(await state(look));
+  const pics = await state('document.querySelectorAll(".fly.present").length');
   const wait1 = flight.flyAt - (await state('window.__st0'));
   check('…a star that fills the meter: the box flies once the star is in (a second of game time), then lands in the park',
-    flew && landed && wait1 >= 0.9 && wait1 < 3 && land.present === 'gift' && land.stars === 0, JSON.stringify({ wait1: +wait1.toFixed(2), flight, land }));
+    flew && landed && wait1 >= 0.9 && wait1 < 3 && land.present === 'gift' && land.stars === 0 && pics === 0, JSON.stringify({ wait1: +wait1.toFixed(2), flight, land, pics }));
 
   // 2. while it flies the stage is taken: no close-up, no moon (the moon only yawns)
   await state(reset);
@@ -117,6 +134,23 @@ export async function directorSteps({ browser, base, check }) {
   const out = JSON.parse(await state(look));
   check('…a box that flew in during a close-up waits in the save, and lands when the close-up closes',
     inVisit.mode === 'visit' && !inVisit.present && back && out.present === 'gift' && out.stars === 0, JSON.stringify({ inVisit, out }));
+
+  // 6. food in his hand: a box waits (it would turn everybody's head away from the food); dropped, it comes
+  await state(reset);
+  await state('(game.director.holdUntil = 0, game.hold("meat"), game.save.stars = game.starsNeeded, 1)');
+  await gameSeconds(2.5);
+  const held = JSON.parse(await state(`${look.slice(0, -2)}, held: game.held?.id ?? null })`));
+  await state('(game._clearHeld(), 1)');
+  const came = await wait('window.__flyAt != null', 30000);
+  check('…food in his hand: a full meter waits; with the hand empty the box comes', held.held === 'meat' && !held.flying && !held.present && held.why === 'held' && came, JSON.stringify(held));
+  await wait('game.present && game.present.prop.landed', 30000);
+
+  // 7. one at a time, with a pause: after a moment (here a box that waited in the save lands) the next waits PAUSE seconds
+  await state(reset);
+  await state('(game.director.holdUntil = 0, game.here.pending = { kind: "gift", sp: [] }, 1)');
+  await wait('game.present', 30000);
+  const gap = await state('game.director.holdUntil - game.time');
+  check(`…after a moment the next one waits about ${PAUSE} s (a nest sent elsewhere is not followed by a box half a second later)`, gap > PAUSE - 1 && gap <= PAUSE, String(gap));
 
   check('…no page errors in the director steps', !errs.length, errs.slice(0, 3).join(' | '));
   await ctx.close();
