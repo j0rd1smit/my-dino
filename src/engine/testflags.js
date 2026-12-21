@@ -1,0 +1,61 @@
+// Flags for the smoke tests (#60). None of them does anything unless its URL parameter is given:
+// a child's game never has them.
+//
+//   ?seed=N    Math.random is a seeded generator from here on: the same park every run. This module
+//              is the first import of main.js, so it runs before any other module's code.
+//   ?fixed=1   every simulation step is exactly 1/60 s (game.js frame), whatever the frame rate; and
+//              game.advanceUntil() steps the game without drawing (the tests' waits in game time).
+//   ?calm=1    nothing starts by itself: no rain, squabble or ouch, pile, wish, favourite visit or game
+//              of their own. `?calm=weather,games` names only some. A test switches one on again with
+//              `game.calm.weather = false` (wishes and games: `game.wishes.off` / `game.together.off`,
+//              the switches the game already has). Applied by applyCalm() right after the Game is built.
+//   ?fixed=1 also gives the tests game.every(fn) / game.unwatch(fn): fn runs after every simulation step (a
+//              setInterval samples the wall clock, and advanceUntil can run many steps between two of its calls).
+const params = new URLSearchParams(location.search);
+
+if (params.has('seed')) { // (mulberry32, as in dino/skin.js; copied, not imported: an import would run its modules first, unseeded)
+  let a = (Number(params.get('seed')) || 1) >>> 0;
+  Math.random = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export const CALM_KINDS = ['weather', 'ouch', 'piles', 'wishes', 'favourites', 'games'];
+
+/** The test flags that need the game: ?calm (below) and, with ?fixed=1, game.every / game.unwatch. */
+export function applyTestFlags(G) {
+  applyCalm(G);
+  if (!params.has('fixed')) return;
+  const watch = new Set(), step = G.step.bind(G);
+  G.step = (dt) => { step(dt); for (const f of watch) f(); };
+  G.every = (fn) => { watch.add(fn); return fn; };
+  G.unwatch = (fn) => { watch.delete(fn); };
+}
+
+/** ?calm=1 (everything) or ?calm=weather,ouch (only those): wrap the few places where these start by themselves. */
+function applyCalm(G) {
+  const v = params.get('calm');
+  if (v === null) return;
+  const on = v === '' || v === '1' ? CALM_KINDS : v.split(',').filter((k) => CALM_KINDS.includes(k));
+  const C = (G.calm = Object.fromEntries(CALM_KINDS.map((k) => [k, on.includes(k)])));
+  const need = (o, name) => { if (typeof o?.[name] !== 'function') throw new Error(`calm: ${name} is gone`); return o[name].bind(o); };
+  // rain by itself ('time'), or for thirsty flowers ('thirst'); a test's own start('test') always comes
+  const start = need(G.weather, 'start');
+  G.weather.start = (why) => (C.weather && why !== 'test' ? false : start(why));
+  // squabbles and ouches: the grown-ups' switch, for the length of one care step (never saved)
+  const care = need(G, '_careStep');
+  G._careStep = (dt) => {
+    const S = G.save.settings, was = S.ouch;
+    if (C.ouch) S.ouch = false;
+    try { care(dt); } finally { S.ouch = was; }
+  };
+  const canPoop = need(G, 'canPoop');
+  G.canPoop = (a) => !C.piles && canPoop(a);
+  const go = need(G.favourites, 'go');
+  G.favourites.go = (a) => (C.favourites ? false : go(a));
+  if (C.wishes) G.wishes.off = true;
+  if (C.games) G.together.off = true;
+}

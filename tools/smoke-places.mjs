@@ -12,6 +12,7 @@
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { SPECIES } from '../src/dino/species.js';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 const OPEN = Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'whistle'].map((k) => [k, true]));
 const SLOT = 'my-dino-save-v1';
@@ -27,7 +28,7 @@ export async function placesSteps({ browser, base, check }) {
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
-  const wait = (js, ms = 60000) => tp.waitForFunction(js, null, { timeout: ms, polling: 100 }).then(() => true, () => false);
+  const wait = (js, ms = 60000) => gameWait(tp, js, ms, 100).then(() => true, () => false);
   const gameSeconds = async (sec) => { await state('(window.__plT = game.time, 1)'); await wait(`game.time > window.__plT + ${sec}`, 90000); };
   // (nothing asks for anything, nobody gets a bump or a pile, no favourite thing of its own accord: only nests)
   const calm = '(game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), 1)';
@@ -40,13 +41,13 @@ export async function placesSteps({ browser, base, check }) {
   const openPark = async (save) => {
     await tp.goto(base + '/about/', { waitUntil: 'load' });
     await state(`(localStorage.clear(), localStorage.setItem(${JSON.stringify(SLOT)}, ${JSON.stringify(JSON.stringify(save))}), 1)`);
-    await tp.goto(base + '/?autostart=1&q=1&nosw=1&still=0&fast=4', { waitUntil: 'load' });
+    await tp.goto(base + '/?autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0&fast=4', { waitUntil: 'load' });
     await wait('window.game && game.started && game.mode === "play" && game.actors.length > 0');
     await state(calm);
   };
 
   // 1. a full valley (four, the youngest about to be a kid) and no beach yet: the nest opens the beach and waits there
-  await tp.goto(base + '/?try=valley-full&autostart=1&q=1&nosw=1&still=0&fast=4', { waitUntil: 'load' });
+  await tp.goto(base + '/?try=valley-full&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0&fast=4', { waitUntil: 'load' });
   await wait('window.game && game.started && game.mode === "play" && game.actors.length === 4');
   await state(calm);
   // (one point more makes the youngest a kid; a later baby grows at BABY_RATE, so it starts just under 20)

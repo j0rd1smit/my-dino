@@ -6,6 +6,7 @@
 // wait on the game's own log (romp.log) and its clock, never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 /**
  * ctx: { page, state, until, check, alone }. alone: a park of its own (the steps that change the park for good,
@@ -93,9 +94,9 @@ export async function togetherSteps({ page, state, until, check, alone = false }
 
   // 2. tag plays through: both are "it" once, they stay in the park, and nobody is paid for watching
   await state('__tg.quiet()');
-  await state(`(() => { const [a, b] = __tg.pair(); window.__norm = 0; window.__ni = setInterval(() => { const B = game.world.bounds; for (const x of [a, b]) window.__norm = Math.max(window.__norm, (x.pos.x / B.rx) ** 2 + (x.pos.z / B.rz) ** 2); }, 50); return __tg.start('tag', [a, b], { rounds: 2 }); })()`);
+  await state(`(() => { const [a, b] = __tg.pair(); window.__norm = 0; window.__ni = game.every(() => { const B = game.world.bounds; for (const x of [a, b]) window.__norm = Math.max(window.__norm, (x.pos.x / B.rx) ** 2 + (x.pos.z / B.rz) ** 2); }); return __tg.start('tag', [a, b], { rounds: 2 }); })()`);
   const tagOk = await wait('!window.__g || window.__g.done', 90000);
-  const tag = await state(`(() => { clearInterval(window.__ni); const g = window.__g, L = g?.log ?? [];
+  const tag = await state(`(() => { game.unwatch(window.__ni); const g = window.__g, L = g?.log ?? [];
     const order = ['invite', 'boop', 'ready', 'chase', 'caught', 'ready', 'chase', 'caught', 'end', 'end:done']; let i = 0; for (const s of L) if (s === order[i]) i++;
     return { started: !!g, done: !!g?.done, inOrder: i === order.length, its: g?.its.length, norm: +window.__norm.toFixed(2), clear: __tg.clear(), paid: game.save.stars - window.__st + game.actors.reduce((s, a, k) => s + a.data.xp - window.__xp[k], 0), log: L.join(' ') }; })()`);
   check('tag: invite, a boop, chase, caught, swap, chase, caught, and both flop down together; both were "it"', tagOk && tag.started && tag.done && tag.inOrder && tag.its === 2, JSON.stringify(tag));
@@ -136,14 +137,14 @@ export async function togetherSteps({ page, state, until, check, alone = false }
   const fol = await state(`(() => { const [L, f] = __tg.lead(); if (!f) return false;
     window.__moves = []; window.__ahead = 0; window.__far = 0; window.__n = 0;
     for (const x of [L, f]) { x.__play0 = x.play; x.play = function (n, force) { window.__moves.push([x === L ? 'L' : 'f', n, window.__g?.beat]); return x.__play0.call(this, n, force); }; }
-    window.__fi = setInterval(() => { const g = window.__g; if (!g || g.done || g.beat !== 'walk' || g.bt < 1.5) return; window.__n++;
+    window.__fi = game.every(() => { const g = window.__g; if (!g || g.done || g.beat !== 'walk' || g.bt < 1.5) return; window.__n++;
       // (ahead: how far along the leader's own path the follower is past it, from the breadcrumbs. Not ahead in the way
       // the leader looks: round a corner the one behind on the path is beside it for a moment)
       const C = g.crumbs, last = C[C.length - 1], Ld = last.d + L.distTo(last); let near = null, nd = 1.2;
       for (const c of C) { const e = Math.hypot(c.x - f.pos.x, c.z - f.pos.z); if (e < nd) { nd = e; near = c; } }
       const d = f.distTo(L.pos), along = near ? near.d - Ld : -9;
       if (along > window.__ahead) { const f2 = (v) => [+v.x.toFixed(2), +v.z.toFixed(2)]; window.__ahead = along; window.__aheadAt = { leg: g.leg, bt: +g.bt.toFixed(1), L: f2(L.pos), f: f2(f.pos), h: +L.heading.toFixed(2), to: L.target && f2(L.target), fto: f.target && f2(f.target), route: g.route.map(f2) }; }
-      if (d > 4.5) window.__far++; }, 50);
+      if (d > 4.5) window.__far++; });
     return __tg.start('follow', [L, f], { stations: 2 }); })()`);
   let lead = null;
   if (fol) {
@@ -156,7 +157,7 @@ export async function togetherSteps({ page, state, until, check, alone = false }
       done({ ok: __tg.tap(g.lead), beat: g.beat }); }; look(); })`);
     await wait('window.__g.done', 120000);
   }
-  const follow = await state(`(() => { clearInterval(window.__fi); for (const x of game.actors) if (x.__play0) { x.play = x.__play0; delete x.__play0; }
+  const follow = await state(`(() => { game.unwatch(window.__fi); for (const x of game.actors) if (x.__play0) { x.play = x.__play0; delete x.__play0; }
     const g = window.__g, L = g?.log ?? [], M = window.__moves ?? [];
     const stations = L.filter((s) => s.startsWith('station:')).map((s) => s.slice(8));
     const copied = stations.every((m) => M.some(([w, n, beat]) => w === 'f' && n === m && beat === 'copy'));
@@ -296,9 +297,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
   if (+process.env.CPU > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
   const state = (js) => page.evaluate(js);
-  const until = (js, ms = 60000) => page.waitForFunction(js, null, { timeout: ms, polling: 100 });
+  const until = (js, ms = 60000) => gameWait(page, js, ms, 100);
   const T0 = Date.now();
-  await page.goto(base + '/?try=play-together&autostart=1&q=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
+  await page.goto(base + '/?try=play-together&autostart=1&q=1&seed=1&fixed=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length === 3', 30000);
   await state('(game.save.settings.ouch = false, game.save.playT = -1e9, 1)');
   await until('game.mode === "play" && game.actors.every((a) => !a.frozen)', 30000);

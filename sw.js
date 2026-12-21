@@ -16,7 +16,7 @@ const CORE = [
   'src/main.js', 'src/game.js', 'src/ladder.js', 'src/three.js',
   'src/dino/actor.js', 'src/dino/ballplay.js', 'src/dino/build.js', 'src/dino/care.js', 'src/dino/emotes.js', 'src/dino/favourites.js', 'src/dino/growth.js', 'src/dino/learn.js', 'src/dino/meshbuilder.js', 'src/dino/model.js', 'src/dino/mud.js', 'src/dino/together.js', 'src/dino/tricks.js', 'src/dino/wishes.js',
   'src/dino/outfits.js', 'src/dino/fit.js', 'src/dino/skin.js', 'src/dino/species.js',
-  'src/engine/audio.js', 'src/engine/i18n.js', 'src/engine/mic.js', 'src/engine/save.js', 'src/engine/slot.js', 'src/engine/photos.js', 'src/engine/screen.js', 'src/engine/speech.js',
+  'src/engine/audio.js', 'src/engine/i18n.js', 'src/engine/mic.js', 'src/engine/save.js', 'src/engine/slot.js', 'src/engine/photos.js', 'src/engine/screen.js', 'src/engine/speech.js', 'src/engine/testflags.js',
   'src/scenes/lookout.js', 'src/scenes/reward.js', 'src/scenes/visit.js', 'src/ui/coach.js', 'src/ui/hud.js', 'src/ui/icons.js',
   'src/world/beds.js', 'src/world/decor.js', 'src/world/fx.js', 'src/world/garden.js', 'src/world/items.js', 'src/world/props.js', 'src/world/seesaw.js', 'src/world/sights.js', 'src/world/visitors.js', 'src/world/weather.js', 'src/world/world.js',
 ];

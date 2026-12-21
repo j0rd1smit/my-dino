@@ -9,6 +9,7 @@
 // off at boot; every wait is on the game's own clock or log, never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 /** ctx: { page, state, until, check }. A page of its own (it changes the park: a trip, growing up, a reload). */
 export async function tugSteps({ page, state, until, check }) {
@@ -298,8 +299,8 @@ export async function runTug({ browser, base, check, errors }) {
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
   const state = (js) => page.evaluate(js);
-  const until = (js, ms = 60000) => page.waitForFunction(js, null, { timeout: ms, polling: 100 });
-  await page.goto(base + '/?try=play-together&autostart=1&q=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
+  const until = (js, ms = 60000) => gameWait(page, js, ms, 100);
+  await page.goto(base + '/?try=play-together&autostart=1&q=1&seed=1&fixed=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length === 3', 30000);
   await state('(game.save.settings.ouch = false, game.save.playT = -1e9, 1)');
   await until('game.mode === "play" && game.actors.every((a) => !a.frozen)', 30000);

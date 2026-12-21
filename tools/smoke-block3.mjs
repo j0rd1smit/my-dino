@@ -6,6 +6,7 @@
 // (game.time), never on the wall clock; the outfit checks drive the models by hand, in one go.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 export const BLOCK3_OUTFITS = { beanie: 'hat', snorkel: 'eyes', firehelmet: 'hat', sombrero: 'hat', swimring: 'neck', unicorn: 'hat' };
 export const BLOCK3_DECOR = ['sunflowers', 'fountain', 'train', 'minivolcano'];
@@ -21,10 +22,10 @@ export async function block3Steps({ browser, base, check }) {
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
-  const until = (js, ms = 60000) => tp.waitForFunction(js, null, { timeout: ms, polling: 100 });
+  const until = (js, ms = 60000) => gameWait(tp, js, ms, 100);
   const wait = (js, ms = 60000) => until(js, ms).then(() => true, () => false);
   const gameSeconds = async (sec) => { await state('(window.__b3T = game.time, 1)'); await until(`game.time > window.__b3T + ${sec}`, 90000); };
-  await tp.goto(base + '/?try=everything&autostart=1&q=1&nosw=1&still=0&fast=4', { waitUntil: 'load' });
+  await tp.goto(base + '/?try=everything&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0&fast=4', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length && game.mode === "play"');
   // (a stage of its own: no gift box, no wishes, no ouches; the dinosaurs of the scene stand where the steps put them)
   await state(`(game._checkMeter = () => {}, game.save.settings.ouch = false, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)),

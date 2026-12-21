@@ -102,6 +102,7 @@ export class Game {
     this.renderer = r;
     this.qualityLock = this.params.has('q');
     this.fast = Math.max(1, Math.min(20, Number(this.params.get('fast')) || 1));
+    this.fixed = this.params.has('fixed'); // ?fixed=1: every step is 1/60 s, whatever the frame rate (tests only, #60)
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     r.setPixelRatio(this.pixelRatio);
     r.shadowMap.enabled = true;
@@ -2180,10 +2181,14 @@ export class Game {
     const raw = Math.max(0, Math.min(0.25, (now - this.last) / 1000));
     this.last = now;
     if (this.turned) return; // (a phone held upright: the park waits behind the "turn me" picture, #84)
-    const dt = Math.min(0.05, raw);
+    let dt = Math.min(0.05, raw), n = this.fast;
+    // ?fixed=1 (tests, #60): the same game time as above, but in steps of exactly 1/60 s (as many as the frame's time holds)
+    if (this.fixed) { this._acc = (this._acc ?? 0) + dt; const k = Math.floor(this._acc * 60 + 1e-6); this._acc -= k / 60; dt = 1 / 60; n = k * this.fast; }
     // ?fast=N runs N simulation steps per drawn frame (for slow headless test machines)
-    for (let i = 0; i < this.fast; i++) this.step(dt);
-    this.hud.update(dt * this.fast); // (once per drawn frame, not per step: it writes the page, #79)
+    if (!this._advancing && n > 0) { // (a test's advanceUntil steps the game itself meanwhile)
+      for (let i = 0; i < n; i++) this.step(dt);
+      this.hud.update(dt * n); // (once per drawn frame, not per step: it writes the page, #79)
+    }
     this._watchView(raw);
     this.renderer.render(this.scene, this.camera);
 
@@ -2198,6 +2203,34 @@ export class Game {
         if (avg > 1 / 40) this._lowerQuality();
       }
     }
+  }
+
+  /**
+   * Tests only (#60): step the game until cond() is true or maxSeconds of game time have passed,
+   * without waiting for drawn frames (as tools/pace.mjs does), then draw once. The HUD is updated
+   * as by a frame of 8 steps. Frames are still drawn now and then (every 8 steps at first, then
+   * twice as many each time, up to 256): the page's animations and timers run on the wall clock.
+   * While one of those holds up the game (a star or a present in flight, a double tap's wait) it
+   * goes at a frame's pace. With ?fixed=1 every step is 1/60 s. Resolves to true or false.
+   */
+  async advanceUntil(cond, maxSeconds) {
+    if (this._advancing) throw new Error('advanceUntil: already advancing');
+    const dt = this.fixed ? 1 / 60 : 0.05, HUD = 8;
+    const frame = () => new Promise((r) => { requestAnimationFrame(() => r()); setTimeout(r, 100); }); // (a hidden tab draws no frames)
+    const wall = () => this.presentFlying || !!this._visitDue || !!this.hud.layer?.querySelector('.fly');
+    this._advancing = true;
+    try {
+      let n = 0, t = 0, chunk = 8, next = 8, ok = false;
+      for (;;) {
+        if ((ok = !!cond()) || t >= maxSeconds) break;
+        this.step(dt); t += dt; n++;
+        if (n % HUD === 0) this.hud.update(dt * HUD);
+        if (n >= next) { await frame(); chunk = wall() ? 8 : Math.min(256, chunk * 2); next = n + chunk; }
+      }
+      if (n % HUD) this.hud.update(dt * (n % HUD));
+      this.renderer.render(this.scene, this.camera); // (and the camera's matrices are those of this moment)
+      return ok;
+    } finally { this._advancing = false; }
   }
 
   /** Advance the simulation by dt seconds. */

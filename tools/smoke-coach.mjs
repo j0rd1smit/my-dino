@@ -9,6 +9,7 @@
 // the palm, 15 s for a learner, a tap on a bubble shows where; #150 the gift box first) and the red ✕ (#137).
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 /** ctx: { browser, base, check }. */
 export async function coachSteps({ browser, base, check }) {
@@ -20,7 +21,7 @@ export async function coachSteps({ browser, base, check }) {
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
-  const wait = (js, ms = 30000) => tp.waitForFunction(js, null, { timeout: ms, polling: 100 }).then(() => true, () => false);
+  const wait = (js, ms = 30000) => gameWait(tp, js, ms, 100).then(() => true, () => false);
   // game seconds, stepped in the page (the coach runs in Game.step)
   const run = (sec, until = 'false') => state(`(() => { for (let i = 0; i < ${sec} * 20; i++) { game.step(0.05); if (${until}) return +game.time.toFixed(2); } return null; })()`);
   // nothing asks for anything, nothing of its own accord; the hand's log starts empty
@@ -31,7 +32,7 @@ export async function coachSteps({ browser, base, check }) {
   const shows = (skill) => state(`game.coach.log.filter((e) => e.skill === '${skill}').map((e) => e.t)`);
   const hand = `(() => { const h = game.hud.hand; return h && h.classList.contains('show') ? { x: parseFloat(h.style.left), y: parseFloat(h.style.top) } : null; })()`;
 
-  await tp.goto(base + '/?try=baby-grows&autostart=1&q=1&nosw=1&still=0&fast=1', { waitUntil: 'load' });
+  await tp.goto(base + '/?try=baby-grows&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0&fast=1', { waitUntil: 'load' });
   await wait('window.game && game.started && game.mode === "play" && game.actors.length === 1', 60000);
   await state('(game.openAll(), 1)'); // (every button in place, nothing waiting to pop in: the steps below choose what arrives)
   await state(calm);
@@ -460,8 +461,8 @@ export async function coachSteps({ browser, base, check }) {
   // a phone held sideways (844 × 390): the ✕ is smaller and still clear of the meter and the rail
   const pctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
   const pp = await pctx.newPage();
-  await pp.goto(base + '/?try=baby-grows&autostart=1&q=1&nosw=1&still=0&fast=1', { waitUntil: 'load' });
-  await pp.waitForFunction('window.game && game.started && game.mode === "play" && game.actors.length === 1', null, { timeout: 60000, polling: 100 });
+  await pp.goto(base + '/?try=baby-grows&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0&fast=1', { waitUntil: 'load' });
+  await gameWait(pp, 'window.game && game.started && game.mode === "play" && game.actors.length === 1', 60000, 100);
   await pp.evaluate('(game.openAll(), game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.openVisit(game.actors[0]), 1)');
   await pp.waitForTimeout(800);
   const phone = await pp.evaluate(xRect);

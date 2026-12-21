@@ -7,6 +7,7 @@
 // Every wait is on the game's own clocks (game.time, save.playT), never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 /** ctx: { page, state, until, check, alone }. alone: a park of its own (then it also reloads the page). */
 export async function sightSteps({ page, state, until, check, alone = false }) {
@@ -138,10 +139,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
   if (+process.env.CPU > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
   const state = (js) => page.evaluate(js);
-  const until = (js, ms = 60000) => page.waitForFunction(js, null, { timeout: ms, polling: 100 });
+  const until = (js, ms = 60000) => gameWait(page, js, ms, 100);
   const T0 = Date.now();
   // (the scenario starts just before the first is due: the steps set the clock themselves)
-  await page.goto(base + '/?try=new-sight&autostart=1&q=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
+  await page.goto(base + '/?try=new-sight&autostart=1&q=1&seed=1&fixed=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length === 2', 30000);
   await state('(game.save.settings.ouch = false, game.wishes.off = true, game.save.playT = 0, game.save.sightAt = 0, 1)');
   await until('game.mode === "play"', 30000);

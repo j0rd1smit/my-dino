@@ -9,6 +9,7 @@
 // speed does not depend on how fast the machine draws; every wait is on the game's clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 /**
  * A finger on the canvas, in one task of the page: down at (x, y), moves by (dx, dy) in `n` steps `ms` apart (a busy
@@ -202,9 +203,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
   if (+process.env.CPU > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
   const state = (js) => page.evaluate(js);
-  const until = (js, ms = 60000) => page.waitForFunction(js, null, { timeout: ms, polling: 100 });
+  const until = (js, ms = 60000) => gameWait(page, js, ms, 100);
   const T0 = Date.now();
-  await page.goto(base + '/?try=new-sight&autostart=1&q=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
+  await page.goto(base + '/?try=new-sight&autostart=1&q=1&seed=1&fixed=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length === 2', 30000);
   await state('(game.save.settings.ouch = false, game.wishes.off = true, game._checkMeter = () => {}, 1)');
   await until('game.mode === "play"', 30000);

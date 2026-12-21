@@ -1,5 +1,6 @@
 // Boot: load (or import) the save, build the game, wait for the first tap.
 // The first tap matters: browsers only allow sound after a touch.
+import { applyTestFlags } from './engine/testflags.js'; // (first: ?seed=N seeds Math.random before any other module runs)
 import { Game } from './game.js';
 import { expandLadder } from './ladder.js';
 import { loadSave, freshSave, saveFromUrl, storeSave } from './engine/save.js';
@@ -96,6 +97,7 @@ async function boot() {
 
   const game = new Game({ canvas: $('stage'), hudRoot: $('hud'), save, params });
   window.game = game; // handy for debugging and for the smoke test
+  applyTestFlags(game); // (?calm=1, ?fixed=1: tests only, engine/testflags.js)
 
   const start = $('start'), play = $('play');
   const go = () => {
