@@ -19,7 +19,9 @@ Inspirations named by his uncle: Nintendogs, Tamagotchi, Zoo Tycoon.
    recognises them (and learns), but eyes are enlarged and expressive so feelings are readable.
    Dinosaurs are always friendly with each other — meat eaters eat steaks from the tray, never friends.
 4. **No reading.** Pictures, motion and sound only. Words (species names, facts) are *spoken*
-   with the browser's speech synthesis and shown big for adults.
+   with the browser's speech synthesis and shown big for adults. The best installed voice for
+   the language is used; with none we stay silent rather than let another language's voice read
+   it (#140; recorded voices, Piper or a cloud voice, are the options in that issue).
 5. **Collect and grow.** Eggs → hatch → baby → kid → adult. Caring earns stars; a full star
    meter delivers a new egg or a gift box (hat, toy, scenery) to open.
 

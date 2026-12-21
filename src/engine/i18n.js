@@ -220,7 +220,7 @@ const STR = {
     come_here: '{name}, kom maar hier!',
     cheese: 'Zeg eens kaas!',
     // de stuiters van een potje overgooien tellen (#45)
-    n1: 'een!',
+    n1: 'één!',
     n2: 'twee!',
     n3: 'drie!',
     n4: 'vier!',
@@ -234,7 +234,7 @@ const STR = {
     poop: 'Poep om op te ruimen',
     sideways: 'Telefoon: volledig scherm, liggend',
     sideways_hint: 'Op een telefoon vraagt het spel bij het begin om volledig scherm, liggend: meer ruimte om te spelen en geen browserbalk om per ongeluk op te tikken. Niet elke telefoon staat dat toe (een iPhone niet); het spel werkt ook rechtop.',
-    likes: 'Mmm! {name} vindt dat lekker.', not_eat: '{name} eet dat niet.', who_gets: 'Voor wie is het?', clean: 'Helemaal schoon!',
+    likes: 'Mjam! {name} vindt dat lekker.', not_eat: '{name} eet dat niet.', who_gets: 'Voor wie is het?', clean: 'Helemaal schoon!',
     grew_kid: '{name} is nu groter!',
     grew_big: '{name} is nu helemaal groot!',
   },
