@@ -1756,3 +1756,19 @@ means no visit now; it tries again later.
   a new game's baby almost always has a wish open. The tap now shows the wish instead of a trick and keeps its star;
   whether it should is a question for the owner. Run pace on main and on the branch the same day: the table in
   game-loop.md is from an older game.
+
+## Steps that pass in a worktree and fail in the full suite (December 2026, play test 3 merges)
+
+Five merges in a row passed their own modules and failed in the full suite. Every failure was a step that
+assumed one layout or one exact number, where the full suite's long-lived page has another:
+- **the species in the main page varies** (a T. rex at its roar rock, an Ankylosaurus in its mud): a step about
+  "the spot beside its thing" must know things it stands on (`standOn`, up to 0.45 m from the middle);
+- **a moving sight** (the dragonfly) is gone by the time a step waits for it to be found "again";
+- **a first find always pays its star**, so a glide can pay two; "no second star" means "no more than before";
+- **a star too many fills the meter, and a gift box blocks the close-up** two steps later: a failure there is
+  usually an earlier step's extra star (open the box first);
+- **a stroked dinosaur holds still 1.5 s** (#132) and joins no game: a test's calm-down must clear `stillT`;
+- **a timer counted from a touch inside a sheet** that is opened from outside it closed the sheet at once on a
+  page older than a minute (a real bug only the long suite page showed).
+Lesson: a new module's steps should start from a known layout (place the dinosaur, clear the park) and compare
+with the state before them, not with absolute numbers; and a long page is a test condition of its own.
