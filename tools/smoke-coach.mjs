@@ -255,7 +255,7 @@ export async function coachSteps({ browser, base, check }) {
   // ---- the binoculars (#136): a later sight brings the hand to the button; inside, the hand slides from the thing that
   //      shows itself into the ring (the move that finds it), at most three times a look, until he has slid the view in two looks
   await state(calm);
-  await state('(game.save.learn.look = 0, game.hud.sightArrived(), 1)');
+  await state('(game.save.learn.look = 0, game.coach.quietNext = 1e9, game.hud.sightArrived(), 1)'); // (no quiet-moment beckon now: it may pick this very button, and the sight's hand then waits for it)
   const tLook = await run(3, 'game.coach.log.some((e) => e.key === "look:sight")');
   const lookL = await state(`(() => { const L = game.coach.log.find((e) => e.key === 'look:sight'), r = game.hud.lookBtn.getBoundingClientRect(); return { L, r: [r.left, r.top, r.right, r.bottom].map(Math.round) }; })()`);
   const lookWhy = tLook != null ? null : await state(`(() => { const C = game.coach, H = game.hud; return { mode: game.mode, hidden: H.lookBtn.hidden, learned: C.learned('look'), learn: game.save.learn.look, cur: C.cur?.key ?? null, offers: [...C.offers.keys()], blocked: C._blocked(), big: C._big(), still: !!game.still, overlay: !H.overlay.classList.contains('hidden'), carry: H.root.dataset.carry ?? null, night: game.night, finger: C.finger, sess: C.sess.look ?? 0, keys: [...C.keys.entries()].map(([k, K]) => [k, K.shows]), log: C.log.slice(-4) }; })()`);
