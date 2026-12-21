@@ -932,7 +932,7 @@ export class Hud {
     else if (overPark) this.game.useItem(id, x, y); else if (!cancelled) this._use(id);
   }
 
-  /** A decoration is in the child's hand (over = it hovers over the toy box). */
+  /** A decoration or a big toy is in the child's hand (over = it hovers over the toy box, #127). */
   setCarrying(on, over = false) {
     if (on) this.root.dataset.carry = over ? 'over' : '1'; else delete this.root.dataset.carry;
   }
@@ -1378,7 +1378,17 @@ export class Hud {
       } else card.append(el('span', 'egg', svgIcon('egg')));
       onPress(card, () => {
         this.albumIdle = 0;
-        if (!d) { G.audio.sfx('wobble', { gain: 0.6 }); return; }
+        if (!d) { // not met yet (#146): its egg wiggles and the voice says its name ("who is in there?"); its picture stays a shadow
+          const egg = card.querySelector('.egg');
+          egg.classList.remove('wiggle'); void egg.offsetWidth; egg.classList.add('wiggle');
+          G.audio.sfx('wobble', { gain: 0.4 });
+          const txt = dinoText(sp);
+          this.albumTitle.children[0].textContent = txt.name;
+          this.albumTitle.children[1].textContent = '';
+          G.speech.say(txt.say); // (the name line: recorded already, tools/voice-lines.mjs name.<sp>)
+          for (const c of this.albumGrid.children) c.classList.toggle('cur', c === card);
+          return;
+        }
         // a tap is always a looking tap (#76): the name and a fact, for the ones in another area too
         const txt = dinoText(sp);
         d._fact = ((d._fact ?? -1) + 1) % Math.max(1, txt.facts.length);

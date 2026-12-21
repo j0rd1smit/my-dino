@@ -10,6 +10,7 @@ import { togetherSteps } from './smoke-together.mjs';
 import { runTug } from './smoke-tug.mjs';
 import { runToys2 } from './smoke-toys2.mjs';
 import { runSeesaw } from './smoke-seesaw.mjs';
+import { runToysAway } from './smoke-toysaway.mjs';
 import { runTouch } from './smoke-touch.mjs';
 import { sightSteps } from './smoke-sights.mjs';
 import { binocSteps } from './smoke-binoc.mjs';
@@ -139,6 +140,35 @@ check('food it does not eat is refused', await state('game.actors[0].data.xp ===
   const picked = await state('game.held?.id') === bad && await state('game.items.foods.filter((f) => !f.gone).length') === 0; // (a taken food leaves the list on the next frame)
   check('…and can be picked up again from the ground', picked, picked ? '' : `(touched ${under} at ${Math.round(fx)},${Math.round(fy)}; ${await state('JSON.stringify({ mode: game.mode, held: game.held, foods: game.items.foods.map((f) => ({ landed: f.landed, claimed: !!f.claimedBy, age: +f.age.toFixed(1) })) })')})`);
   await state('(game._clearHeld(), 1)');
+}
+{ // …it lands beside its mouth, sized to it, and never hides the head shake (#148: a drumstick as big as a baby landed
+  // between the camera and its head, and in the close-up it waited right under the mouth): every frame of the "no" in the
+  // park and in the close-up is recorded
+  await wish('food');
+  await state(`(() => { const G = game, a = G.actors[0], V = a.pos.constructor; window.__hide = { park: [0, 0], visit: [0, 0] };
+    const box = (m) => { const B = m.geometry.boundingBox ?? (m.geometry.computeBoundingBox(), m.geometry.boundingBox); m.updateMatrixWorld(true); let x0 = 9, x1 = -9; // (its width on the screen)
+      for (let i = 0; i < 8; i++) { const p = new V(i & 1 ? B.max.x : B.min.x, i & 2 ? B.max.y : B.min.y, i & 4 ? B.max.z : B.min.z).applyMatrix4(m.matrixWorld).project(G.camera); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); }
+      return [x0, x1]; };
+    const step0 = G.step.bind(G);
+    // (a frame of the shake counts as hidden when its mouth is over, under or in the middle of the food on the screen)
+    G.step = (dt) => { step0(dt); const R = window.__hide; if (!R) return; G.camera.updateMatrixWorld(); const mouth = a.mouthPos(new V()).project(G.camera);
+      const f = G.mode === 'visit' ? (G.visit.food?.phase === 'no' && G.visit.food.t > 0.6 ? G.visit.food.mesh : null) : a.emote && a.emoteName === 'shakeNo' ? G.items.foods.find((x) => !x.gone)?.mesh : null;
+      if (!f) return; const [x0, x1] = box(f), r = R[G.mode === 'visit' ? 'visit' : 'park'];
+      r[0]++; if (Math.abs(mouth.x - (x0 + x1) / 2) < (x1 - x0) * 0.3) r[1]++; };
+    window.__unhide = () => { G.step = step0; };
+    G.items.clear(); G.give(${JSON.stringify(bad)}, a); window.__nf = G.items.foods.at(-1);
+    return 1; })()`);
+  await until('game.actors[0].refused.size > 0 && game.items.foods.every((f) => !f.forActor) && game.actors[0].state === "idle"');
+  const park = await state('({ frames: window.__hide.park, scale: +window.__nf.mesh.scale.x.toFixed(2), head: +(game.actors[0].model.dims.headLen * game.actors[0].model.scale).toFixed(2), d: +(game.actors[0].distTo(window.__nf.pos)).toFixed(2), reach: +game.actors[0].reach.toFixed(2) })');
+  await state('(game.items.clear(), game.openVisit(game.actors[0]), 1)');
+  await until('game.mode === "visit" && game.visit.actor');
+  await state(`(game.visit.feed(${JSON.stringify(bad)}), 1)`);
+  await until('!game.visit.food');
+  const visit = await state('({ frames: window.__hide.visit })');
+  await state('(window.__unhide(), window.__hide = null, game.closeVisit(), 1)');
+  await until('game.mode === "play"');
+  check('…it lands beside its mouth, sized to it, and never covers its head while it shakes it: in the park and in the close-up (#148)',
+    park.frames[0] > 5 && park.frames[1] === 0 && park.scale <= Math.max(0.3, park.head) + 0.01 && park.d < park.reach + 1.5 && visit.frames[0] > 5 && visit.frames[1] === 0, JSON.stringify({ park, visit }));
 }
 
 // a hungry wish always shows its food, also for a species he has fed many times (the empty bowl was too hard, #81);
@@ -1790,6 +1820,24 @@ await state('(game.hud.closeOverlay(), 1)');
   });
   check('the second block\'s outfits (#106): on every dinosaur; the bell rings as it walks, softly rate-limited, not in a close-up; the headphones bop',
     block2.errs.length === 0 && block2.walking >= 3 && block2.played <= 1 + block2.wall / 0.7 && block2.shown && block2.closeUp === 0 && block2.nod > 0.5 && errs.length === 0, JSON.stringify({ ...block2, page: errs }));
+  // neck wear that shows (#145): on a Triceratops a bow hangs from its throat in front of the frill like a bib (it moves with
+  // the head; before, it sat on the neck under the frill, 0.12 head lengths behind the head joint), and a grown T. rex's
+  // binoculars are a size bigger (0.66 head lengths across before, about 0.8 now)
+  const bib = await tp.evaluate(async () => {
+    const { applyOutfit } = await import('/src/dino/outfits.js'), THREE = await import('/src/three.js'), out = {};
+    const tri = game.actors.find((a) => a.data.sp === 'triceratops'), rex = game.actors.find((a) => a.data.sp === 'trex');
+    const keep = [tri, rex].map((a) => ({ ...a.data.outfit }));
+    const wear = (a, id) => { a.data.outfit = { hat: null, eyes: null, neck: id }; applyOutfit(a.model, a.data.outfit); a.model.update(0.016); a.model.group.updateMatrixWorld(true); return a.model.attachments[0]; };
+    const local = (a, p) => a.model.group.worldToLocal(p.clone()); // (in the dinosaur's own frame: +z its snout)
+    { const p = wear(tri, 'bow'), c = local(tri, new THREE.Box3().setFromObject(p).getCenter(new THREE.Vector3())), head = local(tri, tri.model.boneWorld('head', new THREE.Vector3()));
+      out.tri = { onHead: p.parent === tri.model.bones[tri.model.built.anchors.neckAt(1.5).bone], ahead: +((c.z - head.z) / (tri.model.dims.headLen * tri.model.scale)).toFixed(2) }; }
+    { const p = wear(rex, 'binocs'), b = new THREE.Box3(); p.traverse((m) => { if (m.isMesh && !m.userData.ring) b.expandByObject(m); });
+      out.rex = { size: +(b.getSize(new THREE.Vector3()).length() / (rex.model.dims.headLen * rex.model.scale)).toFixed(2), stage: rex.stage }; }
+    [tri, rex].forEach((a, i) => { a.data.outfit = keep[i]; applyOutfit(a.model, a.data.outfit); });
+    return out;
+  });
+  check('neck wear shows (#145): a Triceratops wears a bow under its chin in front of the frill, like a bib; a grown T. rex\'s binoculars are a size bigger',
+    bib.tri.onHead && bib.tri.ahead > 0.1 && bib.rex.stage === 2 && bib.rex.size > 0.72, JSON.stringify(bib));
   // the gift ladder's second block (#106): the bird bath (birds come and go, a grown-up drinks), the windmill (a poke spins
   // it fast) and the tent (a baby crawls in and peeks out: see the tent step), put out, tapped, by day and night, no error
   const block2d = await tp.evaluate(() => {
@@ -2078,6 +2126,8 @@ await runTug({ browser, base, check, errors });
 await runToys2({ browser, base, check, errors });
 // the seesaw (a pair rides it, or one alone with him as the other rider): in a page of its own (tools/smoke-seesaw.mjs)
 await runSeesaw({ browser, base, check, errors });
+// the big toys moved and put away like decorations (#127): in a page of its own (tools/smoke-toysaway.mjs)
+await runToysAway({ browser, base, check, errors });
 // touching (play test with parents, #130–#132): food let go beside a dinosaur, pats, a dinosaur that holds still
 await runTouch({ browser, base, check, errors });
 

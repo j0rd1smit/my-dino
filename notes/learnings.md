@@ -1868,6 +1868,23 @@ with the state before them, not with absolute numbers; and a long page is a test
   under the bubble a moment later, and the bubble takes the finger first. The touch module, whose steps are about the
   body, turns bubble hits off.
 
+## Four small fixes from the hints review (#145–#148, 21 Dec 2026)
+
+- **A picture made from the mesh can still not match it** (#147). The pocket picture is a snapshot of the ball's own
+  mesh, yet a child could not match the two: the ball's six gores (colour, white, colour, …) were vertex colours on an
+  icosphere, so they blurred, and from any one side it shows half of them, which half depending on how it rolled. Now
+  both balls are built gore by gore and their pattern goes round twice: every side shows every colour. The smoke step
+  rolls the mesh 40 ways and reads the picture's pixels.
+- **Food it does not eat goes beside the mouth** (#148), and two test lessons came with it. `emoteName` stays set after
+  an emote ends (`emote` is what goes null): a recorder that read `emoteName === 'shakeNo'` counted the frames after
+  the shake too, when the dinosaur had turned away. And a dinosaur whose idle wait (0.75 s) was shorter than the food's
+  fall and bounces (about 1.2 s) went wandering first and came back to say no from behind the food; at `fast=8` a
+  frame is 0.4 s of game time, so that happened every other run. It now waits for food dropping in for it.
+- **"Outside the skin" is not "seen"** (#145): the baby Triceratops's bow passed check-outfits and was still hidden
+  behind the frill. Sliding along the neck could not help (the frill covers all of it), so frilled species wear neck
+  pieces as a bib under the throat. The first try, a whole ring round the head there, read as a headband; only the
+  lower arc reads as a strap.
+
 ## The second review of the hints (#142, 21 Dec 2026)
 
 A fresh reviewer found four ways a needed hand never came, none visible in the play test or the suite:
@@ -1881,3 +1898,18 @@ A fresh reviewer found four ways a needed hand never came, none visible in the p
   sun's hand come (it waited for 10 s without a touch). Now, after 20 s of everybody asleep, it comes between taps.
 - In a test, a button popping in is not aimable until its CSS animation ends, which runs on *real* time: stepping the
   game 30 s in one evaluate is 30 ms of real time. Wait for the `arrive` class to go first.
+
+## Toys carried like decorations (#127, 21 Dec 2026)
+
+- **Check what is saved before planning a migration.** The plan for #127 assumed placed toys were in the save; they never
+  were (`Items.clear` at night and on a trip, nothing in `save.js`). So moving and putting away toys needed no new save
+  version, and "a put-away toy must come back" is true by construction: the toy pocket lists every owned toy.
+- **A gesture that begins as a tap starts with the tap's answer.** A toy, like a decoration, answers the finger on the way
+  down (a beat, sand, a push), before anyone knows a drag follows. So a drag on the drum makes the dinosaurs near it dance
+  and can pay, as a tap does; what must pay nothing is the *move*. The landing had to be made quiet for that: a drum
+  that lands plays a beat (and pays), which is right from the pocket and wrong when he only moved it (`Drum.quiet`). The
+  smoke module counts pays and dances from the moment after the pointer-down.
+- **A held thing must stop being a thing in the park.** Picked, called, ridden, an obstacle, sent home by the cap: each
+  system asks its own question (`landed`, `phase`, `G.obstacles`, `_inUse`). The cheap way to answer all of them was to
+  make a held toy look as if it were still dropping in (`landed` false / `phase` 'drop'), take its circles out of
+  `G.obstacles`, and skip its own `update` (Items calls `_hold` instead).

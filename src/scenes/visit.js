@@ -821,7 +821,7 @@ export class Visit {
       if (f.t > 0.55) {
         f.t = 0;
         if (f.liked) { f.phase = 'bite'; f.biteT = 0.25; }
-        else { f.phase = 'no'; a.play('sniff', true); a.play('shakeNo'); const w = G.wishes.of(a); G.fx.bubble(a, w?.kind === 'food' ? w.icon : G.icon(a.spec.likes[0]), 3); }
+        else { f.phase = 'no'; f.noAt = this._besideMouth(a, mouth, f.size); a.play('sniff', true); a.play('shakeNo'); const w = G.wishes.of(a); G.fx.bubble(a, w?.kind === 'food' ? w.icon : G.icon(a.spec.likes[0]), 3); }
       }
     } else if (f.phase === 'bite') {
       f.mesh.position.lerp(mouth, Math.min(1, dt * 12));
@@ -843,10 +843,22 @@ export class Visit {
         }
       }
       f.mesh.scale.setScalar(f.size);
-    } else if (f.phase === 'no') { // not its food: it stays in the hand for a moment, then goes away
-      f.mesh.position.lerp(_w.copy(mouth).add(_v2.set(0, -0.25, 0)), Math.min(1, dt * 4));
+    } else if (f.phase === 'no') { // not its food: it stays in the hand for a moment, beside its mouth (its head shake in full view, #148), then goes away
+      f.mesh.position.lerp(f.noAt, Math.min(1, dt * 4));
       if (f.t > 1.6) this._dropFood(true);
     }
+  }
+
+  /**
+   * Where food it does not eat waits in the hand while it shakes its head (#148): beside its mouth, on the side
+   * towards the middle of the picture, a little lower and a touch further from the camera. In front of the mouth
+   * (where it used to wait) it covered the shake, the whole message.
+   */
+  _besideMouth(a, mouth, size) {
+    const cam = this.game.camera, right = _v3.set(1, 0, 0).applyQuaternion(cam.quaternion).setY(0).normalize(), away = _v4.set(0, 0, -1).applyQuaternion(cam.quaternion).setY(0).normalize();
+    const side = _v5.copy(mouth).project(cam).x > 0 ? -1 : 1;
+    const lat = a.model.dims.headLen * a.model.scale * 0.35 + size * 0.6;
+    return mouth.clone().addScaledVector(right, side * lat).addScaledVector(away, size * 0.2).add(_v6.set(0, -size * 0.35, 0));
   }
 }
 

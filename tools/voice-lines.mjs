@@ -8,7 +8,8 @@
 //
 //   game.js        announce(): the name, or "It is a …!" for a new one; select(): the name; speakFact(): "Name. Fact.";
 //                  callHere(): "…, come here!"; the grow show: growing, grew_kid, grew_big; who_gets; cheese
-//   hud.js         the album: "Name. Fact."; the call from the areas: come_here; the speaker on a sight's banner
+//   hud.js         the album: "Name. Fact.", the name alone for one not met yet (#146); the call from the areas: come_here;
+//                  the speaker on a sight's banner
 //   wishes.js      likes          actor.js   not_eat
 //   visit.js       trick_<kind>, brush, clean, the counting n1 … n10 (catch)
 //   lookout.js     a far sight: "Sight." the first time with its fact, "Sight. Fact.", then the name alone

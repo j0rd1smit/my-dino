@@ -481,6 +481,9 @@ export class Actor {
       this.play('sniff'); this.play('shakeNo');
       return;
     }
+    // food he gave it, still dropping in beside its mouth: it waits for it where it stands (#148: then the sniff and the "no"
+    // right there, its head to him; wandering off first, it came back round and said no behind the food)
+    if (G.items.foods.some((f) => f.beside === this && f.forActor === this && !f.gone && !f.landed)) { this.setState('idle'); this.idleFor = 0.3; return; }
     // food on the ground?
     const food = G.items.findFood(this);
     if (food) {
@@ -647,6 +650,12 @@ export class Actor {
   _goSniff(food) {
     this.refused.add(food.uid);
     this.sniffed = food;
+    if (food.beside === this && this.distTo(food.pos) < this.reach + 1.5) { // given to it, beside its mouth (#148): a sniff where it stands, then the "no" to him, its head in full view
+      this.stop(); this.faceCamera(); this.setState('refuse');
+      this.lookTarget = food.pos; this.lookTime = 1.3; // (the sniff's length: the shake looks at him)
+      this.play('sniff'); this.play('shakeNo');
+      return;
+    }
     const dir = new V3(this.pos.x - food.pos.x, 0, this.pos.z - food.pos.z).normalize();
     const p = food.pos.clone().addScaledVector(dir, this.reach + 0.15);
     this.lookTarget = food.pos; this.lookTime = 4;
@@ -1171,7 +1180,7 @@ export class Actor {
     else if (this.outside && ((this.outside -= dt) <= 0 || G.world.clamp(_v.copy(this.pos), this.radius * 0.5).distanceTo(this.pos) < 0.05)) this.outside = 0;
     if (!this.frozen) { const c = G.world.clamp(_v.copy(this.pos), this.radius * 0.5, this.roam); this.pos.lerp(c, Math.min(1, dt * 5)); }
     for (const o of G.items.tramps) { // the trampoline is in the way, unless it is your turn on it (#69; after the fence: the trampoline wins)
-      if (o.gone || this._myTurn(o) || this.crossing === o || this.asleep) continue;
+      if (o.gone || o.held || this._myTurn(o) || this.crossing === o || this.asleep) continue; // (held: in his hand, it floats over them, #127)
       let dx = this.pos.x - o.pos.x, dz = this.pos.z - o.pos.z, d = Math.hypot(dx, dz);
       const min = this.radius * 0.7 + o.radius;
       if (d >= min) continue;

@@ -3,7 +3,7 @@
 import * as THREE from './three.js';
 import { World, THEMES } from './world/world.js';
 import { Fx } from './world/fx.js';
-import { Items, FOOD_IDS, TOY_IDS, STARTER_TOYS, THROWN_FRICTION, BALL_R } from './world/items.js';
+import { Items, FOOD_IDS, TOY_IDS, STARTER_TOYS, THROWN_FRICTION, BALL_R, FOOD_SCALE, CARRY_TOYS, TIDY_TOYS } from './world/items.js';
 import { Decor, DECOR_IDS, STARTER_DECOR } from './world/decor.js';
 import { Beds } from './world/beds.js';
 import { Actor, WATCH_OUT } from './dino/actor.js';
@@ -264,9 +264,10 @@ export class Game {
     if (mode !== 'play' && mode !== 'visit') this._dropPointers();
   }
 
-  /** Forget all fingers (a scene takes over); a decoration that was being carried is put down. */
+  /** Forget all fingers (a scene takes over); a decoration or a toy that was being carried is put down. */
   _dropPointers() {
     for (const P of this.pointers.values()) if (P.kind === 'decor' && P.dragging) { P.decor.away = false; this.decor.release(P.decor); this.hud.setCarrying(false); this.here.decor = this.decor.toSave(); }
+    for (const P of this.pointers.values()) if (P.kind === 'toy' && P.dragging) { P.toy.away = false; this.items.releaseToy(P.toy); this.hud.setCarrying(false); }
     this.pointers.clear();
   }
 
@@ -1201,16 +1202,32 @@ export class Game {
   give(id, a) {
     this._clearHeld();
     if (this.mode !== 'play' || !a || a.removed) return;
-    const p = this._inFrontOf(a, 0.3);
+    // food it does not eat lands beside its mouth, away from the camera's line to its head, sized to it (#148): in front
+    // of it, a big drumstick hid a baby's whole head shake, and the shake is the message ("not this one")
+    const no = !a.spec.likes.includes(id), size = no ? clamp(a.model.dims.headLen * a.model.scale, 0.3, FOOD_SCALE) : FOOD_SCALE;
+    const p = no ? this._besideMouth(a, size) : this._inFrontOf(a, 0.3);
     const f = this.items.spawnFood(id, p, a);
     f.putAt = this.time; // (said no to by this one, and eaten by the one wishing for it a moment later: still his doing, #130)
+    if (no) { f.size = size / FOOD_SCALE; f.beside = a; }
     this.audio.sfx('whoosh');
     this.coach.done('feed'); // (a tap on it with food in his hand, or the food dragged onto it)
     if (!a.asleep && !a.frozen && (!a.script || a.script.soft) && !['eat', 'bounce', 'tiff', 'pet'].includes(a.state)) { // (food he gives takes a player out of a game: together.js)
       if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
-      a.stop(); a.setState('idle'); a.idleFor = 0.75; a.facePoint(f.pos);
-      a.lookTarget = f.pos; a.lookTime = 3;
+      a.stop(); a.setState('idle');
+      if (no) { a.idleFor = 1.3; a.faceCamera(); a.lookTarget = f.pos; a.lookTime = 1.3; } // (it sniffs where it stands once the food is down, then says no to him: Actor._goSniff)
+      else { a.idleFor = 0.75; a.facePoint(f.pos); a.lookTarget = f.pos; a.lookTime = 3; }
     }
+  }
+
+  /**
+   * A spot on the grass beside this dinosaur's mouth (once it faces the camera), on the side towards the middle of the
+   * picture and a little back from its snout, for food as big as `size` (#148): nothing between the camera and its head.
+   */
+  _besideMouth(a, size) {
+    const cam = this.camera.position, dx = cam.x - a.pos.x, dz = cam.z - a.pos.z, n = Math.hypot(dx, dz) || 1, cx = dx / n, cz = dz / n;
+    const side = _v.copy(a.pos).project(this.camera).x > 0 ? -1 : 1; // (the camera's right is (cz, 0, -cx))
+    const lat = a.model.dims.headLen * a.model.scale * 0.5 + size * 0.6 + 0.15, back = Math.max(0, a.reach - size * 0.3);
+    return this.world.clamp(new V3(a.pos.x + cx * back + cz * side * lat, 0, a.pos.z + cz * back - cx * side * lat), 0.3);
   }
 
   setNight(on) {
@@ -1847,7 +1864,7 @@ export class Game {
       const bather = this._pickActor(ray); // (the Ankylosaurus in its sand bath is part of the sandpit: a tap on it throws sand, and it wiggles)
       if (bather?.dig?.bath && bather.state === 'dig' && bather.toy?.type === 'sandpit' && !bather.toy.gone) it = { kind: 'sandpit', item: bather.toy, t: this.pickDist };
       // (a big toy is no shield: a dinosaur in front of the drum, or standing on the flat kite or rope, takes the touch, review of #110)
-      const flat = { kite: 0.5, tugrope: 0.5, drum: 0, bigball: 0, sandpit: 0.5, seesaw: 0 }[it?.kind]; // (the seesaw: a tap on a rider is the rider's, a big push) // (how far behind a flat toy a dinosaur may stand and still take the touch)
+      const flat = { kite: 0.5, tugrope: 0.5, drum: 0, bigball: 0, sandpit: 0.5, seesaw: 0, trampoline: 0 }[it?.kind]; // (the seesaw: a tap on a rider is the rider's, a big push) // (how far behind a flat toy a dinosaur may stand and still take the touch)
       if (flat != null && !(bather?.dig?.bath && it.item === bather.toy) && this._pickActor(ray) && this.pickDist < it.t + flat) it = null;
       // a small thing lying at a dinosaur's feet (the ball, food, a pile …) is picked generously, but a finger on the dinosaur's
       // body is for the dinosaur: the thing takes it only when the finger is on the thing itself (a critic saw a "stroke me"
@@ -1856,6 +1873,8 @@ export class Game {
       if (own && this._pickActor(ray) && ray.distanceToPoint(_w.copy(it.item.pos).setY(Math.max(it.item.pos.y, 0.12))) > own) it = null;
       if (it) {
         P.kind = 'item';
+        if (CARRY_TOYS.includes(it.kind)) { P.kind = 'toy'; P.toy = it.item; } // (a finger that moves on carries it, like a decoration: #127)
+        else if (TIDY_TOYS.includes(it.kind) && !this.items.playing(it.item)) { P.kind = 'toy'; P.toy = it.item; } // (the kite, the rope lying unused: carried to the toy box to tidy up)
         if (it.kind === 'bubble') it.item.pop();
         else if (it.kind === 'poop') this.items.scoopPoop(it.item); // cleaned up: the shovel takes it to the flower row (Items.scoopPoop counts it for the hand)
         else if (it.kind === 'food') { // picked up again: back in the hand, for somebody else
@@ -1870,6 +1889,7 @@ export class Game {
         else if (it.kind === 'bigball') this._startFlick(P, 'bigball'); // pushed when the finger lets go: the way it went (a tap: a short push)
         else if (it.kind === 'sandpit') { this.wishes.brought('sandpit'); this.items.tapSand(it.item, this._ground(ray)); } // sand flies, something turns up, somebody comes to dig
         else if (it.kind === 'drum') { this.wishes.brought('drum'); this.items.drumBeat(it.item); } // a beat, and they dance (#107)
+        else if (it.kind === 'trampoline') this.items.tapTramp(it.item); // the mat dips with a boing (#127)
         else if (it.kind === 'seesaw') { // ridden: his push; else they come to ride it (a game of their own makes way)
           const tg = this.together.game;
           if (!(tg && !tg.done && tg.ss === it.item)) this.together.end('toy');
@@ -1931,6 +1951,7 @@ export class Game {
       this._decorChanged();
       return;
     }
+    if (P.kind === 'toy' && P.dragging) { this.items.releaseToy(P.toy); this.hud.setCarrying(false); return; } // a toy was carried: the same (#127)
     if (P.kind === 'look') { this._lookUp(P, e); return; }
     if (P.kind === 'ball' || P.kind === 'vball' || P.kind === 'frisbee' || P.kind === 'bigball') { this._flick(P); return; }
     if (this.mode === 'visit' && this._trickGesture(P)) return;
@@ -2128,6 +2149,16 @@ export class Game {
           const g = this._ground(this._ray(P.x, P.y), false);
           const away = P.y > window.innerHeight - this.hud.bottomInset;
           if (g) this.decor.carry(P.decor, g, away); else P.decor.away = away;
+          this.hud.setCarrying(true, away);
+        }
+      } else if (P.kind === 'toy') {
+        // a big toy that stands in the park is carried the same way, and put away over the toy box (#127)
+        if (P.toy.gone) { if (P.dragging) { P.dragging = false; this.hud.setCarrying(false); } continue; } // (the night or a trip took it)
+        if (this.mode !== 'play') continue;
+        if (!P.dragging && P.moved > 20 && this.items.grabToy(P.toy)) { P.dragging = true; this.hud.setCarrying(true); }
+        if (P.dragging) {
+          const away = P.y > window.innerHeight - this.hud.bottomInset;
+          this.items.carryToy(P.toy, this._ground(this._ray(P.x, P.y), false), away);
           this.hud.setCarrying(true, away);
         }
       } else if (P.kind === 'ground' && P.t > 0.25) {
