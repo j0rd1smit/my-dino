@@ -1644,6 +1644,33 @@ failing step log more instead of re-running it:
   and the check verifies the result with the thorough one. The first cheap look missed the binoculars' front ends in
   a baby Parasaurolophus's jaw (the thorough one said 32 %): probe the ends of the biggest piece, not only its middle.
 
+## One owner for the pointing hand (#133, December 2026)
+
+- **Measure a button only once it stands at its own size.** Every arrival hand was aimed at
+  `getBoundingClientRect()` in the same frame as the `arrive` class (a pop from scale 0): the
+  rect had width 0, so the hand was never drawn, and the tests (which checked a counter) never
+  noticed. The `arrive` class was never taken off either, so the `.fresh:not(.arrive)` glow never
+  played. Now `popIn()` removes the class on `animationend`, and the coach refuses an element that
+  still has it or is drawn below 80 % of its layout width. Check what a test *sees* (the coach's
+  log of drawn shows), not a counter of attempts.
+- **`elementFromPoint` is not "is it covered".** The open pocket lets taps through between its
+  things (`#hud > *` has `pointer-events: none`; the id rule beats `.pocket`'s `auto`), so at a
+  gap the park is "on top" while the pocket covers it to the eye. The coach also checks the
+  pocket's rectangle.
+- **Count what the child did, never what was shown.** Half the old `tips` counters counted hands
+  shown (some even hands that were never drawn), so a hint could stop before it had once been
+  seen, and a child who could not do it was never shown again. `coach.done(skill)` is called
+  from the game's own paths (give, useItem, pet …), so the pace bot learns the same way a child
+  does, and the one-per-1.5-s limit stops a mash from teaching anything.
+- **A migration can use what the park shows, not only old counters.** Transfer links never
+  carried `tips`, so a moved park would have got every hand again; the floor (wishes answered,
+  presents opened, piles scooped, sights found) gives an old or moved park its learned skills.
+- **The coach's clock is game time from the page's start.** A smoke step that compares `log[].t`
+  must take the clock when the step begins (`coach.clock`), not assume 0; `coach.ready()` clears
+  the distance to the last cue, the finger and the budget so each step starts clean.
+- A scenario save is format 5 and goes through the migration: `baby-grows` (12 wishes) already
+  knows feeding and stroking. A test of a hand sets `save.learn = {}` first.
+
 ## The binoculars' handling and first looks (#138, #136, December 2026)
 
 - **"Slow" was not lag.** The slide was already one to one (fov / height radians a pixel) with a
@@ -1673,3 +1700,36 @@ A seeded repro (move the thing and the dinosaur to 40 random places, put a nest 
 it 11 times in 40; adding a free spot pulled in from the fence and the two sides in front of the thing as last
 choices made it 0 in 120. Lesson: when a step depends on where something random landed, write the 40-layout
 repro first: one failing run in the suite is a symptom, the repro gives the rate and proves the fix.
+
+## Touching, after the play test with parents (#130–#132, December 2026)
+
+- **The drag out of the pocket worked in Chromium, mouse and touch alike** (CDP touch events through the browser's own
+  hit testing, a small and a big park). What failed for the parents was what came after: food let go beside the
+  dinosaur (not within 0.9 m of its body, which on a tablet is a few pixels for a baby at the back) lay on the grass,
+  and food found on the grass ended the wish silently. Measure "near" on the screen, relative to how big the dinosaur
+  looks (`Game._feedTarget`), and let the one wishing for it pay when it eats food he put down (`Food.putAt`).
+- **Follow a drag on the window, not on the button it started on.** A pocket that redraws mid-drag (a wish, the screen
+  turning) took the button, its listeners and its pointer capture with it, and the ghost stayed on the screen forever.
+  `Hud._endDrag` also puts the food down where the finger last was when a browser cancels the pointer once the picture
+  is out over the park (an older touch browser starts a pan), and a non-passive `touchmove` on the pocket stops the pan.
+  Not proven on the real tablet: these are the likely ways a drag dies there, none could be seen here.
+- **Time a finger on the wall clock as well as the game clock.** The game clock is capped at 50 ms a frame, so on a
+  tablet at 10 fps it runs at half speed and "0.32 s before a stroke counts" was 0.64 s. `Game._stroking` takes
+  whichever comes first.
+- **A tap is a pat when it follows a touch.** Counting every tap as a cuddle would turn a toddler's tap-tap-tap of hellos
+  into tricks under the finger (spin, hop: the dinosaur "moved a lot"); a tap within 1.6 s of the last touch on it, or on
+  one that wishes for a cuddle, is a nuzzle instead, and pats and strokes fill one meter on the dinosaur (`Actor.cuddle`),
+  shared by the park and the close-up, so a stroke in one and pats in the other add up.
+- **Stopping at the source is simpler than stopping in the mover.** A held dinosaur (`Actor.stillT`) is not stopped
+  every frame in `_move`; instead the things that start it walking by itself (its own `think`, a wish walk, a game
+  of their own, following another finger on the ground, a ground tap's "come and look") ask `underFinger` first. Toys
+  he brings still call it: that is him asking.
+- **Test aims must be taken in the page, at the moment of the touch.** The camera drifts (zoom-follow) and dinosaurs
+  walk between a `page.evaluate` that aims and a CDP touch that lands, so a "drop on it" landed on the T. rex beside it.
+  Freeze the others and place the target in the open before aiming.
+- **A critic's "rewarded for the wrong thing" fix can cost the pace a lot.** Taking the tap's free-play star away while
+  a dinosaur wishes for something else (a critic saw a tap on a ball-wisher pay) moved the first star from 0.16 to up
+  to 1.7 minutes and the casual child's second dinosaur from 2.8–4.5 to 6.2–11.1 minutes in `tools/pace.mjs 30 2`:
+  a new game's baby almost always has a wish open. The tap now shows the wish instead of a trick and keeps its star;
+  whether it should is a question for the owner. Run pace on main and on the branch the same day: the table in
+  game-loop.md is from an older game.

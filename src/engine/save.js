@@ -4,7 +4,7 @@
 // Shape (see notes/architecture.md):
 // { v, area, dinos:[{id, sp, seed, xp, area, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster, shown?, tricks, learn, trickNew?}],
 //   areas:{ valley:{decor:[{id, u, v}], pending:{kind, sp, id?}|null}, beach:{…}, … },
-//   nextId, stars, rewards, unlocked:[ids], open:{button: true}, found:[sight ids], sights:[ids], sightAt, tips:{}, night, flowers, …,
+//   nextId, stars, rewards, unlocked:[ids], open:{button: true}, found:[sight ids], sights:[ids], sightAt, learn:{skill: n}, tips:{trick, photo}, night, flowers, …,
 //   settings:{lang,sound,music,voice,mic,ouch,poop,sideways}, t, w }   (w: id of the write, see storeSave)
 // `area`: the place he is in. The places are areas, each with room for AREA_ROOM dinosaurs
 // (notes/game-loop.md, "Areas"): a dinosaur lives in one, the decorations and a waiting present belong to one.
@@ -40,7 +40,7 @@ let lastW = null;
 let blocked = false;
 const wOf = (txt) => { try { return JSON.parse(txt)?.w ?? null; } catch { return undefined; } };
 const keepAside = (key, txt) => { try { if (txt && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ at: Date.now(), save: txt })); } catch { /* full: carry on */ } };
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 /** The places, in the order they open; every one is an area with its own dinosaurs (the same ids as world.js THEMES: checked by tools/check.mjs). */
 export const AREA_IDS = ['valley', 'beach', 'snow', 'desert'];
 /** How many dinosaurs live in one area: the same on every screen, so a park moved to another device fits (owner, December 2026). */
@@ -57,6 +57,16 @@ export const OPEN_KEYS = ['food', 'visit', 'toys', 'night', 'look', 'dress', 'pl
  * order they are offered. APPEND ONLY: `save.sights` keeps the ids that have arrived, and sanitize drops any other.
  */
 export const LATER_SIGHTS = ['quetzalcoatlus', 'geyser', 'gallimimus', 'butterflies', 'lava', 'compsognathus', 'mammals', 'deinosuchus', 'fireflies'];
+
+/**
+ * What the pointing hand teaches (ui/coach.js SKILLS has how many times each must be done). `save.learn[skill]` counts
+ * how often he did it himself; a learned skill gets no more hands (#133). APPEND ONLY: the transfer link carries the
+ * counts in this order.
+ */
+export const SKILL_IDS = ['present', 'feed', 'pick', 'toys', 'place', 'moon', 'pet', 'door', 'scrub', 'close', 'look', 'lookPan', 'lookFind',
+  'sun', 'poop', 'water', 'seesaw', 'whistle', 'callFace', 'area', 'nest', 'album', 'ptero', 'plesio'];
+/** The `tips` counters that stay (not hints: `trick` lets trick wishes come, `photo` says "Cheese!" the first times). */
+const TIPS_KEPT = ['trick', 'photo'];
 
 /** MIGRATIONS[n] turns a version-n save (plain parsed JSON, not yet sanitized) into version n + 1. */
 export const MIGRATIONS = {
@@ -118,6 +128,45 @@ export const MIGRATIONS = {
       const A = (s.areas[d.area] ??= { decor: [], pending: null });
       if (!A.decor.some((x) => x?.id === fav)) A.decor.push({ id: fav, u: it.u, v: it.v });
     }
+    return s;
+  },
+  // v5 → v6 (December 2026, #133): the pointing hand counts what he did, not what it showed (`learn`, per skill).
+  // The old `tips` counters become `learn` where they counted his own doing (one that had reached its old limit,
+  // where the hand had stopped, becomes learned); a counter of hands shown gives at most one. Then a floor from
+  // what the park shows he can do (links never carried the tips). A new park (no wishes yet) gets every hand.
+  5(s) {
+    const T = s.tips && typeof s.tips === 'object' ? s.tips : {}, n = (k) => Math.max(0, Math.floor(Number(T[k]) || 0));
+    const L = {};
+    const put = (k, v) => { if (v > 0) L[k] = Math.max(L[k] ?? 0, Math.min(9, v)); };
+    put('feed', Math.min(3, n('give')));
+    put('toys', n('toys') >= 3 ? 2 : Math.min(1, n('toys')));
+    put('door', n('visit') >= 3 ? 3 : Math.min(2, n('visit')));
+    const moon = n('sleep') >= 3 ? 2 : Math.min(1, n('sleep'));
+    put('moon', moon); put('sun', moon);
+    put('place', Math.min(2, n('place')));
+    put('pet', Math.min(3, n('cuddle')));
+    put('present', Math.min(2, n('present')));
+    put('poop', Math.min(2, n('poop')));
+    put('water', Math.min(2, Math.floor(n('water') / 2))); // (counted twice per watering)
+    put('scrub', n('brush') >= 3 ? 1 : 0);
+    put('seesaw', n('seesaw') >= 3 ? 1 : 0);
+    put('area', Math.min(2, n('area')));
+    put('nest', Math.min(3, Math.max(n('nestGo'), n('nestAway') >= 8 ? 2 : 0)));
+    put('whistle', Math.min(2, n('whistleCall'))); put('callFace', Math.min(2, n('whistleCall')));
+    put('ptero', Math.min(1, n('ptero'))); put('plesio', Math.min(1, n('plesio')));
+    put('lookFind', Math.min(3, n('seek'))); // (#138: sights he found himself with the binoculars, its early help stops at three)
+    // the floor: what the park itself shows he can do
+    const wishes = Number(s.wishes) || 0, open = s.open && typeof s.open === 'object' ? s.open : {};
+    const found = (Array.isArray(s.found) ? s.found : []).filter((x) => typeof x === 'string' && !SPECIES[x]).length;
+    if (wishes >= 10) { put('feed', 3); put('pet', 3); put('toys', 2); put('pick', 3); }
+    if (wishes >= 20 && open.visit) put('door', 3);
+    if ((Number(s.rewards) || 0) >= 2) put('present', 2);
+    if ((Number(s.flowers) || 0) >= 2) put('poop', 2);
+    if (found >= 2) { put('look', 2); put('lookPan', 2); put('lookFind', 2); } else if (found === 1) { put('look', 1); put('lookPan', 1); put('lookFind', 1); }
+    if (open.album) put('album', 1);
+    if (Array.isArray(s.sights) && s.sights.length) put('look', 2);
+    s.learn = { ...L, ...(s.learn && typeof s.learn === 'object' ? s.learn : {}) };
+    s.tips = Object.fromEntries(TIPS_KEPT.filter((k) => k in T).map((k) => [k, T[k]]));
     return s;
   },
 };
@@ -188,7 +237,8 @@ export function freshSave() {
     intro: 0, playT: 0, dayT: 0, wishes: 0, flowers: 0,
     found: [], // what he has found with the binoculars so far (ids from world/sights.js), in the order he found them
     sights: [], sightAt: 0, // the later sights that have arrived (LATER_SIGHTS), and the playT of the last arrival (#109)
-    tips: {}, // how often each hint was followed (the pointing hand stops after a few)
+    learn: {}, // how often he did each thing the pointing hand teaches (SKILL_IDS; ui/coach.js): learned, no more hands
+    tips: {}, // trick (tricks seen: trick wishes may come), photo (photos taken: "Cheese!" the first times)
     area: 'valley', // the place he is in (AREA_IDS)
     // per area: its decorations (what and where: u, v = fractions of the paddock) and a present waiting there:
     // { kind, sp:[species] }; with id = the favourite thing in it (a dinosaur grew up: dino/favourites.js)
@@ -239,7 +289,8 @@ export function sanitize(raw) {
   if (typeof raw.allDone === 'boolean') s.allDone = raw.allDone; // (everything was unlocked: Game.start, #112)
   s.fresh = [...new Set((Array.isArray(raw.fresh) ? raw.fresh : []).filter((x) => typeof x === 'string' && /^[a-z]{1,24}$/.test(x)))].slice(0, 12); // (new things he has not used yet: a twinkle, #106)
   s.found = [...new Set((Array.isArray(raw.found) ? raw.found : []).filter((x) => typeof x === 'string' && /^[a-z]{1,24}$/.test(x)))].slice(0, 60);
-  if (raw.tips && typeof raw.tips === 'object') for (const [k, v] of Object.entries(raw.tips).slice(0, 64)) s.tips[k] = Number(v) || 0;
+  if (raw.tips && typeof raw.tips === 'object') for (const k of TIPS_KEPT) if (k in raw.tips) s.tips[k] = Math.max(0, Number(raw.tips[k]) || 0);
+  if (raw.learn && typeof raw.learn === 'object') for (const k of SKILL_IDS) { const n = Math.min(9, Math.max(0, Math.floor(Number(raw.learn[k]) || 0))); if (n) s.learn[k] = n; }
   s.night = !!raw.night;
   // whose sleepy wish was answered with the moon: its star is paid when it wakes up (#62; optional, no version)
   if (s.night && typeof raw.sleepy === 'number' && Number.isFinite(raw.sleepy)) s.sleepy = raw.sleepy;
@@ -420,7 +471,8 @@ const linkSum = (text) => { let h = 0x811c9dc5; for (let i = 0; i < text.length;
  * Compact, URL-safe text for a save: "c…" = a deflate-compressed list of numbers (format 5 on),
  * "z…"/"j…" = the object form of older games (still read, never written). Only what makes his park
  * travels: who lives where, how big, dressed how, what he has unlocked and found, what stands where,
- * the waiting presents, the stars, the buttons; not the hints, the moods, the night (it opens by day).
+ * the waiting presents, the stars, the buttons, what he has learned to do (no hands again on a new tablet); not the
+ * moods, the night (it opens by day).
  */
 export async function encodeSave(save) {
   const list = [
@@ -441,6 +493,8 @@ export async function encodeSave(save) {
     [(save.sights ?? []).map(toNum), Math.round(save.sightAt ?? 0)],
     // (#117: everything was unlocked once, so the start does not take the ladder to be shorter; null: not known)
     save.allDone == null ? null : save.allDone ? 1 : 0,
+    // (#133: what he has learned to do, so the hands do not come back on a new tablet; SKILL_IDS order)
+    SKILL_IDS.map((k) => save.learn?.[k] ?? 0),
   ];
   const text = JSON.stringify(list), bytes = new TextEncoder().encode(linkSum(text) + '|' + text); // ("sum|list")
   if (typeof CompressionStream !== 'undefined') {
@@ -452,7 +506,7 @@ export async function encodeSave(save) {
 /** The list form ("c"/"k") back into a save object (before migrate and sanitize). */
 function fromList(L) {
   if (!Array.isArray(L)) throw new Error('not a save code');
-  const [v, nextId, stars, rewards, unlocked, open, area, lang, flags, found, x, areas, dinos, learned, later, done] = L;
+  const [v, nextId, stars, rewards, unlocked, open, area, lang, flags, found, x, areas, dinos, learned, later, done, skills] = L;
   const s = {
     v, nextId, stars, rewards, unlocked: (unlocked ?? []).map(fromNum).filter(Boolean),
     open: Object.fromEntries(OPEN_KEYS.filter((k, i) => open & (1 << i)).map((k) => [k, true])), area: AREA_IDS[area] ?? 'valley',
@@ -461,6 +515,7 @@ function fromList(L) {
     ...(Array.isArray(x) ? { intro: x[0], playT: x[1], wishes: x[2], flowers: x[3] } : {}),
     ...(Array.isArray(later) ? { sights: (Array.isArray(later[0]) ? later[0] : []).map(fromNum).filter(Boolean), sightAt: later[1] } : {}),
     ...(done === 0 || done === 1 ? { allDone: !!done } : {}),
+    ...(Array.isArray(skills) ? { learn: Object.fromEntries(SKILL_IDS.map((k, i) => [k, Number(skills[i]) || 0]).filter(([, n]) => n > 0)) } : {}),
     areas: {}, dinos: [],
   };
   (Array.isArray(areas) ? areas : []).forEach((A, i) => {

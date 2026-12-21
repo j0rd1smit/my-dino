@@ -26,6 +26,8 @@ the grown-ups panel (hold the gear for a second).
 
 Wrong dinosaur? It shakes its head and shows what it does eat. Pick the food up and try again.
 
+Ways out: the red cross in the top right corner goes back to the park from a close-up and from the binoculars (so does the button that went in). Everything also goes back to the park by itself after a while.
+
 ### What the pictures mean
 
 | | |
@@ -54,7 +56,7 @@ Wrong dinosaur? It shakes its head and shows what it does eat. Pick the food up 
 
 - A wish that is ignored goes away by itself. Nobody starves, runs away or stays sad.
 - A hungry dinosaur always shows the food it wants; the wrong food gets a friendly “no thank you”.
-- New buttons arrive one at a time, and none of them can be missed.
+- New buttons arrive one at a time; a pointing hand shows each one until your child has used it.
 - Every place holds four dinosaurs. When it is full, the next nest waits in another place: tap its round window on the left to go there. In the places you are not in, time stands still. The whistle (bottom left, beside the door) calls everybody here to the front, and shows the faces of who lives elsewhere: tap one and it comes running (no room here: you go to it).
 - A good way to stop: the moon button puts everybody to bed.
 - Binoculars: one finger slides the view (a flick glides on), a tap turns it to that spot, two fingers zoom. What comes into the middle is named. After a few hours of play something new to find appears now and then; the binoculars twinkle until it has been found.
@@ -79,6 +81,8 @@ Wrong dinosaur? It shakes its head and shows what it does eat. Pick the food up 
 3. **Geef het.** Raak de dino aan voor wie het is. Een ster!
 
 Verkeerde dino? Hij schudt zijn kop en laat zien wat hij wél eet. Pak het eten weer op en probeer het opnieuw.
+
+Terug: het rode kruisje rechtsboven gaat van een close-up en van de verrekijker terug naar het park (de knop waarmee je erin ging ook). Alles gaat na een tijdje ook vanzelf terug naar het park.
 
 ### Wat de plaatjes betekenen
 
@@ -108,7 +112,7 @@ Verkeerde dino? Hij schudt zijn kop en laat zien wat hij wél eet. Pak het eten 
 
 - Een wens die blijft liggen gaat vanzelf weg. Niemand lijdt honger, loopt weg of blijft verdrietig.
 - Een dino met honger laat altijd zien welk eten hij wil; ander eten krijgt een vriendelijk “nee dank je”.
-- Nieuwe knoppen komen één voor één, en je kunt er geen missen.
+- Nieuwe knoppen komen één voor één; een wijzend handje laat elke knop zien tot je kind hem gebruikt heeft.
 - Op elke plek wonen vier dino’s. Is die vol, dan wacht het volgende nest op een andere plek: tik op het ronde raampje links om erheen te gaan. Op de plekken waar je niet bent staat de tijd stil. Het fluitje (linksonder, naast de deur) roept iedereen hier naar voren, en laat de gezichtjes zien van wie ergens anders woont: tik er een aan en hij komt aanrennen (geen plaats hier: dan ga jij naar hem toe).
 - Een goede manier om te stoppen: de maanknop brengt iedereen naar bed.
 - Verrekijker: één vinger schuift het beeld (een veeg glijdt door), een tik draait het naar die plek, twee vingers zoomen. Wat in het midden komt wordt genoemd. Na een paar uur spelen verschijnt er af en toe iets nieuws om te zoeken; de verrekijker fonkelt tot het gevonden is.

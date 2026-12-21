@@ -10,12 +10,14 @@ import { togetherSteps } from './smoke-together.mjs';
 import { runTug } from './smoke-tug.mjs';
 import { runToys2 } from './smoke-toys2.mjs';
 import { runSeesaw } from './smoke-seesaw.mjs';
+import { runTouch } from './smoke-touch.mjs';
 import { sightSteps } from './smoke-sights.mjs';
 import { binocSteps } from './smoke-binoc.mjs';
 import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
 import { species2Steps } from './smoke-species2.mjs';
 import { nightBoxSteps } from './smoke-nightbox.mjs';
+import { coachSteps } from './smoke-coach.mjs';
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 // (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
@@ -1085,18 +1087,19 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.save.areas.valley?.pending?.kind === "egg"', 10000);
   await page.waitForTimeout(2200);
   check('a nest that does not fit here waits in the window of the area with room (it beckons)', await state('!game.present && document.querySelector(".areas .win[data-area=valley]").classList.contains("nest") && !game.here.pending'), await state('JSON.stringify(game.save.areas)'));
-  // (owner, after the areas: the hand keeps reminding while it waits, until he has found a waiting nest three times)
-  const remind = await state(`(() => { const H = game.hud, T = game.save.tips; H.hand?.classList.remove("show"); H._beckT = 13; H._beckHand = false; const n0 = T.nestAway ?? 0; window.__nestGo = T.nestGo ?? 0; H._beckon();
-    const x = parseFloat(H.hand?.style.left), y = parseFloat(H.hand?.style.top), w = document.querySelector(".areas .win[data-area=valley]").getBoundingClientRect();
-    return { shown: H.pointing, n: (T.nestAway ?? 0) - n0, near: x > w.left && x < w.right && y > w.top && y < w.bottom }; })()`);
-  check('…while it waits, the hand points at that window again now and then', remind.shown && remind.n === 1 && remind.near, JSON.stringify(remind));
+  // (owner, after the areas: the hand keeps reminding while it waits, until he has found a waiting nest three times: the coach, #133)
+  const remind = await state(`(() => { const C = game.coach; C.hide(); C.ready(); delete game.save.learn.nest; window.__nest = 0; C.log.length = 0;
+    for (let i = 0; i < 80 && !C.log.some((e) => e.skill === 'nest'); i++) game.step(0.05);
+    const L = C.log.find((e) => e.skill === 'nest'), w = document.querySelector(".areas .win[data-area=valley]").getBoundingClientRect();
+    return { shown: !!L, key: L?.key, near: !!L && L.x > w.left && L.x < w.right && L.y > w.top && L.y < w.bottom }; })()`);
+  check('…while it waits, the hand points at that window (again now and then, until he has found a waiting nest three times)', remind.shown && remind.key === 'nest:valley' && remind.near, JSON.stringify(remind));
   await page.mouse.click(...await win('valley'));
   await until('game.save.area === "valley" && !game.travelling', 20000);
   await until('game.present && game.present.kind === "egg" && game.present.prop.landed', 20000);
-  check('…there it lands in the park, and the window stops beckoning (a waiting nest found: counted, the reminders end after three)', await state('!document.querySelector(".areas .win.nest") && game.save.tips.nestGo === window.__nestGo + 1'));
+  check('…there it lands in the park, and the window stops beckoning (a waiting nest found: counted, the reminders end after three)', await state('!document.querySelector(".areas .win.nest") && game.save.learn.nest === 1'));
   // a gift box that holds a place: a new area, its window pops in
   await state('(game.applyUnlock("snow"), 1)'); await page.waitForTimeout(800);
-  check('a gift box with a new place in it: a third window pops in (an empty area, ready for dinosaurs)', await state('document.querySelectorAll(".areas .win").length === 3 && !!document.querySelector(".areas .win[data-area=snow].arrive") && game.areasOwned.includes("snow")'));
+  check('a gift box with a new place in it: a third window pops in (an empty area, ready for dinosaurs)', await state('document.querySelectorAll(".areas .win").length === 3 && !!document.querySelector(".areas .win[data-area=snow]") && game.areasOwned.includes("snow")'));
   // four places on a phone held sideways: the windows shrink to stay in one column above the door (owner: "how this menu scale")
   await state('(game.applyUnlock("desert"), 1)'); await page.waitForTimeout(1200);
   const col = await state(`(() => { const w = [...document.querySelectorAll(".areas .win")].map((x) => x.getBoundingClientRect()), d = game.hud.door.getBoundingClientRect();
@@ -1850,6 +1853,7 @@ await block3Steps({ browser, base, check });
 await species2Steps({ browser, base, check });
 // a gift box at bedtime (#128): the night puts a box, a nest or a big present out of sight, it lands again in the morning (a page of its own)
 await nightBoxSteps({ browser, base, check });
+await coachSteps({ browser, base, check }); // the pointing hand: one owner, ready buttons only, re-aimed, never covered (#133)
 
 // a close-up's audience on a phone held sideways (#99): they may wait outside the fence (never in the trees), a tap on
 // one of them is a wave (only the faces switch the close-up), and afterwards everybody is back inside
@@ -2050,6 +2054,8 @@ await runTug({ browser, base, check, errors });
 await runToys2({ browser, base, check, errors });
 // the seesaw (a pair rides it, or one alone with him as the other rider): in a page of its own (tools/smoke-seesaw.mjs)
 await runSeesaw({ browser, base, check, errors });
+// touching (play test with parents, #130–#132): food let go beside a dinosaur, pats, a dinosaur that holds still
+await runTouch({ browser, base, check, errors });
 
 // the tent (#106): a baby crawls in, turns round and peeks its head out of the door, then hops out again; a tap on the tent
 // while it peeks is a "boo!" (it comes out giggling at once). Never stuck inside, never one in a game or asleep

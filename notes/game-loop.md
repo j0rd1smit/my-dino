@@ -42,8 +42,8 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 
 | Wish | The picture | What he does | If he does nothing |
 | --- | --- | --- | --- |
-| hungry | its food | takes that food and gives it to *that* dinosaur | it finds a snack by itself |
-| cuddle | a hand stroking a happy head (a heart was read as "love", not as "stroke me") | strokes it (park or close-up) | it nuzzles a friend |
+| hungry | its food | takes that food and gives it to *that* dinosaur (on it, beside it, or put down on the grass and eaten by it within 25 s: #130; the right food put down by itself goes to it) | it finds a snack by itself |
+| cuddle | a hand stroking a happy head (a heart was read as "love", not as "stroke me") | strokes it (park or close-up) about a second, or pats it three times (#131: parents tapped; strokes and pats fill one meter, `Actor.cuddle`) | it nuzzles a friend |
 | play | any toy in the box that is not already out (ball, bubbles, music, stick, trampoline, frisbee, drum, kite, tug rope, big ball, sandpit, seesaw) | gives it that toy (takes it out of the pocket; the music: the dance) | it plays alone |
 | sleepy | a moon | makes it night; its star comes **in the morning**, when it wakes up (#62) | everybody dozes off at dusk |
 | teeth (sometimes, after a meal he gave) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |
@@ -177,6 +177,11 @@ might quit before seeing it"). So:
   hatch in the **second or third short session**, later ones take a few sessions each;
 - gift boxes cost 3, 5, 7, 9 … stars (`STAR_STEPS`): the first one (binoculars) in the
   first session.
+- the pointing hand (#133, `tools/pace.mjs` prints "hand seconds per minute"): at most **12 s a
+  minute in the first five minutes** and **4 s a minute after minute 15** for the keen and the
+  casual child (they learn, and the hands stop); never more than **15 s in any minute** (the
+  coach's budget), also for the ignoring child, who never learns and keeps getting calm hands on
+  wishes (that is fine: capped, and a hand never fails him).
 
 **Measured** (`node tools/pace.mjs 30 2`, 15 December 2026, on the merged game: park cap (#5),
 rain, mud and watering (#9, #10), catch, teeth and tricks (#44–#46), fetch (#50). The bot now

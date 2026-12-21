@@ -34,7 +34,7 @@ export async function binocSteps({ page, state, until, check, alone = false }) {
   await wait('game.mode === "play" && !game.night && !game.rewards.active && !game.growShow && !game.presentFlying', 30000);
 
   // ---- the handling (#138): nothing is seen meanwhile and the first-look help is off, so only the finger moves the glass
-  await state('(game.save.tips.seek = 3, game.openLook(), window.__bvis = game.lookout._visible, game.lookout._visible = () => false, 1)');
+  await state('(game.save.learn.lookFind = 3, game.openLook(), window.__bvis = game.lookout._visible, game.lookout._visible = () => false, 1)');
   await until('game.mode === "look" && game.world.binocT > 0.7 && Math.abs(game.camera.fov - game.world.binoc.fov) < 0.2', 20000);
   const geo = await state('(() => { const A = game.hud.glassAt, k = 2 * Math.tan(game.camera.fov * Math.PI / 360) / A.h; return { cx: A.cx, y: A.y, r: A.r, k, h: A.h }; })()');
   const yaw = 'game.world.binoc.yaw';
@@ -99,7 +99,7 @@ export async function binocSteps({ page, state, until, check, alone = false }) {
 
   // ---- the first looks (#136): a park where he has found nothing yet
   const stars = '(window.__stars ?? 0)';
-  await state('(window.__bfound = game.save.found.slice(), game.save.found = [], game.save.tips.seek = 0, game.lookout.said.clear(), game.lookout.paid.clear(), game.freeStarT = 0, window.__stars = 0, window.__gs ??= game.giveStar.bind(game), game.giveStar = (p) => { window.__stars++; return window.__gs(p); }, 1)');
+  await state('(window.__bfound = game.save.found.slice(), game.save.found = [], game.save.learn.lookFind = 0, game.lookout.said.clear(), game.lookout.paid.clear(), game.freeStarT = 0, window.__stars = 0, window.__gs ??= game.giveStar.bind(game), game.giveStar = (p) => { window.__stars++; return window.__gs(p); }, 1)');
   await state('(game.idle = 0, game.openLook(), window.__lt = game.time, 1)');
   const shown = await wait('game.lookout.firstLookHelp().target && game.time > window.__lt', 30000) && await state('game.time - window.__lt');
   const h = await state('game.lookout.firstLookHelp()');
@@ -123,7 +123,7 @@ export async function binocSteps({ page, state, until, check, alone = false }) {
       if (!found) why.push(await state(`(() => { const L = game.lookout, s = L.help.s; return { target: ${JSON.stringify(t.target)}, now: s?.id, ang: s && +s.ang.toFixed(3), vis: s && L._visible(s), aim: L.aim, toward: L.help.toward }; })()`));
     }
     await gameSeconds(1.5); // (the star flies off)
-    const r = await state(`({ found: game.save.found.includes(${JSON.stringify(t.target)}), stars: ${stars}, seek: game.save.tips.seek, banner: !document.querySelector('.banner').classList.contains('hidden') })`);
+    const r = await state(`({ found: game.save.found.includes(${JSON.stringify(t.target)}), stars: ${stars}, seek: game.save.learn.lookFind, banner: !document.querySelector('.banner').classList.contains('hidden') })`);
     check('…a swipe towards it is helped home: it is found, named, its first find pays a star, and it counts as his own find',
       pulled && found && r.found && r.stars === 1 && r.seek === 1 && r.banner, JSON.stringify({ target: t.target, pulled, found, ...r, why }));
     // found again (a little later in the same look): no second star for it
@@ -133,7 +133,7 @@ export async function binocSteps({ page, state, until, check, alone = false }) {
     check('…found again: no second star', await state(stars) === 1, JSON.stringify({ stars: await state(stars) }));
   }
   { // three own finds: the help stops, and stays stopped (saved)
-    await state('(game.save.tips.seek = 2, game.lookout.help.s = null, game.lookout.help.wait = 0, 1)');
+    await state('(game.save.learn.lookFind = 2, game.lookout.help.s = null, game.lookout.help.wait = 0, 1)');
     await wait('game.lookout.firstLookHelp().target', 20000);
     const id = await state('game.lookout.firstLookHelp().target');
     await gameSeconds(1.5); // (the comet has flown to it)
@@ -141,7 +141,7 @@ export async function binocSteps({ page, state, until, check, alone = false }) {
     await state(`window.__finger({ x: ${c.x}, y: ${c.y}, n: 1, dx: 2, ms: 30 })`); // (a tap on the comet)
     const found = await wait(`game.lookout.said.has(${JSON.stringify(id)})`, 40000);
     await gameSeconds(1.2);
-    const r = await state('({ seek: game.save.tips.seek, help: game.lookout.firstLookHelp(), shown: getComputedStyle(document.querySelector(".glass .seek")).display !== "none" })');
+    const r = await state('({ seek: game.save.learn.lookFind, help: game.lookout.firstLookHelp(), shown: getComputedStyle(document.querySelector(".glass .seek")).display !== "none" })');
     await state('(game.closeLook(), game.openLook(), 1)');
     await gameSeconds(3);
     const again = await state('game.lookout.firstLookHelp()');
@@ -152,7 +152,7 @@ export async function binocSteps({ page, state, until, check, alone = false }) {
     await page.reload({ waitUntil: 'load' });
     await until('window.game && game.started', 30000);
     await wait('game.mode === "play"', 30000);
-    check('…saved: after a reload the help stays off', await state('game.save.tips.seek') === 3);
+    check('…saved: after a reload the help stays off', await state('game.save.learn.lookFind') === 3);
   }
   await state('(game.mode === "look" && game.closeLook(), window.__gs && (game.giveStar = window.__gs), window.__bfound && (game.save.found = window.__bfound), 1)');
   await wait('game.mode === "play"', 10000);
