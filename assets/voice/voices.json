@@ -1,0 +1,5 @@
+{
+  "about": "Which recorded voice reads which language (tools/make-voice.mjs renders the clips, src/engine/speech.js plays them). model: a Piper voice id from huggingface.co/rhasspy/piper-voices; null = none chosen yet, the game uses the device's own voice. try: a voice to listen to before choosing (node tools/make-voice.mjs --try; its clips are not committed, the game plays them with ?voice=try). length: how slowly it speaks (1 = Piper's normal). Changing any of these re-records that language.",
+  "en": { "model": "en_GB-cori-high", "length": 1.1, "credit": "Piper voice cori (en_GB-cori-high), trained on public-domain LibriVox recordings" },
+  "nl": { "model": "nl_BE-nathalie-medium", "length": 1.2, "credit": "Dutch voice: Piper nl_BE-nathalie-medium (CC0)" }
+}
