@@ -118,6 +118,15 @@ export async function runVoice({ browser, base, check, said = [] }) {
   await state('(game.hud.openAlbum(), 1)');
   await until('!!document.querySelector(".overlay .card.have")', 5000);
   const album = await plays('document.querySelector(".overlay .card.have").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })), document.querySelector(".overlay .card.have").dispatchEvent(new PointerEvent("pointerup", { bubbles: true })), 1');
+  // …a tap on one not met yet (#146: it only wobbled): its egg wiggles and its name is said (the recorded name line), and its
+  // picture stays the shadow it was
+  const card = '(document.querySelector(".overlay .card.unknown"))';
+  await until(`!!${card}?.querySelector(".pic canvas")`, 5000); // (the album draws its pictures one per frame)
+  const before = await state(`(() => { const c = ${card}; return { sp: c.dataset.sp, egg: c.querySelector(".egg").getAnimations().length, pic: c.querySelector(".pic canvas").toDataURL() }; })()`);
+  const unmet = await plays(`(() => { const c = ${card}; c.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); c.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); window.__wig = c.querySelector(".egg").getAnimations().map((a) => a.animationName); return 1; })()`);
+  const after = await state(`import("./src/engine/i18n.js").then((m) => { const c = document.querySelector('.overlay .card[data-sp="${before.sp}"]'); return { name: m.dinoText("${before.sp}").say, wig: window.__wig, unknown: c.classList.contains("unknown") && !c.classList.contains("photo"), same: c.querySelector(".pic canvas").toDataURL() === ${JSON.stringify(before.pic)} }; })`);
+  check('the album: a tap on a dinosaur not met yet wiggles its egg and says its name as a clip, and its picture stays a shadow (#146)',
+    unmet.ok && unmet.said === after.name && before.egg === 0 && after.wig.includes('eggwiggle') && after.unknown && after.same, JSON.stringify({ sp: before.sp, unmet, ...after }));
   await state('(game.hud.closeOverlay(), 1)');
 
   // the close-up: a trick's word and the catch counting
