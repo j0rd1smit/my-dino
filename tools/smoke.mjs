@@ -670,13 +670,17 @@ check('…and gets up again when the close-up ends', ((m, w, st) => m === 'play'
   { // a nest (or a gift box) right where it would stand: it stands on another side of its thing, not walks at the nest for 16 s (#126)
     const moved = await state(`(() => { const a = game.actors[0], F = game.favourites, V = a.pos.constructor; window.__wo = game.wishes.off; game.wishes.off = true;
       for (const w of [...game.wishes.list]) game.wishes._end(w, false, true);
-      a.stop(); a.setState('idle'); a.idleFor = 1e9; a.favNow = true; a.cool.fav = 0; F.go(a); const s1 = a.fav?.spot?.clone();
-      if (!s1) return { s1: null }; F._end(a.fav); a.fav = null; a.stop(); a.setState('idle'); a.idleFor = 1e9;
+      a.stop(); a.setState('idle'); a.idleFor = 1e9; a.favNow = true; a.cool.fav = 0; F.go(a); const s1 = a.fav?.spot?.clone(), thing = a.fav?.it;
+      if (!s1) return { s1: null };
+      // (a thing it stands on – the mud, a log – has no other side: a nest cannot be on its spot without being on the thing)
+      const onIt = Math.hypot(s1.x - thing.pos.x, s1.z - thing.pos.z) < 0.3;
+      F._end(a.fav); a.fav = null; a.stop(); a.setState('idle'); a.idleFor = 1e9;
+      if (onIt) return { s1: [s1.x, s1.z].map((v) => +v.toFixed(2)), onIt: thing.id, clear: true };
       window.__nest = { pos: s1.clone(), radius: 0.8, test: true }; game.obstacles.push(window.__nest); window.__fv0 = F.visits;
       a.favNow = true; a.cool.fav = 0; F.go(a); const s2 = a.fav?.spot;
       return { s1: [s1.x, s1.z].map((v) => +v.toFixed(2)), s2: s2 && [s2.x, s2.z].map((v) => +v.toFixed(2)), clear: !!s2 && s2.distanceTo(s1) > 0.8 + a.radius * 0.6 }; })()`);
-    const went = moved.clear && await page.waitForFunction('game.favourites.visits > window.__fv0', null, { timeout: 60000, polling: 100 }).then(() => true, () => false);
-    await state('(game.obstacles.splice(game.obstacles.indexOf(window.__nest), 1), game.wishes.off = window.__wo, game.actors[0].cool.fav = 1e9, 1)');
+    const went = moved.onIt ? true : moved.clear && await page.waitForFunction('game.favourites.visits > window.__fv0', null, { timeout: 60000, polling: 100 }).then(() => true, () => false);
+    await state('(window.__nest && game.obstacles.includes(window.__nest) && game.obstacles.splice(game.obstacles.indexOf(window.__nest), 1), window.__nest = null, game.wishes.off = window.__wo, game.actors[0].cool.fav = 1e9, 1)');
     check('…with a nest where it would stand, it stands on another side and still uses it (#126)', went, `(${JSON.stringify(moved)}, state ${await state('game.actors[0].state')})`);
     await until('!game.actors[0].fav && game.actors[0].state !== "fav"');
   }
@@ -780,6 +784,10 @@ await state('(game.actors.forEach((a) => { a.stop(); a.setState("idle"); a.idleF
 // (close together: in a big park a slow machine can spend the whole meeting time walking over)
 await state('(() => { const [a, b] = game.actors, p = a.pos.clone(); p.x += a.sepR + b.sepR + 1.5 * (p.x > 0 ? -1 : 1); game.world.clamp(p, 0.8); b.pos.copy(p); return 1; })()');
 // (at eight steps a frame on a slow machine a whole squabble can pass between two looks: real speed for this bit)
+// (who takes one out of its tiff, with where from: printed when a squabble ends before its time)
+const tiffSpy = '(() => { window.__tiffOut = []; for (const a of game.actors.slice(0, 2)) { if (a.__ss0) a.setState = a.__ss0; const s0 = a.__ss0 = a.setState; a.setState = function (s, ...r) { if (this.state === "tiff" && s !== "tiff" && window.__tiffOut.length < 6) window.__tiffOut.push(this.data.sp + " → " + s + " @" + game.time.toFixed(1) + ": " + new Error().stack.split("\\n").slice(2, 5).map((l) => l.trim().replace(/^at /, "").replace(/\\(?https?:[^)]*\\/(src\\/[^)]*)\\)?/, "($1)")).join(" < ")); return s0.call(this, s, ...r); }; } return 1; })()';
+const tiffOut = async () => JSON.stringify(await state('window.__tiffOut')) + ' ' + (await state('JSON.stringify(game.actors.slice(0, 2).map((a) => [a.data.sp, a.stage, a.state, +a.stillT.toFixed(2), !!a.script]))'));
+await state(tiffSpy);
 check('two dinosaurs can squabble', await state('(window.__fast = game.fast, game.fast = 1, !!game.startSquabble(game.actors[0], game.actors[1])) && game.actors.every((a) => a.state === "tiff")'));
 const tiff = await state(`new Promise((done) => { const t0 = Date.now(), seen = []; const i = setInterval(() => {
   const s = game.squabble;
@@ -788,7 +796,7 @@ const tiff = await state(`new Promise((done) => { const t0 = Date.now(), seen = 
   else if (['grumble', 'bonk', 'sulk'].includes(s.phase) && game.fx.badges.length) { clearInterval(i); const ph = s.phase; game.actors[0].tap(); done(ph + ' → ' + s.phase); }
 }, 20); })`);
 await state('(game.fast = window.__fast, 1)');
-check('…a touch makes peace', / → makeup$/.test(tiff), `(${tiff})`);
+check('…a touch makes peace', / → makeup$/.test(tiff), `(${tiff}${/ → makeup$/.test(tiff) ? '' : '; ' + await tiffOut()})`);
 await until('!game.squabble');
 check('…and they are friends again', await state('game.actors.every((a) => !a.script && a.state !== "tiff" && !a.data.ouch) && game.save.stars > window.__st'), `(${await state('JSON.stringify({ st: game.actors.map((a) => [a.state, !!a.script, !!a.data.ouch]), stars: game.save.stars - window.__st, presents: game.save.presents ?? null })')})`);
 // a squabble about something: one snack drops between them; a second snack is the clever way out (a star, both eat)
@@ -797,8 +805,9 @@ await until('game.actors.every((a) => !a.busy && !a.asleep && !a.script)');
 await state('(game.items.clear(), game.actors.forEach((a) => { a.stop(); a.setState("idle"); a.idleFor = 30; }), game._checkMeter = () => {}, window.__st = game.save.stars, window.__fast = game.fast, game.fast = 1, 1)');
 await state('(() => { const [a, b] = game.actors, p = a.pos.clone(); p.x += a.sepR + b.sepR + 1.5 * (p.x > 0 ? -1 : 1); game.world.clamp(p, 0.8); b.pos.copy(p); return 1; })()'); // (close together, as above: seen 4.4 m apart and the squabble ran out while they walked over; #59 merge)
 const about = await state('game.actors[0].spec.likes[0]'), snack2 = await state('game.actors[1].spec.likes[0]');
+await state(tiffSpy);
 check('two dinosaurs can squabble about a snack', !!await state(`!!game.startSquabble(game.actors[0], game.actors[1], { about: ${JSON.stringify(about)} })`));
-await until('game.squabble && ["grumble", "bonk", "sulk"].includes(game.squabble.phase)');
+await until('game.squabble && ["grumble", "bonk", "sulk"].includes(game.squabble.phase)').catch(async (e) => { console.log('  out of the tiff: ' + await tiffOut()); throw e; });
 check('…the snack drops between them and nobody takes it', await state('(() => { const f = game.squabble.food; return !!f && !f.gone && f.contested === game.squabble && game.items.findFood(game.actors[0]) !== f; })()'));
 await state(`(game.give(${JSON.stringify(snack2)}, game.actors[1]), 1)`);
 check('…a second snack settles it at once', await state('!!game.squabble && game.squabble.clever === true && game.squabble.phase === "makeup"'));
