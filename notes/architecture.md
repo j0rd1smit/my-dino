@@ -1427,7 +1427,10 @@ seesaw; `landed` is false (drum, trampoline) or `phase` 'drop' (sandpit, seesaw)
 drum's `ob` and the seesaw's circles leave `G.obstacles` until it lands, and `_inUse` is true. An actor is not pushed
 by a held trampoline. `Game._dropPointers` (a scene, a trip) puts a carried toy down where it is; the night or a trip
 `clear()`s it out of the hand (`_pointers` sees `P.toy.gone` and hides the toy box). Nothing is saved: toys never were.
-Tests: `tools/smoke-toysaway.mjs`.
+`TIDY_TOYS` (the kite, the tug rope) use the same path to be tidied away: `_down` makes the pointer a `toy` only when
+`Items.playing(t)` was false *before* the tap's answer (no run, tug, shaker, one on its way, `tugWait`, `wantRun`), and
+`grabToy` takes only a lying one and undoes what that tap started (the runner turns back, the new tug ends). Let go
+elsewhere, the kite floats down (phase `down` from the hand) and the rope `drop`s there. Tests: `tools/smoke-toysaway.mjs`.
 
 **The big ball and the sandpit** (December 2026, gifts; first the last two rungs, since #143 rungs 27 and 8; all in `items.js`, no new files).
 `BigBall extends Ball` with its own mesh (a gore-by-gore beach ball: `goreBall`, which the small ball uses too; both patterns go round twice so every side shows every colour of the pocket picture, #147) and flight (`bigStep`: g 9, bounce 0.72,

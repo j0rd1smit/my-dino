@@ -439,8 +439,15 @@ export const STARTER_TOYS = ['ball', 'bubbles', 'music'];
  * off by the dinosaurs anyway (and all of them go home by themselves when nobody plays with them).
  */
 export const CARRY_TOYS = ['trampoline', 'drum', 'sandpit', 'seesaw'];
+/**
+ * Loose toys he can tidy away the same way (owner on #127: "not movable, but you should be able to remove them to clean
+ * up"): the kite and the tug rope, only while nobody plays with them (Items.playing: a run, a tug, somebody on its way). Let
+ * go anywhere but the toy box, they just lie down there. Not the ball, the frisbee or the big ball (a drag throws them, and
+ * a throw towards him would end over the toy box), nor the stick (a touch on it throws it at once, out from under the finger).
+ */
+export const TIDY_TOYS = ['kite', 'tugrope'];
 /** Carried, a toy keeps this far inside the fence (its own spawn margins; the seesaw then finds its own room). */
-const CARRY_MARGIN = { trampoline: 1.1, drum: 0.9, sandpit: SAND_W * 0.62, seesaw: 1.0 };
+const CARRY_MARGIN = { trampoline: 1.1, drum: 0.9, sandpit: SAND_W * 0.62, seesaw: 1.0, kite: 0.8, tugrope: 0.9 };
 
 let UID = 1;
 
@@ -2637,13 +2644,15 @@ export class Items {
    */
   grabToy(t) {
     const G = this.game;
-    if (!t || t.gone || t.held || !t.landed || !CARRY_TOYS.includes(t.type)) return false;
+    if (!t || t.gone || t.held || !t.landed || !(CARRY_TOYS.includes(t.type) || TIDY_TOYS.includes(t.type))) return false;
+    if (TIDY_TOYS.includes(t.type) && (t.phase !== 'lie' || t.carrier || t.solo || t.hold?.some(Boolean))) return false; // (in play: it stays a tap)
     this._letGo(t);
     t.held = true; t.away = false; t.lift = 0; t.holdT = 0; t.idle = 0;
     if (t.type === 'drum') { t.landed = false; t.beatT = 0; const i = G.obstacles?.indexOf(t.ob) ?? -1; if (i >= 0) G.obstacles.splice(i, 1); } // (lands again where he puts it)
     else if (t.type === 'trampoline') { t.landed = false; t.dip = 0; }
     else if (t.type === 'sandpit') { t.phase = 'drop'; for (const f of t.finds) G.scene.remove(f.mesh); t.finds = []; t.wob = 0; }
     else if (t.type === 'seesaw') { t.phase = 'drop'; t._obsOff(); t.mv = null; t.land = null; t.wob = 0; }
+    else { t.phase = 'drop'; t.pop = 1; } // (the kite, the rope: nothing picks it, calls for it or runs with it while it is in his hand; pop: its size in _hold)
     G.audio.sfx('pop', { gain: 0.5 });
     return true;
   }
@@ -2666,7 +2675,22 @@ export class Items {
       if (tg && !tg.done && tg.ss === t) G.together.end('toy'); // (they hop off: Seesaw.unboard, as at night)
       t.unboardAll();
       t.waitT = 0; t.wantPlay = null; t.fan = null; t.user = null;
+    } else if (t.type === 'kite') { // (only ever picked up lying: whoever his touch just sent for it turns back)
+      const c = t.claimedBy; t.claimedBy = null; t.wantRun = false;
+      if (c && c.toy === t && !c.removed) { c.toy = null; if (c.state === 'tokite') { c.stop(); c.setState('idle'); c.idleFor = 1; } }
+    } else if (t.type === 'tugrope') { // (the same: a tug his touch just started ends before anybody holds it)
+      const tg = G.together?.game;
+      if (tg && !tg.done && tg.rope === t) G.together.end('toy');
+      t.letGo(false); t.tugWait = 0; t.wantPlay = false;
     }
+  }
+
+  /** Is somebody playing with this loose toy right now (flying the kite, a tug, one shaking it or on its way)? Then a drag on it stays a tap. */
+  playing(t) {
+    if (!t || t.gone) return false;
+    if (t.type === 'kite') return t.phase !== 'lie' || !!t.carrier || !!t.claimedBy || t.wantRun;
+    if (t.type === 'tugrope') { const tg = this.game.together?.game; return t.phase !== 'lie' || !!t.user || !!t.solo || !!t.claimedBy || t.tugWait > 0 || !!(tg && !tg.done && tg.rope === t); }
+    return false;
   }
 
   /** …carried over the ground (the finger's spot, kept inside the park). away = over the toy box: it shrinks, it will be put away. */
@@ -2706,6 +2730,15 @@ export class Items {
       t.drop(this._sandAt(p), from);
     } else if (t.type === 'seesaw') {
       t.drop(p, from); t.lookT = 0.3; // (and if it does not fit there, it hops to where it does: Seesaw.update)
+    } else if (t.type === 'kite') { // it floats down onto the grass there, like a leaf
+      t.mesh.scale.setScalar(1); // (its own update never sizes it)
+      t.pos.copy(this.clearSpot(p, 0.6, 0.8)); t._lay();
+      t.from.k.copy(t.pos).setY(from + 0.04); t.from.s.copy(t.spoolAt).setY(from + 0.06); t.from.q.copy(t.groundQ);
+      t.k.copy(t.from.k); t.s.copy(t.from.s); t.q.copy(t.groundQ);
+      t.phase = 'down'; t.t = 0; t.wantRun = false;
+    } else if (t.type === 'tugrope') {
+      t.mesh.scale.setScalar(1);
+      t.drop(this.clearSpot(p, 0.7, 0.9), from, t.dir.clone()); t.wantPlay = false;
     }
     t.lift = 0;
     this.moved = (this.moved ?? 0) + 1; // (tests)
@@ -2778,8 +2811,8 @@ export class Items {
     for (const b of this.balls) if (!b.gone && !b.carrier) test(b, BALL_PICK, 'ball');
     for (const f of this.frisbees) if (!f.gone && !f.carrier) test(f, 0.62, 'frisbee');
     for (const d of this.drums) if (!d.gone && d.landed) test(d, 0.75, 'drum', _w.copy(d.pos).setY(0.3));
-    for (const k of this.kites) if (!k.gone) { if (k.phase === 'lie') { test(k, 1.0, 'kite', _w.copy(k.pos).setY(0.1)); test(k, 0.65, 'kite', _w.copy(k.spoolAt).setY(0.1)); } else test(k, 1.1, 'kite', k.k); } // (generous: the sail or the spool; in the air the sail)
-    for (const r of this.ropes) if (!r.gone) { // (lying: anywhere along it; held in a tug only the middle knot, so a tap on a player is the player's)
+    for (const k of this.kites) if (!k.gone && !k.held) { if (k.phase === 'lie') { test(k, 1.0, 'kite', _w.copy(k.pos).setY(0.1)); test(k, 0.65, 'kite', _w.copy(k.spoolAt).setY(0.1)); } else test(k, 1.1, 'kite', k.k); } // (generous: the sail or the spool; in the air the sail)
+    for (const r of this.ropes) if (!r.gone && !r.held) { // (lying: anywhere along it; held in a tug only the middle knot, so a tap on a player is the player's)
       if (r.phase === 'held') test(r, 0.45, 'tugrope', r.midPos);
       else { test(r, 0.8, 'tugrope', _w.copy(r.pos).setY(0.1)); for (const e of r.lie) test(r, 0.5, 'tugrope', _w.copy(e).setY(0.1)); }
     }

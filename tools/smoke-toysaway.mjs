@@ -2,7 +2,8 @@
 // the sandpit, the trampoline or the drum under it carries it, and over the toy box it is put away (still in the toy
 // pocket). Whoever plays with it stops kindly (riders hop off, a digger or a bouncer goes off happy), it lands off things
 // that stand in the park (another toy, the fence), the move pays nothing, the night takes a carried toy out of the hand,
-// a wish for a toy that was put away is answered by bringing it again, and a loose toy (the ball) is still thrown.
+// a wish for a toy that was put away is answered by bringing it again, the kite and the tug rope lying unused can be tidied
+// into the toy box (never while somebody plays with them), and a loose toy (the ball) is still thrown.
 // Part of the full suite (tools/smoke.mjs calls runToysAway in a page of its own), and it runs alone too:
 //   node tools/smoke-toysaway.mjs        (BASE=http://localhost:8244 for another server; RUNS=3 for three pages in a row)
 // The park is dev/scenarios.json "seesaw": a grown-up Triceratops and Stegosaurus (a pair) and a grown-up Brachiosaurus.
@@ -42,7 +43,8 @@ export async function toysAwaySteps({ state, until, check }) {
       reach(t) {
         const ps = [];
         if (t.type === 'seesaw') { ps.push(t.pos.clone().setY(0.35)); for (let k = -2; k <= 2; k++) { const w = new V(); t.plank.localToWorld(w.set(k / 4 * 2 * t.D.d, 0, 0)); ps.push(w); } }
-        else { const r = t.type === 'sandpit' ? 0.55 : t.type === 'trampoline' ? 0.35 : t.type === 'drum' ? 0.12 : 0.1, y = t.type === 'sandpit' ? 0.1 : t.type === 'drum' ? 0.3 : t.type === 'ball' ? t.pos.y : 0.2;
+        else if (t.type === 'kite' && t.phase !== 'lie') ps.push(t.k.clone());
+        else { const r = t.type === 'sandpit' ? 0.55 : t.type === 'kite' || t.type === 'tugrope' ? 0.25 : t.type === 'trampoline' ? 0.35 : t.type === 'drum' ? 0.12 : 0.1, y = t.type === 'sandpit' || t.type === 'kite' || t.type === 'tugrope' ? 0.1 : t.type === 'drum' ? 0.3 : t.type === 'ball' ? t.pos.y : 0.2;
           for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) ps.push(new V(t.pos.x + i * r, y, t.pos.z + k * r)); // (a grid over it: a digger or a bouncer may cover the middle)
           ps.sort((a, b) => Math.hypot(a.x - t.pos.x, a.z - t.pos.z) - Math.hypot(b.x - t.pos.x, b.z - t.pos.z)); }
         for (const q of ps) {
@@ -164,12 +166,43 @@ export async function toysAwaySteps({ state, until, check }) {
   await state('(game.setNight(false), 1)');
   await wait('!game.night', 10000);
 
-  // 7. a loose toy is not carried: a drag on the ball still throws it
+  // 7. the kite and the tug rope lying unused (owner on #127: "you should be able to remove them to clean up"): a drag takes
+  // it to the toy box and it is put away; whoever his touch sent for it turns back; let go elsewhere, it just lies there
+  await state('(__ta.quiet(), __ta.only(), window.__k = game.items.spawnKite(__ta.at(-0.2, 0.15)), 1)'); // (nobody free: nobody runs with it as it lands)
+  await wait('window.__k.phase === "lie"', 20000);
+  await state('(window.__k.wantRun = false, __ta.only("triceratops"), 1)');
+  await wait('!game.items.playing(window.__k)', 10000);
+  const d7 = await state('(async () => __ta.drag(window.__k, __ta.box()))()');
+  const kGone = await wait('window.__k.gone && !document.getElementById("hud").dataset.carry', 10000);
+  const r7 = await state('(() => { const a = __ta.by("triceratops"); return { st: a.state, toy: a.toy?.type ?? null, putAways: game.items.putAways, kites: game.items.kites.length }; })()');
+  check('the kite lying in the park is tidied away to the toy box like a decoration; the one his touch sent for it turns back',
+    d7.kind === 'toy' && d7.last === 'over' && kGone && r7.st !== 'tokite' && !r7.toy && r7.putAways === 2, JSON.stringify({ d7, r7 }) + (kGone ? '' : await dump()));
+  await state('(__ta.quiet(), __ta.only(), window.__r = game.items.spawnRope(__ta.at(0.25, 0.1)), 1)');
+  await wait('window.__r.phase === "lie" && !game.items.playing(window.__r)', 20000); // (it may wait 3 s for a pair to come free first: in play)
+  await state('(window.__r.wantPlay = false, window.__p0 = window.__r.pos.clone(), 1)');
+  const d8 = await state('(async () => __ta.drag(window.__r, __ta.screen(__ta.at(-0.25, 0.25))))()');
+  const lies = await wait('window.__r.phase === "lie" && !window.__r.held', 10000);
+  const moved8 = await state('+window.__r.pos.distanceTo(window.__p0).toFixed(2)');
+  const d8b = lies ? await state('(async () => __ta.drag(window.__r, __ta.box()))()') : {};
+  const rGone = await wait('window.__r.gone && !document.getElementById("hud").dataset.carry', 10000);
+  check('…the tug rope too: let go elsewhere it just lies down there, over the toy box it is put away',
+    d8.held && lies && moved8 > 1 && d8b.last === 'over' && rGone, JSON.stringify({ d8, moved8, d8b }) + (rGone ? '' : await dump()));
+  // …but not while somebody plays with it: a drag on the kite in the air is only a tap (a roll), and it flies on
+  await state('(__ta.quiet(), __ta.only(), window.__k = game.items.spawnKite(__ta.at(0, 0.1)), 1)');
+  await wait('window.__k.phase === "lie"', 20000);
+  await state('(__ta.only("stegosaurus"), game.items._kiteRun(window.__k), 1)');
+  const flying = await wait('window.__k.phase === "fly" && game.time - (window.__kt ??= game.time) > 0', 30000);
+  const d9 = flying ? await state('(async () => __ta.drag(window.__k, __ta.box()))()') : {};
+  const r9 = await state('({ gone: window.__k.gone, held: !!window.__k.held, phase: window.__k.phase })');
+  check('…but not while somebody plays with it: a drag on the flying kite carries nothing, and it flies on',
+    flying && !!d9.from && !d9.held && !d9.carry.includes('1') && !d9.carry.includes('over') && !r9.gone, JSON.stringify({ d9, r9 }) + (flying ? '' : await dump()));
+
+  // 8. a loose toy that is thrown is not carried: a drag on the ball still throws it
   await state('(__ta.quiet(), __ta.only(), window.__b = game.items.spawnBall(__ta.at(0, 0.3)), 1)'); // (everybody stands at the back: nobody dribbles it away first)
   await wait('window.__b.pos.y < window.__b.radius + 0.05 && window.__b.vel.length() < 0.2', 20000);
-  const d7 = await state(`(async () => { const b = window.__b, p = __ta.reach(b); if (!p) return { reach: null, dump: __ta.dump() }; __ta.ev('pointerdown', ...p, 72); const R = { kind: [...game.pointers.values()].map((P) => P.kind).join() };
+  const d10 = await state(`(async () => { const b = window.__b, p = __ta.reach(b); if (!p) return { reach: null, dump: __ta.dump() }; __ta.ev('pointerdown', ...p, 72); const R = { kind: [...game.pointers.values()].map((P) => P.kind).join() };
     for (let i = 1; i <= 6; i++) { __ta.ev('pointermove', p[0], p[1] - i * 25, 72); await new Promise((ok) => requestAnimationFrame(() => ok())); } R.carry = document.getElementById('hud').dataset.carry ?? '-'; __ta.ev('pointerup', p[0], p[1] - 150, 72); R.thrown = !!b.thrown; return R; })()`);
-  check('…a loose toy is not: a drag on the ball still throws it', d7 && d7.kind === 'ball' && d7.carry === '-' && d7.thrown, JSON.stringify(d7));
+  check('…a loose toy is not: a drag on the ball still throws it', d10 && d10.kind === 'ball' && d10.carry === '-' && d10.thrown, JSON.stringify(d10));
 }
 
 /** The full suite's call: a page of its own on the seesaw park (tools/smoke.mjs). */

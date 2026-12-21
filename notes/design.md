@@ -415,7 +415,10 @@ over. Decisions that came out of it:
   that starts the drag is still a tap on the toy (decorations do their trick the same way). The
   loose toys are left out on purpose: a drag on the ball, the frisbee or the big ball already
   means "throw", and the stick, the kite and the tug rope are carried off by the dinosaurs and
-  go home by themselves. No pointing hand teaches the drag, as for decorations.
+  go home by themselves. The owner then asked for the kite and the tug rope to be put away "to
+  clean up" (not moved about): the same drag works on them while nobody plays with them. No
+  pointing hand teaches the drag, for toys or decorations (owner: "not critical enough gameplay
+  to teach it via a tutorial"). Toys stay unsaved (owner: cleared as before).
 
 - **Binoculars** (the nephew loves them). A blue button top right, next to the album. The
   picture narrows to two round windows (one big one on an upright phone) and shows the park

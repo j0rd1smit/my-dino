@@ -3,7 +3,7 @@
 import * as THREE from './three.js';
 import { World, THEMES } from './world/world.js';
 import { Fx } from './world/fx.js';
-import { Items, FOOD_IDS, TOY_IDS, STARTER_TOYS, THROWN_FRICTION, BALL_R, FOOD_SCALE, CARRY_TOYS } from './world/items.js';
+import { Items, FOOD_IDS, TOY_IDS, STARTER_TOYS, THROWN_FRICTION, BALL_R, FOOD_SCALE, CARRY_TOYS, TIDY_TOYS } from './world/items.js';
 import { Decor, DECOR_IDS, STARTER_DECOR } from './world/decor.js';
 import { Beds } from './world/beds.js';
 import { Actor, WATCH_OUT } from './dino/actor.js';
@@ -1874,6 +1874,7 @@ export class Game {
       if (it) {
         P.kind = 'item';
         if (CARRY_TOYS.includes(it.kind)) { P.kind = 'toy'; P.toy = it.item; } // (a finger that moves on carries it, like a decoration: #127)
+        else if (TIDY_TOYS.includes(it.kind) && !this.items.playing(it.item)) { P.kind = 'toy'; P.toy = it.item; } // (the kite, the rope lying unused: carried to the toy box to tidy up)
         if (it.kind === 'bubble') it.item.pop();
         else if (it.kind === 'poop') this.items.scoopPoop(it.item); // cleaned up: the shovel takes it to the flower row (Items.scoopPoop counts it for the hand)
         else if (it.kind === 'food') { // picked up again: back in the hand, for somebody else
