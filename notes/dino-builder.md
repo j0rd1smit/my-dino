@@ -417,7 +417,16 @@ A hat or a fat neck piece is placed per species and stage by measuring, not by h
   0.24, grown 0.06; baby Pachycephalosaurus 0.24 (kid 0.18, grown 0.06); baby Velociraptor and Parasaurolophus 0.12;
   baby Iguanodon 0.06 (`check-outfits -v` prints `slid`). `neckShows` (the thorough measure: the built piece's
   vertices, two rays each) is what the check uses. Not covered: being *behind* something (a baby Triceratops's bow
-  is outside the skin but behind its frill from the side); a hard part is not skin.
+  was outside the skin but behind its frill from the side: see the bib); a hard part is not skin.
+- **A bib on a frilled one** (#145): on a species with a `frill` extra (or a `spec.bibAt`), thin neck pieces leave the
+  neck: `fitNeck` builds them round the head at t = `BIB_T` 0.27 (between the frill at 0.16 and the brow horns at
+  0.36), on the head bone, upright (tan = the model's +z, the section's height divided by the head's slope so the
+  ring still hugs it), and `ringAroundNeck` draws only the band's lower arc (`BIB_ARC` 0.95 π, ends rounded off): a
+  strap under the throat, with the bow, bell, medal or binoculars hanging straight down in front of the frill. A
+  full ring there read as a headband over the brow; at 1.2 π the ends stood up beside the eyes. The flowers follow
+  the arc. No slide (the throat is the spot); the swim ring keeps `ringAt`. Seen now 62–86 % band, 75–100 % hanging.
+- **`spec.neckGrow`** (`{ pieceId: factor }`, #145): a piece a size bigger on a grown-up (it lerps to 1 for a baby in
+  `applyAge`; `pieceSize` multiplies). T. rex `binocs: 1.35`: sized by its thin neck they were small on the big body.
 - **Glasses** lie on the face: the bridge goes from each lens's inner edge over the top of the snout a lens ahead of
   the eyes (`glassesBridge`: the head's section from `hatAt`, round-topped), not over the top of the skull, which on
   side-facing eyes and a big baby head read as headphones (#129). Lenses are 1.32 eye radii, 0.62 out of the eye.

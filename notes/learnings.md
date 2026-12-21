@@ -1880,3 +1880,7 @@ with the state before them, not with absolute numbers; and a long page is a test
   the shake too, when the dinosaur had turned away. And a dinosaur whose idle wait (0.75 s) was shorter than the food's
   fall and bounces (about 1.2 s) went wandering first and came back to say no from behind the food; at `fast=8` a
   frame is 0.4 s of game time, so that happened every other run. It now waits for food dropping in for it.
+- **"Outside the skin" is not "seen"** (#145): the baby Triceratops's bow passed check-outfits and was still hidden
+  behind the frill. Sliding along the neck could not help (the frill covers all of it), so frilled species wear neck
+  pieces as a bib under the throat. The first try, a whole ring round the head there, read as a headband; only the
+  lower arc reads as a strap.

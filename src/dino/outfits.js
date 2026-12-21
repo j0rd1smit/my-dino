@@ -398,14 +398,18 @@ function headFit(built, a, k) {
   };
 }
 
+/** A bib's band (#145): the arc of the ring that goes under the throat, up to the cheeks (radians, centred at the bottom). */
+const BIB_ARC = Math.PI * 0.95;
 function ringAroundNeck(a, thick, hex, lift = 1.0) {
-  // an elliptical torus that hugs the neck cross-section
+  // an elliptical torus that hugs the neck cross-section (a bib: only its lower arc, ends rounded off: fitNeck)
   const g = new THREE.Group();
   const r = (a.w + (a.ht + a.hb) / 2) / 2;
-  const t = mesh(new THREE.TorusGeometry(1, thick / r, 10, 28), M(hex));
-  t.scale.set(a.w * lift + thick * 0.4, ((a.ht + a.hb) / 2) * lift + thick * 0.4, r);
+  const geo = a.bib ? new THREE.TorusGeometry(1, thick / r, 10, 20, BIB_ARC).rotateZ(-Math.PI / 2 - BIB_ARC / 2) : new THREE.TorusGeometry(1, thick / r, 10, 28);
+  const t = mesh(geo, M(hex)), sx = a.w * lift + thick * 0.4, sy = ((a.ht + a.hb) / 2) * lift + thick * 0.4;
+  t.scale.set(sx, sy, r);
   t.userData.ring = true; // (the band round the neck: neckShows counts it apart from what hangs on it)
   g.add(t);
+  if (a.bib) for (const e of [-1, 1]) { const th = -Math.PI / 2 + (e * BIB_ARC) / 2, end = mesh(new THREE.SphereGeometry(thick, 10, 8), M(hex), [Math.cos(th) * sx, Math.sin(th) * sy, 0]); end.userData.ring = true; g.add(end); }
   g.userData.centreY = (a.ht - a.hb) / 2;
   return g;
 }
@@ -413,7 +417,7 @@ function ringAroundNeck(a, thick, hex, lift = 1.0) {
 // Neck wear is sized from the *thin* side of the neck, and never bigger than suits the head.
 // The half-width alone made a tyre of the scarf on a wide, flat neck (Ankylosaurus: twice as
 // wide as high) and a horse collar on a neck that is nearly the body (Triceratops).
-const pieceSize = (a) => Math.max(Math.min(a.w, (a.ht + a.hb) / 2, (a.head ?? 9) * 0.3), 0.06);
+const pieceSize = (a) => Math.max(Math.min(a.w, (a.ht + a.hb) / 2, (a.head ?? 9) * 0.3), 0.06) * (a.grow ?? 1); // (grow: the species' neckGrow for this piece, fitNeck)
 
 /**
  * The neck piece's frame (see applyOutfit: x sideways, y the back of the neck, z along it to the
@@ -554,10 +558,11 @@ const NECK = {
       arc.push(arc[i - 1] + Math.hypot((Math.cos(t1) - Math.cos(t0)) * rx, (Math.sin(t1) - Math.sin(t0)) * ry));
     }
     let n = Math.max(12, Math.round(arc[N] / (s * 0.55)));
-    if (n % cols.length === 1) n++; // or the first and the last would have the same colour
+    if (a.bib) n = Math.round(n * BIB_ARC / (Math.PI * 2)) + 1; // (the arc only: as close together as round a neck)
+    else if (n % cols.length === 1) n++; // or the first and the last would have the same colour
     for (let i = 0, k = 0; i < n; i++) {
       while (k < N && arc[k + 1] < (i / n) * arc[N]) k++;
-      const th = (k / N) * Math.PI * 2;
+      const th = a.bib ? -Math.PI / 2 + ((k / N) - 0.5) * BIB_ARC : (k / N) * Math.PI * 2; // (a bib: a garland under the throat)
       const fl = mesh(new THREE.SphereGeometry(s * 0.26, 8, 6), M(cols[i % cols.length]), [Math.cos(th) * rx, Math.sin(th) * ry, 0], [0, 0, 0], [1, 1, 0.7]);
       fl.userData.ring = true; // (the flowers are the band)
       g.add(fl);
@@ -1110,16 +1115,34 @@ function visibleHat(built, a0, shape, pts, want, k0, spots, perch) {
  * the spot where most of it shows. (Only along the neck: a ring round the skull or the body stays where it is.)
  */
 const NECK_STEP = 0.06, NECK_SLIDE = 0.6, NECK_LOW = 0.1;
+/**
+ * **A bib on a frilled one** (#145): a Triceratops's frill covers its short neck (a baby's most of all: its head is
+ * big), so a bow or a bell there was a sliver under the frill. On a species with a frill (or a spec.bibAt) a thin
+ * piece hangs from the throat instead, in front of the frill like a bib: its band is only the arc under the throat
+ * (round the head at BIB_T of its length from the back, between the frill and the brow horns), upright, so what hangs
+ * on it hangs straight down. The fat swim ring keeps its ringAt.
+ */
+const BIB_T = 0.27;
+const bibAt = (spec) => spec?.bibAt ?? ((spec?.extras ?? []).some((e) => e.type === 'frill') ? BIB_T : null);
+function bibSection(built, t) {
+  const h = built.anchors.neckAt(1 + t), hf = h.tan.clone().normalize(), k = 1 / Math.max(0.5, Math.hypot(hf.z, hf.x)); // (a cut straight down through a sloping head is taller than one across it)
+  return { ...h, ht: h.ht * k, hb: h.hb * k, tan: new V3(0, 0, 1), bib: true };
+}
 export function fitNeck(built, id, spec = built.spec) {
   const cache = fitCache(built);
   if (cache[id]) return cache[id];
-  const fat = !!OUTFITS[id]?.fat, a0 = built.anchors.neck;
+  const fat = !!OUTFITS[id]?.fat, a0 = built.anchors.neck, grow = spec?.neckGrow?.[id];
+  const bib = fat ? null : bibAt(spec);
+  if (bib != null) { // (no slide: the throat is the spot)
+    const a = { ...bibSection(built, bib), ...(grow ? { grow } : {}) };
+    return (cache[id] = { a, clash: neckClash(built, id, a), f: 1 + bib, g: 1, fat, seen: neckPeek(built, id, a).score, slid: 0, bib: true });
+  }
   const f0 = fat ? spec?.ringAt ?? a0.f : a0.f, g = fat ? spec?.ringGrow ?? 1 : 1;
   const fs = [f0];
   if (f0 > 0 && f0 <= 1) for (let f = f0 - NECK_STEP; f >= Math.max(NECK_LOW, f0 - NECK_SLIDE) - 1e-6; f -= NECK_STEP) fs.push(f);
   let best = null, clash0 = null;
   for (const f of fs) {
-    const a = neckAt(built, f, g), peek = neckPeek(built, id, a);
+    const a0f = neckAt(built, f, g), a = grow ? { ...a0f, grow } : a0f, peek = neckPeek(built, id, a);
     if (best && peek.score <= best.peek.score) continue; // (no better seen than a spot nearer the species' own)
     const clash = neckClash(built, id, a);
     clash0 ??= clash;

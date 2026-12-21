@@ -77,6 +77,7 @@ export const SPECIES = {
     // the close-up's tricks, big enough to read from across the room (#83, notes/dino-builder.md "Tricks")
     tricks: ['bow', 'sit'], sit: { pitch: 1.0 }, bow: 0.7, // (its arms are far too short to give a paw: it bows; a little deeper than the 0.55 a bow gets by default, owner, #83)
     learns: ['flop'], // (#108: no roll over – a toothy head upside down, #83; it flops on its side, mouth closed)
+    neckGrow: { binocs: 1.35 }, // (a grown-up's binoculars, sized by its thin neck, were small on that big body: #145; a baby's stay as they are)
     voice: 'roar',
   },
 
@@ -754,6 +755,7 @@ export function applyAge(spec, age) {
   s.head.mouth.y0 *= hk; s.head.mouth.y1 *= hk;
   s.head.eye.r = spec.head.eye.r * hk * lerp(1, 1.18, k);
   if (s.head.hatLift) s.head.hatLift *= lerp(1, 0.5, k); // (short baby horns hold less up: a hat lifted far between them just floats)
+  if (spec.neckGrow) s.neckGrow = Object.fromEntries(Object.entries(spec.neckGrow).map(([id, g]) => [id, lerp(g, 1, k)])); // (neck wear grows into its size: outfits.js fitNeck)
   if (s.head.teeth) { s.head.teeth.len *= lerp(1, 0.7, k) * hk; }
   for (const limb of [s.hind, s.fore]) {
     if (!limb) continue;

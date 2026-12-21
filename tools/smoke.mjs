@@ -1817,6 +1817,24 @@ await state('(game.hud.closeOverlay(), 1)');
   });
   check('the second block\'s outfits (#106): on every dinosaur; the bell rings as it walks, softly rate-limited, not in a close-up; the headphones bop',
     block2.errs.length === 0 && block2.walking >= 3 && block2.played <= 1 + block2.wall / 0.7 && block2.shown && block2.closeUp === 0 && block2.nod > 0.5 && errs.length === 0, JSON.stringify({ ...block2, page: errs }));
+  // neck wear that shows (#145): on a Triceratops a bow hangs from its throat in front of the frill like a bib (it moves with
+  // the head; before, it sat on the neck under the frill, 0.12 head lengths behind the head joint), and a grown T. rex's
+  // binoculars are a size bigger (0.66 head lengths across before, about 0.8 now)
+  const bib = await tp.evaluate(async () => {
+    const { applyOutfit } = await import('/src/dino/outfits.js'), THREE = await import('/src/three.js'), out = {};
+    const tri = game.actors.find((a) => a.data.sp === 'triceratops'), rex = game.actors.find((a) => a.data.sp === 'trex');
+    const keep = [tri, rex].map((a) => ({ ...a.data.outfit }));
+    const wear = (a, id) => { a.data.outfit = { hat: null, eyes: null, neck: id }; applyOutfit(a.model, a.data.outfit); a.model.update(0.016); a.model.group.updateMatrixWorld(true); return a.model.attachments[0]; };
+    const local = (a, p) => a.model.group.worldToLocal(p.clone()); // (in the dinosaur's own frame: +z its snout)
+    { const p = wear(tri, 'bow'), c = local(tri, new THREE.Box3().setFromObject(p).getCenter(new THREE.Vector3())), head = local(tri, tri.model.boneWorld('head', new THREE.Vector3()));
+      out.tri = { onHead: p.parent === tri.model.bones[tri.model.built.anchors.neckAt(1.5).bone], ahead: +((c.z - head.z) / (tri.model.dims.headLen * tri.model.scale)).toFixed(2) }; }
+    { const p = wear(rex, 'binocs'), b = new THREE.Box3(); p.traverse((m) => { if (m.isMesh && !m.userData.ring) b.expandByObject(m); });
+      out.rex = { size: +(b.getSize(new THREE.Vector3()).length() / (rex.model.dims.headLen * rex.model.scale)).toFixed(2), stage: rex.stage }; }
+    [tri, rex].forEach((a, i) => { a.data.outfit = keep[i]; applyOutfit(a.model, a.data.outfit); });
+    return out;
+  });
+  check('neck wear shows (#145): a Triceratops wears a bow under its chin in front of the frill, like a bib; a grown T. rex\'s binoculars are a size bigger',
+    bib.tri.onHead && bib.tri.ahead > 0.1 && bib.rex.stage === 2 && bib.rex.size > 0.72, JSON.stringify(bib));
   // the gift ladder's second block (#106): the bird bath (birds come and go, a grown-up drinks), the windmill (a poke spins
   // it fast) and the tent (a baby crawls in and peeks out: see the tent step), put out, tapped, by day and night, no error
   const block2d = await tp.evaluate(() => {
