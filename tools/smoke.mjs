@@ -140,6 +140,35 @@ check('food it does not eat is refused', await state('game.actors[0].data.xp ===
   check('…and can be picked up again from the ground', picked, picked ? '' : `(touched ${under} at ${Math.round(fx)},${Math.round(fy)}; ${await state('JSON.stringify({ mode: game.mode, held: game.held, foods: game.items.foods.map((f) => ({ landed: f.landed, claimed: !!f.claimedBy, age: +f.age.toFixed(1) })) })')})`);
   await state('(game._clearHeld(), 1)');
 }
+{ // …it lands beside its mouth, sized to it, and never hides the head shake (#148: a drumstick as big as a baby landed
+  // between the camera and its head, and in the close-up it waited right under the mouth): every frame of the "no" in the
+  // park and in the close-up is recorded
+  await wish('food');
+  await state(`(() => { const G = game, a = G.actors[0], V = a.pos.constructor; window.__hide = { park: [0, 0], visit: [0, 0] };
+    const box = (m) => { const B = m.geometry.boundingBox ?? (m.geometry.computeBoundingBox(), m.geometry.boundingBox); m.updateMatrixWorld(true); let x0 = 9, x1 = -9; // (its width on the screen)
+      for (let i = 0; i < 8; i++) { const p = new V(i & 1 ? B.max.x : B.min.x, i & 2 ? B.max.y : B.min.y, i & 4 ? B.max.z : B.min.z).applyMatrix4(m.matrixWorld).project(G.camera); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); }
+      return [x0, x1]; };
+    const step0 = G.step.bind(G);
+    // (a frame of the shake counts as hidden when its mouth is over, under or in the middle of the food on the screen)
+    G.step = (dt) => { step0(dt); const R = window.__hide; if (!R) return; G.camera.updateMatrixWorld(); const mouth = a.mouthPos(new V()).project(G.camera);
+      const f = G.mode === 'visit' ? (G.visit.food?.phase === 'no' && G.visit.food.t > 0.6 ? G.visit.food.mesh : null) : a.emote && a.emoteName === 'shakeNo' ? G.items.foods.find((x) => !x.gone)?.mesh : null;
+      if (!f) return; const [x0, x1] = box(f), r = R[G.mode === 'visit' ? 'visit' : 'park'];
+      r[0]++; if (Math.abs(mouth.x - (x0 + x1) / 2) < (x1 - x0) * 0.3) r[1]++; };
+    window.__unhide = () => { G.step = step0; };
+    G.items.clear(); G.give(${JSON.stringify(bad)}, a); window.__nf = G.items.foods.at(-1);
+    return 1; })()`);
+  await until('game.actors[0].refused.size > 0 && game.items.foods.every((f) => !f.forActor) && game.actors[0].state === "idle"');
+  const park = await state('({ frames: window.__hide.park, scale: +window.__nf.mesh.scale.x.toFixed(2), head: +(game.actors[0].model.dims.headLen * game.actors[0].model.scale).toFixed(2), d: +(game.actors[0].distTo(window.__nf.pos)).toFixed(2), reach: +game.actors[0].reach.toFixed(2) })');
+  await state('(game.items.clear(), game.openVisit(game.actors[0]), 1)');
+  await until('game.mode === "visit" && game.visit.actor');
+  await state(`(game.visit.feed(${JSON.stringify(bad)}), 1)`);
+  await until('!game.visit.food');
+  const visit = await state('({ frames: window.__hide.visit })');
+  await state('(window.__unhide(), window.__hide = null, game.closeVisit(), 1)');
+  await until('game.mode === "play"');
+  check('…it lands beside its mouth, sized to it, and never covers its head while it shakes it: in the park and in the close-up (#148)',
+    park.frames[0] > 5 && park.frames[1] === 0 && park.scale <= Math.max(0.3, park.head) + 0.01 && park.d < park.reach + 1.5 && visit.frames[0] > 5 && visit.frames[1] === 0, JSON.stringify({ park, visit }));
+}
 
 // a hungry wish always shows its food, also for a species he has fed many times (the empty bowl was too hard, #81);
 // the wrong food is refused with the right food's picture, the right one is a star

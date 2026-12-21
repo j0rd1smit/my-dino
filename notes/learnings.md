@@ -1875,3 +1875,8 @@ with the state before them, not with absolute numbers; and a long page is a test
   icosphere, so they blurred, and from any one side it shows half of them, which half depending on how it rolled. Now
   both balls are built gore by gore and their pattern goes round twice: every side shows every colour. The smoke step
   rolls the mesh 40 ways and reads the picture's pixels.
+- **Food it does not eat goes beside the mouth** (#148), and two test lessons came with it. `emoteName` stays set after
+  an emote ends (`emote` is what goes null): a recorder that read `emoteName === 'shakeNo'` counted the frames after
+  the shake too, when the dinosaur had turned away. And a dinosaur whose idle wait (0.75 s) was shorter than the food's
+  fall and bounces (about 1.2 s) went wandering first and came back to say no from behind the food; at `fast=8` a
+  frame is 0.4 s of game time, so that happened every other run. It now waits for food dropping in for it.

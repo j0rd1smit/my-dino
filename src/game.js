@@ -3,7 +3,7 @@
 import * as THREE from './three.js';
 import { World, THEMES } from './world/world.js';
 import { Fx } from './world/fx.js';
-import { Items, FOOD_IDS, TOY_IDS, STARTER_TOYS, THROWN_FRICTION, BALL_R } from './world/items.js';
+import { Items, FOOD_IDS, TOY_IDS, STARTER_TOYS, THROWN_FRICTION, BALL_R, FOOD_SCALE } from './world/items.js';
 import { Decor, DECOR_IDS, STARTER_DECOR } from './world/decor.js';
 import { Beds } from './world/beds.js';
 import { Actor, WATCH_OUT } from './dino/actor.js';
@@ -1199,16 +1199,32 @@ export class Game {
   give(id, a) {
     this._clearHeld();
     if (this.mode !== 'play' || !a || a.removed) return;
-    const p = this._inFrontOf(a, 0.3);
+    // food it does not eat lands beside its mouth, away from the camera's line to its head, sized to it (#148): in front
+    // of it, a big drumstick hid a baby's whole head shake, and the shake is the message ("not this one")
+    const no = !a.spec.likes.includes(id), size = no ? clamp(a.model.dims.headLen * a.model.scale, 0.3, FOOD_SCALE) : FOOD_SCALE;
+    const p = no ? this._besideMouth(a, size) : this._inFrontOf(a, 0.3);
     const f = this.items.spawnFood(id, p, a);
     f.putAt = this.time; // (said no to by this one, and eaten by the one wishing for it a moment later: still his doing, #130)
+    if (no) { f.size = size / FOOD_SCALE; f.beside = a; }
     this.audio.sfx('whoosh');
     this.coach.done('feed'); // (a tap on it with food in his hand, or the food dragged onto it)
     if (!a.asleep && !a.frozen && (!a.script || a.script.soft) && !['eat', 'bounce', 'tiff', 'pet'].includes(a.state)) { // (food he gives takes a player out of a game: together.js)
       if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
-      a.stop(); a.setState('idle'); a.idleFor = 0.75; a.facePoint(f.pos);
-      a.lookTarget = f.pos; a.lookTime = 3;
+      a.stop(); a.setState('idle');
+      if (no) { a.idleFor = 1.3; a.faceCamera(); a.lookTarget = f.pos; a.lookTime = 1.3; } // (it sniffs where it stands once the food is down, then says no to him: Actor._goSniff)
+      else { a.idleFor = 0.75; a.facePoint(f.pos); a.lookTarget = f.pos; a.lookTime = 3; }
     }
+  }
+
+  /**
+   * A spot on the grass beside this dinosaur's mouth (once it faces the camera), on the side towards the middle of the
+   * picture and a little back from its snout, for food as big as `size` (#148): nothing between the camera and its head.
+   */
+  _besideMouth(a, size) {
+    const cam = this.camera.position, dx = cam.x - a.pos.x, dz = cam.z - a.pos.z, n = Math.hypot(dx, dz) || 1, cx = dx / n, cz = dz / n;
+    const side = _v.copy(a.pos).project(this.camera).x > 0 ? -1 : 1; // (the camera's right is (cz, 0, -cx))
+    const lat = a.model.dims.headLen * a.model.scale * 0.5 + size * 0.6 + 0.15, back = Math.max(0, a.reach - size * 0.3);
+    return this.world.clamp(new V3(a.pos.x + cx * back + cz * side * lat, 0, a.pos.z + cz * back - cx * side * lat), 0.3);
   }
 
   setNight(on) {

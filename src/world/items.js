@@ -435,6 +435,9 @@ export const STARTER_TOYS = ['ball', 'bubbles', 'music'];
 
 let UID = 1;
 
+/** Food in the park at full size: its mesh scale (about a metre long; food a dinosaur does not eat is put down smaller, sized to it: Game.give). */
+export const FOOD_SCALE = 1.15;
+
 class Food {
   constructor(items, type, pos) {
     this.items = items; this.type = type; this.def = FOODS[type];
@@ -470,7 +473,7 @@ class Food {
     }
     this.sizeCur += (this.size - this.sizeCur) * Math.min(1, dt * 12);
     this.mesh.position.set(this.pos.x, this.y, this.pos.z);
-    this.mesh.scale.setScalar(this.sizeCur * 1.15);
+    this.mesh.scale.setScalar(this.sizeCur * FOOD_SCALE);
     if (this.claimedBy && (this.claimedBy.removed || (this.claimedBy.food !== this))) this.claimedBy = null;
     if (this.forActor && !this.claimedBy && (this.forActor.removed || this.age > 12)) this.forActor = null; // it never came: free for all
     if (this.waitT > 0) this.waitT -= dt; // somebody said "no thank you": the child gets a moment to pick it up and try another dinosaur

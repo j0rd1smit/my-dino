@@ -481,6 +481,9 @@ export class Actor {
       this.play('sniff'); this.play('shakeNo');
       return;
     }
+    // food he gave it, still dropping in beside its mouth: it waits for it where it stands (#148: then the sniff and the "no"
+    // right there, its head to him; wandering off first, it came back round and said no behind the food)
+    if (G.items.foods.some((f) => f.beside === this && f.forActor === this && !f.gone && !f.landed)) { this.setState('idle'); this.idleFor = 0.3; return; }
     // food on the ground?
     const food = G.items.findFood(this);
     if (food) {
@@ -647,6 +650,12 @@ export class Actor {
   _goSniff(food) {
     this.refused.add(food.uid);
     this.sniffed = food;
+    if (food.beside === this && this.distTo(food.pos) < this.reach + 1.5) { // given to it, beside its mouth (#148): a sniff where it stands, then the "no" to him, its head in full view
+      this.stop(); this.faceCamera(); this.setState('refuse');
+      this.lookTarget = food.pos; this.lookTime = 1.3; // (the sniff's length: the shake looks at him)
+      this.play('sniff'); this.play('shakeNo');
+      return;
+    }
     const dir = new V3(this.pos.x - food.pos.x, 0, this.pos.z - food.pos.z).normalize();
     const p = food.pos.clone().addScaledVector(dir, this.reach + 0.15);
     this.lookTarget = food.pos; this.lookTime = 4;
