@@ -1663,3 +1663,23 @@ failing step log more instead of re-running it:
   (wrap `lookout.release` once) instead of sampling after the gesture.
 - In an upright phone viewport (412×860, `?try=` park) `game.time` did not advance at all (not looked
   into; probably the "turn it sideways" rule): look at upright layouts on an upright tablet (768×1024).
+
+## Reordering the gift ladder (#143, #144, December 2026)
+
+- **A reorder is safe because nothing stores a rung.** `save.unlocked` is a set of ids (in the order they came),
+  `_nextUnlock` takes the first id not in it, and a box's price goes by `save.rewards` (how many boxes), not by which id
+  is in it. The one rung assumption hid in a constant: `UNLOCK_ORDER.slice(0, 24)` meant "the ladder as it was before
+  `allDone`", which a reorder silently changes. Such a list must be written out and frozen (`FIRST_LADDER`). Grep for
+  `slice(`, `indexOf` and `[n]` on an ordered list before reordering it.
+- **A reorder reaches old parks in one go.** A mid-game park lacked exactly the toys that moved forward, so the new
+  order would have handed it four toys one box after another. Simulate "the next ten boxes for a park that stopped at
+  rung k" for several k before deciding (the design is in the #143 work); a three-line rule (`_nextUnlock`: never a
+  third toy in a row) fixed it for every park without a migration.
+- **The issue drafts' numbers were from older runs.** "Three and a half hours without a toy" came from the 45-gift
+  run (box 36 at 262 min); measured on the 60-gift game it was 2¾ h. "Stuck with 16 species" is off by one (a nest is
+  due only while a species is missing: 16 fit). Re-measure before quoting.
+- **`pace.mjs` prints only at the end**: a 600-minute run takes about an hour of wall time, and a server that dies in
+  between loses it all. Start the server as a background task of its own, not with `nohup … &` inside a shell call
+  (that one was gone after the call ended).
+- **A later baby grows at `BABY_RATE`** (0.5 from the fourth on): `xp = 19; reward(a, 'test', 1, 0)` leaves the fourth
+  at 19.5, still a baby. Start a test's "one more point" just under the line (19.95).

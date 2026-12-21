@@ -15,7 +15,10 @@ const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, deco
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
 const { knownTricks, tricksOf } = await import(resolve(root, 'src/dino/tricks.js'));
 const { SPECIES } = await import(resolve(root, 'src/dino/species.js'));
-const { UNLOCK_ORDER, expandLadder } = await import(resolve(root, 'src/ladder.js'));
+const { UNLOCK_ORDER, FIRST_LADDER, expandLadder } = await import(resolve(root, 'src/ladder.js'));
+const { TOY_IDS } = await import(resolve(root, 'src/world/items.js'));
+const { OUTFITS } = await import(resolve(root, 'src/dino/outfits.js'));
+const { DECOR_IDS } = await import(resolve(root, 'src/world/decor.js'));
 
 const problems = [];
 const check = (ok, msg) => { if (!ok) problems.push(msg); };
@@ -274,6 +277,33 @@ for (const file of files) {
   check(same(Object.keys(got), ['1']) && got[1].src === jpg && got[1].sp === 'trex', `photos are not cleaned up: ${Object.keys(got)}`);
   check(got[1]?.seed === 9, 'a photo loses the seed of its dinosaur');
   for (const junk of [null, 42, 'x', [], { 1: 'no' }]) check(same(cleanPhotos(junk), {}), `junk photos ${JSON.stringify(junk)} are not dropped`);
+}
+
+// room for every species (#144): a nest is due only while a species is missing, so S species need at most S-1 dinosaurs
+// and the nest in the places there are; past that a nest finds no place and fitAreas puts one over the limit
+{
+  const S = Object.keys(SPECIES).length, room = AREA_ROOM * AREA_IDS.length;
+  check(S <= room, `${S} species but room for ${room} dinosaurs in ${AREA_IDS.length} places (AREA_ROOM ${AREA_ROOM}): a new species past that needs a new place first (#114), else a nest can find no place and fitAreas overfills the last one`);
+  if (S > AREA_ROOM * (AREA_IDS.length - 1)) console.log(`note: ${S} species and no spare place left: a nest blocked by gift boxes waiting in the other places gets likelier (#144); think about a new place (#114)`);
+  // a park of the current format with five in one place (a link, a file): the next place opens, nobody is lost, the newest
+  // baby stays with the oldest friends; the same after a transfer link
+  const five = sanitize({ v: SAVE_VERSION, area: 'valley', unlocked: ['look'], dinos: ['trex', 'triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus'].map((sp, i) => ({ id: i + 1, sp, xp: i === 4 ? 3 : 90, area: 'valley' })) });
+  const where = (s) => s.dinos.map((d) => d.id + ':' + d.area).join();
+  check(areasOk(five) && same(areasOwned(five), ['valley', 'beach']) && where(five) === '1:valley,2:valley,3:valley,4:beach,5:valley' && five.unlocked.includes('beach'), `five in one place do not fit: ${where(five)} ${areasOwned(five)}`);
+  const moved = await decodeSave(await encodeSave(five));
+  check(where(moved) === where(five) && same(areasOwned(moved), areasOwned(five)), `five in two places do not survive a transfer link: ${where(moved)}`);
+}
+
+// the gift ladder's shape (src/ladder.js, owner #143: ordered by gameplay value)
+{
+  const L = UNLOCK_ORDER, toy = (u) => TOY_IDS.includes(u), at = (i) => `rung ${i + 1} (${L[i]})`;
+  check(L[0] === 'look' && OUTFITS[L[1]]?.slot === 'hat' && DECOR_IDS.includes(L[2]), 'the gift ladder must start with the binoculars, a hat and a decoration: each opens its button (notes/game-loop.md, "When things arrive")');
+  const places = L.filter((u) => AREA_IDS.includes(u));
+  check(same(places, AREA_IDS.filter((id) => places.includes(id))), `the places in the gift ladder must come in the order of AREA_IDS (the windows' order): ${places}`);
+  const toys = L.map((u, i) => (toy(u) ? i : -1)).filter((i) => i >= 0);
+  for (let k = 1; k < toys.length; k++) check(toys[k] - toys[k - 1] <= 12, `the gift ladder has ${toys[k] - toys[k - 1] - 1} rungs without a toy between ${at(toys[k - 1])} and ${at(toys[k])}: at most 11 (#143, toys spread out)`);
+  for (let k = 2; k < toys.length; k++) check(!(toys[k] - toys[k - 2] === 2), `three toys in a row in the gift ladder at ${at(toys[k - 2])}: put something else between them (#143)`);
+  check(FIRST_LADDER.length === 24 && FIRST_LADDER.every((u) => L.includes(u)), 'FIRST_LADDER (src/ladder.js) must stay the old 24 gifts, all still in the ladder: an old save without allDone is judged by it');
 }
 
 // nonsense in the save slot must never crash the game
