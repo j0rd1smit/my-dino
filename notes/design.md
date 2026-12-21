@@ -19,9 +19,10 @@ Inspirations named by his uncle: Nintendogs, Tamagotchi, Zoo Tycoon.
    recognises them (and learns), but eyes are enlarged and expressive so feelings are readable.
    Dinosaurs are always friendly with each other — meat eaters eat steaks from the tray, never friends.
 4. **No reading.** Pictures, motion and sound only. Words (species names, facts) are *spoken*
-   with the browser's speech synthesis and shown big for adults. The best installed voice for
-   the language is used; with none we stay silent rather than let another language's voice read
-   it (#140; recorded voices, Piper or a cloud voice, are the options in that issue).
+   by a **recorded voice** (every line made in advance with a Piper voice, the same on every
+   device, #140) and shown big for adults. A language without a recorded voice yet (Dutch, for
+   now) uses the device's best installed voice; with none we stay silent rather than let another
+   language's voice read it.
 5. **Collect and grow.** Eggs → hatch → baby → kid → adult. Caring earns stars; a full star
    meter delivers a new egg or a gift box (hat, toy, scenery) to open.
 
@@ -172,7 +173,10 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   binoculars have night sights. Corrected after the menu review, December 2026.)
 - **Microphone is opt-in** in the grown-ups panel (the permission prompt needs reading). It
   only measures loudness; nothing needs it.
-- **Speech uses the device voices.** Quality varies per device; there is a switch for it.
+- **Speech is recorded, not left to the device** (owner, December 2026: a 2019 tablet's Dutch
+  voice was unintelligible; "letting this be up to device specs is too big of a risk"). The
+  device voice is only the fallback for a language without a chosen recorded voice. There is a
+  switch for it, and the sound switch silences it too.
 
 ## Toddler-UX rules
 

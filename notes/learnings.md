@@ -1663,3 +1663,35 @@ failing step log more instead of re-running it:
   (wrap `lookout.release` once) instead of sampling after the gesture.
 - In an upright phone viewport (412×860, `?try=` park) `game.time` did not advance at all (not looked
   into; probably the "turn it sideways" rule): look at upright layouts on an upright tablet (768×1024).
+
+## Recorded voice (#140, December 2026)
+
+- **Piper is not the same twice.** It adds noise on purpose (`noise_scale`, `noise_w`), so every take of a line is a
+  little different, and some come out mumbled: of 180 first takes in English, Whisper heard "Look! Tyrannosaurus rex
+  is growing!" as "Knock to when the saurus…", "Cheese!" as "Geez!", "three!" as "It's free", while three fresh takes
+  of each were heard right. Picking the worst 5 of 180 and re-rendering them looked like "the batch is broken"; it
+  was selection. The tool now listens to each new clip and records a misheard one again (up to 3 takes, the best
+  kept: `retake` in tools/make-voice.py). The clip keeps its name (same text, voice and settings).
+- **Whisper makes things up for a word with no room round it.** Unpadded, a trimmed one-word clip ("Ammonite") came
+  back as "Have a nice day and good night." The scorer pads 0.6 s of silence on both sides. Still, single rare words
+  (Plesiosaur, Pteranodon, Gallimimus, Snail) are hard for it whatever the voice does: a name it does not hear is
+  not proof the voice is wrong. Look at Piper's phonemes (`voice.phonemize(text)`) before respelling.
+- **Respellings for device voices are not for Piper.** Hyphenated respellings ("Am-mo-nite", "Ter-ran-o-don") often
+  scored better with Whisper but put a stress on every syllable (`ˈamˈəʊnˈaɪt`): choppy. Kept the real name when its
+  phonemes are right (Ammonite, Pteranodon, Archaeopteryx, Compsognathus); English `PRONOUNCE` only swaps
+  Pachycephalosaurus (the real name flows, the respelling does not) and Deinosuchus ("DAY-nuh-such-us" as written).
+  Ig-wah-no-don and Para-saw-rolo-fus stay: the real names come out wrong (`ˈɪɡjuːˌanɒdən`).
+- **One clip per distinct text, looked up by the text.** The callers did not change: `say(text)` looks the text up,
+  and a line nobody recorded falls back to the device voice instead of failing. The guard is the list
+  (tools/voice-lines.mjs, checked by `npm run check`) plus the full smoke recording every text the game really says.
+- **A 404 is a console error in Chromium**, and the smoke tests fail on console errors: the game only fetches the
+  manifest of a language whose voice is chosen in voices.json (a fetched-but-missing Dutch manifest broke nothing
+  for players but would have failed every Dutch test step).
+- **A decoded clip is ~50 times its MP3** (48 kHz float in the audio context vs 4 kB/s): decoding all 180 up front
+  would hold ~100 MB on an old tablet. The MP3 bytes are kept (2 MB); only the last 16 decoded clips are.
+- **MP3, not Ogg Opus:** older Safari cannot decode Opus. Mono 22.05 kHz at 32 kbit/s (MPEG-2 layer III), from
+  lameenc in Python (no ffmpeg needed for the tool).
+- **On the first visit the service worker is not in charge yet** (it takes the page with `clients.claim()` after
+  installing): what the page fetched before that is not kept. `speech.warm()` waits for `controllerchange` and asks
+  for voices.json and the manifest again, then the clips. Checked headless by registering sw.js on localhost by hand,
+  warming, going offline and reloading: the clip played from the cache.

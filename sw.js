@@ -2,6 +2,10 @@
 // Strategy: "network first". Every file is asked from the network (revalidated,
 // so a new version shows on the very next visit) and copied into the cache; if
 // the network fails or takes longer than 2.5 s, the saved copy answers instead.
+// Recorded voice clips (assets/voice/<lang>/<hash>.mp3, #140) are not in the install list: the game fetches the
+// clips of the language in use in the background after the start (src/engine/speech.js), and they are kept from
+// there. A clip's name is the hash of its content, so a kept clip never goes stale: it is answered from the cache
+// without asking the network (cache first). A changed line gets a new name.
 // Bump VERSION when old caches must be thrown away.
 const VERSION = 'my-dino-v3';
 const CORE = [
@@ -14,6 +18,8 @@ const CORE = [
   'src/scenes/lookout.js', 'src/scenes/reward.js', 'src/scenes/visit.js', 'src/ui/hud.js', 'src/ui/icons.js',
   'src/world/beds.js', 'src/world/decor.js', 'src/world/fx.js', 'src/world/garden.js', 'src/world/items.js', 'src/world/props.js', 'src/world/seesaw.js', 'src/world/sights.js', 'src/world/visitors.js', 'src/world/weather.js', 'src/world/world.js',
 ];
+
+const CLIP = /\/assets\/voice\/[a-z]+\/[0-9a-f]+\.mp3$/;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -31,6 +37,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     const hit = await cache.match(req, { ignoreSearch: req.mode === 'navigate' });
+    if (hit && CLIP.test(req.url)) return hit;
     // 'no-cache' = ask the server whether the file changed (cheap "not modified" answer if not)
     const fresh = fetch(req.url, { cache: 'no-cache' }).then((res) => { if (res.ok) cache.put(req, res.clone()); return res; });
     if (!hit) return fresh;

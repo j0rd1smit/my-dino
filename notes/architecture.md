@@ -46,13 +46,15 @@ src/
     save.js           localStorage save + transfer link / file encoding
     photos.js         the camera's photos (#19): one JPEG per dinosaur in its own localStorage slot
     i18n.js           EN/NL strings, species names and facts
-    speech.js         speechSynthesis wrapper (names and facts read aloud)
+    speech.js         names and facts read aloud: a recorded clip (assets/voice/), else the device's voice (#140)
     mic.js            microphone loudness → "call" event
   ui/
     icons.js          Icons: thumbnails rendered from the real 3-D models + inline SVG symbols
     hud.js            Hud: door, rail of tiles and pockets on the edges (#52, #92), the can, star meter, name banner, album, grown-ups panel
 dev/lab.html          dinosaur viewer for shape/animation work      dev/icon.html  icon source
-tools/                serve.mjs, shot.mjs, play.mjs, smoke.mjs, make-icons.mjs, make-meta.mjs, check-geometry.mjs
+tools/                serve.mjs, shot.mjs, play.mjs, smoke.mjs, make-icons.mjs, make-meta.mjs, check-geometry.mjs,
+                      make-voice.mjs (+ make-voice.py, voice-lines.mjs): the recorded voice clips
+assets/voice/         voices.json (which voice reads which language), <lang>/manifest.json and <hash>.mp3 clips
 ```
 
 ## Who owns what
@@ -277,11 +279,14 @@ new file to `CORE` in `sw.js`.
   default 60, `0` = never: #64). The smoke tests run with `still=0`
   (their steps poke the game from the console, which is no touch) and switch them on in the
   steps about them. `window.game` is exposed for poking from the console.
+  `voice=try` also plays a language's try-out voice clips (Recorded voice).
   Both smoke scripts switch the dinosaurs' own games off at boot (`together.off`, an init
   script, #21); the steps about games (`tools/smoke-together.mjs`, imported by `smoke.mjs`)
   start theirs by hand. `node tools/smoke-together.mjs` runs them alone (about 2 minutes) in
   the `play-together` scenario, plus the steps that change the park for good (growing up
   mid-game, a reload mid-game).
+- `node tools/smoke-voice.mjs` (about 40 s; also at the end of `npm test`): the recorded voice. `node tools/make-voice.mjs
+  --check` (in `npm run check`): every spoken line has its clip.
 
 **Test scenarios** (owner, December 2026: "example scenarios for testing … scannable with a QR"):
 `dev/scenarios.json` holds ready-made parks (`{ id, title, test, save }`; any save format, the
@@ -449,10 +454,11 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
   summary (a red run on every push would only be noise).
 - `version.json` in the repo says `dev`; the grown-ups panel shows whatever it finds
   ("Version a1b2c3d · date"). That line is the way to tell which build a device is running.
-- New files of the game must be in `CORE` in `sw.js` (the check fails otherwise) and, if
+- New files of the game must be in `CORE` in `sw.js` (the check fails otherwise; not the voice clips) and, if
   they live in a new top-level folder, in the `cp` line of the workflow.
 - Service worker = network first with a 2.5 s limit, then cache. It revalidates
   (`cache: 'no-cache'`) because GitHub Pages lets browsers keep files for 10 minutes.
+  The exception is a recorded voice clip (content-hashed name): cache first ("Recorded voice").
 - After a push, check the result: `gh api repos/j0rd1smit/my-dino/actions/runs?per_page=1`
   for the run, `curl -sL <live>/version.json` for the commit that is live, and
   `BASE=<live> SW=1 npm test` to play the published site (with its service worker) headlessly.
@@ -484,6 +490,64 @@ and **shares one origin with the whole website**. Checked December 2026:
 - If the custom domain ever changes, the origin changes and saved parks stay behind on the
   old one: move them with the transfer link before switching.
 - The workflow writes a `404.html` that sends lost visitors under `/my-dino/…` to the game.
+
+## Recorded voice (`src/engine/speech.js`, `tools/make-voice.mjs`, #140, December 2026)
+
+Everything the game says out loud is a closed list (`tools/voice-lines.mjs`, 180 lines per language: names, "It is
+a …!", facts, come here, growing, likes / does not eat, who is it for, cheese, brush, clean, the tricks' words, the
+counting, the sights). Each is recorded in advance with one voice per language and shipped as a small MP3, so it
+sounds the same on a 2019 tablet as on a new phone (the owner, 21 Dec 2026: "pre build mp3 is safer … letting this be
+up to device specs is too big of a risk"). English: Piper's **en_GB-cori-high** (chosen by ear by the owner). Dutch:
+none chosen yet; the game uses the device voice for Dutch until one is.
+
+- **Files.** `assets/voice/voices.json` says which Piper voice reads which language (`model`; `null` = none chosen,
+  `try` = a voice to listen to first; `length` = speaking slowness, 1.1). `assets/voice/<lang>/manifest.json` maps
+  each line's text (the lookup key: `voiceKey()` in speech.js, NFC and single spaces) to its clip,
+  `assets/voice/<lang>/<hash>.mp3`. One clip per distinct text, MP3 mono 22.05 kHz 32 kbit/s, silence trimmed,
+  levelled to the same loudness: 180 clips, 1.8 MB, about 7½ minutes, for English.
+- **The hash** is of what was rendered: the engine tag (`ENGINE` in make-voice.mjs), the voice, its settings and the
+  text Piper read. So `node tools/make-voice.mjs` records only what is new or changed (a changed line, voice,
+  setting or pronunciation) and deletes clips no line uses any more. `--check` (in `npm run check`, so in CI) needs
+  no Piper: every line has its clip under the right hash, no stray files. A changed text without a new recording
+  fails the push. A language without a chosen voice is reported and passes.
+- **Pronunciation.** The species' `say` respellings ("Para-saw-rolo-fus") were made for device voices; Piper gets
+  most real names right. `PRONOUNCE` in make-voice.mjs swaps what Piper reads per language; it changes the recording,
+  never the lookup key (the game keeps passing `say`). `--score` runs a Whisper round trip over the clips and lists
+  the lines a machine understands worst (learnings.md, "Recorded voice").
+- **Takes.** Piper is not the same twice, and some takes come out mumbled. After recording, Whisper listens to each
+  new clip; one it mishears is recorded again, up to 3 times, and the take it hears best is kept (`--retake` does
+  this for every clip, `--quick` skips it).
+- **The tool** sets itself up: a Python venv with piper-tts, lameenc (the MP3 encoder: no ffmpeg needed), numpy,
+  faster-whisper and jiwer, the voice models from huggingface.co/rhasspy/piper-voices and Whisper "small" (from
+  Hugging Face on first use), all in `~/.cache/my-dino-voice` (outside the repo; `MY_DINO_VOICE_CACHE` to move it).
+  Needs python3, pip and curl. Recording all 180 lines of a language takes about 6 minutes on 4 cores, listening
+  and retakes about as long again (`nice`d).
+- **Committed in plain git, no LFS, not built in the deploy.** ~2 MB per language; changes are rare and only touch
+  the changed lines. LFS would bring a quota and an LFS checkout step in the Pages workflow for a few MB. Rendering in
+  the deploy would make every deploy depend on pip and Hugging Face downloads and 6 minutes of CPU: a failed
+  download would leave the live page silently on the old version. The clips are deployed as part of `assets/`.
+- **Playing.** `say(text)` looks the text up in the language's manifest. With a clip and a running audio context it
+  fetches and decodes the clip (the decoded buffers of the last 16 are kept; a decoded clip is ~50 times its MP3)
+  and plays it through `audio.comp`, the game's compressor, so the first-tap unlock that iOS needs is the game's own.
+  A clip that takes longer than 2.5 s to arrive is dropped; a newer line or `stop()` cancels a pending one. No clip
+  (no voice for the language, a line nobody recorded, a clip that will not load, the context not running): the
+  device's best voice for the language, or silence (the old behaviour, still there as the fallback). The voice switch
+  and the sound switch both silence it, and switching either off stops a line mid-word. While a clip plays,
+  `audio.loudUntil` keeps the microphone from taking the voice for a child calling.
+- **Offline.** The clips are not in the service worker's install list (`CORE`): the first visit stays small. After
+  the first tap, `speech.warm()` fetches the current language's clips in the background, two at a time (on https
+  with a service worker only, as `main.js` registers it; on the first visit it waits until the new worker controls
+  the page and asks for voices.json and the manifest again, so all three are kept). The worker answers a clip
+  (`assets/voice/<lang>/<hash>.mp3`) **cache first**: its name is its content, it never goes stale. Switching the
+  language warms the other one. Clips of changed lines stay in the cache until `VERSION` is bumped (a few kB each).
+- **Tests.** `tools/smoke-voice.mjs` (full suite only): the main park's every said text is recorded
+  (`recordSaid`); with its own park it plays a fact, the album, a trick's word, the catch counting and a sight, and
+  checks that every text is a line of the list with a clip in every voiced language, that clips play through the
+  audio context, that a new line stops the playing one and that the voice and sound switches keep it quiet.
+- **Choosing the Dutch voice** (or changing any voice): set `model` in `assets/voice/voices.json` (and a `credit`
+  for the README), run `node tools/make-voice.mjs`, listen, commit `assets/voice/`. To listen to candidates first:
+  put one in `try`, run `node tools/make-voice.mjs --try`, play the game with `?voice=try` (those clips are
+  git-ignored: the tool puts a `.gitignore` in the folder of a language without a chosen voice).
 
 ## Being found: search engines and link previews (issue #35)
 

@@ -16,6 +16,7 @@ import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
 import { species2Steps } from './smoke-species2.mjs';
 import { nightBoxSteps } from './smoke-nightbox.mjs';
+import { recordSaid, runVoice } from './smoke-voice.mjs';
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 // (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
@@ -35,6 +36,9 @@ const browser = await chromium.launch({
   ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}), // (CI: the runner's own Chrome, no browser download)
 });
 const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+// every line the voice is asked to say while this park plays: each must have its recorded clip (tools/smoke-voice.mjs, #140)
+const said = [];
+await recordSaid(page, said);
 // no shower of its own accord (the first comes a few minutes in: at test speed in the middle of the
 // stick or the bed, and everybody goes splashing): the rain checks start theirs with start("test")
 await page.addInitScript(() => { const i = setInterval(() => { const W = window.game?.weather; if (!W || W.__held) return; W.__held = true; const start = W.start.bind(W); W.start = (why) => (why === 'test' ? start(why) : false); }, 50); setTimeout(() => clearInterval(i), 120000); });
@@ -2084,6 +2088,9 @@ await runSeesaw({ browser, base, check, errors });
     tent.ok && peeked && !!whole && whole.visits === 1 && whole.state !== 'fav' && whole.hidden && whole.open === 0 && !!boo && boo.ok2 && boo.out && boo.t < 2 && errs.length === 0, JSON.stringify({ tent, peeked, whole, boo, errs }));
   await ctx.close();
 }
+
+// the recorded voice (#140): every line said above has its clip; clips play, stop and keep quiet as they should (tools/smoke-voice.mjs)
+await runVoice({ browser, base, check, said });
 
 check('no page errors', errors.length === 0, errors.length ? '\n   ' + errors.join('\n   ') : '');
 await browser.close();

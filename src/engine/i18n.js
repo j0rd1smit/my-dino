@@ -286,6 +286,8 @@ export function setLang(l) {
 }
 export const getLang = () => lang;
 export const onLang = (fn) => { listeners.add(fn); };
+/** Every text key (the same in both languages: tools/check-site.mjs checks it). For tools, e.g. the voice-clip list. */
+export const textKeys = () => Object.keys(STR.en);
 
 /** UI string. Unknown keys fall back to English, then to the key itself. */
 export function t(key, vars) {

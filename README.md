@@ -10,7 +10,8 @@ to bed. Care earns stars, stars bring presents, presents bring new eggs, hats an
 - **Private.** A static page: no accounts, no servers, no API keys, no tracking. Works offline.
 
 Built with three.js. Models, textures, animation, sounds and music are all generated in the
-browser – there are no asset files.
+browser. Apart from the icons, the only asset files are the recorded voice: every line the game
+says, made in advance with an open-source voice (`tools/make-voice.mjs`).
 
 ## Play
 
@@ -96,6 +97,9 @@ roadmap.
 ## Licence
 
 See [LICENSE](LICENSE). Third-party: three.js (MIT), qrcode-generator (MIT) in `vendor/`.
+Voice: Piper (cori) – the English clips in `assets/voice/en/` are made with the
+[Piper](https://github.com/OHF-Voice/piper1-gpl) voice *en_GB-cori-high*, trained on
+public-domain LibriVox recordings.
 
 ## For parents
 

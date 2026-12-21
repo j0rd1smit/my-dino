@@ -6,7 +6,7 @@
   "description": "A gentle dinosaur pet game for toddlers. Static site, no build step.",
   "scripts": {
     "start": "node tools/serve.mjs",
-    "check": "node tools/check-site.mjs && node tools/check-outfits.mjs && node tools/make-meta.mjs --check && node tools/save-compat.mjs && node tools/make-guide.mjs --check",
+    "check": "node tools/check-site.mjs && node tools/check-outfits.mjs && node tools/make-meta.mjs --check && node tools/save-compat.mjs && node tools/make-guide.mjs --check && node tools/make-voice.mjs --check",
     "test": "node tools/smoke.mjs",
     "test:quick": "node tools/quick-smoke.mjs",
     "shot": "node tools/shot.mjs"

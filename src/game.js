@@ -113,7 +113,7 @@ export class Game {
     this.audio = new AudioSys();
     this.audio.setEnabled(S.sound !== false);
     this.audio.setMusic(S.music !== false);
-    this.speech = new Speech();
+    this.speech = new Speech(this.audio); // (recorded clips play through the game's audio context: speech.js)
     this.speech.lang = S.lang;
     this.speech.enabled = S.voice !== false;
     this.items = new Items(this);
@@ -270,6 +270,7 @@ export class Game {
     this.started = true;
     this.audio.unlock();
     this.speech.prime();
+    this.speech.warm(); // (the language's voice clips, fetched quietly in the background: offline play)
     // browsers differ in which event may start sound: keep nudging the audio context awake
     for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(ev, () => { this.audio.unlock(); this.speech.prime(); }, { passive: true });
     window.addEventListener('pointerdown', () => { this.idle = 0; this.touched(); }, { passive: true, capture: true });
@@ -1251,6 +1252,7 @@ export class Game {
     this.speech.enabled = S.voice !== false;
     this.audio.setEnabled(S.sound !== false);
     this.audio.setMusic(S.music !== false);
+    if (S.voice === false || S.sound === false) this.speech.stop(); // (a recorded line still playing stops at once)
     this.persist();
   }
 
