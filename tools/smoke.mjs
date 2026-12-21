@@ -1611,7 +1611,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
     const perM = H / (2 * game.camera.position.distanceTo(b.s.position) * Math.tan(game.camera.fov * Math.PI / 360)); return { d: Math.round(Math.hypot(sx - hx, sy - hy)), size: Math.round(b.s.scale.x * perM), short: Math.min(W, H) }; })()`;
   await noPresent(); // (one may have come meanwhile: it comes first, #66)
   await state('(game.save.stars = 0, 1)');
-  await state('(() => { const a = game.actors.find((x) => !x.asleep); game.wishes.off = false; game.wishes.start(a, "sleepy"); game.wishes.off = true; game.select(a, false); game.openVisit(a); })()');
+  await state('(() => { const a = game.actors.find((x) => !x.asleep); game.wishes.off = false; game.wishes.start(a, "cuddle"); game.wishes.off = true; game.select(a, false); game.openVisit(a); })()'); // (a wish the close-up answers: a sleepy one rests there, without its bubble, #135)
   await page.waitForTimeout(300);
   const mid = await state(bub);
   await until('game.mode === "visit" && game.world.camPos.distanceTo(game.world.camFocus.pos) < 0.05', 20000);
