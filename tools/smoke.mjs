@@ -11,6 +11,7 @@ import { runTug } from './smoke-tug.mjs';
 import { runToys2 } from './smoke-toys2.mjs';
 import { runSeesaw } from './smoke-seesaw.mjs';
 import { sightSteps } from './smoke-sights.mjs';
+import { binocSteps } from './smoke-binoc.mjs';
 import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
 import { species2Steps } from './smoke-species2.mjs';
@@ -740,6 +741,8 @@ check('…the Pteranodon in the sky is found and named', await state('document.q
 }
 check('…and they are put down again', await state('game.mode === "play" && !game.world.binoc'));
 await until('Math.abs(game.camera.fov - game.world.baseFov) < 1');
+// the binoculars' handling (#138: slide, flick, tap) and their first looks (#136: an easy thing shows itself) (tools/smoke-binoc.mjs)
+await binocSteps({ page, state, until, check });
 // the later sights (#109): they arrive one at a time on the play clock (tools/smoke-sights.mjs)
 await sightSteps({ page, state, until, check });
 

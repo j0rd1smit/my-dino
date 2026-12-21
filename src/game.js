@@ -1548,15 +1548,37 @@ export class Game {
   /** Fingers while the binoculars are up: one slides the view, two zoom. */
   _lookPointers() {
     const ps = [...this.pointers.values()].filter((P) => P.kind === 'look');
-    if (ps.length) this.lookout.idle = 0; // a finger that rests on the glass holds the view still
+    this.lookout.hold(ps.length); // a finger that rests on the glass holds the view still (and catches a glide)
     if (ps.length === 1) this.lookout.drag(ps[0].x - ps[0].lx, ps[0].y - ps[0].ly);
     else if (ps.length >= 2) {
       const [a, b] = ps;
+      a.multi = b.multi = true; // (a pinch ends without a glide or a tap)
       const d = Math.hypot(a.x - b.x, a.y - b.y), d0 = Math.hypot(a.lx - b.lx, a.ly - b.ly);
       if (d0 > 12 && d > 12) this.lookout.zoom(d / d0);
       this.lookout.drag((a.x + b.x - a.lx - b.lx) / 2, (a.y + b.y - a.ly - b.ly) / 2);
     }
     for (const P of ps) { P.lx = P.x; P.ly = P.y; }
+  }
+
+  /**
+   * A finger left the glass (#138). Hardly moved and soon up: a tap, the view turns there. Otherwise the
+   * view glides on at the speed of the last moment of the slide (a finger that rested before it let go: no glide).
+   */
+  _lookUp(P, e) {
+    if (this.mode !== 'look') return;
+    if (P.multi || [...this.pointers.values()].some((Q) => Q.kind === 'look')) return; // (another finger goes on)
+    this.lookout.drag(P.x - P.lx, P.y - P.ly); // (what it slid since the last frame)
+    const now = e.timeStamp, L = P.look ?? [];
+    if (P.moved < 16 && now - P.t0 < 700) { this.lookout.release(0, 0); this.lookout.tap(P.x, P.y); return; }
+    const end = L[L.length - 1];
+    let vx = 0, vy = 0;
+    if (end && now - end.t < 100) {
+      let s = L.find((h) => end.t - h.t <= 120) ?? end;
+      if (s === end && L.length > 1) s = L[L.length - 2];
+      const dt = Math.max(16, end.t - s.t);
+      if (s !== end) { vx = ((end.x - s.x) / dt) * 1000; vy = ((end.y - s.y) / dt) * 1000; }
+    }
+    this.lookout.release(vx, vy);
   }
 
   // ------------------------------------------- squabbles and small ouches
@@ -1648,6 +1670,7 @@ export class Game {
       P.moved += Math.hypot(e.clientX - P.x, e.clientY - P.y);
       P.x = e.clientX; P.y = e.clientY;
       if (P.hist) { P.hist.push({ x: P.x, y: P.y, t: performance.now() }); if (P.hist.length > 12) P.hist.shift(); } // a flick (#50)
+      if (P.look) { P.look.push({ x: P.x, y: P.y, t: e.timeStamp }); if (P.look.length > 10) P.look.shift(); } // the binoculars' flick (#138; the input's own time, not the frame's)
       if (P.path && P.path.length < 120) P.path.push({ x: P.x, y: P.y });
     });
     const up = (e) => this._up(e);
@@ -1729,7 +1752,7 @@ export class Game {
     const P = { x: e.clientX, y: e.clientY, t: 0, moved: 0, kind: null, actor: null, petted: false, rippleT: 0, down: performance.now() };
     this.pointers.set(e.pointerId, P);
     if (this.mode === 'visit') { P.path = [{ x: P.x, y: P.y }]; P.t0 = performance.now(); } // a loop or a stroke down can ask for a trick (#46)
-    if (this.mode === 'look') { P.kind = 'look'; P.lx = P.x; P.ly = P.y; return; }
+    if (this.mode === 'look') { P.kind = 'look'; P.lx = P.x; P.ly = P.y; P.t0 = e.timeStamp; P.look = [{ x: P.x, y: P.y, t: e.timeStamp }]; return; }
 
     // something is in the child's hand: this touch says who (or where) it is for
     // a touch on the drooping flowers themselves waters them too (nothing to get wrong: #52)
@@ -1815,6 +1838,7 @@ export class Game {
       this._decorChanged();
       return;
     }
+    if (P.kind === 'look') { this._lookUp(P, e); return; }
     if (P.kind === 'ball' || P.kind === 'vball' || P.kind === 'frisbee' || P.kind === 'bigball') { this._flick(P); return; }
     if (this.mode === 'visit' && this._trickGesture(P)) return;
     if (P.kind !== 'dino' || !P.actor || P.actor.removed) return;

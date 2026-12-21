@@ -415,6 +415,9 @@ export class Hud {
     const set = (sel, cx, rr) => { const c = svg.querySelector(sel); c.setAttribute('cx', cx); c.setAttribute('cy', cy); c.setAttribute('r', rr); };
     set('.h1', w / 2 - off, r); set('.h2', w / 2 + off, r);
     set('.aim', w / 2, Math.max(16, r * 0.16));
+    // (for the binoculars' first-look comet, scenes/lookout.js: the windows, and the size of the picture under them)
+    const cv = this.game.canvas;
+    this.glassAt = { w: cv?.clientWidth || w, h: cv?.clientHeight || h, cx: w / 2, x1: w / 2 - off, x2: w / 2 + off, y: cy, r };
   }
 
   /** A later sight has arrived (#109): the binoculars pop and twinkle until he has found it. */
