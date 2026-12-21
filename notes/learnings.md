@@ -1898,3 +1898,18 @@ A fresh reviewer found four ways a needed hand never came, none visible in the p
   sun's hand come (it waited for 10 s without a touch). Now, after 20 s of everybody asleep, it comes between taps.
 - In a test, a button popping in is not aimable until its CSS animation ends, which runs on *real* time: stepping the
   game 30 s in one evaluate is 30 ms of real time. Wait for the `arrive` class to go first.
+
+## Toys carried like decorations (#127, 21 Dec 2026)
+
+- **Check what is saved before planning a migration.** The plan for #127 assumed placed toys were in the save; they never
+  were (`Items.clear` at night and on a trip, nothing in `save.js`). So moving and putting away toys needed no new save
+  version, and "a put-away toy must come back" is true by construction: the toy pocket lists every owned toy.
+- **A gesture that begins as a tap starts with the tap's answer.** A toy, like a decoration, answers the finger on the way
+  down (a beat, sand, a push), before anyone knows a drag follows. So a drag on the drum makes the dinosaurs near it dance
+  and can pay, as a tap does; what must pay nothing is the *move*. The landing had to be made quiet for that: a drum
+  that lands plays a beat (and pays), which is right from the pocket and wrong when he only moved it (`Drum.quiet`). The
+  smoke module counts pays and dances from the moment after the pointer-down.
+- **A held thing must stop being a thing in the park.** Picked, called, ridden, an obstacle, sent home by the cap: each
+  system asks its own question (`landed`, `phase`, `G.obstacles`, `_inUse`). The cheap way to answer all of them was to
+  make a held toy look as if it were still dropping in (`landed` false / `phase` 'drop'), take its circles out of
+  `G.obstacles`, and skip its own `update` (Items calls `_hold` instead).

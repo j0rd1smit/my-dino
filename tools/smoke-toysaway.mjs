@@ -59,6 +59,7 @@ export async function toysAwaySteps({ state, until, check }) {
         let from = this.reach(t);
         for (let i = 0; i < 40 && !from; i++) { await frame(); from = this.reach(t); } // (somebody walking in front of it: a moment later)
         const R = { from, carry: [], kind: null };
+        if (!from) R.why = this.dump();
         if (!from) return R;
         this.ev('pointerdown', ...from);
         R.kind = [...G.pointers.values()].map((P) => P.kind).join();
@@ -139,7 +140,7 @@ export async function toysAwaySteps({ state, until, check }) {
 
   // 5. the drum: let go over a dinosaur it lands, and the dinosaur steps out of it; let go beyond the fence it lands inside the
   // park; put down it gives a soft boom: nobody dances and nothing is paid (the touch that picks it up is a beat, as any tap)
-  await state('(__ta.quiet(), __ta.free(), window.__dr = game.items.spawnDrum(__ta.at(0.3, -0.3)), 1)');
+  await state('(__ta.quiet(), __ta.only("triceratops"), window.__dr = game.items.spawnDrum(__ta.at(0.3, -0.1)), 1)'); // (the others at the back corners: nobody big stands in front of it)
   await wait('window.__dr.landed && window.__dr.beatT <= 0', 20000);
   await state('(__ta.quiet(true), window.__pays = [], window.__t0 = game.time, 1)');
   const to5 = await state('(() => { const a = __ta.by("triceratops"); a.pos.copy(__ta.at(-0.2, 0.2)); return __ta.screen(a.pos.clone().setY(0.05)); })()');
@@ -153,6 +154,8 @@ export async function toysAwaySteps({ state, until, check }) {
   check('…let go beyond the fence it lands inside the park', d5b.held && inside, JSON.stringify(d5b) + (inside ? '' : await dump()));
 
   // 6. the night falls while the drum is in his hand: it goes with the other toys, the toy box goes, nothing is stuck
+  await state('(window.__dr = game.items.spawnDrum(__ta.at(0, -0.1)), 1)'); // (taken out again in the middle: by the fence it may stand under the buttons)
+  await wait('window.__dr.landed && window.__dr.beatT <= 0', 20000);
   const d6 = await state(`(async () => __ta.drag(window.__dr, __ta.screen(__ta.at(0, 0.2)), false))()`);
   await state('(game.setNight(true), 1)');
   const night = await wait('window.__dr.gone && !document.getElementById("hud").dataset.carry', 10000);
@@ -162,7 +165,7 @@ export async function toysAwaySteps({ state, until, check }) {
   await wait('!game.night', 10000);
 
   // 7. a loose toy is not carried: a drag on the ball still throws it
-  await state('(__ta.quiet(), __ta.free(), window.__b = game.items.spawnBall(__ta.at(0, 0.3)), 1)');
+  await state('(__ta.quiet(), __ta.only(), window.__b = game.items.spawnBall(__ta.at(0, 0.3)), 1)'); // (everybody stands at the back: nobody dribbles it away first)
   await wait('window.__b.pos.y < window.__b.radius + 0.05 && window.__b.vel.length() < 0.2', 20000);
   const d7 = await state(`(async () => { const b = window.__b, p = __ta.reach(b); if (!p) return { reach: null, dump: __ta.dump() }; __ta.ev('pointerdown', ...p, 72); const R = { kind: [...game.pointers.values()].map((P) => P.kind).join() };
     for (let i = 1; i <= 6; i++) { __ta.ev('pointermove', p[0], p[1] - i * 25, 72); await new Promise((ok) => requestAnimationFrame(() => ok())); } R.carry = document.getElementById('hud').dataset.carry ?? '-'; __ta.ev('pointerup', p[0], p[1] - 150, 72); R.thrown = !!b.thrown; return R; })()`);

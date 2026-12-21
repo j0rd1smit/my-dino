@@ -409,6 +409,13 @@ over. Decisions that came out of it:
   around the paddock; dinosaurs walk around it. While one is carried, the buttons make way
   for a toy box: let go over it and the decoration is tidied away. Three of a kind at most;
   a fourth tap moves the oldest. (Save format 3; old parks keep their decorations in place.)
+- **The big toys go where you put them too (#127, owner's play test: "toys take up a lot of space").**
+  The seesaw, the sandpit, the trampoline and the drum are dragged and put away exactly like a
+  decoration: the same drag, the same toy box, the same puff (nothing new to learn). The touch
+  that starts the drag is still a tap on the toy (decorations do their trick the same way). The
+  loose toys are left out on purpose: a drag on the ball, the frisbee or the big ball already
+  means "throw", and the stick, the kite and the tug rope are carried off by the dinosaurs and
+  go home by themselves. No pointing hand teaches the drag, as for decorations.
 
 - **Binoculars** (the nephew loves them). A blue button top right, next to the album. The
   picture narrows to two round windows (one big one on an upright phone) and shows the park

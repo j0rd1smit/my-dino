@@ -370,7 +370,8 @@ reveal and the pocket picture frame the thing by its box). Tests read `userData.
 - tray tap → `Game.usePlace(id)` → `decor.add(id)` at a free rim spot; tray drag → `add(id, ground)`
 - finger down on one = its trick (`poke`); if the finger then moves, `grab` → `carry` → `release`
   (`Game._pointers`, pointer kind `decor`). Released over the button bar (`hud.bottomInset`),
-  where the toy box shows (`hud.setCarrying`), it is removed.
+  where the toy box shows (`hud.setCarrying`), it is removed. The big toys share this gesture
+  and the toy box (pointer kind `toy`, #127: see "Toys", *Carried and put away*).
 - `solid` > 0: dinosaurs walk around it (`Actor._move`), dropped things avoid it
   (`Items.clearSpot`), `_goDecor` stops with the nose at it.
 - every change → `Game._decorChanged()` → `save.decor = decor.toSave()`.
@@ -1352,7 +1353,7 @@ frame in `Items.update`) waits until the newest has landed (`landed`, `flying`, 
 `carrier`, `claimedBy`, `puppet`, `user`, `visitor`, `thrown`, `flying`, not landed, a beat going,
 moving or in the air, an actor whose `toy` it is **and whose state is a playing one** (`PLAYING`:
 `a.toy` is often left over after a game ends), a play wish for its type, or a finger on it
-(`Game.pointers` kind). `goHome(t)` removes the toy at once and leaves a `Hop` (a clone of its mesh) that
+(`Game.pointers` kind, or `P.toy`), or `held`. `goHome(t)` removes the toy at once and leaves a `Hop` (a clone of its mesh) that
 hops for 0.4 s and then calls `Hud.flyHome(type, x, y, 'toys')`; `Items.homed` counts them (tests). The
 old idle clean-up (ball 90 s, others 120 s) goes through `goHome` too, and also skips one in use.
 In the close-up a swipe that starts on the ball in the hand (#68: the ball is a park game) is
@@ -1406,6 +1407,27 @@ the ball really is at the nose before a kick (else the kick goes from where it s
 directions are chosen with room to roll (`room()`: in a one-baby park 3 m deep there is not
 much), and `reAim` turns the plan round after 4 s. `game.ballChoice` (`'bring'`, `'play'`,
 `'friend'` or `{ moves, end, passes }`) fixes the choice for tests.
+
+**Carried and put away like a decoration (#127).** `CARRY_TOYS` (items.js): the trampoline, the drum, the
+sandpit and the seesaw, the toys that stand in the park and take room. `Game._down` answers the touch as always
+(`drumBeat`, `tapSand`, `tapSeesaw`, and `tapTramp`: the trampoline is in `items.pick` now, a boing and a dip; `flat` 0, so a
+bouncer takes a touch on itself) and sets the pointer's kind to `toy` (`P.toy`). `Game._pointers`: once the finger has
+moved 20 px, `Items.grabToy(t)` (false while it drops in) → `hud.setCarrying(true)` → every frame `carryToy(t, ground,
+away)` (its `pos` follows the finger, clamped by `CARRY_MARGIN`, the seesaw turned to the camera; `away` = over the toy
+box, as for a decoration) → `_up` → `releaseToy(t)`. Over the box: `putAway(t)` (a puff and a poof, as `Decor.remove`;
+`putAways` counts them). Elsewhere: the trampoline and the drum fall from where they float (`clearSpot(p, r, margin, t)`:
+`skip` leaves the toy itself out of `_solids`), the sandpit `drop`s at `_sandAt(p)` (shared with `spawnSand`: off solids
+and puddles), the seesaw `drop`s where it is let go with `lookT` 0.3, so its own `_fits` / `_room` hops it aside soon.
+A drum put down lands `quiet` (a soft `drumhit`, no beat: a beat makes them dance and pays). `grabToy` first calls
+`_letGo(t)`: the bouncer (any `a.toy === t` in `tobounce`/`bounce`/`hopoff`) and the diggers (`_sandOff`) stop and hop or
+cheer, a drum visitor stops, a seesaw game ends (`together.end('toy')`) and `unboardAll()` hops the riders off; `wantDig`
+/ `wantPlay` / `waitT` are cleared, so nobody is called after a move. While `held` a toy is not updated: `Items.update`
+calls `_hold` (it floats 0.45 m up with the decoration's wobble, half size over the box) and `early` skips a held
+seesaw; `landed` is false (drum, trampoline) or `phase` 'drop' (sandpit, seesaw), so nothing picks, calls or rides it, the
+drum's `ob` and the seesaw's circles leave `G.obstacles` until it lands, and `_inUse` is true. An actor is not pushed
+by a held trampoline. `Game._dropPointers` (a scene, a trip) puts a carried toy down where it is; the night or a trip
+`clear()`s it out of the hand (`_pointers` sees `P.toy.gone` and hides the toy box). Nothing is saved: toys never were.
+Tests: `tools/smoke-toysaway.mjs`.
 
 **The big ball and the sandpit** (December 2026, gifts; first the last two rungs, since #143 rungs 27 and 8; all in `items.js`, no new files).
 `BigBall extends Ball` with its own mesh (a gore-by-gore beach ball: `goreBall`, which the small ball uses too; both patterns go round twice so every side shows every colour of the pocket picture, #147) and flight (`bigStep`: g 9, bounce 0.72,
