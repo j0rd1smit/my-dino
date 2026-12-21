@@ -19,6 +19,9 @@ export async function touchSteps({ page, state, until, check, cdp }) {
   await state('(game.present = null, game.here.pending = null, game.obstacles = game.obstacles.filter((o) => !o.present), 1)');
   await state(`(() => {
     const G = game, V = G.actors[0].pos.constructor;
+    // a wish's bubble takes a finger before the body under it (a tap on it is "show me"); it pops in and bobs, so a
+    // spot picked on the body could be under it a moment later. These steps are about the body: bubbles take no finger
+    G.fx.bubbleAt = () => null;
     window.__t = {
       // a quiet stage: no game, no wish, nothing lying about, everybody awake and standing about (the others frozen at the back)
       quiet(sp) {
