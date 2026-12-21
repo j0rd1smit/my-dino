@@ -398,4 +398,17 @@ over. Decisions that came out of it:
   save, so a page of finds can be made later (not built: the screen must not get fuller). Never a dead end: the big binoculars button, or 40 s of
   nothing, puts them down. Stars only for what the child found by steering, and each thing
   only once every three minutes – looking must not become a star tap.
+  **Handling** (owner play test with grown-ups, December 2026, #138: "hard to control because it
+  was slow"): the picture goes along with the finger one to one, at once; a flick glides on and
+  slows down, so a quick swipe crosses a good part of the park; a **tap turns the view to where he
+  tapped** (a small child taps at what he sees: it comes to the middle and is found). The edges
+  give a little and spring back. Helpers (catching, holding, the drift, the first-look help) only
+  move the glass when no finger is on it. Tilting the tablet to look around is a separate idea (#139).
+  **The first looks** (same play test, #136: "they did not understand they had to look for
+  stuff"): until he has found three things himself, an easy thing shows itself a moment after the
+  binoculars come up – a little comet of stars flies from the middle of the glass to it and circles
+  it in a pulsing ring, or waits at the edge of the glass on its side, darting towards it ("this
+  way"). Tapping the comet, or swiping the view towards it, is helped home, gently; then the find
+  is celebrated more than usual (the comet bursts, a ta-da, a shower of stars). No words, nothing
+  to get wrong: ignoring the comet is fine, and the help stops by itself after three own finds.
 - A pair of **binoculars on a strap** is the second gift outfit (neck slot).

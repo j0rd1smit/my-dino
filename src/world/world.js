@@ -734,12 +734,16 @@ export class World {
     // binoculars narrow the view (and take it back when they are put down)
     const B = this.binoc, fovT = B ? B.fov : this.baseFov;
     if (Math.abs(this.camera.fov - fovT) > 0.02) { this.camera.fov += (fovT - this.camera.fov) * (1 - Math.exp(-dt * 7)); this.camera.updateProjectionMatrix(); }
+    if (!B) this.binocT = 0;
     if (B) { // from where the child stands, look where the binoculars point (no idle drift: they magnify every wobble)
       this._camV.set(0, 0, 0); this._lookV.set(0, 0, 0);
       this.camPos.lerp(this.camBase, 1 - Math.exp(-dt * 4));
       const cp = Math.cos(B.pitch);
       _zl.set(this.camPos.x + Math.sin(B.yaw) * cp * 20, this.camPos.y + Math.sin(B.pitch) * 20, this.camPos.z - Math.cos(B.yaw) * cp * 20);
-      this.camLookCur.lerp(_zl, 1 - Math.exp(-dt * 16));
+      // (it eases from the park's view as they come up; after that it points exactly where the glass does, so the spot under
+      // a finger stays under it: the glass's own glide and turns are smooth already, #138)
+      this.binocT = (this.binocT ?? 0) + dt;
+      if (this.binocT > 0.6) this.camLookCur.copy(_zl); else this.camLookCur.lerp(_zl, 1 - Math.exp(-dt * 16));
       this.camera.position.copy(this.camPos);
       this.camera.lookAt(this.camLookCur);
       return;

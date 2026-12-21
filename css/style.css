@@ -224,6 +224,14 @@ svg { width: 100%; height: 100%; display: block; }
 #hud[data-mode="look"] .glass { opacity: 1; visibility: visible; transition: opacity .3s; }
 .glass .aim { transform-box: fill-box; transform-origin: center; }
 .glass.ping .aim { animation: aimping .7s ease-out; }
+/* the first looks (#136): a little comet of stars shows where something waits to be found, and a ring round it */
+.glass .seek { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; }
+.glass .seek > b, .glass .seek > .ring { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+.glass .seek > b { width: 56px; height: 56px; margin: -28px 0 0 -28px; filter: drop-shadow(0 0 6px #fff6b0); }
+.glass .seek > b > svg { width: 100%; height: 100%; display: block; }
+.glass .seek > .ring { width: 100px; height: 100px; margin: -50px 0 0 -50px; }
+.glass .seek > .ring > i { position: absolute; inset: 0; border-radius: 50%; border: 5px solid #ffd53d; box-shadow: 0 0 0 3px #ffffff88; animation: seekring 1.3s ease-in-out infinite; }
+@keyframes seekring { 0%, 100% { transform: scale(1); opacity: .95; } 50% { transform: scale(1.18); opacity: .55; } }
 @keyframes aimping { 0% { transform: scale(1); stroke: #ffd53d; stroke-opacity: 1; stroke-width: 8; } 100% { transform: scale(2.8); stroke: #ffd53d; stroke-opacity: 0; stroke-width: 2; } }
 #hud[data-mode="look"] .bar, #hud[data-mode="look"] .right, #hud[data-mode="look"] .pocket { opacity: 0; pointer-events: none; visibility: hidden; }
 .lookx { position: absolute; left: 50%; bottom: calc(var(--pad) + var(--sb)); margin-left: calc(var(--btn) * -.5); display: none; }
