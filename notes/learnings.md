@@ -1913,3 +1913,22 @@ A fresh reviewer found four ways a needed hand never came, none visible in the p
   system asks its own question (`landed`, `phase`, `G.obstacles`, `_inUse`). The cheap way to answer all of them was to
   make a held toy look as if it were still dropping in (`landed` false / `phase` 'drop'), take its circles out of
   `G.obstacles`, and skip its own `update` (Items calls `_hold` instead).
+
+## The director and owned timers (#78, #80, 21 Dec 2026)
+
+- **State-derived logic undoes test hacks.** Several smoke steps "put a waiting present aside" with
+  `game.present = null` and left `here.pending` in the save. While moments were started only by events (a star
+  landing), nothing noticed. The director looks at the save every half second, saw a box owed and landed it again
+  in the middle of the ouch steps (the close-up was then refused). The game was right; the steps now also
+  `game.director.hold(1e9)`. Rule: a test that hides state must hide it from everything that derives from it, or
+  change the state for real (`_presentAway()` and clear `here.pending`).
+- **Cancelling must reach the timers of the current step.** `Game.step` takes the due timers out of the list before
+  running them, so a `cancel(owner)` from one of them first missed a later one due in the same step. The new smoke
+  step caught it at once (a timer cancelled by the one before it still ran). `cancel` now also marks `_due`.
+- **Keep the old blockers when centralising.** Every kind in `STAGE` was given exactly the facts its old test had
+  (the table step in `tools/smoke-director.mjs` pins them); only one was added on purpose (moments wait under the
+  album). Unifying them all would have changed when rain, piles or games may start, and that is a design decision,
+  not a refactor.
+- **Two servers on one port.** A helper had a baseline copy of the site served on the port I picked; my server died
+  with EADDRINUSE and my first quick smoke silently tested the wrong code. Check that the server serves the new file
+  (`curl -s -o /dev/null -w "%{http_code}" …/src/engine/director.js`) before trusting a run.
