@@ -1843,6 +1843,9 @@ await section('scenarios', async () => {
     const { applyOutfit } = await import('/src/dino/outfits.js'), THREE = await import('/src/three.js'), out = {};
     const tri = game.actors.find((a) => a.data.sp === 'triceratops'), rex = game.actors.find((a) => a.data.sp === 'trex');
     const keep = [tri, rex].map((a) => ({ ...a.data.outfit }));
+    // (standing still with its head up: measured against the head while it grazed, the bow was "behind" it, 0.09, seen once)
+    for (const a of [tri, rex]) { a.stop(); a.setState('idle'); a.idleFor = 30; if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0; }
+    await game.advanceUntil(() => false, 2);
     const wear = (a, id) => { a.data.outfit = { hat: null, eyes: null, neck: id }; applyOutfit(a.model, a.data.outfit); a.model.update(0.016); a.model.group.updateMatrixWorld(true); return a.model.attachments[0]; };
     const local = (a, p) => a.model.group.worldToLocal(p.clone()); // (in the dinosaur's own frame: +z its snout)
     { const p = wear(tri, 'bow'), c = local(tri, new THREE.Box3().setFromObject(p).getCenter(new THREE.Vector3())), head = local(tri, tri.model.boneWorld('head', new THREE.Vector3()));

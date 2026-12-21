@@ -455,8 +455,10 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
     animations and timers go on; while a star or a present flies or a double tap waits on the wall
     clock, it goes at a frame's pace. The suite's `until` is `gameWait` (tools/smoke-lib.mjs): the
     condition is checked after **every step** (a short phase cannot slip between two polls), and a
-    timeout of `ms` is `ms / 1000 × fast` game seconds, then the rest of `ms` as a plain poll (for the
-    DOM, a sound, a page load). `advance(page, sec)` lets the game go on for `sec` game seconds.
+    timeout of `ms` is `ms / 1000 × fast` game seconds, then the rest of `ms` as a plain poll (a sound,
+    a page load). A condition that reads the page (`document.`, `classList`, a style, a rectangle …) is
+    polled as before, while the game plays at its frame pace: page animations run on the wall clock, and
+    stepping meanwhile raced the coach tens of game seconds ahead during a 1.4 s pop-in. `advance(page, sec)` lets the game go on for `sec` game seconds.
   - `?calm=1` or `?calm=weather,games,…` (weather, ouch, piles, wishes, favourites, games): nothing of
     that kind starts by itself. The suite uses `calm=weather,games` instead of the old init-script
     patches; a step switches one on with `game.calm.weather = false` (wishes and games: the game's own

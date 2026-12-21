@@ -11,6 +11,7 @@
 /** Added to every game address in the suite. ?calm= is chosen per page (see testflags.js). */
 export const TEST_FLAGS = '&seed=1&fixed=1';
 
+const DOM = /document\.|classList|getComputedStyle|getBoundingClientRect|getAnimations|dataset|\.hidden\b|\.style\b|textContent|isConnected/;
 const fnSrc = (js) => (typeof js === 'function' ? `(${js})()` : js);
 
 /**
@@ -21,6 +22,10 @@ const fnSrc = (js) => (typeof js === 'function' ? `(${js})()` : js);
 export async function gameWait(page, js, ms = 60000, polling = 100) {
   const t0 = Date.now();
   const src = fnSrc(js);
+  // a condition on the page (a class, a style, a rectangle) is mostly about its animations and timers, which run on the
+  // wall clock: polled while the game plays on at its frame pace, as before. Stepping the game meanwhile raced it tens of
+  // game seconds ahead in a 1.4 s pop-in (a coach hint came that the step had not waited for).
+  if (DOM.test(src)) return page.waitForFunction(js, null, { timeout: ms, polling });
   // ('nav': the page went away meanwhile, a reload or a new address: the rest is a poll, as before)
   const r = await page.evaluate(async ([src, ms]) => {
     const G = window.game;
