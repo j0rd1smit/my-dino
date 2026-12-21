@@ -411,14 +411,14 @@ const CUES = [
     const V = G.visit, a = V?.actor, H = G.hud;
     if (G.mode !== 'visit' || !a || V.brush || V.wash || V.food || V.cure || V.ball || V.trickNow) return; // (something in his hand: its own hand, visit.js)
     const w = G.wishes.of(a), id = C.idOf(w ?? a);
-    if (w?.kind === 'cuddle') { C._want('pet', { key: `pet:v#${id}`, at: { actor: a, part: 'head' }, gesture: 'rub', prio: 60 }); return; }
+    if (w?.kind === 'cuddle') { C._want('pet', { key: `pet:v#${id}`, at: { actor: a }, gesture: 'rub', prio: 60 }); return; }
     const cat = a.needsCare || w?.kind === 'wash' || w?.kind === 'teeth' ? 'care' : w?.kind === 'trick' || (w?.kind === 'play' && w.item === 'ball') ? 'play' : w?.kind === 'outfit' ? 'dress' : w?.kind === 'food' ? 'eat' : null;
     if (cat && !H.cats[cat]?.hidden) {
       if (H.open === cat) C._want('pick', { key: `pick:v#${id}`, at: { sel: '.pocket .item.want' }, prio: 70 });
       else if (!C.learned('pick') && !H._drag && C.clock - (H.pocketTouchAt ?? -1e9) > (H.open ? 6 : 3)) H.openPocket(cat); // (its pocket again: the ringed picture is the lesson)
       return;
     }
-    if (!w && G.time - (V.openAt ?? 0) > 3 && G.idle > 3) C._want('pet', { key: 'pet:visit', at: { actor: a, part: 'head' }, gesture: 'rub', prio: 40 });
+    if (!w && G.time - (V.openAt ?? 0) > 3 && G.idle > 3) C._want('pet', { key: 'pet:visit', at: { actor: a }, gesture: 'rub', prio: 40 });
   },
   // a pile that has lain there a moment
   (G, C) => {
@@ -445,6 +445,18 @@ const CUES = [
     if (!G.night) { C.nightAt = null; return; }
     C.nightAt ??= C.clock;
     if (C.clock - C.nightAt > 20 && G.idle > 8 && G.actors.every((a) => a.asleep || a.removed)) C._want('sun', { key: 'sun', at: G.hud.cats.sleep, night: true, prio: 40 });
+  },
+  // the binoculars (#136): the hand shows the move that finds things, a slide from the thing that shows itself (the comet,
+  // #138) into the ring in the middle (with 1:1 sliding that is exactly the move); with none showing, a slide across the
+  // right half towards the ring. 1.5 s into a look, then after 6 s without a finger, at most three times a look.
+  (G, C) => {
+    const L = G.lookout;
+    if (G.mode !== 'look' || !L?.on) return;
+    const key = `lookPan:${L.looks ?? 0}`;
+    if ((C.keys.get(key)?.shows ?? 0) >= 3 && C.cur?.key !== key) return;
+    const ring = () => { const r = G.hud.glass.querySelector('.aim')?.getBoundingClientRect(); return r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; };
+    const from = () => { const h = L.hintTarget(), c = ring(); if (!h && L.helping && G.time - (L.openedAt ?? 0) < 5) return null; return h ? { x: h.x, y: h.y } : c ? { x: Math.min(innerWidth - 40, c.x + innerWidth * 0.28), y: c.y } : null; };
+    C._want('lookPan', { key, gesture: 'swipe', from, at: ring, when: () => L.idle > 1.5, gaps: [0, 6, 6], prio: 50 });
   },
   // the way out (#137): the close-up or the binoculars untouched for a while (in the close-up: nothing asked there), the album
   (G, C) => {

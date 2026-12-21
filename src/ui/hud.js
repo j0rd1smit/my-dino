@@ -448,6 +448,7 @@ export class Hud {
     if (this.game.mode !== 'play' || this.lookBtn.hidden) return;
     pop(this.lookBtn);
     this.game.audio.sfx('plop', { gain: 0.5 }); // (as a new thing flying into its tile)
+    this.game.coach.offer('look', { key: 'look:sight', at: this.lookBtn, prio: 45, ttl: 20 }); // (and the hand, while he has not opened them twice: #136)
   }
 
   /** Something was found in the middle of the glass. */

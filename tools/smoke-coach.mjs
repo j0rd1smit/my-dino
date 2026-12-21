@@ -129,6 +129,11 @@ export async function coachSteps({ browser, base, check }) {
   await run(1.5); const later = (await shows('pet')).length;
   check('coach: no new hand while his finger is on the screen, nor in the second after he lets go', whileDown === 0 && soon === 0 && later === 1, JSON.stringify({ whileDown, soon, later }));
 
+  // a tap on __A's bubble where it is drawn in this very frame (it moves with its dinosaur)
+  const tapBubble = () => state(`(() => { for (let i = 0; i < 200; i++) { const b = game.fx.bubbles.find((x) => x.actor === __A && x.sr);
+      if (b) { game._down({ clientX: b.sx, clientY: b.sy, pointerId: 62 }); game._up({ clientX: b.sx, clientY: b.sy, pointerId: 62 }); return [b.sx, b.sy]; }
+      game.step(0.05); }
+    return { none: { asleep: __A.asleep, script: !!__A.script, st: __A.state, growing: __A.growing, w: game.wishes.list.map((w) => [w.kind, +w.age.toFixed(1)]), m: [game.mode, game.rewards.active, !!game.growShow, game.night] } }; })()`);
   // ---- feeding (#134): the food pocket rings the wished food and the hand glides from it to the hungry one; food in the
   //      hand lies on a palm, waits 15 s for a learner (8 s after), the hand glides from it; a tap on a bubble is "show me"
   const scr = (w) => `(() => { const p = ${w}.clone().project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()`;
@@ -153,33 +158,29 @@ export async function coachSteps({ browser, base, check }) {
   check('…once he knows how (fed three times) it is put down after 8 s', dropT != null && await state('game.items.foods.length >= 1'), JSON.stringify({ dropT }));
   // a tap on the bubble: the food pocket opens with the wished food ringed, and the hand comes at once; nothing is paid
   await state(calm);
-  await state('(game.items.clear(), __A.stop(), __A.setState("idle"), __A.idleFor = 30, window.__st = game.save.stars, game.wishes.start(__A, "food", __food), 1)');
+  await state('(game.items.clear(), __A.stop(), __A.setState("idle"), __A.idleFor = 30, window.__st = game.save.stars, game.wishes.start(__A, "food", __food), game.wishes.of(__A).actT = 1e9, 1)');
   await run(6, 'game.fx.bubbles.some((x) => x.actor === __A && x.sr) && !__A.busy');
-  const bAt = await state('(() => { const b = game.fx.bubbles.find((x) => x.actor === __A && x.sr); return b ? [b.sx, b.sy] : null; })()');
-  if (bAt) await tp.mouse.click(...bAt);
+  const bAt = await tapBubble();
   await tp.waitForTimeout(200);
   const tShow = await run(3, 'game.coach.log.some((e) => e.skill === "feed")');
   const showMe = await state('({ open: game.hud.open, want: document.querySelector(".pocket .item.want")?.dataset.id ?? null, wish: game.wishes.of(__A)?.kind ?? null, stars: game.save.stars - window.__st, L: game.coach.log.find((e) => e.skill === "feed") ?? null })');
   check('…a tap on a hungry one\'s bubble opens the food pocket with that food ringed, and the hand comes at once (no star, the wish still open)',
-    !!bAt && showMe.open === 'food' && showMe.want === glide.food && showMe.wish === 'food' && showMe.stars === 0 && tShow != null && tShow - (await state('game.time')) < 3.1, JSON.stringify({ bAt, showMe, tShow, why: await state('({ script: __A.script ? Object.keys(__A.script) : null, st: __A.state, busy: __A.busy, asleep: __A.asleep, ouch: !!__A.data.ouch, w: game.wishes.list.map((w) => [w.kind, +w.age.toFixed(1), +w.ttl.toFixed(1)]), b: game.fx.bubbles.map((b) => [b.time, b.sr, b.s.visible]), m: [game.mode, game.night, game.rewards.active, !!game.growShow] })') }));
+    Array.isArray(bAt) && showMe.open === 'food' && showMe.want === glide.food && showMe.wish === 'food' && showMe.stars === 0 && tShow != null && tShow - (await state('game.time')) < 3.1, JSON.stringify({ bAt, showMe, tShow, why: await state('({ script: __A.script ? Object.keys(__A.script) : null, st: __A.state, busy: __A.busy, asleep: __A.asleep, ouch: !!__A.data.ouch, w: game.wishes.list.map((w) => [w.kind, +w.age.toFixed(1), +w.ttl.toFixed(1)]), b: game.fx.bubbles.map((b) => [b.time, b.sr, b.s.visible]), m: [game.mode, game.night, game.rewards.active, !!game.growShow] })') }));
   // …on a teeth wish: its close-up opens with the toothbrush's pocket (that is not his door)
   await state(calm);
-  await state('(game.hud.foldPocket(), __A.stop(), __A.setState("idle"), __A.idleFor = 30, window.__door = game.save.learn.door ?? 0, game.wishes.start(__A, "teeth"), 1)');
+  await state('(game.hud.foldPocket(), __A.stop(), __A.setState("idle"), __A.idleFor = 30, window.__door = game.save.learn.door ?? 0, game.wishes.start(__A, "teeth"), game.wishes.of(__A).actT = 1e9, 1)');
   await run(6, 'game.fx.bubbles.some((x) => x.actor === __A && x.sr) && !__A.busy');
-  const tAt = await state('(() => { const b = game.fx.bubbles.find((x) => x.actor === __A && x.sr); return b ? [b.sx, b.sy] : null; })()');
-  await state(`(window.__sm = [], window.__d0 = window.__d0 ?? game._down.bind(game), game._down = (e) => { window.__sm.push(['down', e.clientX, e.clientY, !!game.fx.bubbleAt(e.clientX, e.clientY), game.mode, !!game.present, game.rewards.active, game.started]); return window.__d0(e); }, 1)`);
-  if (tAt) await tp.mouse.click(...tAt);
+  const tAt = await tapBubble();
   await wait('game.mode === "visit"', 3000);
   const teeth = await state('({ mode: game.mode, open: game.hud.open, door: (game.save.learn.door ?? 0) - window.__door })');
-  check('…on a teeth wish its close-up opens, the care pocket open (and it does not count as finding the door)', !!tAt && teeth.mode === 'visit' && teeth.open === 'care' && teeth.door === 0, JSON.stringify({ tAt, teeth, sm: await state('window.__sm'), el: await state(`document.elementFromPoint(${tAt?.[0]}, ${tAt?.[1]})?.outerHTML.slice(0, 80)`) }));
-  await state('(game._down = window.__d0, game.closeVisit(), 1)'); await wait('game.mode === "play"', 3000);
+  check('…on a teeth wish its close-up opens, the care pocket open (and it does not count as finding the door)', Array.isArray(tAt) && teeth.mode === 'visit' && teeth.open === 'care' && teeth.door === 0, JSON.stringify({ tAt, teeth }));
+  await state('(game.closeVisit(), 1)'); await wait('game.mode === "play"', 3000);
   // a gift box waiting comes first: a tap on a bubble wobbles the box, opens no pocket; a soap bubble in front of the box does not take its tap (#150)
   await state(calm);
-  await state('(window.__op = 0, window.__opf = game.openPresent, game.openPresent = () => { window.__op++; }, __A.stop(), __A.setState("idle"), __A.idleFor = 30, game.wishes.start(__A, "food", __food), game.here.pending = { kind: "gift", sp: [] }, game._landPresent(game.here.pending, false, __A.pos.clone().setX(__A.pos.x + 2.2)), 1)');
+  await state('(window.__op = 0, window.__opf = game.openPresent, game.openPresent = () => { window.__op++; }, __A.stop(), __A.setState("idle"), __A.idleFor = 30, game.wishes.start(__A, "food", __food), game.wishes.of(__A).actT = 1e9, game.here.pending = { kind: "gift", sp: [] }, game._landPresent(game.here.pending, false, __A.pos.clone().setX(__A.pos.x + 2.2)), 1)');
   await run(4, 'game.present?.prop.landed');
   await run(15, 'game.fx.bubbles.some((x) => x.actor === __A && x.sr)'); // (it may go and look at the box first: its bubble rests meanwhile)
-  const pAt = await state('(() => { const b = game.fx.bubbles.find((x) => x.actor === __A && x.sr); return b ? [b.sx, b.sy] : null; })()');
-  if (pAt) await tp.mouse.click(...pAt);
+  const pAt = await tapBubble();
   await tp.waitForTimeout(150);
   const boxFirst = await state('({ open: game.hud.open, wob: +(game.present?.prop.wob ?? 0).toFixed(2), op: window.__op })');
   const soap = await state(`(() => { const P = game.present, box = P.pos.clone().setY(0.5), cam = game.camera.position;
@@ -188,7 +189,7 @@ export async function coachSteps({ browser, base, check }) {
     game._down({ clientX: x, clientY: y, pointerId: 77 }); game._up({ clientX: x, clientY: y, pointerId: 77 });
     return { hit, op: window.__op }; })()`);
   check('…with a gift box waiting, a tap on a bubble only wobbles the box (no pocket); a soap bubble floating in front of the box does not take the tap meant for it (#150)',
-    !!pAt && boxFirst.open === null && boxFirst.wob > 0 && boxFirst.op === 0 && soap.op === 1, JSON.stringify({ pAt, boxFirst, soap }));
+    Array.isArray(pAt) && boxFirst.open === null && boxFirst.wob > 0 && boxFirst.op === 0 && soap.op === 1, JSON.stringify({ pAt, boxFirst, soap }));
   await state('(game.openPresent = window.__opf, game._presentAway(), game.here.pending = null, game.present = null, game.items.clear(), 1)');
   // another pocket left open: after 4 s untouched it folds and the hand shows the food tile; while he uses it, it stays
   await state(calm);
@@ -206,7 +207,7 @@ export async function coachSteps({ browser, base, check }) {
   //      picture's pocket comes back when another was left alone; a sleepy wish rests in the close-up
   const tapOn = (who) => state(`(() => { const c = ${scr(who + '.centre(new game.camera.position.constructor())')}; game._down({ clientX: c[0], clientY: c[1], pointerId: 61 }); game._up({ clientX: c[0], clientY: c[1], pointerId: 61 }); return game.mode; })()`);
   await state(calm);
-  await state('(__A.stop(), __A.setState("idle"), __A.idleFor = 30, window.__door = game.save.learn.door ?? 0, game.wishes.start(__A, "teeth"), 1)');
+  await state('(__A.stop(), __A.setState("idle"), __A.idleFor = 30, window.__door = game.save.learn.door ?? 0, game.wishes.start(__A, "teeth"), game.wishes.of(__A).actT = 1e9, 1)');
   await run(6, 'game.fx.bubbles.some((x) => x.actor === __A && x.sr) && !__A.busy');
   await tapOn('__A');
   await run(1);
@@ -245,10 +246,35 @@ export async function coachSteps({ browser, base, check }) {
   await run(2);
   const rest = await state('({ b: game.fx.bubbles.some((x) => x.actor === __A && x.time > 1e5 && x.age < x.time - 0.25), age: +game.wishes.of(__A).age.toFixed(2) })');
   await state('(game.closeVisit(), 1)'); await wait('game.mode === "play"', 3000);
-  await run(1);
+  await run(5, 'game.fx.bubbles.some((x) => x.actor === __A && x.time > 1e5 && x.sr > 0)'); // (the camera flies back to the whole park first)
   const back = await state('({ b: game.fx.bubbles.some((x) => x.actor === __A && x.time > 1e5 && x.sr > 0), age: +(game.wishes.of(__A)?.age ?? -1).toFixed(2) })');
   check('…a sleepy wish (the moon is in the park) rests in the close-up: no bubble, its time stands still; back in the park it asks again',
-    !rest.b && rest.age === 0 && back.b && back.age > 0 && back.age < 1.5, JSON.stringify({ rest, back }));
+    !rest.b && rest.age === 0 && back.b && back.age > 0 && back.age < 5, JSON.stringify({ rest, back, why: await state('({ asleep: __A.asleep, script: __A.script ? Object.keys(__A.script).join() : null, st: __A.state, growing: __A.growing, ouch: !!__A.data.ouch, mode: game.mode, rw: game.rewards.active, gs: !!game.growShow, night: game.night, w: game.wishes.list.map((w) => [w.kind, +w.age.toFixed(2)]) })') }));
+  await state(calm);
+
+  // ---- the binoculars (#136): a later sight brings the hand to the button; inside, the hand slides from the thing that
+  //      shows itself into the ring (the move that finds it), at most three times a look, until he has slid the view in two looks
+  await state(calm);
+  await state('(game.save.learn.look = 0, game.hud.sightArrived(), 1)');
+  const tLook = await run(3, 'game.coach.log.some((e) => e.key === "look:sight")');
+  const lookL = await state(`(() => { const L = game.coach.log.find((e) => e.key === 'look:sight'), r = game.hud.lookBtn.getBoundingClientRect(); return { L, r: [r.left, r.top, r.right, r.bottom].map(Math.round) }; })()`);
+  check('the binoculars (#136): a new sight to find brings the hand to the binoculars button', tLook != null && lookL.L.x >= lookL.r[0] && lookL.L.x <= lookL.r[2], JSON.stringify({ tLook, lookL }));
+  await state(calm);
+  await state('(window.__found = game.save.found.slice(), game.save.found = [], game.save.learn.lookFind = 0, game.save.learn.lookPan = 0, game.openLook(), 1)');
+  await wait('game.mode === "look"', 3000);
+  const tSw = await run(8, '(window.__h = game.lookout.hintTarget(), game.coach.log.some((e) => e.skill === "lookPan"))'); // (the comet moves: where it was in the frame the hand came)
+  const sw = await state(`(() => { const L = game.coach.log.find((e) => e.skill === 'lookPan'), h = window.__h, r = game.hud.glass.querySelector('.aim').getBoundingClientRect(); return { L, h: h && [Math.round(h.x), Math.round(h.y)], ring: [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)] }; })()`);
+  check('…inside, the first looks: the hand slides from the thing that shows itself into the ring in the middle',
+    tSw != null && sw.L.gesture === 'swipe' && !!sw.h && Math.hypot(sw.L.fx - sw.h[0], sw.L.fy - sw.h[1]) < 40 && Math.hypot(sw.L.x - sw.ring[0], sw.L.y - sw.ring[1]) < 20, JSON.stringify({ tSw, sw }));
+  await run(30);
+  const perLook = await state('game.coach.log.filter((e) => e.skill === "lookPan").length');
+  // two looks in which he slides the view a quarter of the glass: learned, the third look has no slide hand
+  for (let i = 0; i < 2; i++) { await state('(game.closeLook(), 1)'); await run(2); await state('(game.openLook(), game.lookout.panned = 1, game.lookout._pannedSome(), 1)'); await run(0.5); }
+  await state('(game.closeLook(), game.coach.log.length = 0, 1)'); await run(2); await state('(game.openLook(), game.coach.ready(), 1)');
+  await run(10);
+  const third = await state('({ pan: game.save.learn.lookPan, shows: game.coach.log.filter((e) => e.skill === "lookPan").length })');
+  check('…at most three times a look; slid in two looks, the slide hand is learned and does not come again', perLook >= 1 && perLook <= 3 && third.pan === 2 && third.shows === 0, JSON.stringify({ perLook, third }));
+  await state('(game.closeLook(), game.save.found = window.__found, 1)'); await wait('game.mode === "play"', 3000);
   await state(calm);
 
   // ---- the way out (#137): a red ✕ top right in the close-up and the binoculars; a clean tap only

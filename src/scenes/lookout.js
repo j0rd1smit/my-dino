@@ -73,6 +73,7 @@ export class Lookout {
     this.aimAhead();
     this.on = true; this.idle = 0; this.aim = null; this.aimT = 0;
     this.vy = this.vp = 0; this.turn = this.pull = null; this.fingers = 0; this.panned = 0; this.panCounted = false;
+    this.openedAt = this.game.time; this.looks = (this.looks ?? 0) + 1; // (which look this is: the coach's swipe shows at most three times a look)
     this.toured.clear();
     this.seen.clear();
     this.list = null; this.dinos.clear();

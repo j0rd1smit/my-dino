@@ -330,7 +330,7 @@ issue named.
 | — | the ringed picture in an open pocket | nothing | `pick` · 3 |
 | — | the sun; quiet moments (door, binoculars, album) | nothing | `sun` · 2; one calm suggestion per quiet moment |
 | — | the way out | nothing | the red ✕ (#137); `close` after 15 s untouched (album 10 s) · learned at 3 (the ✕, the door back, the binoculars' button) |
-| — | the binoculars inside | the help while `tips.seek < 3` | *(later: #136 `look`, `lookPan`, `lookFind`; `lookFind` already counts the finds)* |
+| — | the binoculars, and inside them | the help while `tips.seek < 3` | `look` (the button: arrival, a new sight, quiet moments) · 2; `lookPan`: a swipe from the comet (#138) into the ring, ≤ 3 a look · 2 looks slid; `lookFind` ends the comet · 3 (#136) |
 | B1–B21 | wiggles, rings, twinkles, flights, the glow of the camera, the sun's breath | as they were | unchanged (the beckons stay for ever) |
 | S1–S11 | reward scenes, growing up, bubbles, voice | as they were | unchanged; "Who is it for?" while `feed` is not learned; a tap on a bubble is "show me" (#134) |
 
@@ -438,6 +438,11 @@ over. Decisions that came out of it:
   tapped** (a small child taps at what he sees: it comes to the middle and is found). The edges
   give a little and spring back. Helpers (catching, holding, the drift, the first-look help) only
   move the glass when no finger is on it. Tilting the tablet to look around is a separate idea (#139).
+  **Showing how** (#136, owner: "they did not understand they had to look for stuff"): in the first
+  looks the pointing hand presses on the comet that marks an easy thing and slides it into the ring
+  in the middle, the very move that finds it (with one-to-one sliding). The finding is still his:
+  the hand shows the move and never moves the glass. At most three times a look, until he has slid
+  the view in two looks; the button gets its hand until he has opened them twice.
   **The first looks** (same play test, #136: "they did not understand they had to look for
   stuff"): until he has found three things himself, an easy thing shows itself a moment after the
   binoculars come up – a little comet of stars flies from the middle of the glass to it and circles

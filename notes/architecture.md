@@ -729,6 +729,12 @@ for a sleepy one; a present waiting: `prop.wob` and `poke('present')`. `Game._on
 before anything lying or floating in front of the box (#150). Food he put down that the wisher ate
 (`putAt`) counts `feed` in `Actor` too.
 
+**The binoculars' cues (#136).** `lookPan`: in look mode a `swipe` keyed `lookPan:<lookout.looks>` (a
+counter `lookout.open` raises), `from` = `lookout.hintTarget()` (the comet; for the first 5 s of a look with
+the help on it waits for it; else a point 28 % of the width right of the ring), `at` = the centre of
+`.glass .aim`, `when` = `lookout.idle > 1.5`, gaps 0, 6, 6, at most three shows a look. `look`: arrivals,
+quiet moments, and `hud.sightArrived` offers `look:sight` at the button.
+
 **The close-up's cues (#135).** In `CUES`: a close-up wish of a park dinosaur (teeth, trick, wash, outfit)
 or a sore one → `wishTile(…, 'visit', 'door')` (the door; another park pocket folds after 4 s, as for
 a tile). In the close-up (nothing in his hand: brush, sponge, food, remedy, ball or trick running):
