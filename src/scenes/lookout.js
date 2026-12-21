@@ -41,7 +41,8 @@ const GLIDE_MAX = 2.2;   // rad/s: the fastest glide (a wild flick: about 70° f
 const GLIDE_STOP = 0.02; // rad/s: slower than this, the glide is over
 const TURN_SPEED = 1.6;  // rad/s: the fastest a tap turns the view
 /** The first looks (#136): "they did not understand they had to look for stuff". */
-const HELP_FINDS = 3;    // own finds of a sight after which the help stops for good (save.tips.seek)
+const HELP_FINDS = 3;    // own finds of a sight after which the help stops for good (save.learn.lookFind: the coach's `lookFind`, need 3)
+const PANNED = 0.08;     // radians turned in one look that count as "he slid the view" (about a quarter of the glass: the coach's `lookPan`)
 const HELP_AFTER = 1.5;  // seconds after the glass comes up before an easy thing shows itself
 const HELP_AGAIN = 4;    // seconds after a find before the next one shows itself
 const SPARKS = 6;        // the comet: a head and its trail
@@ -71,11 +72,11 @@ export class Lookout {
   open() {
     this.aimAhead();
     this.on = true; this.idle = 0; this.aim = null; this.aimT = 0;
-    this.vy = this.vp = 0; this.turn = this.pull = null; this.fingers = 0; this.panned = 0;
+    this.vy = this.vp = 0; this.turn = this.pull = null; this.fingers = 0; this.panned = 0; this.panCounted = false;
     this.toured.clear();
     this.seen.clear();
     this.list = null; this.dinos.clear();
-    this.helping = (this.game.save.tips?.seek ?? 0) < HELP_FINDS;
+    this.helping = (this.game.coach?.n('lookFind') ?? 0) < HELP_FINDS;
     Object.assign(this.help, { s: null, t: 0, wait: HELP_AFTER, lost: 0, toward: false });
   }
 
@@ -106,10 +107,14 @@ export class Lookout {
     return (2 * Math.tan(fov / 2)) / Math.max(200, G.hud?.glassAt?.h || G.canvas.clientHeight);
   }
 
+  /** He has turned the view a good way this look (slides, glides, taps' turns): once per look for the coach (`lookPan`). */
+  _pannedSome() { if (!this.panCounted && this.panned > PANNED) { this.panCounted = true; this.game.coach?.done('lookPan'); } }
+
   /** Turn the glass by this much; past an edge a finger meets a growing resistance (and the edge gives it back). */
   _move(dy, dp) {
     const B = this.game.world.binoc;
     this.panned += Math.hypot(dy, dp);
+    this._pannedSome();
     B.yaw = edge(B.yaw, dy, -YAW, YAW);
     B.pitch = edge(B.pitch, dp, PITCH_LO, PITCH_HI);
   }
@@ -193,7 +198,7 @@ export class Lookout {
    */
   firstLookHelp() {
     const H = this.help;
-    return { on: this.on && this.helping, target: (this.helping && H.s?.id) || null, x: H.x, y: H.y, off: H.off, dx: H.dx, dy: H.dy, finds: this.game.save.tips?.seek ?? 0 };
+    return { on: this.on && this.helping, target: (this.helping && H.s?.id) || null, x: H.x, y: H.y, off: H.off, dx: H.dx, dy: H.dy, finds: this.game.coach?.n('lookFind') ?? 0 };
   }
 
   /** For the hints: where on the screen the thing that shows itself is pointed out (the comet, px), or null when none shows now. */
@@ -327,6 +332,7 @@ export class Lookout {
     if (d < 0.003 || T.t < 0) { this.turn = null; return; }
     const step = Math.min(d * (1 - Math.exp(-dt * 6)), TURN_SPEED * dt) / d;
     this.panned += d * step;
+    this._pannedSome();
     B.yaw += dy * step; B.pitch += dp * step;
   }
 
@@ -416,10 +422,10 @@ export class Lookout {
     // his own find on the first looks (not one the drifting view brought): it counts towards the end of the help (#136)
     const H = this.help, own = this.helping && this.idle < DRIFT_AFTER;
     if (own) {
-      G._tip('seek'); G.persistSoon();
+      G.coach.done('lookFind'); G.persistSoon();
       if (H.s === s) this.guide.burst();
       H.s = null; H.wait = HELP_AGAIN; this.pull = null;
-      if ((G.save.tips.seek ?? 0) >= HELP_FINDS) this.helping = false;
+      if (G.coach.n('lookFind') >= HELP_FINDS) this.helping = false;
     }
     // a clear "you found it!": a ta-da and a shower of stars for a first find (and for his own finds while he learns)
     if (first || own) {

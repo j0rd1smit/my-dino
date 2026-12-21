@@ -1,7 +1,7 @@
 // Smoke steps for the visitors (#110): a Pteranodon that lands on the perch, a plesiosaur that comes up in the pond.
 // Neither comes without its perch or pond; the Pteranodon lands on the ledge, sits and flies off again; a tap on either
 // is safe and pays nothing (a flap; a peekaboo to the other side of the pond); night, a close-up, an area switch and a
-// reload send them away (nothing about them is saved, only the first-time hand in `tips`). Part of the full suite
+// reload send them away (nothing about them is saved, only `learn`: he has tapped one, so its hand does not come again). Part of the full suite
 // (tools/smoke.mjs calls runVisitors), in a park of its own (dev/scenarios.json "play-together"); it runs alone too:
 //   node tools/smoke-visitors.mjs            (BASE=http://localhost:8244 for another server)
 // Every wait is on the game's own clock (game.time) or its state, never on the wall clock.
@@ -64,8 +64,9 @@ export async function runVisitors({ browser, base, check }) {
   await state('(() => { const V = game.visitors, f = V._everybodyLooks.bind(V); window.__looks = 0; V._everybodyLooks = (t, s) => { f(t, s); window.__looks += game.actors.filter((a) => a.lookTarget === t).length; }; V.callNow("ptero"); return 1; })()');
   const flew = await until('game.visitors.here.ptero === "in"', 20000);
   const landed = flew && await until(sitting, 30000);
+  if (landed) await until('game.coach.log.some((e) => e.skill === "ptero")', 8000); // (the hand comes once the coach may show one: ui/coach.js)
   const sat = await state(`(() => { const V = game.visitors, it = game.decor.list.find((o) => o.id === 'perch'), top = it.pos.clone().setY(it.obj.position.y + 1.3 * it.obj.scale.y);
-    return { st: V.here.ptero, off: +V.ptero.position.distanceTo(top).toFixed(3), folded: V.ptero.userData.fold.visible, looks: window.__looks, tip: game.save.tips.ptero ?? 0, visits: V.visits.ptero }; })()`);
+    return { st: V.here.ptero, off: +V.ptero.position.distanceTo(top).toFixed(3), folded: V.ptero.userData.fold.visible, looks: window.__looks, tip: game.coach.log.filter((e) => e.skill === 'ptero').length, visits: V.visits.ptero }; })()`);
   check('…a Pteranodon flies in and lands on the perch (wings folded), the dinosaurs look up at it, the hand shows it the first time',
     landed && sat.off < 0.05 && sat.folded && sat.looks >= 1 && sat.tip === 1 && sat.visits === 1, JSON.stringify({ flew, landed, ...sat }));
 
@@ -120,8 +121,9 @@ export async function runVisitors({ browser, base, check }) {
   const blocked = await state('({ here: game.visitors.here.plesio, visits: game.visitors.visits.plesio })');
   await state(`(() => { const b = game.world.bounds; game.actors.forEach((a, i) => { a.stop(); a.pos.set((0.25 + 0.25 * i) * b.rx, 0, 0.1 * b.rz); a._place(); a.setState('idle'); a.idleFor = 60; }); window.__looks = 0; return 1; })()`); // (to the side: nobody between the child and the pond)
   const rose = await until('game.visitors.here.plesio === "up"', 30000);
+  if (rose) await until('game.coach.log.some((e) => e.skill === "plesio")', 8000);
   const up = await state(`(() => { const V = game.visitors, it = game.decor.list.find((o) => o.id === 'pond');
-    return { head: +(V.plHead.y - 0.088).toFixed(2), ahead: +Math.hypot(V.plHead.x - V.plesio.position.x, V.plHead.z - V.plesio.position.z).toFixed(2), headInPond: +Math.hypot(V.plHead.x - it.pos.x, V.plHead.z - it.pos.z).toFixed(2), inPond: +Math.hypot(V.plesio.position.x - it.pos.x, V.plesio.position.z - it.pos.z).toFixed(2), shadow: V.shadow.visible, looks: window.__looks, tip: game.save.tips.plesio ?? 0, yaw: V.pl.yaw }; })()`);
+    return { head: +(V.plHead.y - 0.088).toFixed(2), ahead: +Math.hypot(V.plHead.x - V.plesio.position.x, V.plHead.z - V.plesio.position.z).toFixed(2), headInPond: +Math.hypot(V.plHead.x - it.pos.x, V.plHead.z - it.pos.z).toFixed(2), inPond: +Math.hypot(V.plesio.position.x - it.pos.x, V.plesio.position.z - it.pos.z).toFixed(2), shadow: V.shadow.visible, looks: window.__looks, tip: game.coach.log.filter((e) => e.skill === 'plesio').length, yaw: V.pl.yaw }; })()`);
   // (its neck is low and reaches forward like a periscope, the head just over the water and still over the pond: an upright swan neck was wrong)
   check('…no plesiosaur while a dinosaur stands at the pond; then it comes up in it, its head above the water reaching forward on a low neck, its body a shape below, the dinosaurs look',
     blocked.here === 'away' && blocked.visits === 0 && rose && up.head > 0.18 && up.head < up.ahead && up.ahead > 0.6 && up.headInPond < 0.86 && up.inPond < 0.5 && up.shadow && up.looks >= 1 && up.tip === 1, JSON.stringify({ pond, blocked, rose, up }));
@@ -164,13 +166,13 @@ export async function runVisitors({ browser, base, check }) {
   const saved = await state('JSON.stringify(game.save)');
   await page.reload({ waitUntil: 'load' });
   await ready();
-  const fresh = await state('({ here: game.visitors.here, shown: game.visitors.ptero.visible, perch: game.decor.has("perch"), tips: [game.save.tips.ptero, game.save.tips.plesio] })');
+  const fresh = await state('({ here: game.visitors.here, shown: game.visitors.ptero.visible, perch: game.decor.has("perch"), tips: [game.save.learn.ptero, game.save.learn.plesio] })');
   await calm();
   await state('game.visitors.callNow("ptero")');
   const again = await until(sitting, 30000);
-  const tips = await state('[game.save.tips.ptero, game.save.tips.plesio]');
-  check('…a reload: nothing of the visitors is saved (only the first-time hand); it comes again, and the hand does not',
-    !/visitor|ptero"|plesio"/.test(saved.replace(/"tips":\{[^}]*\}/, '')) && fresh.here.ptero === 'away' && !fresh.shown && fresh.perch && again && tips.join() === '1,1', JSON.stringify({ fresh, again, tips }));
+  const tips = await state('[game.save.learn.ptero, game.save.learn.plesio, game.coach.log.filter((e) => e.skill === "ptero").length]');
+  check('…a reload: nothing of the visitors is saved (only that he tapped each, `learn`); it comes again, and the hand does not',
+    !/visitor|ptero"|plesio"/.test(saved.replace(/"learn":\{[^}]*\}/, '')) && fresh.here.ptero === 'away' && !fresh.shown && fresh.perch && again && tips.join() === '1,1,0', JSON.stringify({ fresh, again, tips }));
 
   check('visitors: no page errors', errs.length === 0, errs.join('\n'));
   console.log(`visitors: ${((Date.now() - T0) / 1000).toFixed(0)} s`);

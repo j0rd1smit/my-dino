@@ -1,5 +1,5 @@
 // Visitors (#110): friends from the air and the water who come into the park now and then but do not live there.
-// Scenery, not pets: no wishes, no care, nothing saved (only `tips` counts the first visit of each, for the hand).
+// Scenery, not pets: no wishes, no care, nothing saved (only `learn` counts his first tap on each, for the hand).
 //
 //  - A Pteranodon, when a perch (decor.js) stands in the area he is in: it glides in from the sky, brakes with its
 //    wings spread, lands hind feet first, folds its wings and sits on all fours on the ledge a while (looks round,
@@ -248,6 +248,7 @@ export class Visitors {
   /** A tap on a visitor: a little trick, nothing paid. */
   tap(kind) {
     this.taps++;
+    this.game.coach?.done(kind); // (its hand does not come again)
     if (kind === 'ptero') this._flap(true);
     else if (kind === 'plesio') this._peekaboo();
   }
@@ -584,13 +585,11 @@ export class Visitors {
     for (const a of this.game.actors) if (!a.removed && !a.busy && !a.asleep && a.state !== 'walk' && a.distTo?.(target) < 9) { a.lookTarget = target; a.lookTime = time; }
   }
 
-  /** The first visit of each kind: the hand shows it, once. */
+  /** It has landed (come up): the hand shows it once a visit, until he has tapped one (ui/coach.js). */
   _seen(plesio = false) {
     const G = this.game, key = plesio ? 'plesio' : 'ptero';
-    if ((G.save.tips[key] ?? 0) >= 1 || G.mode !== 'play' || G.hud.pointing) return;
-    const p = _v.copy(plesio ? this.plHead : this.head).project(G.camera);
-    if (p.z > 1 || Math.abs(p.x) > 0.95 || Math.abs(p.y) > 0.95) return;
-    if (G.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.4)) G._tip(key);
+    if (G.mode !== 'play') return;
+    G.coach.offer(key, { key, at: { world: () => ((plesio ? this.pl.st : this.pt.st) === (plesio ? 'up' : 'sit') ? (plesio ? this.plHead : this.head) : null) }, secs: 2.4, prio: 10, ttl: 4, gaps: [0] });
   }
 }
 

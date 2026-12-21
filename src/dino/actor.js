@@ -301,6 +301,7 @@ export class Actor {
     this.cud += amount;
     if (this.cud < CUDDLE) return false;
     this.cud = -1.5;
+    G.coach?.done('pet'); // (stroked or patted to the purr: the stroking hand has done its job)
     if (!G.wishes.did(this, 'cuddle')) this.reward('pet', 1, 50);
     return true;
   }

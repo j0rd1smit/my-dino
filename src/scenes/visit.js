@@ -408,11 +408,8 @@ export class Visit {
       b.idle += dt;
       // a little foam that is left: it licks it off itself (nothing went wrong)
       if (b.foam > 0 && b.idle > 3) { b.foam = Math.max(0, b.foam - dt * 0.5); if (!a.emote && Math.random() < dt) a.play('giggle'); }
-      // brush in the hand, nothing happens: a finger shows where to rub (the first times)
-      if (!b.pointed && b.idle > 2.5 && (G.save.tips.brush ?? 0) < 3) {
-        const p = a.bubbleAnchor().project(G.camera);
-        if (G.hud.pointAt((p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight + 40, 2.4, true)) { b.pointed = true; G._tip('brush'); } // (the rubbing hand; not counted while the album covers it)
-      }
+      // brush in the hand, nothing happens: a hand shows where to rub (until he has brushed or washed twice: ui/coach.js)
+      if (b.idle > 2.5) G.coach._want('scrub', { key: 'scrub', at: () => { const p = a.bubbleAnchor().project(G.camera); return this.brush === b && p.z < 1 ? { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight + 40 } : null; }, gesture: 'rub', secs: 2.4, prio: 70, ttl: 0.2 });
       if (b.idle > 14) { this._dropBrush(true); return; }
     }
     this._foam(b.foam);
@@ -426,6 +423,7 @@ export class Visit {
     G.fx.sparkle(mouth, 12, 0.35 * a.model.scale + 0.15);
     G.audio.sfx('heal');
     this.grinT = 3;
+    G.coach?.done('scrub');
     G.hud.refreshTray(); // (the brush stops beckoning)
     a.data.needs.love = Math.min(1, a.data.needs.love + 0.15);
     if (!G.wishes.did(a, 'teeth')) a.reward('teeth', 1, 60); // a wish: its star; otherwise the free-play star clock
@@ -660,6 +658,7 @@ export class Visit {
   _washed() {
     const a = this.actor, G = this.game;
     this._dropSponge(false);
+    G.coach?.done('scrub');
     G.audio.sfx('heal');
     G.fx.sparkle(a.centre(), 12, 0.5);
     G.fx.hearts(a.bubbleAnchor(), 3);

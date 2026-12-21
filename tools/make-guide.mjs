@@ -14,7 +14,7 @@ function page(lang) {
   for (const [a, b] of pairs('about_badges')) out.push(`- **${a}.** ${b}.`);
   out.push('', `### ${t('guide')}`, '');
   pairs('guide_steps').forEach(([a, b], i) => out.push(`${i + 1}. **${a}.** ${b}`));
-  out.push('', t('guide_wrong'), '', `### ${t('guide_pics')}`, '', '| | |', '| --- | --- |');
+  out.push('', t('guide_wrong'), '', t('guide_out'), '', `### ${t('guide_pics')}`, '', '| | |', '| --- | --- |');
   for (const [a, b] of pairs('guide_tiles')) out.push(`| **${a}** | ${b} |`);
   out.push('', `### ${t('guide_earn')}`, '');
   for (const [a, b] of pairs('guide_earns')) out.push(`- **${a}.** ${b}`);
