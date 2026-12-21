@@ -1098,9 +1098,9 @@ check('transfer link restores the park', await state('game.actors.length') === b
   check('a nest that does not fit here waits in the window of the area with room (it beckons)', await state('!game.present && document.querySelector(".areas .win[data-area=valley]").classList.contains("nest") && !game.here.pending'), await state('JSON.stringify(game.save.areas)'));
   // (owner, after the areas: the hand keeps reminding while it waits, until he has found a waiting nest three times: the coach, #133)
   const remind = await state(`(() => { const C = game.coach; C.hide(); C.ready(); delete game.save.learn.nest; window.__nest = 0; C.log.length = 0;
-    for (let i = 0; i < 80 && !C.log.some((e) => e.skill === 'nest'); i++) game.step(0.05);
+    for (let i = 0; i < 400 && !C.log.some((e) => e.skill === 'nest'); i++) game.step(0.05); // (20 s: another hand that ranks higher may come first, then the gap between hands)
     const L = C.log.find((e) => e.skill === 'nest'), w = document.querySelector(".areas .win[data-area=valley]").getBoundingClientRect();
-    return { shown: !!L, key: L?.key, near: !!L && L.x > w.left && L.x < w.right && L.y > w.top && L.y < w.bottom }; })()`);
+    return { shown: !!L, key: L?.key, near: !!L && L.x > w.left && L.x < w.right && L.y > w.top && L.y < w.bottom, before: C.log.filter((e) => e.skill !== 'nest').map((e) => e.skill), open: game.hud.open, present: !!game.present }; })()`);
   check('…while it waits, the hand points at that window (again now and then, until he has found a waiting nest three times)', remind.shown && remind.key === 'nest:valley' && remind.near, JSON.stringify(remind));
   await page.mouse.click(...await win('valley'));
   await until('game.save.area === "valley" && !game.travelling', 20000);

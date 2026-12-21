@@ -1435,6 +1435,7 @@ export class Hud {
     this.onOverlayClose = onClose; // (from the start screen: go back there, not to the settings)
     this.overlay.innerHTML = '';
     this.overlay.className = 'overlay parents guide';
+    this.sheetAt = performance.now(); // (its 90 s start now: it was opened from outside it)
     const sheet = el('div', 'sheet text pg');
     const head = el('div', 'head');
     const back = el('button', 'round small close', svgIcon('close'));
@@ -1525,6 +1526,7 @@ export class Hud {
     this.albumOpen = false;
     this.overlay.innerHTML = '';
     this.overlay.className = 'overlay parents';
+    this.sheetAt = performance.now(); // (its 60 s untouched start now: the gear it was opened from is outside it, so no touch in it had set this yet, and a page open for over a minute closed the panel the moment it opened)
     const sheet = el('div', 'sheet text');
     const head = el('div', 'head');
     head.append(el('div', 'title', `<b>${t('parents')}</b>`));
