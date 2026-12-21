@@ -11,7 +11,10 @@
 //  - only when its target is really drawn: full size (not still popping in at scale 0), on the
 //    screen, on top (nothing covers it); re-aimed every frame (a dinosaur walks, the camera glides);
 //  - never in a big moment (a present's scene, growing up, a trip), never under a sheet, never while
-//    his finger is on the screen (he is busy), except the next step of a move he is in the middle of.
+//    his finger is on the screen (he is busy), except the next step of a move he is in the middle of;
+//  - one new thing at a time: while a thing the hand has shown this visit is not learned and its reason is
+//    still on screen (the box waits, the hungry one still asks), the hand shows nothing he has never done
+//    (`_focus`); a new button keeps glowing meanwhile and gets its hand once that is done or gone.
 //
 // Reasons come two ways: the CUES below look at the game every frame (wishes, the present, a pile,
 // a new button …), and a place in the game that knows a one-off reason calls `offer()` (a visitor
@@ -103,7 +106,7 @@ export class Coach {
   /** He asked for it (a tap that can only mean "show me"): this reason's hand comes now, its back-off starts again. */
   poke(skill, key = skill) {
     const K = this.keys.get(key);
-    if (K) { K.shows = 0; K.since = this.clock - 99; } else this.keys.set(key, { shows: 0, since: this.clock - 99, endAt: -1e9, seen: this.clock });
+    if (K) { K.shows = 0; K.since = this.clock - 99; K.asked = true; } else this.keys.set(key, { shows: 0, since: this.clock - 99, endAt: -1e9, seen: this.clock, asked: true });
     this.endAt = Math.min(this.endAt, this.clock - APART);
   }
 
@@ -173,12 +176,34 @@ export class Coach {
     return used + (c.secs ?? SECS[c.gesture] ?? 2.6) <= BUDGET; // (the whole cue must fit: a hand is not cut short)
   }
 
+  /**
+   * Something he has never done (a skill not shown this visit, never done): a second new thing waits while one is being
+   * taught. Not the next step of a move, not the way out (✕: never held back), not a reason he asked to be shown.
+   */
+  _new(c) { return !c.move && c.skill !== 'close' && !this.sess[c.skill] && !this.n(c.skill) && !this.keys.get(c.key)?.asked; }
+
+  /**
+   * The thing being taught (one new thing at a time, notes/game-loop.md "Showing how"): a skill the hand has shown this
+   * visit, not learned, not resting (SESSION_CAP), whose reason is on screen now (wanted this very moment, not blocked,
+   * its target drawn). Null when there is none: a reason that went (the wish ended, the box is open) holds nothing back.
+   */
+  _focus() {
+    for (const c of this.offers.values()) {
+      const n = this.sess[c.skill] ?? 0;
+      if (!n || n >= SESSION_CAP || this.learned(c.skill) || this.clock - (this.keys.get(c.key)?.seen ?? -1e9) > 0.5) continue;
+      if (this._blocked(c) || (c.when && !c.when()) || !this._aim(c)) continue;
+      return c.skill;
+    }
+    return null;
+  }
+
   _try() {
     if (this.cur || !this.offers.size || this.quietT > 0) return !!this.cur;
-    let best = null, bp = null;
+    let best = null, bp = null, focus;
     for (const c of this.offers.values()) {
       if (best && (c.prio < best.prio || (c.prio === best.prio && c.born >= best.born))) continue;
       if (this._blocked(c) || !this._due(c) || (c.when && !c.when())) continue;
+      if (this._new(c) && (focus === undefined ? (focus = this._focus()) : focus)) continue; // (one new thing at a time: that one first)
       const p = this._aim(c);
       if (!p) continue;
       best = c; bp = p;

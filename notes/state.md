@@ -103,7 +103,10 @@ Live: https://jordismit.com/my-dino/ · the grown-ups panel (hold the gear) show
   stroking, the door: three). In a quiet moment it now and then shows the door, the binoculars
   or the album once. Only ever one hand, the most important first, at most 15 s of hand a
   minute; it follows what it points at, never points at something covered, still popping in,
-  during a big moment, or while his finger is on the screen. A park from before keeps what it
+  during a big moment, or while his finger is on the screen. **One new thing at a time:** while
+  a thing the hand has shown is not learned yet and its reason is still there (the gift box
+  waits, the hungry one still asks), the hand shows nothing he has never done; a new button
+  glows meanwhile and gets its hand once that is done or gone. A park from before keeps what it
   learned (its old counters and what it has done: no flood of hands after the update).
 - **Time stands still while nobody plays** (#64): after a minute without a touch nothing
   grows, nothing is earned, no new wish, pile, squabble, thirst or rain, nobody gets hungrier,

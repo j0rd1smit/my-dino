@@ -1681,6 +1681,13 @@ failing step log more instead of re-running it:
   bubble steps the game until the bubble is drawn.
 - **`_grow` stubbed out must still clear `growing`**: `reward()` sets the flag and leaves the
   clearing to `_grow`; a stub that does nothing hides every wish bubble of that dinosaur for good.
+- **"One new thing at a time" must be tied to a reason that is on screen, not to "unlearned".**
+  Holding every new hand while *any* shown skill is unlearned would starve the game for good (a
+  skill shown once whose reason never comes back). The coach's focus is a shown, unlearned skill
+  whose reason is wanted this very moment and can be drawn; the box opened or the button pressed,
+  the next thing gets its hand. Its consequence is deliberate: a glowing new button is taught too,
+  so a food wish that comes meanwhile waits for its hand until the button is pressed (the bubble
+  still shows the food, and a tap on it is "show me", which is never held back).
 
 ## The binoculars' handling and first looks (#138, #136, December 2026)
 

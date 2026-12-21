@@ -708,7 +708,12 @@ not behind the open pocket (`_underPocket`: the pocket lets taps through between
 `elementFromPoint` sees the park there); a world spot on screen with the canvas on top. Lost for 0.5 s,
 the hand goes. Nothing shows in a big moment (intro, reward, growing up, a trip, a present flying,
 carrying, time standing still) or under a
-sheet (unless `over`) or at night (unless `night`). `coach.hide(skill?)` ends it and drops the waiting
+sheet (unless `over`) or at night (unless `night`). **One new thing at a time** (design.md §7 of the
+hints plan, #142): `_focus()` is a skill shown this visit (`sess`), not learned, not resting, whose
+reason is on screen now (wanted within 0.5 s, not blocked, aimable); while there is one, `_try` skips
+every cue of a skill that is new (`_new`: no shows this visit, never done), except a `move`, the ✕
+(`close`, a way out is never held back) and a key he asked for (`poke` marks it `asked`). A reason that
+went (the box opened, the wish ended, the button pressed) holds nothing back. `coach.hide(skill?)` ends it and drops the waiting
 offers. `coach.log` (the last 200 shows) and `coach.stats` (hand-seconds) are for the tests and
 `tools/pace.mjs`. The HUD only draws: `handShow(gesture, over)`, `handMove(x, y, press, up)`,
 `handHide()`.

@@ -277,6 +277,31 @@ export async function coachSteps({ browser, base, check }) {
   await state('(game.closeLook(), game.save.found = window.__found, 1)'); await wait('game.mode === "play"', 3000);
   await state(calm);
 
+  // ---- one new thing at a time (#142, design §7: the crowded minute 2–3): a gift box waits and has had its hand; a new
+  //      button pops in and the hungry one asks for food: no hand for either while the box waits (the button glows),
+  //      only the box's again; the box gone, the new button's hand comes first, then the food's
+  await state(calm);
+  await state('(delete game.save.open.place, game.hud.refreshOpen(), __A.stop(), __A.setState("idle"), __A.idleFor = 60, game.here.pending = { kind: "gift", sp: [] }, game._landPresent(game.here.pending, false, __A.pos.clone().setX(__A.pos.x + 2.2)), 1)');
+  await run(4, 'game.present?.prop.landed');
+  const tBox = await run(6, 'game.coach.log.some((e) => e.key === "present")');
+  await state('(game.openUp("place"), game.arriveT = 0, game.wishes.start(__A, "food", __food), game.wishes.of(__A).actT = 1e9, 1)');
+  await run(1);
+  await wait('!game.hud.cats.place.classList.contains("arrive")', 8000);
+  await run(25);
+  const held = await state(`({ keys: game.coach.log.map((e) => e.key), glow: game.hud.cats.place.classList.contains('fresh'), wish: game.wishes.of(__A)?.kind ?? null })`);
+  await state('(game._presentAway(), game.here.pending = null, game.present = null, 1)');
+  await run(12, 'game.coach.log.filter((e) => e.key === "arrive:place").length >= 2'); // (it is being taught now: the food waits for it too)
+  const t1 = await state('game.coach.log.length');
+  await state('(game.hud.cats.place.classList.remove("fresh"), game.coach.done("place"), 1)'); // (what his press does: the glow goes, it counts)
+  await run(10, 'game.coach.log.some((e) => e.skill === "feed")');
+  const afterBox = await state('game.coach.log.map((e) => e.key)');
+  const nextKeys = afterBox.slice(held.keys.length);
+  check('coach: one new thing at a time: while the gift box waits (its hand shown), a new button and a food wish get no hand (the button glows); the box gone, the button\'s hand (the food still waits); pressed, the food\'s',
+    tBox != null && held.keys.length >= 2 && held.keys.every((k) => k === 'present') && held.glow && held.wish === 'food' && nextKeys[0] === 'arrive:place'
+      && afterBox.slice(held.keys.length, t1).every((k) => k === 'arrive:place') && afterBox.slice(t1).some((k) => k.startsWith('feed:')),
+    JSON.stringify({ tBox, held, nextKeys, t1 }));
+  await state(calm);
+
   // ---- the way out (#137): a red ✕ top right in the close-up and the binoculars; a clean tap only
   const xRect = `(() => { const r = (e) => { const b = e?.getBoundingClientRect(); return b && b.width ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null; }, H = game.hud;
     return { x: r(H.xBtn), meter: r(H.meter), ledge: r(H.ledge), pocket: H.pocket.classList.contains('hidden') ? null : r(H.pocket), gear: getComputedStyle(H.gearBtn).display, full: getComputedStyle(H.fullBtn).display,
