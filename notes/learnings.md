@@ -1681,6 +1681,13 @@ failing step log more instead of re-running it:
   bubble steps the game until the bubble is drawn.
 - **`_grow` stubbed out must still clear `growing`**: `reward()` sets the flag and leaves the
   clearing to `_grow`; a stub that does nothing hides every wish bubble of that dinosaur for good.
+- **A waiting offer outlives the screen it was made for.** Offers wait up to 3 s, and the finger
+  gate holds them while he taps a button: the tap that opens the binoculars is exactly when a park
+  cue is due, so the cuddle's rub came up in the glass (owner's play test). Reproduced by holding
+  `coach.finger` while opening them; fixed by tagging each offer with its mode.
+- **A smoke step that needs a target on screen puts it there.** The box placed "2.2 m right of the
+  dinosaur" was off screen one run in four (the dinosaur stood near the edge): its hand never came
+  and the step failed for an unrelated reason. Place it under a screen point (`game._ray`).
 - **"One new thing at a time" must be tied to a reason that is on screen, not to "unlearned".**
   Holding every new hand while *any* shown skill is unlearned would starve the game for good (a
   skill shown once whose reason never comes back). The coach's focus is a shown, unlearned skill

@@ -121,7 +121,8 @@ export class Coach {
 
   /**
    * A reason for a cue is on screen now. `cue`: { key?, at, from?, gesture?, secs?, ttl?, prio?, gaps?, move?, when?,
-   * onShow?, over?, night? }. Offering the same key again keeps it waiting (a reason that lasts offers every frame).
+   * onShow?, over?, night?, mode? }. It belongs to the mode it was offered in
+   * (`mode`, default the game's mode now). Offering the same key again keeps it waiting (a reason that lasts offers every frame).
    * It is tried at once (a caller may read `showing` right after), else on the next frames until `ttl` runs out.
    * A learned skill is refused.
    */
@@ -138,7 +139,7 @@ export class Coach {
     K.seen = this.clock;
     if (this.cur?.key === key) { this.cur.at = cue.at; if (cue.from) this.cur.from = cue.from; return true; }
     const was = this.offers.get(key);
-    this.offers.set(key, { skill, key, gesture: 'tap', prio: 50, ttl: 3, ...cue, age: 0, born: was?.born ?? this.clock });
+    this.offers.set(key, { skill, key, gesture: 'tap', prio: 50, ttl: 3, mode: this.game.mode, ...cue, age: 0, born: was?.born ?? this.clock }); // (made in this mode: shown in it only)
     return true;
   }
 
@@ -158,6 +159,7 @@ export class Coach {
   _blocked(c) {
     const G = this.game, H = G.hud;
     if (this._big() || G.still) return true;
+    if (c?.mode && c.mode !== G.mode) return true; // (a park cue still waiting, or on screen, when he opens the binoculars or a close-up: not there)
     if (H.root.dataset.carry) return true;
     if (!H.overlay.classList.contains('hidden') && !c?.over) return true;
     if (G.night && !c?.night) return true;

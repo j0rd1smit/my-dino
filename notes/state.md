@@ -106,7 +106,8 @@ Live: https://jordismit.com/my-dino/ · the grown-ups panel (hold the gear) show
   during a big moment, or while his finger is on the screen. **One new thing at a time:** while
   a thing the hand has shown is not learned yet and its reason is still there (the gift box
   waits, the hungry one still asks), the hand shows nothing he has never done; a new button
-  glows meanwhile and gets its hand once that is done or gone. A park from before keeps what it
+  glows meanwhile and gets its hand once that is done or gone. A hand made for the park never
+  comes up in the binoculars or a close-up (and one on screen goes when they open). A park from before keeps what it
   learned (its old counters and what it has done: no flood of hands after the update).
 - **Time stands still while nobody plays** (#64): after a minute without a touch nothing
   grows, nothing is earned, no new wish, pile, squabble, thirst or rain, nobody gets hungrier,

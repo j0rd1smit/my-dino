@@ -708,7 +708,10 @@ not behind the open pocket (`_underPocket`: the pocket lets taps through between
 `elementFromPoint` sees the park there); a world spot on screen with the canvas on top. Lost for 0.5 s,
 the hand goes. Nothing shows in a big moment (intro, reward, growing up, a trip, a present flying,
 carrying, time standing still) or under a
-sheet (unless `over`) or at night (unless `night`). **One new thing at a time** (design.md §7 of the
+sheet (unless `over`) or at night (unless `night`). A cue belongs to the mode it was offered in
+(`mode`, set by `_want`): an offer waits up to its `ttl` (3 s) and the finger gate holds it while he
+taps a button, so without this a park cue (the cuddle's rub) came up inside the binoculars or the
+close-up (owner's play test); a cue on screen when the mode changes ends at once. **One new thing at a time** (design.md §7 of the
 hints plan, #142): `_focus()` is a skill shown this visit (`sess`), not learned, not resting, whose
 reason is on screen now (wanted within 0.5 s, not blocked, aimable); while there is one, `_try` skips
 every cue of a skill that is new (`_new`: no shows this visit, never done), except a `move`, the ✕
