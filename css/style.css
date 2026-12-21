@@ -71,7 +71,9 @@ svg { width: 100%; height: 100%; display: block; }
    nothing on the ledge ever moves or disappears (#52). --u: one tile, sized so the close-up's rail of four
    tiles fits under the buttons along the top. At least 56 px, and down to 50 px on a short screen (a phone
    held sideways), where the park needs the room more than the buttons (#61, #70). */
-#hud { --u: min(clamp(clamp(50px, calc(var(--app-h) * .13), 56px), calc(11.5 * var(--vmin)), 100px), calc((var(--app-h) - 3 * var(--pad) - var(--st) - var(--sb) - clamp(46px, calc(9.5 * var(--vmin)), 72px)) / 5.4)); }
+#hud { --xbtn: clamp(64px, calc(10 * var(--vmin)), 80px); /* the red ✕ (#137): the top row is as tall as it, also in the park, so the rail never moves */
+  --u: min(clamp(clamp(50px, calc(var(--app-h) * .13), 56px), calc(11.5 * var(--vmin)), 100px), calc((var(--app-h) - 3 * var(--pad) - var(--st) - var(--sb) - max(clamp(46px, calc(9.5 * var(--vmin)), 72px), var(--xbtn))) / 5.4)); }
+@media (max-height: 500px), (max-width: 500px) { #hud { --xbtn: clamp(50px, calc(10 * var(--vmin)), 64px); } } /* (a phone) */
 .bar { position: absolute; inset: 0; transition: opacity .3s; }
 .uprobe { position: absolute; left: 0; bottom: 0; width: var(--u); height: 0; visibility: hidden; }
 .bar > .door { position: absolute; left: calc(var(--pad) + var(--sl)); bottom: calc(var(--pad) + var(--sb)); }
@@ -218,7 +220,16 @@ svg { width: 100%; height: 100%; display: block; }
   padding: calc(var(--pad) + var(--st)) calc(var(--pad) + var(--sr)) 0 calc(var(--pad) + var(--sl));
 }
 .top .right { display: flex; gap: var(--gap); align-items: flex-start; }
-.album { --c: #45c46a; } .gear, .full { --c: #7d8aa5; } .close { --c: #ff5d7a; } .look, .lookx { --c: #3d8bd9; }
+.album { --c: #45c46a; } .gear, .full { --c: #7d8aa5; } .close, .xbtn { --c: #e8453c; } .look, .lookx { --c: #3d8bd9; }
+/* the way out (#137): a red ✕ in the top right corner of the close-up and the binoculars; the grown-ups' gear and full
+   screen make way there (they are a tap away in the park). It breathes until he has used it. */
+.xbtn { --btn: var(--xbtn); display: none; }
+.xbtn > svg { width: 56%; height: 56%; }
+.pg-out .pg-x { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; margin-right: .4em; vertical-align: middle; border-radius: 50%; background: #e8453c; border: 2px solid #fff; }
+.pg-out .pg-x svg { width: 60%; height: 60%; }
+#hud[data-mode="visit"] .xbtn, #hud[data-mode="look"] .xbtn { display: grid; }
+#hud[data-mode="visit"] .xbtn.learn, #hud[data-mode="look"] .xbtn.learn { animation: breathe 2.4s ease-in-out infinite; }
+#hud[data-mode="visit"] .gear, #hud[data-mode="visit"] .full, #hud[data-mode="look"] .gear, #hud[data-mode="look"] .full { display: none; }
 /* binoculars: the park seen through two round windows; one big button puts them down again */
 .glass { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
 #hud[data-mode="look"] .glass { opacity: 1; visibility: visible; transition: opacity .3s; }
@@ -233,7 +244,7 @@ svg { width: 100%; height: 100%; display: block; }
 .glass .seek > .ring > i { position: absolute; inset: 0; border-radius: 50%; border: 5px solid #ffd53d; box-shadow: 0 0 0 3px #ffffff88; animation: seekring 1.3s ease-in-out infinite; }
 @keyframes seekring { 0%, 100% { transform: scale(1); opacity: .95; } 50% { transform: scale(1.18); opacity: .55; } }
 @keyframes aimping { 0% { transform: scale(1); stroke: #ffd53d; stroke-opacity: 1; stroke-width: 8; } 100% { transform: scale(2.8); stroke: #ffd53d; stroke-opacity: 0; stroke-width: 2; } }
-#hud[data-mode="look"] .bar, #hud[data-mode="look"] .right, #hud[data-mode="look"] .pocket { opacity: 0; pointer-events: none; visibility: hidden; }
+#hud[data-mode="look"] .bar, #hud[data-mode="look"] .right > :not(.xbtn), #hud[data-mode="look"] .pocket { opacity: 0; pointer-events: none; visibility: hidden; }
 .lookx { position: absolute; left: 50%; bottom: calc(var(--pad) + var(--sb)); margin-left: calc(var(--btn) * -.5); display: none; }
 #hud[data-mode="look"] .lookx { display: grid; animation: breathe 2.4s ease-in-out infinite; }
 .gear .hold, .full .hold { position: absolute; inset: -18%; border-radius: 50%; border: 5px solid #fff; opacity: 0; transform: scale(.6); pointer-events: none; }

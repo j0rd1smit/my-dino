@@ -635,6 +635,23 @@ the bottom middle. Safe areas: every edge thing adds its `env(safe-area-inset-*)
 One unit `--u` (on `#hud`) sizes every tile: `min(clamp(F, 11.5 vmin, 100px), (height − top row − pads) / 5.4)`,
 so the close-up's rail of four still fits under the buttons along the top. The floor `F` is 56 px,
 down to 50 px on a short screen (`clamp(50px, 13 % of the height, 56px)`: a phone held sideways, #61, #70).
+The top row's term is `max(clamp(46px, 9.5vmin, 72px), var(--xbtn))`, so the rail also fits under the
+red ✕.
+
+**The ✕ (#137).** `hud.xBtn` (`button.round.xbtn`, `svgIcon('close')`, `aria-label` `a_back`) is the last
+child of `.top .right`, so it is the top-right corner, safe areas included. CSS: `.xbtn` is
+`display: none` except in `#hud[data-mode="visit"|"look"]`; there the gear and full-screen button are
+hidden, and the look mode's rule that hid `.right` is narrowed to `.right > :not(.xbtn)`. Its size is
+`--xbtn` (`clamp(64px, 10vmin, 80px)`, on a phone `(max-height: 500px), (max-width: 500px)`
+`clamp(50px, 10vmin, 64px)`); `.close, .xbtn` share `--c: #e8453c`, so the album's ✕ is the same red.
+`_bindX()` takes only a clean tap: pointerdown → pointerup on it within 900 ms and 24 px, no other
+pointer down meanwhile and no finger still on the park (a `game.pointers` entry less than 8 s old; Enter / Space work
+too). `xPress()` pops it, plays the pop and calls `coach.done('close')` and `closeVisit()` /
+`closeLook()`; the door back (`_cat('visit')` in the close-up), `lookExit` and the album's ✕ also count
+`close`. It has the `learn` class (a slow breath) while `close` is not learned. `_placePocket`'s `top0`
+includes its bottom, so a pocket never slides under it. The grown-ups' sheets (`.overlay.parents`)
+keep `hud.sheetAt`, reset by any pointerdown / wheel / keydown / scroll on the sheet; `Hud.update`
+closes the panel after 60 s and the parents' page (`.guide`) after 90 s untouched.
 A hidden `.uprobe` (as wide as `--u`, always laid out) lets `bottomInset` and `rightInset` work out
 their size when the door / rail is not drawn (night, a new game before its first tile): the last
 measured ratio to the tile size × the tile size now, so a turn of the phone at night is right in the
@@ -1615,7 +1632,8 @@ it asks → take it → give it) and one line about a wrong try; eight picture t
 (`guide_tiles`: what each bubble means, drawn with the same icons the game uses); two "what
 your child earns" cards (`guide_earns`); questions to ask as chips (`guide_qs`); and a folded
 `<details>` "Good to know" (`guide_notes`) with everything else. Text lists are separated by
-`|`, pairs are "title|line". Below 600 px the grids go to two columns and the steps stack.
+`|`, pairs are "title|line". After the line about a wrong try comes a "Ways out" line (`guide_out`,
+`.pg-out`) with the red ✕ drawn in front. Below 600 px the grids go to two columns and the steps stack.
 
 It opens from the **start screen** (`#about` in `index.html`, wired in `src/main.js`; the
 start screen also shows the one-line `tagline`, and in the top right corner two flag buttons,

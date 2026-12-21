@@ -412,6 +412,12 @@ const CUES = [
     C.nightAt ??= C.clock;
     if (C.clock - C.nightAt > 20 && G.idle > 8 && G.actors.every((a) => a.asleep || a.removed)) C._want('sun', { key: 'sun', at: G.hud.cats.sleep, night: true, prio: 40 });
   },
+  // the way out (#137): the close-up or the binoculars untouched for a while (in the close-up: nothing asked there), the album
+  (G, C) => {
+    const H = G.hud;
+    if ((G.mode === 'visit' && !G.wishes.of(G.visit.actor)) || G.mode === 'look') { if (G.idle > 15) C._want('close', { key: 'close:' + G.mode, at: H.xBtn, prio: 30 }); }
+    else if (H.albumOpen && H.albumIdle > 10) C._want('close', { key: 'close:album', at: { sel: '.overlay.album .close' }, over: true, prio: 30 });
+  },
   // a quiet moment (nothing asked, nothing to do): now and then one of the buttons that is easy to miss, calmly
   (G, C) => {
     const H = G.hud, W = G.wishes;

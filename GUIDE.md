@@ -26,6 +26,8 @@ the grown-ups panel (hold the gear for a second).
 
 Wrong dinosaur? It shakes its head and shows what it does eat. Pick the food up and try again.
 
+Ways out: the red cross in the top right corner goes back to the park from a close-up and from the binoculars (so does the button that went in). Everything also goes back to the park by itself after a while.
+
 ### What the pictures mean
 
 | | |
@@ -79,6 +81,8 @@ Wrong dinosaur? It shakes its head and shows what it does eat. Pick the food up 
 3. **Geef het.** Raak de dino aan voor wie het is. Een ster!
 
 Verkeerde dino? Hij schudt zijn kop en laat zien wat hij wél eet. Pak het eten weer op en probeer het opnieuw.
+
+Terug: het rode kruisje rechtsboven gaat van een close-up en van de verrekijker terug naar het park (de knop waarmee je erin ging ook). Alles gaat na een tijdje ook vanzelf terug naar het park.
 
 ### Wat de plaatjes betekenen
 

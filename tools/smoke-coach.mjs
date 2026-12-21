@@ -128,8 +128,76 @@ export async function coachSteps({ browser, base, check }) {
   await run(1.5); const later = (await shows('pet')).length;
   check('coach: no new hand while his finger is on the screen, nor in the second after he lets go', whileDown === 0 && soon === 0 && later === 1, JSON.stringify({ whileDown, soon, later }));
 
+  // ---- the way out (#137): a red ✕ top right in the close-up and the binoculars; a clean tap only
+  const xRect = `(() => { const r = (e) => { const b = e?.getBoundingClientRect(); return b && b.width ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null; }, H = game.hud;
+    return { x: r(H.xBtn), meter: r(H.meter), ledge: r(H.ledge), pocket: H.pocket.classList.contains('hidden') ? null : r(H.pocket), gear: getComputedStyle(H.gearBtn).display, full: getComputedStyle(H.fullBtn).display,
+      vis: getComputedStyle(H.xBtn).visibility, op: +getComputedStyle(H.xBtn.parentNode).opacity, bg: getComputedStyle(H.xBtn).backgroundColor, W: innerWidth, H: innerHeight }; })()`;
+  const apart = (a, b) => !a || !b || a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1];
+  const xOk = (g, min) => g.x && g.x[2] >= g.W - 110 && g.x[1] <= 110 && g.x[2] - g.x[0] >= min && apart(g.x, g.meter) && apart(g.x, g.ledge) && apart(g.x, g.pocket) && g.vis === 'visible' && g.op === 1;
+  const xTap = async () => { const g = await state(xRect); await tp.mouse.click((g.x[0] + g.x[2]) / 2, (g.x[1] + g.x[3]) / 2); await tp.waitForTimeout(300); };
+  const palm = `(() => { const b = game.hud.xBtn, r = b.getBoundingClientRect(), o = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerType: 'touch' };
+    b.dispatchEvent(new PointerEvent('pointerdown', { ...o, pointerId: 31 })); b.dispatchEvent(new PointerEvent('pointerdown', { ...o, pointerId: 32, clientX: o.clientX + 20 }));
+    b.dispatchEvent(new PointerEvent('pointerup', { ...o, pointerId: 32 })); b.dispatchEvent(new PointerEvent('pointerup', { ...o, pointerId: 31 })); return game.mode; })()`;
+  await state(calm);
+  await state('(game.openVisit(game.actors[0]), 1)');
+  await wait('game.mode === "visit"', 5000); await tp.waitForTimeout(700); // (the close-up's pockets and faces settle)
+  const inVisit = await state(xRect), palmVisit = await state(palm);
+  await xTap();
+  const outVisit = await state('({ mode: game.mode, frozen: game.actors.some((a) => a.frozen || a.watching), learn: game.save.learn.close ?? 0 })');
+  check('the ✕ (#137): in the close-up, red, top right, at least 64 px, clear of the meter, the rail and the pocket; the gear and full screen make way',
+    xOk(inVisit, 64) && inVisit.gear === 'none' && inVisit.full === 'none' && /232, 69, 60/.test(inVisit.bg), JSON.stringify(inVisit));
+  check('…a palm on it (two fingers) does not leave; a clean tap goes back to the park, and counts for its hand', palmVisit === 'visit' && outVisit.mode === 'play' && !outVisit.frozen && outVisit.learn === 1, JSON.stringify({ palmVisit, outVisit }));
+  await state(calm);
+  await state('(game.openLook(), 1)');
+  await wait('game.mode === "look"', 5000); await tp.waitForTimeout(500);
+  const inLook = await state(xRect), palmLook = await state(palm);
+  await xTap();
+  check('…in the binoculars too (the other top buttons hidden), and a clean tap puts them down', xOk(inLook, 64) && palmLook === 'look' && await state('game.mode') === 'play', JSON.stringify({ inLook, palmLook }));
+  const park = await state(xRect);
+  check('…and not in the park (the gear is back)', !park.x && park.gear !== 'none', JSON.stringify(park));
+  // the close cue: the close-up untouched for 15 s, nothing asked: the hand shows the ✕
+  await state(calm);
+  await state('(game.save.learn.close = 0, game.openVisit(game.actors[0]), game.coach.ready(), game.coach.log.length = 0, game.idle = 16, 1)');
+  await run(5, 'game.coach.log.some((e) => e.skill === "close")');
+  const closeCue = await state('game.coach.log.find((e) => e.skill === "close") ?? null');
+  const xr = await state(xRect);
+  check('…the close-up untouched for 15 s: the hand shows the ✕', !!closeCue && closeCue.x >= xr.x[0] - 2 && closeCue.x <= xr.x[2] + 2, JSON.stringify({ closeCue, x: xr.x }));
+  await state('(game.closeVisit(), 1)');
+  // the album's ✕ looks the same
+  await state('(game.hud.openAlbum(), 1)');
+  const albumX = await state('getComputedStyle(document.querySelector(".overlay.album .close")).backgroundColor');
+  await state('(game.hud.closeOverlay(), 1)');
+  check('…the album\'s ✕ is the same red', /232, 69, 60/.test(albumX), albumX);
+  // pockets have no ✕: a tap on its own tile folds it, and so does a touch on the park
+  await state(calm);
+  const tileAt = await state('(() => { game.hud.openPocket("toys"); const r = game.hud.cats.toys.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
+  await tp.waitForTimeout(300); await tp.mouse.click(...tileAt); await tp.waitForTimeout(300);
+  const byTile = await state('game.hud.open');
+  await state('(game.hud.openPocket("toys"), 1)'); await tp.waitForTimeout(300);
+  await tp.mouse.click(380, 150); await tp.waitForTimeout(300);
+  const byPark = await state('game.hud.open');
+  check('a pocket (no ✕) folds when its own tile is tapped again, and on a touch on the park', byTile === null && byPark === null, JSON.stringify({ byTile, byPark }));
+  // the grown-ups' pages close by themselves: the panel after a minute untouched, the parents' page after a minute and a half
+  const sheets = await state(`(() => { const H = game.hud, now = performance.now(), out = {};
+    H.openParents(); H.sheetAt = now - 59000; H.update(0.05); out.panel59 = !H.overlay.classList.contains('hidden'); H.sheetAt = now - 61000; H.update(0.05); out.panel61 = !H.overlay.classList.contains('hidden');
+    H.openGuide(); H.sheetAt = now - 61000; H.update(0.05); out.guide61 = !H.overlay.classList.contains('hidden'); H.sheetAt = now - 91000; H.update(0.05); out.guide91 = !H.overlay.classList.contains('hidden');
+    return out; })()`);
+  check('the grown-ups\' panel closes after a minute untouched, the parents\' page after a minute and a half', sheets.panel59 && !sheets.panel61 && sheets.guide61 && !sheets.guide91, JSON.stringify(sheets));
+
   check('coach: no page errors', !errs.length, errs.join('\n'));
   await ctx.close();
+
+  // a phone held sideways (844 × 390): the ✕ is smaller and still clear of the meter and the rail
+  const pctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
+  const pp = await pctx.newPage();
+  await pp.goto(base + '/?try=baby-grows&autostart=1&q=1&nosw=1&still=0&fast=1', { waitUntil: 'load' });
+  await pp.waitForFunction('window.game && game.started && game.mode === "play" && game.actors.length === 1', null, { timeout: 60000, polling: 100 });
+  await pp.evaluate('(game.openAll(), game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.openVisit(game.actors[0]), 1)');
+  await pp.waitForTimeout(800);
+  const phone = await pp.evaluate(xRect);
+  if (process.env.SHOTS) { await pp.screenshot({ path: process.env.SHOTS + '/x-844.png' }); }
+  check('the ✕ on a phone held sideways: 50–64 px, top right, clear of the meter and the rail', xOk(phone, 50) && phone.x[2] - phone.x[0] <= 64, JSON.stringify(phone));
+  await pctx.close();
 }
 
 // ------------------------------------------------------------------ alone: node tools/smoke-coach.mjs

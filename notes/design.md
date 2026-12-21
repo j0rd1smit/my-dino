@@ -178,6 +178,8 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 - One level of menus only: a ledge of tiles, each opens one pocket of pictures (#52), all on the edges of the screen (#92).
 - No double-tap, long-press, pinch or precise drag is ever *required*.
 - Multi-touch and palm rests must never break anything.
+- A way out takes a clean tap (one finger, short, nothing else touching, #137): a palm in a corner
+  must not end what he is doing.
 - Parent-only things (language, transfer, reset) sit behind a hold-to-open gate. One exception:
   the language can also be switched by two small flags in a corner of the start screen (#53),
   because a wrong language should be fixable before the game starts; a stray tap there only
@@ -274,7 +276,31 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   its head. Otherwise the fastest way to presents is to pour food on the floor.
 - No dead ends: every screen goes back to the park by itself. Reward scenes auto-advance,
   the album closes after 20 s without a touch (dress-up after 45 s), and a tap next to a
-  sheet closes it too.
+  sheet closes it too. The grown-ups' panel closes after a minute untouched, the parents' page
+  after a minute and a half (a phone left on it is the park again when the child picks it up).
+- **A red ✕, top right, where they looked for it (#137).** Play-testers "wanted to exit a menu,
+  looked for a red cross in the top right corner but could not find it". The close-up (dress-up and
+  every pocket in it included) and the binoculars now have one: round, red (#e8453c), thick white
+  cross, 64–80 px (50–64 px on a phone), the last button of the top row, so the corner is its own;
+  the gear and full screen step aside there (they are a tap away in the park). The album's ✕ got
+  the same red. It breathes while the `close` skill is not learned, and after 15 s of no touch (in
+  a close-up with nothing asked) the hand shows it. **A clean tap only**: one finger, let go within
+  0.9 s and 24 px, no other finger on the screen (nor one held on the park), so a palm
+  resting in the corner does not throw him out. The old ways out all stay (the door back, the
+  binoculars' own button, the 45 s / 40 s timeouts).
+
+  | screen | ✕? | why |
+  | --- | --- | --- |
+  | close-up, binoculars | yes, top right | the screens they could not leave |
+  | album | yes (its own, now red) | unchanged place |
+  | grown-ups' panel, parents' page | their own | adults; plus the timeouts above |
+  | gift / egg / nest scene, growing up, a trip | no | every touch moves it on and it ends by itself; a ✕ would let a palm skip the egg or the box |
+  | night | no | the big sun is the one way on; the hand shows it |
+  | pockets, the whistle's faces | no | see below |
+
+  Pockets have no ✕ because they are not screens: the park is still there, any touch on it folds
+  the pocket and a tap on its own tile folds it, and a ✕ for each would sit mid-screen, not in the
+  top-right corner where they look (owner: overrule this if children are seen hunting for one).
 
 ### The hint inventory (December 2026, #133)
 
@@ -296,7 +322,8 @@ issue named.
 | H12–H15 | a new window, a waiting nest, the whistle, a face | various counters of shows | `area` 2, `nest` 3, `whistle` 2, `callFace` 2 · done |
 | — | the ringed picture in an open pocket | nothing | `pick` · 3 |
 | — | the sun; quiet moments (door, binoculars, album) | nothing | `sun` · 2; one calm suggestion per quiet moment |
-| — | the way out, the binoculars inside | nothing | *(later: #137 the ✕ and `close`, #136 `look`, `lookPan`, `lookFind`)* |
+| — | the way out | nothing | the red ✕ (#137); `close` after 15 s untouched (album 10 s) · learned at 3 (the ✕, the door back, the binoculars' button) |
+| — | the binoculars inside | the help while `tips.seek < 3` | *(later: #136 `look`, `lookPan`, `lookFind`; `lookFind` already counts the finds)* |
 | B1–B21 | wiggles, rings, twinkles, flights, the glow of the camera, the sun's breath | as they were | unchanged (the beckons stay for ever) |
 | S1–S11 | reward scenes, growing up, bubbles, voice | as they were | unchanged; "Who is it for?" while `feed` is not learned *(later, #134: a tap on a bubble is "show me")* |
 

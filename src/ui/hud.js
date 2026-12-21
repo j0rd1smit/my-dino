@@ -94,7 +94,7 @@ export class Hud {
     this.lookBtn = el('button', 'round small look', svgIcon('binoculars'));
     onPress(this.lookBtn, () => game.toggleLook());
     this.lookExit = el('button', 'round cat lookx', svgIcon('binoculars'));
-    onPress(this.lookExit, () => game.closeLook());
+    onPress(this.lookExit, () => { game.coach.done('close'); game.closeLook(); });
     this.glass = el('div', 'glass');
     this.glass.innerHTML = '<svg width="100%" height="100%"><defs><mask id="glassmask"><rect width="100%" height="100%" fill="#fff"/><circle class="h1" fill="#000"/><circle class="h2" fill="#000"/></mask></defs>'
       + '<rect width="100%" height="100%" fill="#0d1018" mask="url(#glassmask)"/><circle class="aim" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="3"/></svg>';
@@ -108,8 +108,11 @@ export class Hud {
     // the camera (#19): only in the close-up, where the binoculars are in the park; the photo flies into the album
     this.camBtn = el('button', 'round small camera', svgIcon('camera'));
     onPress(this.camBtn, () => game.takePhoto());
+    // the way out (#137, owner: "they looked for a red cross in the top right corner"): the close-up and the binoculars
+    this.xBtn = el('button', 'round xbtn', svgIcon('close'));
+    this._bindX();
     const right = this.topRight = el('div', 'right');
-    right.append(this.camBtn, this.lookBtn, this.albumBtn, this.fullBtn, this.gearBtn);
+    right.append(this.camBtn, this.lookBtn, this.albumBtn, this.fullBtn, this.gearBtn, this.xBtn);
     this.top.append(this.meter, this.banner, right);
 
     // ------------------------------------------------------------- edges
@@ -158,6 +161,9 @@ export class Hud {
     this.overlay = el('div', 'overlay hidden');
     // a tap on the dimmed park around a sheet closes it (small hands miss the X)
     this.overlay.addEventListener('pointerdown', (e) => { this.albumIdle = 0; if (e.target === this.overlay) this.closeOverlay(); });
+    // the grown-ups' pages close by themselves too, after a while untouched (never a dead end: a child alone with them)
+    for (const ev of ['pointerdown', 'wheel', 'keydown']) this.overlay.addEventListener(ev, () => { this.sheetAt = performance.now(); }, { passive: true });
+    this.overlay.addEventListener('scroll', () => { this.sheetAt = performance.now(); }, { capture: true, passive: true });
     this.tip = el('div', 'tip hidden');
     // the toy box: appears while a decoration is being carried; let go over it to tidy the thing away
     this.box = el('div', 'toybox', svgIcon('box'));
@@ -232,6 +238,7 @@ export class Hud {
   setMode(mode) {
     const was = this.root.dataset.mode;
     this.root.dataset.mode = mode;
+    if (mode !== was && (mode === 'visit' || mode === 'look')) this.xBtn.classList.toggle('learn', !this.game.coach?.learned('close')); // (it breathes while he has not used it)
     if (mode === 'look') this.layoutGlass();
     if (was !== mode) this.foldPocket(); // every room starts with its pockets folded
     if (mode === 'visit') this.enterVisit();
@@ -470,7 +477,7 @@ export class Hud {
     if (id === 'sleep') { G.setNight(!G.night); return; }
     if (id === 'water') { G.waterHere(); return; }
     if (id === 'call') { G.callAll(false); return; } // (no button any more: kept for the grown-ups' tools)
-    if (id === 'visit') { if (G.mode === 'visit') G.closeVisit(); else { this.foldPocket(); G.openVisit(this.doorActor, via); } return; } // (the one whose face is on the door) // the door: in, and the same door out
+    if (id === 'visit') { if (G.mode === 'visit') { G.coach.done('close'); G.closeVisit(); } else { this.foldPocket(); G.openVisit(this.doorActor, via); } return; } // (the one whose face is on the door) // the door: in, and the same door out
     if (id === 'dress' && G.mode !== 'visit') { G.openDress(); return; }
     if (this.open === id) { this.foldPocket(); return; }
     this.openPocket(id);
@@ -529,7 +536,7 @@ export class Hud {
     const H = this.root.clientHeight || innerHeight, m = 8;
     const t = this.cats[this.open].getBoundingClientRect(), L = this.ledge.getBoundingClientRect(), P = this.pocket;
     const w = P.offsetWidth, h = P.offsetHeight, cy = t.top + t.height / 2;
-    const top0 = Math.max(this.meter.getBoundingClientRect().bottom, this.albumBtn.getBoundingClientRect().bottom, this.gearBtn.getBoundingClientRect().bottom) + m;
+    const top0 = Math.max(this.meter.getBoundingClientRect().bottom, this.albumBtn.getBoundingClientRect().bottom, this.gearBtn.getBoundingClientRect().bottom, this.xBtn.getBoundingClientRect().bottom) + m;
     const top = Math.max(m, Math.min(H - m - h, Math.max(top0, cy - h / 2)));
     const left = L.left - Math.max(14, t.width * 0.2) - w;
     P.style.left = `${left}px`; P.style.top = `${top}px`;
@@ -1193,6 +1200,44 @@ export class Hud {
     if (G.mode !== 'play' || G.night || G.travelling || G.present || G.presentFlying || this.open || this.calling || this.pointing) return false;
     return G.coach.offer('whistle', { key: 'whistle', at: { el: this.whistle, dy: 0.55 }, ttl: 1, onShow });
   }
+  /**
+   * The red ✕ (#137): back to the park from the close-up or the binoculars. A clean tap only, like the windows: one
+   * finger pressed and let go on it (within 0.9 s and 24 px), no other finger on the screen meanwhile (a palm resting
+   * in the corner does not leave). The old ways out stay: the door back, the binoculars' own button, the timeouts.
+   */
+  _bindX() {
+    const b = this.xBtn, G = this.game;
+    b.setAttribute('aria-label', t('a_back'));
+    const others = (e) => { if (this._xDown && e.pointerId !== this._xDown.p) this._xDown.dirty = true; };
+    window.addEventListener('pointerdown', others, true);
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const now = performance.now(), D = this._xDown;
+      if (D && D.p !== e.pointerId && now - D.t < 900) { D.dirty = true; return; }
+      const park = [...(G.pointers?.values() ?? [])].some((P) => now - P.down < 8000); // (a finger on the park too: a palm)
+      this._xDown = { p: e.pointerId, x: e.clientX, y: e.clientY, t: now, dirty: park };
+    });
+    b.addEventListener('pointercancel', () => { this._xDown = null; });
+    b.addEventListener('pointerup', (e) => {
+      const D = this._xDown;
+      if (D && D.p !== e.pointerId) { D.dirty = true; return; }
+      this._xDown = null;
+      if (!D || D.dirty || Math.hypot(e.clientX - D.x, e.clientY - D.y) > 24 || performance.now() - D.t > 900) return;
+      this.xPress();
+    });
+    b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.xPress(); } });
+  }
+
+  /** The ✕ was pressed: back to the park. */
+  xPress() {
+    const G = this.game;
+    if (G.mode !== 'visit' && G.mode !== 'look') return;
+    pop(this.xBtn);
+    G.audio.sfx('pop', { gain: 0.6 });
+    G.coach.done('close');
+    if (G.mode === 'visit') G.closeVisit(); else G.closeLook();
+  }
+
   // the microphone's level ring sits round the door now that the megaphone is gone (#52)
   setMic(on) { this.door.classList.toggle('mic', !!on); }
   setMicLevel(v) { if (Math.abs(v - this.micLevel) > 0.02) { this.micLevel = v; this.door.style.setProperty('--lvl', v.toFixed(2)); } }
@@ -1245,6 +1290,9 @@ export class Hud {
     }
     // nobody touched the album for a while: back to the dinosaurs (never a dead end)
     if (this.albumOpen && (this.albumIdle += dt) > 20) this.closeOverlay();
+    // the grown-ups' panel after a minute untouched, the parents' page after a minute and a half (it is read: scrolling counts)
+    const O = this.overlay.classList;
+    if (O.contains('parents') && !O.contains('hidden') && performance.now() - (this.sheetAt ?? 0) > (O.contains('guide') ? 90000 : 60000)) this.closeOverlay();
   }
 
   // ---------------------------------------------------------------- album
@@ -1263,7 +1311,7 @@ export class Hud {
     this.albumTitle = el('div', 'title');
     this.albumTitle.append(el('b', '', ''), el('i', '', ''));
     const x = el('button', 'round close', svgIcon('close'));
-    onPress(x, () => this.closeOverlay());
+    onPress(x, () => { this.game.coach.done('close'); this.closeOverlay(); });
     head.append(this.albumTitle, x); // (the album only looks: calling one over is the whistle's, notes/game-loop.md "Areas")
     this.albumGrid = el('div', 'cards');
     sheet.append(head, this.albumGrid);
@@ -1391,7 +1439,9 @@ export class Hud {
     ];
     const steps = el('div', 'pg-steps');
     pairs('guide_steps').forEach(([a, b], i) => steps.append(box('pg-step', el('em', '', String(i + 1)), stepPics[i], box('pg-st', el('b', '', a), el('span', '', b)))));
-    body.append(steps, el('p', 'pg-wrong', t('guide_wrong')));
+    const out = el('p', 'pg-wrong pg-out', `<span class="pg-x">${svgIcon('close')}</span>`);
+    out.append(t('guide_out'));
+    body.append(steps, el('p', 'pg-wrong', t('guide_wrong')), out);
 
     // 3. the pictures a dinosaur can show
     body.append(el('h3', '', t('guide_pics')));
