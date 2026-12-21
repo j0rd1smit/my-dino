@@ -334,6 +334,26 @@ at the end; the keen run was faster than the 57-gift runs before the last three 
 dinosaurs grew up sooner (259 against 328 – 372): single runs vary by more than one new gift adds. The gap to 10 hours
 is still about 3½ hours of new things (#112).
 
+**The ladder ordered by gameplay** (#143, 21 December 2026: toys at rungs 4, 8, 13, 20, 27, 34, 41, 48, 55, places at
+5, 18, 45; "The gift ladder's order" below). One run per child, before (the old order, `pace.mjs 420 1 keen` and
+`600 1 casual` on 1dcd973) → after (`pace.mjs 600 1 keen`, `600 1 casual`):
+
+| | keen before → after | casual before → after |
+| --- | --- | --- |
+| toys arrive (minutes) | 5, 33, 205, 209, 235, 307, 361, 368, 379 → **6, 21, 51**, 92, 147, 198, 240, 283, 340 | 12, 56, 353, 363, 397, 492, 562, 572, 583 → **13, 43, 88**, 147, 231, 298, 353, 418, 499 |
+| places: beach, snow, desert | 10, 45, 75 → 9, 81, 262 | 19, 76, 126 → 19, 127, 387 |
+| fifth / eighth / tenth dinosaur | 42 / 76 / 203 → 35 / 68 / 200 | 49 / 102 / 292 → 58 / 108 / 292 |
+| every dinosaur grown up | 266 → 260 | 384 → 368 |
+| box 24 / 45 / every gift | 132 / 274 / 380 → 123 / 262 / **369** | 220 / 441 / 584 → 202 / 386 / **541** |
+| 5-minute windows without an event before the last gift | 10 of 73 → 14 of 73 (to minute 365) | 37 of 116 → 35 of 116 (to minute 580) |
+
+The pace did not move beyond the noise of single runs (the boxes cost the same; the dinosaurs grew a little sooner
+in both "after" runs, so the boxes came a little sooner too). What moved is what was asked: the first three toys now
+arrive inside the first hour for a keen child (before: two, then none for 2¾ hours) and inside an hour and a half for
+the casual one, and no stretch between two toys is longer than about an hour (57 minutes, keen) or an hour and a half (84, casual). The keen
+child's empty windows went from 10 to 14 of 73: nothing in the reorder adds or removes an event, so it is the run
+(tricks and growing came at other times). Time stood still: 0 s.
+
 **Making it last longer** (owner, December 2026: "10 h is the final goal … future content will make it happen …
 make sure the pace is easier to extend in the future with minimal migration"). Everything that paces the late game
 grows by adding, and none of it needs a save migration:
