@@ -1929,7 +1929,7 @@ export class Game {
       }
       return;
     }
-    if ((a.data.ouch || this.wishes.of(a)?.kind === 'wash') && !a.asleep && !a.script && !P.petted) { // "it hurts!" (or "wash me!") → straight to the close-up, where the plaster (the sponge) is
+    if ((a.data.ouch || ['wash', 'teeth', 'trick', 'outfit'].includes(this.wishes.of(a)?.kind)) && !a.asleep && !a.script && !P.petted) { // "it hurts!" (or "wash me!", "brush my teeth", a trick, a hat: #135) → straight to the close-up, where that is
       this.select(a, true);
       this.audio.sfx('pop', { gain: 0.5 });
       if (this.mode !== 'visit') this.hud._cat('visit', 'tap');

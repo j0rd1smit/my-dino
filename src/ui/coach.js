@@ -400,8 +400,25 @@ const CUES = [
       else if (w.kind === 'play') wishTile(G, C, w, 'toys', 'toys');
       else if (w.kind === 'place') wishTile(G, C, w, 'place', 'place');
       else if (w.kind === 'sleepy' && !G.hud.open) C._want('moon', { key: `moon#${C.idOf(w)}`, ...tile(G, 'sleep'), prio: 60 });
-      else if (['teeth', 'trick', 'wash', 'outfit'].includes(w.kind) && !G.hud.open && !G.present) C._want('door', { key: `door#${C.idOf(w)}`, ...tile(G, 'visit'), prio: 60 }); // (done in the close-up)
+      else if (['teeth', 'trick', 'wash', 'outfit'].includes(w.kind) && !G.present) wishTile(G, C, w, 'visit', 'door'); // (done in the close-up: the door)
     }
+    // a sore one: the plaster is in the close-up (#135)
+    if (!G.present) for (const a of G.actors) if (a.data.ouch && !a.asleep && !a.removed && !G.wishes.of(a)) { wishTile(G, C, a, 'visit', 'door'); break; }
+  },
+  // the close-up (#135): the ringed picture of what the one in it asks for (its pocket opens again if another was left
+  // alone for 6 s), stroking for a cuddle wish, and in the first close-ups, stroking 3 s after it opened when nothing is asked
+  (G, C) => {
+    const V = G.visit, a = V?.actor, H = G.hud;
+    if (G.mode !== 'visit' || !a || V.brush || V.wash || V.food || V.cure || V.ball || V.trickNow) return; // (something in his hand: its own hand, visit.js)
+    const w = G.wishes.of(a), id = C.idOf(w ?? a);
+    if (w?.kind === 'cuddle') { C._want('pet', { key: `pet:v#${id}`, at: { actor: a, part: 'head' }, gesture: 'rub', prio: 60 }); return; }
+    const cat = a.needsCare || w?.kind === 'wash' || w?.kind === 'teeth' ? 'care' : w?.kind === 'trick' || (w?.kind === 'play' && w.item === 'ball') ? 'play' : w?.kind === 'outfit' ? 'dress' : w?.kind === 'food' ? 'eat' : null;
+    if (cat && !H.cats[cat]?.hidden) {
+      if (H.open === cat) C._want('pick', { key: `pick:v#${id}`, at: { sel: '.pocket .item.want' }, prio: 70 });
+      else if (!C.learned('pick') && !H._drag && C.clock - (H.pocketTouchAt ?? -1e9) > (H.open ? 6 : 3)) H.openPocket(cat); // (its pocket again: the ringed picture is the lesson)
+      return;
+    }
+    if (!w && G.time - (V.openAt ?? 0) > 3 && G.idle > 3) C._want('pet', { key: 'pet:visit', at: { actor: a, part: 'head' }, gesture: 'rub', prio: 40 });
   },
   // a pile that has lain there a moment
   (G, C) => {
@@ -432,7 +449,7 @@ const CUES = [
   // the way out (#137): the close-up or the binoculars untouched for a while (in the close-up: nothing asked there), the album
   (G, C) => {
     const H = G.hud;
-    if ((G.mode === 'visit' && !G.wishes.of(G.visit.actor)) || G.mode === 'look') { if (G.idle > 15) C._want('close', { key: 'close:' + G.mode, at: H.xBtn, prio: 30 }); }
+    if ((G.mode === 'visit' && !['food', 'cuddle', 'play', 'teeth', 'trick', 'wash', 'outfit'].includes(G.wishes.of(G.visit.actor)?.kind) && !G.visit.actor?.data.ouch) || G.mode === 'look') { if (G.idle > 15) C._want('close', { key: 'close:' + G.mode, at: H.xBtn, prio: 30 }); }
     else if (H.albumOpen && H.albumIdle > 10) C._want('close', { key: 'close:album', at: { sel: '.overlay.album .close' }, over: true, prio: 30 });
   },
   // a quiet moment (nothing asked, nothing to do): now and then one of the buttons that is easy to miss, calmly

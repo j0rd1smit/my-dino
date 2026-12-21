@@ -829,6 +829,16 @@ and **tricks learned as it grows** (#108, below).
 And a **camera** (#19): a photo of the dinosaur in the close-up goes on its album card (design.md). Turned down by the owner: peekaboo. Later: **copy me** (he taps a rhythm, it
 stamps it back).
 
+**Finding it and learning in it (#135).** The owner: they "had trouble finding the 1 on 1 menu and
+then exiting it". The door gets the hand when it arrives and while a close-up wish (teeth, a trick,
+a hat, a wash) or a sore one waits, until he has opened the close-up by the door three times; a tap
+on a dinosaur whose wish lives there (or on its bubble) is a second way in, which does not count as
+the door. Inside, the coach keeps teaching: the ringed picture of what it asks for (its pocket opens
+again if he left another one alone for 6 s), stroking for a cuddle wish and, in the first close-ups,
+3 s in when nothing is asked, the brush and the sponge, and the red ✕ after 15 s without a touch.
+A sleepy or decoration wish cannot be answered there: it rests (no bubble, its time stands still)
+and asks again in the park.
+
 ### Tricks learned as it grows (#108)
 
 Owner: "More tricks, learned one at a time as a dinosaur grows (roll over, play dead, jump, wave):

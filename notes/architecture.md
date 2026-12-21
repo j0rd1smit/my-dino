@@ -729,6 +729,17 @@ for a sleepy one; a present waiting: `prop.wob` and `poke('present')`. `Game._on
 before anything lying or floating in front of the box (#150). Food he put down that the wisher ate
 (`putAt`) counts `feed` in `Actor` too.
 
+**The close-up's cues (#135).** In `CUES`: a close-up wish of a park dinosaur (teeth, trick, wash, outfit)
+or a sore one → `wishTile(…, 'visit', 'door')` (the door; another park pocket folds after 4 s, as for
+a tile). In the close-up (nothing in his hand: brush, sponge, food, remedy, ball or trick running):
+a cuddle wish → `pet` rub at the head; a wish with a pocket (`care` for teeth / wash / a sore one,
+`play` for a trick or the ball, `dress`, `eat`) → `pick` at `.pocket .item.want` when that pocket is
+open, else (`pick` not learned, no drag) `hud.openPocket(cat)` once `pocketTouchAt` is 6 s old (3 s
+with no pocket open); nothing asked → `pet:visit` rub 3 s after `visit.openAt` with `idle > 3`.
+`Game._up` sends a tap on a dinosaur with a teeth / trick / outfit wish to its close-up like an ouch
+or a wash (`_cat('visit', 'tap')`, not counted as `door`). `Wishes.update` hides a sleepy or place
+wish of the dinosaur in the close-up and does not age it.
+
 Arrivals use `popIn(node)`, which takes the `arrive` class off when its animation ends,
 so a new button's "press me" glow (`.fresh:not(.arrive)`) really plays.
 

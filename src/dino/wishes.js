@@ -119,7 +119,8 @@ export class Wishes {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const w = this.list[i], a = w.actor;
       if (a.removed) { this.list.splice(i, 1); continue; }
-      const show = live && !a.asleep && !a.script && !a.data.ouch && !a.growing;
+      // (a sleepy or a decoration wish cannot be answered in the close-up: it rests there, its time standing still, #135)
+      const show = live && !a.asleep && !a.script && !a.data.ouch && !a.growing && !(G.mode === 'visit' && a === G.visit?.actor && (w.kind === 'sleepy' || w.kind === 'place'));
       if (!show) { if (w.bubble) { G.fx.clearBubble(a); w.bubble = null; } continue; }
       w.age += dt;
       if (w.given) { // the toy it asked for is in the park: that is what it wanted

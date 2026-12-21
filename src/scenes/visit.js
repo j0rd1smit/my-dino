@@ -47,6 +47,7 @@ export class Visit {
     if (this.actor && this.actor !== actor) this._release(this.actor);
     this.actor = actor;
     this.rubT = 0; this.rubPart = -1;
+    this.openAt = this.game.time; // (the coach: stroking is shown 3 s in, ui/coach.js)
     actor.stop(); actor.setState('idle'); actor.idleFor = 1.5;
     if (actor.emote) { actor.emote.end?.(actor); actor.emote = null; }
     actor.emoteQueue.length = 0;

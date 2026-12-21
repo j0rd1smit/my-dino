@@ -201,6 +201,56 @@ export async function coachSteps({ browser, base, check }) {
     using.open === 'toys' && using.L === 0 && folded.open === null && folded.L?.gesture === 'side', JSON.stringify({ using, folded }));
   await state(calm);
 
+  // ---- the close-up (#135): a tap on one with a close-up wish opens it (not counted as the door); stroking is shown in
+  //      the first close-ups; the door gets a hand for a close-up wish until he has used it three times; the wished
+  //      picture's pocket comes back when another was left alone; a sleepy wish rests in the close-up
+  const tapOn = (who) => state(`(() => { const c = ${scr(who + '.centre(new game.camera.position.constructor())')}; game._down({ clientX: c[0], clientY: c[1], pointerId: 61 }); game._up({ clientX: c[0], clientY: c[1], pointerId: 61 }); return game.mode; })()`);
+  await state(calm);
+  await state('(__A.stop(), __A.setState("idle"), __A.idleFor = 30, window.__door = game.save.learn.door ?? 0, game.wishes.start(__A, "teeth"), 1)');
+  await run(6, 'game.fx.bubbles.some((x) => x.actor === __A && x.sr) && !__A.busy');
+  await tapOn('__A');
+  await run(1);
+  const tapIn = await state('({ mode: game.mode, open: game.hud.open, want: document.querySelector(".pocket .item.want")?.dataset.id ?? null, door: (game.save.learn.door ?? 0) - window.__door })');
+  check('the close-up (#135): a tap on one that wants its teeth brushed opens its close-up with the toothbrush ringed (not counted as the door)',
+    tapIn.mode === 'visit' && tapIn.open === 'care' && tapIn.want === 'brush' && tapIn.door === 0, JSON.stringify(tapIn));
+  await state('(game.closeVisit(), 1)'); await wait('game.mode === "play"', 3000);
+  // the door: a trick wish in the park → the hand on the door; three openings later no more
+  await state(calm);
+  await state('(__A.stop(), __A.setState("idle"), __A.idleFor = 30, game.wishes.start(__A, "trick"), 1)');
+  await run(4, 'game.coach.log.some((e) => e.skill === "door")');
+  const doorL = await state(`(() => { const L = game.coach.log.find((e) => e.skill === 'door'), r = game.hud.door.getBoundingClientRect(); return { L, r: [r.left, r.top, r.right, r.bottom].map(Math.round) }; })()`);
+  await state('(game.save.learn.door = 3, game.coach.hide(), game.coach.ready(), game.coach.log.length = 0, 1)');
+  await run(4);
+  const doorAfter = await state('game.coach.log.filter((e) => e.skill === "door").length');
+  check('…a trick wish in the park: the hand shows the door; once he has opened it three times, no more',
+    !!doorL.L && doorL.L.x >= doorL.r[0] && doorL.L.x <= doorL.r[2] && doorAfter === 0, JSON.stringify({ doorL, doorAfter }));
+  // the first close-ups: nothing asked, no touch → the stroking hand on it after 3 s; opening it by the door counts
+  await state(calm);
+  await state('(window.__door = game.save.learn.door ?? 0, game.openVisit(__A), game.idle = 0, 1)');
+  await wait('game.mode === "visit"', 3000);
+  const tPet = await run(6, '(game.idle += 0.05, game.coach.log.some((e) => e.key === "pet:visit"))');
+  const pet = await state('({ L: game.coach.log.find((e) => e.key === "pet:visit") ?? null, door: (game.save.learn.door ?? 0) - window.__door })');
+  check('…in the first close-ups, with nothing asked and no touch, the stroking hand comes after about 3 s; the door counted once',
+    tPet != null && pet.L?.gesture === 'rub' && pet.door === 1, JSON.stringify({ tPet, pet }));
+  // a trick wish in the close-up with another pocket left open: after 6 s untouched the play pocket opens and the hand is on the ringed trick
+  await state('(game.coach.hide(), game.coach.ready(), game.coach.log.length = 0, game.wishes.start(__A, "trick"), game.hud.openPocket("care"), 1)');
+  await run(3);
+  const stays = await state('game.hud.open');
+  await run(6, 'game.coach.log.some((e) => e.skill === "pick")');
+  const pickV = await state('({ open: game.hud.open, want: document.querySelector(".pocket .item.want")?.dataset.id ?? null, item: game.wishes.of(__A)?.item, L: game.coach.log.find((e) => e.skill === "pick") ?? null })');
+  check('…a trick wish in the close-up: the pocket he has open stays while it is fresh; left alone 6 s, the play pocket opens and the hand shows the ringed trick',
+    stays === 'care' && pickV.open === 'play' && pickV.want === pickV.item && !!pickV.L, JSON.stringify({ stays, pickV }));
+  // a sleepy wish rests in the close-up (no bubble, its time stands still) and is back in the park
+  await state('(game.coach.hide(), [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.wishes.start(__A, "sleepy"), 1)');
+  await run(2);
+  const rest = await state('({ b: game.fx.bubbles.some((x) => x.actor === __A && x.time > 1e5 && x.age < x.time - 0.25), age: +game.wishes.of(__A).age.toFixed(2) })');
+  await state('(game.closeVisit(), 1)'); await wait('game.mode === "play"', 3000);
+  await run(1);
+  const back = await state('({ b: game.fx.bubbles.some((x) => x.actor === __A && x.time > 1e5 && x.sr > 0), age: +(game.wishes.of(__A)?.age ?? -1).toFixed(2) })');
+  check('…a sleepy wish (the moon is in the park) rests in the close-up: no bubble, its time stands still; back in the park it asks again',
+    !rest.b && rest.age === 0 && back.b && back.age > 0 && back.age < 1.5, JSON.stringify({ rest, back }));
+  await state(calm);
+
   // ---- the way out (#137): a red ✕ top right in the close-up and the binoculars; a clean tap only
   const xRect = `(() => { const r = (e) => { const b = e?.getBoundingClientRect(); return b && b.width ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null; }, H = game.hud;
     return { x: r(H.xBtn), meter: r(H.meter), ledge: r(H.ledge), pocket: H.pocket.classList.contains('hidden') ? null : r(H.pocket), gear: getComputedStyle(H.gearBtn).display, full: getComputedStyle(H.fullBtn).display,
