@@ -65,6 +65,7 @@ export async function runVisitors({ browser, base, check }) {
   const flew = await until('game.visitors.here.ptero === "in"', 20000);
   const landed = flew && await until(sitting, 30000);
   if (landed) await until('game.coach.log.some((e) => e.skill === "ptero")', 8000); // (the hand comes once the coach may show one: ui/coach.js)
+  if (landed) await until('game.visitors.ptero.userData.fold.visible', 8000); // (sitting, it now and then stretches its wings open for a moment: folded is the rest of the time)
   const sat = await state(`(() => { const V = game.visitors, it = game.decor.list.find((o) => o.id === 'perch'), top = it.pos.clone().setY(it.obj.position.y + 1.3 * it.obj.scale.y);
     return { st: V.here.ptero, off: +V.ptero.position.distanceTo(top).toFixed(3), folded: V.ptero.userData.fold.visible, looks: window.__looks, tip: game.coach.log.filter((e) => e.skill === 'ptero').length, visits: V.visits.ptero }; })()`);
   check('…a Pteranodon flies in and lands on the perch (wings folded), the dinosaurs look up at it, the hand shows it the first time',
