@@ -88,21 +88,27 @@ function ropeMid(b, p, k) {
 }
 
 /**
- * The big bouncy ball: a beach ball of six coloured gores and white caps at the poles, built gore by gore so the stripes
- * are crisp (a colour per vertex would blur them). A unit sphere, smooth normals.
+ * A ball of gores (the slices from pole to pole), built gore by gore so the stripes are crisp (a colour per vertex
+ * would blur them): a unit sphere, smooth normals. `cols` go once round it; `cap`: the colour round both poles (none:
+ * the gores meet there), `dot`: the very top and bottom.
+ * **Every side shows all its colours** (#147): the pattern goes round twice, so whichever way the ball has rolled the
+ * child sees the same colours as on its picture in the pocket (the picture is this mesh: ui/icons.js). With six
+ * different gores the ball showed three of them, and which three depended on the roll.
  */
-const BEACH = [0xff4f5e, 0xffffff, 0x2f8fff, 0xffd23f, 0x3fc26a, 0xffffff].map(col);
-function beachBall(b) {
-  const NL = 28, NV = 16, pt = (lo, la) => new V3(Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo));
-  const cap = col(0xffffff), dot = col(0xff4f5e);
+function goreBall(b, cols, { cap = null, dot = null, per = 3, NV = 16 } = {}) {
+  const NL = cols.length * per, pt = (lo, la) => new V3(Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo));
   for (let i = 0; i < NV; i++) for (let j = 0; j < NL; j++) {
     const la0 = -Math.PI / 2 + (i / NV) * Math.PI, la1 = -Math.PI / 2 + ((i + 1) / NV) * Math.PI;
     const lo0 = (j / NL) * Math.PI * 2, lo1 = ((j + 1) / NL) * Math.PI * 2;
-    const lam = Math.abs((la0 + la1) / 2), C = lam > 1.3 ? (lam > 1.47 ? dot : cap) : BEACH[Math.floor((j / NL) * 6) % 6];
+    const lam = Math.abs((la0 + la1) / 2), C = cap && lam > 1.3 ? (dot && lam > 1.47 ? dot : cap) : cols[Math.floor(j / per)];
     const a = pt(lo0, la0), c = pt(lo1, la0), d = pt(lo0, la1), e = pt(lo1, la1);
     b.tri(a, e, c, C, C, C, a, e, c); b.tri(a, d, e, C, C, C, a, d, e);
   }
 }
+/** The ball: red, blue and yellow, twice round (the colours of the bonk trick's ball too: ui/icons.js). */
+const BALL = [0xff4f5e, 0x3f8fff, 0xffd23f].map(col);
+/** The big bouncy ball: a beach ball, red, blue and yellow on white, twice round, white caps with a red dot at the poles. */
+const BEACH = [0xff4f5e, 0xffffff, 0x2f8fff, 0xffffff, 0xffd23f, 0xffffff].map(col);
 
 /** The sandpit's size: a square frame this wide (outside; big enough for a grown-up to dig at and an Ankylosaurus to bathe in), and the height of its sand. */
 export const SAND_W = 2.6, SAND_Y = 0.1;
@@ -178,14 +184,7 @@ const BUILDERS = {
     b.tri(new V3(-0.05, 0.26, 0), new V3(-0.08, 0.38, 0), new V3(0.1, 0.26, 0), fin);
     for (const s of [1, -1]) b.add(ico, M4([0.2, 0.17, 0.085 * s], [0.03, 0.03, 0.015]), () => black);
   },
-  ball(b) {
-    const cols = [col(0xff4f5e), col(0xffffff), col(0x3f8fff), col(0xffffff), col(0xffd23f), col(0xffffff)];
-    b.add(ico, M4([0, 0, 0], [1, 1, 1]), (v) => {
-      if (Math.abs(v.y) > 0.9) return cols[1];
-      const a = (Math.atan2(v.z, v.x) + Math.PI) / (Math.PI * 2);
-      return cols[Math.floor(a * 6) % 6];
-    });
-  },
+  ball(b) { goreBall(b, [...BALL, ...BALL], { per: 4, NV: 12 }); },
   stick(b) { // a fetching stick with one last leaf on it
     const wood = col(0xa5733f), dark = col(0x7a4f28);
     const cyl = new THREE.CylinderGeometry(0.05, 0.06, 0.9, 8);
@@ -266,7 +265,7 @@ const BUILDERS = {
     ropeKnot(b, pts[0], 1.15); ropeKnot(b, pts[16], 1.15); ropeMid(b, pts[8].clone().setY(0.08), 1.1);
   },
   // ---- the big bouncy ball (#toys2): a striped beach ball, a unit sphere (BigBall scales it to BIGBALL_R) ----
-  bigball(b) { beachBall(b); },
+  bigball(b) { goreBall(b, [...BEACH, ...BEACH], { cap: col(0xffffff), dot: col(0xff4f5e) }); },
   // ---- the sandpit: a low wooden frame full of pale sand, a red bucket and a blue spade in a corner; and the finds ----
   sandpitFrame(b) { sandFrame(b); }, // (the frame, the bucket, the spade: SandPit draws its sand as a mesh of its own, so rain can darken it)
   sandpitSand(b) { sandTop(b); },

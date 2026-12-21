@@ -1867,3 +1867,11 @@ with the state before them, not with absolute numbers; and a long page is a test
 - A wish bubble pops in on the next frame and bobs: a spot on the body picked just after the wish started could be
   under the bubble a moment later, and the bubble takes the finger first. The touch module, whose steps are about the
   body, turns bubble hits off.
+
+## Four small fixes from the hints review (#145–#148, 21 Dec 2026)
+
+- **A picture made from the mesh can still not match it** (#147). The pocket picture is a snapshot of the ball's own
+  mesh, yet a child could not match the two: the ball's six gores (colour, white, colour, …) were vertex colours on an
+  icosphere, so they blurred, and from any one side it shows half of them, which half depending on how it rolled. Now
+  both balls are built gore by gore and their pattern goes round twice: every side shows every colour. The smoke step
+  rolls the mesh 40 ways and reads the picture's pixels.

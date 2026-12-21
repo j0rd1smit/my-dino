@@ -260,6 +260,34 @@ export async function toys2Steps({ state, until, check }) {
       played && !!ended && w.given && !w.open && w.stars === 1 && w.pays.length === 1 && w.pays[0].startsWith('stegosaurus:wish'), JSON.stringify(w) + (played ? '' : await dump()));
   }
   await state('(game.together.end("test"), __t2.quiet())');
+
+  // 10. a ball and its picture in the pocket match (#147): the picture shows every colour of the ball, and so does the
+  // ball in the park whichever way it has rolled (before, the small ball's picture was mostly white and yellow and the
+  // park showed three of the big ball's six gores, which three depending on the roll)
+  const match = await state(`import('./src/world/items.js').then(({ makeItemMesh }) => {
+    const hue = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx < 60) return null; if ((mx - mn) / mx < 0.25) return 'white';
+      const h = mx === r ? ((g - b) / (mx - mn) + 6) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; return h < 0.6 || h > 5.4 ? 'red' : h < 1.3 ? 'yellow' : h > 3 && h < 4.6 ? 'blue' : 'other'; };
+    const out = {};
+    for (const type of ['ball', 'bigball']) {
+      const mesh = makeItemMesh(type), C = mesh.geometry.attributes.color, N = mesh.geometry.attributes.normal;
+      const cols = new Set(); for (let i = 0; i < C.count; i++) cols.add(hue(C.getX(i) * 255, C.getY(i) * 255, C.getZ(i) * 255));
+      // the 3D ball rolled 40 ways: what faces the camera
+      const V = mesh.position.constructor, Q = mesh.quaternion.constructor, Eu = mesh.rotation.constructor, toCam = new V(0, 0.45, 1).normalize(), n = new V();
+      let worst = 1;
+      for (let k = 0; k < 40; k++) {
+        const q = new Q().setFromEuler(new Eu(k * 2.39, k * 1.37, k * 0.71)), seen = {}; let all = 0;
+        for (let i = 0; i < N.count; i++) { n.fromBufferAttribute(N, i).applyQuaternion(q); const d = n.dot(toCam); if (d <= 0) continue; const c = hue(C.getX(i) * 255, C.getY(i) * 255, C.getZ(i) * 255); seen[c] = (seen[c] ?? 0) + d; all += d; }
+        for (const c of cols) worst = Math.min(worst, (seen[c] ?? 0) / all);
+      }
+      // the picture in the pocket: its pixels by colour
+      const cv = game.icons.item(type), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, px = {}; let all = 0;
+      for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const c = hue(d[i], d[i + 1], d[i + 2]); if (!c) continue; px[c] = (px[c] ?? 0) + 1; all++; }
+      const pic = Math.min(...[...cols].map((c) => (px[c] ?? 0) / all));
+      out[type] = { cols: [...cols].sort().join(' '), rolled: +worst.toFixed(3), pic: +pic.toFixed(3) };
+    }
+    return out; })`);
+  check('a ball and its picture in the pocket match (#147): the picture shows every colour of the ball, and the ball shows them all whichever way it has rolled (small ball: red, blue, yellow; big ball: and white)',
+    match.ball.cols === 'blue red yellow' && match.bigball.cols === 'blue red white yellow' && Object.values(match).every((m) => m.rolled > 0.025 && m.pic > 0.05), JSON.stringify(match));
 }
 
 /** The full suite's call: a page of its own on the play-together park (tools/smoke.mjs). */

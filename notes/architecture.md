@@ -1408,7 +1408,7 @@ much), and `reAim` turns the plan round after 4 s. `game.ballChoice` (`'bring'`,
 `'friend'` or `{ moves, end, passes }`) fixes the choice for tests.
 
 **The big ball and the sandpit** (December 2026, gifts; first the last two rungs, since #143 rungs 27 and 8; all in `items.js`, no new files).
-`BigBall extends Ball` with its own mesh (a gore-by-gore beach ball) and flight (`bigStep`: g 9, bounce 0.72,
+`BigBall extends Ball` with its own mesh (a gore-by-gore beach ball: `goreBall`, which the small ball uses too; both patterns go round twice so every side shows every colour of the pocket picture, #147) and flight (`bigStep`: g 9, bounce 0.72,
 slow roll; `Items.bigSpeed(dist, up)` finds the speed for a distance by running that same flight). It is never
 carried: `findThrownBall` only looks at `balls[0]`. Fields: `user` (a game of pass), `claimedBy` (a solo
 `startBallPlay(a, b, { big: true })`: moves kick/nose/pounce, `G.bigChoice` forces them), `byChild/byAt/paidAt`
