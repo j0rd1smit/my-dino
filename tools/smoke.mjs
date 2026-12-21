@@ -1087,7 +1087,9 @@ check('transfer link restores the park', await state('game.actors.length') === b
   // the beach is full now: a face takes him to it instead, and there it comes to the front
   await page.waitForTimeout(500); await page.mouse.click(...wAt);
   await until('game.hud.calling && document.querySelectorAll(".callrow .face").length === 3', 5000); await page.waitForTimeout(500); // (the faces have popped in)
-  const gAt = await state('(() => { const f = document.querySelector(".callrow .face"); window.__goSp = f.dataset.sp; const r = f.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
+  // (and stand still: on a slow runner the tap measured mid pop-in landed beside the face, on the park, #121: nightly 50463428751's trace "down::true")
+  await until('(() => { const f = document.querySelector(".callrow .face"); if (!f || f.getAnimations({ subtree: true }).some((a) => a.playState === "running" && a.effect?.getComputedTiming?.().iterations !== Infinity)) return false; const r = f.getBoundingClientRect(), k = r.left + "," + r.top + "," + r.width; const same = window.__fk === k; window.__fk = k; return same; })()', 5000);
+  const gAt = await state('(() => { const f = document.querySelector(".callrow .face"); window.__goSp = f.dataset.sp; const r = f.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; window.__onFace = f.contains(document.elementFromPoint(x, y)); return [x, y]; })()');
   // (what the tap did, for the log if it goes nowhere: nightly 50257170175 stayed in the beach, #121)
   await state(`(window.__fw = null, window.__cf = game.comeForward.bind(game), game.comeForward = (d) => { window.__fw = d.sp; window.__cf(d); },
     window.__trace = [], window.__cface = game.hud.callFace.bind(game.hud), game.hud.callFace = (d, f) => { window.__trace.push("face:" + d.sp); window.__cface(d, f); },
@@ -1095,7 +1097,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
     document.addEventListener("pointerdown", (e) => window.__trace.push("down:" + (e.target.className?.baseVal ?? e.target.className) + ":" + game.hud.calling), { capture: true, once: true }), 1)`);
   await page.mouse.click(...gAt);
   await until('game.save.area === "valley" && !game.travelling', 20000).catch(() => {});
-  check('…a face in a full place goes to its place', await state('game.save.area === "valley" && !game.travelling'), await state('JSON.stringify({ trace: window.__trace, calling: game.hud.calling })'));
+  check('…a face in a full place goes to its place', await state('game.save.area === "valley" && !game.travelling'), await state('JSON.stringify({ trace: window.__trace, calling: game.hud.calling, onFace: window.__onFace })'));
   await state('(game.hud.callFace = window.__cface, game.goToArea = window.__gta, 1)');
   check('…in a full place a face takes him to it instead, and there it is called to the front', await state('window.__fw === window.__goSp && game.actors.some((a) => a.data.sp === window.__goSp)'), await state(where));
   await state('(game.comeForward = window.__cf, 1)');
