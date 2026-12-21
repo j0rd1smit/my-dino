@@ -169,7 +169,7 @@ export class Coach {
     if (this.clock - this.endAt < (c.move ? 0.6 : APART)) return false;
     if (!c.move && (this.finger || this.clock - this.liftAt < 1)) return false;
     let used = 0; for (const x of this.ring) used += x;
-    return used < BUDGET;
+    return used + (c.secs ?? SECS[c.gesture] ?? 2.6) <= BUDGET; // (the whole cue must fit: a hand is not cut short)
   }
 
   _try() {
