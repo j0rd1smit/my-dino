@@ -119,7 +119,8 @@ export class Wishes {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const w = this.list[i], a = w.actor;
       if (a.removed) { this.list.splice(i, 1); continue; }
-      const show = live && !a.asleep && !a.script && !a.data.ouch && !a.growing;
+      // (a sleepy or a decoration wish cannot be answered in the close-up: it rests there, its time standing still, #135)
+      const show = live && !a.asleep && !a.script && !a.data.ouch && !a.growing && !(G.mode === 'visit' && a === G.visit?.actor && (w.kind === 'sleepy' || w.kind === 'place'));
       if (!show) { if (w.bubble) { G.fx.clearBubble(a); w.bubble = null; } continue; }
       w.age += dt;
       if (w.given) { // the toy it asked for is in the park: that is what it wanted
@@ -130,7 +131,7 @@ export class Wishes {
       // the bubble stays; another bubble (a "no, I eat this") may cover it for a moment
       if (!G.fx.bubbles.some((b) => b.actor === a && b.age < b.time - 0.25)) w.bubble = G.fx.bubble(a, w.icon, 1e6);
       w.actT -= dt;
-      if (w.actT < 0 && G.mode === 'play' && !a.busy && !a.frozen && (a.state === 'idle' || a.state === 'sit')) { w.actT = rand(8, 12); this._act(w); }
+      if (w.actT < 0 && G.mode === 'play' && !a.busy && !a.frozen && !a.underFinger && (a.state === 'idle' || a.state === 'sit')) { w.actT = rand(8, 12); this._act(w); } // (not under his finger: it stays, #132)
     }
     if (!live) return;
     if (G.mode !== 'play') return; // new wishes only come up in the park
@@ -205,7 +206,9 @@ export class Wishes {
     const w = { kind, item, actor, icon, age: 0, ttl: WISH_TIME / Math.min(this.K, 6), actT: 0.5, bubble: null };
     this.list.push(w);
     if (['teeth', 'trick', 'wash', 'outfit'].includes(kind)) G.hud?.refreshVisit?.(); // the close-up button beckons (and goes to this one)
-    if (actor === G.visit?.actor && G.mode === 'visit') G.hud.wishChanged(true); // in the close-up: the pocket of what it wants opens, its picture beckons
+    if (actor === G.visit?.actor && G.mode === 'visit') G.hud.wishChanged(true);
+    const pk = { food: 'food', play: 'toys', place: 'place' }[kind]; // (its pocket is open in the park: its thing comes in front, ringed, so the hand can show it)
+    if (G.mode === 'play' && pk && G.hud?.open === pk && !G.hud._drag) G.hud.refreshTray(); // in the close-up: the pocket of what it wants opens, its picture beckons
     actor.lastWish = kind;
     this.gap = rand(20, 40); // the second thing never comes right on top of the first
     G.persistSoon?.();
@@ -226,8 +229,40 @@ export class Wishes {
       return;
     }
     a.stop(); a.setState('idle'); a.idleFor = rand(2.5, 4); a.faceCamera();
-    if (w.kind === 'food') { a.say('hungry'); a.play('sniff'); } else if (w.kind === 'cuddle') { a.say('purr'); a.play('peek'); } else if (w.kind === 'play') { a.say('chirp'); a.play('hop'); } else if (w.kind === 'outfit') { a.say('chirp'); a.play('spin'); } else if (w.kind === 'place') { a.say('hungry'); a.play('peek'); } else if (w.kind === 'wash') { a.say('giggle'); a.play('shiver'); } else if (w.kind === 'teeth') { a.say('chirp'); a.play('giggle'); } else if (w.kind === 'trick') { a.say('chirp'); a.play(w.item === 'spin' ? 'spin' : 'hop'); } else a.play('yawn');
+    this.mime(w);
     G.hint?.(w.kind === 'play' ? 'fun' : w.kind === 'sleepy' ? 'sleep' : w.kind === 'cuddle' ? 'cuddle' : w.kind === 'teeth' || w.kind === 'trick' || w.kind === 'wash' ? 'care' : w.kind === 'outfit' ? 'dress' : w.kind === 'place' ? 'place' : 'food', a);
+  }
+
+  /**
+   * He tapped its thought bubble: "I want THAT", the first thing a toddler taps (#134). Nothing is done for him and
+   * nothing is paid: the bubble pops, the dinosaur turns to him and acts it once, and he is shown WHERE: the pocket that
+   * helps opens with the thing ringed (and the hand on it at once), a close-up wish opens its close-up, a cuddle gets
+   * the stroking hand, a sleepy one the moon. A present waiting comes first (the box wobbles; the hand is on it).
+   */
+  showMe(a) {
+    const G = this.game, H = G.hud, w = this.of(a);
+    if (!w || G.mode !== 'play' || a.asleep) return false;
+    G.fx.bump(a);
+    G.audio.sfx('pop', { gain: 0.6 });
+    if (G.present || G.presentFlying) { if (G.present?.prop) G.present.prop.wob = 0.9; G.coach.poke('present'); return true; }
+    if (!a.busy && !a.frozen && !a.script) { a.stop(); a.setState('idle'); a.idleFor = 2.5; a.faceCamera(); this.mime(w); w.actT = Math.max(w.actT, 4); }
+    const id = G.coach.idOf(w), C = G.coach;
+    const pocket = { food: 'food', play: 'toys', place: 'place' }[w.kind];
+    if (pocket) {
+      if (H.open !== pocket) H.openPocket(pocket);
+      if (H.open === pocket) C.poke(w.kind === 'food' ? 'feed' : 'pick', w.kind === 'food' ? `feed:glide#${id}` : `pick#${id}`);
+      else H.nudge(pocket);
+    } else if (['teeth', 'trick', 'outfit', 'wash'].includes(w.kind)) {
+      if (G.opened('visit')) { G.select(a, true); H.foldPocket(); G.openVisit(a, 'bubble'); } else H.nudge('visit');
+    } else if (w.kind === 'cuddle') C.poke('pet', `pet:wish#${id}`);
+    else if (w.kind === 'sleepy') { H.foldPocket(); H.nudge('sleep'); C.poke('moon', `moon#${id}`); }
+    return true;
+  }
+
+  /** It shows what it wishes for (a sound and a move that go with the bubble): now and then by itself, and when it is tapped. */
+  mime(w) {
+    const a = w.actor;
+    if (w.kind === 'food') { a.say('hungry'); a.play('sniff'); } else if (w.kind === 'cuddle') { a.say('purr'); a.play('peek'); } else if (w.kind === 'play') { a.say('chirp'); a.play('hop'); } else if (w.kind === 'outfit') { a.say('chirp'); a.play('spin'); } else if (w.kind === 'place') { a.say('hungry'); a.play('peek'); } else if (w.kind === 'wash') { a.say('giggle'); a.play('shiver'); } else if (w.kind === 'teeth') { a.say('chirp'); a.play('giggle'); } else if (w.kind === 'trick') { a.say('chirp'); a.play(w.item === 'spin' ? 'spin' : 'hop'); } else a.play('yawn');
   }
 
   /**
@@ -295,7 +330,6 @@ export class Wishes {
   _pay(a, kind) {
     const G = this.game;
     this.done++;
-    if (kind === 'cuddle') G._tip('cuddle');
     G.save.wishes = (G.save.wishes ?? 0) + 1;
     G.fx.stars(a.centre(), 7);
     if (kind === 'sleepy') G.fx.hearts(a.bubbleAnchor(), 3); // (good morning!)

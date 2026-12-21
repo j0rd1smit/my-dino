@@ -1,0 +1,242 @@
+{
+ "v": 5,
+ "dinos": [
+  {
+   "id": 1,
+   "sp": "trex",
+   "seed": 10,
+   "xp": 95,
+   "area": "valley",
+   "outfit": {
+    "hat": null,
+    "eyes": null,
+    "neck": null
+   },
+   "needs": {
+    "food": 0.6,
+    "fun": 0.6,
+    "love": 0.7
+   },
+   "ouch": null,
+   "plaster": 0,
+   "tricks": [
+    "jump"
+   ],
+   "learn": 0
+  },
+  {
+   "id": 2,
+   "sp": "triceratops",
+   "seed": 17,
+   "xp": 85,
+   "area": "valley",
+   "outfit": {
+    "hat": null,
+    "eyes": null,
+    "neck": null
+   },
+   "needs": {
+    "food": 0.6,
+    "fun": 0.6,
+    "love": 0.7
+   },
+   "ouch": null,
+   "plaster": 0,
+   "tricks": [
+    "jump"
+   ],
+   "learn": 0
+  },
+  {
+   "id": 3,
+   "sp": "stegosaurus",
+   "seed": 24,
+   "xp": 70,
+   "area": "valley",
+   "outfit": {
+    "hat": null,
+    "eyes": null,
+    "neck": null
+   },
+   "needs": {
+    "food": 0.6,
+    "fun": 0.6,
+    "love": 0.7
+   },
+   "ouch": null,
+   "plaster": 0,
+   "tricks": [
+    "jump"
+   ],
+   "learn": 0
+  },
+  {
+   "id": 4,
+   "sp": "velociraptor",
+   "seed": 31,
+   "xp": 45,
+   "area": "valley",
+   "outfit": {
+    "hat": null,
+    "eyes": null,
+    "neck": null
+   },
+   "needs": {
+    "food": 0.6,
+    "fun": 0.6,
+    "love": 0.7
+   },
+   "ouch": null,
+   "plaster": 0,
+   "tricks": [
+    "jump"
+   ],
+   "learn": 0
+  },
+  {
+   "id": 5,
+   "sp": "brachiosaurus",
+   "seed": 38,
+   "xp": 40,
+   "area": "beach",
+   "outfit": {
+    "hat": null,
+    "eyes": null,
+    "neck": null
+   },
+   "needs": {
+    "food": 0.6,
+    "fun": 0.6,
+    "love": 0.7
+   },
+   "ouch": null,
+   "plaster": 0,
+   "tricks": [
+    "jump"
+   ],
+   "learn": 0
+  },
+  {
+   "id": 6,
+   "sp": "ankylosaurus",
+   "seed": 45,
+   "xp": 12,
+   "area": "beach",
+   "outfit": {
+    "hat": null,
+    "eyes": null,
+    "neck": null
+   },
+   "needs": {
+    "food": 0.6,
+    "fun": 0.6,
+    "love": 0.7
+   },
+   "ouch": null,
+   "plaster": 0,
+   "tricks": [],
+   "learn": 0
+  }
+ ],
+ "nextId": 7,
+ "stars": 1,
+ "rewards": 5,
+ "unlocked": [
+  "look",
+  "cowboy",
+  "flowerbed",
+  "trampoline",
+  "beach",
+  "shades"
+ ],
+ "open": {
+  "food": true,
+  "visit": true,
+  "toys": true,
+  "night": true,
+  "look": true,
+  "dress": true,
+  "place": true,
+  "album": true,
+  "call": true,
+  "wash": true,
+  "whistle": true
+ },
+ "intro": 9,
+ "playT": 900,
+ "dayT": 0,
+ "wishes": 25,
+ "flowers": 3,
+ "found": [
+  "turtle",
+  "moon",
+  "dragonfly"
+ ],
+ "sights": [],
+ "sightAt": 900,
+ "tips": {
+  "give": 5,
+  "food": 7,
+  "toys": 4,
+  "visit": 6,
+  "sleep": 3,
+  "cuddle": 3,
+  "present": 3,
+  "poop": 2,
+  "water": 4,
+  "area": 2,
+  "whistle": 4,
+  "whistleCall": 2,
+  "whistleFace": 3,
+  "nestAway": 3,
+  "nestGo": 1,
+  "ptero": 1,
+  "brush": 3,
+  "seesaw": 3,
+  "trick": 4,
+  "photo": 2,
+  "dress": 1
+ },
+ "area": "beach",
+ "areas": {
+  "valley": {
+   "decor": [
+    {
+     "id": "balloons",
+     "u": 0.21,
+     "v": -1.24
+    },
+    {
+     "id": "roarrock",
+     "u": 0.8,
+     "v": -0.9
+    }
+   ],
+   "pending": null
+  },
+  "beach": {
+   "decor": [
+    {
+     "id": "pinwheel",
+     "u": -0.7,
+     "v": -1
+    }
+   ],
+   "pending": null
+  }
+ },
+ "night": false,
+ "sleepy": null,
+ "settings": {
+  "lang": null,
+  "sound": true,
+  "music": true,
+  "voice": true,
+  "mic": false,
+  "ouch": true,
+  "poop": true,
+  "sideways": true
+ },
+ "t": 1766300000000,
+ "fresh": []
+}

@@ -10,6 +10,7 @@ import { togetherSteps } from './smoke-together.mjs';
 import { runTug } from './smoke-tug.mjs';
 import { runToys2 } from './smoke-toys2.mjs';
 import { runSeesaw } from './smoke-seesaw.mjs';
+import { runTouch } from './smoke-touch.mjs';
 import { sightSteps } from './smoke-sights.mjs';
 import { binocSteps } from './smoke-binoc.mjs';
 import { runVisitors } from './smoke-visitors.mjs';
@@ -17,6 +18,8 @@ import { block3Steps } from './smoke-block3.mjs';
 import { species2Steps } from './smoke-species2.mjs';
 import { nightBoxSteps } from './smoke-nightbox.mjs';
 import { recordSaid, runVoice } from './smoke-voice.mjs';
+import { placesSteps } from './smoke-places.mjs';
+import { coachSteps } from './smoke-coach.mjs';
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 // (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
@@ -672,13 +675,19 @@ check('…and gets up again when the close-up ends', ((m, w, st) => m === 'play'
   { // a nest (or a gift box) right where it would stand: it stands on another side of its thing, not walks at the nest for 16 s (#126)
     const moved = await state(`(() => { const a = game.actors[0], F = game.favourites, V = a.pos.constructor; window.__wo = game.wishes.off; game.wishes.off = true;
       for (const w of [...game.wishes.list]) game.wishes._end(w, false, true);
-      a.stop(); a.setState('idle'); a.idleFor = 1e9; a.favNow = true; a.cool.fav = 0; F.go(a); const s1 = a.fav?.spot?.clone();
-      if (!s1) return { s1: null }; F._end(a.fav); a.fav = null; a.stop(); a.setState('idle'); a.idleFor = 1e9;
+      a.stop(); a.setState('idle'); a.idleFor = 1e9; a.favNow = true; a.cool.fav = 0; F.go(a); const s1 = a.fav?.spot?.clone(), thing = a.fav?.it;
+      if (!s1) return { s1: null };
+      // (a thing it stands on – the mud, a log – has no other side: a nest cannot be on its spot without being on the thing)
+      const onIt = Math.hypot(s1.x - thing.pos.x, s1.z - thing.pos.z) < 0.5; // (standOn puts it up to 0.45 m from the middle; standing beside is 0.6 m or more)
+      F._end(a.fav); a.fav = null; a.stop(); a.setState('idle'); a.idleFor = 1e9;
+      if (onIt) return { s1: [s1.x, s1.z].map((v) => +v.toFixed(2)), onIt: thing.id, clear: true };
       window.__nest = { pos: s1.clone(), radius: 0.8, test: true }; game.obstacles.push(window.__nest); window.__fv0 = F.visits;
-      a.favNow = true; a.cool.fav = 0; F.go(a); const s2 = a.fav?.spot;
+      a.favNow = true; a.cool.fav = 0; const g2 = F.go(a), s2 = a.fav?.spot;
+      // (every side taken, as near the fence: it does not go now, never into the nest; it tries again later)
+      if (!g2 && !a.fav) return { s1: [s1.x, s1.z].map((v) => +v.toFixed(2)), noSpot: true, clear: true, state: a.state };
       return { s1: [s1.x, s1.z].map((v) => +v.toFixed(2)), s2: s2 && [s2.x, s2.z].map((v) => +v.toFixed(2)), clear: !!s2 && s2.distanceTo(s1) > 0.8 + a.radius * 0.6 }; })()`);
-    const went = moved.clear && await page.waitForFunction('game.favourites.visits > window.__fv0', null, { timeout: 60000, polling: 100 }).then(() => true, () => false);
-    await state('(game.obstacles.splice(game.obstacles.indexOf(window.__nest), 1), game.wishes.off = window.__wo, game.actors[0].cool.fav = 1e9, 1)');
+    const went = moved.onIt || moved.noSpot ? true : moved.clear && await page.waitForFunction('game.favourites.visits > window.__fv0', null, { timeout: 60000, polling: 100 }).then(() => true, () => false);
+    await state('(window.__nest && game.obstacles.includes(window.__nest) && game.obstacles.splice(game.obstacles.indexOf(window.__nest), 1), window.__nest = null, game.wishes.off = window.__wo, game.actors[0].cool.fav = 1e9, 1)');
     check('…with a nest where it would stand, it stands on another side and still uses it (#126)', went, `(${JSON.stringify(moved)}, state ${await state('game.actors[0].state')})`);
     await until('!game.actors[0].fav && game.actors[0].state !== "fav"');
   }
@@ -754,6 +763,9 @@ await sightSteps({ page, state, until, check });
 
 // ball play (#68): the ball picture dragged out of the close-up's play row is a throw into the park; after the chase the
 // dinosaur may play on with it by itself (a kick, a nose push, a pounce, bouncing it on its nose) or with a friend
+// (a gift box waiting (stars from the binoculars' finds can fill the meter) keeps the close-up shut: opened first)
+await state('(game.present && game.openPresent(), 1)');
+await until('!game.present && !game.presentFlying && !game.rewards.active', 90000);
 await until('game.actors.length === 2 && game.mode === "play" && game.actors.every((a) => !a.frozen && !a.asleep)');
 await state('(() => { for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.items.clear(); for (const a of game.actors) { a.stop(); a.setState("idle"); a.idleFor = 30; } game.ballChoice = { moves: ["kick", "nose", "pounce", "juggle"], end: "leave", cap: 90 }; game.openVisit(game.actors[0]); return 1; })()');
 await until('game.mode === "visit" && game.visit.actor === game.actors[0]');
@@ -782,6 +794,10 @@ await state('(game.actors.forEach((a) => { a.stop(); a.setState("idle"); a.idleF
 // (close together: in a big park a slow machine can spend the whole meeting time walking over)
 await state('(() => { const [a, b] = game.actors, p = a.pos.clone(); p.x += a.sepR + b.sepR + 1.5 * (p.x > 0 ? -1 : 1); game.world.clamp(p, 0.8); b.pos.copy(p); return 1; })()');
 // (at eight steps a frame on a slow machine a whole squabble can pass between two looks: real speed for this bit)
+// (who takes one out of its tiff, with where from: printed when a squabble ends before its time)
+const tiffSpy = '(() => { window.__tiffOut = []; for (const a of game.actors.slice(0, 2)) { if (a.__ss0) a.setState = a.__ss0; const s0 = a.__ss0 = a.setState; a.setState = function (s, ...r) { if (this.state === "tiff" && s !== "tiff" && window.__tiffOut.length < 6) window.__tiffOut.push(this.data.sp + " → " + s + " @" + game.time.toFixed(1) + ": " + new Error().stack.split("\\n").slice(2, 5).map((l) => l.trim().replace(/^at /, "").replace(/\\(?https?:[^)]*\\/(src\\/[^)]*)\\)?/, "($1)")).join(" < ")); return s0.call(this, s, ...r); }; } return 1; })()';
+const tiffOut = async () => JSON.stringify(await state('window.__tiffOut')) + ' ' + (await state('JSON.stringify(game.actors.slice(0, 2).map((a) => [a.data.sp, a.stage, a.state, +a.stillT.toFixed(2), !!a.script]))'));
+await state(tiffSpy);
 check('two dinosaurs can squabble', await state('(window.__fast = game.fast, game.fast = 1, !!game.startSquabble(game.actors[0], game.actors[1])) && game.actors.every((a) => a.state === "tiff")'));
 const tiff = await state(`new Promise((done) => { const t0 = Date.now(), seen = []; const i = setInterval(() => {
   const s = game.squabble;
@@ -790,7 +806,7 @@ const tiff = await state(`new Promise((done) => { const t0 = Date.now(), seen = 
   else if (['grumble', 'bonk', 'sulk'].includes(s.phase) && game.fx.badges.length) { clearInterval(i); const ph = s.phase; game.actors[0].tap(); done(ph + ' → ' + s.phase); }
 }, 20); })`);
 await state('(game.fast = window.__fast, 1)');
-check('…a touch makes peace', / → makeup$/.test(tiff), `(${tiff})`);
+check('…a touch makes peace', / → makeup$/.test(tiff), `(${tiff}${/ → makeup$/.test(tiff) ? '' : '; ' + await tiffOut()})`);
 await until('!game.squabble');
 check('…and they are friends again', await state('game.actors.every((a) => !a.script && a.state !== "tiff" && !a.data.ouch) && game.save.stars > window.__st'), `(${await state('JSON.stringify({ st: game.actors.map((a) => [a.state, !!a.script, !!a.data.ouch]), stars: game.save.stars - window.__st, presents: game.save.presents ?? null })')})`);
 // a squabble about something: one snack drops between them; a second snack is the clever way out (a star, both eat)
@@ -799,8 +815,9 @@ await until('game.actors.every((a) => !a.busy && !a.asleep && !a.script)');
 await state('(game.items.clear(), game.actors.forEach((a) => { a.stop(); a.setState("idle"); a.idleFor = 30; }), game._checkMeter = () => {}, window.__st = game.save.stars, window.__fast = game.fast, game.fast = 1, 1)');
 await state('(() => { const [a, b] = game.actors, p = a.pos.clone(); p.x += a.sepR + b.sepR + 1.5 * (p.x > 0 ? -1 : 1); game.world.clamp(p, 0.8); b.pos.copy(p); return 1; })()'); // (close together, as above: seen 4.4 m apart and the squabble ran out while they walked over; #59 merge)
 const about = await state('game.actors[0].spec.likes[0]'), snack2 = await state('game.actors[1].spec.likes[0]');
+await state(tiffSpy);
 check('two dinosaurs can squabble about a snack', !!await state(`!!game.startSquabble(game.actors[0], game.actors[1], { about: ${JSON.stringify(about)} })`));
-await until('game.squabble && ["grumble", "bonk", "sulk"].includes(game.squabble.phase)');
+await until('game.squabble && ["grumble", "bonk", "sulk"].includes(game.squabble.phase)').catch(async (e) => { console.log('  out of the tiff: ' + await tiffOut()); throw e; });
 check('…the snack drops between them and nobody takes it', await state('(() => { const f = game.squabble.food; return !!f && !f.gone && f.contested === game.squabble && game.items.findFood(game.actors[0]) !== f; })()'));
 await state(`(game.give(${JSON.stringify(snack2)}, game.actors[1]), 1)`);
 check('…a second snack settles it at once', await state('!!game.squabble && game.squabble.clever === true && game.squabble.phase === "makeup"'));
@@ -1089,18 +1106,19 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.save.areas.valley?.pending?.kind === "egg"', 10000);
   await page.waitForTimeout(2200);
   check('a nest that does not fit here waits in the window of the area with room (it beckons)', await state('!game.present && document.querySelector(".areas .win[data-area=valley]").classList.contains("nest") && !game.here.pending'), await state('JSON.stringify(game.save.areas)'));
-  // (owner, after the areas: the hand keeps reminding while it waits, until he has found a waiting nest three times)
-  const remind = await state(`(() => { const H = game.hud, T = game.save.tips; H.hand?.classList.remove("show"); H._beckT = 13; H._beckHand = false; const n0 = T.nestAway ?? 0; window.__nestGo = T.nestGo ?? 0; H._beckon();
-    const x = parseFloat(H.hand?.style.left), y = parseFloat(H.hand?.style.top), w = document.querySelector(".areas .win[data-area=valley]").getBoundingClientRect();
-    return { shown: H.pointing, n: (T.nestAway ?? 0) - n0, near: x > w.left && x < w.right && y > w.top && y < w.bottom }; })()`);
-  check('…while it waits, the hand points at that window again now and then', remind.shown && remind.n === 1 && remind.near, JSON.stringify(remind));
+  // (owner, after the areas: the hand keeps reminding while it waits, until he has found a waiting nest three times: the coach, #133)
+  const remind = await state(`(() => { const C = game.coach; C.hide(); C.ready(); delete game.save.learn.nest; window.__nest = 0; C.log.length = 0;
+    for (let i = 0; i < 400 && !C.log.some((e) => e.skill === 'nest'); i++) game.step(0.05); // (20 s: another hand that ranks higher may come first, then the gap between hands)
+    const L = C.log.find((e) => e.skill === 'nest'), w = document.querySelector(".areas .win[data-area=valley]").getBoundingClientRect();
+    return { shown: !!L, key: L?.key, near: !!L && L.x > w.left && L.x < w.right && L.y > w.top && L.y < w.bottom, before: C.log.filter((e) => e.skill !== 'nest').map((e) => e.skill), open: game.hud.open, present: !!game.present }; })()`);
+  check('…while it waits, the hand points at that window (again now and then, until he has found a waiting nest three times)', remind.shown && remind.key === 'nest:valley' && remind.near, JSON.stringify(remind));
   await page.mouse.click(...await win('valley'));
   await until('game.save.area === "valley" && !game.travelling', 20000);
   await until('game.present && game.present.kind === "egg" && game.present.prop.landed', 20000);
-  check('…there it lands in the park, and the window stops beckoning (a waiting nest found: counted, the reminders end after three)', await state('!document.querySelector(".areas .win.nest") && game.save.tips.nestGo === window.__nestGo + 1'));
+  check('…there it lands in the park, and the window stops beckoning (a waiting nest found: counted, the reminders end after three)', await state('!document.querySelector(".areas .win.nest") && game.save.learn.nest === 1'));
   // a gift box that holds a place: a new area, its window pops in
   await state('(game.applyUnlock("snow"), 1)'); await page.waitForTimeout(800);
-  check('a gift box with a new place in it: a third window pops in (an empty area, ready for dinosaurs)', await state('document.querySelectorAll(".areas .win").length === 3 && !!document.querySelector(".areas .win[data-area=snow].arrive") && game.areasOwned.includes("snow")'));
+  check('a gift box with a new place in it: a third window pops in (an empty area, ready for dinosaurs)', await state('document.querySelectorAll(".areas .win").length === 3 && !!document.querySelector(".areas .win[data-area=snow]") && game.areasOwned.includes("snow")'));
   // four places on a phone held sideways: the windows shrink to stay in one column above the door (owner: "how this menu scale")
   await state('(game.applyUnlock("desert"), 1)'); await page.waitForTimeout(1200);
   const col = await state(`(() => { const w = [...document.querySelectorAll(".areas .win")].map((x) => x.getBoundingClientRect()), d = game.hud.door.getBoundingClientRect();
@@ -1597,7 +1615,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
     const perM = H / (2 * game.camera.position.distanceTo(b.s.position) * Math.tan(game.camera.fov * Math.PI / 360)); return { d: Math.round(Math.hypot(sx - hx, sy - hy)), size: Math.round(b.s.scale.x * perM), short: Math.min(W, H) }; })()`;
   await noPresent(); // (one may have come meanwhile: it comes first, #66)
   await state('(game.save.stars = 0, 1)');
-  await state('(() => { const a = game.actors.find((x) => !x.asleep); game.wishes.off = false; game.wishes.start(a, "sleepy"); game.wishes.off = true; game.select(a, false); game.openVisit(a); })()');
+  await state('(() => { const a = game.actors.find((x) => !x.asleep); game.wishes.off = false; game.wishes.start(a, "cuddle"); game.wishes.off = true; game.select(a, false); game.openVisit(a); })()'); // (a wish the close-up answers: a sleepy one rests there, without its bubble, #135)
   await page.waitForTimeout(300);
   const mid = await state(bub);
   await until('game.mode === "visit" && game.world.camPos.distanceTo(game.world.camFocus.pos) < 0.05', 20000);
@@ -1854,6 +1872,10 @@ await block3Steps({ browser, base, check });
 await species2Steps({ browser, base, check });
 // a gift box at bedtime (#128): the night puts a box, a nest or a big present out of sight, it lands again in the morning (a page of its own)
 await nightBoxSteps({ browser, base, check });
+// a dinosaur never has no place (#144): a full place opens the next one for the nest, a box waiting there makes it skip that
+// place, a nest with nowhere to go waits until a box is opened, a loaded park of five in one place (pages of their own)
+await placesSteps({ browser, base, check });
+await coachSteps({ browser, base, check }); // the pointing hand: one owner, ready buttons only, re-aimed, never covered (#133)
 
 // a close-up's audience on a phone held sideways (#99): they may wait outside the fence (never in the trees), a tap on
 // one of them is a wave (only the faces switch the close-up), and afterwards everybody is back inside
@@ -2054,6 +2076,8 @@ await runTug({ browser, base, check, errors });
 await runToys2({ browser, base, check, errors });
 // the seesaw (a pair rides it, or one alone with him as the other rider): in a page of its own (tools/smoke-seesaw.mjs)
 await runSeesaw({ browser, base, check, errors });
+// touching (play test with parents, #130–#132): food let go beside a dinosaur, pats, a dinosaur that holds still
+await runTouch({ browser, base, check, errors });
 
 // the tent (#106): a baby crawls in, turns round and peeks its head out of the door, then hops out again; a tap on the tent
 // while it peeks is a "boo!" (it comes out giggling at once). Never stuck inside, never one in a game or asleep

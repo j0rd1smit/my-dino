@@ -1644,6 +1644,44 @@ failing step log more instead of re-running it:
   and the check verifies the result with the thorough one. The first cheap look missed the binoculars' front ends in
   a baby Parasaurolophus's jaw (the thorough one said 32 %): probe the ends of the biggest piece, not only its middle.
 
+## One owner for the pointing hand (#133, December 2026)
+
+- **Measure a button only once it stands at its own size.** Every arrival hand was aimed at
+  `getBoundingClientRect()` in the same frame as the `arrive` class (a pop from scale 0): the
+  rect had width 0, so the hand was never drawn, and the tests (which checked a counter) never
+  noticed. The `arrive` class was never taken off either, so the `.fresh:not(.arrive)` glow never
+  played. Now `popIn()` removes the class on `animationend`, and the coach refuses an element that
+  still has it or is drawn below 80 % of its layout width. Check what a test *sees* (the coach's
+  log of drawn shows), not a counter of attempts.
+- **`elementFromPoint` is not "is it covered".** The open pocket lets taps through between its
+  things (`#hud > *` has `pointer-events: none`; the id rule beats `.pocket`'s `auto`), so at a
+  gap the park is "on top" while the pocket covers it to the eye. The coach also checks the
+  pocket's rectangle.
+- **Count what the child did, never what was shown.** Half the old `tips` counters counted hands
+  shown (some even hands that were never drawn), so a hint could stop before it had once been
+  seen, and a child who could not do it was never shown again. `coach.done(skill)` is called
+  from the game's own paths (give, useItem, pet …), so the pace bot learns the same way a child
+  does, and the one-per-1.5-s limit stops a mash from teaching anything.
+- **A migration can use what the park shows, not only old counters.** Transfer links never
+  carried `tips`, so a moved park would have got every hand again; the floor (wishes answered,
+  presents opened, piles scooped, sights found) gives an old or moved park its learned skills.
+- **The coach's clock is game time from the page's start.** A smoke step that compares `log[].t`
+  must take the clock when the step begins (`coach.clock`), not assume 0; `coach.ready()` clears
+  the distance to the last cue, the finger and the budget so each step starts clean.
+- A scenario save is format 5 and goes through the migration: `baby-grows` (12 wishes) already
+  knows feeding and stroking. A test of a hand sets `save.learn = {}` first.
+- **An endless animation breaks "wait until it stops moving".** The quick smoke waited for every
+  animation on the food picture to end before tapping it; once the wished food got the endless
+  `want` wiggle (#134) the wait always ran its 10 s out, and at `fast=8` that is long enough for the
+  pocket's 25 s auto-fold: the tap hit nothing, one run in three. Wait for the animations that end
+  (the pop), name the endless ones.
+- **A test page carries over what the last step left lying.** Food from an earlier section was
+  eaten during a later one: it paid that section's wish (gone mid-check) and its reward set
+  `growing`, which hides a bubble for 1.4 s. `calm` now clears the items too, and a step that taps a
+  bubble steps the game until the bubble is drawn.
+- **`_grow` stubbed out must still clear `growing`**: `reward()` sets the flag and leaves the
+  clearing to `_grow`; a stub that does nothing hides every wish bubble of that dinosaur for good.
+
 ## The binoculars' handling and first looks (#138, #136, December 2026)
 
 - **"Slow" was not lag.** The slide was already one to one (fov / height radians a pixel) with a
@@ -1695,3 +1733,85 @@ failing step log more instead of re-running it:
   installing): what the page fetched before that is not kept. `speech.warm()` waits for `controllerchange` and asks
   for voices.json and the manifest again, then the clips. Checked headless by registering sw.js on localhost by hand,
   warming, going offline and reloading: the clip played from the cache.
+
+## Reordering the gift ladder (#143, #144, December 2026)
+
+- **A reorder is safe because nothing stores a rung.** `save.unlocked` is a set of ids (in the order they came),
+  `_nextUnlock` takes the first id not in it, and a box's price goes by `save.rewards` (how many boxes), not by which id
+  is in it. The one rung assumption hid in a constant: `UNLOCK_ORDER.slice(0, 24)` meant "the ladder as it was before
+  `allDone`", which a reorder silently changes. Such a list must be written out and frozen (`FIRST_LADDER`). Grep for
+  `slice(`, `indexOf` and `[n]` on an ordered list before reordering it.
+- **A reorder reaches old parks in one go.** A mid-game park lacked exactly the toys that moved forward, so the new
+  order would have handed it four toys one box after another. Simulate "the next ten boxes for a park that stopped at
+  rung k" for several k before deciding (the design is in the #143 work); a three-line rule (`_nextUnlock`: never a
+  third toy in a row) fixed it for every park without a migration.
+- **The issue drafts' numbers were from older runs.** "Three and a half hours without a toy" came from the 45-gift
+  run (box 36 at 262 min); measured on the 60-gift game it was 2¾ h. "Stuck with 16 species" is off by one (a nest is
+  due only while a species is missing: 16 fit). Re-measure before quoting.
+- **`pace.mjs` prints only at the end**: a 600-minute run takes about an hour of wall time, and a server that dies in
+  between loses it all. Start the server as a background task of its own, not with `nohup … &` inside a shell call
+  (that one was gone after the call ended).
+- **A later baby grows at `BABY_RATE`** (0.5 from the fourth on): `xp = 19; reward(a, 'test', 1, 0)` leaves the fourth
+  at 19.5, still a baby. Start a test's "one more point" just under the line (19.95).
+
+## A fallback that returns the first choice is often the blocked one (December 2026)
+
+`standBeside` (favourites.js) tried six sides of a favourite thing and, when none was free, fell back to the
+first one: for a thing near the fence with a nest on its one open side that *is* the nest, so the dinosaur
+walked into it (the #126 smoke step failed now and then, depending on where the decoration had been put).
+A seeded repro (move the thing and the dinosaur to 40 random places, put a nest on its spot, ask again) found
+it 11 times in 40; adding a free spot pulled in from the fence and the two sides in front of the thing as last
+choices made it 0 in 120. Lesson: when a step depends on where something random landed, write the 40-layout
+repro first: one failing run in the suite is a symptom, the repro gives the rate and proves the fix.
+A later run found a third layout (a big dinosaur in a small park, every side taken): now a side blocked only by
+decorations is still used as before (they never move), but a nest, a box, the seesaw or a trampoline on every side
+means no visit now; it tries again later.
+
+## Touching, after the play test with parents (#130–#132, December 2026)
+
+- **The drag out of the pocket worked in Chromium, mouse and touch alike** (CDP touch events through the browser's own
+  hit testing, a small and a big park). What failed for the parents was what came after: food let go beside the
+  dinosaur (not within 0.9 m of its body, which on a tablet is a few pixels for a baby at the back) lay on the grass,
+  and food found on the grass ended the wish silently. Measure "near" on the screen, relative to how big the dinosaur
+  looks (`Game._feedTarget`), and let the one wishing for it pay when it eats food he put down (`Food.putAt`).
+- **Follow a drag on the window, not on the button it started on.** A pocket that redraws mid-drag (a wish, the screen
+  turning) took the button, its listeners and its pointer capture with it, and the ghost stayed on the screen forever.
+  `Hud._endDrag` also puts the food down where the finger last was when a browser cancels the pointer once the picture
+  is out over the park (an older touch browser starts a pan), and a non-passive `touchmove` on the pocket stops the pan.
+  Not proven on the real tablet: these are the likely ways a drag dies there, none could be seen here.
+- **Time a finger on the wall clock as well as the game clock.** The game clock is capped at 50 ms a frame, so on a
+  tablet at 10 fps it runs at half speed and "0.32 s before a stroke counts" was 0.64 s. `Game._stroking` takes
+  whichever comes first.
+- **A tap is a pat when it follows a touch.** Counting every tap as a cuddle would turn a toddler's tap-tap-tap of hellos
+  into tricks under the finger (spin, hop: the dinosaur "moved a lot"); a tap within 1.6 s of the last touch on it, or on
+  one that wishes for a cuddle, is a nuzzle instead, and pats and strokes fill one meter on the dinosaur (`Actor.cuddle`),
+  shared by the park and the close-up, so a stroke in one and pats in the other add up.
+- **Stopping at the source is simpler than stopping in the mover.** A held dinosaur (`Actor.stillT`) is not stopped
+  every frame in `_move`; instead the things that start it walking by itself (its own `think`, a wish walk, a game
+  of their own, following another finger on the ground, a ground tap's "come and look") ask `underFinger` first. Toys
+  he brings still call it: that is him asking.
+- **Test aims must be taken in the page, at the moment of the touch.** The camera drifts (zoom-follow) and dinosaurs
+  walk between a `page.evaluate` that aims and a CDP touch that lands, so a "drop on it" landed on the T. rex beside it.
+  Freeze the others and place the target in the open before aiming.
+- **A critic's "rewarded for the wrong thing" fix can cost the pace a lot.** Taking the tap's free-play star away while
+  a dinosaur wishes for something else (a critic saw a tap on a ball-wisher pay) moved the first star from 0.16 to up
+  to 1.7 minutes and the casual child's second dinosaur from 2.8–4.5 to 6.2–11.1 minutes in `tools/pace.mjs 30 2`:
+  a new game's baby almost always has a wish open. The tap now shows the wish instead of a trick and keeps its star;
+  whether it should is a question for the owner. Run pace on main and on the branch the same day: the table in
+  game-loop.md is from an older game.
+
+## Steps that pass in a worktree and fail in the full suite (December 2026, play test 3 merges)
+
+Five merges in a row passed their own modules and failed in the full suite. Every failure was a step that
+assumed one layout or one exact number, where the full suite's long-lived page has another:
+- **the species in the main page varies** (a T. rex at its roar rock, an Ankylosaurus in its mud): a step about
+  "the spot beside its thing" must know things it stands on (`standOn`, up to 0.45 m from the middle);
+- **a moving sight** (the dragonfly) is gone by the time a step waits for it to be found "again";
+- **a first find always pays its star**, so a glide can pay two; "no second star" means "no more than before";
+- **a star too many fills the meter, and a gift box blocks the close-up** two steps later: a failure there is
+  usually an earlier step's extra star (open the box first);
+- **a stroked dinosaur holds still 1.5 s** (#132) and joins no game: a test's calm-down must clear `stillT`;
+- **a timer counted from a touch inside a sheet** that is opened from outside it closed the sheet at once on a
+  page older than a minute (a real bug only the long suite page showed).
+Lesson: a new module's steps should start from a known layout (place the dinosaur, clear the park) and compare
+with the state before them, not with absolute numbers; and a long page is a test condition of its own.
