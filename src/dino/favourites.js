@@ -749,7 +749,7 @@ export class Favourites {
     if (!FAVOURITE_IDS.includes(it.id)) return;
     for (const a of G.actors) {
       if (a.removed || favouriteOf(a.data.sp) !== it.id) continue;
-      if (G.wishes.did(a, 'place', it.id)) G._tip('place');
+      G.wishes.did(a, 'place', it.id);
       a.cool.fav = 0; a.favNow = true;
       if (a.state === 'idle' || a.state === 'sit') a.idleFor = Math.min(a.idleFor, a.stateT + rand(1.4, 2.2));
     }

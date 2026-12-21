@@ -79,6 +79,8 @@ for (let i = 0; i < N; i++) {
     await touch('touchEnd', []);
   } else { const p = pt(); await touch('touchStart', [p]); await sleep(500 + rnd() * 1400); await touch('touchEnd', []); }
   await sleep(40 + rnd() * 160);
+  // the pointing hand is the coach's (#133): never a hand on screen while it shows nothing (a hand at nothing)
+  if (await page.evaluate('!!(game.hud.hand?.classList.contains("show") && !game.coach?.showing)').catch(() => false)) errors.push(`${last}: a pointing hand on screen while the coach shows nothing`);
   } catch (e) { errors.push(`${last}: ${e.message.split('\n')[0]}`); }
   if (errors.length) { console.log(`stopped after ${i + 1} actions`); break; }
 }

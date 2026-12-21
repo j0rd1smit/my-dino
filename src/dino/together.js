@@ -1157,7 +1157,7 @@ const GAMES = {
             if (g.t - g.upAt > g.upFor) { s.swingTo(i); g.upAt = null; }
           }
           // nothing from him for a while: the hand shows where (the first few times), then it hops off happy
-          if (!g.pushes && !g.hinted && g.bt > 3 && (G.save.tips.seesaw ?? 0) < 3) { g.hinted = true; g.hintAt = g.t; G._tip?.('seesaw'); G.coach?.offer('seesaw', { key: 'seesaw', at: { world: () => (G.together.game === g ? s.tubAt(1 - i, new THREE.Vector3()) : null) }, secs: 2.4, prio: 50, ttl: 1.5 }); }
+          if (!g.pushes && g.bt > 3) G.coach?._want('seesaw', { key: 'seesaw', at: { world: () => (G.together.game === g && !g.pushes ? s.tubAt(1 - i, new THREE.Vector3()) : null) }, secs: 2.4, ttl: 0.2 }); // (until he has pushed it twice: ui/coach.js)
           // while it waits at the bottom the empty end gives a little bob now and then: "push me" (a hint that never runs out)
           if (!s.moving && s.lowSide() === i && g.t - (g.bobAt ?? g.t - 1.5) > 2.5) { g.bobAt = g.t; s.wob = Math.max(s.wob, 0.6); }
           if (!s.moving && s.lowSide() === i && (g.pushes ? g.t - g.lastPush > 7 : g.bt > 10)) GAMES.seesaw.finish(g);
@@ -1208,7 +1208,8 @@ const GAMES = {
       if (g.beat === 'come') { g.queued = true; return; } // (not in yet: it goes up as soon as it sits)
       const a = g.players[0], i = g.sides.get(a);
       g.pushes++; g.lastPush = g.t; g.log.push('push');
-      if (g.hintAt != null && g.t - g.hintAt < 2.4) { G.coach?.hide('seesaw'); g.hintAt = null; } // (he got it: the hand goes, it would point at empty grass)
+      G.coach?.done('seesaw');
+      G.coach?.hide('seesaw'); // (he got it: the hand goes, it would point at empty grass)
       G.items._byChild(s);
       if (s.lowSide() === i && !s.moving) { // the empty end goes down: up goes the rider
         s.pushAt[1 - i] = G.time; s.bigPop = big;

@@ -295,7 +295,6 @@ export class Wishes {
   _pay(a, kind) {
     const G = this.game;
     this.done++;
-    if (kind === 'cuddle') G._tip('cuddle');
     G.save.wishes = (G.save.wishes ?? 0) + 1;
     G.fx.stars(a.centre(), 7);
     if (kind === 'sleepy') G.fx.hearts(a.bubbleAnchor(), 3); // (good morning!)

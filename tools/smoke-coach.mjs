@@ -1,6 +1,7 @@
 // Smoke steps for the coach, the one owner of the pointing hand (#133, src/ui/coach.js): the hand shows a new
 // button once it has popped in (not at scale 0), one cue at a time, the most important first, re-aimed at a
-// dinosaur that walks, never on something covered or during a big moment. Part of the full suite
+// dinosaur that walks, never on something covered or during a big moment; an ignored hand comes back further
+// apart, a learned one never again, a mash counts once, and the grown-ups can bring them all back. Part of the full suite
 // (tools/smoke.mjs calls coachSteps), in a page of its own (dev/scenarios.json "baby-grows"); it runs alone too:
 //   node tools/smoke-coach.mjs              (BASE=http://localhost:8135 for another server)
 // The game is stepped inside the page (game time), the hand's shows are read from `game.coach.log` (recorded,
@@ -22,8 +23,11 @@ export async function coachSteps({ browser, base, check }) {
   // game seconds, stepped in the page (the coach runs in Game.step)
   const run = (sec, until = 'false') => state(`(() => { for (let i = 0; i < ${sec} * 20; i++) { game.step(0.05); if (${until}) return +game.time.toFixed(2); } return null; })()`);
   // nothing asks for anything, nothing of its own accord; the hand's log starts empty
-  const calm = `(game._eggDue = () => false, game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false,
-    game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.hud.foldPocket(), game.coach.hide(), game.coach.log.length = 0, game.idle = 0, 1)`;
+  // (and nothing learned yet: the scenario's park is old enough for the floor of format 6 to have learned feeding)
+  const calm = `(game._checkMeter = () => {}, game._grow = () => {}, game._eggDue = () => false, game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false,
+    game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.hud.foldPocket(), game.held = null, game.hud.setHeld(null),
+    game.hud.fresh.clear(), game.save.learn = {}, game.coach.hide(), game.coach.ready(), game.coach.log.length = 0, game.idle = 0, 1)`;
+  const shows = (skill) => state(`game.coach.log.filter((e) => e.skill === '${skill}').map((e) => e.t)`);
   const hand = `(() => { const h = game.hud.hand; return h && h.classList.contains('show') ? { x: parseFloat(h.style.left), y: parseFloat(h.style.top) } : null; })()`;
 
   await tp.goto(base + '/?try=baby-grows&autostart=1&q=1&nosw=1&still=0&fast=1', { waitUntil: 'load' });
@@ -49,9 +53,9 @@ export async function coachSteps({ browser, base, check }) {
   await state(calm);
   await run(1);
   const two = await state(`(() => { const C = game.coach;
-    C.offer('feed', { key: 'feed:tile', ...game.hud.btnCue(game.hud.cats.food), prio: 60, ttl: 5 });
+    C.offer('feed', { key: 'feed:tile', ...game.hud.btnCue(game.hud.cats.food), prio: 60, ttl: 5, gaps: [0] });
     const first = C.showing?.key;
-    C.offer('present', { key: 'present:t', at: { x: 400, y: 400 }, prio: 100, ttl: 8 });
+    C.offer('present', { key: 'present:t', at: { x: 400, y: 400 }, prio: 100, ttl: 8, gaps: [0] });
     const still = C.showing?.key;
     return { first, still }; })()`);
   await run(8);
@@ -62,7 +66,7 @@ export async function coachSteps({ browser, base, check }) {
   // 3. re-aimed every frame: the hand stays on a dinosaur that walks across the park
   await state(calm);
   const walk = await state(`(() => { const a = game.actors[0], V = a.pos.constructor; a.goTo(new V(-a.pos.x || 2, 0, a.pos.z), {});
-    game.coach.offer('pet', { key: 'pet:t', at: { actor: a }, gesture: 'rub', secs: 3, ttl: 2 });
+    game.coach.offer('pet', { key: 'pet:t', at: { actor: a }, gesture: 'rub', secs: 3, ttl: 2, gaps: [0] });
     const out = []; for (let i = 0; i < 50; i++) { game.step(0.05); const h = game.hud.hand, p = a.centre(new V()).project(game.camera);
       if (game.coach.showing) out.push(Math.hypot(parseFloat(h.style.left) - (p.x * 0.5 + 0.5) * innerWidth, parseFloat(h.style.top) - (-p.y * 0.5 + 0.5) * innerHeight)); }
     return { n: out.length, max: Math.round(Math.max(...out)), moved: a.state }; })()`);
@@ -71,24 +75,58 @@ export async function coachSteps({ browser, base, check }) {
   // 4. never on something covered: the food tile behind an open sheet, a dinosaur behind the open pocket
   await state(calm);
   const covered = await state(`(() => { const C = game.coach, H = game.hud; H.openAlbum();
-    C.offer('feed', { key: 'feed:sheet', ...H.btnCue(H.cats.food), ttl: 0.5 }); for (let i = 0; i < 6; i++) game.step(0.05);
+    C.offer('feed', { key: 'feed:sheet', ...H.btnCue(H.cats.food), ttl: 0.5, gaps: [0] }); for (let i = 0; i < 6; i++) game.step(0.05);
     const underSheet = C.log.some((e) => e.key === 'feed:sheet'); C.hide(); H.closeOverlay();
     H.openPocket('toys'); const r = H.pocket.getBoundingClientRect();
-    C.offer('poop', { key: 'poop:pocket', at: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, ttl: 0.5 }); // (a plain point: drawn wherever)
+    C.offer('poop', { key: 'poop:pocket', at: { x: r.left + r.width / 2, y: r.top + r.height / 2 }, ttl: 0.5, gaps: [0] }); // (a plain point: drawn wherever)
     const plain = C.showing?.key; C.hide();
     const ray = game._ray(r.left + r.width / 2, r.top + r.height / 2), g = game._ground(ray, false); // a spot in the world behind the pocket's middle
-    C.offer('poop', { key: 'poop:world', at: { world: g }, ttl: 0.5 }); for (let i = 0; i < 6; i++) game.step(0.05);
+    C.ready(); C.offer('poop', { key: 'poop:world', at: { world: g }, ttl: 0.5, gaps: [0] }); for (let i = 0; i < 6; i++) game.step(0.05);
     const behind = C.log.some((e) => e.key === 'poop:world'); H.foldPocket();
     return { underSheet, plain, behind, g: !!g }; })()`);
   check('coach: never a hand on something covered (a button under the album, a spot behind the open pocket)', !covered.underSheet && covered.plain === 'poop:pocket' && covered.g && !covered.behind, JSON.stringify(covered));
 
   // 5. a big moment: no hand during a growing-up show, and one on screen goes
   await state(calm);
-  const big = await state(`(() => { const C = game.coach; C.offer('pet', { key: 'pet:big', at: { actor: game.actors[0] }, gesture: 'rub', ttl: 3 });
+  const big = await state(`(() => { const C = game.coach; C.offer('pet', { key: 'pet:big', at: { actor: game.actors[0] }, gesture: 'rub', ttl: 3, gaps: [0] });
     const before = C.showing?.key, gs = game._growStep; game._growStep = () => {}; game.growShow = { fake: true }; game.step(0.05); const during = C.showing?.key ?? null;
-    C.offer('pet', { key: 'pet:big2', at: { actor: game.actors[0] }, gesture: 'rub', ttl: 3 }); for (let i = 0; i < 10; i++) game.step(0.05);
+    C.offer('pet', { key: 'pet:big2', at: { actor: game.actors[0] }, gesture: 'rub', ttl: 3, gaps: [0] }); for (let i = 0; i < 10; i++) game.step(0.05);
     const still = C.showing?.key ?? null; game.growShow = null; game._growStep = gs; return { before, during, still }; })()`);
   check('coach: never during a big moment (a growing-up show): the hand goes and nothing new comes', big.before === 'pet:big' && big.during === null && big.still === null, JSON.stringify(big));
+
+  // 6. ignored, it comes back, calmer each time: a food wish nobody answers for 45 s (the hand on the food tile)
+  await state(calm);
+  const t0 = await state(`(game.wishes.start(game.actors[0], 'food'), game.coach.clock)`);
+  await run(45, '!game.wishes.list.length');
+  const fed = await shows('feed'), gaps = fed.slice(1).map((t, i) => +(t - fed[i]).toFixed(1));
+  check('coach: a hand he ignores comes back, further apart each time (soon, then calmer)', fed.length >= 3 && fed[0] - t0 < 3 && gaps.every((g, i) => i === 0 || g >= gaps[i - 1]), JSON.stringify({ t0, fed, gaps }));
+
+  // 7. a mash counts once; done three times (2 s apart): learned, and no hand for it any more, the tile still wiggles
+  await state(calm);
+  const mash = await state(`(() => { const a = game.actors[0]; for (let i = 0; i < 5; i++) { game.give('meat', a); game.step(0.05); } return game.save.learn.feed ?? 0; })()`);
+  await run(2); await state(`(game.give('meat', game.actors[0]), 1)`); await run(2); await state(`(game.give('meat', game.actors[0]), 1)`);
+  const learned = await state('game.save.learn.feed ?? 0');
+  await state('(game.items.foods.slice().forEach((f) => f.remove?.()), game.coach.log.length = 0, game.wishes.start(game.actors[0], "food"), 1)');
+  await run(30, '!game.wishes.list.length');
+  const after = await shows('feed');
+  check('coach: a mash of five gives counts once; three gives and feeding is learned: no hand for a food wish any more', mash === 1 && learned === 3 && !after.length, JSON.stringify({ mash, learned, after }));
+
+  // 8. the grown-ups' "show the hints again": everything is new, the next food wish gets its hand again
+  await state('(game.wishes.quiet(game.actors[0]), game.coach.forget(), game.coach.log.length = 0, game.wishes.start(game.actors[0], "food"), 1)');
+  const forgot = await state('Object.keys(game.save.learn).length');
+  await run(6, 'game.coach.log.some((e) => e.skill === "feed")');
+  const again = await shows('feed');
+  check('coach: "show the hints again" forgets what he learned, and the hand comes again', forgot === 0 && again.length >= 1, JSON.stringify({ forgot, again }));
+
+  // 9. a finger on the screen: no new hand while it is down, nor in the second after
+  await state(calm);
+  await state(`(game.coach.finger = true, game.coach.offer('pet', { key: 'pet:f', at: { actor: game.actors[0] }, gesture: 'rub', ttl: 9, gaps: [0] }), 1)`);
+  await run(2);
+  const whileDown = (await shows('pet')).length;
+  await state('(game.coach.finger = false, game.coach.liftAt = game.coach.clock, 1)');
+  await run(0.5); const soon = (await shows('pet')).length;
+  await run(1.5); const later = (await shows('pet')).length;
+  check('coach: no new hand while his finger is on the screen, nor in the second after he lets go', whileDown === 0 && soon === 0 && later === 1, JSON.stringify({ whileDown, soon, later }));
 
   check('coach: no page errors', !errs.length, errs.join('\n'));
   await ctx.close();

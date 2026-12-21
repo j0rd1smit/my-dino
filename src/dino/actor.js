@@ -266,7 +266,7 @@ export class Actor {
     this.petHeartT -= dt;
     this.data.needs.love = Math.min(1, this.data.needs.love + dt * 0.22);
     if (this.petHeartT < 0) { this.petHeartT = 0.55; this.game.fx.hearts(this.bubbleAnchor(), 1); if (Math.random() < 0.5) this.say('purr'); }
-    if (this.petAcc > 1.4) { this.petAcc = -1.5; if (!this.game.wishes.did(this, 'cuddle')) this.reward('pet', 1, 50); }
+    if (this.petAcc > 1.4) { this.petAcc = -1.5; this.game.coach?.done('pet'); if (!this.game.wishes.did(this, 'cuddle')) this.reward('pet', 1, 50); } // (stroked to the purr: the stroking hand has done its job)
   }
 
   /** The finger is on the ground: come here! */

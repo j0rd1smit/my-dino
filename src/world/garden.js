@@ -29,7 +29,6 @@ export class Garden {
     this.dryT = rand(100, 200) / this.K;
     this.pour = null; // the can on its way: { T, mesh, t, phase, from, to }
     this.waterings = 0; // by the child (tests)
-    this.pointT = 0;
   }
 
   get K() { return Math.min(this.game.careK ?? 1, 6); }
@@ -76,7 +75,6 @@ export class Garden {
     this._droop(T, 1);
     G.audio.sfx('wobble');
     G.fx.burst('crumb', this.spot(T).setY(0.3), 5, { speed: 0.5, up: 0.6, gravity: -3, life: 1, size: 0.1, colors: [0xb59a6a, 0x8a6238] }); // a falling petal or two
-    this.pointT = 6;
     G.hud.refreshWater();
     return true;
   }
@@ -95,7 +93,7 @@ export class Garden {
     if (byChild) {
       G.audio.sfx('heal');
       G.giveStar(p.clone().setY(0.9));
-      G._tip('water');
+      G.coach?.done('water');
       this.waterings++;
       for (const a of G.actors) if (!a.busy && !a.asleep && !a.removed && a.distTo(p) < 6) { a.lookTarget = p.clone().setY(0.5); a.lookTime = 2.5; }
     }
@@ -117,13 +115,7 @@ export class Garden {
       if (G.mode === 'play' && !G.still) S.age += dt * this.K; // (nobody there: the rain does not come for them either)
       // nobody came with the can: the rain does it
       if (S.age > THIRST_TIME && !this.pour && !G.weather?.shower) G.weather?.start('thirst');
-      // the first times, the hand shows the can
-      this.pointT -= dt;
-      if (this.pointT < 0 && G.mode === 'play' && (G.save.tips.water ?? 0) < 2) {
-        // (one hint at a time: while the hand shows a wish, it waits its turn: the coach, ui/coach.js; lead, review of #73)
-        if (G.hud.pointing) this.pointT = 2;
-        else { this.pointT = 8; G.coach.offer('water', { key: 'water', at: G.hud.can, prio: 50, ttl: 2 }); }
-      }
+      // (the hand shows the can until he has watered twice: ui/coach.js)
     } else if (!this.pour) {
       if (this._canStart()) { this.dryT -= dt * this.K; if (this.dryT <= 0) { if (!this.wilt()) this.dryT = 30 / this.K; } }
     }

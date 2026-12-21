@@ -14,9 +14,8 @@ import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, repl
 import { qrcode } from '../../vendor/qrcode.mjs';
 import { photoOf, allPhotos, setPhotos, clearPhotos } from '../engine/photos.js';
 import { isPhone, canFullscreen, holdToAct, toggleFullscreen, isFullscreen } from '../engine/screen.js';
+import { ARRIVE_SKILL } from './coach.js';
 
-/** Which skill a button's arrival teaches (ui/coach.js). */
-const ARRIVE_SKILL = { food: 'feed', toys: 'toys', night: 'moon', look: 'look', place: 'place', album: 'album', whistle: 'whistle', dress: 'door', visit: 'door' };
 /** The picture of each game in the close-up's play row. */
 const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin, speak, bow, roll)
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -142,6 +141,7 @@ export class Hud {
     this.whistle.addEventListener('animationend', (e) => { if (e.animationName === 'want') this.whistle.classList.remove('call'); }); // (the wiggle ends: a press pops it again)
     this.callRow = el('div', 'callrow hidden');
     this.bar.append(this.door, this.whistle, this.ledge, this.moon, this.callRow);
+    this.fresh = new Map(); // buttons that have just arrived and glow until pressed: the coach's hand shows them
     this.tray = this.pocket = el('div', 'pocket hidden'); // (tray: the old name, kept for the tests and the scenes)
     this.page = 0;
     this.faces = el('div', 'faces'); // in the close-up: who else can come (a tap on a face)
@@ -374,10 +374,9 @@ export class Hud {
     popIn(b); b.classList.add('fresh');
     const calm = () => b.classList.remove('fresh');
     b.addEventListener('pointerdown', calm, { once: true });
-    setTimeout(calm, 30000);
-    // (the close-up arrives with "stroke me": there the hand shows the dinosaur, not the button)
-    // (the hand comes once the pop is over: the coach waits until the button stands at its own size)
-    if (!this.open && key !== 'visit' && G.mode === 'play' && !G.quietArrivals?.delete(key)) G.coach.offer(ARRIVE_SKILL[key] ?? key, { key: 'arrive:' + key, ...this.btnCue(b), prio: 80, ttl: 4 });
+    setTimeout(calm, 60000);
+    // the hand shows it while it glows (ui/coach.js: once the pop is over, again now and then, a minute at most)
+    if (!G.quietArrivals?.delete(key)) this.fresh.set(key, { b, skill: ARRIVE_SKILL[key] ?? key });
   }
 
   /** The door shows the face of the dinosaur it goes to (in the park), or of the one being visited (the way back). */
@@ -462,12 +461,13 @@ export class Hud {
 
   // -------------------------------------------------------------- pockets
   /** A press on a bottom button: the door, the moon, or a ledge tile (its pocket). */
-  _cat(id) {
+  /** A tile or round button was pressed (via: how a close-up was asked for, Game.openVisit). */
+  _cat(id, via = 'door') {
     const G = this.game;
     if (id === 'sleep') { G.setNight(!G.night); return; }
     if (id === 'water') { G.waterHere(); return; }
     if (id === 'call') { G.callAll(false); return; } // (no button any more: kept for the grown-ups' tools)
-    if (id === 'visit') { if (G.mode === 'visit') G.closeVisit(); else { this.foldPocket(); G.openVisit(this.doorActor); } return; } // (the one whose face is on the door) // the door: in, and the same door out
+    if (id === 'visit') { if (G.mode === 'visit') G.closeVisit(); else { this.foldPocket(); G.openVisit(this.doorActor, via); } return; } // (the one whose face is on the door) // the door: in, and the same door out
     if (id === 'dress' && G.mode !== 'visit') { G.openDress(); return; }
     if (this.open === id) { this.foldPocket(); return; }
     this.openPocket(id);
@@ -638,6 +638,8 @@ export class Hud {
 
   /** A wish of the one in the close-up began or ended: its pocket opens by itself, or the picture stops beckoning. */
   wishChanged(started) { if (started) this.autoPocket(); else this.refreshTray(); }
+  /** A wish ended: the ring round its picture in an open pocket goes (Wishes._end). */
+  refreshWish() { if (this.open) this.refreshTray(); }
 
   /** The close-up has begun (or moved to another dinosaur). */
   enterVisit() {
@@ -724,12 +726,12 @@ export class Hud {
         if (!D || D.dirty || onPark() || D.id !== id || Math.hypot(e.clientX - D.x, e.clientY - D.y) > 24 || performance.now() - D.t > 900) return;
         pop(w);
         const nest = G.save.areas[id]?.pending?.kind === 'egg';
-        if (id === G.save.area) G.hopHere(); else if (G.goToArea(id, w.getBoundingClientRect())) { G._tip('area'); if (nest) G._tip('nestGo'); } // (nestGo: he found a waiting nest; the reminder hand stops after three)
+        if (id === G.save.area) G.hopHere(); else if (G.goToArea(id, w.getBoundingClientRect())) { G.coach.done('area'); if (nest) G.coach.done('nest'); } // (he found a waiting nest: the hand that shows it stops after three)
       });
       w.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (id === G.save.area) G.hopHere(); else G.goToArea(id, w.getBoundingClientRect()); } });
       this.areasEl.append(w);
     }
-    if (fresh && hand && (G.save.tips.area ?? 0) < 2) this._pointWin(fresh, 'area', { key: 'area:' + fresh, ttl: 5 });
+    if (fresh && hand) this._pointWin(fresh, 'area', { key: 'area:' + fresh, ttl: 5, gaps: [0] });
   }
 
   /** The pointing hand on an area's window (the first times: a new place, a nest waiting there). The windows are built anew often: found by their place each frame. */
@@ -755,10 +757,7 @@ export class Hud {
       if (id === G.save.area) continue;
       if (G.save.areas[id]?.pending?.kind === 'egg' || (!here && G.livesIn(id).some(baby))) { w.classList.remove('call'); void w.offsetWidth; w.classList.add('call'); }
     }
-    // the hand too, the first times (owner, after the areas: "he really needs to learn that"): every other beckon,
-    // until he has gone to a waiting nest three times; counted only when the hand really showed
-    const T = G.save.tips, nest = [...this.areasEl.children].find((w) => w.dataset.area !== G.save.area && G.save.areas[w.dataset.area]?.pending?.kind === 'egg');
-    if (nest && (this._beckHand = !this._beckHand) && (T.nestAway ?? 0) < 8 && (T.nestGo ?? 0) < 3 && !this.pointing && !this.open && !G.rewards.active && !G.present && !G.presentFlying && !G.travelling) this._pointWin(nest.dataset.area, 'nest', { key: 'nest:remind', ttl: 0.5, onShow: () => G._tip('nestAway') });
+    // (the hand that shows a waiting nest comes from the coach, until he has gone to one three times: ui/coach.js)
   }
 
   /** The nest of an area that was full flies from the meter to the window of the area with room, and waits there. */
@@ -766,7 +765,7 @@ export class Hud {
     const G = this.game;
     if (!this.areasEl.querySelector(`.win[data-area="${id}"]`)) this.refreshAreas(); // (a place that just opened has its window already, popping in)
     const w = this.areasEl.querySelector(`.win[data-area="${id}"]`), r = this.meter.getBoundingClientRect(), to = w?.getBoundingClientRect();
-    const done = () => { this.refreshAreas(); if ((G.save.tips.nestAway ?? 0) < 2) this._pointWin(id, 'nest', { key: 'nest:landed', ttl: 3, onShow: () => G._tip('nestAway') }); };
+    const done = () => this.refreshAreas(); // (then the coach's hand shows the window: ui/coach.js)
     if (!to?.width) { done(); return; }
     w.classList.remove('nest');
     const s = el('div', 'fly present', svgIcon('nest'));
@@ -871,6 +870,7 @@ export class Hud {
       const s = st; st = null;
       s.ghost?.remove();
       if (cancelled) return;
+      if (btn.classList.contains('want') && this.open !== 'food') this.game.coach.done('pick'); // (the ringed picture: the food's is done when it is given)
       const overPark = s.ghost && document.elementFromPoint(e.clientX, e.clientY) === this.game.canvas;
       // the ball picture dragged out over the close-up, a real way (not a wobble on the tray), and let go: thrown (#68)
       const H = window.innerHeight || 1, sx = (e.clientX - s.x) / H, sy = (e.clientY - s.y) / H;
@@ -1089,6 +1089,7 @@ export class Hud {
     G.callAll(false);
     const away = G.save.dinos.filter((d) => d.area !== G.save.area && G.areasOwned.includes(d.area));
     if (!away.length || G.rewards.active || G.growShow || G.presentFlying) return;
+    G.coach.done('whistle');
     this.openCall(away);
   }
 
@@ -1150,12 +1151,7 @@ export class Hud {
     const u = this.uprobe.getBoundingClientRect().width || 56, gap = u * 0.14, seps = row.querySelectorAll('.sep').length;
     const size = Math.floor(Math.max(48, Math.min(Math.max(56, u), (row.clientWidth - (i - 1) * gap - seps * (u * 0.3 + gap)) / Math.max(1, i))));
     row.style.setProperty('--face', `${size}px`);
-    // the hand on the first face, the first times (counted only when it really showed; it stops once he has called two)
-    const T = G.save.tips;
-    if ((T.whistleFace ?? 0) < 3 && (T.whistleCall ?? 0) < 2) {
-      // (the coach waits until the first face has popped in, and the hand goes with the faces: never a hand at nothing)
-      G.coach.offer('callFace', { key: 'callFace', at: { sel: '.callrow .face', dy: 0.55 }, when: () => this.calling, ttl: 3, prio: 70, onShow: () => G._tip('whistleFace') });
-    }
+    // (the hand on the first face comes from the coach while the row is open, until he has called two: ui/coach.js)
   }
 
   /** Fold the row of faces (a face was tapped, the park, another button, a trip, the night, a while). */
@@ -1179,11 +1175,11 @@ export class Hud {
     const chirp = () => G.audio.voice(SPECIES[d.sp].voice, stageForXp(d.xp), 'chirp', 0.2, d.seed);
     const hopWin = (id) => { const w = this.areasEl.querySelector(`.win[data-area="${id}"]`); if (w) { w.classList.remove('call'); void w.offsetWidth; w.classList.add('call'); } };
     if (G.callHere(d, { side: -1 })) {
-      G._tip('whistleCall');
+      G.coach.done('callFace');
       G.speech.say(t('come_here', { name: txt.say }));
       chirp(); hopWin(from);
     } else if (G.goToArea(from, r, () => G.comeForward(d))) {
-      G._tip('whistleCall');
+      G.coach.done('callFace');
       chirp();
     } else { chirp(); hopWin(from); } // (neither, just now: it answers from far away)
   }
@@ -1255,6 +1251,7 @@ export class Hud {
     if (G.mode !== 'visit') this.closeTray(); // (in the close-up it opens over it: he may want to see the photo he just took, and come back)
     this.albumOpen = true;
     this.albumIdle = 0;
+    G.coach.done('album');
     G.audio.sfx('pop');
     this.overlay.innerHTML = '';
     this.overlay.className = 'overlay album';
@@ -1579,6 +1576,13 @@ export class Hud {
       row.append(btn(t('undo_replace'), () => { G.persist = () => {}; if (restoreReplaced()) { clearPhotos(); location.reload(); } }));
       body.append(row);
     }
+
+    // the pointing hand: everything he learned forgotten, so a new child (or a play test) gets every hint again (#133)
+    body.append(el('h3', '', t('hints_again')), el('p', 'note', t('hints_again_note')));
+    const hintsRow = el('div', 'actions');
+    const hintsB = btn(t('hints_again'), () => { G.coach.forget(); hintsB.textContent = t('hints_again_done'); hintsB.disabled = true; });
+    hintsRow.append(hintsB);
+    body.append(hintsRow);
 
     // start over
     body.append(el('h3', '', t('reset')));

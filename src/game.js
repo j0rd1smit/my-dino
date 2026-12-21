@@ -500,12 +500,12 @@ export class Game {
    * lives elsewhere, the hand shows it (counted only when it showed; it stops once he has called two).
    */
   _whistleDue(trip = false) {
-    const S = this.save, T = S.tips, elsewhere = S.dinos.some((d) => d.area !== S.area);
+    const S = this.save, elsewhere = S.dinos.some((d) => d.area !== S.area);
     if (this.areasOwned.length < 2 || !elsewhere) return;
     // a nest or a gift waiting here comes first (he was just shown the way to it): the whistle arrives once it is opened
     if (!this.opened('whistle') && (this.here.pending || this.present || this.presentFlying || this.rewards.active)) { this._whistleWait = true; return; }
     if (this.openUp('whistle')) return;
-    if (trip && this.roomIn(S.area) > 0 && (T.whistle ?? 0) < 4 && (T.whistleCall ?? 0) < 2) this.after(2, () => this.hud.pointWhistle(() => this._tip('whistle')));
+    if (trip && this.roomIn(S.area) > 0) this.after(2, () => this.hud.pointWhistle()); // (until he has called the others twice: ui/coach.js)
   }
 
   /** Called with the whistle into a place without room: there it runs to the front with everybody, hops, and its name is said. */
@@ -891,7 +891,7 @@ export class Game {
     if (!P || !P.prop.landed || this.travelling || this.rewards.active || this.growShow || this.mode !== 'play') return;
     if (this.night) return; // (never: it is not in the park at night, setNight puts it away until the morning, #128)
     this.hud.closeTray();
-    this._tip('present');
+    this.coach.done('present');
     this.present = null;
     if (P.kind !== 'egg') this.obstacles = this.obstacles.filter((o) => !o.present); // the nest stays where it is: keep walking around it
     // a gift box stays in the save until what is inside has been handed out (rewardDone):
@@ -960,7 +960,7 @@ export class Game {
       for (const a of this.actors) if (!a.asleep && !a.busy) a.play('cheer');
     } else if (TOY_IDS.includes(id)) { // a new toy: straight into the park, so it is clear what it does
       for (const a of this.actors) if (!a.asleep && !a.busy) a.play('cheer');
-      this.after(0.8, () => this.useItem(id));
+      this.after(0.8, () => this.useItem(id, null, null, true));
     }
     this.persist();
   }
@@ -989,6 +989,7 @@ export class Game {
    */
   usePlace(id, clientX = null, clientY = null) {
     if (!DECOR_IDS.includes(id) || this.mode !== 'play') return;
+    this.coach.done('place');
     const pos = clientX == null ? null : this._ground(this._ray(clientX, clientY), false);
     this.decor.add(id, pos);
     this._decorChanged();
@@ -1001,7 +1002,7 @@ export class Game {
   }
 
   /** Tray item tapped (pos = null) or dropped at a screen position. */
-  useItem(id, clientX = null, clientY = null) {
+  useItem(id, clientX = null, clientY = null, auto = false) {
     if (this.mode !== 'play') return;
     let pos = null;
     if (clientX != null) pos = this._ground(this._ray(clientX, clientY));
@@ -1021,7 +1022,6 @@ export class Game {
       this.together.end('food'); // (food beats a game of their own: the hungry one may go to it, #21 review)
       this.items.spawnFood(id, pos);
       this.audio.sfx('whoosh');
-      this._tip('food');
     } else if (id === 'ball') {
       this.together.end('toy'); // (a toy he brings beats a game of their own: they are free to play with it)
       const ball = this.items.spawnBall(pos ?? this._inFrontOf(fan, 1.2));
@@ -1070,7 +1070,7 @@ export class Game {
       this.together.end('toy');
       this.party(fan);
     }
-    if (!FOOD_IDS.includes(id)) this._tip('toys');
+    if (!FOOD_IDS.includes(id) && !auto) this.coach.done('toys'); // (he took a toy out; a gift's own toy is not his doing)
   }
 
   /** May this dinosaur leave a little pile now? (Never early in a new game, never more than two, grown-ups can switch it off.) */
@@ -1120,20 +1120,8 @@ export class Game {
         if (a.spec.likes.includes(id)) { asker = a; a.stop(); a.setState('idle'); a.idleFor = 3.5; a.faceCamera(); a.play('hop'); }
       }
     }
-    if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(asker ?? this.actors.find((a) => !a.asleep && !a.frozen), false, 'feed', 'feed:held');
-    if ((this.save.tips.give ?? 0) < 3) this.speech.say(t('who_gets')); // the second tap, said out loud the first times
-  }
-
-  /** The pointing hand taps on a dinosaur: "this one". */
-  _pointAtActor(a, rub = false, skill = rub ? 'pet' : 'feed', key = skill) {
-    if (!a || a.removed) return false;
-    return this.coach.offer(skill, { key, at: { actor: a }, gesture: rub ? 'rub' : 'tap', prio: 60, ttl: 1.5 });
-  }
-
-  _pointAtPresent(key = 'present') {
-    const P = this.present;
-    if (!P) return false;
-    return this.coach.offer('present', { key, at: { world: () => (this.present === P ? _v.copy(P.pos).setY(0.5) : null) }, prio: 100, ttl: 1.5 });
+    // (the hand on the asker comes from the coach while its food wish is open: ui/coach.js)
+    if (!this.coach.learned('feed')) this.speech.say(t('who_gets')); // the second tap, said out loud the first times
   }
 
   _clearHeld() { if (!this.held) return; this.held = null; this.hud.setHeld(null); }
@@ -1147,7 +1135,6 @@ export class Game {
   /** The can beside the drooping flowers (#52): one tap, and it flies over and waters them. */
   waterHere() {
     if (this.mode !== 'play' || !this.garden.thirsty || this.garden.pour) return false;
-    this._tip('water');
     return this.garden.pourHere();
   }
 
@@ -1158,7 +1145,7 @@ export class Game {
     const p = this._inFrontOf(a, 0.3);
     const f = this.items.spawnFood(id, p, a);
     this.audio.sfx('whoosh');
-    this._tip('food'); this._tip('give');
+    this.coach.done('feed'); // (a tap on it with food in his hand, or the food dragged onto it)
     if (!a.asleep && !a.frozen && (!a.script || a.script.soft) && !['eat', 'bounce', 'tiff', 'pet'].includes(a.state)) { // (food he gives takes a player out of a game: together.js)
       if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
       a.stop(); a.setState('idle'); a.idleFor = 0.75; a.facePoint(f.pos);
@@ -1172,6 +1159,7 @@ export class Game {
     if (this.travelling || (on && (this.growShow || this.presentFlying || this.rewards.active))) { this.audio.sfx('pop', { gain: 0.3 }); return; }
     this.night = on;
     this.save.night = on;
+    this.coach.done(on ? 'moon' : 'sun'); // (only the moon and sun button change it)
     this.world.setNight(on);
     this.audio.setMode(on ? 'night' : 'day');
     this.audio.sfx(on ? 'night' : 'morning');
@@ -1191,7 +1179,6 @@ export class Game {
       this.after(3.5, () => this._checkMeter()); // what waited for the morning: a full meter, a nest, a present (#62)
     }
     if (on) {
-      this._tip('sleep');
       this.wishes.nightfall();
       this._clearHeld();
       this.items.clear(true); // (the sandpit stays: a tap on it at night is a soft puff)
@@ -1264,22 +1251,22 @@ export class Game {
     this.persistSoon();
   }
 
-  /** Thought bubble appeared: wiggle the button that helps (and point at it the first few times). */
-  hint(need, actor = null) {
-    if (this.mode !== 'play') return;
-    if (need === 'cuddle') { if ((this.save.tips.cuddle ?? 0) < 3) this._pointAtActor(actor, true, 'pet', 'pet:wish'); return; } // "stroke me": the hand shows where
+  /**
+   * A wish acts out (or he tapped a sore one): wiggle the button that helps. The pointing hand is the coach's
+   * (ui/coach.js): it looks at the open wishes itself, until he has learned each thing.
+   */
+  hint(need) {
+    if (this.mode !== 'play' || need === 'cuddle') return;
     // (an ouch, a hat: both live in the close-up now, so the door wiggles)
     const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' || need === 'dress' ? 'visit' : need === 'sleep' ? 'sleep' : need === 'place' ? 'place' : null;
     if (!cat) return;
-    // a present waiting shuts the close-up (#66): what helps first is opening it, so the hand shows the present
-    if (cat === 'visit' && (this.present || this.presentFlying)) { this._pointAtPresent(); return; }
+    // a present waiting shuts the close-up (#66): what helps first is opening it, so the hand shows the present now
+    if (cat === 'visit' && (this.present || this.presentFlying)) { this.coach.poke('present'); return; }
     // (an open pocket stays open: the tiles never hide, so the one that helps can wiggle beside it – review of #52)
     this.hud.nudge(cat);
-    if (need === 'food' && this.held) { if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(actor, false, 'feed', 'feed:held'); return; } // the food is in the hand: now who gets it?
-    const b = this.hud.cats[cat];
-    if ((this.save.tips[cat] ?? 0) < 3 && b && !this.hud.open) this.coach.offer(TILE_SKILL[cat], { key: TILE_SKILL[cat] + ':tile', ...this.hud.btnCue(b), prio: 60, ttl: 1.5 });
   }
 
+  /** The two counters that are not hints: tricks seen (trick wishes may come), photos taken ("Cheese!" the first times). */
   _tip(key) { this.save.tips[key] = (this.save.tips[key] ?? 0) + 1; }
 
   // -------------------------------------------------------------- dress-up
@@ -1289,7 +1276,6 @@ export class Game {
       const awake = this.actors.filter((a) => !a.asleep && !a.removed);
       if (!this.openVisit(awake.find((x) => this.wishes.of(x)?.kind === 'outfit'))) return false;
     }
-    this._tip('dress');
     return this.hud.openPocket('dress');
   }
 
@@ -1460,12 +1446,13 @@ export class Game {
     return this.selected && awake.includes(this.selected) ? this.selected : awake.reduce((b, c) => (c.pos.z > b.pos.z ? c : b));
   }
 
-  openVisit(a = null) {
+  /** via: 'door' or 'double' (a double tap) are his own way in and count for the door's hand; 'tap' (a sore one tapped) does not. */
+  openVisit(a = null, via = 'door') {
     a = a && !a.asleep && !a.removed ? a : this.visitCandidate();
     // a present on its way or waiting in the park is the thing to do now: no close-up until it is opened (#66)
     if (!a || this.travelling || this.growShow || this.rewards.active || this.mode === 'visit' || this.present || this.presentFlying) return false;
     this.setMode('visit');
-    this._tip('visit');
+    if (via !== 'tap') this.coach.done('door');
     this.visit.open(a);
     this.hud.enterVisit(); // (its face on the door, the others' faces, the pocket of its wish)
     this.visit.frame(); // (again, now that the faces along the top are there: the head goes below them)
@@ -1770,7 +1757,7 @@ export class Game {
       if (it) {
         P.kind = 'item';
         if (it.kind === 'bubble') it.item.pop();
-        else if (it.kind === 'poop') { if (this.items.scoopPoop(it.item)) this._tip('poop'); } // cleaned up: the shovel takes it to the flower row
+        else if (it.kind === 'poop') this.items.scoopPoop(it.item); // cleaned up: the shovel takes it to the flower row (Items.scoopPoop counts it for the hand)
         else if (it.kind === 'food') { // picked up again: back in the hand, for somebody else
           const id = it.item.type;
           this.fx.puff(it.item.pos.clone().setY(0.2), 3, 0xffffff, 0.4);
@@ -1852,7 +1839,7 @@ export class Game {
     if ((a.data.ouch || this.wishes.of(a)?.kind === 'wash') && !a.asleep && !a.script && !P.petted) { // "it hurts!" (or "wash me!") → straight to the close-up, where the plaster (the sponge) is
       this.select(a, true);
       this.audio.sfx('pop', { gain: 0.5 });
-      if (this.mode !== 'visit') this.hud._cat('visit');
+      if (this.mode !== 'visit') this.hud._cat('visit', 'tap');
       if (this.mode === 'visit') return;
     }
     // a second tap on the same dinosaur soon after: its close-up (#93; an extra way in, the door stays; once the door has come)
@@ -2106,14 +2093,6 @@ export class Game {
     this.mud.update(dt);
     this.weather.update(dt);
     this.garden.update(dt);
-    { // a pile that has been lying there for a moment: the hand shows it (the first times)
-      const pile = this.items.poops.find((p) => p.phase === 'sit' && p.age > 5);
-      this.pileT = (this.pileT ?? 0) - dt;
-      if (pile && this.pileT < 0 && this.mode === 'play' && (this.save.tips.poop ?? 0) < 2) {
-        this.pileT = 7;
-        this.coach.offer('poop', { key: 'poop', at: { world: () => (pile.phase === 'sit' ? _v.copy(pile.pos).setY(0.5) : null) }, secs: 2.4, prio: 50, ttl: 1.5 });
-      }
-    }
     if (this._visitDue && performance.now() >= this._visitDue.at) { // a double tap with no third tap after it (#100; _bindInput)
       const a = this._visitDue.a, late = performance.now() - this._visitDue.at > 3000; this._visitDue = null; // (late: the page was hidden or the phone turned upright meanwhile: not minutes later. Not tighter: a slow frame can take 0.7 s)
       if (!late && this.mode === 'play' && !this.night && !this.held && !a.removed && !a.asleep && (!a.script || a.script.soft) && this.openVisit(a)) { this._dinoTap = null; this.audio.sfx('pop'); }
@@ -2136,10 +2115,7 @@ export class Game {
       P.sparkT -= dt;
       if (P.sparkT < 0 && P.prop.landed && !this.night) { // (there is none at night, #128: no sparkle, no hand in any case)
         P.sparkT = 2.2; P.prop.wob = 0.9;
-        this.fx.sparkle(P.pos.clone().setY(0.8), 4, 0.45); this.fx.ripple(P.pos, 0xfff2a8, 2.4);
-        if ((this.save.tips.present ?? 0) < 2 && this.mode === 'play' && !this.growShow) { // "tap me!" (not while a growing-up show has the camera: a tap would do nothing then, and the hand stayed where the box was in the close-up)
-          this.coach.offer('present', { key: 'present', at: { world: () => (this.present === P ? _v.copy(P.pos).setY(1.2) : null) }, secs: 1.8, prio: 100, ttl: 1 });
-        }
+        this.fx.sparkle(P.pos.clone().setY(0.8), 4, 0.45); this.fx.ripple(P.pos, 0xfff2a8, 2.4); // (its "tap me!" hand: ui/coach.js)
       }
     }
     this._cameraOwner();
@@ -2179,8 +2155,6 @@ export class Game {
 }
 
 const _v = new V3(), _side = new V3();
-/** The skill a wish's tile teaches (ui/coach.js). */
-const TILE_SKILL = { food: 'feed', toys: 'toys', sleep: 'moon', place: 'place', visit: 'door', water: 'water' };
 /** Does the walk a→b (on the ground) cross the line c→d? */
 const crosses = (a, b, c, d) => {
   const side = (p, q, r) => Math.sign((q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x));

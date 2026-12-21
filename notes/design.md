@@ -241,15 +241,64 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
 
 ## Hints without words
 
-- A big pointing hand taps on the thing to press: the food button when the first dinosaur
-  gets hungry, the toy button when it gets bored, the first present when it has landed.
-  It comes back each time until the child has done it once.
+- **The rule (#133, owner's play test, December 2026: "the tutorials are unclear"):** a big
+  pointing hand shows the thing to do. It repeats, calmly, while its reason is on screen (a
+  wish open, a pile lying there, a new button glowing): soon the first time (1.5 s), then
+  further apart (8, 15, 25, 40 s). It stops for good once the child has **done** the thing
+  himself two or three times (what he did is counted, never what was shown; a mash counts
+  once). One hand at a time, the most important first; at most 15 s of hand in any minute
+  and 15 shows of one thing per visit (then it is not working, and it rests). Never in a big
+  moment (a present's scene, growing up, a trip), never under a sheet, never while his finger
+  is on the screen, never at something covered or still popping in. The quiet beckons stay
+  for ever (the wiggling tile, the glow, the ringed picture): they are how a child who has
+  learned remembers. The grown-ups' panel has "Show the hints again" (a new child, a play test).
+  Code: `src/ui/coach.js` (architecture.md, "The pointing hand").
+- What it teaches (skill · how many times he must do it · what counts as done):
+  `present` 2 (opens a box or nest) · `feed` 3 (gives food to a dinosaur) · `pick` 3 (takes a
+  ringed picture out of a pocket) · `toys` 2 (takes a toy out) · `place` 2 (puts a decoration
+  out) · `moon` 2 / `sun` 2 (the night and the morning button) · `pet` 3 (strokes one to the
+  purr) · `door` 3 (opens a close-up by the door or a double tap; a tap on a sore one that
+  opens it for him does not count) · `scrub` 2 (finishes brushing or a wash) · `poop` 2 ·
+  `water` 2 · `seesaw` 2 (pushes the empty tub) · `whistle` 2 · `callFace` 2 · `area` 2
+  (travels by a window) · `nest` 3 (travels to a waiting nest) · `album` 1 · `ptero` /
+  `plesio` 1 (taps it) · `look`, `lookPan`, `lookFind`, `close` (the binoculars and the ✕:
+  with #136 and #137). The harder and less natural the move, the 3 (owner: "2 or 3 times or so").
+- A new button pops in, then the hand shows it, again now and then while it glows (until it
+  is pressed, a minute at most). In a quiet moment (nothing asked, nothing to do, 30 s without
+  a hand) the door, the binoculars or the album is shown once, calmly: buttons no wish needs
+  were the ones never found.
+- An old park (save format 5) opens without a flood of hands: its old counters and what the
+  park shows (wishes answered, presents opened, piles scooped, sights found) count as learned.
 - Growing up is shown in a short close-up so it is not missed.
 - Feeding only earns a star when the dinosaur was actually hungry; a full dinosaur shakes
   its head. Otherwise the fastest way to presents is to pour food on the floor.
 - No dead ends: every screen goes back to the park by itself. Reward scenes auto-advance,
   the album closes after 20 s without a touch (dress-up after 45 s), and a tap next to a
   sheet closes it too.
+
+### The hint inventory (December 2026, #133)
+
+Every hint as surveyed on 21 December 2026 and what it became. Hand = the pointing hand; beckon =
+a wiggle, glow, ring or twinkle without a hand. Rows marked *(later)* are designed and come with the
+issue named.
+
+| # | Teaches | Before | Now (skill · stop) |
+| --- | --- | --- | --- |
+| H1 | a new button is here | hand once, never counted, skipped for the door and the hats; **never drawn** (measured at scale 0); a 30-s glow that never played | arrival cue of the button's skill after the pop, again while it glows (≤ 60 s); the glow plays until pressed |
+| H2 | the tile that helps a wish | wiggle every act; hand while loose counters < 3; none while any pocket is open | wiggle unchanged; `feed` / `toys` / `moon` / `place` / `door` cue · learned; in its own open pocket (toys, decorations) the hand shows the ringed picture (`pick`) |
+| H3 | give the held food to that one | tap on the dinosaur, `give < 4`; dropped after 6 s | `feed` tap on the asker · learned at 3 *(later, #134: a glide from the food, a palm, 15 s for a learner)* |
+| H4 | stroke me | rub, park only, `cuddle < 3` | `pet` · learned at 3 (park and close-up strokes count) |
+| H5 | open the present | hand every 2.2 s, `present < 2` | `present`, 1–20 s apart, at the middle of the box · learned at 2 |
+| H6 | open the present before the close-up | hand at the present | the same `present` cue, now (a tap on a sore one asks for it) |
+| H7–H8 | scoop the pile, water with the can | every 7–8 s, `< 2` (water counted twice) | `poop`, `water` (counted once) · learned at 2 |
+| H9–H10 | brush, push the seesaw | counted when shown | `scrub`, `seesaw` · learned at 2 done |
+| H11 | a visitor can be tapped | once ever, shown | once a visit until he has tapped it |
+| H12–H15 | a new window, a waiting nest, the whistle, a face | various counters of shows | `area` 2, `nest` 3, `whistle` 2, `callFace` 2 · done |
+| — | the ringed picture in an open pocket | nothing | `pick` · 3 |
+| — | the sun; quiet moments (door, binoculars, album) | nothing | `sun` · 2; one calm suggestion per quiet moment |
+| — | the way out, the binoculars inside | nothing | *(later: #137 the ✕ and `close`, #136 `look`, `lookPan`, `lookFind`)* |
+| B1–B21 | wiggles, rings, twinkles, flights, the glow of the camera, the sun's breath | as they were | unchanged (the beckons stay for ever) |
+| S1–S11 | reward scenes, growing up, bubbles, voice | as they were | unchanged; "Who is it for?" while `feed` is not learned *(later, #134: a tap on a bubble is "show me")* |
 
 ## Owner play-test, December 2026 (what changed and why)
 

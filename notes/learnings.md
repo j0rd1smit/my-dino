@@ -1643,3 +1643,30 @@ failing step log more instead of re-running it:
   try a dozen spots in the game on a tablet; `neckPeek` (16 rays at the points where the pieces hang) picks the spot,
   and the check verifies the result with the thorough one. The first cheap look missed the binoculars' front ends in
   a baby Parasaurolophus's jaw (the thorough one said 32 %): probe the ends of the biggest piece, not only its middle.
+
+## One owner for the pointing hand (#133, December 2026)
+
+- **Measure a button only once it stands at its own size.** Every arrival hand was aimed at
+  `getBoundingClientRect()` in the same frame as the `arrive` class (a pop from scale 0): the
+  rect had width 0, so the hand was never drawn, and the tests (which checked a counter) never
+  noticed. The `arrive` class was never taken off either, so the `.fresh:not(.arrive)` glow never
+  played. Now `popIn()` removes the class on `animationend`, and the coach refuses an element that
+  still has it or is drawn below 80 % of its layout width. Check what a test *sees* (the coach's
+  log of drawn shows), not a counter of attempts.
+- **`elementFromPoint` is not "is it covered".** The open pocket lets taps through between its
+  things (`#hud > *` has `pointer-events: none`; the id rule beats `.pocket`'s `auto`), so at a
+  gap the park is "on top" while the pocket covers it to the eye. The coach also checks the
+  pocket's rectangle.
+- **Count what the child did, never what was shown.** Half the old `tips` counters counted hands
+  shown (some even hands that were never drawn), so a hint could stop before it had once been
+  seen, and a child who could not do it was never shown again. `coach.done(skill)` is called
+  from the game's own paths (give, useItem, pet …), so the pace bot learns the same way a child
+  does, and the one-per-1.5-s limit stops a mash from teaching anything.
+- **A migration can use what the park shows, not only old counters.** Transfer links never
+  carried `tips`, so a moved park would have got every hand again; the floor (wishes answered,
+  presents opened, piles scooped, sights found) gives an old or moved park its learned skills.
+- **The coach's clock is game time from the page's start.** A smoke step that compares `log[].t`
+  must take the clock when the step begins (`coach.clock`), not assume 0; `coach.ready()` clears
+  the distance to the last cue, the finger and the budget so each step starts clean.
+- A scenario save is format 5 and goes through the migration: `baby-grows` (12 wishes) already
+  knows feeding and stroking. A test of a hand sets `save.learn = {}` first.

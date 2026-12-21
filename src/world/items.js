@@ -1705,7 +1705,8 @@ export class Items {
   }
 
   /** The child tapped a pile: the shovel takes it to the flower row. */
-  scoopPoop(p) { return p.scoop(this.flowerSpot((this.game.save.flowers ?? 0) % 14), (this.game.save.flowers ?? 0) % 14); }
+  /** His tap on a pile: scooped (counted for the hand that shows piles: ui/coach.js). */
+  scoopPoop(p) { const ok = p.scoop(this.flowerSpot((this.game.save.flowers ?? 0) % 14), (this.game.save.flowers ?? 0) % 14); if (ok) this.game.coach?.done('poop'); return ok; }
 
   clearPoops() { for (const p of this.poops) p.remove(); this.poops = []; }
 
