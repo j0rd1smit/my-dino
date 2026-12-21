@@ -598,6 +598,13 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   up: they are states, so the morning's `_checkMeter` finds them), not landing (a present in
   flight stays in `save.pending`), and sleeping along (a present already standing: z z z, as
   the album cards at night). Write the answers down (game-loop.md, "Night and nobody there").
+  **"Sleeping along" was the wrong answer for a present** (#128): to a three-year-old a box
+  that stands there and does not open is a broken box, whatever the z z z says. A thing that
+  is visible must work; if it cannot work now, it is not visible (the present goes out of
+  sight at night and lands again in the morning, as a box in another area waits in the save).
+  And `presentFlying` only covers the gift's flight out of the meter: a nest, a big present
+  and a box landing again from the save drop in from the sky without it, so a guard on
+  `presentFlying` does not mean "no box is arriving".
 - **"Stop the clocks" is one flag read by many, not one clock.** `Game.still` (a minute
   without a touch) is read by each clock that makes progress, and walking, napping and the
   camera never look at it. Measure the threshold in game time, not wall time: the pace tool

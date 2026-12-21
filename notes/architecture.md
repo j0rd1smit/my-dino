@@ -132,7 +132,9 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
 - **Nothing lands at night** (#62): `_checkMeter` returns at night (a full meter, a nest that
   is due, an owed favourite thing all wait), `_grow` waits for the day, a present still flying
   when the moon comes does not land (it stays in `here.pending`), and a present that already
-  stands in the park sleeps: no sparkle, no hand, and a tap only gets z z z (`openPresent`).
+  stands in the park (or is still dropping in) is put out of sight by `setNight(true)`
+  (`_presentAway`, the same as on a trip to another area: the prop leaves the scene, `here.pending`
+  stays) and lands from the sky again with the morning's `_checkMeter` (#128).
   The sun: `wishes.morning()` after 2.5 s (it waits until the sleepy one is up), `_checkMeter()`
   after 3.5 s. The moon only yawns (a soft pop) during a
   growing-up show, a present flying in or a present's scene.

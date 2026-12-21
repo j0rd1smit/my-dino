@@ -536,8 +536,15 @@ the star flying to the meter are its "good morning". Nothing that wakes the park
 night: no gift box or nest lands, no growing-up show, no hatch. A full meter, a nest that is
 due and a dinosaur that has grown enough all wait for the sun, and come one after the other
 in the morning: first it wakes and its star flies, then it grows up, then the nest or present
-lands (beside it). The moon waits too: during a growing-up show it only yawns. A present already standing in the park sleeps too: it stops sparkling, and a
-tap on it only gets a z z z; in the morning it opens.
+lands (beside it). The moon waits too: during a growing-up show, a present's scene or while a gift box is still
+flying out of the meter it only yawns. **A present never stands in the park at night** (#128, owner: he pressed the
+moon as a box arrived, and it stood there all night and did nothing at a tap). Until then a box already standing
+"slept" (no sparkle, a tap got a z z z), which looks exactly like a broken box to a three-year-old. Now the moon puts a
+gift box, a nest or a big present that stands in the park, or is still dropping in from the sky, out of sight with a
+soft puff (as the toys go at night: `Game._presentAway`); it stays in the area's `pending` in the save (a reload at
+night loses nothing, and nothing lands then) and the morning's `_checkMeter` drops it in from the sky again (a nest or
+a big present lands at the usual spot, not beside its dinosaur), where it opens as always. Not chosen: refusing the
+night while a box stands (the moon would yawn until he opens it: the night button looks broken instead).
 
 **Time stands still while nobody plays** (#64, owner: "if I walk away the game keeps moving:
 I suddenly have a grown dino and a new egg while I was not there"). After a minute without a

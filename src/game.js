@@ -544,8 +544,7 @@ export class Game {
     this.weather.clear();
     this.visitors.clear();
     this.garden.clear();
-    if (this.present) { this.scene.remove(this.present.prop.group); this.present = null; } // (it waits in that area's save: it lands again when he is back)
-    this.obstacles = this.obstacles.filter((o) => !o.present);
+    this._presentAway(); // (it waits in that area's save: it lands again when he is back)
     S.area = id;
     this.world.setTheme(id);
     for (const d of this.livesIn(id)) this._spawn(d);
@@ -849,6 +848,22 @@ export class Game {
   }
 
   /**
+   * The present standing in the park goes (its prop leaves the scene), but not from the save: the area's `pending`
+   * keeps it, and `_checkMeter` lands it again from the sky (another area: when he is back; the night: in the
+   * morning, #128). A nest's obstacle goes too: the nest will land somewhere else.
+   */
+  _presentAway(puff = false) {
+    const P = this.present;
+    if (P) {
+      this.scene.remove(P.prop.group); P.prop.dispose?.();
+      if (puff) this.fx.puff(P.pos.clone().setY(0.2), 5);
+      this.present = null;
+      this._updateMeter();
+    }
+    this.obstacles = this.obstacles.filter((o) => !o.present);
+  }
+
+  /**
    * A gift box that would be empty (everything was unlocked meanwhile, e.g. a box waiting in another area, or an
    * old save's dance-party box): it never lands. Its stars go back into the meter.
    */
@@ -872,7 +887,7 @@ export class Game {
     const P = this.present;
     if (P && this.mode === 'visit') this.hud.closeTray(); // the star in a close-up: back to the park, then the gift (it did nothing before)
     if (!P || !P.prop.landed || this.travelling || this.rewards.active || this.growShow || this.mode !== 'play') return;
-    if (this.night) { this.fx.zzz(P.pos.clone().setY(1)); this.audio.sfx('pop', { gain: 0.3 }); return; } // asleep too: it opens in the morning (#62; like an album card at night, #54)
+    if (this.night) return; // (never: it is not in the park at night, setNight puts it away until the morning, #128)
     this.hud.closeTray();
     this._tip('present');
     this.present = null;
@@ -1164,6 +1179,10 @@ export class Game {
     if (this.mode === 'visit') this.closeVisit();
     if (this.mode === 'look') this.closeLook();
     this.world.resetZoom();
+    // a gift box, a nest or a big present in the park (standing, or still dropping in) sleeps out of sight: a box that
+    // stood there all night and did nothing at a tap looked broken (#128, owner). It stays in the save and lands from
+    // the sky again in the morning (the _checkMeter below), where it opens as always. (Before the beds: room for them.)
+    if (on) this._presentAway(true);
     this.beds.show(on);
     this.wishes.dayT = 0;
     if (!on) { // a new day
@@ -2114,7 +2133,7 @@ export class Game {
       animateProp(P.prop, dt, this.time);
       if (!was && P.prop.landed) { this.audio.sfx('plop'); this.fx.puff(P.pos.clone().setY(0.1), 6); this.fx.stars(P.pos.clone().setY(1), 6); P.prop.wob = 1; }
       P.sparkT -= dt;
-      if (P.sparkT < 0 && P.prop.landed && !this.night) { // (at night it sleeps with the rest: no sparkle, no hand)
+      if (P.sparkT < 0 && P.prop.landed && !this.night) { // (there is none at night, #128: no sparkle, no hand in any case)
         P.sparkT = 2.2; P.prop.wob = 0.9;
         this.fx.sparkle(P.pos.clone().setY(0.8), 4, 0.45); this.fx.ripple(P.pos, 0xfff2a8, 2.4);
         if ((this.save.tips.present ?? 0) < 2 && this.mode === 'play' && !this.growShow) { // "tap me!" (not while a growing-up show has the camera: a tap would do nothing then, and the hand stayed where the box was in the close-up)

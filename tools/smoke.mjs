@@ -14,6 +14,7 @@ import { sightSteps } from './smoke-sights.mjs';
 import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
 import { species2Steps } from './smoke-species2.mjs';
+import { nightBoxSteps } from './smoke-nightbox.mjs';
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 // (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
@@ -599,6 +600,7 @@ check('with two dinosaurs comes the album (and no megaphone: #52)', await state(
 await state('(game.setNight(true), 1)'); await page.waitForTimeout(300);
 await state('(game.hud.cats.visit.querySelector("canvas")?.remove(), delete game.hud.cats.visit.dataset.who, game.hud.refreshVisit(), game.setNight(false), 1)');
 await until('game.actors.every((a) => !a.asleep)');
+await until('!game.here.pending || !!game.present', 60000); // (a present the night put out of sight lands again first, #128: not in the middle of the close-ups below)
 check('the close-up button shows a face after a night', await state('!game.hud.cats.visit.hidden && !!game.hud.cats.visit.querySelector("canvas")'));
 
 // one-on-one: in a close-up the others walk out of the picture and sit down to watch (#43)
@@ -1843,6 +1845,8 @@ await runVisitors({ browser, base, check });
 await block3Steps({ browser, base, check });
 // the two species after the first eight (#111): built, walking, their tricks, their favourite things, an old save (own pages)
 await species2Steps({ browser, base, check });
+// a gift box at bedtime (#128): the night puts a box, a nest or a big present out of sight, it lands again in the morning (a page of its own)
+await nightBoxSteps({ browser, base, check });
 
 // a close-up's audience on a phone held sideways (#99): they may wait outside the fence (never in the trees), a tap on
 // one of them is a wave (only the faces switch the close-up), and afterwards everybody is back inside
