@@ -11,7 +11,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave, AREA_IDS, AREA_ROOM, areasOwned, LINK_IDS, LATER_SIGHTS } = await import(resolve(root, 'src/engine/save.js'));
+const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave, AREA_IDS, AREA_ROOM, areasOwned, LINK_IDS, LATER_SIGHTS, SKILL_IDS } = await import(resolve(root, 'src/engine/save.js'));
+const { SKILLS } = await import(resolve(root, 'src/ui/coach.js'));
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
 const { knownTricks, tricksOf } = await import(resolve(root, 'src/dino/tricks.js'));
 const { SPECIES } = await import(resolve(root, 'src/dino/species.js'));
@@ -172,6 +173,30 @@ for (const file of files) {
   check(sanitize({ v: SAVE_VERSION, dinos: [], playT: 100, sightAt: 900 }).sightAt === 100 && sanitize({ v: SAVE_VERSION, dinos: [], playT: 100, sightAt: 'x' }).sightAt === 100, 'a last arrival after the play time (or nonsense) is not put right');
   check(same(sanitize(JSON.parse(JSON.stringify(s))), s), 'arrived sights change when the save is loaded again');
   check(LATER_SIGHTS.every((id) => LINK_IDS.includes(id)), 'a later sight has no number in LINK_IDS (append it)');
+}
+
+// the pointing hand counts what he did (#133, format 6): the old tips become `learn` (an old park does not get a flood of
+// hands), a floor from what the park shows, trick and photo stay tips; a new park learns everything; links carry it
+{
+  const old = JSON.parse(readFileSync(resolve(root, 'tools/fixtures/save-v5.json'), 'utf8'));
+  const s = sanitize(migrate(JSON.parse(JSON.stringify(old))));
+  const want = { present: 2, feed: 3, pick: 3, toys: 2, place: 0, moon: 2, sun: 2, pet: 3, door: 3, scrub: 1, seesaw: 1, poop: 2, water: 2, area: 2, nest: 1, whistle: 2, callFace: 2, ptero: 1, plesio: 0, look: 2, lookPan: 2, lookFind: 2, album: 1 };
+  const got = Object.fromEntries(Object.keys(want).map((k) => [k, s.learn[k] ?? 0]));
+  check(same(got, want), `save-v5.json: the old hint counters do not become what he learned: ${JSON.stringify(got)}`);
+  check(same(s.tips, { trick: 4, photo: 2 }), `save-v5.json: trick / photo are not kept, or old hint counters stay: ${JSON.stringify(s.tips)}`);
+  const fresh = sanitize(migrate({ v: 5, dinos: [{ id: 1, sp: 'trex', xp: 0, area: 'valley' }], wishes: 0, tips: {} }));
+  check(same(fresh.learn, {}), `a new format-5 park does not get every hint: ${JSON.stringify(fresh.learn)}`);
+  const floor = sanitize(migrate({ v: 5, dinos: [{ id: 1, sp: 'trex', xp: 30, area: 'valley' }], wishes: 12 }));
+  check(floor.learn.feed === 3 && floor.learn.pet === 3 && !floor.learn.door, `a park with 12 wishes and no tips (a link) gets no floor: ${JSON.stringify(floor.learn)}`);
+  const seek = sanitize(migrate({ v: 5, dinos: [], tips: { seek: 3 } }));
+  check(seek.learn.lookFind === 3 && !('seek' in seek.tips), `the binoculars' own finds (tips.seek, #138) do not become learn.lookFind: ${JSON.stringify(seek)}`);
+  const moved = await decodeSave(await encodeSave(s));
+  check(same(moved.learn, s.learn), `what he learned does not survive a transfer link: ${JSON.stringify(moved.learn)}`);
+  const junk = sanitize({ v: SAVE_VERSION, learn: { feed: 99, pet: -3, nope: 2, door: 'x', moon: 2.7 } });
+  check(same(junk.learn, { feed: 9, moon: 2 }), `junk in learn is not cleaned up: ${JSON.stringify(junk.learn)}`);
+  check(same(sanitize(migrate(JSON.parse(JSON.stringify(s)))), s), 'a format-6 save with learn is not stable');
+  const miss = Object.keys(SKILLS).filter((k) => !SKILL_IDS.includes(k));
+  check(!miss.length, `skills in ui/coach.js without a place in SKILL_IDS (append them at the END in src/engine/save.js): ${miss}`);
 }
 
 // the empty-bowl counter (save.know, link field "k") is gone (#81): an old save or an old transfer link that has it still opens

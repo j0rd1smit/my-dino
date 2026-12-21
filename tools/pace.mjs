@@ -19,6 +19,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 const [, , minutesArg = '30', runsArg = '2', profilesArg = 'keen,casual,ignoring'] = process.argv;
 const MINUTES = +minutesArg, RUNS = +runsArg;
+const SKILL_N = (await import('../src/engine/save.js')).SKILL_IDS.length;
 const SPECIES_N = (await import('../src/dino/species.js')).SPECIES_IDS.length, { XP_ADULT } = await import('../src/dino/growth.js');
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 const SESSION = process.env.SESSION === undefined ? 5 : +process.env.SESSION; // (minutes; 0 = one long session)
@@ -128,7 +129,8 @@ for (const name of profilesArg.split(',')) {
     if (nSpecies !== SPECIES_N) console.warn(`note: ${base} plays ${nSpecies} species, this checkout has ${SPECIES_N}: BASE serves another checkout`);
     await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES}, ${SESSION}, ${nSpecies}, ${XP_ADULT})`);
     await page.waitForFunction('window.__bot.done', null, { timeout: (30 + MINUTES * 0.2) * 60000, polling: 1000 } /* (600 minutes of play take about 40 real ones, an hour on a busy machine; 30 took over 13 there) */);
-    const out = await page.evaluate('({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events, still: Math.round(window.__bot.still ?? 0), trips: window.__bot.trips })');
+    const out = await page.evaluate(`({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events, still: Math.round(window.__bot.still ?? 0), trips: window.__bot.trips,
+      hand: game.coach ? { perMin: Array.from(game.coach.stats.perMin, (x) => x ?? 0), n: Object.entries(game.save.learn ?? {}).filter(([k]) => game.coach.learned(k)).length, bySkill: game.coach.stats.bySkill } : null })`);
     // the longest stretch without any event, and how many sessions (SESSION minutes, else 5) had none
     const ev = [0, ...out.events.sort((a, b) => a - b), MINUTES * 60];
     let gap = 0; for (let i = 1; i < ev.length; i++) gap = Math.max(gap, ev[i] - ev[i - 1]);
@@ -151,6 +153,11 @@ console.log(`| longest stretch without an event (min) | ${results.map((r) => r.g
 console.log(`| ${SESSION || 5}-minute sessions without an event | ${results.map((r) => r.empty).join(' | ')} |`);
 console.log(`| seconds time stood still (no touch for a minute, #64) | ${results.map((r) => r.still).join(' | ')} |`);
 console.log(`| trips to another area | ${results.map((r) => r.trips).join(' | ')} |`);
+// the pointing hand (#133, notes/game-loop.md "Pace"): seconds of hand per minute of play, and the skills learned by the end
+const perMin = (r, a, b) => { const m = r.hand?.perMin ?? []; let t = 0, n = 0; for (let i = a; i < Math.min(b, MINUTES); i++) { t += m[i] ?? 0; n++; } return n ? (t / n).toFixed(1) : '–'; };
+for (const [a, b] of [[0, 5], [5, 15], [15, 30]]) if (a < MINUTES) console.log(`| hand seconds per minute, minutes ${a}–${b} | ${results.map((r) => perMin(r, a, b)).join(' | ')} |`);
+console.log(`| hand seconds in the busiest minute | ${results.map((r) => Math.max(0, ...(r.hand?.perMin ?? [])).toFixed(1)).join(' | ')} |`);
+console.log(`| skills learned at the end (of ${SKILL_N}) | ${results.map((r) => r.hand?.n ?? '–').join(' | ')} |`);
 console.log('');
 for (const r of results) for (const l of r.log) console.log(`${r.name} @${l.min} min: ${l.stars} stars on the meter, ${l.gifts} gift boxes, ${l.wishes} wishes answered · ${l.dinos}`);
 if (results.some((r) => r.errors.length)) { console.log('\nPAGE ERRORS'); for (const r of results) for (const e of r.errors) console.log(r.name, e); process.exit(1); }

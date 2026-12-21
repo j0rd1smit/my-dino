@@ -159,15 +159,16 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   `noTouchFor(sec)` asks the same for a shorter wait: the reward scene goes on by itself (an
   egg chosen after 14 s, a crack every 4 s) only while he touched in the last 20 s.
 
-## Save format (version 5, localStorage key `my-dino-save-v1`)
+## Save format (version 6, localStorage key `my-dino-save-v1`)
 
 ```js
-{ v: 5, area: 'valley',          // the area he is in (AREA_IDS: valley, beach, snow, desert)
+{ v: 6, area: 'valley',          // the area he is in (AREA_IDS: valley, beach, snow, desert)
   areas: { valley: { decor: [{ id: 'balloons', u, v }, …], pending: {kind, sp, id?} | null }, beach: {…}, … },
   nextId, stars, rewards, unlocked: ['cowboy', 'beach', …],
   open: { food: true, … },      // which buttons have arrived (see "Buttons that arrive one at a time")
   intro, playT, dayT, wishes, flowers,   // the start, the clocks, wishes done, flowers (know, the meals learned for the empty bowl, went with #81)
-  tips: { food, toys, present, dress, visit, area, nestAway, seek (own finds with the binoculars: the first-look help stops at 3, #136), … }, night,
+  learn: { feed: 3, pet: 1, … },  // how often he did each thing the pointing hand teaches (SKILL_IDS; #133)
+  tips: { trick, photo }, night, // the two counters that are not hints
   found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
   sights: [sight ids], sightAt, // the later sights that have arrived (LATER_SIGHTS order) and the playT of the last (#109, optional, no version)
   settings: { lang, sound, music, voice, mic, ouch, poop, sideways }, t /* ms timestamp */, w /* id of the write: two copies of the game, below */,
@@ -197,6 +198,18 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   old `decor` and `pending` belong to that first area; a favourite decoration goes along with a
   dinosaur that moved, so it is there with it. `in`, `since`, `theme` and the top-level
   `decor` / `pending` are gone.
+- **`learn` (v6, #133)**: per skill of the coach (`SKILL_IDS` in save.js, append only; `SKILLS` in
+  ui/coach.js says how many times each must be done), how often he did it himself, 1–9 (0 is left
+  out). `sanitize` keeps known ids only. **Migration 5 → 6** turns the old `tips` into `learn`: a
+  counter of his own doing that had reached its old limit (the hand had stopped) becomes learned,
+  one that counted hands shown gives at most 1 (give → feed ≤ 3, toys ≥ 3 → 2, visit ≥ 3 → door 3,
+  sleep ≥ 3 → moon and sun 2, cuddle → pet ≤ 3, present, poop, area ≤ 2, water / 2 (it was counted
+  twice), brush / seesaw ≥ 3 → 1, nestGo (or nestAway ≥ 8 → 2) → nest, whistleCall → whistle and
+  callFace, ptero / plesio ≤ 1, seek (#138, the binoculars' own finds) → lookFind ≤ 3), then a floor
+  from what the park shows (links never carried tips): wishes ≥ 10 → feed 3, pet 3, toys 2, pick 3;
+  wishes ≥ 20 with the door → door 3; rewards ≥ 2 → present 2; flowers ≥ 2 → poop 2; found sights
+  → look, lookPan, lookFind (2, or 1 for one); the album → album 1; later sights → look 2. Only
+  `trick` and `photo` stay in `tips`. A new park (no wishes) learns everything from the start.
 - `sanitize()` in save.js accepts anything and returns a valid save (unknown species are
   dropped), so old or hand-edited saves cannot crash the game. Bump `v` and migrate there
   if the shape ever changes.
@@ -214,13 +227,15 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   [intro, playT, wishes, flowers], areas (one entry per `AREA_IDS` place, `0` when the save has
   no entry for it, else [decor flat as id, u·50, v·50], pending as [kind, species, id] or 0), dinos flat (8 each: id, sp, seed, ⌊xp·10⌋, area, hat, eyes,
   neck), learned (#108, one per dinosaur in the same order: [the tricks it learned as ids, ⌊learn·10⌋]),
-  [the later sights that arrived as ids, sightAt rounded] (#109)]`
+  [the later sights that arrived as ids, sightAt rounded] (#109), allDone (#117: 1, 0 or null),
+  learn as one count per `SKILL_IDS` id (#133: moving the park to a new tablet must not bring the
+  hands back)]`
   (a field added at the end: an older game reads the list without it; a link without it gives a kid
   or grown-up the jump through `sanitize`). The text is `sum|list`: `sum` is a 24-bit FNV-1a of the list's text in base 36, and a
   code whose sum does not match is refused (#97: deflate has no checksum, and most one-letter
   damage used to open as a slightly different park). xp travels to a tenth, rounded down, so a
   link never pushes a dinosaur over a stage it has not grown to. Left out (they are this device's, or come back by themselves): needs, ouches,
-  plasters, tips, night, sleepy, the clocks of the day, mic. Eight dinosaurs in two areas: 155
+  plasters, tips (trick, photo), night, sleepy, the clocks of the day, mic. Eight dinosaurs in two areas: 155
   characters (the v4 object link was 722). Old `z` / `j` links still open (through the
   migrations). On boot
   `saveFromUrl()` reads the hash; if the device already has dinosaurs a grown-up is asked.
@@ -620,6 +635,23 @@ the bottom middle. Safe areas: every edge thing adds its `env(safe-area-inset-*)
 One unit `--u` (on `#hud`) sizes every tile: `min(clamp(F, 11.5 vmin, 100px), (height − top row − pads) / 5.4)`,
 so the close-up's rail of four still fits under the buttons along the top. The floor `F` is 56 px,
 down to 50 px on a short screen (`clamp(50px, 13 % of the height, 56px)`: a phone held sideways, #61, #70).
+The top row's term is `max(clamp(46px, 9.5vmin, 72px), var(--xbtn))`, so the rail also fits under the
+red ✕.
+
+**The ✕ (#137).** `hud.xBtn` (`button.round.xbtn`, `svgIcon('close')`, `aria-label` `a_back`) is the last
+child of `.top .right`, so it is the top-right corner, safe areas included. CSS: `.xbtn` is
+`display: none` except in `#hud[data-mode="visit"|"look"]`; there the gear and full-screen button are
+hidden, and the look mode's rule that hid `.right` is narrowed to `.right > :not(.xbtn)`. Its size is
+`--xbtn` (`clamp(64px, 10vmin, 80px)`, on a phone `(max-height: 500px), (max-width: 500px)`
+`clamp(50px, 10vmin, 64px)`); `.close, .xbtn` share `--c: #e8453c`, so the album's ✕ is the same red.
+`_bindX()` takes only a clean tap: pointerdown → pointerup on it within 900 ms and 24 px, no other
+pointer down meanwhile and no finger still on the park (a `game.pointers` entry less than 8 s old; Enter / Space work
+too). `xPress()` pops it, plays the pop and calls `coach.done('close')` and `closeVisit()` /
+`closeLook()`; the door back (`_cat('visit')` in the close-up), `lookExit` and the album's ✕ also count
+`close`. It has the `learn` class (a slow breath) while `close` is not learned. `_placePocket`'s `top0`
+includes its bottom, so a pocket never slides under it. The grown-ups' sheets (`.overlay.parents`)
+keep `hud.sheetAt`, reset by any pointerdown / wheel / keydown / scroll on the sheet; `Hud.update`
+closes the panel after 60 s and the parents' page (`.guide`) after 90 s untouched.
 A hidden `.uprobe` (as wide as `--u`, always laid out) lets `bottomInset` and `rightInset` work out
 their size when the door / rail is not drawn (night, a new game before its first tile): the last
 measured ratio to the tile size × the tile size now, so a turn of the phone at night is right in the
@@ -638,8 +670,45 @@ by specificity); the park's ledge itself is hidden until its first tile arrives 
 maps ids to buttons: `visit` is the door, `sleep` the moon, `water` the can (in `.layer`, placed every
 frame beside `garden.spot(thirsty)` by `_placeCan`), `call` no longer exists (the save key stays for old saves).
 An open tile leans out of the rail towards its pocket (`.tile.on`: `translateX(-8px)`). The pointing
-hand shows a rail tile from the left (`pointAt(…, side)`, `.hand.side`; from above it would cover the
-tile over it): `_pointAtBtn` for arrivals and `pointAtCat`.
+hand shows a rail tile from the left (`hud.btnCue(b)` gives gesture `side`, `.hand.side`; from above it
+would cover the tile over it).
+
+**The pointing hand has one owner: the coach (`src/ui/coach.js`, `game.coach`, #133; the rule in
+design.md "Hints without words").** Lasting reasons are looked at every frame by the `CUES` at the end
+of coach.js (arrivals: `hud.fresh`, filled by `Hud.arrive`; the present; the wishes in the park; a pile;
+thirsty flowers; the whistle's row; a nest in another window; the sun; quiet-moment suggestions), and
+call `coach._want(skill, cue)`; the seesaw and the brush do the same from their own update. One-off
+reasons call `coach.offer(skill, cue)` (a visitor lands, a trip into a place with room, a new window).
+What the hand taught is reported with `coach.done(skill)` from the game's own paths: `give`,
+`useItem` (not a gift's own toy: `auto`), `usePlace`, `setNight`, `openPresent`, `openVisit(a, via)`
+(not `via 'tap'`: a sore one tapped), `Items.scoopPoop`, `Garden.water(true)`, `Actor.pet` and
+`Visit.rubbing` at the purr, `_brushed` / `_washed`, the seesaw push, a visitor's tap, the whistle,
+`callFace`, a window trip (and to a nest), `openAlbum`, a ringed picture taken out of a pocket
+(`pick`). At most one count per skill in 1.5 s; `save.learn[skill]` ≥ `SKILLS[skill].need` = learned,
+and a learned skill's offers are refused. Back-off per reason key (`keys`): `gaps` (default 1.5, 8, 15,
+25, 40 s; the present 1–20; the held food 0.6–8; arrivals start at 0) from the reason's start, then
+from the end of its last show; a key not offered for 30 s starts afresh. Globally: 3 s between cues
+(0.6 for `move`, the next step of a move in hand), ≤ 15 s of hand per rolling minute (`ring`), ≤ 15
+shows of a skill per page load, none while a finger is down or lifted < 1 s ago (window capture
+listeners), 1.5 s of quiet after a big moment. `coach.poke(skill)` restarts a reason's back-off (a
+tap on a sore one while a present waits); `coach.forget()` is the panel's "Show the hints again";
+`coach.ready()` is for the tests (no distances, no budget used). A cue (the waiting ones are
+`offers`) has `key`, `at` = an element, `{el, dy}`, `{sel, dy}`,
+`{actor, part}`, `{world}`, `{x, y}` or a function; `gesture` tap · side · rub · glide · swipe; `secs`,
+`ttl`, `prio`, `gaps`, `move`, `when`, `onShow`, `over`, `night`. One hand at a time, the highest
+`prio` first (the oldest among equals); an offer is tried at once (callers may read `hud.pointing` right after) and then every frame
+until its `ttl`. The target is re-aimed every frame (`coach.update` runs in `Game.step`, so tests that
+step the game step it too) and must be drawable: an element at ≥ 80 % of its layout width (not while it
+pops in from scale 0, nor while it has the `arrive` class: that bug hid every arrival hand), visible, on screen and on top (`elementFromPoint`),
+not behind the open pocket (`_underPocket`: the pocket lets taps through between its things, so
+`elementFromPoint` sees the park there); a world spot on screen with the canvas on top. Lost for 0.5 s,
+the hand goes. Nothing shows in a big moment (intro, reward, growing up, a trip, a present flying,
+carrying, time standing still) or under a
+sheet (unless `over`) or at night (unless `night`). `coach.hide(skill?)` ends it and drops the waiting
+offers. `coach.log` (the last 200 shows) and `coach.stats` (hand-seconds) are for the tests and
+`tools/pace.mjs`. The HUD only draws: `handShow(gesture, over)`, `handMove(x, y, press, up)`,
+`handHide()`. Arrivals use `popIn(node)`, which takes the `arrive` class off when its animation ends,
+so a new button's "press me" glow (`.fresh:not(.arrive)`) really plays.
 
 `openPocket(id)` fills `.pocket` (alias `hud.tray`, for the tests and scenes) from
 `_pocketItems(id)`: the wished-for thing first, then the new ones (`save.fresh`, newest first: set by
@@ -828,8 +897,8 @@ screen). Without beds (`spot()` returns null) the old sleep-where-you-stand stil
 
 ## Visitors (`src/world/visitors.js`, #110)
 
-Wild animals that come to a decoration and go again: watched, never paid, nothing saved (only `save.tips.ptero` /
-`.plesio`, the one hand pointer of the first visit). `game.visitors` is the manager; `Game.step` calls
+Wild animals that come to a decoration and go again: watched, never paid, nothing saved (only `save.learn.ptero` /
+`.plesio`: he has tapped one, so the coach's hand at it does not come again). `game.visitors` is the manager; `Game.step` calls
 `visitors.update(dt)` after the decorations, `_swapArea` calls `visitors.clear()`, and `Game._down` asks
 `visitors.pick(ray)` **before** `decor.pick` (pointer kind `visitor`, `tap(kind)`), so a tap on the Pteranodon is
 not a tap on its perch.
@@ -1398,13 +1467,30 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
   `wishes.morning()` 2.5 s after the sun pays one that never lay down; #62). `wishes.brought(toy)` marks a play wish
   whose toy has come into the park; it is done seven seconds later even if a friend got to
   the ball first. `wishes.quiet(actor)` ends a wish without a reward (it found food on the
-  ground). After `ttl` (90 s) a wish ends by itself.
+  ground that nobody put down for it: food has `putAt` (game time) when he put it down himself, by a drag, a tap on the
+  grass or `give`, and the one wishing for it that eats it within `PUT_DOWN_PAYS` (25 s) is paid, #130). After `ttl`
+  (90 s) a wish ends by itself. Cuddles go through `Actor.cuddle(amount)`, one meter per dinosaur (strokes add their
+  seconds, a pat `PAT`; `CUDDLE` pays, `CUDDLE_GAP` empties it; pats count for nothing while it wishes for something else, a stroke still pays as always), called
+  by `Actor.pet`, `Actor.pat`, `Actor.tap` and `Visit.rubbing` / `Visit.tap` (#131). `wishes.mime(w)` is the move and
+  sound that show a wish: `_act` uses it now and then, a tap on one with a wish a tap cannot give uses it instead of a
+  trick (the tap's free-play star stays).
 - **Giving.** A tap on a food picture calls `Game.hold(id)`: `game.held = { id, t }`, the HUD
   shows the food big above the tray (`hud.setHeld`, `.heldfood`). The next touch on the park
   decides (`Game._down`): on a dinosaur → `give(id, actor)`; on the ground → `useItem(id, x, y)`,
-  which also gives when the spot is on or right next to a dinosaur (`_nearActor`). Dragging a
-  picture from the tray ends in the same `useItem(id, x, y)`. Six seconds without a touch, or a
-  second tap on the same picture → `dropHeld()` (the old "lands near somebody who likes it").
+  which also gives when `Game._feedTarget` finds one under or beside the finger (#130: on the screen, within
+  `0.09 H + 0.4 × its on-screen height` of the line feet–chest–head; the one wishing for that food first, then likers;
+  a non-liker only inside the old 0.9 m `_nearActor`). Dragging a picture from the tray ends in the same
+  `useItem(id, x, y)`; the drag lives on the Hud (`hud._drag`, window listeners, `Hud._endDrag`), not on the button.
+  Six seconds without a touch, or a second tap on the same picture more than 0.6 s after the first → `dropHeld()`:
+  exactly the food a dinosaur wishes for lands under its nose, for it; any other "lands near somebody who likes it".
+- **A finger on a dinosaur** (#131, #132). `Game._down` calls `Actor.touchDown()` (park) or sets `feelT` (close-up):
+  the squint at once; a calm one (idle, sit, walk, pet, refuse; not in a game, eating, called, at night) stops and
+  turns three-quarters to the camera. `Game._pointers` calls `holdStill()` every step the finger is on it
+  (`stillT = HOLD_STILL`, 1.5 s); `underFinger` is asked by `Actor` idle `think`, `follow`, `Wishes` `_act`,
+  `Together.free` and the ground tap. `Game._stroking(P)` says when a touch is a stroke. In `_up` a tap is
+  `Actor.pat()` if it wishes for a cuddle or was touched within `PAT_WINDOW` (1.6 s; `a.touchedAt`), else `tap()`.
+  Loose things (ball, frisbee, stick, food, pile) take a touch over a dinosaur's body only when the finger is on the
+  thing itself (`_down`, after the flat-toy rule).
 - `give` spawns the food under the dinosaur's nose with `food.forActor = actor`.
   `Items.findFood` hands such food only to that actor. It eats (`given` in the eat code) or
   sniffs and refuses; a refused food gets `waitT = 9` s during which nobody takes it, so the
@@ -1431,7 +1517,7 @@ sits and `items.spawnPoop` puts a pile behind it. `items.pick` returns kind `poo
 `items.scoopPoop`: the shovel flies it to `flowerSpot(save.flowers)`, `growFlower()` adds a
 flower (`save.flowers`, at most 14, re-created at start) and pays a star. An ignored pile
 turns into the dung-beetle exit after 150 s. A sitting pile counts in `wishes.asked`. The
-pointing hand shows the first two piles after 5 s (`save.tips.poop`).
+pointing hand shows a pile that has lain there 5 s, until he has scooped two (the coach's `poop`).
 
 ## Rain, mud and thirsty flowers (`src/world/weather.js`, `src/dino/mud.js`, `src/world/garden.js`; #9, #10, #72–#74)
 
@@ -1563,7 +1649,8 @@ it asks → take it → give it) and one line about a wrong try; eight picture t
 (`guide_tiles`: what each bubble means, drawn with the same icons the game uses); two "what
 your child earns" cards (`guide_earns`); questions to ask as chips (`guide_qs`); and a folded
 `<details>` "Good to know" (`guide_notes`) with everything else. Text lists are separated by
-`|`, pairs are "title|line". Below 600 px the grids go to two columns and the steps stack.
+`|`, pairs are "title|line". After the line about a wrong try comes a "Ways out" line (`guide_out`,
+`.pg-out`) with the red ✕ drawn in front. Below 600 px the grids go to two columns and the steps stack.
 
 It opens from the **start screen** (`#about` in `index.html`, wired in `src/main.js`; the
 start screen also shows the one-line `tagline`, and in the top right corner two flag buttons,
@@ -1721,7 +1808,8 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   what the glass is busy with is found again by id), the dinosaurs' entries are kept per actor and
   their centres updated in place. `update` costs about 0.1 ms with a glide and the comet (desktop,
   shared CPU, December 2026).
-- **The first looks (#136).** `helping` while `save.tips.seek < HELP_FINDS` (3); `seek` counts his
+- **The first looks (#136).** `helping` while `save.learn.lookFind < HELP_FINDS` (3; was `tips.seek`, which
+  migration 5 → 6 moved there: one counter, the coach's `lookFind`); `coach.done('lookFind')` counts his
   own finds of a sight (not a dinosaur, not one the drift brought: `idle < DRIFT_AFTER`), any sight,
   repeats too. `_help` picks `help.s` `HELP_AFTER` (1.5 s) after the glass comes up, `HELP_AGAIN`
   (4 s) after a find: an easy (else medium) sight that can be seen, not yet toured this look, by
@@ -1739,8 +1827,9 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   `{ on, target, x, y, off, dx, dy, finds }` (on: the help is on this look; x, y: the comet on the
   screen; dx, dy: the way from the glass's middle to the thing); `lookout.hintTarget()` → `{ x, y,
   off, dx, dy, id }` while the comet shows, else null; `lookout.panned` = radians he turned the glass
-  this look (slides, glides, a tap's turns; not the drift or the steadying); `lookout.helping` /
-  `save.tips.seek >= 3` = the help is over for good.
+  this look (slides, glides, a tap's turns; not the drift or the steadying; past 0.08 rad it counts
+  once per look as `coach.done('lookPan')`); `lookout.helping` / `save.learn.lookFind >= 3` = the
+  help is over for good. Opening the binoculars counts `coach.done('look')`.
 - HUD: `.look` button (top right), `.glass` (an SVG mask laid out in `layoutGlass()`),
   `.lookx` (the big button that puts them down), `showSight(name, say)`, `pingGlass()`.
 
@@ -1761,18 +1850,17 @@ change-overs and the choosing of who goes (`meadow.js`, `keep.js`, #5, #59, #75,
   `livesIn(save.area)` only.
 - **Opening an area**: `applyUnlock` of a place id (a gift box) → `_openArea(id)` (adds it to
   `unlocked`, makes its entry, `hud.refreshAreas(id)` pops its window in and points at it,
-  `tips.area`, twice). `_eggArea()` (from `_checkMeter`'s nest branch): here if `roomIn > 0`,
+  until he has travelled by a window twice: the coach's `area`). `_eggArea()` (from `_checkMeter`'s nest branch): here if `roomIn > 0`,
   else the first owned area with room **and no present waiting there** (`_nestFits`: one present
   per area; a nest written over a waiting gift box lost a paid-for box, review), else the next
   area in `AREA_IDS` opens (`_openArea(id, false)`: its window pops in, but only the nest's hand
   points); `null` (all full or waiting) = the nest waits until a box is opened. A nest for
   another area is written to that area's `pending` (`{ kind: 'egg', sp }`), and
   `hud.sendNest(id)` flies a nest from the meter into its window (which then has class `nest`:
-  the nest picture, the "wanted" glow); the hand points at it when it flies in, and again with every
-  other beckon (`_beckon`, about every 28 s) while it waits, until he has gone to a waiting nest
-  three times (`tips.nestGo`, counted on the trip) or the hand has shown eight times
-  (`tips.nestAway`, counted only when the hand really showed; never over a pocket, a present or a
-  reward scene, nor while another hand shows). When he arrives,
+  the nest picture, the "wanted" glow); the coach's hand points at it soon after it flies in, and
+  again further apart while it waits (key `nest:<area>`; never over a pocket or a present, nor while
+  another hand shows), until he has gone to a waiting nest three times (`learn.nest`, counted on the
+  trip); `_beckon` wiggles the window about every 28 s. When he arrives,
   `_checkMeter` (1.5 s after the greeting) lands it as usual (`_landPresent`).
 - **Travel**: `canTravel(id)` = started, `play`, by day, no reward scene, no growing-up show,
   no present in the air, not already travelling, another owned area. `goToArea(id, from)`
@@ -1817,7 +1905,8 @@ change-overs and the choosing of who goes (`meadow.js`, `keep.js`, #5, #59, #75,
   > 12 s, not `play`, night, travelling, a reward, a grow-up show, a present flying). Arrival:
   `G._whistleDue(trip)` after every trip and 1 s after the start: `openUp('whistle')` when 2+
   places and somebody elsewhere, but not while a nest or gift waits here (`here.pending`, a present, a reward: `_whistleWait`, and `step()` asks again once it is opened); else on a trip into a place with room the hand
-  (`hud.pointWhistle()`, `tips.whistle` < 4, stops at `tips.whistleCall` ≥ 2). The album has no
+  (`hud.pointWhistle()`; it stops once he has called the others twice, `learn.whistle`; a face in the
+  row is shown until he has called two, `learn.callFace`). The album has no
   call any more (`homeBtn`, `_homeFor`, `_homeHint`, `_callHome`, `tips.homeHand` are gone); an
   away card's badge pops on a tap.
 - **Window size**: `update()` sets `--win` on `.areas` = clamp((room − gaps) / n, 50 px,
@@ -1833,10 +1922,9 @@ change-overs and the choosing of who goes (`meadow.js`, `keep.js`, #5, #59, #75,
   `#hud[data-night="1"] .album` is hidden like the rest of the bar, `openAlbum()` returns while
   `G.night`, and `Hud.setNight(true)` closes an album that is open; the windows hide too. Over the
   album the pointing hand lives in the overlay, and `.hand` never takes a touch (it used to swallow
-  the tap on what it pointed at). `pointAt(x, y, s, rub, over)` returns false and shows nothing
-  while a sheet (`.overlay`) is open, unless `over` (the sheet's own hint, drawn on top of it): a
-  game hint behind the album would tap on whatever card lies over its spot. A hint that is counted
-  in `tips` counts only when `pointAt` returned true.
+  the tap on what it pointed at). The coach shows nothing while a sheet (`.overlay`) is open,
+  unless the cue is `over` (the sheet's own hint, drawn on top of it): a game hint behind the
+  album would tap on whatever card lies over its spot.
 - **Tests**: smoke.mjs "areas" block (a v4 save with 7 dinosaurs → migration, windows, out
   cards, smear and own-window taps, travel and the frozen area, the call-here, a nest waiting in
   a window and landing, the snow gift's window, reload, night); save-compat.mjs (old saves and
