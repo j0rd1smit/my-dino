@@ -255,7 +255,7 @@ export async function coachSteps({ browser, base, check }) {
   // ---- the binoculars (#136): a later sight brings the hand to the button; inside, the hand slides from the thing that
   //      shows itself into the ring (the move that finds it), at most three times a look, until he has slid the view in two looks
   await state(calm);
-  await state('(game.save.learn.look = 0, game.hud.sightArrived(), 1)');
+  await state('(game.save.learn.look = 0, game.coach.quietNext = 1e9, game.hud.sightArrived(), 1)'); // (no quiet-moment beckon now: it may pick this very button, and the sight's hand then waits for it)
   const tLook = await run(3, 'game.coach.log.some((e) => e.key === "look:sight")');
   const lookL = await state(`(() => { const L = game.coach.log.find((e) => e.key === 'look:sight'), r = game.hud.lookBtn.getBoundingClientRect(); return { L, r: [r.left, r.top, r.right, r.bottom].map(Math.round) }; })()`);
   const lookWhy = tLook != null ? null : await state(`(() => { const C = game.coach, H = game.hud; return { mode: game.mode, hidden: H.lookBtn.hidden, learned: C.learned('look'), learn: game.save.learn.look, cur: C.cur?.key ?? null, offers: [...C.offers.keys()], blocked: C._blocked(), big: C._big(), still: !!game.still, overlay: !H.overlay.classList.contains('hidden'), carry: H.root.dataset.carry ?? null, night: game.night, finger: C.finger, sess: C.sess.look ?? 0, keys: [...C.keys.entries()].map(([k, K]) => [k, K.shows]), log: C.log.slice(-4) }; })()`);
@@ -403,6 +403,56 @@ export async function coachSteps({ browser, base, check }) {
     H.openGuide(); H.sheetAt = now - 61000; H.update(0.05); out.guide61 = !H.overlay.classList.contains('hidden'); H.sheetAt = now - 91000; H.update(0.05); out.guide91 = !H.overlay.classList.contains('hidden');
     return out; })()`);
   check('the grown-ups\' panel closes after a minute untouched, the parents\' page after a minute and a half', sheets.panel59 && !sheets.panel61 && sheets.guide61 && !sheets.guide91, JSON.stringify(sheets));
+
+  // ---- a fresh review of the hints (#142): four ways a needed hand never came
+  // a pile's hand (a chore that clears by itself) does not hold back a new thing: the moon arrives with the first sleepy wish
+  await state(calm);
+  await state('(game.closeVisit?.(), window.__A = game.actors[0], __A.stop?.(), __A.setState("idle"), __A.idleFor = 999, 1)');
+  await wait('game.mode === "play"', 5000);
+  await state(`(() => { const r = game._ray(innerWidth * 0.55, innerHeight * 0.65); window.__P = game.items.spawnPoop(r.at(-r.origin.y / r.direction.y, __A.pos.clone())); return !!window.__P; })()`);
+  const tPile = await run(12, 'game.coach.log.some((e) => e.skill === "poop")');
+  await state('(delete game.save.open.night, game.hud.refreshOpen(), game.openUp("night"), game.arriveT = 0, game.wishes.off = false, game.wishes.start(__A, "sleepy"), game.wishes.of(__A) && (game.wishes.of(__A).actT = 1e9), game.wishes.off = true, 1)');
+  await run(1); await wait('!game.hud.cats.sleep.classList.contains("arrive")', 8000); // (popping in: real time)
+  const tMoon = await run(30, 'game.coach.log.some((e) => e.skill === "moon")');
+  check('…a pile\'s hand does not hold back the moon: it comes with the first sleepy wish while the pile still lies there (review of #142)', tPile != null && tMoon != null && await state('__P.phase === "sit"'),
+    JSON.stringify({ tPile, tMoon, log: await state('game.coach.log.map((e) => [e.t, e.key])') }));
+
+  // a gift box being taught holds a new thing back for at most HOLD (25 s), not for as long as it waits
+  await state(calm);
+  await state('(__A.stop(), __A.setState("idle"), __A.idleFor = 90, game.here.pending = { kind: "gift", sp: [] }, window.__r = game._ray(innerWidth * 0.42, innerHeight * 0.62), game._landPresent(game.here.pending, false, __r.at(-__r.origin.y / __r.direction.y, __A.pos.clone())), 1)');
+  await run(4, 'game.present?.prop.landed');
+  const tBox2 = await run(6, 'game.coach.log.some((e) => e.key === "present")');
+  const tAsk = await state('(game.wishes.start(__A, "food", __food), game.wishes.of(__A).actT = 1e9, +game.time.toFixed(2))');
+  const tFood = await run(40, 'game.coach.log.some((e) => e.skill === "feed")');
+  check('…a box that waits holds the food\'s hand back for at most about 25 s (review of #142)', tBox2 != null && tFood != null && tFood - tAsk >= 20 && tFood - tAsk <= 34 && await state('!!game.present'),
+    JSON.stringify({ tBox2, tAsk, tFood, keys: await state('game.coach.log.map((e) => e.key)') }));
+  await state('(game._presentAway(), game.here.pending = null, game.present = null, 1)');
+
+  // the per-visit caps start again when he comes back after a long time away (a tablet left open for days)
+  const away = await state(`(() => { window.__same = 1; game.coach.sess.feed = 15; game.hiddenAt = Date.now() - 11 * 60e3; document.dispatchEvent(new Event('visibilitychange')); return { same: window.__same, feed: game.coach.sess.feed ?? 0 }; })()`);
+  const short = await state(`(() => { game.coach.sess.feed = 15; game.hiddenAt = Date.now() - 60e3; document.dispatchEvent(new Event('visibilitychange')); return game.coach.sess.feed ?? 0; })()`);
+  check('…back after ten minutes away, the hands that rested (15 shows) may come again; after one minute they still rest', away.same === 1 && away.feed === 0 && short === 15, JSON.stringify({ away, short }));
+
+  // the sponge in the hand and nothing happens: a hand shows where to rub, as for the brush
+  await state(calm);
+  await state('(game.mud.dirty(__A), game.wishes.off = false, game.wishes.start(__A, "wash"), game.wishes.off = true, game.openVisit(__A, "door"), 1)');
+  await run(2);
+  await state('(game.coach.ready(), game.coach.log.length = 0, game.save.learn.pick = 3, game.visit.sponge(), game.idle = 0, 1)');
+  const tSponge = await run(8, 'game.coach.log.some((e) => e.skill === "scrub")');
+  check('…the sponge in his hand and nothing happens: after a moment a hand rubs on the dinosaur (review of #142)', tSponge != null && await state('!!game.visit.wash'),
+    JSON.stringify({ tSponge, wash: await state('game.visit.wash?.phase ?? null'), log: await state('game.coach.log.map((e) => e.key)') }));
+  await state('(game.visit.wash && game.visit._dropSponge(true), game.closeVisit(), 1)');
+  await wait('game.mode === "play"', 5000);
+
+  // at night, a child who keeps tapping the sleeping park still gets the sun's hand (between his taps)
+  await state(calm);
+  await state('(game.setNight(true), 1)');
+  const asleep = await run(40, 'game.night && game.actors.every((a) => a.asleep || a.removed)');
+  await state('(game.coach.ready(), game.coach.log.length = 0, game.idle = 0, 1)');
+  let tSun = null;
+  for (let i = 0; i < 12 && tSun == null; i++) { tSun = await run(5, 'game.coach.log.some((e) => e.skill === "sun")'); await state('(game.idle = 0, 1)'); }
+  check('…at night, tapping the sleeping park every 5 s: the sun\'s hand still comes (review of #142)', asleep != null && tSun != null, JSON.stringify({ asleep, tSun }));
+  await state('(game.setNight(false), 1)');
 
   check('coach: no page errors', !errs.length, errs.join('\n'));
   await ctx.close();

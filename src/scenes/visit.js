@@ -628,6 +628,8 @@ export class Visit {
       m.rotation.set(0.3, Math.sin(W.t * 1.5) * 0.4, 0);
       m.scale.setScalar(W.size * Math.min(1, 0.2 + W.t * 3));
       W.idle += dt;
+      // sponge in the hand, nothing happens: a hand shows where to rub, like the brush's (until he has brushed or washed twice)
+      if (W.idle > 2.5) G.coach._want('scrub', { key: 'scrub', at: () => { const p = a.centre(_w).project(G.camera); return this.wash === W && W.phase === 'hand' && p.z < 1 ? { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight } : null; }, gesture: 'rub', secs: 2.4, prio: 70, ttl: 0.2 });
       if (W.idle > 12) this._dropSponge(true); // (left alone: back in the tray)
     } else if (W.phase === 'go' || W.phase === 'back') {
       const to = W.phase === 'go' ? this._patchSpot(W.i, _w) : this._hand(_w);

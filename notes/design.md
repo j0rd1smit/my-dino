@@ -264,7 +264,9 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   is on the screen, never at something covered or still popping in. **One new thing at a time**
   (the crowded minute 2–3 of the play test: box, moon and binoculars at once): while something
   the hand has shown is not learned and its reason is still there, the hand shows nothing he has
-  never done; the new thing glows and waits its turn. The quiet beckons stay
+  never done; the new thing glows and waits its turn, but never more than 25 s for one thing being
+  taught, and a chore that clears by itself (a pile, thirsty flowers) holds nothing back (review of
+  #142: a pile kept the moon's hand away for a whole sleepy wish). The quiet beckons stay
   for ever (the wiggling tile, the glow, the ringed picture): they are how a child who has
   learned remembers. The grown-ups' panel has "Show the hints again" (a new child, a play test).
   Code: `src/ui/coach.js` (architecture.md, "The pointing hand").

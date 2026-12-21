@@ -201,7 +201,9 @@ might quit before seeing it"). So:
   minute in the first five minutes** and **4 s a minute after minute 15** for the keen and the
   casual child (they learn, and the hands stop); never more than **15 s in any minute** (the
   coach's budget), also for the ignoring child, who never learns and keeps getting calm hands on
-  wishes (that is fine: capped, and a hand never fails him).
+  wishes (that is fine: capped). A skill shown 15 times in one visit without being done rests until
+  the next visit (a reload, or the page back after ten minutes hidden: `coach.newVisit`, review of
+  #142: a tablet left open for days had them resting for ever).
 
 **Measured** (`node tools/pace.mjs 30 2`, 15 December 2026, on the merged game: park cap (#5),
 rain, mud and watering (#9, #10), catch, teeth and tricks (#44–#46), fetch (#50). The bot now
@@ -816,9 +818,9 @@ architecture, wild variations); the choice:
   it lands like any nest. The hand points at that window when the nest flies in, and
   again about every half minute while it waits, until he has found a waiting nest three times
   (owner, after the areas: "maybe also those hand pointers as a reminder or at least the first few
-  times. he really needs to learn that"; `tips.nestGo`, at most eight hands, `tips.nestAway`). A nest never goes to an area where a gift box waits (one present per area);
+  times. he really needs to learn that"; the coach's `nest` skill, learned once he has gone to a waiting nest three times). A nest never goes to an area where a gift box waits (one present per area);
   if every place is full or waiting, it comes once a box is opened. A new place opened by a gift
-  box pops its window in, and the hand shows it (`tips.area`, twice). A nest keeps a place in its area (its baby will live there): nobody can
+  box pops its window in, and the hand shows it (the coach's `area` skill, until he has opened a place's window twice). A nest keeps a place in its area (its baby will live there): nobody can
   be called into that place meanwhile.
 - **The baby must not be forgotten**: the eggs come from raising the baby (one baby at a time).
   When the baby lives in another area and there is none here, that area's window gives a short
@@ -853,9 +855,9 @@ architecture, wild variations); the choice:
     the whistle arrives once that is opened, and no whistle hand or wiggle shows over a present. Not with the second dinosaur: in one place it would only be a "come here" toy (that is
     why the megaphone went, #52).
   - **Teaching it, without words**: the hand on the whistle 2 s after a trip into a place with room
-    while somebody lives elsewhere (at most four times, `tips.whistle`), and on the first face
-    once the row has popped up (at most three, `tips.whistleFace`); both stop once he has called
-    two (`tips.whistleCall`); counted only when the hand really showed. A place with nobody in it:
+    while somebody lives elsewhere (the coach's `whistle` skill), and on the first face once the row
+    has popped up (`callFace`); each stops once he has done it twice (counted when he does it, not
+    when the hand showed). A place with nobody in it:
     the whistle wiggles every 10 s. The baby elsewhere: its window wiggles (as before) and its face
     glows in the row; no third reminder.
 - **The windows when there are more places** (owner: "how this menu scale in case we end-up with
@@ -895,7 +897,8 @@ a hat, a wash) or a sore one waits, until he has opened the close-up by the door
 on a dinosaur whose wish lives there (or on its bubble) is a second way in, which does not count as
 the door. Inside, the coach keeps teaching: the ringed picture of what it asks for (its pocket opens
 again if he left another one alone for 6 s), stroking for a cuddle wish and, in the first close-ups,
-3 s in when nothing is asked, the brush and the sponge, and the red ✕ after 10 s without a touch.
+3 s in when nothing is asked, where to rub with the brush or the sponge (2.5 s after it is in his hand and
+nothing happens), and the red ✕ after 10 s without a touch.
 A sleepy or decoration wish cannot be answered there: it rests (no bubble, its time stands still)
 and asks again in the park.
 

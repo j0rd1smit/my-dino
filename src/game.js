@@ -36,6 +36,7 @@ import { Visitors } from './world/visitors.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
+const NEW_VISIT_MS = 10 * 60e3; // hidden this long: he comes back to a new visit (the coach's per-visit caps start again)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -188,6 +189,7 @@ export class Game {
       if (document.hidden) { this.persist(); flushPhotos(); this.audio.suspend(); this.speech.stop(); this.hiddenAt = Date.now(); } else {
         if (this.stale || saveChanged()) { this.stale = true; location.reload(); return; } // (played on somewhere else meanwhile: that park, not this older one)
         if (this.started) this.audio.resume(); this.last = performance.now();
+        if (Date.now() - (this.hiddenAt ?? Date.now()) > NEW_VISIT_MS) this.coach?.newVisit(); // (back after a long time: a new visit for the hands)
       }
     });
     window.addEventListener('pagehide', () => { this.persist(); flushPhotos(); }); // (the save first: it always wins the storage, #19)

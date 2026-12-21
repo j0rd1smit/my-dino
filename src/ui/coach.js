@@ -37,6 +37,8 @@ const GAPS = [1.5, 8, 15, 25, 40];
 const ARRIVE_GAPS = [0, 8, 15, 25, 40];
 const BUDGET = 15;      // seconds of hand in any minute, at most
 const SESSION_CAP = 15; // shows of one skill in one visit without it being done: it is not working, it rests
+const HOLD = 25;        // s: the longest one thing being taught holds a new one back (a pile lies 150 s: it must not keep the moon from him)
+const NO_FOCUS = ['poop', 'water']; // chores that clear by themselves: being shown one never holds a new thing back
 const APART = 3;        // seconds between two cues (0.6 for the next step of the same move: `move`)
 const EXIT_IDLE = 10;   // seconds without a touch in the binoculars, a close-up or the night before the hand shows the way out
 const EXIT_GAPS = [0, 8, 15, 25, 40]; // (the wait was the 10 s without a touch: the first one at once)
@@ -116,6 +118,9 @@ export class Coach {
   quiet(sec) { this.quietT = Math.max(this.quietT, sec); }
 
   /** For the tests: no distance to the last cue, no finger, no budget used (each check starts clean). */
+  /** He is back after a long time away (the tab was hidden): a new visit, the resting hands may come again (#142 review). */
+  newVisit() { this.sess = {}; this.keys.clear(); }
+
   ready() { this.endAt = -1e9; this.liftAt = -1e9; this.finger = false; this.quietT = 0; this.ring.fill(0); this.keys.clear(); this.sess = {}; }
 
   /** The grown-ups' "show the hints again": everything is new again. */
@@ -194,7 +199,7 @@ export class Coach {
   _focus() {
     for (const c of this.offers.values()) {
       const n = this.sess[c.skill] ?? 0;
-      if (!n || n >= SESSION_CAP || this.learned(c.skill) || this.clock - (this.keys.get(c.key)?.seen ?? -1e9) > 0.5) continue;
+      if (!n || n >= SESSION_CAP || NO_FOCUS.includes(c.skill) || this.learned(c.skill) || this.clock - (this.keys.get(c.key)?.seen ?? -1e9) > 0.5) continue;
       if (this._blocked(c) || (c.when && !c.when()) || !this._aim(c)) continue;
       return c.skill;
     }
@@ -207,7 +212,11 @@ export class Coach {
     for (const c of this.offers.values()) {
       if (best && (c.prio < best.prio || (c.prio === best.prio && c.born >= best.born))) continue;
       if (this._blocked(c) || !this._due(c) || (c.when && !c.when())) continue;
-      if (this._new(c) && (focus === undefined ? (focus = this._focus()) : focus)) continue; // (one new thing at a time: that one first)
+      if (this._new(c) && (focus === undefined ? (focus = this._focus()) : focus)) { // (one new thing at a time: that one first,
+        const K = this.keys.get(c.key);                                                // but not for longer than HOLD
+        if (K && K.heldBy !== focus) { K.heldBy = focus; K.heldAt = this.clock; }      // by the same one)
+        if (!K || this.clock - K.heldAt < HOLD) continue;
+      }
       const p = this._aim(c);
       if (!p) continue;
       best = c; bp = p;
@@ -474,7 +483,8 @@ const CUES = [
   (G, C) => {
     if (!G.night) { C.nightAt = null; return; }
     C.nightAt ??= C.clock;
-    if (C.clock - C.nightAt > EXIT_IDLE && G.idle > EXIT_IDLE && G.actors.every((a) => a.asleep || a.removed)) C._want('sun', { key: 'sun', at: G.hud.cats.sleep, night: true, prio: 40, gaps: EXIT_GAPS });
+    // (a child tapping the sleeping park every few seconds is the stuck one: after twice the wait it comes between his taps)
+    if (C.clock - C.nightAt > EXIT_IDLE && (G.idle > EXIT_IDLE || (C.clock - C.nightAt > 2 * EXIT_IDLE && G.idle > 1.5)) && G.actors.every((a) => a.asleep || a.removed)) C._want('sun', { key: 'sun', at: G.hud.cats.sleep, night: true, prio: 40, gaps: EXIT_GAPS });
   },
   // the binoculars (#136): the hand shows the move that finds things, a slide from the thing that shows itself (the comet,
   // #138) into the ring in the middle (with 1:1 sliding that is exactly the move); with none showing, a slide across the

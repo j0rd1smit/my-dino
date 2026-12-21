@@ -1884,3 +1884,17 @@ with the state before them, not with absolute numbers; and a long page is a test
   behind the frill. Sliding along the neck could not help (the frill covers all of it), so frilled species wear neck
   pieces as a bib under the throat. The first try, a whole ring round the head there, read as a headband; only the
   lower arc reads as a strap.
+
+## The second review of the hints (#142, 21 Dec 2026)
+
+A fresh reviewer found four ways a needed hand never came, none visible in the play test or the suite:
+- **A rule that holds things back needs a time limit.** "One new thing at a time" let any skill shown once hold back
+  every new thing for as long as its reason lasted: a pile lies 150 s, a waiting nest minutes. Now a chore that clears
+  by itself never holds, and one thing holds another at most 25 s (`HOLD`, counted per holder).
+- **A per-visit cap needs a definition of "visit".** The 15-shows cap only reset on a reload; a tablet stays open for
+  days. Now the page back after ten minutes hidden is a new visit (`coach.newVisit`).
+- **Every tool in the hand needs its "rub here" hand**: the brush had one, the sponge not.
+- **"Idle" is the wrong clock for a stuck child**: a child tapping the sleeping park every few seconds never let the
+  sun's hand come (it waited for 10 s without a touch). Now, after 20 s of everybody asleep, it comes between taps.
+- In a test, a button popping in is not aimable until its CSS animation ends, which runs on *real* time: stepping the
+  game 30 s in one evaluate is 30 ms of real time. Wait for the `arrive` class to go first.
