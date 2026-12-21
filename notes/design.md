@@ -20,9 +20,9 @@ Inspirations named by his uncle: Nintendogs, Tamagotchi, Zoo Tycoon.
    Dinosaurs are always friendly with each other — meat eaters eat steaks from the tray, never friends.
 4. **No reading.** Pictures, motion and sound only. Words (species names, facts) are *spoken*
    by a **recorded voice** (every line made in advance with a Piper voice, the same on every
-   device, #140) and shown big for adults. A language without a recorded voice yet (Dutch, for
-   now) uses the device's best installed voice; with none we stay silent rather than let another
-   language's voice read it.
+   device, #140; English *cori*, Dutch *Nathalie*) and shown big for adults. A language without a
+   recorded voice would use the device's best installed voice; with none we stay silent rather
+   than let another language's voice read it.
 5. **Collect and grow.** Eggs → hatch → baby → kid → adult. Caring earns stars; a full star
    meter delivers a new egg or a gift box (hat, toy, scenery) to open.
 

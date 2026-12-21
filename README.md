@@ -97,9 +97,10 @@ roadmap.
 ## Licence
 
 See [LICENSE](LICENSE). Third-party: three.js (MIT), qrcode-generator (MIT) in `vendor/`.
-Voice: Piper (cori) – the English clips in `assets/voice/en/` are made with the
+Voice: Piper – the English clips in `assets/voice/en/` are made with the
 [Piper](https://github.com/OHF-Voice/piper1-gpl) voice *en_GB-cori-high*, trained on
-public-domain LibriVox recordings.
+public-domain LibriVox recordings; the Dutch clips in `assets/voice/nl/` with the Piper voice
+*nl_BE-nathalie-medium* (CC0).
 
 ## For parents
 

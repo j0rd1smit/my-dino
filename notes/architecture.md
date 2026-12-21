@@ -513,7 +513,7 @@ a …!", facts, come here, growing, likes / does not eat, who is it for, cheese,
 counting, the sights). Each is recorded in advance with one voice per language and shipped as a small MP3, so it
 sounds the same on a 2019 tablet as on a new phone (the owner, 21 Dec 2026: "pre build mp3 is safer … letting this be
 up to device specs is too big of a risk"). English: Piper's **en_GB-cori-high** (chosen by ear by the owner). Dutch:
-none chosen yet; the game uses the device voice for Dutch until one is.
+Piper's **nl_BE-nathalie-medium** at length 1.2 (the owner: "Nathalie is fine", 21 Dec 2026).
 
 - **Files.** `assets/voice/voices.json` says which Piper voice reads which language (`model`; `null` = none chosen,
   `try` = a voice to listen to first; `length` = speaking slowness, 1.1). `assets/voice/<lang>/manifest.json` maps
