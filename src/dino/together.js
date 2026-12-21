@@ -418,10 +418,10 @@ export function similar(a, b) {
   return hunter(a) === hunter(b) && Math.abs(a.stage - b.stage) <= 1 && r(len(a), len(b)) <= 1.6 && r(headY(a), headY(b)) <= 2.2;
 }
 /**
- * May a plant-eater and a hunter ride the seesaw together? Not for now (as for every other game: a T. rex and a Triceratops
- * face to face is the famous fight). The owner may change this: a one-line switch.
+ * May a plant-eater and a hunter ride the seesaw together? Yes (owner, 21 December 2026: "it is not scary at all"); the other
+ * games still pair the same kind of eater only.
  */
-export const SEESAW_MIXED_EATERS = false;
+export const SEESAW_MIXED_EATERS = true;
 /**
  * About the same size, for the seesaw: looser than `similar` (the tubs grow to fit, and the two sit 3–4 m apart): at most one
  * stage apart, bodies at most 2.2× as long, no rule for the heads; the same kind of eater unless SEESAW_MIXED_EATERS.

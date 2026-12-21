@@ -1276,7 +1276,7 @@ five points along the plank with ~0.4 m margins (`Game._down` flat 0: a dinosaur
 rider is the rider's). `Items.clear` (the night) puts it away. Model: `P.seat` blends `sitUp` towards `seatUp` (a
 sit-up solved at pitch 1.35, `spec.seat` overrides) and `model.seatAt` (rim, foot hang, `gy0`/`gy`: the grass in the
 rider's own space, per leg; `handY`/`handZ`: the fore feet on the handle) keeps dangling feet out of the grass at the
-low end. Pairs: `seesawSimilar` (looser than `similar`, `SEESAW_MIXED_EATERS` off). `couldPair(test)` (and
+low end. Pairs: `seesawSimilar` (looser than `similar`; `SEESAW_MIXED_EATERS` on since 21 December 2026, owner: a T. rex may ride with a Triceratops). `couldPair(test)` (and
 `couldTug`/`couldSeesaw` on it) counts only ones that could come free within a moment (a short close-up, `frozen`,
 counts; asleep, sore, muddy, wishing, eating, away or growing do not); the tug rope's `tapRope` likewise answers a tap
 during `tugWait` without starting the wait again.

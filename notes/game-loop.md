@@ -508,7 +508,7 @@ puff, nobody comes, nothing turns up. It never lies under a thing
 **The seesaw** (rung 60, December 2026, appended after the sandpit; `tools/pace.mjs` was not re-run for it: with the
 pace above it arrives after every other gift, after every dinosaur has grown up in the keen run). How it plays: he
 brings it (or taps it) and two free ones of about the same size (`seesawSimilar`, looser than tug of war's `similar`:
-the same kind of eater unless `SEESAW_MIXED_EATERS`, within one stage, bodies within 2.2×, no head-height rule) ride it,
+any kind of eater (`SEESAW_MIXED_EATERS` on, owner 21 December 2026), within one stage, bodies within 2.2×, no head-height rule) ride it,
 four to six rides, balance, hop off, cheer. With nobody to pair it waits up to 3 s, but only if two could come free soon
 (`couldSeesaw`: not asleep, sore, muddy, wishing, eating, away or growing; a tap while it waits changes nothing, so a
 mashing hand cannot keep putting it off), then one rides alone (asked again for up to 4 s if nobody was free that very
