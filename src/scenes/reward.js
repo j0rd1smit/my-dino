@@ -223,7 +223,7 @@ export class RewardScene {
     const hf = Math.atan(Math.tan((fov * Math.PI) / 360) * aspect);
     const vf = (fov * Math.PI) / 360;
     const d = Math.max((width / 2) / Math.tan(hf), 1.5 / Math.tan(vf), 3.2);
-    W.focus(new V3(this.stage.x, lookY + 0.9 + d * 0.2, this.stage.z + d), new V3(this.stage.x, lookY, this.stage.z), () => { if (this.active) this._camera(width, lookY); });
+    W.focus(new V3(this.stage.x, lookY + 0.9 + d * 0.2, this.stage.z + d), new V3(this.stage.x, lookY, this.stage.z), () => { if (this.active) this._camera(width, lookY); }, 'reward');
   }
 
   /**
@@ -521,7 +521,7 @@ export class RewardScene {
     this.eggs = [];
     if (this.nest) { G.scene.remove(this.nest.group); this.nest.dispose(); this.nest = null; }
     this.active = false; this.phase = null;
-    G.world.focus(null); G.world.resetZoom(); // (back to the whole park: #65)
+    if (G.world.release('reward')) G.world.resetZoom(); // (back to the whole park: #65; not if the camera is somebody else's now, #80)
     for (const a of G.actors) if (a.state === 'idle' && a.idleFor > 20) { a.idleFor = a.stateT + 0.4 + Math.random(); a.lookTime = 1; }
     G.rewardDone(this.kind);
   }

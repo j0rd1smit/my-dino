@@ -294,7 +294,7 @@ export class Visit {
     a.play(tr.kind === 'spin' ? 'giggle' : 'cheer');
     a.data.needs.fun = Math.min(1, a.data.needs.fun + 0.1);
     if (!G.wishes.did(a, 'trick', tr.kind) && !tr.learn) a.reward('trick', 1, 60); // (a trick it learns by itself is watched, not asked: no pay, as in the park) // a wish for this trick: its star; else the free-play star clock
-    for (const o of G.actors) if (o.watching === a && o.state === 'sit' && !o.emote && Math.random() < 0.6) G.after(0.2 + Math.random() * 0.5, () => { if (o.watching === a) o.play('cheer'); });
+    for (const o of G.actors) if (o.watching === a && o.state === 'sit' && !o.emote && Math.random() < 0.6) G.after(0.2 + Math.random() * 0.5, () => { if (o.watching === a) o.play('cheer'); }, o);
   }
 
   /** Where the paw is (the foot or hand it gives), in the world. */
@@ -428,7 +428,7 @@ export class Visit {
     G.hud.refreshTray(); // (the brush stops beckoning)
     a.data.needs.love = Math.min(1, a.data.needs.love + 0.15);
     if (!G.wishes.did(a, 'teeth')) a.reward('teeth', 1, 60); // a wish: its star; otherwise the free-play star clock
-    for (const o of G.actors) if (o.watching === a && o.state === 'sit' && !o.emote) G.after(0.3 + Math.random() * 0.5, () => { if (o.watching === a) o.play('cheer'); });
+    for (const o of G.actors) if (o.watching === a && o.state === 'sit' && !o.emote) G.after(0.3 + Math.random() * 0.5, () => { if (o.watching === a) o.play('cheer'); }, o);
   }
 
   _grin(dt) {
@@ -529,7 +529,7 @@ export class Visit {
     const w = G.wishes.of(a);
     if (w?.kind === 'play' && w.item === 'ball') w.given = true;
     if (!G.wishes.did(a, 'play', 'ball')) a.reward('catch', 1, 60);
-    for (const o of G.actors) if (o.watching === a && o.state === 'sit' && !o.emote) G.after(0.3 + Math.random() * 0.5, () => { if (o.watching === a) o.play(Math.random() < 0.5 ? 'cheer' : 'hop'); });
+    for (const o of G.actors) if (o.watching === a && o.state === 'sit' && !o.emote) G.after(0.3 + Math.random() * 0.5, () => { if (o.watching === a) o.play(Math.random() < 0.5 ? 'cheer' : 'hop'); }, o);
   }
 
   _ballStep(dt) {

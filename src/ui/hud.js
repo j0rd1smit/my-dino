@@ -997,8 +997,11 @@ export class Hud {
     this.layer.append(s);
     let left = false, landed = false;
     const leave = () => { if (left) return; left = true; onLeave?.(); };
-    const land = () => { if (landed) return; landed = true; leave(); s.remove(); onLand?.(); };
-    if (!s.animate) { land(); return; }
+    // no onLand: the game lands the box on its own clock and calls the function returned here to take the picture away;
+    // till then it waits at its end point (a slow tablet's game clock runs behind the wall clock: no gap with no box, #78)
+    const done = () => { leave(); s.remove(); };
+    const land = () => { if (landed) return; landed = true; leave(); if (onLand) { s.remove(); onLand(); } };
+    if (!s.animate) { land(); return done; }
     const mx = (sx + x) / 2, my = Math.min(sy, y) - Math.max(50, window.innerHeight * 0.1);
     const a = s.animate([
       { transform: `translate(${sx}px, ${sy}px) scale(0.2)`, opacity: 0 },
@@ -1006,10 +1009,12 @@ export class Hud {
       { transform: `translate(${sx}px, ${sy}px) scale(1.45) rotate(8deg)`, opacity: 1, offset: 0.4 },
       { transform: `translate(${mx}px, ${my}px) scale(1.6) rotate(-10deg)`, opacity: 1, offset: 0.72 },
       { transform: `translate(${x}px, ${y}px) scale(1) rotate(0deg)`, opacity: 1 },
-    ], { duration: 1700, easing: 'ease-in-out' });
+    ], { duration: 1700, easing: 'ease-in-out', fill: 'forwards' });
     setTimeout(leave, 700);
     setTimeout(land, 2600); // safety net if the animation never reports back (hidden tab)
+    if (!onLand) setTimeout(() => s.remove(), 8000); // (and if the game never takes it away)
     a.onfinish = land; a.oncancel = land;
+    return done;
   }
 
   /**

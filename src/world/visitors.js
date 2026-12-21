@@ -209,7 +209,7 @@ export class Visitors {
   /** Nothing else on the stage: a visitor may come now. */
   _canCome() {
     const G = this.game;
-    return G.started && G.mode === 'play' && !G.night && G.world.night < 0.3 && !G.still && !G.travelling && !G.rewards.active && !G.growShow && !G.present && !G.presentFlying;
+    return G.director.free('visitor') && G.world.night < 0.3;
   }
 
   /** May a visitor that is here stay? (Not in a close-up, at night, for a present or a growing-up show.) */

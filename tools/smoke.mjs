@@ -18,6 +18,8 @@ import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
 import { species2Steps } from './smoke-species2.mjs';
 import { nightBoxSteps } from './smoke-nightbox.mjs';
+import { directorSteps } from './smoke-director.mjs';
+import { timerSteps } from './smoke-timers.mjs';
 import { recordSaid, runVoice } from './smoke-voice.mjs';
 import { placesSteps } from './smoke-places.mjs';
 import { coachSteps } from './smoke-coach.mjs';
@@ -443,7 +445,7 @@ await state('(game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), 1)')
 // a small ouch: the dinosaur asks for a plaster, the close-up has it, and the wrong thing is gently refused
 // (a present the play so far has earned is put aside meanwhile: while one waits there is no close-up, #66; it is followed below)
 await until('!game.presentFlying', 10000);
-await state('(window.__present = game.present, game.present = null, 1)');
+await state('(window.__present = game.present, game.present = null, game.director.hold(1e9), 1)'); // (the director would land it again from the save: held, #78)
 check('a bump asks for a plaster', await state('(game.actors[0].hurt("bump"), game.actors[0].needsCare)') === 'plaster' && await state('game.visitCandidate() === game.actors[0] && game.hud.cats.visit.classList.contains("want")'));
 await state('(game.hud._cat("visit"), 1)');
 check('…the visit has plaster and medicine ready', await state('game.mode === "visit" && game.hud.tray.querySelectorAll(".item.care").length') === 2);
@@ -454,7 +456,7 @@ await state('game.visit.treat("plaster")');
 await until('!game.actors[0].data.ouch');
 check('…a plaster makes it better', await state('game.actors[0].data.plaster > 0 && game.actors[0].data.xp > window.__xp && !!game.actors[0].model.careObj && game.hud.tray.querySelectorAll(".item.care").length === 0'));
 await state('game.hud.closeTray()');
-await state('(game.present = game.present ?? window.__present ?? null, window.__present = null, 1)');
+await state('(game.present = game.present ?? window.__present ?? null, window.__present = null, game.director.holdUntil = 0, 1)');
 
 await state('(clearInterval(window.__xpCap), game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), window.__xpCap = setInterval(() => { const a = game.actors[0]; if (a) a.data.xp = Math.min(a.data.xp, 4); }, 100), 1)'); // (a baby until the presents below: all the play in between would grow it, and then the present waiting is a nest of eggs, not a gift box)
 // new toys: trampoline and fetching stick (they come out of gift boxes)
@@ -646,7 +648,7 @@ await until('!game.rewards.active && !game.growShow && !game.actors.some((a) => 
 const visitWhy = await state('JSON.stringify({ open: game.hud.open, mode: game.mode, rw: game.rewards.active, gs: !!game.growShow, pf: !!game.presentFlying, cand: game.visitCandidate()?.data.sp ?? null })');
 await state('(window.__cv = [], window.__cv0 ??= game.closeVisit, game.closeVisit = function () { window.__cv.push([+game.idle.toFixed(1), new Error().stack.split("\\n").slice(2, 6).map((l) => l.trim().replace(/\\(.*\\//, "(")).join(" < ")]); return window.__cv0.call(this); }, 1)'); // (who ends it: told if the wait below runs out)
 // (no wish, ouch or squabble that would give the close-up to the other one, or keep it out of the audience: seen under load)
-await until('!game.presentFlying', 20000); await state('(window.__present = game.present, game.present = null, 1)'); // (a present waiting is put aside: no close-up while one waits, #66)
+await until('!game.presentFlying', 20000); await state('(window.__present = game.present, game.present = null, game.director.hold(1e9), 1)'); // (a present waiting is put aside: no close-up while one waits, #66; the director would land it again: held until the favourite thing, #78)
 await state('(game.squabble?.cancel(), [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.actors.forEach((a) => { a.data.ouch = false; }), game.items.clear(), game.select(game.actors[0], true), game.hud._cat("visit"), 1)');
 if (await state('game.mode !== "visit"')) console.log('the close-up did not open:', visitWhy, '→', await state('JSON.stringify({ open: game.hud.open, mode: game.mode })'));
 // (game.idle held at 0: this step is about the audience, not the close-up's own time-out, which ended it first under load, #103)
@@ -681,7 +683,7 @@ check('…and gets up again when the close-up ends', ((m, w, st) => m === 'play'
 {
   const fav = await state('import("./src/dino/species.js").then((m) => m.SPECIES[game.actors[0].data.sp].favourite)');
   const F = JSON.stringify(fav);
-  await state('(game.items.clear(), game.save.stars = 0, game._updateMeter(), 1)');
+  await state('(game.items.clear(), game.save.stars = 0, game._updateMeter(), game.director.holdUntil = 0, 1)');
   check('every species has a favourite thing, and a kid is not owed it yet', await state('Promise.all([import("./src/dino/species.js"), import("./src/dino/favourites.js")]).then(([s, f]) => s.SPECIES_IDS.every((sp) => !!f.favouriteOf(sp)) && new Set(s.SPECIES_IDS.map(f.favouriteOf)).size === s.SPECIES_IDS.length)') && await state(`game.favourites.owed().length === 0 && !game.decorOwned.includes(${F})`), `(${fav})`);
   await state('(() => { const a = game.actors[0]; window.__rw = game.save.rewards; a.data.xp = 79; game.reward(a, "test", 1, 0); })()');
   await until('game.actors[0].stage === 2 && !game.growShow', 90000);
@@ -887,7 +889,7 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   await until(`!game.actors[${muddy}].busy && !game.actors[${muddy}].script`);
   await state(`(() => { const a = game.actors[${muddy}]; a.stop(); a.setState('idle'); a.idleFor = 30; window.__st = game.save.stars; window.__xp = a.data.xp; const w = game.wishes.start(a, 'wash'); if (w) w.actT = 1e9; return 1; })()`);
   check('…and wishes for a wash (the sponge in its bubble)', await state(`game.wishes.of(game.actors[${muddy}])?.kind === 'wash' && game.wishes.of(game.actors[${muddy}]).icon === game.icon('sponge')`));
-  await until('!game.presentFlying', 20000); await state('(game.present = null, 1)'); // (no close-up while a present waits, #66: not what this checks)
+  await until('!game.presentFlying', 20000); await state('(game.present = null, game.director.hold(1e9), 1)'); // (no close-up while a present waits, #66: not what this checks; the director would land it again: held, #78)
   await state(`(game.select(game.actors[${muddy}], true), game.hud._cat('visit'), 1)`);
   await until(`game.mode === 'visit' && game.visit.actor === game.actors[${muddy}] && !!game.hud.tray.querySelector('.item[data-id="sponge"]')`);
   const [sx, sy] = await state(`(() => { const r = game.hud.tray.querySelector('.item[data-id="sponge"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
@@ -907,7 +909,7 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
   // (he keeps touching: after a few spots it shakes the foam off and the sponge goes back, so his touches are strokes again – review of #72)
   await until('(game.visit.wash?.phase === "hand" && game.visit.scrub(), !game.visit.wash)', 30000);
   check('…after a few spots it shakes itself and the sponge goes back by itself', await state(`!game.visit.wash && game.visit.soaps - window.__soaps === 4 && game.save.stars === window.__st && !!game.hud.tray.querySelector('.item[data-id="sponge"]')`), await state('JSON.stringify({ soaps: game.visit.soaps - window.__soaps, wash: !!game.visit.wash })'));
-  await state('(game.hud.closeTray(), game.mode === "visit" && game.closeVisit(), 1)');
+  await state('(game.hud.closeTray(), game.mode === "visit" && game.closeVisit(), game.director.holdUntil = 0, 1)');
   await until('game.mode === "play"');
 }
 {
@@ -1922,6 +1924,8 @@ await block3Steps({ browser, base, check });
 await species2Steps({ browser, base, check });
 // a gift box at bedtime (#128): the night puts a box, a nest or a big present out of sight, it lands again in the morning (a page of its own)
 await nightBoxSteps({ browser, base, check });
+await directorSteps({ browser, base, check }); // the director: when the stage is free, and moments from the save (#78)
+await timerSteps({ browser, base, check }); // owned timers and the camera's owner (#80)
 // a dinosaur never has no place (#144): a full place opens the next one for the nest, a box waiting there makes it skip that
 // place, a nest with nowhere to go waits until a box is opened, a loaded park of five in one place (pages of their own)
 await placesSteps({ browser, base, check });

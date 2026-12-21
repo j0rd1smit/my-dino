@@ -61,7 +61,7 @@ assets/voice/         voices.json (which voice reads which language), <lang>/man
 
 - `Game` is the hub. Actors, items and scenes get the game object and call a small surface:
   `scene, camera, world, fx, audio, items, actors, obstacles, night, time, icon(name),
-  reward(actor, kind, xp), hint(need), after(sec, fn)`.
+  reward(actor, kind, xp), hint(need), after(sec, fn, owner), cancel(owner), director`.
 - `Actor` mutates its own save record (`actor.data` is the object inside `save.dinos`), so
   saving is just `storeSave(game.save)`. Call `game.persistSoon()` after changing anything.
 - `DinoModel` knows nothing about the game. It exposes *pose target channels*
@@ -73,7 +73,8 @@ assets/voice/         voices.json (which voice reads which language), <lang>/man
   feed `_layout()`, which sizes the paddock ellipse (`world.bounds.rx/rz`) and finds the
   camera distance that keeps it on screen above the bottom bar. The paddock grows with the
   family so one baby is not lost in a field. `world.focus(pos, look)` = temporary close-up
-  (dress-up, reward scenes); `focus(null)` returns to the overview. All camera moves ease.
+  (dress-up, reward scenes), lent to an owner (`'visit'`, `'grow'`, `'reward'`); `release(owner)` returns to the overview
+  only for that owner (#80). All camera moves ease.
 - `Hud` is plain DOM on top of the canvas. Buttons fire on `pointerdown`.
 
 ## Frame
@@ -81,8 +82,45 @@ assets/voice/         voices.json (which voice reads which language), <lang>/man
 `Game.frame()` → `step(dt)` (timers → pointers → mic → actors → items → reward scene →
 present → world → fx → autosave) → `hud.update(dt × fast)` → render → adaptive quality. `?fast=N` runs N steps
 per frame (headless tests); the HUD writes the page once per drawn frame, not once per step (#79).
-`Game.after(sec, fn)` timers that fall due in the same step fire in the order they were set (first
-in, first out, #79); one set inside a timer's fn waits for the next step. A test that calls
+`Game.after(sec, fn, owner)` timers that fall due in the same step fire in the order they were set (first
+in, first out, #79); one set inside a timer's fn waits for the next step. **Owned timers** (#80): `owner` is a
+dinosaur or a name (`'night'`, `'morning'`); `Game.cancel(owner)` takes back what it still has, also a timer due later
+in the same step (`_due`). A dinosaur's timers go in `_detach` and `Actor.dispose`; `setNight(false)` cancels the
+bedtime timers (`'night'`), `setNight(true)` the morning's star (`'morning'`). Every fn still checks its own reason
+when it runs (the owner is tidiness, not the guard).
+
+## The director (`src/engine/director.js`, #78)
+
+One answer to "is the stage free?", and the big moments worked out from the save (the plan in
+`notes/engine-review.md` §5 steps 1–3).
+- **`STAGE`**: per kind (`moment`, `grow`, `travel`, `look`, `visit`, `moon`, `game`, `learn`, `visitor`, `care`,
+  `weather`, `garden`, `coach`, `arrive`, `wish`, `whistle`) the list of **`FACTS`** that block it (`off` = not
+  started, `away` = travelling, `night`, `still`, `mode` ≠ play, `scene` = a reward scene, `show` = growing up,
+  `flying`, `present`, `growing`, `held`, `playing` = a game of their own, `sheet` = the album or the grown-ups' page). `G.director.free(kind)` /
+  `why(kind)` (the first fact that blocks, or ''). Callers add only what is about one dinosaur or one toy. When the
+  director came every kind kept exactly the blockers its old hand-written test had, with these additions: moments wait
+  under the album (`sheet`), while he carries food (`held`) and while they play a game (`playing`), and a box that has
+  flown in lands only where `land` is free (else it waits in the save). A new big state is one row in `FACTS` and a
+  word in the kinds it blocks; `tools/smoke-director.mjs` has a copy of the table (`EXPECTED`) that must be changed
+  with it. Not every check asks it yet: the HUD's own ones (`hud.js`), the visitors' stay (`play` or `look`) and
+  `openPresent` are still written out.
+- **Moments from the save**: `Director.update` (in `Game.step`, every 0.5 s of game time) calls `Game._checkMeter()`
+  when `free('moment')` and no `hold` runs. `_checkMeter` works out what is owed: a box waiting in `here.pending`, a
+  favourite thing (`favourites.pay`), a nest (`_eggDue`), a full meter. A refused moment comes on a later tick by
+  itself (before, it needed the next star: a favourite thing waiting for its 40 s pause stalled). **One at a time,
+  with a pause**: when a tick changes something (a box flies or lands, a nest goes to another place), the next moment
+  waits `PAUSE` (5 s; a nest sent elsewhere was followed by a box 0.5 s later in the review). The old call sites
+  became pauses: `hold(2.5)` after the start, `hold(1.5)` after a trip or the first touch after time stood still,
+  `hold(1)` after every star (the box flies once the star is in the meter), `hold(1.6)` after a growing-up show,
+  `hold(3)` after a gift's scene, `hold(3.5)` in the morning.
+- **Logic on game time**: `hud.flyStar` and `hud.flyPresent` are pictures; the present's landing is
+  `G.after(1.7, _presentArrived)`, which still lands it only in the park (else it waits in the save). The present's
+  picture waits at its end point until the game takes it away (`flyPresent` returns that function; at most 8 s): on a
+  slow tablet the game clock runs behind the wall clock (dt is clamped to 50 ms), and the box would otherwise vanish
+  for a second between the picture and the park.
+- **Tests**: `tools/smoke-director.mjs` (the table, without a browser, and the moments). A test that hides a waiting
+  present by setting `game.present = null` must also `game.director.hold(1e9)` (and set `holdUntil = 0` after): the
+  director sees the box owed in the save and lands it again. A test that calls
 `game.step()` itself does not run the HUD. dt is clamped to 0–50 ms (never negative: see learnings, "Weather that fills the sky").
 
 ## Game modes
@@ -121,8 +159,8 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   waiting present; at most one nest waits in all areas together (`_eggDue`). A nest that does
   not fit here goes to `_eggArea()`'s area (see "Areas" below).
 - **A present only lands in the park, and while one flies or waits there is no close-up (#66).**
-  `hud.flyPresent`'s landing calls `Game._presentArrived(pending, pos)`: in `play` (no reward, no
-  growing) it lands; anywhere else it stays in `here.pending` and `_checkMeter()` drops it from the sky
+  1.7 game seconds after it leaves the meter `Game._presentArrived(pending, pos)` runs: in `play` (no reward, no
+  growing) it lands; anywhere else it stays in `here.pending` and the director (`_checkMeter()`) drops it from the sky
   on the way back. `openVisit()` refuses while `present || presentFlying`; meanwhile a sore one does
   not ask (`askT` is held), a tap on it sniffs towards the present and `hint('care')` points the hand at
   the present (`_pointAtPresent`), and `Wishes._pick` asks no close-up-only wish (wash, teeth, trick,
@@ -137,8 +175,8 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   stands in the park (or is still dropping in) is put out of sight by `setNight(true)`
   (`_presentAway`, the same as on a trip to another area: the prop leaves the scene, `here.pending`
   stays) and lands from the sky again with the morning's `_checkMeter` (#128).
-  The sun: `wishes.morning()` after 2.5 s (it waits until the sleepy one is up), `_checkMeter()`
-  after 3.5 s. The moon only yawns (a soft pop) during a
+  The sun: `wishes.morning()` after 2.5 s (it waits until the sleepy one is up); the director holds moments for
+  3.5 s. The moon only yawns (a soft pop) during a
   growing-up show, a present flying in or a present's scene.
 - **Growing up first, then what it brings**: `_checkMeter` also waits while any actor is
   `growing` (the show calls it when it ends, so a nest lands beside the proud one), and
@@ -156,7 +194,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   `garden._canStart`, a thirsty bed does not age), and the reward scene's "nobody tapped, so it goes on by
   itself" (`RewardScene.idle`) waits. What keeps running: walking, sitting, napping, favourite
   things, emotes, mud drying, a running shower, wishes running out (the park gets quieter, not
-  busier). The first touch: `untouched = 0` and `_checkMeter` 1.5 s later. A wish completed
+  busier). The first touch: `untouched = 0` and the director holds moments for 1.5 s more. A wish completed
   while still is paid in full (`Game.reward` lets kind `'wish'` through: he did it).
   `noTouchFor(sec)` asks the same for a shorter wait: the reward scene goes on by itself (an
   egg chosen after 14 s, a crack every 4 s) only while he touched in the last 20 s.
@@ -986,10 +1024,13 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   growing, reward scenes); `reframe()` works it out again when the screen changes shape
   (`Game.resize`); `focus(null)` returns to the overview. Close-ups take the lens and the screen's
   shape from `world.baseFov` / `world.view`, not from the camera (which may still be easing).
-- **Who has the camera, and the way back (#65).** Owners: the close-up (`mode === 'visit'`), the
+- **Who has the camera, and the way back (#65, #80).** Owners: the close-up (`mode === 'visit'`), the
   growing-up show (`growShow`), the reward scene (`rewards.active`), the binoculars (`world.binoc`,
-  their own path in `World.update`). `Game._cameraOwner()` (every step): a `camFocus` that none of
-  the first three owns is undone (`_endCloseUp`). Every way back lands on the park's own view for
+  their own path in `World.update`). The first three name themselves in `world.focus(…, owner)`
+  (`_closeUp(…, owner)` is `'visit'` unless the show passes `'grow'`; the reward scene `'reward'`), and
+  `world.release(owner)` / `_endCloseUp(owner)` give the camera back only for the owner that has it, so a scene that
+  ends after another took the camera over cannot pull it away. `Game._cameraOwner()` (every step): a `camFocus` whose
+  owner is no longer live (no close-up, no show, no scene) is undone (`_endCloseUp`). Every way back lands on the park's own view for
   the screen as it is now, never on an old zoom:
 
   | moves the camera | how it comes back |

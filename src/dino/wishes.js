@@ -115,7 +115,7 @@ export class Wishes {
   update(dt) {
     const G = this.game;
     // wishes rest (and their bubbles hide) while something else has the stage
-    const live = G.started && !G.night && !G.rewards.active && !G.growShow && ['play', 'visit'].includes(G.mode);
+    const live = G.director.free('wish') && ['play', 'visit'].includes(G.mode);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const w = this.list[i], a = w.actor;
       if (a.removed) { this.list.splice(i, 1); continue; }
@@ -322,7 +322,7 @@ export class Wishes {
     if (S.sleepy == null || G.night) return;
     const a = G.actorById(S.sleepy);
     if (!a || a.removed) { S.sleepy = null; return; } // (not in the park this morning: a reload on a smaller screen)
-    if (a.asleep || a.state === 'drowsy') { G.after(1, () => this.morning()); return; } // (still in bed: it is paid as it gets up, not over a sleeping head)
+    if (a.asleep || a.state === 'drowsy') { G.after(1, () => this.morning(), 'morning'); return; } // (still in bed: it is paid as it gets up, not over a sleeping head)
     this.woke(a);
   }
 

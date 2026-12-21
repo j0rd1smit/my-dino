@@ -78,7 +78,7 @@ export class Weather {
   /** May a shower start now? Only in the park, by day, with nothing else on the stage (not in a close-up: owner, #58). */
   _can() {
     const G = this.game;
-    return G.started && G.mode === 'play' && !G.night && !G.rewards.active && !G.growShow && G.actors.some((a) => !a.removed);
+    return G.director.free('weather') && G.actors.some((a) => !a.removed);
   }
 
   /** A shower comes over (why: 'time' | 'thirst' | a test). Returns false when it cannot now. */
@@ -282,7 +282,7 @@ export class Weather {
     const G = this.game, W = G.world, b = W.bounds;
     W.gloomTarget = 0;
     G.audio.sfx('heal', { gain: 0.6 });
-    for (const a of G.actors) if (!a.busy && !a.asleep && !a.removed && Math.random() < 0.5) G.after(rand(0.2, 1.2), () => { if (!a.busy && !a.asleep && !a.removed) a.play('hop'); });
+    for (const a of G.actors) if (!a.busy && !a.asleep && !a.removed && Math.random() < 0.5) G.after(rand(0.2, 1.2), () => { if (!a.busy && !a.asleep && !a.removed) a.play('hop'); }, a);
     const own = G.decor.list.find((d) => d.id === 'rainbow'); // he has one standing there already: it sparkles
     if (own) { G.decor.poke(own); return; }
     if (this.rainbow) return;
