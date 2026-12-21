@@ -107,8 +107,9 @@ export async function togetherSteps({ page, state, until, check, alone = false }
   // (the runner can be hidden behind the one chasing it for a moment: the tap waits, frame by frame, for a chase
   // in which a finger reaches it, as a child would)
   const join = await state(`new Promise((done) => { const t0 = performance.now(); const look = () => {
-    const g = window.__g; if (!g || g.done || performance.now() - t0 > 60000) return done({ tapped: false, beat: g?.beat, gone: true });
-    const R = g.runner; if (g.beat !== 'chase' || g.bt < 0.3 || !__tg.at(R)) return requestAnimationFrame(look);
+    const g = window.__g; if (!g || g.done || performance.now() - t0 > 60000) return done({ tapped: false, beat: g?.beat, gone: true, why: window.__tagWhy, log: g?.log?.join(' '), done: !!g?.done, secs: Math.round((performance.now() - t0) / 1000) });
+    const R = g.runner; if (g.beat === 'chase' && g.bt >= 0.3 && !__tg.at(R)) { const W = (window.__tagWhy ??= { chase: 0, el: {}, pick: {} }); W.chase++; const c = R.centre().project(game.camera), x = (c.x + 1) / 2 * innerWidth, y = (1 - c.y) / 2 * innerHeight, e = document.elementFromPoint(x, y), k = e === game.canvas ? 'canvas' : (e?.tagName + '.' + (e?.className?.baseVal ?? e?.className)).slice(0, 40); W.el[k] = (W.el[k] ?? 0) + 1; const P = game._pickActor(game._ray(x, y)); const pk = P === R ? 'runner' : P ? P.species : 'none'; W.pick[pk] = (W.pick[pk] ?? 0) + 1; W.at = [Math.round(x), Math.round(y)]; }
+    if (g.beat !== 'chase' || g.bt < 0.3 || !__tg.at(R)) return requestAnimationFrame(look);
     const s0 = game.save.stars, ok = __tg.tap(R);
     done({ tapped: ok, join: g.log.includes('join'), it: g.it === R, on: !g.done && game.together.game === g, stars: game.save.stars - s0, cool: (R.cool.tap ?? 0) > 0, beat: g.beat }); };
     look(); })`);
