@@ -120,3 +120,69 @@ export function hardTop(built, names, up, side = Infinity) {
   }
   return best == null ? null : new V3().fromArray(P, best * 3);
 }
+
+/** Open sheets inside the mouth: not a body a piece can be inside of. */
+const OPEN = new Set(['palate', 'mouthfloor', 'cheekIn']);
+
+/**
+ * The skin's triangles: every part but the hard ones (HARD: sheets and spikes) and the mouth's inner sheets, model
+ * space, rest pose: 9 numbers a triangle, its outward normal (3) and its part (each part is a closed body of its own:
+ * the trunk, the head, a leg…). Cached on the built dinosaur.
+ */
+export function skinTris(built) {
+  if (built.skinTris) return built.skinTris;
+  const mb = built.geometry.userData.mb, P = mb.pos, N = built.geometry.attributes.normal.array, tri = [], nor = [], part = [];
+  for (const idx of mb.idx) {
+    for (let t = 0; t < idx.length; t += 3) {
+      const name = mb.partNames[mb.part[idx[t]]];
+      if (HARD.has(name) || OPEN.has(name)) continue;
+      let nx = 0, ny = 0, nz = 0;
+      for (let k = 0; k < 3; k++) { const i = idx[t + k]; tri.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); nx += N[i * 3]; ny += N[i * 3 + 1]; nz += N[i * 3 + 2]; }
+      nor.push(nx, ny, nz); part.push(mb.part[idx[t]]);
+    }
+  }
+  const parts = mb.partNames.length;
+  return (built.skinTris = { tri: new Float32Array(tri), nor: new Float32Array(nor), part: new Int32Array(part), parts, best: new Float64Array(parts), back: new Uint8Array(parts) });
+}
+
+/**
+ * The skin's triangles within r of the point c (model space): the few that can matter for one outfit piece.
+ * Same layout as skinTris.
+ */
+export function skinNear(built, c, r) {
+  const { tri, nor, part, parts } = skinTris(built), T = [], N = [], Pa = [];
+  for (let t = 0, n = 0, j = 0; t < tri.length; t += 9, n += 3, j++) {
+    const x = (tri[t] + tri[t + 3] + tri[t + 6]) / 3 - c.x, y = (tri[t + 1] + tri[t + 4] + tri[t + 7]) / 3 - c.y, z = (tri[t + 2] + tri[t + 5] + tri[t + 8]) / 3 - c.z;
+    if (x * x + y * y + z * z > r * r) continue;
+    for (let k = 0; k < 9; k++) T.push(tri[t + k]);
+    N.push(nor[n], nor[n + 1], nor[n + 2]); Pa.push(part[j]);
+  }
+  return { tri: new Float32Array(T), nor: new Float32Array(N), part: new Int32Array(Pa), parts, best: new Float64Array(parts), back: new Uint8Array(parts) };
+}
+
+/**
+ * Is the point (px, py, pz) under the skin? Each part is a closed body (they overlap: a big baby head sits over the
+ * neck): it is inside one when the first of that part's triangles a ray from it along d meets faces the way the ray
+ * goes (the ray leaves that body there). Möller–Trumbore.
+ */
+export function underSkin(skin, px, py, pz, dx, dy, dz) {
+  const T = skin.tri, Nn = skin.nor, Pa = skin.part, best = skin.best.fill(Infinity), back = skin.back.fill(0);
+  for (let t = 0, n = 0, j = 0; t < T.length; t += 9, n += 3, j++) {
+    const e1x = T[t + 3] - T[t], e1y = T[t + 4] - T[t + 1], e1z = T[t + 5] - T[t + 2];
+    const e2x = T[t + 6] - T[t], e2y = T[t + 7] - T[t + 1], e2z = T[t + 8] - T[t + 2];
+    const hx = dy * e2z - dz * e2y, hy = dz * e2x - dx * e2z, hz = dx * e2y - dy * e2x;
+    const det = e1x * hx + e1y * hy + e1z * hz;
+    if (det > -1e-12 && det < 1e-12) continue;
+    const inv = 1 / det, sx = px - T[t], sy = py - T[t + 1], sz = pz - T[t + 2];
+    const u = (sx * hx + sy * hy + sz * hz) * inv;
+    if (u < 0 || u > 1) continue;
+    const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
+    const v = (dx * qx + dy * qy + dz * qz) * inv;
+    if (v < 0 || u + v > 1) continue;
+    const d = (e2x * qx + e2y * qy + e2z * qz) * inv, p = Pa[j];
+    if (d <= 1e-6 || d >= best[p]) continue;
+    best[p] = d; back[p] = Nn[n] * dx + Nn[n + 1] * dy + Nn[n + 2] * dz > 0 ? 1 : 0;
+  }
+  for (let p = 0; p < back.length; p++) if (back[p]) return true;
+  return false;
+}

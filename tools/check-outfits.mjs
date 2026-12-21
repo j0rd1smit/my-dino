@@ -1,18 +1,28 @@
-// Every hat and every neck piece on every species, baby, kid and grown-up: nothing hard pokes through it.
+// Every hat, neck piece and pair of glasses on every species, baby, kid and grown-up: nothing hard pokes through it,
+// and it can be seen.
 //   node tools/check-outfits.mjs [-v] [speciesId ...]
 // The fit (src/dino/outfits.js fitHat / fitNeck, src/dino/fit.js) slides a piece along the skull or the neck
 // and resizes it until no horn, frill, plate, scute or sail is inside it (rest pose); a hat that would be small
 // perches on the frill (head.hatPerch) or stays big and may touch a horn a little. This fails when a hat is smaller
 // than VISIBLE of the size it wants, when one goes clearly through a horn, frill or plate, or when the swim ring
 // does (a new species with horns where nothing fits: give it a head.hatT / hatPerch / ringAt). -v prints every fit.
+// Seen, not only clear (#129: on a baby T. rex the bow and the binoculars were worn and nowhere to be seen, and this
+// check, which only looked at horns, frills and plates, passed): a neck piece fails when less than BAND of its band
+// or less than HANGS of what hangs on it (the bow, the medal, the binoculars …) is outside the skin (outfits.js
+// neckShows: the head, the throat or the chest swallowed it); glasses fail when their frame rises more than RISE eye
+// radii over the top of the skull (glassesRise: a bridge arching over the head reads as headphones).
 import { buildDino } from '../src/dino/build.js';
 import { SPECIES, applyAge } from '../src/dino/species.js';
-import { OUTFITS, fitHat, fitNeck, NECK_IDS } from '../src/dino/outfits.js';
+import { OUTFITS, fitHat, fitNeck, NECK_IDS, neckShows, glassesRise } from '../src/dino/outfits.js';
 
 // Visible beats perfectly clear (owner): a hat smaller than VISIBLE of the size it wants cannot be seen from across
 // the room. To stay big, a hat may touch a horn or a plate a little (outfits.js visibleHat: `touch`), never more
 // than TOUCH hard points inside it.
 const VISIBLE = 0.55, TOUCH = 30;
+// (measured December 2026: a band that shows is 28–100 % outside the skin (a ring half sunk in the skin is normal),
+// what hangs on it 56–100 %; before #129 the baby T. rex's bow, medal and binoculars were 0 %, the kid's 6–22 %, a grown
+// T. rex's binoculars 31 %. Glasses rise at most 0.96 eye radii (heart glasses on a Velociraptor), the old bridge 1.25–1.5)
+const BAND = 0.25, HANGS = 0.5, RISE = 1.1;
 const args = process.argv.slice(2), verbose = args.includes('-v');
 const ids = args.filter((a) => a !== '-v');
 const problems = [];
@@ -28,9 +38,14 @@ for (const id of ids.length ? ids : Object.keys(SPECIES)) {
         else if (f.clash > (f.touch ? TOUCH : 0)) problems.push(`${id} stage ${stage}: ${o} ${f.touch ? 'goes through a horn, frill or plate' : 'still clashes'} (${f.clash} points)`);
         if (verbose) line.push(`${o} ${(r * 100).toFixed(0)}%${f.perch ? ' PERCH' : ''}${f.dt ? ` dt${f.dt > 0 ? '+' : ''}${f.dt.toFixed(2)}` : ''}${f.lift ? ` up${f.lift}` : ''}${f.tilt ? ` tilt${f.tilt}` : ''}${f.clash ? ` ${f.touch ? 'touch' : 'CLASH'} ${f.clash}` : ''}`);
       } else if (NECK_IDS.includes(o)) {
-        const f = fitNeck(built, o, spec);
+        const f = fitNeck(built, o, spec), seen = neckShows(built, o, f.a);
         if (f.clash && f.fat) problems.push(`${id} stage ${stage}: ${o} clashes (${f.clash} points): give the species a ringAt / ringGrow`);
-        if (verbose) line.push(`${o} f${f.f.toFixed(2)}${f.g > 1 ? ` x${f.g}` : ''}${f.clash ? ` CLASH ${f.clash}` : ''}`);
+        if (seen.ring < BAND || seen.rest < HANGS) problems.push(`${id} stage ${stage}: ${o} is hidden under the skin (band ${(seen.ring * 100).toFixed(0)}% outside, what hangs on it ${(seen.rest * 100).toFixed(0)}%): give the species a scarfAt where its neck shows`);
+        if (verbose) line.push(`${o} f${f.f.toFixed(2)}${f.slid ? ` slid${f.slid}` : ''}${f.g > 1 ? ` x${f.g}` : ''} seen${(seen.ring * 100).toFixed(0)}/${(seen.rest * 100).toFixed(0)}${f.clash ? ` CLASH ${f.clash}` : ''}`);
+      } else if (slot === 'eyes' && o !== 'snorkel') { // (the snorkel's strap and tube are meant to go over the top)
+        const rise = glassesRise(built, o);
+        if (rise > RISE) problems.push(`${id} stage ${stage}: ${o} rises ${rise.toFixed(2)} eye radii over the skull: glasses that arch over the head read as headphones`);
+        if (verbose) line.push(`${o} rise${rise.toFixed(2)}`);
       }
     }
     if (verbose) console.log(`${id} ${stage}: ${line.join(', ')}`);
@@ -40,4 +55,4 @@ if (problems.length) {
   console.error(`check-outfits: ${problems.length} problem(s)\n  ${problems.join('\n  ')}`);
   process.exit(1);
 }
-console.log('check-outfits: every hat and neck piece fits every species and stage');
+console.log('check-outfits: every hat, neck piece and pair of glasses fits every species and stage, and shows');

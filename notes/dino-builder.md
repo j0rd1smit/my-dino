@@ -404,11 +404,31 @@ A hat or a fat neck piece is placed per species and stage by measuring, not by h
   a little of the eye from straight beside, which is the price); Ankylosaurus `-0.3, ringGrow 1.2` (round the middle,
   loose over the armour, clear of the cheek horns). Thin neck pieces stay at `scarfAt`; a solver that moved them
   too made rings huge or sent them to odd spots, because the scutes and plates are rooted in the neck itself.
+- **Seen, not only clear** (#129, owner on a tablet: the bow and the binoculars on a baby T. rex were worn and
+  invisible). A baby's head is 1.5× and its neck 0.72× (applyAge), so on the baby and kid T. rex the head's back and
+  throat swallowed the neck at `scarfAt` 0.72, and what hangs at the throat was inside the head. `fit.js` now also
+  knows the skin: `skinTris` (every part but the hard ones and the mouth's inner sheets; each part is a closed body,
+  they overlap) and `underSkin(p, dir)` (per part: the first of its triangles a ray meets faces away = inside it).
+  `fitNeck` takes a quick look (`neckPeek`: 8 points round the band, 8 where the bow, medal and binoculars hang, one
+  ray each, no piece built) and, if the band or the hanging part is under the skin, slides the piece down the neck
+  towards the chest 0.06 at a time (at most 0.6, not below 0.1) to the first spot where it shows and has no more hard
+  points in it than at `scarfAt`; every thin piece looks at the same points, so they all sit at the same spot. Only
+  along the neck: a ring round the skull or the body (`ringAt` > 1 or < 0) stays. Slid today: baby T. rex 0.30, kid
+  0.24, grown 0.06; baby Pachycephalosaurus 0.24 (kid 0.18, grown 0.06); baby Velociraptor and Parasaurolophus 0.12;
+  baby Iguanodon 0.06 (`check-outfits -v` prints `slid`). `neckShows` (the thorough measure: the built piece's
+  vertices, two rays each) is what the check uses. Not covered: being *behind* something (a baby Triceratops's bow
+  is outside the skin but behind its frill from the side); a hard part is not skin.
+- **Glasses** lie on the face: the bridge goes from each lens's inner edge over the top of the snout a lens ahead of
+  the eyes (`glassesBridge`: the head's section from `hatAt`, round-topped), not over the top of the skull, which on
+  side-facing eyes and a big baby head read as headphones (#129). Lenses are 1.32 eye radii, 0.62 out of the eye.
+  The pocket's picture (no built head) keeps the old arch.
 - A fit is cached per species and stage (keyed by body length, head length and height): the first one on a
   Triceratops costs ≈ 40–110 ms on a desktop, later ones nothing.
-- `node tools/check-outfits.mjs` (part of `npm run check`, ≈ 7 s, no browser) builds every species at every stage
+- `node tools/check-outfits.mjs` (part of `npm run check`, ≈ 10 s, no browser) builds every species at every stage
   and fails if a hat is under 55 % of the size it wants (too small to see), a hat clashes (a `touch` hat: more than
-  30 hard points inside it) or a fat neck piece clashes; `-v` prints each piece's size, PERCH, shift, lift, tilt
+  30 hard points inside it), a fat neck piece clashes, a neck piece's band is less than 25 % or what hangs on it less
+  than 50 % outside the skin, or a pair of glasses rises more than 1.1 eye radii over the skull (run on the old code
+  it listed the baby T. rex's bow, medal and binoculars at 0 % and the old arch at 1.2–1.5); `-v` prints each piece's size, PERCH, shift, lift, tilt
   and clash count. **A new species with horns, a frill, plates or
   spikes**: run it; if it fails, set `head.hatT` / `head.hatLift` / `head.hatPerch` / `ringAt` / `ringGrow` in its spec (nothing in
   outfits.js names a species). Known and accepted: the headphones and the thin neck pieces still touch the side

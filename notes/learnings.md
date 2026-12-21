@@ -1625,3 +1625,21 @@ failing step log more instead of re-running it:
 - **A test helper that freezes the others must also move them.** Frozen dinosaurs standing in front of the seesaw took
   every tap (the game's own rule: a dinosaur in front takes the touch), so "tap the empty end" found no point to tap.
 
+
+## A check that says "fits" only checked one way of not fitting (#129, December 2026)
+
+- **`check-outfits` said "every hat and neck piece fits every species and stage" while a baby T. rex's bow, medal and
+  binoculars were inside its head.** It only counted horns, frills and plates through a piece; nothing asked whether
+  the piece could be *seen*. Name what a check measures in its message, and when the owner finds a bug it missed,
+  add the missing measure before the fix (it failed on the old code: 0 % of the bow outside the skin).
+- **The babies are where shapes collide.** `applyAge` makes the head 1.5× and the neck 0.72×: anything placed on the
+  neck, between the eyes or on the throat by a grown-up's proportions ends up inside the head. Look at stage 0 first.
+- **"Inside the mesh" with overlapping parts:** an odd/even ray count fails (a point inside both the head and the neck
+  counts as outside), and so does "the first triangle the ray meets faces away" (from inside the neck the ray first
+  *enters* the head). Ask per part: the first triangle *of that part* faces away. The head is also open at the back
+  (where it meets the neck), so a ray along the neck can come out "inside" from below the jaw: `neckShows` calls a
+  point covered only if two rays agree. The mouth's inner sheets (palate, mouth floor, inner cheeks) are left out.
+- **A thorough measure for the check, a cheap look for the fit.** `neckShows` (built piece, ~30–70 ms) is too slow to
+  try a dozen spots in the game on a tablet; `neckPeek` (16 rays at the points where the pieces hang) picks the spot,
+  and the check verifies the result with the thorough one. The first cheap look missed the binoculars' front ends in
+  a baby Parasaurolophus's jaw (the thorough one said 32 %): probe the ends of the biggest piece, not only its middle.

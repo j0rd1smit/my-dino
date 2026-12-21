@@ -3,7 +3,7 @@
 // anchors that build.js derives from its skull and neck shape, so every piece
 // fits every species (yes, including the tiny Stegosaurus head).
 import * as THREE from '../three.js';
-import { hardPoints, pieceShape, countClashes, hardTop } from './fit.js';
+import { hardPoints, pieceShape, countClashes, hardTop, skinTris, skinNear, underSkin } from './fit.js';
 
 const V3 = THREE.Vector3;
 const mats = new Map();
@@ -404,6 +404,7 @@ function ringAroundNeck(a, thick, hex, lift = 1.0) {
   const r = (a.w + (a.ht + a.hb) / 2) / 2;
   const t = mesh(new THREE.TorusGeometry(1, thick / r, 10, 28), M(hex));
   t.scale.set(a.w * lift + thick * 0.4, ((a.ht + a.hb) / 2) * lift + thick * 0.4, r);
+  t.userData.ring = true; // (the band round the neck: neckShows counts it apart from what hangs on it)
   g.add(t);
   g.userData.centreY = (a.ht - a.hb) / 2;
   return g;
@@ -459,6 +460,7 @@ const NECK = {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     const t = mesh(geo, M(0xffffff, { vertexColors: true, roughness: 0.3 }));
     t.scale.set(a.w * 1.04 + th * 0.55, ((a.ht + a.hb) / 2) * 1.04 + th * 0.55, r);
+    t.userData.ring = true;
     g.add(t);
     g.userData.centreY = (a.ht - a.hb) / 2;
     return g;
@@ -556,7 +558,9 @@ const NECK = {
     for (let i = 0, k = 0; i < n; i++) {
       while (k < N && arc[k + 1] < (i / n) * arc[N]) k++;
       const th = (k / N) * Math.PI * 2;
-      g.add(mesh(new THREE.SphereGeometry(s * 0.26, 8, 6), M(cols[i % cols.length]), [Math.cos(th) * rx, Math.sin(th) * ry, 0], [0, 0, 0], [1, 1, 0.7]));
+      const fl = mesh(new THREE.SphereGeometry(s * 0.26, 8, 6), M(cols[i % cols.length]), [Math.cos(th) * rx, Math.sin(th) * ry, 0], [0, 0, 0], [1, 1, 0.7]);
+      fl.userData.ring = true; // (the flowers are the band)
+      g.add(fl);
     }
     return g;
   },
@@ -867,6 +871,13 @@ const FACE = {
   },
 };
 
+/**
+ * Glasses: a lens round each eye and a bridge between them. The bridge goes **in front**, over the top of the snout
+ * just ahead of the eyes, lying on the skin, as glasses sit on a nose (#129: it used to arch high over the top of the
+ * skull, and on a baby T. rex, whose big eyes sit on the sides of a big head, the pair read as headphones). Without a
+ * built head to lie on (the pocket's picture) the bridge arches over the top as before.
+ */
+const LENS_R = 1.32, LENS_OUT = 0.62; // (a lens's radius and how far out of the eye it sits, in eye radii)
 function buildGlasses(model, kind) {
   if (FACE[kind]) return FACE[kind](model);
   const G = GLASSES[kind] ?? GLASSES.glasses;
@@ -875,11 +886,12 @@ function buildGlasses(model, kind) {
   const frame = M(G.frame, { roughness: 0.35 });
   const lens = G.tint ? M(G.tint, { roughness: 0.15, transparent: true, opacity: G.opacity ?? 0.82 }) : M(0xcfeaff, { roughness: 0.1, transparent: true, opacity: 0.25 });
   const star = G.shape === 'star', heart = G.shape === 'heart';
-  const tops = [];
+  const bridge = glassesBridge(model.built);
+  const tops = [], ends = [];
   for (const e of eyes) {
-    const r = e.r * 1.45;
+    const r = e.r * LENS_R;
     const grp = new THREE.Group();
-    grp.position.copy(e.pos).addScaledVector(e.dir, e.r * 0.72);
+    grp.position.copy(e.pos).addScaledVector(e.dir, e.r * LENS_OUT);
     grp.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(e.dir, new V3(), new V3(0, 1, 0)));
     if (heart) {
       const pts = heartPoints(r * 1.12);
@@ -892,13 +904,69 @@ function buildGlasses(model, kind) {
     }
     g.add(grp);
     tops.push(grp.position.clone().add(new V3(0, r * 0.9, 0)));
+    if (bridge) { // (where the frame is nearest the bridge's middle: the lens's inner front edge)
+      const to = bridge.mid.clone().sub(grp.position), n = e.dir;
+      to.addScaledVector(n, -to.dot(n)).normalize();
+      ends.push(grp.position.clone().addScaledVector(to, r * (heart ? 0.95 : 1)));
+    }
   }
-  // bridge over the top of the head
-  const mid = tops[0].clone().lerp(tops[1], 0.5);
-  mid.y += Math.abs(tops[0].x - tops[1].x) * 0.38 + eyes[0].r * 0.4;
-  const curve = new THREE.QuadraticBezierCurve3(tops[0], mid, tops[1]);
-  g.add(mesh(new THREE.TubeGeometry(curve, 10, eyes[0].r * 0.2, 6), frame));
+  const tube = eyes[0].r * 0.2;
+  if (bridge) { // over the snout in front of the eyes, a little above the skin all the way
+    const lift = (p) => bridge.skin(p).addScaledVector(bridge.up, tube * 2);
+    const pts = [ends[0], lift(ends[0].clone().lerp(bridge.mid, 0.5)), bridge.mid.clone().addScaledVector(bridge.up, tube * 2), lift(ends[1].clone().lerp(bridge.mid, 0.5)), ends[1]];
+    g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, tube, 6), frame));
+  } else { // (the pocket's picture: over the top of the head)
+    const mid = tops[0].clone().lerp(tops[1], 0.5);
+    mid.y += Math.abs(tops[0].x - tops[1].x) * 0.38 + eyes[0].r * 0.4;
+    g.add(mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(tops[0], mid, tops[1]), 10, tube, 6), frame));
+  }
   return g;
+}
+
+/**
+ * Where the glasses' bridge lies (head bone space): `mid`, on the top of the snout a little in front of the eyes, and
+ * `skin(p)`: the point p lifted along the head's up onto the top of the skull there (never lowered). Null without a
+ * built head (the pocket's picture).
+ */
+function glassesBridge(built) {
+  const A = built.anchors;
+  if (!A?.hatAt || !A.hat) return null;
+  const up = A.hat.up.clone().normalize(), fwd = A.hat.fwd.clone().normalize();
+  const eyeT = A.hat.eyeT, len = A.hat.len, e = built.eyes;
+  const c = e[0].pos.clone().lerp(e[1].pos, 0.5);
+  const at = (t) => A.hatAt(Math.min(0.95, t));
+  // the head's section at t is round-topped: its top (or a crest's) over the head's axis, lower towards the sides
+  const skinUp = (p) => {
+    const t = eyeT + p.clone().sub(c).dot(fwd) / len, h = at(t), top = Math.max(h.top, h.y / 0.92), side = Math.min(1, Math.abs(p.x) / Math.max(1e-6, h.w));
+    const axis = h.pos.clone().addScaledVector(up, -h.y);
+    return axis.sub(p).dot(up) + top * Math.sqrt(1 - side * side);
+  };
+  const skin = (p) => p.clone().addScaledVector(up, Math.max(0, skinUp(p))); // (never lower than the straight line)
+  const m = c.clone().addScaledVector(fwd, e[0].r * (LENS_R + 0.3)); // (the middle: ahead of the eyes by about a lens, where a nose would carry it)
+  m.x = 0;
+  const mid = m.addScaledVector(up, skinUp(m));
+  return { mid, up, skin };
+}
+
+/**
+ * How high the frame of a pair of glasses rises over the top of the skull at the eyes, in eye radii (rest pose):
+ * glasses lie on the face, and a frame that arches over the top of the head reads as headphones (#129: on a baby
+ * T. rex, whose big eyes sit on the sides of a big head, the bridge arched 1.25 eye radii over the skull).
+ * For tools/check-outfits.mjs. (Not for the snorkel: its strap and tube are meant to go over the top.)
+ */
+export function glassesRise(built, id) {
+  const A = built.anchors, h = A.hatAt(A.hat.eyeT), up = A.hat.up.clone().normalize();
+  const top = h.pos.clone().addScaledVector(up, Math.max(h.top, h.y / 0.92) - h.y); // (the skull, or a crest or dome, at the eyes)
+  const g = buildGlasses({ built }, id), v = new V3();
+  g.updateMatrixWorld(true);
+  let rise = -Infinity;
+  g.traverse((m) => {
+    if (!m.isMesh) return;
+    const P = m.geometry.attributes.position;
+    for (let i = 0; i < P.count; i++) rise = Math.max(rise, v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).sub(top).dot(up));
+  });
+  g.traverse((m) => m.geometry?.dispose());
+  return rise / built.eyes[0].r;
 }
 
 /** Catalogue: id → { slot } (the UI order follows this list). */
@@ -1035,18 +1103,97 @@ function visibleHat(built, a0, shape, pts, want, k0, spots, perch) {
  * the frill covers the whole neck, so the ring goes round its chest behind the frill (ringAt < 0 is behind the
  * chest, on the body); on an Ankylosaurus it sits further back, clear of the cheek horns. `clash` counts hard
  * points that stand out of the skin through the piece (tools/check-outfits.mjs). Cached.
+ * **Seen beats the species' spot** (#129): a baby's head is half as big again and its neck shorter, so on a baby
+ * T. rex the head and the throat swallowed the neck at scarfAt: the bow and the binoculars were worn and nowhere to
+ * be seen. Where the band or what hangs on it is under the skin (neckPeek), the piece slides down the neck towards
+ * the chest, NECK_STEP at a time, to the first spot where it shows and pokes through no more than it did; nowhere:
+ * the spot where most of it shows. (Only along the neck: a ring round the skull or the body stays where it is.)
  */
+const NECK_STEP = 0.06, NECK_SLIDE = 0.6, NECK_LOW = 0.1;
 export function fitNeck(built, id, spec = built.spec) {
   const cache = fitCache(built);
   if (cache[id]) return cache[id];
   const fat = !!OUTFITS[id]?.fat, a0 = built.anchors.neck;
-  const f = fat ? spec?.ringAt ?? a0.f : a0.f, g = fat ? spec?.ringGrow ?? 1 : 1;
-  const a = neckAt(built, f, g), piece = NECK[id](a), ps = pieceSize(a);
+  const f0 = fat ? spec?.ringAt ?? a0.f : a0.f, g = fat ? spec?.ringGrow ?? 1 : 1;
+  const fs = [f0];
+  if (f0 > 0 && f0 <= 1) for (let f = f0 - NECK_STEP; f >= Math.max(NECK_LOW, f0 - NECK_SLIDE) - 1e-6; f -= NECK_STEP) fs.push(f);
+  let best = null, clash0 = null;
+  for (const f of fs) {
+    const a = neckAt(built, f, g), peek = neckPeek(built, id, a);
+    if (best && peek.score <= best.peek.score) continue; // (no better seen than a spot nearer the species' own)
+    const clash = neckClash(built, id, a);
+    clash0 ??= clash;
+    if (clash > clash0) continue;
+    best = { a, clash, f, g, fat, peek };
+    if (peek.ok) break;
+  }
+  const { peek, ...fit } = best;
+  return (cache[id] = { ...fit, seen: peek.score, slid: +(f0 - fit.f).toFixed(2) });
+}
+/** Hard points standing out of the skin through the piece made for the neck section a (see fitNeck). */
+function neckClash(built, id, a) {
+  const piece = NECK[id](a), ps = pieceSize(a);
   const { o, right, up, tan } = neckPlace(built, a, piece);
   const skin = { w: a.w, ht: a.ht, hb: a.hb, cy: piece.userData.centreY ?? 0, tol: ps * 0.25 };
   const clash = countClashes(pieceShape(piece, 'z', Infinity, ps * 0.15), hardPoints(built), o, right, up, tan, 1, ps * 0.1, skin);
   piece.traverse((m) => m.geometry?.dispose());
-  return (cache[id] = { a, clash, f, g, fat });
+  return clash;
+}
+/**
+ * A quick look (a few rays, no piece built: the fit tries many spots) whether a neck piece made for the section a
+ * would show: eight points round the band and, for a thin piece, eight where the bow, the medal or the binoculars
+ * hang under the throat (the binoculars' two ends too).
+ * { ok: the band mostly and the hanging part wholly outside the skin, score: how much of it is }.
+ * tools/check-outfits.mjs checks the piece itself afterwards (neckShows).
+ */
+function neckPeek(built, id, a) {
+  const skin = skinTris(built), s = pieceSize(a), cy = (a.ht - a.hb) / 2, ry = (a.ht + a.hb) / 2;
+  const { o, right, up, tan } = neckPlace(built, a, { userData: { centreY: cy } });
+  const w = new V3(), d = new V3();
+  const out = (x, y, z) => { // (x, y, z) in the piece's frame: from the band's centre (the pieces' own origin)
+    w.copy(o).addScaledVector(right, x).addScaledVector(up, y).addScaledVector(tan, z);
+    d.copy(right).multiplyScalar(x).addScaledVector(up, y);
+    if (d.lengthSq() < 1e-12) d.copy(up);
+    d.normalize();
+    return underSkin(skin, w.x, w.y, w.z, d.x, d.y, d.z) ? 0 : 1;
+  };
+  let band = 0, hang = 0;
+  for (let i = 0; i < 8; i++) { const t = (i / 8) * Math.PI * 2; band += out(Math.cos(t) * (a.w + s * 0.1), Math.sin(t) * (ry + s * 0.1), 0); }
+  // (where NECK's pieces hang things: below -a.hb, a little forward; and the binoculars' length along the neck)
+  // (every thin piece looks there, the flowers too: then all of them sit at the same spot of the neck)
+  const hangs = !OUTFITS[id]?.fat ? [[0, 0.35, 0.2], [0, 0.7, 0.2], [0.35, 0.5, 0.2], [-0.35, 0.5, 0.2], [0.3, 0.55, -0.15], [-0.3, 0.55, -0.15], [0.3, 0.55, 0.62], [-0.3, 0.55, 0.62]] : [];
+  for (const [x, y, z] of hangs) hang += out(x * s, -a.hb - y * s, z * s);
+  band /= 8; hang = hangs.length ? hang / hangs.length : 1;
+  return { ok: band >= 0.6 && hang >= 1, score: +(band + hang * 2).toFixed(3) };
+}
+/**
+ * How much of a neck piece shows: { ring, rest } = the share of the band round the neck and of what hangs on it (the
+ * bow, the medal, the binoculars …) that is outside the skin (rest pose). A piece placed where the neck runs inside a
+ * big baby head or a chest is a piece he chose and cannot see (#129). `a`: the neck section it is made for.
+ */
+export function neckShows(built, id, a) {
+  const piece = NECK[id](a);
+  const { o, right, up, tan } = neckPlace(built, a, piece);
+  piece.updateMatrixWorld(true);
+  const R = Math.max(a.w, a.ht, a.hb), cy = piece.userData.centreY ?? 0;
+  const skin = skinNear(built, o, R * 4 + (a.head ?? 1) * 0.8);
+  const count = { ring: [0, 0], rest: [0, 0] }, v = new V3(), w = new V3(), d = new V3();
+  piece.traverse((m) => {
+    if (!m.isMesh) return;
+    const P = m.geometry.attributes.position, step = Math.max(1, Math.floor(P.count / 30)), c = count[m.userData.ring ? 'ring' : 'rest'];
+    for (let i = 0; i < P.count; i += step) {
+      v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); // (in the piece's frame: x sideways, y the back of the neck, z along it)
+      w.copy(o).addScaledVector(right, v.x).addScaledVector(up, v.y).addScaledVector(tan, v.z);
+      d.copy(right).multiplyScalar(v.x).addScaledVector(up, v.y + cy); // straight out from the neck's middle
+      if (d.lengthSq() < 1e-12) d.copy(up);
+      d.normalize();
+      // under the skin only if both ways out say so (a point in a fold between the head and the chest is outside)
+      const under = underSkin(skin, w.x, w.y, w.z, d.x, d.y, d.z) && underSkin(skin, w.x, w.y, w.z, tan.x, tan.y, tan.z);
+      c[0]++; if (!under) c[1]++;
+    }
+  });
+  piece.traverse((m) => m.geometry?.dispose());
+  return { ring: count.ring[0] ? count.ring[1] / count.ring[0] : 1, rest: count.rest[0] ? count.rest[1] / count.rest[0] : 1 };
 }
 const neckAt = (built, f, g = 1) => { const a = built.anchors.neckAt(f); return g === 1 ? a : { ...a, w: a.w * g, ht: a.ht * g, hb: a.hb * g }; };
 /** A neck piece's frame: the ring's plane ⟂ the neck, its +Y the back of the neck; origin and axes in model space (rest). */
