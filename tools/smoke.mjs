@@ -674,7 +674,7 @@ check('…and gets up again when the close-up ends', ((m, w, st) => m === 'play'
       a.stop(); a.setState('idle'); a.idleFor = 1e9; a.favNow = true; a.cool.fav = 0; F.go(a); const s1 = a.fav?.spot?.clone(), thing = a.fav?.it;
       if (!s1) return { s1: null };
       // (a thing it stands on – the mud, a log – has no other side: a nest cannot be on its spot without being on the thing)
-      const onIt = Math.hypot(s1.x - thing.pos.x, s1.z - thing.pos.z) < 0.3;
+      const onIt = Math.hypot(s1.x - thing.pos.x, s1.z - thing.pos.z) < 0.5; // (standOn puts it up to 0.45 m from the middle; standing beside is 0.6 m or more)
       F._end(a.fav); a.fav = null; a.stop(); a.setState('idle'); a.idleFor = 1e9;
       if (onIt) return { s1: [s1.x, s1.z].map((v) => +v.toFixed(2)), onIt: thing.id, clear: true };
       window.__nest = { pos: s1.clone(), radius: 0.8, test: true }; game.obstacles.push(window.__nest); window.__fv0 = F.visits;
@@ -759,6 +759,9 @@ await sightSteps({ page, state, until, check });
 
 // ball play (#68): the ball picture dragged out of the close-up's play row is a throw into the park; after the chase the
 // dinosaur may play on with it by itself (a kick, a nose push, a pounce, bouncing it on its nose) or with a friend
+// (a gift box waiting (stars from the binoculars' finds can fill the meter) keeps the close-up shut: opened first)
+await state('(game.present && game.openPresent(), 1)');
+await until('!game.present && !game.presentFlying && !game.rewards.active', 90000);
 await until('game.actors.length === 2 && game.mode === "play" && game.actors.every((a) => !a.frozen && !a.asleep)');
 await state('(() => { for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.items.clear(); for (const a of game.actors) { a.stop(); a.setState("idle"); a.idleFor = 30; } game.ballChoice = { moves: ["kick", "nose", "pounce", "juggle"], end: "leave", cap: 90 }; game.openVisit(game.actors[0]); return 1; })()');
 await until('game.mode === "visit" && game.visit.actor === game.actors[0]');
