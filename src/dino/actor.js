@@ -450,8 +450,8 @@ export class Actor {
       if (this.removed || this.asleep || G.mode === 'reward') return;
       if (!G.items.spawnPoop(spot)) return;
       G.audio.sfx('pfft');
-      G.after(0.8, () => { if (!this.removed && !this.busy) { this.setState('idle'); this.idleFor = 2; this.faceCamera(); this.play('giggle'); } });
-    });
+      G.after(0.8, () => { if (!this.removed && !this.busy) { this.setState('idle'); this.idleFor = 2; this.faceCamera(); this.play('giggle'); } }, this);
+    }, this);
   }
 
   // ------------------------------------------------------------ thinking
@@ -1225,6 +1225,7 @@ export class Actor {
 
   dispose() {
     this.removed = true;
+    this.game.cancel?.(this); // (its timers go with it, #80)
     this.game.scene.remove(this.model.group);
     this.model.dispose();
     if (this.ring) this.game.scene.remove(this.ring);

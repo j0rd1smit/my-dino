@@ -216,8 +216,19 @@ export class Game {
   /** Picture for thought bubbles and buttons, by name. */
   icon(name) { return this.icons.get(name); }
 
-  /** Run fn after `sec` seconds of game time. */
-  after(sec, fn) { this.timers.push({ t: sec, fn }); }
+  /**
+   * Run fn after `sec` seconds of game time. `owner` (a dinosaur, or a name such as 'night'): `cancel(owner)` takes
+   * back every timer it still has, so a dinosaur that leaves the park or a night that ends leaves nothing behind (#80).
+   * Each fn still checks its own reason when it runs; the owner is tidiness, not the guard.
+   */
+  after(sec, fn, owner = null) { this.timers.push({ t: sec, fn, owner }); }
+
+  /** Take back every timer of this owner that has not run yet (also one due in this very step). */
+  cancel(owner) {
+    if (owner == null) return;
+    for (const tm of [...this.timers, ...(this._due ?? [])]) if (tm.owner === owner) tm.dead = true; // (_due: the ones running in this step)
+    this.timers = this.timers.filter((tm) => !tm.dead);
+  }
 
   persistSoon() { this.dirty = true; }
 
@@ -259,7 +270,7 @@ export class Game {
     this.idle = 0; // every close-up starts its "nobody is here any more" clock afresh
     // leaving a close-up or dress-up by any other way than its own close (a reward scene, the binoculars …): close it
     // properly, or its dinosaur stays frozen and the camera zone stays (seen in the merged smoke test, December 2026)
-    if (this.mode === 'visit' && mode !== 'visit' && this.visit.actor) { this.visit.close(); this.ringT = 3; this._endCloseUp(); }
+    if (this.mode === 'visit' && mode !== 'visit' && this.visit.actor) { this.visit.close(); this.ringT = 3; this._endCloseUp('visit'); }
     this.mode = mode;
     if (mode !== 'play') this.together?.end('mode'); // (a close-up, the binoculars, a present's scene: before the audience is gathered)
     this.hud.setMode(mode);
@@ -345,8 +356,11 @@ export class Game {
    * of them does, the camera is on the park (a close-up whose owner ended some other way is undone).
    */
   _cameraOwner() {
-    if (!this.world.camFocus || this.mode === 'visit' || this.growShow || this.rewards.active) return;
-    this._endCloseUp();
+    const F = this.world.camFocus;
+    if (!F) return;
+    const live = F.owner === 'visit' ? this.mode === 'visit' : F.owner === 'grow' ? !!this.growShow : F.owner === 'reward' ? !!this.rewards.active
+      : this.mode === 'visit' || !!this.growShow || !!this.rewards.active; // (no owner named: any of them)
+    if (!live) this._endCloseUp();
   }
 
   // ------------------------------------------------------------ dinosaurs
@@ -523,7 +537,7 @@ export class Game {
     this.audio.sfx('whistle');
     this._gather();
     this.speech.say(t('come_here', { name: dinoText(d.sp).say }));
-    this.after(1.6, () => { if (!a.removed && !a.asleep) { a.faceCamera(); a.play('hop', true); this.fx.hearts(a.bubbleAnchor(), 2); } });
+    this.after(1.6, () => { if (!a.removed && !a.asleep) { a.faceCamera(); a.play('hop', true); this.fx.hearts(a.bubbleAnchor(), 2); } }, a);
   }
 
   /** Let go of a dinosaur that leaves the park: whatever was going on with it ends (a wish, a squabble, its bubble, the ring …). */
@@ -539,6 +553,7 @@ export class Game {
     a.emoteQueue.length = 0;
     a.food = null; a.toy = null; a.watching = a.watchSpot = null; a.poseHook = null; a.ring = null;
     a.stop(); a.frozen = true;
+    this.cancel(a); // (its timers: a cheer, a hop, its growing-up show waiting for a free stage, #80)
   }
 
   /** The swap itself, behind the closed window: this area away, that one in. */
@@ -572,7 +587,7 @@ export class Game {
     for (const a of this.actors) {
       if (a.asleep || a.busy) continue;
       a.stop(); a.setState('idle'); a.idleFor = rand(1.5, 2.5); a.faceCamera();
-      this.after(rand(0.1, 0.6), () => { if (!a.removed) { a.play('hop', true); this.fx.hearts(a.bubbleAnchor(), 1); } });
+      this.after(rand(0.1, 0.6), () => { if (!a.removed) { a.play('hop', true); this.fx.hearts(a.bubbleAnchor(), 1); } }, a);
     }
     this.audio.sfx('heal', { gain: 0.5 });
   }
@@ -637,7 +652,7 @@ export class Game {
     if (st > actor.stage) D.shown = Math.min(D.shown ?? actor.stage, actor.stage); // (saved before the show: closed in the middle of it, the show comes again, #40)
     if (st > actor.stage && !actor.growing) {
       actor.growing = true;
-      this.after(1.4, () => this._grow(actor));
+      this.after(1.4, () => this._grow(actor), actor);
     }
     if (stars > 0) {
       this.save.stars += stars;
@@ -646,7 +661,7 @@ export class Game {
       this.director.hold(1); // (the flight is a picture; a full meter turns into a present once the star is in: engine/director.js)
     }
     // the audience of a close-up is happy for its friend (gatherAudience)
-    for (const o of this.actors) if (o.watching === actor && o.state === 'sit' && !o.emote && Math.random() < 0.7) this.after(rand(0.2, 0.8), () => { if (o.watching === actor) o.play(Math.random() < 0.5 ? 'cheer' : 'hop'); });
+    for (const o of this.actors) if (o.watching === actor && o.state === 'sit' && !o.emote && Math.random() < 0.7) this.after(rand(0.2, 0.8), () => { if (o.watching === actor) o.play(Math.random() < 0.5 ? 'cheer' : 'hop'); }, o);
     this.persistSoon();
     void kind;
   }
@@ -659,7 +674,7 @@ export class Game {
     if (actor.removed) return;
     if (actor.script?.soft) this.together.end('grow'); // (a game gives a player up at once: the show is never held up by it)
     // (not at night: a growing-up show wakes the park, it waits for the morning – #62)
-    if (actor.frozen || actor.script || !this.director.free('grow') || actor.asleep || actor.state === 'eat') { this.after(1, () => this._grow(actor)); return; }
+    if (actor.frozen || actor.script || !this.director.free('grow') || actor.asleep || actor.state === 'eat') { this.after(1, () => this._grow(actor), actor); return; }
     const st = stageForXp(actor.data.xp);
     if (st <= actor.stage) { actor.growing = false; return; }
     actor.stop(); actor.setState('idle'); actor.idleFor = 9;
@@ -669,7 +684,7 @@ export class Game {
     actor.faceCamera();
     this.hud.closeTray();
     this.select(actor, false);
-    this._closeUp(actor);
+    this._closeUp(actor, undefined, undefined, undefined, undefined, 'grow');
     this.growShow = { actor, st, t: 0, t2: 0, swapped: false, said: false, sparkT: 0 };
     this.audio.sfx('grow');
     const d = dinoText(actor.data.sp);
@@ -720,7 +735,7 @@ export class Game {
         this.fx.confetti(a.bubbleAnchor(), 36);
         this.fx.puff(a.centre(), 10, 0xffffff, 1);
         this.fx.stars(a.bubbleAnchor(), 8);
-        this._closeUp(a);
+        this._closeUp(a, undefined, undefined, undefined, undefined, 'grow');
         this.icons.forget(`dino:${a.data.sp}:`);
         this.hud.refresh();
         this.persist();
@@ -746,9 +761,9 @@ export class Game {
       this.growProud = a;
       this.hud.refreshAreas(); // (bigger in its window too)
       this.director.hold(1.6); // (if that was the baby, a nest of eggs is due now: the director lands it)
-      if (this.mode === 'play' && !this.rewards.active) this._endCloseUp();
+      if (this.mode === 'play' && !this.rewards.active) this._endCloseUp('grow');
       // more than one step at once (a long cuddle while it waited)? then the next show follows
-      if (stageForXp(a.data.xp) > a.stage) { a.growing = true; this.after(2, () => this._grow(a)); }
+      if (stageForXp(a.data.xp) > a.stage) { a.growing = true; this.after(2, () => this._grow(a), a); }
     }
   }
 
@@ -1254,7 +1269,8 @@ export class Game {
     this.beds.show(on);
     this.wishes.dayT = 0;
     if (!on) { // a new day
-      this.after(2.5, () => this.wishes.morning()); // the sleepy one's star, if it never lay down (it is paid as it wakes: Actor.wakeUp)
+      this.cancel('night'); // (the bedtime timers of a night that ended at once: #80)
+      this.after(2.5, () => this.wishes.morning(), 'morning'); // the sleepy one's star, if it never lay down (it is paid as it wakes: Actor.wakeUp)
       this.director.hold(3.5); // what waited for the morning (a full meter, a nest, a present) comes then (#62; engine/director.js)
     }
     if (on) {
@@ -1263,7 +1279,8 @@ export class Game {
       this.items.clear(true); // (the sandpit stays: a tap on it at night is a soft puff)
       this.squabble?.cancel();
       this.together.end('night');
-      for (const a of this.actors) this.after(rand(0.6, 2.8), () => { if (this.night && !a.removed) a.sleep(); });
+      this.cancel('morning'); // (a morning's star that had not come yet: it comes with the next morning)
+      for (const a of this.actors) this.after(rand(0.6, 2.8), () => { if (this.night && !a.removed) a.sleep(); }, 'night');
     }
     this.persistSoon();
   }
@@ -1362,7 +1379,7 @@ export class Game {
 
 
   /** Move the camera in on one dinosaur (dress-up, growing up). turn = how far it turns its side to us. */
-  _closeUp(a, turn = 0.7, tight = 1, lookK = 0.28, tall = 1) {
+  _closeUp(a, turn = 0.7, tight = 1, lookK = 0.28, tall = 1, owner = 'visit') {
     const s = a.model.scale, h = a.model.dims.height * s * tall, L = a.model.dims.length * s; // (tall: a trick makes it taller than it stands, #83)
     // (the park's own lens and the screen's shape: the camera itself may still be easing back from the binoculars)
     const W = this.world, aspect = W.view ? W.view.width / W.view.height : this.camera.aspect;
@@ -1379,7 +1396,7 @@ export class Game {
     const f = this.hud?.closeUpShift?.() ?? 0;
     if (f > 0) { const back = pos.clone().sub(look), s = f * 2 * hf * back.length(); _v.set(back.z, 0, -back.x).normalize().multiplyScalar(s); pos.add(_v); look.add(_v); }
     this._closeUpBand(a, h, pos, look, aspect);
-    this.world.focus(pos, look, () => { if (!a.removed) this._closeUp(a, turn, tight, lookK, tall); }); // (a turned screen frames it again)
+    this.world.focus(pos, look, () => { if (!a.removed) this._closeUp(a, turn, tight, lookK, tall, owner); }, owner); // (a turned screen frames it again; owner: World.focus)
     a.faceTo = Math.atan2(pos.x - a.pos.x, pos.z - a.pos.z) + turn;
     // nobody may stroll through the picture: the strip between the camera and its star is kept free
     this.zone = { owner: a, a: a.pos, b: new V3(pos.x, 0, pos.z), r: 0.9 + a.sepR };
@@ -1435,7 +1452,7 @@ export class Game {
   }
 
   /** Back from a close-up to the park view. */
-  _endCloseUp() { this.zone = null; this.world.focus(null); this.world.resetZoom(); this.dismissAudience(); } // (back to the whole park, never to an old zoom: #65)
+  _endCloseUp(owner = null) { if (!this.world.release(owner)) return; this.zone = null; this.world.resetZoom(); this.dismissAudience(); } // (back to the whole park, never to an old zoom: #65)
 
   /**
    * One-on-one time (#43): the others walk out of the close-up's picture, sit down and watch
@@ -1561,7 +1578,7 @@ export class Game {
   closeVisit() {
     this.visit.close();
     this.ringT = 3;
-    this._endCloseUp();
+    this._endCloseUp('visit');
     if (this.mode === 'visit') this.setMode('play'); // (what waited lands now: engine/director.js)
   }
 
@@ -2212,14 +2229,16 @@ export class Game {
     // a dinosaur bigger in the save than he has seen it (a reload cut its growing-up show off, #40): the show comes now
     if ((this._growLookT = (this._growLookT ?? 0) - dt) <= 0) {
       this._growLookT = 1;
-      for (const a of this.actors) if (!a.removed && !a.growing && stageForXp(a.data.xp) > a.stage) { a.growing = true; this.after(1.4, () => this._grow(a)); }
+      for (const a of this.actors) if (!a.removed && !a.growing && stageForXp(a.data.xp) > a.stage) { a.growing = true; this.after(1.4, () => this._grow(a), a); }
     }
     // timers due in the same step fire in the order they were set (first in, first out, #79); one set
     // by a timer's own fn waits for the next step
     if (this.timers.length) {
       const due = [];
       this.timers = this.timers.filter((tm) => { tm.t -= dt; if (tm.t > 0) return true; due.push(tm); return false; });
-      for (const tm of due) tm.fn();
+      this._due = due;
+      for (const tm of due) if (!tm.dead) tm.fn(); // (cancelled by a timer that ran before it in this step: Game.cancel)
+      this._due = null;
     }
 
     this._pointers(dt);

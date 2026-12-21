@@ -19,6 +19,7 @@ import { block3Steps } from './smoke-block3.mjs';
 import { species2Steps } from './smoke-species2.mjs';
 import { nightBoxSteps } from './smoke-nightbox.mjs';
 import { directorSteps } from './smoke-director.mjs';
+import { timerSteps } from './smoke-timers.mjs';
 import { recordSaid, runVoice } from './smoke-voice.mjs';
 import { placesSteps } from './smoke-places.mjs';
 import { coachSteps } from './smoke-coach.mjs';
@@ -1924,6 +1925,7 @@ await species2Steps({ browser, base, check });
 // a gift box at bedtime (#128): the night puts a box, a nest or a big present out of sight, it lands again in the morning (a page of its own)
 await nightBoxSteps({ browser, base, check });
 await directorSteps({ browser, base, check }); // the director: when the stage is free, and moments from the save (#78)
+await timerSteps({ browser, base, check }); // owned timers and the camera's owner (#80)
 // a dinosaur never has no place (#144): a full place opens the next one for the nest, a box waiting there makes it skip that
 // place, a nest with nowhere to go waits until a box is opened, a loaded park of five in one place (pages of their own)
 await placesSteps({ browser, base, check });

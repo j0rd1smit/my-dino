@@ -656,11 +656,21 @@ export class World {
 
   /**
    * Temporarily move the camera (close-ups). Pass null to return to the overview. `reframe` works
-   * the close-up out again when the screen changes shape (Game.resize).
+   * the close-up out again when the screen changes shape (Game.resize). `owner` names who has the camera now
+   * ('visit', 'grow', 'reward'): only that owner gives it back (release), so a scene that ends after another one
+   * took the camera over cannot pull the camera away from it (#80, #65).
    */
-  focus(pos, look, reframe = null) {
-    this.camFocus = pos ? { pos: pos.clone(), look: look.clone() } : null;
-    this.reframe = pos ? reframe : null;
+  focus(pos, look, reframe = null, owner = null) {
+    if (!pos) { this.release(); return; }
+    this.camFocus = { pos: pos.clone(), look: look.clone(), owner };
+    this.reframe = reframe;
+  }
+
+  /** Back to the overview, if `owner` still has the camera (no owner: whoever has it). True when it was let go. */
+  release(owner = null) {
+    if (this.camFocus && owner != null && this.camFocus.owner !== owner) return false;
+    this.camFocus = null; this.reframe = null;
+    return true;
   }
 
   /** Clamp a point into the play ellipse (optionally shrunk by a margin). */
