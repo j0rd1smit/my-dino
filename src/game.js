@@ -26,6 +26,7 @@ import { storePhoto, flushPhotos, PHOTO_SIZE } from './engine/photos.js';
 import { setLang, detectLang, t, dinoText } from './engine/i18n.js';
 import { Icons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
+import { Coach } from './ui/coach.js';
 import { RewardScene, makeNest, makeGift, animateProp } from './scenes/reward.js';
 import { Visit } from './scenes/visit.js';
 import { Learning } from './dino/learn.js';
@@ -149,6 +150,7 @@ export class Game {
     // --- park
     if (!THEMES[save.area]) save.area = 'valley';
     this.world.setTheme(save.area); // (the place is the area he is in)
+    this.coach = new Coach(this); // (the one owner of the pointing hand: ui/coach.js)
     this.hud = new Hud(hudRoot, this);
     // in the close-up a name may show along the top: a bubble keeps below it (#67; the faces are down the left edge now, #92)
     this.fx.topPx = () => (this.mode === 'visit' && !this.hud.banner.classList.contains('hidden') ? this.hud.banner.getBoundingClientRect().bottom + 6 : 0);
@@ -503,7 +505,7 @@ export class Game {
     // a nest or a gift waiting here comes first (he was just shown the way to it): the whistle arrives once it is opened
     if (!this.opened('whistle') && (this.here.pending || this.present || this.presentFlying || this.rewards.active)) { this._whistleWait = true; return; }
     if (this.openUp('whistle')) return;
-    if (trip && this.roomIn(S.area) > 0 && (T.whistle ?? 0) < 4 && (T.whistleCall ?? 0) < 2) this.after(2, () => { if (this.hud.pointWhistle()) this._tip('whistle'); });
+    if (trip && this.roomIn(S.area) > 0 && (T.whistle ?? 0) < 4 && (T.whistleCall ?? 0) < 2) this.after(2, () => this.hud.pointWhistle(() => this._tip('whistle')));
   }
 
   /** Called with the whistle into a place without room: there it runs to the front with everybody, hops, and its name is said. */
@@ -1118,21 +1120,20 @@ export class Game {
         if (a.spec.likes.includes(id)) { asker = a; a.stop(); a.setState('idle'); a.idleFor = 3.5; a.faceCamera(); a.play('hop'); }
       }
     }
-    if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(asker ?? this.actors.find((a) => !a.asleep && !a.frozen));
+    if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(asker ?? this.actors.find((a) => !a.asleep && !a.frozen), false, 'feed', 'feed:held');
     if ((this.save.tips.give ?? 0) < 3) this.speech.say(t('who_gets')); // the second tap, said out loud the first times
   }
 
   /** The pointing hand taps on a dinosaur: "this one". */
-  _pointAtActor(a, rub = false) {
-    if (!a || a.removed) return;
-    const p = a.centre(_v).project(this.camera);
-    this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, rub ? 3.4 : 2.6, rub);
+  _pointAtActor(a, rub = false, skill = rub ? 'pet' : 'feed', key = skill) {
+    if (!a || a.removed) return false;
+    return this.coach.offer(skill, { key, at: { actor: a }, gesture: rub ? 'rub' : 'tap', prio: 60, ttl: 1.5 });
   }
 
-  _pointAtPresent() {
-    if (!this.present) return;
-    const p = _v.copy(this.present.pos).setY(0.5).project(this.camera);
-    this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.6);
+  _pointAtPresent(key = 'present') {
+    const P = this.present;
+    if (!P) return false;
+    return this.coach.offer('present', { key, at: { world: () => (this.present === P ? _v.copy(P.pos).setY(0.5) : null) }, prio: 100, ttl: 1.5 });
   }
 
   _clearHeld() { if (!this.held) return; this.held = null; this.hud.setHeld(null); }
@@ -1266,7 +1267,7 @@ export class Game {
   /** Thought bubble appeared: wiggle the button that helps (and point at it the first few times). */
   hint(need, actor = null) {
     if (this.mode !== 'play') return;
-    if (need === 'cuddle') { if ((this.save.tips.cuddle ?? 0) < 3) this._pointAtActor(actor, true); return; } // "stroke me": the hand shows where
+    if (need === 'cuddle') { if ((this.save.tips.cuddle ?? 0) < 3) this._pointAtActor(actor, true, 'pet', 'pet:wish'); return; } // "stroke me": the hand shows where
     // (an ouch, a hat: both live in the close-up now, so the door wiggles)
     const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' || need === 'dress' ? 'visit' : need === 'sleep' ? 'sleep' : need === 'place' ? 'place' : null;
     if (!cat) return;
@@ -1274,8 +1275,9 @@ export class Game {
     if (cat === 'visit' && (this.present || this.presentFlying)) { this._pointAtPresent(); return; }
     // (an open pocket stays open: the tiles never hide, so the one that helps can wiggle beside it – review of #52)
     this.hud.nudge(cat);
-    if (need === 'food' && this.held) { if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(actor); return; } // the food is in the hand: now who gets it?
-    if ((this.save.tips[cat] ?? 0) < 3) this.hud.pointAtCat(cat);
+    if (need === 'food' && this.held) { if ((this.save.tips.give ?? 0) < 4) this._pointAtActor(actor, false, 'feed', 'feed:held'); return; } // the food is in the hand: now who gets it?
+    const b = this.hud.cats[cat];
+    if ((this.save.tips[cat] ?? 0) < 3 && b && !this.hud.open) this.coach.offer(TILE_SKILL[cat], { key: TILE_SKILL[cat] + ':tile', ...this.hud.btnCue(b), prio: 60, ttl: 1.5 });
   }
 
   _tip(key) { this.save.tips[key] = (this.save.tips[key] ?? 0) + 1; }
@@ -2109,8 +2111,7 @@ export class Game {
       this.pileT = (this.pileT ?? 0) - dt;
       if (pile && this.pileT < 0 && this.mode === 'play' && (this.save.tips.poop ?? 0) < 2) {
         this.pileT = 7;
-        const p = _v.copy(pile.pos).setY(0.5).project(this.camera);
-        this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.4);
+        this.coach.offer('poop', { key: 'poop', at: { world: () => (pile.phase === 'sit' ? _v.copy(pile.pos).setY(0.5) : null) }, secs: 2.4, prio: 50, ttl: 1.5 });
       }
     }
     if (this._visitDue && performance.now() >= this._visitDue.at) { // a double tap with no third tap after it (#100; _bindInput)
@@ -2137,8 +2138,7 @@ export class Game {
         P.sparkT = 2.2; P.prop.wob = 0.9;
         this.fx.sparkle(P.pos.clone().setY(0.8), 4, 0.45); this.fx.ripple(P.pos, 0xfff2a8, 2.4);
         if ((this.save.tips.present ?? 0) < 2 && this.mode === 'play' && !this.growShow) { // "tap me!" (not while a growing-up show has the camera: a tap would do nothing then, and the hand stayed where the box was in the close-up)
-          const p = _v.copy(P.pos).setY(1.2).project(this.camera);
-          this.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 1.8);
+          this.coach.offer('present', { key: 'present', at: { world: () => (this.present === P ? _v.copy(P.pos).setY(1.2) : null) }, secs: 1.8, prio: 100, ttl: 1 });
         }
       }
     }
@@ -2150,6 +2150,7 @@ export class Game {
     this.ringT -= dt;
     const ro = this.selected && !this.selected.removed ? Math.min(0.85, Math.max(0, this.ringT)) : 0;
     this.ring.material.opacity += (ro - this.ring.material.opacity) * Math.min(1, dt * 8);
+    this.coach.update(dt);
     this.ring.visible = this.ring.material.opacity > 0.01;
     // a forgotten close-up goes back to the park by itself, and a forgotten pocket folds (no dead ends)
     this.idle = (this.idle ?? 0) + dt;
@@ -2178,6 +2179,8 @@ export class Game {
 }
 
 const _v = new V3(), _side = new V3();
+/** The skill a wish's tile teaches (ui/coach.js). */
+const TILE_SKILL = { food: 'feed', toys: 'toys', sleep: 'moon', place: 'place', visit: 'door', water: 'water' };
 /** Does the walk a→b (on the ground) cross the line c→d? */
 const crosses = (a, b, c, d) => {
   const side = (p, q, r) => Math.sign((q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x));

@@ -15,6 +15,7 @@ import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
 import { species2Steps } from './smoke-species2.mjs';
 import { nightBoxSteps } from './smoke-nightbox.mjs';
+import { coachSteps } from './smoke-coach.mjs';
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 // (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
@@ -1083,7 +1084,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.waitForTimeout(2200);
   check('a nest that does not fit here waits in the window of the area with room (it beckons)', await state('!game.present && document.querySelector(".areas .win[data-area=valley]").classList.contains("nest") && !game.here.pending'), await state('JSON.stringify(game.save.areas)'));
   // (owner, after the areas: the hand keeps reminding while it waits, until he has found a waiting nest three times)
-  const remind = await state(`(() => { const H = game.hud, T = game.save.tips; H.hand?.classList.remove("show"); H._beckT = 13; H._beckHand = false; const n0 = T.nestAway ?? 0; window.__nestGo = T.nestGo ?? 0; H._beckon();
+  const remind = await state(`(() => { const H = game.hud, T = game.save.tips; game.coach.hide(); H._beckT = 13; H._beckHand = false; const n0 = T.nestAway ?? 0; window.__nestGo = T.nestGo ?? 0; H._beckon();
     const x = parseFloat(H.hand?.style.left), y = parseFloat(H.hand?.style.top), w = document.querySelector(".areas .win[data-area=valley]").getBoundingClientRect();
     return { shown: H.pointing, n: (T.nestAway ?? 0) - n0, near: x > w.left && x < w.right && y > w.top && y < w.bottom }; })()`);
   check('…while it waits, the hand points at that window again now and then', remind.shown && remind.n === 1 && remind.near, JSON.stringify(remind));
@@ -1847,6 +1848,7 @@ await block3Steps({ browser, base, check });
 await species2Steps({ browser, base, check });
 // a gift box at bedtime (#128): the night puts a box, a nest or a big present out of sight, it lands again in the morning (a page of its own)
 await nightBoxSteps({ browser, base, check });
+await coachSteps({ browser, base, check }); // the pointing hand: one owner, ready buttons only, re-aimed, never covered (#133)
 
 // a close-up's audience on a phone held sideways (#99): they may wait outside the fence (never in the trees), a tap on
 // one of them is a wave (only the faces switch the close-up), and afterwards everybody is back inside

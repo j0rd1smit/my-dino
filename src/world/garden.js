@@ -120,20 +120,14 @@ export class Garden {
       // the first times, the hand shows the can
       this.pointT -= dt;
       if (this.pointT < 0 && G.mode === 'play' && (G.save.tips.water ?? 0) < 2) {
-        // (one hint at a time: while the hand shows a wish, it waits its turn; lead, review of #73)
+        // (one hint at a time: while the hand shows a wish, it waits its turn: the coach, ui/coach.js; lead, review of #73)
         if (G.hud.pointing) this.pointT = 2;
-        else { this.pointT = 8; G.hud.pointAtCat('water'); }
+        else { this.pointT = 8; G.coach.offer('water', { key: 'water', at: G.hud.can, prio: 50, ttl: 2 }); }
       }
     } else if (!this.pour) {
       if (this._canStart()) { this.dryT -= dt * this.K; if (this.dryT <= 0) { if (!this.wilt()) this.dryT = 30 / this.K; } }
     }
     this._pourStep(dt);
-  }
-
-  /** The pointing hand on the thirsty flowers. */
-  _point(T) {
-    const G = this.game, p = this.spot(T).setY(0.45).project(G.camera);
-    G.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.4);
   }
 
   /** Is this touch right on the thirsty flowers (the bed itself, or next to a flower of the row)? */

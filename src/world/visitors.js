@@ -588,9 +588,7 @@ export class Visitors {
   _seen(plesio = false) {
     const G = this.game, key = plesio ? 'plesio' : 'ptero';
     if ((G.save.tips[key] ?? 0) >= 1 || G.mode !== 'play' || G.hud.pointing) return;
-    const p = _v.copy(plesio ? this.plHead : this.head).project(G.camera);
-    if (p.z > 1 || Math.abs(p.x) > 0.95 || Math.abs(p.y) > 0.95) return;
-    if (G.hud.pointAt((p.x * 0.5 + 0.5) * window.innerWidth, (-p.y * 0.5 + 0.5) * window.innerHeight, 2.4)) G._tip(key);
+    G.coach.offer(key, { key, at: { world: () => (plesio ? this.plHead : this.head) }, secs: 2.4, prio: 10, ttl: 0.1, onShow: () => G._tip(key) });
   }
 }
 

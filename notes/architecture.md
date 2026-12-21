@@ -638,8 +638,25 @@ by specificity); the park's ledge itself is hidden until its first tile arrives 
 maps ids to buttons: `visit` is the door, `sleep` the moon, `water` the can (in `.layer`, placed every
 frame beside `garden.spot(thirsty)` by `_placeCan`), `call` no longer exists (the save key stays for old saves).
 An open tile leans out of the rail towards its pocket (`.tile.on`: `translateX(-8px)`). The pointing
-hand shows a rail tile from the left (`pointAt(…, side)`, `.hand.side`; from above it would cover the
-tile over it): `_pointAtBtn` for arrivals and `pointAtCat`.
+hand shows a rail tile from the left (`hud.btnCue(b)` gives gesture `side`, `.hand.side`; from above it
+would cover the tile over it).
+
+**The pointing hand has one owner: the coach (`src/ui/coach.js`, `game.coach`, #133).** Every place that
+wants the hand calls `coach.offer(skill, cue)` (cue: `key`, `at` = an element, `{el, dy}`, `{sel, dy}`,
+`{actor, part}`, `{world}`, `{x, y}` or a function; `gesture` tap · side · rub · glide · swipe; `secs`,
+`ttl`, `prio`, `when`, `onShow`, `over`, `night`). One hand at a time, the highest `prio` first, 0.4 s
+apart; an offer is tried at once (callers may read `hud.pointing` right after) and then every frame
+until its `ttl`. The target is re-aimed every frame (`coach.update` runs in `Game.step`, so tests that
+step the game step it too) and must be drawable: an element at ≥ 80 % of its layout width (not while it
+pops in from scale 0: that bug hid every arrival hand), visible, on screen and on top (`elementFromPoint`),
+not behind the open pocket (`_underPocket`: the pocket lets taps through between its things, so
+`elementFromPoint` sees the park there); a world spot on screen with the canvas on top. Lost for 0.5 s,
+the hand goes. Nothing shows in a big moment (intro, reward, growing up, a trip, carrying) or under a
+sheet (unless `over`) or at night (unless `night`). `coach.hide(skill?)` ends it and drops the waiting
+offers. `coach.log` (the last 200 shows) and `coach.stats` (hand-seconds) are for the tests and
+`tools/pace.mjs`. The HUD only draws: `handShow(gesture, over)`, `handMove(x, y, press, up)`,
+`handHide()`. Arrivals use `popIn(node)`, which takes the `arrive` class off when its animation ends,
+so a new button's "press me" glow (`.fresh:not(.arrive)`) really plays.
 
 `openPocket(id)` fills `.pocket` (alias `hud.tray`, for the tests and scenes) from
 `_pocketItems(id)`: the wished-for thing first, then the new ones (`save.fresh`, newest first: set by

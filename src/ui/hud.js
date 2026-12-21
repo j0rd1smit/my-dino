@@ -15,10 +15,23 @@ import { qrcode } from '../../vendor/qrcode.mjs';
 import { photoOf, allPhotos, setPhotos, clearPhotos } from '../engine/photos.js';
 import { isPhone, canFullscreen, holdToAct, toggleFullscreen, isFullscreen } from '../engine/screen.js';
 
+/** Which skill a button's arrival teaches (ui/coach.js). */
+const ARRIVE_SKILL = { food: 'feed', toys: 'toys', night: 'moon', look: 'look', place: 'place', album: 'album', whistle: 'whistle', dress: 'door', visit: 'door' };
 /** The picture of each game in the close-up's play row. */
 const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin, speak, bow, roll)
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const pop = (node) => { node.classList.remove('pop'); void node.offsetWidth; node.classList.add('pop'); };
+/**
+ * A button pops in (`arrive`, from scale 0). The class comes off again when the pop is over: while it is on,
+ * every `:not(.arrive)` rule (the glow of a new button, the can's pulse) is dead, and the pop would replay
+ * whenever the node is shown again. (Before, it stayed on for good: a new button never glowed.)
+ */
+const popIn = (node) => {
+  node.classList.remove('arrive'); void node.offsetWidth; node.classList.add('arrive');
+  const off = (e) => { if (e && e.animationName && e.animationName !== 'arrive') return; node.classList.remove('arrive'); node.removeEventListener('animationend', off); clearTimeout(node._arriveT); };
+  node.addEventListener('animationend', off);
+  clearTimeout(node._arriveT); node._arriveT = setTimeout(off, 1400); // (a hidden tab never ends its animations)
+};
 
 /** Fire on finger-down (toddlers hold and smear; "click" is too fussy). */
 function onPress(node, fn) {
@@ -332,7 +345,7 @@ export class Hud {
     if (this.can.classList.contains('hidden') === !on) return;
     this.can.classList.toggle('hidden', !on);
     this.can.hidden = !on;
-    if (on) { this._placeCan(); this.can.classList.remove('arrive'); void this.can.offsetWidth; this.can.classList.add('arrive', 'want'); }
+    if (on) { this._placeCan(); popIn(this.can); this.can.classList.add('want'); }
   }
 
   _canOn() { const G = this.game; return !!G.garden?.thirsty && !G.garden.pour && !G.night && G.mode === 'play' && !this.root.dataset.carry && !this.open && !this.calling; } // (not over an open pocket's pictures, nor over the whistle's faces)
@@ -358,12 +371,13 @@ export class Hud {
     const b = key === 'dress' ? this.door : this._openBtn(key);
     if (key === 'dress') this.cats.dress.classList.add('fresh');
     if (!b || b.hidden) return;
-    b.classList.remove('arrive'); void b.offsetWidth; b.classList.add('arrive', 'fresh');
+    popIn(b); b.classList.add('fresh');
     const calm = () => b.classList.remove('fresh');
     b.addEventListener('pointerdown', calm, { once: true });
     setTimeout(calm, 30000);
     // (the close-up arrives with "stroke me": there the hand shows the dinosaur, not the button)
-    if (!this.open && key !== 'visit' && G.mode === 'play' && !G.quietArrivals?.delete(key)) this._pointAtBtn(b);
+    // (the hand comes once the pop is over: the coach waits until the button stands at its own size)
+    if (!this.open && key !== 'visit' && G.mode === 'play' && !G.quietArrivals?.delete(key)) G.coach.offer(ARRIVE_SKILL[key] ?? key, { key: 'arrive:' + key, ...this.btnCue(b), prio: 80, ttl: 4 });
   }
 
   /** The door shows the face of the dinosaur it goes to (in the park), or of the one being visited (the way back). */
@@ -689,7 +703,8 @@ export class Hud {
     this.areasEl.hidden = own.length < 2; // (one place: nothing to choose)
     const onPark = () => [...G.pointers.values()].some((P) => performance.now() - P.down < 8000); // (a finger on the park too, now: a palm; a lost pointer of long ago does not count)
     for (const id of own) {
-      const w = el('button', `win${id === cur ? ' cur' : ''}${G.save.areas[id]?.pending?.kind === 'egg' && id !== cur ? ' nest' : ''}${id === fresh ? ' arrive' : ''}`);
+      const w = el('button', `win${id === cur ? ' cur' : ''}${G.save.areas[id]?.pending?.kind === 'egg' && id !== cur ? ' nest' : ''}`);
+      if (id === fresh) popIn(w);
       w.dataset.area = id;
       w.setAttribute('aria-label', t('a_area'));
       w.append(this._windowPic(id), el('span', 'egg', svgIcon('nest')));
@@ -714,13 +729,13 @@ export class Hud {
       w.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (id === G.save.area) G.hopHere(); else G.goToArea(id, w.getBoundingClientRect()); } });
       this.areasEl.append(w);
     }
-    if (fresh && hand && (G.save.tips.area ?? 0) < 2) setTimeout(() => this._pointWin(fresh), 1400);
+    if (fresh && hand && (G.save.tips.area ?? 0) < 2) this._pointWin(fresh, 'area', { key: 'area:' + fresh, ttl: 5 });
   }
 
-  /** The pointing hand on an area's window (the first times: a new place, a nest waiting there). */
-  _pointWin(id) {
-    const w = this.areasEl.querySelector(`.win[data-area="${id}"]`), r = w?.getBoundingClientRect();
-    return !!(r?.width && this.game.mode === 'play' && !this.game.night && this.pointAt(r.left + r.width / 2, r.top + r.height * 0.6, 2.6));
+  /** The pointing hand on an area's window (the first times: a new place, a nest waiting there). The windows are built anew often: found by their place each frame. */
+  _pointWin(id, skill, cue = {}) {
+    const G = this.game;
+    return G.coach.offer(skill, { at: { sel: `.areas .win[data-area="${id}"]`, dy: 0.6 }, when: () => G.mode === 'play' && !G.night, ...cue });
   }
 
   /**
@@ -743,7 +758,7 @@ export class Hud {
     // the hand too, the first times (owner, after the areas: "he really needs to learn that"): every other beckon,
     // until he has gone to a waiting nest three times; counted only when the hand really showed
     const T = G.save.tips, nest = [...this.areasEl.children].find((w) => w.dataset.area !== G.save.area && G.save.areas[w.dataset.area]?.pending?.kind === 'egg');
-    if (nest && (this._beckHand = !this._beckHand) && (T.nestAway ?? 0) < 8 && (T.nestGo ?? 0) < 3 && !this.pointing && !this.open && !G.rewards.active && !G.present && !G.presentFlying && !G.travelling && this._pointWin(nest.dataset.area)) G._tip('nestAway');
+    if (nest && (this._beckHand = !this._beckHand) && (T.nestAway ?? 0) < 8 && (T.nestGo ?? 0) < 3 && !this.pointing && !this.open && !G.rewards.active && !G.present && !G.presentFlying && !G.travelling) this._pointWin(nest.dataset.area, 'nest', { key: 'nest:remind', ttl: 0.5, onShow: () => G._tip('nestAway') });
   }
 
   /** The nest of an area that was full flies from the meter to the window of the area with room, and waits there. */
@@ -751,7 +766,7 @@ export class Hud {
     const G = this.game;
     if (!this.areasEl.querySelector(`.win[data-area="${id}"]`)) this.refreshAreas(); // (a place that just opened has its window already, popping in)
     const w = this.areasEl.querySelector(`.win[data-area="${id}"]`), r = this.meter.getBoundingClientRect(), to = w?.getBoundingClientRect();
-    const done = () => { this.refreshAreas(); if ((G.save.tips.nestAway ?? 0) < 2 && this._pointWin(id)) G._tip('nestAway'); };
+    const done = () => { this.refreshAreas(); if ((G.save.tips.nestAway ?? 0) < 2) this._pointWin(id, 'nest', { key: 'nest:landed', ttl: 3, onShow: () => G._tip('nestAway') }); };
     if (!to?.width) { done(); return; }
     w.classList.remove('nest');
     const s = el('div', 'fly present', svgIcon('nest'));
@@ -885,43 +900,40 @@ export class Hud {
     b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
   }
 
-  /**
-   * A little hand that taps at a screen point: "press here". While a sheet covers the park (the
-   * album, the grown-ups' panel) only the sheet's own hint shows (`over`: drawn on top of it);
-   * any other waits: false, nothing shown (it would tap on whatever card lies over its spot).
-   */
-  pointAt(x, y, seconds = 2.4, rub = false, over = false, side = false) {
-    const sheet = !this.overlay.classList.contains('hidden');
-    if (sheet && !over) return false;
+  // ---------------------------------------------------------------- the hand
+  // The pointing hand is drawn here and owned by the coach (ui/coach.js): it decides what it shows,
+  // when and where; these only draw it. It never takes a touch (`.hand` has pointer-events: none).
+
+  /** The hand appears (gesture: tap · side · rub · glide · swipe); over: drawn on top of a sheet. */
+  handShow(gesture = 'tap', over = false) {
     if (!this.hand) this.hand = el('div', 'hand', svgIcon('hand'));
     const h = this.hand, host = over ? this.overlay : this.layer;
     if (h.parentNode !== host) host.append(h);
-    h.style.left = `${x}px`; h.style.top = `${y}px`;
-    h.classList.remove('show', 'rub', 'side'); void h.offsetWidth; h.classList.add('show'); h.classList.toggle('rub', rub); h.classList.toggle('side', side); // rub: "stroke here" instead of "tap here"; side: from the left
-    clearTimeout(this._handT);
-    this._handT = setTimeout(() => h.classList.remove('show'), seconds * 1000);
-    return true;
+    h.classList.remove('show', 'rub', 'side', 'glide', 'up', 'press'); void h.offsetWidth;
+    h.classList.add('show');
+    if (gesture === 'rub' || gesture === 'side') h.classList.add(gesture);
+    if (gesture === 'glide' || gesture === 'swipe') h.classList.add('glide'); // (moved by the coach each frame; no bob of its own)
   }
+
+  /** The hand's tip goes to x, y (press: pressed in, for a glide; up: from below, near the top edge). */
+  handMove(x, y, press = false, up = false) {
+    const h = this.hand;
+    if (!h) return;
+    h.style.left = `${x}px`; h.style.top = `${y}px`;
+    h.classList.toggle('press', !!press);
+    h.classList.toggle('up', !!up && !h.classList.contains('side') && !h.classList.contains('rub'));
+  }
+
+  handHide() { this.hand?.classList.remove('show'); }
 
   /** Hide the hand now (what it showed has been done). */
-  hidePoint() { clearTimeout(this._handT); this.hand?.classList.remove('show'); }
+  hidePoint() { this.game.coach?.hide(); }
 
   /** Is the hand showing something now? */
-  get pointing() { return !!this.hand?.classList.contains('show'); }
-
-  pointAtCat(cat) {
-    const b = this.cats[cat];
-    if (!b || this.open) return;
-    this._pointAtBtn(b);
-  }
+  get pointing() { return !!this.game.coach?.showing; }
 
   /** The hand at a button: a tile of the rail is shown from the left (from above, the hand would cover the tile over it), anything else from above. */
-  _pointAtBtn(b) {
-    const r = b.getBoundingClientRect();
-    if (!r.width) return;
-    if (b.classList.contains('tile')) this.pointAt(r.left, r.top + r.height / 2, 2.6, false, false, true);
-    else this.pointAt(r.left + r.width / 2, r.top, 2.6);
-  }
+  btnCue(b) { return { at: b, gesture: b.classList.contains('tile') ? 'side' : 'tap' }; }
 
   // ---------------------------------------------------------------- meter
   /** frac 0…1 of the way to the next present; waiting = one stands in the park, ready to be opened. */
@@ -1073,7 +1085,7 @@ export class Hud {
     if (this.calling) { if (now - this._callT > 1000) { this.closeCall(); G.audio.sfx('pop', { gain: 0.4 }); } return; } // (a second tap folds it, like every tile; not a mashing finger's second tap)
     if (G.rewards.active || G.growShow) { G.audio.sfx('pop', { gain: 0.3 }); return; } // (a big moment: everybody watches; the other bottom buttons wait too)
     this.foldPocket();
-    this.hand?.classList.remove('show');
+    G.coach.hide();
     G.callAll(false);
     const away = G.save.dinos.filter((d) => d.area !== G.save.area && G.areasOwned.includes(d.area));
     if (!away.length || G.rewards.active || G.growShow || G.presentFlying) return;
@@ -1141,11 +1153,8 @@ export class Hud {
     // the hand on the first face, the first times (counted only when it really showed; it stops once he has called two)
     const T = G.save.tips;
     if ((T.whistleFace ?? 0) < 3 && (T.whistleCall ?? 0) < 2) {
-      clearTimeout(this._faceHand);
-      this._faceHand = setTimeout(() => {
-        const f = row.querySelector('.face'), r = f?.getBoundingClientRect();
-        if (this.calling && r?.width && this.pointAt(r.left + r.width / 2, r.top + r.height * 0.55, 2.6)) { G._tip('whistleFace'); this._faceHandOn = true; }
-      }, 400 + i * 90);
+      // (the coach waits until the first face has popped in, and the hand goes with the faces: never a hand at nothing)
+      G.coach.offer('callFace', { key: 'callFace', at: { sel: '.callrow .face', dy: 0.55 }, when: () => this.calling, ttl: 3, prio: 70, onShow: () => G._tip('whistleFace') });
     }
   }
 
@@ -1153,8 +1162,7 @@ export class Hud {
   closeCall() {
     if (!this.calling) return;
     this.calling = false; this._callDown = null;
-    clearTimeout(this._faceHand);
-    if (this._faceHandOn) { this._faceHandOn = false; this.hand?.classList.remove('show'); } // (its hand goes with the faces: never a hand at nothing)
+    this.game.coach?.hide('callFace'); // (its hand goes with the faces: never a hand at nothing)
     this.callRow.classList.add('hidden');
     this.callRow.innerHTML = '';
     this.whistle.classList.remove('on');
@@ -1167,7 +1175,7 @@ export class Hud {
   callFace(d, f) {
     const G = this.game, r = f.getBoundingClientRect(), from = d.area, txt = dinoText(d.sp);
     this.closeCall();
-    this.hand?.classList.remove('show');
+    G.coach.hide();
     const chirp = () => G.audio.voice(SPECIES[d.sp].voice, stageForXp(d.xp), 'chirp', 0.2, d.seed);
     const hopWin = (id) => { const w = this.areasEl.querySelector(`.win[data-area="${id}"]`); if (w) { w.classList.remove('call'); void w.offsetWidth; w.classList.add('call'); } };
     if (G.callHere(d, { side: -1 })) {
@@ -1181,10 +1189,10 @@ export class Hud {
   }
 
   /** The hand on the whistle (the first times he is in a place with room while somebody lives elsewhere). */
-  pointWhistle() {
-    const G = this.game, b = this.whistle, r = b.getBoundingClientRect();
-    if (!r.width || G.mode !== 'play' || G.night || G.travelling || G.present || G.presentFlying || this.open || this.calling || this.pointing) return false;
-    return this.pointAt(r.left + r.width / 2, r.top + r.height * 0.55, 2.6);
+  pointWhistle(onShow) {
+    const G = this.game;
+    if (G.mode !== 'play' || G.night || G.travelling || G.present || G.presentFlying || this.open || this.calling || this.pointing) return false;
+    return G.coach.offer('whistle', { key: 'whistle', at: { el: this.whistle, dy: 0.55 }, ttl: 1, onShow });
   }
   // the microphone's level ring sits round the door now that the megaphone is gone (#52)
   setMic(on) { this.door.classList.toggle('mic', !!on); }

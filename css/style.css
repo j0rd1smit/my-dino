@@ -280,6 +280,12 @@ svg { width: 100%; height: 100%; display: block; }
 .hand.show.side { animation: handside .8s ease-in-out infinite; } /* (from the left, at a tile of the rail) */
 @keyframes handside { 0%, 100% { transform: translate(-128%, -50%) rotate(90deg); } 50% { transform: translate(-100%, -50%) rotate(90deg) scale(.92); } }
 @keyframes handtap { 0%, 100% { transform: translate(-50%, -128%) rotate(180deg); } 50% { transform: translate(-50%, -100%) rotate(180deg) scale(.92); } }
+/* (ui/coach.js) up: near the top edge the hand taps from below; glide / swipe: the coach moves it each frame, press = pressed in */
+.hand.show.up { animation: handtapup .8s ease-in-out infinite; }
+@keyframes handtapup { 0%, 100% { transform: translate(-50%, 28%); } 50% { transform: translate(-50%, 0%) scale(.92); } }
+.hand.show.glide { animation: none; transform: translate(-50%, -112%) rotate(180deg); transition: opacity .25s, transform .15s; }
+.hand.show.glide.press { transform: translate(-50%, -100%) rotate(180deg) scale(.9); }
+.hand.show.glide:not(.press) { animation: handtap .8s ease-in-out infinite; }
 #play.pressed { transform: scale(.94); animation: none; }
 .flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .flash.go { animation: flash .7s ease-out; }

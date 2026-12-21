@@ -404,8 +404,7 @@ export class Visit {
       if (b.foam > 0 && b.idle > 3) { b.foam = Math.max(0, b.foam - dt * 0.5); if (!a.emote && Math.random() < dt) a.play('giggle'); }
       // brush in the hand, nothing happens: a finger shows where to rub (the first times)
       if (!b.pointed && b.idle > 2.5 && (G.save.tips.brush ?? 0) < 3) {
-        const p = a.bubbleAnchor().project(G.camera);
-        if (G.hud.pointAt((p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight + 40, 2.4, true)) { b.pointed = true; G._tip('brush'); } // (the rubbing hand; not counted while the album covers it)
+        G.coach.offer('scrub', { key: 'scrub', at: () => { const p = a.bubbleAnchor().project(G.camera); return this.brush === b && p.z < 1 ? { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight + 40 } : null; }, gesture: 'rub', secs: 2.4, prio: 70, ttl: 0.2, onShow: () => { b.pointed = true; G._tip('brush'); } }); // (the rubbing hand; not counted while the album covers it)
       }
       if (b.idle > 14) { this._dropBrush(true); return; }
     }

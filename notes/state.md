@@ -84,6 +84,11 @@ Live: https://jordismit.com/my-dino/ · the grown-ups panel (hold the gear) show
   dress-up 7 min, places 10 min). The first gift box holds his own binoculars, the second a
   hat (dress-up), the third a decoration (the places tile). The album comes
   with the second dinosaur. A park from before this change keeps every button.
+  A new button pops in, then the pointing hand shows it and it glows until it is pressed
+  (#133: before, the hand was aimed while the button was still a dot, so it never showed,
+  and the glow never started). There is only ever one pointing hand, the most important
+  one first, and it follows what it points at (a walking dinosaur); it never points at
+  something covered by a pocket or a sheet, or during a big moment.
 - **Time stands still while nobody plays** (#64): after a minute without a touch nothing
   grows, nothing is earned, no new wish, pile, squabble, thirst or rain, nobody gets hungrier,
   no button, present or nest arrives. They still wander and nap. The first touch
