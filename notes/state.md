@@ -150,5 +150,6 @@ screen at random for a few hundred touches.
 the sounds and voices actually sound (the recorded voice on a real iPad and Android: does it play after the first tap, offline, over the music), the microphone in a real room, iPad Safari, real
 fingers (pinch, dragging, binoculars), and whether a real three-year-old understands the
 pictures. Also not checked: how a shared link really looks in WhatsApp / iMessage / Slack,
-and whether Google has picked the pages up (needs the lines in the owner's `robots.txt`,
-see "Being found" in architecture.md).
+and whether Google has picked the pages up (the root `robots.txt` lists the game's sitemap
+since December 2026; no Search Console submission, so it may take a while: see "Being found"
+in architecture.md).

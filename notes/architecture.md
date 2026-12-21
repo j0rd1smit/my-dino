@@ -602,13 +602,13 @@ blocks and `sitemap.xml`), commit. Then by hand, because they are prose: the "Li
 `CLAUDE.md`, `notes/state.md` and this file, the repository links in `notes/roadmap.md`, and
 the `Sitemap:` line in the owner's `robots.txt` (below).
 
-**What the owner must add outside this repository** (the root of the domain belongs to
-`j0rd1smit/j0rd1smit.github.io`, a Hugo site; its `robots.txt` is Hugo's default, the single line
-`User-agent: *`, and its `sitemap.xml` lists only the blog). Filed there as
-j0rd1smit/j0rd1smit.github.io#32 (17 December 2026); #35 here is closed:
+**What lives outside this repository** (the root of the domain belongs to
+`j0rd1smit/j0rd1smit.github.io`, a Hugo site). Asked for there in
+j0rd1smit/j0rd1smit.github.io#32 (17 December 2026) and done in that repository
+in December 2026 (#35 here is closed):
 
-1. One line in the root `robots.txt` (Hugo: `layouts/robots.txt`, or a plain
-   `static/robots.txt` with `enableRobotsTXT` off), so the published file reads:
+1. **`robots.txt`** is the Hugo template `layouts/robots.txt` there. It lists both sitemaps,
+   so the published file reads:
 
    ```
    User-agent: *
@@ -618,18 +618,22 @@ j0rd1smit/j0rd1smit.github.io#32 (17 December 2026); #35 here is closed:
    Sitemap: https://jordismit.com/my-dino/sitemap.xml
    ```
 
-2. Or, instead of the second `Sitemap:` line, these entries in the root `sitemap.xml`:
+   The second line is written as `{{ "my-dino/sitemap.xml" | absURL }}`: if the game's
+   folder ever changes, change it there too. A `robots.txt` in this repository would do
+   nothing (search engines read only the one at the root of the domain).
+2. **A link from the blog**: a card on https://jordismit.com/tools/
+   (`content/tools/my-dino/index.md`, like the Cascadia one) that points at the game; its
+   picture is a copy of `assets/share.jpg`.
+3. **Not done, on purpose** (owner, 21 December 2026): no Google Search Console submission
+   (Google finds the sitemap through `robots.txt`; there is no hurry) and no redirect from the
+   old `/My-dino/` address (nobody but the owner used it).
 
-   ```xml
-   <url><loc>https://jordismit.com/my-dino/</loc></url>
-   <url><loc>https://jordismit.com/my-dino/about/</loc></url>
-   <url><loc>https://jordismit.com/my-dino/about/nl/</loc></url>
-   ```
+`dev/` is published (scenarios, labs) but every page in it carries
+`<meta name="robots" content="noindex">`; `make-meta.mjs --check` (so every deploy) fails
+for a dev page without it.
 
-3. In Google Search Console (property `jordismit.com`): submit
-   `https://jordismit.com/my-dino/sitemap.xml` and ask for indexing of the three addresses.
-4. In the GitHub settings of this repository: description and topics (e.g. `game`, `kids`,
-   `dinosaurs`, `threejs`, `pwa`). The "Website" link is set (17 December 2026).
+Still for the owner, in the GitHub settings of this repository: description and topics
+(e.g. `game`, `kids`, `dinosaurs`, `threejs`, `pwa`). The "Website" link is set (17 December 2026).
 
 Checking a preview after a deploy: `curl -s <live>/ | grep og:` and
 `curl -sI <live>/assets/share.jpg`; the validators are https://validator.schema.org/ and

@@ -19,6 +19,9 @@ House rules:
 - The player is three years old. No text needed to play, no fail states, nothing scary, big touch targets.
 - No build step. The repo *is* the deployed site. Third-party code lives in `vendor/`.
 - No network services, no API keys, no analytics. Everything works offline.
+  (Google Analytics on the game was considered and declined by the owner, 21 December 2026:
+  the pages promise "no tracking" to parents of toddlers, and consent cannot come from a child
+  tapping Play. The blog at the root of the domain has its own GA; the game does not load it.)
 - Commit small and often; push after every commit.
 - The backlog is the issue tracker. `task` issues are ready to build, `idea` issues are not
   (see roadmap.md). Keep `state.md` true: it is how the owner knows what the game is.

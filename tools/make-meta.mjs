@@ -178,6 +178,11 @@ function run(check) {
     if (readFileSync(f, 'utf8').includes(new URL(SITE).host)) problems.push(`${f}: mentions the site address; keep it in tools/make-meta.mjs only`);
   }
 
+  // dev/ is published (scenarios, labs) but is not for search engines
+  for (const f of walk('dev').filter((f) => f.endsWith('.html'))) {
+    if (!/<meta name="robots" content="noindex">/.test(readFileSync(f, 'utf8'))) problems.push(`${f}: needs <meta name="robots" content="noindex"> (dev pages are not for search engines)`);
+  }
+
   for (const f of [SHARE, ...SHOTS]) if (!existsSync(f)) problems.push(`${f}: missing (the tags point at it)`);
   if (existsSync(SHARE)) {
     const size = jpegSize(readFileSync(SHARE)), kb = statSync(SHARE).size / 1024;
