@@ -261,7 +261,10 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   once). One hand at a time, the most important first; at most 15 s of hand in any minute
   and 15 shows of one thing per visit (then it is not working, and it rests). Never in a big
   moment (a present's scene, growing up, a trip), never under a sheet, never while his finger
-  is on the screen, never at something covered or still popping in. The quiet beckons stay
+  is on the screen, never at something covered or still popping in. **One new thing at a time**
+  (the crowded minute 2–3 of the play test: box, moon and binoculars at once): while something
+  the hand has shown is not learned and its reason is still there, the hand shows nothing he has
+  never done; the new thing glows and waits its turn. The quiet beckons stay
   for ever (the wiggling tile, the glow, the ringed picture): they are how a child who has
   learned remembers. The grown-ups' panel has "Show the hints again" (a new child, a play test).
   Code: `src/ui/coach.js` (architecture.md, "The pointing hand").
@@ -293,8 +296,11 @@ The very first thing in a new game is the egg scene, so play starts with a baby 
   every pocket in it included) and the binoculars now have one: round, red (#e8453c), thick white
   cross, 64–80 px (50–64 px on a phone), the last button of the top row, so the corner is its own;
   the gear and full screen step aside there (they are a tap away in the park). The album's ✕ got
-  the same red. It breathes while the `close` skill is not learned, and after 15 s of no touch (in
-  a close-up with nothing asked) the hand shows it. **A clean tap only**: one finger, let go within
+  the same red. It breathes while the `close` skill is not learned (only the ✕ counts, not the door
+  back or the binoculars' own button), and after 10 s of no touch (in the binoculars, or a close-up
+  with nothing asked) the hand shows it, before the slide and stroking hands; at night, everybody
+  asleep, 10 s of no touch bring the hand to the sun (owner's play test: "I didn't get a hint for
+  exiting … simply pointing at the exit after no interaction for a while"). **A clean tap only**: one finger, let go within
   0.9 s and 24 px, no other finger on the screen (nor one held on the park), so a palm
   resting in the corner does not throw him out. The old ways out all stay (the door back, the
   binoculars' own button, the 45 s / 40 s timeouts).
@@ -333,7 +339,7 @@ issue named.
 | H12–H15 | a new window, a waiting nest, the whistle, a face | various counters of shows | `area` 2, `nest` 3, `whistle` 2, `callFace` 2 · done |
 | — | the ringed picture in an open pocket | nothing | `pick` · 3 |
 | — | the sun; quiet moments (door, binoculars, album) | nothing | `sun` · 2; one calm suggestion per quiet moment |
-| — | the way out | nothing | the red ✕ (#137); `close` after 15 s untouched (album 10 s) · learned at 3 (the ✕, the door back, the binoculars' button) |
+| — | the way out | nothing | the red ✕ (#137); `close` after 10 s untouched (album 10 s), first among that screen's hands · learned at 3 uses of the ✕ itself; the night's way out: `sun` after 10 s untouched, everybody asleep |
 | — | the binoculars, and inside them | the help while `tips.seek < 3` | `look` (the button: arrival, a new sight, quiet moments) · 2; `lookPan`: a swipe from the comet (#138) into the ring, ≤ 3 a look · 2 looks slid; `lookFind` ends the comet · 3 (#136) |
 | B1–B21 | wiggles, rings, twinkles, flights, the glow of the camera, the sun's breath | as they were | unchanged (the beckons stay for ever) |
 | S1–S11 | reward scenes, growing up, bubbles, voice | as they were | unchanged; "Who is it for?" while `feed` is not learned; a tap on a bubble is "show me" (#134) |
@@ -451,7 +457,9 @@ over. Decisions that came out of it:
   stuff"): until he has found three things himself, an easy thing shows itself a moment after the
   binoculars come up – a little comet of stars flies from the middle of the glass to it and circles
   it in a pulsing ring, or waits at the edge of the glass on its side, darting towards it ("this
-  way"). Tapping the comet, or swiping the view towards it, is helped home, gently; then the find
+  way"). Tapping the comet turns the view to it; a swipe towards it is helped home, gently, only
+  over the last stretch (owner's play test: one slide that found it by itself "undermines the
+  tutorial"): the way there is his to slide; then the find
   is celebrated more than usual (the comet bursts, a ta-da, a shower of stars). No words, nothing
   to get wrong: ignoring the comet is fine, and the help stops by itself after three own finds.
 - A pair of **binoculars on a strap** is the second gift outfit (neck slot).

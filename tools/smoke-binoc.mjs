@@ -1,6 +1,7 @@
 // Smoke steps for the binoculars' handling (#138) and their first looks (#136): a slide moves the view one to one at
 // once, a flick glides on and stops, a tap turns the view to the tapped spot; on the first looks an easy thing shows
-// itself within a few seconds, a swipe towards it is helped home, its find pays its star once and counts towards the
+// itself within a few seconds, slid most of the way it is helped home (a glide a third of the way is not), its find
+// pays its star once and counts towards the
 // end of the help (three own finds, saved). Part of the full suite (tools/smoke.mjs calls binocSteps right after the
 // binoculars), and it runs alone too, in a park of its own (dev/scenarios.json "new-sight"), where it also reloads:
 //   node tools/smoke-binoc.mjs            (BASE=http://localhost:8134 for another server)
@@ -98,6 +99,13 @@ export async function binocSteps({ page, state, until, check, alone = false }) {
   await wait('game.mode === "play"', 10000);
 
   // ---- the first looks (#136): a park where he has found nothing yet
+  // (puts the thing that shows itself `off` radians to one side of the middle of the glass: the camera stands a little
+  // apart from where the glass turns, so a near thing needs a few rounds of aim, step, measure)
+  await state(`window.__put = (off) => { const L = game.lookout, B = game.world.binoc, s = L.help.s; if (!s) return null;
+    const side = L._angles(s.pos)[0] - off - 0.05 >= -1.25 ? 1 : -1; let cur = off;
+    for (let k = 0; k < 5; k++) { L._aimAt(s, 1); B.yaw -= side * cur; L.vy = L.vp = 0; L.turn = null; L.idle = 0; L.help.toward = false; for (let i = 0; i < 3; i++) game.step(0.02); L.idle = 0;
+      const t = L._targets().find((x) => x.id === s.id); if (!t?.ang) break; if (Math.abs(t.ang - off) < 0.004) break; cur *= off / t.ang; }
+    return { side, ang: +(L._targets().find((x) => x.id === s.id)?.ang ?? -1).toFixed(3) }; }; 1`);
   const stars = '(window.__stars ?? 0)';
   await state('(window.__bfound = game.save.found.slice(), game.save.found = [], game.save.learn.lookFind = 0, game.lookout.said.clear(), game.lookout.paid.clear(), game.freeStarT = 0, window.__stars = 0, window.__gs ??= game.giveStar.bind(game), game.giveStar = (p) => { window.__stars++; return window.__gs(p); }, 1)');
   await state('(game.idle = 0, game.openLook(), window.__lt = game.time, 1)');
@@ -109,23 +117,43 @@ export async function binocSteps({ page, state, until, check, alone = false }) {
     return { shown: !!el && getComputedStyle(el).display !== 'none', inside, level: game.lookout.help.s?.level }; })()`);
   check('the first look (#136): within a few seconds an easy thing shows itself – a comet of stars in the glass flies to it (or waits at the edge on its side)',
     shown !== false && shown < 5 && dom.shown && dom.inside && dom.level === 1 && h.on && h.finds === 0, JSON.stringify({ seconds: shown, ...h, ...dom }));
-  { // a swipe towards it (the picture slides the other way, as a finger drags it): the glide is helped home, and it is found.
-    // (A dinosaur may walk in front of it on the way: then it cannot be found, and after a moment another thing shows
-    // itself. A child swipes again; so does the step, up to three times.)
+  { // owner's play test: "a single slide towards it finds it, which undermines the tutorial". A glide towards it that
+    // carries the view a third of the way is his own: it slows down and stops there, it is not steered home
+    await wait('game.lookout.firstLookHelp().target', 20000);
+    // (the thing that shows itself is one that keeps still: a dragonfly or a turtle wanders out of where the step puts it;
+    // and nothing else is found on the way)
+    const still = await state(`(() => { const L = game.lookout, F = game.save.found, s = L._targets().find((x) => ['lizard', 'archaeopteryx', 'ammonite', 'mammal', 'nest'].includes(x.id) && !F.includes(x.id) && L._visible(x));
+      if (s) { Object.assign(L.help, { s, t: 0, lost: 0, toward: false }); L.guide.start(); } const id = L.help.s.id, v = window.__bvis2 = L._visible; L._visible = (x) => x.id === id && v.call(L, x); return id; })()`);
+    const far = await state(`(() => { const L = game.lookout, B = game.world.binoc, s = L.help.s, p = window.__put(0.3);
+      L.help.ang0 = 0.3; const fov = B.fov * Math.PI / 180, gy = p.side * 0.1 / 0.55; L.release(-gy / L._k(), 0); window.__fid = s.id;
+      return { id: s.id, at: p.ang, home: +L._home(fov).toFixed(3), toward: L.help.toward }; })()`);
+    await gameSeconds(3);
+    const farR = await state('(() => { const L = game.lookout, s = L._targets().find((x) => x.id === window.__fid); return { found: L.said.has(window.__fid), ang: s && +s.ang.toFixed(3), moving: !!(L.vy || L.vp) }; })()');
+    check('…a glide towards it a third of the way is his own: it stops there and is not steered home (the help takes over only on the last stretch)',
+      far.toward && !farR.found && farR.ang > far.home && farR.ang < 0.27 && !farR.moving, JSON.stringify({ still, far, farR }));
+  }
+  { // he has brought it into the last stretch himself (the view is put there: on the way he would find other things
+    // first, each one his own find) and slides a little more towards it (the picture slides the other way, as a finger
+    // drags it), resting before he lets go: no glide; the glass helps it home, and it is found. (A dinosaur may walk in
+    // front of it: then it cannot be found, and after a moment another thing shows itself; the step tries three times.)
     let t = null, pulled = false, found = false, why = [];
     for (let i = 0; i < 3 && !found; i++) {
-      await wait('game.lookout.firstLookHelp().target', 20000);
-      t = await state('game.lookout.firstLookHelp()');
+      if (i) await wait('game.lookout.firstLookHelp().target', 20000);
+      t = await state(`(() => { const L = game.lookout, B = game.world.binoc, s = L.help.s; if (!s) return null; const id = s.id, v = window.__bvis2; L._visible = (x) => x.id === id && v.call(L, x);
+        L.help.ang0 = 0.3; const home = L._home(B.fov * Math.PI / 180), p = window.__put(home * 0.9 + 30 * L._k());
+        return { target: id, side: p.side, at: p.ang, home: +home.toFixed(3) }; })()`);
+      if (!t) continue;
       await state('(game.idle = 0, window.__sw = game.time, 1)');
-      await state(`window.__finger({ x: ${geo.cx} + ${t.dx} * 60, y: ${geo.y} + ${t.dy} * 60, dx: ${-t.dx} * 160, dy: ${-t.dy} * 160, n: 4, ms: 15 })`);
-      pulled = await state('!!game.lookout.pull || game.lookout.help.toward');
-      found = await wait(`game.lookout.said.has(${JSON.stringify(t.target)}) || game.time > window.__sw + 10`, 40000) && await state(`game.lookout.said.has(${JSON.stringify(t.target)})`);
+      await state(`window.__finger({ x: ${geo.cx}, y: ${geo.y}, dx: ${-30 * t.side}, n: 6, ms: 15, rest: 150 })`);
+      pulled = await state('game.lookout.help.toward');
+      found = await wait(`game.lookout.said.has(${JSON.stringify(t.target)}) || game.time > window.__sw + 6`, 40000) && await state(`game.lookout.said.has(${JSON.stringify(t.target)})`);
       if (!found) why.push(await state(`(() => { const L = game.lookout, s = L.help.s; return { target: ${JSON.stringify(t.target)}, now: s?.id, ang: s && +s.ang.toFixed(3), vis: s && L._visible(s), aim: L.aim, toward: L.help.toward }; })()`));
     }
+    await state('(game.lookout._visible = window.__bvis2, 1)');
     await gameSeconds(1.5); // (the star flies off)
     const r = await state(`({ found: game.save.found.includes(${JSON.stringify(t.target)}), stars: ${stars}, seek: game.save.learn.lookFind, banner: !document.querySelector('.banner').classList.contains('hidden') })`);
-    check('…a swipe towards it is helped home: it is found, named, its first find pays a star, and it counts as his own find',
-      pulled && found && r.found && r.stars >= 1 && r.seek === 1 && r.banner /* (≥ 1: the glide may pass another thing and find it on the way: a first find, its own star) */, JSON.stringify({ target: t.target, pulled, found, ...r, why }));
+    check('…slid most of the way, it is helped home: it is found, named, its first find pays a star, and it counts as his own find',
+      pulled && found && r.found && r.stars >= 1 && r.seek === 1 && r.banner /* (≥ 1: the glide may pass another thing and find it on the way: a first find, its own star) */, JSON.stringify({ t, pulled, found, ...r, why }));
     // found again (a little later in the same look): no second star for it
     const before = await state(stars);
     // (found again straight away, by the find itself: waiting for the glass to find it again by chance failed when the

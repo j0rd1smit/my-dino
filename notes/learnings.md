@@ -1681,6 +1681,35 @@ failing step log more instead of re-running it:
   bubble steps the game until the bubble is drawn.
 - **`_grow` stubbed out must still clear `growing`**: `reward()` sets the flag and leaves the
   clearing to `_grow`; a stub that does nothing hides every wish bubble of that dinosaur for good.
+- **A waiting offer outlives the screen it was made for.** Offers wait up to 3 s, and the finger
+  gate holds them while he taps a button: the tap that opens the binoculars is exactly when a park
+  cue is due, so the cuddle's rub came up in the glass (owner's play test). Reproduced by holding
+  `coach.finger` while opening them; fixed by tagging each offer with its mode.
+- **A smoke step that needs a target on screen puts it there.** The box placed "2.2 m right of the
+  dinosaur" was off screen one run in four (the dinosaur stood near the edge): its hand never came
+  and the step failed for an unrelated reason. Place it under a screen point (`game._ray`).
+- **Why nobody saw the way-out hands** (owner's play test, reproduced in a fresh park with nobody
+  touching): they did work for a child who sits still (✕ at ~18 s in the binoculars and the
+  close-up, the sun at ~21 s), but (1) a grown-up tester never sits 15 s untouched in a screen;
+  (2) `close` was counted by every way out (the door back, the binoculars' own button), so three
+  exits of any kind ended it before it was ever shown; (3) `sun` is learned by pressing the sun,
+  and the v5→v6 migration gave it the moon's old count, so an old park (the owner's) never shows
+  it; (4) behind it the slide hand (prio 50) and its new key's 1.5 s first gap pushed it to 16 s.
+  Now 10 s, first in line, only the ✕ counts. "Show the hints again" in the grown-ups' panel brings
+  them all back for a play test.
+- **A help that finishes the move teaches nothing.** The first looks' pull steered any glide
+  towards the thing home (at least 0.5 rad/s for 2.5 s): one short slide in its direction found
+  it, so the slide hand's lesson ("slide it into the ring") was never needed (owner's play test).
+  Now the help acts only on the last fifth of the way. A smoke step that measures a help must
+  place a thing that keeps still (the dragonfly and the turtle wander out of a 4° zone) and
+  restrict `_visible` to it, or other finds on the way change the counters.
+- **"One new thing at a time" must be tied to a reason that is on screen, not to "unlearned".**
+  Holding every new hand while *any* shown skill is unlearned would starve the game for good (a
+  skill shown once whose reason never comes back). The coach's focus is a shown, unlearned skill
+  whose reason is wanted this very moment and can be drawn; the box opened or the button pressed,
+  the next thing gets its hand. Its consequence is deliberate: a glowing new button is taught too,
+  so a food wish that comes meanwhile waits for its hand until the button is pressed (the bubble
+  still shows the food, and a tap on it is "show me", which is never held back).
 
 ## The binoculars' handling and first looks (#138, #136, December 2026)
 

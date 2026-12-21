@@ -11,7 +11,10 @@
 //  - only when its target is really drawn: full size (not still popping in at scale 0), on the
 //    screen, on top (nothing covers it); re-aimed every frame (a dinosaur walks, the camera glides);
 //  - never in a big moment (a present's scene, growing up, a trip), never under a sheet, never while
-//    his finger is on the screen (he is busy), except the next step of a move he is in the middle of.
+//    his finger is on the screen (he is busy), except the next step of a move he is in the middle of;
+//  - one new thing at a time: while a thing the hand has shown this visit is not learned and its reason is
+//    still on screen (the box waits, the hungry one still asks), the hand shows nothing he has never done
+//    (`_focus`); a new button keeps glowing meanwhile and gets its hand once that is done or gone.
 //
 // Reasons come two ways: the CUES below look at the game every frame (wishes, the present, a pile,
 // a new button …), and a place in the game that knows a one-off reason calls `offer()` (a visitor
@@ -35,6 +38,8 @@ const ARRIVE_GAPS = [0, 8, 15, 25, 40];
 const BUDGET = 15;      // seconds of hand in any minute, at most
 const SESSION_CAP = 15; // shows of one skill in one visit without it being done: it is not working, it rests
 const APART = 3;        // seconds between two cues (0.6 for the next step of the same move: `move`)
+const EXIT_IDLE = 10;   // seconds without a touch in the binoculars, a close-up or the night before the hand shows the way out
+const EXIT_GAPS = [0, 8, 15, 25, 40]; // (the wait was the 10 s without a touch: the first one at once)
 
 /**
  * What the hand teaches, and how many times he must do it himself (owner: "2 or 3 times or so"; the harder and less
@@ -103,7 +108,7 @@ export class Coach {
   /** He asked for it (a tap that can only mean "show me"): this reason's hand comes now, its back-off starts again. */
   poke(skill, key = skill) {
     const K = this.keys.get(key);
-    if (K) { K.shows = 0; K.since = this.clock - 99; } else this.keys.set(key, { shows: 0, since: this.clock - 99, endAt: -1e9, seen: this.clock });
+    if (K) { K.shows = 0; K.since = this.clock - 99; K.asked = true; } else this.keys.set(key, { shows: 0, since: this.clock - 99, endAt: -1e9, seen: this.clock, asked: true });
     this.endAt = Math.min(this.endAt, this.clock - APART);
   }
 
@@ -118,7 +123,8 @@ export class Coach {
 
   /**
    * A reason for a cue is on screen now. `cue`: { key?, at, from?, gesture?, secs?, ttl?, prio?, gaps?, move?, when?,
-   * onShow?, over?, night? }. Offering the same key again keeps it waiting (a reason that lasts offers every frame).
+   * onShow?, over?, night?, mode? }. It belongs to the mode it was offered in
+   * (`mode`, default the game's mode now). Offering the same key again keeps it waiting (a reason that lasts offers every frame).
    * It is tried at once (a caller may read `showing` right after), else on the next frames until `ttl` runs out.
    * A learned skill is refused.
    */
@@ -135,7 +141,7 @@ export class Coach {
     K.seen = this.clock;
     if (this.cur?.key === key) { this.cur.at = cue.at; if (cue.from) this.cur.from = cue.from; return true; }
     const was = this.offers.get(key);
-    this.offers.set(key, { skill, key, gesture: 'tap', prio: 50, ttl: 3, ...cue, age: 0, born: was?.born ?? this.clock });
+    this.offers.set(key, { skill, key, gesture: 'tap', prio: 50, ttl: 3, mode: this.game.mode, ...cue, age: 0, born: was?.born ?? this.clock }); // (made in this mode: shown in it only)
     return true;
   }
 
@@ -155,6 +161,7 @@ export class Coach {
   _blocked(c) {
     const G = this.game, H = G.hud;
     if (this._big() || G.still) return true;
+    if (c?.mode && c.mode !== G.mode) return true; // (a park cue still waiting, or on screen, when he opens the binoculars or a close-up: not there)
     if (H.root.dataset.carry) return true;
     if (!H.overlay.classList.contains('hidden') && !c?.over) return true;
     if (G.night && !c?.night) return true;
@@ -173,12 +180,34 @@ export class Coach {
     return used + (c.secs ?? SECS[c.gesture] ?? 2.6) <= BUDGET; // (the whole cue must fit: a hand is not cut short)
   }
 
+  /**
+   * Something he has never done (a skill not shown this visit, never done): a second new thing waits while one is being
+   * taught. Not the next step of a move, not the way out (✕: never held back), not a reason he asked to be shown.
+   */
+  _new(c) { return !c.move && c.skill !== 'close' && !this.sess[c.skill] && !this.n(c.skill) && !this.keys.get(c.key)?.asked; }
+
+  /**
+   * The thing being taught (one new thing at a time, notes/game-loop.md "Showing how"): a skill the hand has shown this
+   * visit, not learned, not resting (SESSION_CAP), whose reason is on screen now (wanted this very moment, not blocked,
+   * its target drawn). Null when there is none: a reason that went (the wish ended, the box is open) holds nothing back.
+   */
+  _focus() {
+    for (const c of this.offers.values()) {
+      const n = this.sess[c.skill] ?? 0;
+      if (!n || n >= SESSION_CAP || this.learned(c.skill) || this.clock - (this.keys.get(c.key)?.seen ?? -1e9) > 0.5) continue;
+      if (this._blocked(c) || (c.when && !c.when()) || !this._aim(c)) continue;
+      return c.skill;
+    }
+    return null;
+  }
+
   _try() {
     if (this.cur || !this.offers.size || this.quietT > 0) return !!this.cur;
-    let best = null, bp = null;
+    let best = null, bp = null, focus;
     for (const c of this.offers.values()) {
       if (best && (c.prio < best.prio || (c.prio === best.prio && c.born >= best.born))) continue;
       if (this._blocked(c) || !this._due(c) || (c.when && !c.when())) continue;
+      if (this._new(c) && (focus === undefined ? (focus = this._focus()) : focus)) continue; // (one new thing at a time: that one first)
       const p = this._aim(c);
       if (!p) continue;
       best = c; bp = p;
@@ -440,11 +469,12 @@ const CUES = [
     const S = G.save, id = Object.keys(S.areas ?? {}).find((k) => k !== S.area && S.areas[k]?.pending?.kind === 'egg');
     if (id) C._want('nest', { key: 'nest:' + id, at: { sel: `.areas .win[data-area="${id}"]`, dy: 0.6 }, prio: 55 });
   },
-  // the night: everybody has been asleep a while and he does nothing: the sun makes it morning
+  // the night: everybody is asleep and he has not touched anything for EXIT_IDLE seconds: the sun makes it morning
+  // (the way out of the night; owner's play test: "I didn't get a hint for exiting … sleep after a while")
   (G, C) => {
     if (!G.night) { C.nightAt = null; return; }
     C.nightAt ??= C.clock;
-    if (C.clock - C.nightAt > 20 && G.idle > 8 && G.actors.every((a) => a.asleep || a.removed)) C._want('sun', { key: 'sun', at: G.hud.cats.sleep, night: true, prio: 40 });
+    if (C.clock - C.nightAt > EXIT_IDLE && G.idle > EXIT_IDLE && G.actors.every((a) => a.asleep || a.removed)) C._want('sun', { key: 'sun', at: G.hud.cats.sleep, night: true, prio: 40, gaps: EXIT_GAPS });
   },
   // the binoculars (#136): the hand shows the move that finds things, a slide from the thing that shows itself (the comet,
   // #138) into the ring in the middle (with 1:1 sliding that is exactly the move); with none showing, a slide across the
@@ -456,12 +486,14 @@ const CUES = [
     if ((C.keys.get(key)?.shows ?? 0) >= 3 && C.cur?.key !== key) return;
     const ring = () => { const r = G.hud.glass.querySelector('.aim')?.getBoundingClientRect(); return r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; };
     const from = () => { const h = L.hintTarget(), c = ring(); if (!h && L.helping && G.time - (L.openedAt ?? 0) < 5) return null; return h ? { x: h.x, y: h.y } : c ? { x: Math.min(innerWidth - 40, c.x + innerWidth * 0.28), y: c.y } : null; };
-    C._want('lookPan', { key, gesture: 'swipe', from, at: ring, when: () => L.idle > 1.5, gaps: [0, 6, 6], prio: 50 });
+    C._want('lookPan', { key, gesture: 'swipe', from, at: ring, when: () => L.idle > 1.5, prep: () => G.idle < EXIT_IDLE - 3.2, gaps: [0, 6, 6], prio: 50 }); // (prep: none that would run into the moment the way out is shown)
   },
-  // the way out (#137): the close-up or the binoculars untouched for a while (in the close-up: nothing asked there), the album
+  // the way out (#137): the close-up or the binoculars untouched for EXIT_IDLE seconds (in the close-up: nothing asked
+  // there), the album. Before the slide and stroking hands of those screens: he is not doing anything there, so the
+  // way back is the thing to show (owner's play test: he never saw it; it waited 15 s, behind them, and adults never wait)
   (G, C) => {
     const H = G.hud;
-    if ((G.mode === 'visit' && !['food', 'cuddle', 'play', 'teeth', 'trick', 'wash', 'outfit'].includes(G.wishes.of(G.visit.actor)?.kind) && !G.visit.actor?.data.ouch) || G.mode === 'look') { if (G.idle > 15) C._want('close', { key: 'close:' + G.mode, at: H.xBtn, prio: 30 }); }
+    if ((G.mode === 'visit' && !['food', 'cuddle', 'play', 'teeth', 'trick', 'wash', 'outfit'].includes(G.wishes.of(G.visit.actor)?.kind) && !G.visit.actor?.data.ouch) || G.mode === 'look') { if (G.idle > EXIT_IDLE) C._want('close', { key: 'close:' + G.mode, at: H.xBtn, prio: 55, gaps: EXIT_GAPS }); }
     else if (H.albumOpen && H.albumIdle > 10) C._want('close', { key: 'close:album', at: { sel: '.overlay.album .close' }, over: true, prio: 30 });
   },
   // a quiet moment (nothing asked, nothing to do): now and then one of the buttons that is easy to miss, calmly

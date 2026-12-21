@@ -776,7 +776,18 @@ not behind the open pocket (`_underPocket`: the pocket lets taps through between
 `elementFromPoint` sees the park there); a world spot on screen with the canvas on top. Lost for 0.5 s,
 the hand goes. Nothing shows in a big moment (intro, reward, growing up, a trip, a present flying,
 carrying, time standing still) or under a
-sheet (unless `over`) or at night (unless `night`). `coach.hide(skill?)` ends it and drops the waiting
+sheet (unless `over`) or at night (unless `night`). A cue belongs to the mode it was offered in
+(`mode`, set by `_want`): an offer waits up to its `ttl` (3 s) and the finger gate holds it while he
+taps a button, so without this a park cue (the cuddle's rub) came up inside the binoculars or the
+close-up (owner's play test); a cue on screen when the mode changes ends at once. **The way out** (`close`, `sun`): after `EXIT_IDLE` (10 s) without a touch, prio 55 with
+gaps `[0, 8, …]` (the idle wait is the delay), and the binoculars' slide hand does not start in
+the 3.2 s before it (`prep`), so it is not pushed back behind them; `close` counts only the ✕ itself.
+**One new thing at a time** (design.md §7 of the
+hints plan, #142): `_focus()` is a skill shown this visit (`sess`), not learned, not resting, whose
+reason is on screen now (wanted within 0.5 s, not blocked, aimable); while there is one, `_try` skips
+every cue of a skill that is new (`_new`: no shows this visit, never done), except a `move`, the ✕
+(`close`, a way out is never held back) and a key he asked for (`poke` marks it `asked`). A reason that
+went (the box opened, the wish ended, the button pressed) holds nothing back. `coach.hide(skill?)` ends it and drops the waiting
 offers. `coach.log` (the last 200 shows) and `coach.stats` (hand-seconds) are for the tests and
 `tools/pace.mjs`. The HUD only draws: `handShow(gesture, over)`, `handMove(x, y, press, up)`,
 `handHide()`.
@@ -1925,10 +1936,14 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   `<b>`s and a `.ring`, moved by `transform` only, positions from `camera.matrixWorldInverse`,
   `hud.glassAt` = the windows' geometry from `layoutGlass`) circles it, or waits at the windows'
   edge on its side (binary search along the ray from the glass's middle). The help: `release`
-  towards it (cos > 0.5) sets `pull` (the glide is steered to it for up to 2.5 s, at least
-  0.5 rad/s, slower as it nears; ends 0.12 fov from it); a tap within 90 px of the comet, or on its
-  side of the glass (cos > 0.6), turns to it; either sets `help.toward`, and then, with no finger,
-  it is drawn to the middle (2.5/s) once it is within 0.6 fov. A find of it bursts the comet;
+  towards it (cos > 0.5) sets `pull`, but the glide is steered to it only over the last stretch:
+  within `_home(fov)` = a fifth of `help.ang0` (how far it was when it showed itself), clamped to
+  0.3–0.4 fov (owner's play test: "a single slide finds it, which undermines the tutorial"); further
+  out the glide is his own and slows down as any other. Steered: for up to 2.5 s, at least 0.5 rad/s,
+  slower as it nears; ends 0.12 fov from it. A tap within 90 px of the comet, or on its
+  side of the glass (cos > 0.6), turns to it (a tap still goes all the way: it is "look there");
+  either (or a slide that brought it nearer) sets `help.toward`, and then, with no finger, it is
+  drawn to the middle (2.5/s) once it is within `_home(fov)`. A find of it bursts the comet;
   first finds and helped finds play `hatch` and a star burst sized for the glass.
 - **Hooks for the hints** (pointing hand, swipe demo): `lookout.firstLookHelp()` →
   `{ on, target, x, y, off, dx, dy, finds }` (on: the help is on this look; x, y: the comet on the

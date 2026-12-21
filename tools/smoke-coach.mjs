@@ -277,6 +277,55 @@ export async function coachSteps({ browser, base, check }) {
   await state('(game.closeLook(), game.save.found = window.__found, 1)'); await wait('game.mode === "play"', 3000);
   await state(calm);
 
+  // ---- a hand belongs to the screen it was made for (owner's play test: "the petting hand while I had my binoculars on"):
+  //      the cuddle's hand is due while his finger is on the binoculars button; in the binoculars it never comes, and a
+  //      hand on screen in the park goes the moment the binoculars open
+  {
+    await state(calm);
+    await state('(__A.stop(), __A.setState("idle"), game.wishes.start(__A, "cuddle").actT = 1e9, game.coach.finger = true, 1)');
+    await run(0.3);
+    const due = await state('[...game.coach.offers.keys()].some((k) => k.startsWith("pet:"))');
+    const tL = await state('(game.openLook(), game.coach.finger = false, game.coach.liftAt = game.coach.clock, game.coach.clock)');
+    await run(5);
+    const inLook = await state(`({ mode: game.mode, pet: game.coach.log.filter((e) => e.skill === 'pet' && e.t >= ${tL}).length })`);
+    await state('(game.closeLook(), 1)'); await wait('game.mode === "play"', 3000);
+    await state('(game.coach.ready(), game.coach.keys.clear(), 1)');
+    const onScreen = await run(6, 'game.coach.showing?.skill === "pet"');
+    await state('(game.openLook(), 1)'); await run(0.1);
+    const gone = await state('({ mode: game.mode, showing: game.coach.showing?.skill ?? null })');
+    check('coach: a hand belongs to its screen: the cuddle\'s hand, due as he taps the binoculars, does not come in them; one on screen goes as they open',
+      due && inLook.mode === 'look' && inLook.pet === 0 && onScreen != null && gone.mode === 'look' && gone.showing !== 'pet', JSON.stringify({ due, inLook, onScreen, gone }));
+    await state('(game.closeLook(), 1)'); await wait('game.mode === "play"', 3000);
+    await state(calm);
+  }
+
+  // ---- one new thing at a time (#142, design §7: the crowded minute 2–3): a gift box waits and has had its hand; a new
+  //      button pops in and the hungry one asks for food: no hand for either while the box waits (the button glows),
+  //      only the box's again; the box gone, the new button's hand comes first, then the food's
+  await state(calm);
+  await state('(delete game.save.open.place, game.hud.refreshOpen(), __A.stop(), __A.setState("idle"), __A.idleFor = 60, game.here.pending = { kind: "gift", sp: [] }, window.__r = game._ray(innerWidth * 0.42, innerHeight * 0.62), game._landPresent(game.here.pending, false, __r.at(-__r.origin.y / __r.direction.y, __A.pos.clone())), 1)'); // (in the middle of the park, on screen)
+  await run(4, 'game.present?.prop.landed');
+  const tBox = await run(6, 'game.coach.log.some((e) => e.key === "present")');
+  await state('(game.openUp("place"), game.arriveT = 0, game.wishes.start(__A, "food", __food), game.wishes.of(__A).actT = 1e9, 1)');
+  await run(1);
+  await wait('!game.hud.cats.place.classList.contains("arrive")', 8000);
+  await run(25);
+  const held = await state(`(() => { const C = game.coach, o = C.offers.get('present');
+    return { keys: C.log.map((e) => e.key), glow: game.hud.cats.place.classList.contains('fresh'), wish: game.wishes.of(__A)?.kind ?? null,
+      why: { focus: C._focus(), sess: C.sess.present ?? 0, n: C.n('present'), offer: !!o, blocked: !!o && C._blocked(o), aim: !!o && !!C._aim(o), mode: o?.mode } }; })()`);
+  await state('(game._presentAway(), game.here.pending = null, game.present = null, 1)');
+  await run(12, 'game.coach.log.filter((e) => e.key === "arrive:place").length >= 2'); // (it is being taught now: the food waits for it too)
+  const t1 = await state('game.coach.log.length');
+  await state('(game.hud.cats.place.classList.remove("fresh"), game.coach.done("place"), 1)'); // (what his press does: the glow goes, it counts)
+  await run(10, 'game.coach.log.some((e) => e.skill === "feed")');
+  const afterBox = await state('game.coach.log.map((e) => e.key)');
+  const nextKeys = afterBox.slice(held.keys.length);
+  check('coach: one new thing at a time: while the gift box waits (its hand shown), a new button and a food wish get no hand (the button glows); the box gone, the button\'s hand (the food still waits); pressed, the food\'s',
+    tBox != null && held.keys.length >= 2 && held.keys.every((k) => k === 'present') && held.glow && held.wish === 'food' && nextKeys[0] === 'arrive:place'
+      && afterBox.slice(held.keys.length, t1).every((k) => k === 'arrive:place') && afterBox.slice(t1).some((k) => k.startsWith('feed:')),
+    JSON.stringify({ tBox, held, nextKeys, t1 }));
+  await state(calm);
+
   // ---- the way out (#137): a red ✕ top right in the close-up and the binoculars; a clean tap only
   const xRect = `(() => { const r = (e) => { const b = e?.getBoundingClientRect(); return b && b.width ? [b.left, b.top, b.right, b.bottom].map(Math.round) : null; }, H = game.hud;
     return { x: r(H.xBtn), meter: r(H.meter), ledge: r(H.ledge), pocket: H.pocket.classList.contains('hidden') ? null : r(H.pocket), gear: getComputedStyle(H.gearBtn).display, full: getComputedStyle(H.fullBtn).display,
@@ -304,14 +353,35 @@ export async function coachSteps({ browser, base, check }) {
   check('…in the binoculars too (the other top buttons hidden), and a clean tap puts them down', xOk(inLook, 64) && palmLook === 'look' && await state('game.mode') === 'play', JSON.stringify({ inLook, palmLook }));
   const park = await state(xRect);
   check('…and not in the park (the gear is back)', !park.x && park.gear !== 'none', JSON.stringify(park));
-  // the close cue: the close-up untouched for 15 s, nothing asked: the hand shows the ✕
-  await state(calm);
-  await state('(game.save.learn.close = 0, game.openVisit(game.actors[0]), game.coach.ready(), game.coach.log.length = 0, game.idle = 16, 1)');
-  await run(5, 'game.coach.log.some((e) => e.skill === "close")');
-  const closeCue = await state('game.coach.log.find((e) => e.skill === "close") ?? null');
-  const xr = await state(xRect);
-  check('…the close-up untouched for 15 s: the hand shows the ✕', !!closeCue && closeCue.x >= xr.x[0] - 2 && closeCue.x <= xr.x[2] + 2, JSON.stringify({ closeCue, x: xr.x }));
-  await state('(game.closeVisit(), 1)');
+  // the way out shown (owner's play test: "I didn't get a hint for exiting the binoculars, sleep after a while, the
+  // close-up"): 10 s without a touch and nothing asked there, the hand shows the ✕ (in the night: the sun); before the
+  // slide and stroking hands of those screens. Only the ✕ counts as learning it (not the door out of a close-up).
+  {
+    const exitFirst = async (open, skill) => {
+      await state(calm);
+      await state(`(game.save.learn.close = 0, game.save.learn.sun = 0, ${open}, game.coach.ready(), game.coach.log.length = 0, game.idle = 0, window.__ex = game.coach.clock, 1)`);
+      await run(16, `game.coach.log.some((e) => e.skill === '${skill}')`);
+      return state(`(() => { const L = game.coach.log.find((e) => e.skill === '${skill}'); return L ? { ...L, after: +(L.t - window.__ex).toFixed(1), mode: game.mode, night: game.night } : { none: game.coach.log.map((e) => e.key), mode: game.mode, idle: game.idle, offers: [...game.coach.offers.keys()], learned: game.coach.learned('${skill}'), why: (() => { const C = game.coach, o = [...C.offers.values()].find((c) => c.skill === '${skill}'); if (!o) return null; const r = game.hud.xBtn.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { blocked: C._blocked(o), due: C._due(o), aim: C._aim(o), at: e && (e.className || e.tagName), xr: [r.left, r.top, r.width] }; })() }; })()`);
+    };
+    const lk = await exitFirst('game.openLook()', 'close');
+    const xl = await state(xRect);
+    await state('(game.closeLook(), 1)'); await wait('game.mode === "play"', 3000);
+    check('…the binoculars untouched for 10 s: the hand shows the ✕ (not later than 12 s)', !!lk?.t && lk.mode === 'look' && lk.after >= 10 && lk.after <= 12.5 && lk.x >= xl.x[0] - 2 && lk.x <= xl.x[2] + 2, JSON.stringify({ lk, x: xl.x }));
+    const vc = await exitFirst('game.openVisit(game.actors[0])', 'close');
+    const xr = await state(xRect);
+    check('…the close-up untouched for 10 s, nothing asked: the hand shows the ✕ (not later than 12 s)', !!vc?.t && vc.mode === 'visit' && vc.after >= 10 && vc.after <= 12.5 && vc.x >= xr.x[0] - 2 && vc.x <= xr.x[2] + 2, JSON.stringify({ vc, x: xr.x }));
+    const door = await state('(() => { game.hud._cat("visit"); return { mode: game.mode, close: game.save.learn.close ?? 0 }; })()'); // (out by the door)
+    await wait('game.mode === "play"', 3000);
+    await state('(game.openVisit(game.actors[0]), 1)'); await run(1);
+    const viaX = await state('(game.hud.xPress(), game.save.learn.close ?? 0)');
+    await wait('game.mode === "play"', 3000);
+    check('…the door out of a close-up does not count as knowing the ✕; the ✕ does', door.mode === 'play' && door.close === 0 && viaX === 1, JSON.stringify({ door, viaX }));
+    const nt = await exitFirst('game.setNight(true)', 'sun');
+    const sr = await state('(() => { const b = game.hud.cats.sleep.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); })()');
+    await state('(game.setNight(false), 1)'); await run(2);
+    check('…the night, everybody asleep and no touch for 10 s: the hand shows the sun (the way to the morning)', !!nt?.t && nt.night && nt.after >= 10 && nt.after <= 14 && nt.x >= sr[0] - 40 && nt.x <= sr[2] + 2 && nt.y >= sr[1] && nt.y <= sr[3], JSON.stringify({ nt, sr }));
+  }
   // the album's ✕ looks the same
   await state('(game.hud.openAlbum(), 1)');
   const albumX = await state('getComputedStyle(document.querySelector(".overlay.album .close")).backgroundColor');
