@@ -113,23 +113,21 @@ export async function seesawSteps({ state, until, check }) {
   await wait('__ss.free("brachiosaurus") && __ss.ss()?.landed && !__ss.ss().moving', 30000);
   await wait('game.time - window.__t0 > 31', 60000); // (more than 30 s since the last pay: the next ride he causes pays again)
   await state('(window.__pays = [], window.__st = game.save.stars, window.__g = null, 1)');
-  const p0 = await state('(() => { const s = __ss.ss(); for (const i of [0, 1]) { const p = __ss.reachTub(i); if (p) return p; } return null; })()');
-  if (p0) await state(`__ss.tapAt(${JSON.stringify(p0)})`);
+  // (found and tapped in one breath: a frame in between let the Brachiosaurus walk in front of the spot, and the tap was its, #60)
+  const p0 = await state('(() => { const s = __ss.ss(); for (const i of [0, 1]) { const p = __ss.reachTub(i); if (p) { __ss.tapAt(p); return p; } } return null; })()');
   const sat = !!p0 && await wait('(() => { const g = __ss.g(); return g && !g.done && g.beat === "wait"; })()', 60000);
   const lifts = [], payAfter = [];
   for (let k = 0; sat && k < 6; k++) {
     await wait('(() => { const g = __ss.g(), s = __ss.ss(); return !g || g.done || (!s.moving && s.lowSide() === g.sides.get(g.players[0])); })()', 20000);
     await state('(window.__tub = [-1e9, -1e9], window.__lo = (() => { const s = __ss.ss(), g = __ss.g(), i = g.sides.get(g.players[0]); return s.tubAt(i).y; })(), 1)');
-    const p = await state('(() => { const g = __ss.g(); return __ss.reachTub(1 - g.sides.get(g.players[0])); })()');
+    const p = await state('(() => { const g = __ss.g(), p = __ss.reachTub(1 - g.sides.get(g.players[0])); if (p) { window.__tp = game.time; __ss.tapAt(p); } return p; })()'); // (in one breath, as above)
     if (!p) { lifts.push('no reach'); break; }
-    await state(`(window.__tp = game.time, __ss.tapAt(${JSON.stringify(p)}))`);
     await wait('(() => { const g = __ss.g(), s = __ss.ss(); return !g || g.done || (game.time - window.__tp > 0.7 && !s.moving); })()', 20000);
     lifts.push(+(await state('(() => { const g = __ss.g(); return window.__tub[g.sides.get(g.players[0])] - window.__lo; })()')).toFixed(2));
     payAfter.push(await state('window.__pays.filter((p) => p[1] !== "tap").length'));
   }
   const taps0 = await state('game.items.seesawTaps ?? 0');
-  const mashP = await state('(() => { const g = __ss.g(); return g && !g.done ? __ss.reachTub(1 - g.sides.get(g.players[0])) : null; })()');
-  if (mashP) await state(`(() => { for (let i = 0; i < 10; i++) __ss.tapAt([${mashP[0]} + (i % 3) * 6, ${mashP[1]} + (i % 2) * 5], 70 + i); return 1; })()`);
+  const mashP = await state('(() => { const g = __ss.g(), p = g && !g.done ? __ss.reachTub(1 - g.sides.get(g.players[0])) : null; if (p) for (let i = 0; i < 10; i++) __ss.tapAt([p[0] + (i % 3) * 6, p[1] + (i % 2) * 5], 70 + i); return p; })()'); // (in one breath)
   const solo = await state(`(() => { const g = __ss.g(); return { log: g?.log.join(','), players: g?.players.map((a) => a.data.sp), pays: window.__pays, stars: game.save.stars - window.__st, taps: (game.items.seesawTaps ?? 0) - ${taps0} }; })()`);
   check('alone: a tap on the seesaw brings the Brachiosaurus to the low end, his taps on the empty end lift it (0.2 m+), the first pays, the next five nothing',
     sat && lifts.length === 6 && lifts.every((h) => h > 0.2) && payAfter[0] === 1 && payAfter.every((n) => n === 1) && solo.stars === 1 && solo.players?.[0] === 'brachiosaurus',
@@ -138,8 +136,8 @@ export async function seesawSteps({ state, until, check }) {
 
   // 3. a tap on the rider: a big push (up it goes), paid as a tap
   await wait('(() => { const g = __ss.g(), s = __ss.ss(); return !g || g.done || (!s.moving && s.lowSide() === g.sides.get(g.players[0])); })()', 20000);
-  const rp = await state('(() => { const g = __ss.g(); return g && !g.done ? __ss.reachActor(g.players[0]) : null; })()');
-  if (rp) await state(`(window.__pays = [], window.__n0 = __ss.g().log.filter((x) => x === 'push').length, __ss.by('brachiosaurus').cool.tap = 0, window.__tp = game.time, __ss.tapAt(${JSON.stringify(rp)}))`);
+  const rp = await state(`(() => { const g = __ss.g(), p = g && !g.done ? __ss.reachActor(g.players[0]) : null; // (in one breath)
+    if (p) { window.__pays = []; window.__n0 = g.log.filter((x) => x === 'push').length; __ss.by('brachiosaurus').cool.tap = 0; window.__tp = game.time; __ss.tapAt(p); } return p; })()`);
   const pushed = !!rp && await wait('(() => { const g = __ss.g(), s = __ss.ss(); return !!g && g.log.filter((x) => x === "push").length > window.__n0 && s.lowSide() !== g.sides.get(g.players[0]); })()', 10000);
   const tapPay = await state('window.__pays.map((p) => p.join(":"))');
   check('…a tap on the rider is a big push: up it goes, and it is paid as a tap', pushed && tapPay.some((p) => p.startsWith('brachiosaurus:tap')), JSON.stringify(tapPay) + (pushed ? '' : await dump()));
