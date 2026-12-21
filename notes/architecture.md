@@ -281,9 +281,11 @@ new file to `CORE` in `sw.js`.
 
 ## Testing
 
-- `npm start`, then `npm test` — `tools/smoke.mjs` (the full suite, about 6 minutes) plays
+- `npm start`, then `npm test` — `tools/smoke.mjs` (the full suite, about 20 minutes on a 4-core machine) plays
   hatch → feed → refuse → dress → night → present → reload → transfer link, and fails on any
-  page error. Run it before every push; CI only runs it nightly or by hand.
+  page error. Run it before every push; CI only runs it nightly or by hand. It runs in sections (the story on
+  one page, then the pages of their own and the modules): a failure ends its section, the seconds per section
+  are printed, and `node tools/smoke.mjs tug toys2` runs only those (#60).
 - `npm run test:quick` — `tools/quick-smoke.mjs` (about 40 s), the CI deploy gate: boot, hatch,
   feed, an old save, every button and page opens and closes, reload, start screen. No retry.
   `PW_CHANNEL=chrome` (both scripts) uses an installed Chrome instead of Playwright's browser.
