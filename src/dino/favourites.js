@@ -66,22 +66,26 @@ function standOn(a, it, F, back = 0) {
  */
 function standBeside(G, a, it, F, dist) {
   const c = it.pos, sx = a.pos.x <= c.x ? -1 : 1;
-  const dirs = [[sx, -0.3], [-sx, -0.3], [sx, 0.3], [-sx, 0.3], [0, 1], [-c.x, -c.z]];
-  let best = null;
+  const dirs = [[sx, -0.3], [-sx, -0.3], [sx, 0.3], [-sx, 0.3], [0, 1], [-c.x, -c.z], [sx, -1], [-sx, -1]]; // (the last two, in front of it, only when every other side is taken)
+  // (not in a decoration, nor in a gift box, a nest, a seesaw or on a trampoline standing beside it: it could never
+  // get there, and gave up on every visit after 16 s, #126)
+  const free = (p) => !G.decor.list.some((o) => o !== it && o.solid && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.solid + a.radius * 0.6)
+    && !(G.obstacles ?? []).some((o) => Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.6)
+    && !(G.items?.tramps ?? []).some((o) => !o.gone && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.7 + 0.1);
+  let best = null, edge = null, first = null;
   for (const [x, z] of dirs) {
     const d = new V3(x, 0, z);
     if (d.lengthSq() < 1e-4) continue;
     d.normalize();
     const p = c.clone().addScaledVector(d, dist), q = G.world.clamp(p.clone(), a.radius * 0.6);
-    best ??= q;
-    if (q.distanceTo(p) > 0.05) continue; // (that would be outside the paddock)
-    if (G.decor.list.some((o) => o !== it && o.solid && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.solid + a.radius * 0.6)) continue;
-    // (nor in a gift box, a nest, a seesaw or on a trampoline standing beside it: it could never get there, and
-    // gave up on every visit after 16 s, #126)
-    if ((G.obstacles ?? []).some((o) => Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.6)) continue;
-    if ((G.items?.tramps ?? []).some((o) => !o.gone && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.7 + 0.1)) continue;
+    first ??= q;
+    if (q.distanceTo(p) > 0.05) { if (!edge && free(q) && Math.hypot(q.x - c.x, q.z - c.z) > dist * 0.7) edge = q; continue; } // (outside the paddock: pulled in, a spare)
+    if (!free(p)) continue;
     best = p; break;
   }
+  // (a thing near the fence with a nest on its one open side: a free spot pulled in from the fence beats the first
+  // side, which may be the nest; the smoke step found a T. rex at its roar rock doing that, 11 in 40 layouts)
+  best ??= edge ?? first;
   F.face = Math.atan2(c.x - best.x, c.z - best.z);
   return best;
 }

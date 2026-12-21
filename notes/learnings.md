@@ -1663,3 +1663,13 @@ failing step log more instead of re-running it:
   (wrap `lookout.release` once) instead of sampling after the gesture.
 - In an upright phone viewport (412×860, `?try=` park) `game.time` did not advance at all (not looked
   into; probably the "turn it sideways" rule): look at upright layouts on an upright tablet (768×1024).
+
+## A fallback that returns the first choice is often the blocked one (December 2026)
+
+`standBeside` (favourites.js) tried six sides of a favourite thing and, when none was free, fell back to the
+first one: for a thing near the fence with a nest on its one open side that *is* the nest, so the dinosaur
+walked into it (the #126 smoke step failed now and then, depending on where the decoration had been put).
+A seeded repro (move the thing and the dinosaur to 40 random places, put a nest on its spot, ask again) found
+it 11 times in 40; adding a free spot pulled in from the fence and the two sides in front of the thing as last
+choices made it 0 in 120. Lesson: when a step depends on where something random landed, write the 40-layout
+repro first: one failing run in the suite is a symptom, the repro gives the rate and proves the fix.
