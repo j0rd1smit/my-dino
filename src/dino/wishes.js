@@ -130,7 +130,7 @@ export class Wishes {
       // the bubble stays; another bubble (a "no, I eat this") may cover it for a moment
       if (!G.fx.bubbles.some((b) => b.actor === a && b.age < b.time - 0.25)) w.bubble = G.fx.bubble(a, w.icon, 1e6);
       w.actT -= dt;
-      if (w.actT < 0 && G.mode === 'play' && !a.busy && !a.frozen && (a.state === 'idle' || a.state === 'sit')) { w.actT = rand(8, 12); this._act(w); }
+      if (w.actT < 0 && G.mode === 'play' && !a.busy && !a.frozen && !a.underFinger && (a.state === 'idle' || a.state === 'sit')) { w.actT = rand(8, 12); this._act(w); } // (not under his finger: it stays, #132)
     }
     if (!live) return;
     if (G.mode !== 'play') return; // new wishes only come up in the park
@@ -226,8 +226,14 @@ export class Wishes {
       return;
     }
     a.stop(); a.setState('idle'); a.idleFor = rand(2.5, 4); a.faceCamera();
-    if (w.kind === 'food') { a.say('hungry'); a.play('sniff'); } else if (w.kind === 'cuddle') { a.say('purr'); a.play('peek'); } else if (w.kind === 'play') { a.say('chirp'); a.play('hop'); } else if (w.kind === 'outfit') { a.say('chirp'); a.play('spin'); } else if (w.kind === 'place') { a.say('hungry'); a.play('peek'); } else if (w.kind === 'wash') { a.say('giggle'); a.play('shiver'); } else if (w.kind === 'teeth') { a.say('chirp'); a.play('giggle'); } else if (w.kind === 'trick') { a.say('chirp'); a.play(w.item === 'spin' ? 'spin' : 'hop'); } else a.play('yawn');
+    this.mime(w);
     G.hint?.(w.kind === 'play' ? 'fun' : w.kind === 'sleepy' ? 'sleep' : w.kind === 'cuddle' ? 'cuddle' : w.kind === 'teeth' || w.kind === 'trick' || w.kind === 'wash' ? 'care' : w.kind === 'outfit' ? 'dress' : w.kind === 'place' ? 'place' : 'food', a);
+  }
+
+  /** It shows what it wishes for (a sound and a move that go with the bubble): now and then by itself, and when it is tapped. */
+  mime(w) {
+    const a = w.actor;
+    if (w.kind === 'food') { a.say('hungry'); a.play('sniff'); } else if (w.kind === 'cuddle') { a.say('purr'); a.play('peek'); } else if (w.kind === 'play') { a.say('chirp'); a.play('hop'); } else if (w.kind === 'outfit') { a.say('chirp'); a.play('spin'); } else if (w.kind === 'place') { a.say('hungry'); a.play('peek'); } else if (w.kind === 'wash') { a.say('giggle'); a.play('shiver'); } else if (w.kind === 'teeth') { a.say('chirp'); a.play('giggle'); } else if (w.kind === 'trick') { a.say('chirp'); a.play(w.item === 'spin' ? 'spin' : 'hop'); } else a.play('yawn');
   }
 
   /**

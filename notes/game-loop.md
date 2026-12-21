@@ -42,8 +42,8 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 
 | Wish | The picture | What he does | If he does nothing |
 | --- | --- | --- | --- |
-| hungry | its food | takes that food and gives it to *that* dinosaur | it finds a snack by itself |
-| cuddle | a hand stroking a happy head (a heart was read as "love", not as "stroke me") | strokes it (park or close-up) | it nuzzles a friend |
+| hungry | its food | takes that food and gives it to *that* dinosaur (on it, beside it, or put down on the grass and eaten by it within 25 s: #130; the right food put down by itself goes to it) | it finds a snack by itself |
+| cuddle | a hand stroking a happy head (a heart was read as "love", not as "stroke me") | strokes it (park or close-up) about a second, or pats it three times (#131: parents tapped; strokes and pats fill one meter, `Actor.cuddle`) | it nuzzles a friend |
 | play | any toy in the box that is not already out (ball, bubbles, music, stick, trampoline, frisbee, drum, kite, tug rope, big ball, sandpit, seesaw) | gives it that toy (takes it out of the pocket; the music: the dance) | it plays alone |
 | sleepy | a moon | makes it night; its star comes **in the morning**, when it wakes up (#62) | everybody dozes off at dusk |
 | teeth (sometimes, after a meal he gave) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |

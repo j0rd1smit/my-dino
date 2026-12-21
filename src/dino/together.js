@@ -64,7 +64,7 @@ export class Together {
   /** May this one be asked to play? (Nothing else has it: no wish, no toy, no favourite thing, no close-up …) */
   free(a) {
     const G = this.G;
-    return !a.removed && !a.asleep && !a.frozen && !a.script && !a.busy && !a.watching && !a.outside && !a.growing && !a.data.ouch && !a.mud // (mud: it may ask for a wash any moment: #112 §4)
+    return !a.removed && !a.asleep && !a.frozen && !a.script && !a.busy && !a.underFinger && !a.watching && !a.outside && !a.growing && !a.data.ouch && !a.mud // (mud: it may ask for a wash any moment: #112 §4)
       && !G.wishes.of(a) && !(a.food && !a.food.gone) && !a.bp && !a.mate && !a.fav && G.zone?.owner !== a && ['idle', 'walk', 'sit'].includes(a.state);
   }
 

@@ -10,6 +10,7 @@ import { CARE_ITEMS, soreQuat } from '../dino/care.js';
 import { t } from '../engine/i18n.js';
 import { TRICKS, TRICK_TIME, TRICK_PEAK, TRICK_BEATS, LEARN_TRY, BODY_TRICKS, tricksOf, knownTricks, trickFor, trickPose } from '../dino/tricks.js';
 import { trickFx, learnFx, bonkBall } from '../dino/learn.js';
+import { PAT } from '../dino/actor.js';
 
 const V3 = THREE.Vector3;
 /** Tap reactions by where the finger landed (hit sphere index: 0 hips, 1 chest, 2 head). */
@@ -25,7 +26,7 @@ export class Visit {
     this.actor = null;
     this.food = null; // { type, mesh, liked, phase, t, bites, size }
     this.cure = null; // { kind, mesh, right, phase, t, size }: a plaster or a spoon on its way
-    this.rubT = 0; this.rubAcc = 0; this.rubPart = -1; this.heartT = 0;
+    this.rubT = 0; this.rubPart = -1; this.heartT = 0;
     this.tapI = 0;
     this.lookT = 0;
     this.ball = null; // catch (#45): { mesh, phase: 'toss' | 'back' | 'hand', t, n, idle, size, from }
@@ -45,7 +46,7 @@ export class Visit {
     const G = this.game;
     if (this.actor && this.actor !== actor) this._release(this.actor);
     this.actor = actor;
-    this.rubT = 0; this.rubAcc = 0; this.rubPart = -1;
+    this.rubT = 0; this.rubPart = -1;
     actor.stop(); actor.setState('idle'); actor.idleFor = 1.5;
     if (actor.emote) { actor.emote.end?.(actor); actor.emote = null; }
     actor.emoteQueue.length = 0;
@@ -109,12 +110,17 @@ export class Visit {
       a.data.needs.love = Math.min(1, a.data.needs.love + 0.06);
       return;
     }
+    a.data.needs.love = Math.min(1, a.data.needs.love + 0.06);
+    G.audio.sfx('pop', { gain: 0.5 });
+    a.feelT = 0.7;
+    // a tap is a pat too (#131): three are a stroke, for the cuddle wish as well. One that wishes for a cuddle is nuzzled
+    // (no trick under the finger, no tap star: the cuddle pays, once); the others still show off, as always
+    if (G.wishes.of(a)?.kind === 'cuddle') { if (!a.emote) a.play('nuzzle', true); else G.fx.hearts(a.bubbleAnchor(), 1); a.cuddle(PAT, true); return; }
     const list = part === 2 ? HEAD : BODY;
     a.play(list[this.tapI++ % list.length], true);
     G.fx.stars(a.centre(), 3);
-    G.audio.sfx('pop', { gain: 0.5 });
-    a.data.needs.love = Math.min(1, a.data.needs.love + 0.06);
     a.reward('tap', 1, 60);
+    a.cuddle(PAT, true);
   }
 
   /** A finger is rubbing the dinosaur (every frame while it does). */
@@ -132,7 +138,7 @@ export class Visit {
       this.heartT = 0.2;
     }
     this.rubT = 0.45; this.rubPart = part;
-    this.rubAcc += dt; this.heartT -= dt;
+    this.heartT -= dt;
     const N = a.data.needs;
     N.love = Math.min(1, N.love + dt * 0.22);
     if (belly) N.fun = Math.min(1, N.fun + dt * 0.08);
@@ -141,7 +147,7 @@ export class Visit {
       G.fx.hearts(a.bubbleAnchor(), 1);
       if (Math.random() < 0.6) a.say(belly ? 'giggle' : 'purr');
     }
-    if (this.rubAcc > 1.4) { this.rubAcc = -1.5; if (!G.wishes.did(a, 'cuddle')) a.reward('pet', 1, 50); }
+    a.cuddle(dt); // (the dinosaur's own cuddle meter, the same as in the park: a stroke there and pats here add up, #131)
   }
 
   /** Hand this food straight to the mouth. */
@@ -781,7 +787,7 @@ export class Visit {
     if (a.removed) { this._dropBall(false); this._dropBrush(false); this._dropSponge(false); this.later = null; this.actor = null; this._dropFood(false); this._dropCure(false); return; }
     if (this.rubT > 0) {
       this.rubT -= dt;
-      if (this.rubT <= 0) { a.play('giggle'); this.rubAcc = Math.min(this.rubAcc, 0); }
+      if (this.rubT <= 0) a.play('giggle');
     }
     // now and then a curious look, so the dinosaur never stands like a statue
     this.lookT -= dt;

@@ -1398,13 +1398,30 @@ The core loop (why: `notes/game-loop.md`). `game.wishes` is the director; `Game.
   `wishes.morning()` 2.5 s after the sun pays one that never lay down; #62). `wishes.brought(toy)` marks a play wish
   whose toy has come into the park; it is done seven seconds later even if a friend got to
   the ball first. `wishes.quiet(actor)` ends a wish without a reward (it found food on the
-  ground). After `ttl` (90 s) a wish ends by itself.
+  ground that nobody put down for it: food has `putAt` (game time) when he put it down himself, by a drag, a tap on the
+  grass or `give`, and the one wishing for it that eats it within `PUT_DOWN_PAYS` (25 s) is paid, #130). After `ttl`
+  (90 s) a wish ends by itself. Cuddles go through `Actor.cuddle(amount)`, one meter per dinosaur (strokes add their
+  seconds, a pat `PAT`; `CUDDLE` pays, `CUDDLE_GAP` empties it; pats count for nothing while it wishes for something else, a stroke still pays as always), called
+  by `Actor.pet`, `Actor.pat`, `Actor.tap` and `Visit.rubbing` / `Visit.tap` (#131). `wishes.mime(w)` is the move and
+  sound that show a wish: `_act` uses it now and then, a tap on one with a wish a tap cannot give uses it instead of a
+  trick (the tap's free-play star stays).
 - **Giving.** A tap on a food picture calls `Game.hold(id)`: `game.held = { id, t }`, the HUD
   shows the food big above the tray (`hud.setHeld`, `.heldfood`). The next touch on the park
   decides (`Game._down`): on a dinosaur → `give(id, actor)`; on the ground → `useItem(id, x, y)`,
-  which also gives when the spot is on or right next to a dinosaur (`_nearActor`). Dragging a
-  picture from the tray ends in the same `useItem(id, x, y)`. Six seconds without a touch, or a
-  second tap on the same picture → `dropHeld()` (the old "lands near somebody who likes it").
+  which also gives when `Game._feedTarget` finds one under or beside the finger (#130: on the screen, within
+  `0.09 H + 0.4 × its on-screen height` of the line feet–chest–head; the one wishing for that food first, then likers;
+  a non-liker only inside the old 0.9 m `_nearActor`). Dragging a picture from the tray ends in the same
+  `useItem(id, x, y)`; the drag lives on the Hud (`hud._drag`, window listeners, `Hud._endDrag`), not on the button.
+  Six seconds without a touch, or a second tap on the same picture more than 0.6 s after the first → `dropHeld()`:
+  exactly the food a dinosaur wishes for lands under its nose, for it; any other "lands near somebody who likes it".
+- **A finger on a dinosaur** (#131, #132). `Game._down` calls `Actor.touchDown()` (park) or sets `feelT` (close-up):
+  the squint at once; a calm one (idle, sit, walk, pet, refuse; not in a game, eating, called, at night) stops and
+  turns three-quarters to the camera. `Game._pointers` calls `holdStill()` every step the finger is on it
+  (`stillT = HOLD_STILL`, 1.5 s); `underFinger` is asked by `Actor` idle `think`, `follow`, `Wishes` `_act`,
+  `Together.free` and the ground tap. `Game._stroking(P)` says when a touch is a stroke. In `_up` a tap is
+  `Actor.pat()` if it wishes for a cuddle or was touched within `PAT_WINDOW` (1.6 s; `a.touchedAt`), else `tap()`.
+  Loose things (ball, frisbee, stick, food, pile) take a touch over a dinosaur's body only when the finger is on the
+  thing itself (`_down`, after the flat-toy rule).
 - `give` spawns the food under the dinosaur's nose with `food.forActor = actor`.
   `Items.findFood` hands such food only to that actor. It eats (`given` in the eat code) or
   sniffs and refuses; a refused food gets `waitT = 9` s during which nobody takes it, so the

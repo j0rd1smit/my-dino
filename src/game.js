@@ -58,6 +58,8 @@ const BABY_RATE = [1.5, 0.8, 0.6, 0.5];
  * that make progress stop (see `still`); the park keeps living. `?still=N` sets it, 0 = never (tests).
  */
 const STILL_AFTER = 60;
+/** A tap on a dinosaur this soon (ms) after the last touch on it is a pat, not a new hello (#131). */
+const PAT_WINDOW = 1600;
 const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 /** From this many dinosaurs on, a nest comes only when the youngest is all grown up (not when it is a kid): #111. */
 export const LATE_EGG = 8;
@@ -1006,9 +1008,19 @@ export class Game {
     // a toy somebody is wishing for lands with the one who asked
     const fan = TOY_IDS.includes(id) ? this.wishes.brought(id) : null;
     if (FOOD_IDS.includes(id)) {
-      if (clientX != null) { // put down by hand: on a dinosaur, or right under its nose, means "this is for you"
-        const a = this._pickActor(this._ray(clientX, clientY)) ?? (pos && this._nearActor(pos));
+      if (clientX != null) { // put down by hand: on a dinosaur, or beside it, means "this is for you" (#130)
+        const a = this._feedTarget(id, clientX, clientY, pos);
         if (a) { this.give(id, a); return; }
+      }
+      // put down by the game (food in the hand a while, or its picture again): exactly what one is wishing for lands under
+      // that one's nose, for it (he chose the right food: that is his wish done, a critic saw it paid nothing; #130)
+      const asker = !pos && this.actors.find((a) => !a.removed && !a.asleep && !a.frozen && this.wishes.of(a)?.kind === 'food' && this.wishes.of(a).item === id);
+      if (asker) {
+        this.together.end('food');
+        this.items.spawnFood(id, this._inFrontOf(asker, 0.3), asker);
+        this.audio.sfx('whoosh');
+        this._tip('food');
+        return;
       }
       // by default drop it near a dinosaur that likes it, so something happens right away
       if (!pos) {
@@ -1017,7 +1029,8 @@ export class Game {
         if (near) pos = new V3(near.pos.x + rand(-1.6, 1.6), 0, near.pos.z + rand(0.6, 1.8));
       }
       this.together.end('food'); // (food beats a game of their own: the hungry one may go to it, #21 review)
-      this.items.spawnFood(id, pos);
+      const f = this.items.spawnFood(id, pos);
+      if (clientX != null) f.putAt = this.time; // he put it there himself: the one wishing for it that comes and eats it is his wish done (#130)
       this.audio.sfx('whoosh');
       this._tip('food');
     } else if (id === 'ball') {
@@ -1080,6 +1093,34 @@ export class Game {
       && !a.busy && !a.frozen && !a.script && !a.data.ouch && ['idle', 'sit'].includes(a.state);
   }
 
+  /**
+   * Who food let go at this screen point is for (#130): the dinosaur under the finger; else one beside it. "Beside" is
+   * measured on the screen, from the finger to the line from its feet through its chest to its head, and grows with how
+   * big it looks (a baby far away and a Brachiosaurus up close are both easy to reach; a finger is wide). Within that
+   * reach the one wishing for this food comes first, then one that eats it; one that does not eat it only when the food
+   * lands right under its nose (it says "no thank you", as before). Nobody near: null, the food lies on the grass.
+   */
+  _feedTarget(id, x, y, pos = null) {
+    const on = this._pickActor(this._ray(x, y));
+    if (on) return on;
+    const H = window.innerHeight || 1, W = window.innerWidth || 1, scr = (p) => { const c = _v.copy(p).project(this.camera); return [(c.x * 0.5 + 0.5) * W, (-c.y * 0.5 + 0.5) * H]; };
+    const seg = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1, u = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / l, 0, 1); return Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy); };
+    const tight = pos && this._nearActor(pos);
+    let best = null, bs = 1e9;
+    for (const a of this.actors) {
+      if (a.removed || a.asleep || a.frozen) continue;
+      const feet = scr(a.pos), mid = scr(a.centre(_w)), head = scr(a.bubbleAnchor(_w));
+      const size = Math.hypot(head[0] - feet[0], head[1] - feet[1]);
+      const reach = 0.09 * H + 0.4 * size, d = Math.min(seg(feet, mid), seg(mid, head));
+      if (d > reach && a !== tight) continue;
+      const likes = a.spec.likes.includes(id), wish = this.wishes.of(a)?.kind === 'food';
+      if (!likes && a !== tight) continue;
+      const score = d / reach - (likes && wish ? 10 : 0) - (likes ? 1 : 0) - (a === tight ? 0.5 : 0);
+      if (score < bs) { bs = score; best = a; }
+    }
+    return best;
+  }
+
   /** The nearest dinosaur that is awake and close enough for "I put it right under your nose". */
   _nearActor(pos) {
     let best = null, bd = 1e9;
@@ -1105,8 +1146,11 @@ export class Game {
    */
   hold(id) {
     if (this.mode !== 'play' || !FOOD_IDS.includes(id)) return;
-    if (this.held?.id === id) { this.dropHeld(); return; }
-    this.held = { id, t: 0 };
+    if (this.held?.id === id) { // the same picture again: put it down (a quick second tap is one tap by a small finger: it stays in the hand)
+      if (performance.now() - (this.held.at ?? 0) > 600) this.dropHeld(); else this.audio.sfx('pop', { gain: 0.4 });
+      return;
+    }
+    this.held = { id, t: 0, at: performance.now() };
     this.hud.setHeld(id);
     this.audio.sfx('pop', { gain: 0.7 });
     let asker = null;
@@ -1156,6 +1200,7 @@ export class Game {
     if (this.mode !== 'play' || !a || a.removed) return;
     const p = this._inFrontOf(a, 0.3);
     const f = this.items.spawnFood(id, p, a);
+    f.putAt = this.time; // (said no to by this one, and eaten by the one wishing for it a moment later: still his doing, #130)
     this.audio.sfx('whoosh');
     this._tip('food'); this._tip('give');
     if (!a.asleep && !a.frozen && (!a.script || a.script.soft) && !['eat', 'bounce', 'tiff', 'pet'].includes(a.state)) { // (food he gives takes a player out of a game: together.js)
@@ -1788,6 +1833,11 @@ export class Game {
       // (a big toy is no shield: a dinosaur in front of the drum, or standing on the flat kite or rope, takes the touch, review of #110)
       const flat = { kite: 0.5, tugrope: 0.5, drum: 0, bigball: 0, sandpit: 0.5, seesaw: 0 }[it?.kind]; // (the seesaw: a tap on a rider is the rider's, a big push) // (how far behind a flat toy a dinosaur may stand and still take the touch)
       if (flat != null && !(bather?.dig?.bath && it.item === bather.toy) && this._pickActor(ray) && this.pickDist < it.t + flat) it = null;
+      // a small thing lying at a dinosaur's feet (the ball, food, a pile …) is picked generously, but a finger on the dinosaur's
+      // body is for the dinosaur: the thing takes it only when the finger is on the thing itself (a critic saw a "stroke me"
+      // baby that could not be stroked: every touch threw the ball at its feet; #130 review)
+      const own = { ball: BALL_R * 1.6, frisbee: 0.36, stick: 0.36, food: 0.3, poop: 0.32 }[it?.kind];
+      if (own && this._pickActor(ray) && ray.distanceToPoint(_w.copy(it.item.pos).setY(Math.max(it.item.pos.y, 0.12))) > own) it = null;
       if (it) {
         P.kind = 'item';
         if (it.kind === 'bubble') it.item.pop();
@@ -1825,7 +1875,12 @@ export class Game {
     if (this.mode === 'visit' && this.visit.ball?.phase === 'hand' && (this._onBallDisc(P) || this._pickActor(ray) !== this.visit.actor)) { this._startFlick(P, 'vball'); P.onBall = this._nearBall(P); return; }
     if (this.mode === 'visit' && this.visit.wash && !this._pickActor(ray)) { this.visit.scrub(); return; } // the sponge: a touch anywhere scrubs (#9)
     const a = this._pickActor(ray);
-    if (a) { P.kind = 'dino'; P.actor = a; P.part = this.pickPart; return; }
+    if (a) {
+      P.kind = 'dino'; P.actor = a; P.part = this.pickPart;
+      // it answers the finger at once (#131): the happy squint; in the park it also stops and turns to him (#132)
+      if (this.mode === 'play') a.touchDown(); else if (a === this.visit.actor && !a.emote) a.feelT = 0.5;
+      return;
+    }
     if (this.mode === 'visit' && this.visit.actor && !this.visit.actor.emote) this.visit.actor.play('peek'); // "what is over there?"
     if (this.mode !== 'play') return;
     const vis = this.visitors.pick(ray); // a visitor on the perch or in the pond: a flap, a peekaboo (it pays nothing, like any scenery)
@@ -1839,7 +1894,7 @@ export class Game {
       this.audio.sfx('tap');
       // the closest dinosaur that has nothing better to do comes to look
       let best = null, bd = 1e9;
-      for (const o of this.actors) { if (o.busy || o.asleep) continue; const d = o.distTo(g); if (d < bd) { bd = d; best = o; } }
+      for (const o of this.actors) { if (o.busy || o.asleep || o.underFinger) continue; const d = o.distTo(g); if (d < bd) { bd = d; best = o; } } // (one under another finger stays: #132)
       if (best) {
         best.lookTarget = g; best.lookTime = 2;
         best.goTo(g, { arrive: best.reach + 0.3, then: () => { best.faceCamera(); best.play('peek'); best.setState('idle'); best.idleFor = 1.8; } });
@@ -1889,7 +1944,9 @@ export class Game {
       this._visitDue = { a, at: now + 400 }; // (opened in step(), on the clock: game time crawls on a slow device. Any finger that goes down meanwhile calls it off: _down)
       this._dinoTap.calm = false;
     }
-    if (!P.petted) { a.tap(); this.audio.sfx('pop', { gain: 0.5 }); }
+    // a tap right after another touch on it (or on one that wishes for a cuddle) is a pat: petting, not a new hello (#131)
+    if (!P.petted) { if (this.wishes.of(a)?.kind === 'cuddle' || now - (a.touchedAt ?? -1e9) < PAT_WINDOW) a.pat(); else a.tap(); this.audio.sfx('pop', { gain: 0.5 }); }
+    a.touchedAt = now;
     this.select(a, true);
   }
 
@@ -2022,20 +2079,27 @@ export class Game {
     this.audio.sfx('whoosh');
   }
 
+  /**
+   * Is this finger on a dinosaur stroking it (not a tap)? It moved a little, or stayed a moment: game time or the
+   * wall clock, whichever is first (a slow tablet runs the game clock slow, and the stroke began late there, #131).
+   */
+  _stroking(P) { return P.moved > 16 || P.t > 0.3 || performance.now() - P.down > 250; }
+
   _pointers(dt) {
     if (this.mode === 'look') { this._lookPointers(); return; }
     this._pinch();
     for (const P of this.pointers.values()) {
       P.t += dt;
       if (P.kind === 'dino' && this.mode === 'visit') {
-        if (P.moved > 22 || P.t > 0.32) {
+        if (this._stroking(P)) {
           const a = this._pickActor(this._ray(P.x, P.y));
           if (a && a === this.visit.actor) { this.visit.rubbing(this.pickPart, dt); P.petted = true; }
         }
       } else if (P.kind === 'dino' && this.mode === 'play') {
-        if (P.moved > 22 || P.t > 0.32) {
+        if (!P.actor.removed) P.actor.holdStill(); // a finger on it: it stays put (#132)
+        if (this._stroking(P)) {
           const a = this._pickActor(this._ray(P.x, P.y));
-          if (a && a !== P.actor) P.actor = a; // slid over to a friend
+          if (a && a !== P.actor) { P.actor = a; a.touchDown(); } // slid over to a friend
           if (a) { a.pet(dt); P.petted = true; }
         }
       } else if (P.kind === 'decor' && this.mode === 'play') {
@@ -2201,7 +2265,7 @@ export class Game {
   }
 }
 
-const _v = new V3(), _side = new V3();
+const _v = new V3(), _w = new V3(), _side = new V3();
 /** Does the walk a→b (on the ground) cross the line c→d? */
 const crosses = (a, b, c, d) => {
   const side = (p, q, r) => Math.sign((q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x));

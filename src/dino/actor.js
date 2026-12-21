@@ -24,6 +24,13 @@ const clamp = THREE.MathUtils.clamp;
 const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+/** The cuddle meter (#131): this much (seconds of stroking) pays; a pat adds PAT (three pats are a stroke); CUDDLE_GAP seconds without a touch empty it. */
+export const CUDDLE = 1.0, PAT = 0.4, CUDDLE_GAP = 3;
+/** A finger on it holds it still this long after the last touch (#132); it turns three-quarters (FACE_SIDE) to him unless it already faces him within FACE_OK. */
+export const HOLD_STILL = 1.5;
+/** Food he put down on the grass himself (Food.putAt) that the one wishing for it eats within this many seconds: his wish done (#130). */
+export const PUT_DOWN_PAYS = 25;
+const FACE_SIDE = 0.5, FACE_OK = 0.65;
 
 export { XP_KID, XP_ADULT, stageForXp };
 
@@ -64,7 +71,10 @@ export class Actor {
     this.tapIndex = Math.floor(Math.random() * TAP_REACTIONS.length);
     this.cool = {}; // reward cooldown timers
     this.bubbleT = rand(6, 14);
-    this.petT = 0; this.petAcc = 0; this.petHeartT = 0;
+    this.petT = 0; this.petHeartT = 0;
+    this.cud = 0; this.cudAt = -1e9; // the cuddle meter: strokes and pats together (#131, Actor.cuddle)
+    this.feelT = 0; // a finger has just come down on it: the happy squint that answers at once (#131)
+    this.stillT = 0; // a finger is on it (and a moment after): it stands still and looks at him (#132, Actor.holdStill)
     this.zT = 0;
     this.refused = new Set();
     this.removed = false;
@@ -244,11 +254,83 @@ export class Actor {
     this.faceCamera();
     if (D.ouch && (this.game.present || this.game.presentFlying)) { if (this.game.present) this.facePoint(this.game.present.pos); this.play('sniff'); this.game.hint('care', this); return; } // (the present first: the hand shows it, #66)
     if (D.ouch) { this._ask(); return; } // not in the mood for tricks: "it hurts, look!"
-    const name = TAP_REACTIONS[this.tapIndex++ % TAP_REACTIONS.length];
-    this.play(name, true);
+    // it wishes for something a tap cannot give: instead of a trick it shows what it wants (a critic, December 2026:
+    // "rewarded for the wrong thing" when a tap on a ball-wisher paid a star). The tap's star stays: free play pays once
+    // per 30 s on the shared clock whatever is wished for (notes/game-loop.md); without it the casual and the ignoring
+    // child of tools/pace.mjs got their second dinosaur 3–6 minutes later. A design question for the owner.
+    const w = this.game.wishes.of(this);
+    if (w && w.kind !== 'cuddle') this.game.wishes.mime(w);
+    else this.play(TAP_REACTIONS[this.tapIndex++ % TAP_REACTIONS.length], true);
     this.game.fx.stars(this.centre(), 3);
     this.reward('tap', 1, 60);
+    this.cuddle(PAT, true); // (the hello counts as the first pat: tap-tap-tap is a cuddle, #131)
   }
+
+  /**
+   * A pat: a tap that comes soon after another touch on it, or any tap on one that wishes for a cuddle (#131).
+   * A toddler pats more than it strokes, so a pat is petting: hearts, a purr, the happy squint, and it counts
+   * for the cuddle meter (three pats are a stroke). It pays no tap star (the cuddle meter pays, once).
+   */
+  pat() {
+    if (this.frozen) return;
+    if (this.script?.touched(this, 'tap')) return; // (a game, a squabble: a pat is a tap there, as always)
+    const D = this.data;
+    D.needs.love = Math.min(1, D.needs.love + 0.06);
+    if (this.asleep) { this.play('yawn', true); this.game.fx.zzz(this.bubbleAnchor()); return; }
+    if (this.state === 'eat' || this.state === 'fav') { this.game.fx.hearts(this.bubbleAnchor(), 1); return; }
+    if (D.ouch) { this.tap(); return; } // (sore: "it hurts, look!" as a tap, never a cuddle star for it)
+    this.stop();
+    if (this.state !== 'pet') { this.setState('idle'); this.idleFor = Math.max(this.idleFor, 2.2); }
+    if (this.emote && this.emoteName !== 'nuzzle') { this.emote.end?.(this); this.emote = null; this.emoteQueue.length = 0; }
+    if (!this.emote) this.play('nuzzle', true); // (a purr and hearts: emotes.js)
+    else { this.game.fx.hearts(this.bubbleAnchor(), 1); this.say('purr'); } // (still nuzzling from the last pat: one more heart)
+    this.feelT = 0.7;
+    this.cuddle(PAT, true);
+  }
+
+  /**
+   * The cuddle meter (#131): a stroke adds its seconds, a pat PAT. Full (CUDDLE) it pays once: the cuddle wish if it
+   * has one, else a free-play star for petting (on its own 50 s clock and the shared free-play clock). After paying it
+   * starts below zero, so the next one needs a good while more; a few seconds without a touch empty it.
+   */
+  cuddle(amount, pat = false) {
+    const G = this.game, w = G.wishes.of(this);
+    if (pat && w && w.kind !== 'cuddle') return false; // (it wants something else: a pat is lovely, but taps pay no star then; a real stroke still does, as always)
+    if (G.time - this.cudAt > CUDDLE_GAP) this.cud = 0;
+    this.cudAt = G.time;
+    this.cud += amount;
+    if (this.cud < CUDDLE) return false;
+    this.cud = -1.5;
+    if (!G.wishes.did(this, 'cuddle')) this.reward('pet', 1, 50);
+    return true;
+  }
+
+  /**
+   * A finger has just come down on it (#131, #132): it answers at once (the happy squint, a little lean into the
+   * hand), and if it was only standing or strolling about it stops, turns three-quarters to him and stays put while
+   * the finger is on it and a moment after (holdStill). Busy ones (eating, a game, a toy, the whistle, bed) carry on:
+   * their own touch rules decide.
+   */
+  touchDown() {
+    if (this.frozen || this.asleep || this.removed) return;
+    if (this.state === 'eat' || this.state === 'fav' || this.script || this.perch) { this.feelT = 0.5; return; }
+    this.feelT = 0.5;
+    if (this.game.night || !['idle', 'sit', 'walk', 'pet', 'refuse'].includes(this.state) || this.watching) return;
+    this.holdStill();
+    this.stop();
+    if (this.state === 'walk') { this.setState('idle'); this.idleFor = 1.5; }
+    // three-quarters to the camera, turned the shorter way: the whole head is a big target, beside the body, not in front of it
+    const cam = this.game.camera.position, yaw = Math.atan2(cam.x - this.pos.x, cam.z - this.pos.z);
+    if (Math.abs(angDiff(yaw, this.heading)) > FACE_OK) {
+      const a = yaw + FACE_SIDE, b = yaw - FACE_SIDE;
+      this.faceTo = Math.abs(angDiff(a, this.heading)) < Math.abs(angDiff(b, this.heading)) ? a : b;
+    }
+    this.lookTarget = cam; this.lookTime = 2;
+  }
+
+  /** A finger is on it: no wandering off, no wish walk, no game of their own for a moment (#132). */
+  holdStill() { if (!this.game.night) this.stillT = HOLD_STILL; }
+  get underFinger() { return this.stillT > 0; }
 
   /** A finger is rubbing this dino (called every frame while it does). */
   pet(dt) {
@@ -257,21 +339,21 @@ export class Actor {
     if (this.asleep) { this.petHeartT -= dt; if (this.petHeartT < 0) { this.petHeartT = 0.9; this.game.fx.hearts(this.bubbleAnchor(), 1); } return; }
     if (this.state !== 'pet') {
       if (this.state === 'eat' || this.state === 'fav') return;
-      this.stop(); this.setState('pet'); this.petAcc = 0; this.petHeartT = 0;
+      this.stop(); this.setState('pet'); this.petHeartT = 0;
       if (this.emote) { this.emote.end?.(this); this.emote = null; }
       this.say('purr');
     }
     this.petT = 0.45;
-    this.petAcc += dt;
     this.petHeartT -= dt;
+    this.holdStill();
     this.data.needs.love = Math.min(1, this.data.needs.love + dt * 0.22);
     if (this.petHeartT < 0) { this.petHeartT = 0.55; this.game.fx.hearts(this.bubbleAnchor(), 1); if (Math.random() < 0.5) this.say('purr'); }
-    if (this.petAcc > 1.4) { this.petAcc = -1.5; if (!this.game.wishes.did(this, 'cuddle')) this.reward('pet', 1, 50); }
+    this.cuddle(dt);
   }
 
   /** The finger is on the ground: come here! */
   follow(p) {
-    if (this.frozen || this.asleep || this.state === 'eat' || this.state === 'pet' || this.state === 'fav') return;
+    if (this.frozen || this.asleep || this.state === 'eat' || this.state === 'pet' || this.state === 'fav' || this.underFinger) return; // (a finger on it holds it: #132)
     this.lookTarget = p; this.lookTime = 0.6;
     if (this.emote && this.state !== 'follow') return;
     const d = this.distTo(p);
@@ -692,6 +774,7 @@ export class Actor {
     const G = this.game, D = this.data, P = this.model.pose;
     this.stateT += dt;
     this.sayCool -= dt;
+    if (this.stillT > 0) this.stillT -= dt;
     for (const k in this.cool) this.cool[k] -= dt;
 
     // reset pose targets; states and emotes fill them in below
@@ -709,6 +792,11 @@ export class Actor {
     if (D.ouch && !this.asleep) { // feeling sorry for itself (emotes still play on top)
       P.brow = -1; P.lidU = Math.max(P.lidU, 0.22); P.tailLift = -0.5; P.tailWag = 0; P.lookPitch += 0.1;
       if (this.speed > 0.05) P.bodyRoll += 0.05 * Math.sin(G.time * 7); // a small limp
+    }
+    if (this.feelT > 0) { // a finger came down on it: the happy squint and a little lean into the hand, at once (#131)
+      this.feelT -= dt;
+      const k = Math.min(1, this.feelT / 0.2);
+      P.lidU = Math.max(P.lidU, 0.55 * k); P.lidL = Math.max(P.lidL, 0.7 * k); P.squash += 0.06 * k; P.tailWag = Math.max(P.tailWag, 0.8 * k);
     }
     const co = this.model.careObj;
     if (co?.userData.pulse) co.scale.setScalar(co.userData.base * (1 + 0.14 * Math.sin(G.time * 6)));
@@ -776,7 +864,7 @@ export class Actor {
     const G = this.game, D = this.data, P = this.model.pose;
     switch (this.state) {
       case 'idle':
-        if (this.stateT > this.idleFor && !this.emote) this.think();
+        if (this.stateT > this.idleFor && !this.emote && !(this.underFinger && !G.night)) this.think(); // (a finger on it: it stays, #132)
         break;
       case 'tiff': // a squabble is directing this dinosaur (care.js)
         if (!this.script) { this.stop(); this.setState('idle'); this.idleFor = 0.5; } else this.script.pose(this, P, dt);
@@ -842,8 +930,10 @@ export class Actor {
             G.fx.hearts(this.bubbleAnchor(), 3);
             this.play(wasFull || Math.random() < 0.3 ? 'burp' : 'hop', true);
             if (!wasFull) this.play('giggle');
-            // the star is for working out who gets what: food found on the ground fills the tummy, no more
-            if (G.wishes.of(this)?.kind === 'food') { if (given) G.wishes.did(this, 'food'); else G.wishes.quiet(this); }
+            // the star is for working out who gets what: food found on the ground fills the tummy, no more – unless he put it
+            // down himself a moment ago and the one wishing for it came for it (#130: a parent drops it beside the dinosaur)
+            const put = !f.squabbled && G.time - (f.putAt ?? -1e9) < PUT_DOWN_PAYS;
+            if (G.wishes.of(this)?.kind === 'food') { if (given || put) G.wishes.did(this, 'food'); else G.wishes.quiet(this); }
             else if (!wasFull) { if (given) this.reward('feed', 1, 45); else G.reward(this, 'feed', 1, 0); }
           }
         }
@@ -1022,7 +1112,8 @@ export class Actor {
     let step = 0;
     if (turnTo != null && !(this.emoteName === 'spin' && this.emote)) {
       const d = angDiff(turnTo, this.heading);
-      step = clamp(d, -this.turnSpeed * dt, this.turnSpeed * dt);
+      const ts = this.turnSpeed * (this.underFinger ? 1.7 : 1); // (turning to him under a finger: quickly, #132)
+      step = clamp(d, -ts * dt, ts * dt);
       this.heading += step;
     }
     this.turnRate = dt > 0 ? step / dt : 0;

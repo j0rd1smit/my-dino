@@ -19,6 +19,8 @@ import { isPhone, canFullscreen, holdToAct, toggleFullscreen, isFullscreen } fro
 const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin, speak, bow, roll)
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const pop = (node) => { node.classList.remove('pop'); void node.offsetWidth; node.classList.add('pop'); };
+/** How far (px) a finger moves a pocket picture before it comes out of the pocket and follows the finger (#130: 28 before). */
+const DRAG_START = 20;
 
 /** Fire on finger-down (toddlers hold and smear; "click" is too fussy). */
 function onPress(node, fn) {
@@ -836,45 +838,66 @@ export class Hud {
   }
 
   /** Tap = use it; drag onto the park = put it exactly there. */
+  /**
+   * A picture in a pocket: a tap uses it (food: it goes in the hand), and a picture that may be dragged follows the
+   * finger out over the park and is put down where it is let go (#130). The drag is followed on the window, not on the
+   * button: a pocket that redraws under the finger (a wish begins, the screen turns) or a lost pointer capture on an
+   * older tablet never drops it. A drag the browser cancels once the picture is out over the park is put down where
+   * the finger last was (nothing he did is lost). The pocket itself never pans or scrolls the page (touchmove).
+   */
   _bindItem(btn, id, canDrag) {
-    let st = null;
     btn.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation();
       try { btn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-      st = { x: e.clientX, y: e.clientY, ghost: null, id: e.pointerId, hist: [] };
+      this._endDrag(null, true); // (a drag left over from a finger the browser forgot)
+      this._drag = { id, canDrag, btn, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, ghost: null, pid: e.pointerId, hist: [] };
       pop(btn);
     });
-    btn.addEventListener('pointermove', (e) => {
-      if (!st || e.pointerId !== st.id) return;
-      if (canDrag && !st.ghost && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 28) {
-        const src = btn.querySelector('canvas');
-        st.ghost = src ? copyCanvas(src, 'ghost') : null;
-        if (st.ghost) this.layer.append(st.ghost);
+    btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._use(id); } });
+    if (this._dragBound) return;
+    this._dragBound = true;
+    const move = (e) => {
+      const st = this._drag;
+      if (!st || e.pointerId !== st.pid) return;
+      st.lx = e.clientX; st.ly = e.clientY;
+      if (st.canDrag && !st.ghost && Math.hypot(e.clientX - st.x, e.clientY - st.y) > DRAG_START) {
+        const src = st.btn.querySelector('canvas');
+        st.ghost = src ? copyCanvas(src, 'ghost') : el('div', 'ghost', st.btn.innerHTML);
+        this.layer.append(st.ghost);
       }
       if (st.ghost) st.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -70%)`;
       st.hist.push({ x: e.clientX, y: e.clientY, t: performance.now() }); if (st.hist.length > 12) st.hist.shift();
-    });
-    const end = (e, cancelled) => {
-      if (!st || e.pointerId !== st.id) return;
-      const s = st; st = null;
-      s.ghost?.remove();
-      if (cancelled) return;
-      const overPark = s.ghost && document.elementFromPoint(e.clientX, e.clientY) === this.game.canvas;
-      // the ball picture dragged out over the close-up, a real way (not a wobble on the tray), and let go: thrown (#68)
-      const H = window.innerHeight || 1, sx = (e.clientX - s.x) / H, sy = (e.clientY - s.y) / H;
-      if (overPark && id === 'catch' && this.open === 'play' && Math.hypot(sx, sy) > 0.12) {
-        const now = performance.now(), h = s.hist.find((q) => now - q.t <= 140) ?? s.hist[0] ?? { x: s.x, y: s.y, t: now };
-        const v = Math.hypot(e.clientX - h.x, e.clientY - h.y) / Math.max(0.03, (now - h.t) / 1000) / H;
-        if (this.game.throwFromCloseUp(sx, sy, Math.max(v, Math.hypot(sx, sy) * 3.5))) return;
-      }
-      if (id === 'catch' && this.open === 'play') { this._use(id); return; } // (else: a toss, as a tap – or nothing, for a sore one)
-      if (overPark) this._used(id); // (dragged out: used, as a tap is)
-      if (overPark && this.open === 'place') this.game.usePlace(id, e.clientX, e.clientY);
-      else if (overPark) this.game.useItem(id, e.clientX, e.clientY); else this._use(id);
     };
-    btn.addEventListener('pointerup', (e) => end(e, false));
-    btn.addEventListener('pointercancel', (e) => end(e, true));
-    btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this._use(id); } });
+    window.addEventListener('pointermove', move, { capture: true, passive: true });
+    window.addEventListener('pointerup', (e) => { if (this._drag?.pid === e.pointerId) this._endDrag(e, false); }, { capture: true });
+    window.addEventListener('pointercancel', (e) => { if (this._drag?.pid === e.pointerId) this._endDrag(e, true); }, { capture: true });
+    // (an old touch browser may start a pan on the pocket however touch-action is set: a touchmove that is not passive stops it)
+    this.pocket.addEventListener('touchmove', (e) => { if (this._drag) e.preventDefault(); }, { passive: false });
+  }
+
+  /** The finger of a pocket picture lifted (or the browser took it away: cancelled). */
+  _endDrag(e, cancelled) {
+    const s = this._drag;
+    if (!s) return;
+    this._drag = null;
+    s.ghost?.remove();
+    if (!e) return;
+    const id = s.id;
+    // cancelled while the picture was out over the park: put down where the finger was last seen
+    if (cancelled && !(s.ghost && document.elementFromPoint(s.lx, s.ly) === this.game.canvas)) return;
+    const x = cancelled ? s.lx : e.clientX, y = cancelled ? s.ly : e.clientY;
+    const overPark = s.ghost && document.elementFromPoint(x, y) === this.game.canvas;
+    // the ball picture dragged out over the close-up, a real way (not a wobble on the tray), and let go: thrown (#68)
+    const H = window.innerHeight || 1, sx = (x - s.x) / H, sy = (y - s.y) / H;
+    if (overPark && id === 'catch' && this.open === 'play' && Math.hypot(sx, sy) > 0.12) {
+      const now = performance.now(), h = s.hist.find((q) => now - q.t <= 140) ?? s.hist[0] ?? { x: s.x, y: s.y, t: now };
+      const v = Math.hypot(x - h.x, y - h.y) / Math.max(0.03, (now - h.t) / 1000) / H;
+      if (this.game.throwFromCloseUp(sx, sy, Math.max(v, Math.hypot(sx, sy) * 3.5))) return;
+    }
+    if (id === 'catch' && this.open === 'play') { this._use(id); return; } // (else: a toss, as a tap – or nothing, for a sore one)
+    if (overPark) this._used(id); // (dragged out: used, as a tap is)
+    if (overPark && this.open === 'place') this.game.usePlace(id, x, y);
+    else if (overPark) this.game.useItem(id, x, y); else if (!cancelled) this._use(id);
   }
 
   /** A decoration is in the child's hand (over = it hovers over the toy box). */
