@@ -7,19 +7,19 @@
 // Every wait is on the game's own state or clock (game.time), never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 /** ctx: { browser, base, check }. */
 export async function nightBoxSteps({ browser, base, check }) {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   const tp = await ctx.newPage();
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(tp)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
-  // (as in the full suite: no games of their own, no shower of its own)
-  await tp.addInitScript(() => { const i = setInterval(() => { const G = window.game; if (!G?.together || G.__nbOff) return; G.__nbOff = true; G.together.off = true; const W = G.weather, s = W.start.bind(W); W.start = (why) => (why === 'test' ? s(why) : false); clearInterval(i); }, 20); });
+  // (as in the full suite: no games of their own, no shower of its own: calm=weather,games in the address, src/engine/testflags.js)
   const errs = [];
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
-  const wait = (js, ms = 60000) => tp.waitForFunction(js, null, { timeout: ms, polling: 100 }).then(() => true, () => false);
+  const wait = (js, ms = 60000) => gameWait(tp, js, ms, 100).then(() => true, () => false);
   const gameSeconds = async (sec) => { await state('(window.__nbT = game.time, 1)'); await wait(`game.time > window.__nbT + ${sec}`, 90000); };
   const moon = async () => { const [x, y] = await state('(() => { const r = game.hud.cats.sleep.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()'); await tp.mouse.click(x, y); };
   // (no nest and no favourite thing of their own accord: only the boxes the steps send; nothing asks for anything)
@@ -30,7 +30,7 @@ export async function nightBoxSteps({ browser, base, check }) {
   const tag = '(game.present && (game.present.prop.group.userData.__nb = 1), 1)'; // (marks the box's own group: is it still in the scene?)
   const stored = 'JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith("my-dino-save") && k.endsWith("@try")))).areas.valley.pending';
 
-  await tp.goto(base + '/?try=gift-waiting&autostart=1&q=1&nosw=1&still=0&fast=4', { waitUntil: 'load' });
+  await tp.goto(base + '/?try=gift-waiting&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
   await wait('window.game && game.started && game.mode === "play" && game.actors.length === 2');
   await state(calm);
 

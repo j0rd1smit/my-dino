@@ -8,6 +8,7 @@
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { Director, FACTS, STAGE, PAUSE } from '../src/engine/director.js';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 // The table as it is meant to be (a copy on purpose: a fact that drops out of a row, or a new one, fails here until it
 // is changed in both places, deliberately). Every row kept the blockers of the hand-written test it replaced; moment
@@ -54,13 +55,12 @@ export async function directorSteps({ browser, base, check }) {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   const tp = await ctx.newPage();
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(tp)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
-  // (as in the full suite: no games of their own, no shower of its own)
-  await tp.addInitScript(() => { const i = setInterval(() => { const G = window.game; if (!G?.together || G.__drOff) return; G.__drOff = true; G.together.off = true; const W = G.weather, s = W.start.bind(W); W.start = (why) => (why === 'test' ? s(why) : false); clearInterval(i); }, 20); });
+  // (as in the full suite: no games of their own, no shower of its own: calm=weather,games in the address, src/engine/testflags.js)
   const errs = [];
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
-  const wait = (js, ms = 60000) => tp.waitForFunction(js, null, { timeout: ms, polling: 100 }).then(() => true, () => false);
+  const wait = (js, ms = 60000) => gameWait(tp, js, ms, 100).then(() => true, () => false);
   const gameSeconds = async (sec) => { await state('(window.__drT = game.time, 1)'); await wait(`game.time > window.__drT + ${sec}`, 90000); };
   // nothing of their own accord (no nest, no favourite thing, no wishes, no ouches); the moment a present starts to fly is recorded in game time
   const calm = `(game._eggDue = () => false, game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false, game.wishes.off = true,
@@ -70,7 +70,7 @@ export async function directorSteps({ browser, base, check }) {
     present: game.present ? game.present.kind : null, stars: game.save.stars, need: game.starsNeeded, why: game.director.why('moment') })`;
   const reset = '(window.__flyAt = null, game._presentAway(), game.here.pending = null, game.save.stars = 0, game._updateMeter(), 1)';
 
-  await tp.goto(base + '/?try=meter-full&autostart=1&q=1&nosw=1&still=0&fast=4', { waitUntil: 'load' });
+  await tp.goto(base + '/?try=meter-full&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
   await wait('window.game && game.started && game.mode === "play" && game.actors.length === 3');
   await state(calm);
   await gameSeconds(3.5); // (the start holds moments back for 2.5 s)

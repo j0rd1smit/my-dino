@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { spokenLines } from './voice-lines.mjs';
 import { voiceKey } from '../src/engine/speech.js';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 const VOICES = JSON.parse(readFileSync(new URL('../assets/voice/voices.json', import.meta.url), 'utf8'));
 const manifest = (lang) => { try { return JSON.parse(readFileSync(new URL(`../assets/voice/${lang}/manifest.json`, import.meta.url), 'utf8')); } catch { return null; } };
@@ -71,11 +72,10 @@ export async function runVoice({ browser, base, check, said = [] }) {
   page.on('pageerror', (e) => errs.push(`${e.message} (${(e.stack ?? '').split('\n').slice(1, 3).map((l) => l.trim()).join(' < ')})`));
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
-  await page.addInitScript(() => { const i = setInterval(() => { const G = window.game; if (!G?.together || !G.weather) return; G.together.off = true; const W = G.weather, s = W.start.bind(W); W.start = (why) => (why === 'test' ? s(why) : false); clearInterval(i); }, 20); });
   await recordSaid(page, here);
   const state = (js) => page.evaluate(js);
-  const until = (js, ms = 30000) => page.waitForFunction(js, null, { timeout: ms, polling: 50 }).then(() => true, () => false);
-  await page.goto(base + `/?try=play-together&autostart=1&q=1&fast=8&still=0&nosw=1${process.env.VOICE_TRY === '1' ? '&voice=try' : ''}`, { waitUntil: 'load' });
+  const until = (js, ms = 30000) => gameWait(page, js, ms, 50).then(() => true, () => false);
+  await page.goto(base + `/?try=play-together&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&fast=8&still=0&nosw=1${process.env.VOICE_TRY === '1' ? '&voice=try' : ''}`, { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length === 3 && game.mode === "play"', 60000);
   await state(`(game.save.settings.ouch = false, game.save.settings.lang = 'en', game.applySettings(), game.wishes.off = true, game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), game._checkMeter = () => {}, game.save.playT = -1e9,
     window.__speak = 0, speechSynthesis.speak = ((f) => (u) => { window.__speak++; return f.call(speechSynthesis, u); })(speechSynthesis.speak), 1)`);
@@ -194,8 +194,8 @@ export async function runVoice({ browser, base, check, said = [] }) {
   // voice list, the manifest and the first line; once it is in charge they are asked again, so all of it is kept
   const c2 = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   const p2 = await c2.newPage();
-  await p2.goto(base + '/?try=play-together&autostart=1&q=1&still=0', { waitUntil: 'load' });
-  const kept = await p2.waitForFunction('window.game && game.started && game.mode === "play" && !!game.speech.rec.en', null, { timeout: 60000 }).then(() => p2.evaluate(async () => {
+  await p2.goto(base + '/?try=play-together&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&still=0', { waitUntil: 'load' });
+  const kept = await gameWait(p2, 'window.game && game.started && game.mode === "play" && !!game.speech.rec.en', 60000).then(() => p2.evaluate(async () => {
     const S = game.speech, line = 'Cheese!', url = S.clipFor(line);
     await game.audio.ctx?.resume?.(); S.say(line); await new Promise((r) => setTimeout(r, 1200));
     await navigator.serviceWorker.register('sw.js');

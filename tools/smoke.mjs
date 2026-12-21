@@ -23,11 +23,12 @@ import { timerSteps } from './smoke-timers.mjs';
 import { recordSaid, runVoice } from './smoke-voice.mjs';
 import { placesSteps } from './smoke-places.mjs';
 import { coachSteps } from './smoke-coach.mjs';
+import { gameWait, advance, sections } from './smoke-lib.mjs';
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 // (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
 // console, not with a finger. The step about it switches it on again.)
-const query = `?autostart=1&q=1&fast=8&still=0${process.env.SW === '1' ? '' : '&nosw=1'}`;
+const query = `?autostart=1&q=1&seed=1&fixed=1&calm=weather,games&fast=8&still=0${process.env.SW === '1' ? '' : '&nosw=1'}`;
 const url = base + '/' + query;
 // a remote site may only be reachable through the machine's proxy; Chromium does not read the environment
 const proxy = /\/\/(localhost|127\.0\.0\.1)/.test(base) ? null : process.env.HTTPS_PROXY || process.env.https_proxy;
@@ -45,12 +46,10 @@ const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
 // every line the voice is asked to say while this park plays: each must have its recorded clip (tools/smoke-voice.mjs, #140)
 const said = [];
 await recordSaid(page, said);
-// no shower of its own accord (the first comes a few minutes in: at test speed in the middle of the
-// stick or the bed, and everybody goes splashing): the rain checks start theirs with start("test")
-await page.addInitScript(() => { const i = setInterval(() => { const W = window.game?.weather; if (!W || W.__held) return; W.__held = true; const start = W.start.bind(W); W.start = (why) => (why === 'test' ? start(why) : false); }, 50); setTimeout(() => clearInterval(i), 120000); });
-// they play together (#21): no game of their own accord in this test (a tag in the middle of a step pulls its
-// dinosaurs away); the steps about games start theirs by hand (tools/smoke-together.mjs)
-await page.addInitScript(() => { const i = setInterval(() => { const T = window.game?.together; if (!T) return; T.off = true; clearInterval(i); }, 20); });
+// (calm=weather,games in the query, src/engine/testflags.js: no shower of its own accord – the first comes a few minutes
+// in, at test speed in the middle of the stick or the bed, and everybody goes splashing – the rain checks start theirs
+// with start("test"); and no game of their own (#21: a tag in the middle of a step pulls its dinosaurs away) – the steps
+// about games start theirs by hand, tools/smoke-together.mjs)
 page.on('pageerror', (e) => errors.push(`${e.message} (after "${lastCheck}"; ${(e.stack ?? '').split('\n').slice(1, 4).map((l) => l.trim().replace(/https?:\/\/[^/]+\//, '')).join(' < ')})`));
 // CPU=4 npm test  ← run as if on a machine four times slower (CI-only failures can be reproduced this way)
 if (+process.env.CPU > 1) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
@@ -64,13 +63,19 @@ const DUMP = `(() => { const G = window.game; if (!G) return 'no game'; const f 
     piles: G.items.poops.map((p) => [p.phase, +p.age.toFixed(1), ...f(p.pos)]), flowers: G.save.flowers, held: G.held?.id ?? null,
     obstacles: (G.obstacles ?? []).map((o) => [...f(o.pos), o.radius]), decor: G.decor.list.map((d) => [d.id, ...f(d.pos), d.solid]) }); })()`;
 const until = async (js, ms = 60000) => {
-  try { return await page.waitForFunction(js, null, { timeout: ms, polling: 200 }); } catch (e) {
+  try { return await gameWait(page, js, ms, 200); } catch (e) {
     console.log(`TIMEOUT waiting for: ${js}`);
-    for (let i = 0; i < 3; i++) { console.log('  ' + await page.evaluate(DUMP).catch((x) => String(x))); await page.waitForTimeout(600); }
+    for (let i = 0; i < 3; i++) { console.log('  ' + await page.evaluate(DUMP).catch((x) => String(x))); await page.waitForTimeout(600); } // (wall clock: three looks a moment apart, for the log)
     throw e;
   }
 };
 
+// sections (#60): a failure ends its section, not the run; `node tools/smoke.mjs tug toys2` runs only those (the story
+// is one section: its steps play one park in order). Seconds per section are printed.
+const section = sections(check, process.argv.slice(2), browser);
+const T0 = Date.now(); let lapT = T0;
+const lap = (name) => { const t = Date.now(); console.log(`--- story: ${name} ${((t - lapT) / 1000).toFixed(0)} s`); lapT = t; };
+await section('story', async () => {
 await page.goto(url, { waitUntil: 'load' });
 await until('window.game && window.game.started');
 check('game boots and starts', true, `(${await page.evaluate('location.href.split("?")[0]')})`);
@@ -89,7 +94,7 @@ await until('game.rewards.phase === "choose"');
 check('egg choice appears', await state('game.rewards.eggs.length') === 3);
 await page.mouse.click(512, 400);
 await until('game.rewards.phase === "crack"');
-for (let i = 0; i < 3; i++) { await page.mouse.click(512, 400); await page.waitForTimeout(250); }
+for (let i = 0; i < 3; i++) { await page.mouse.click(512, 400); await page.waitForTimeout(250); } // (wall clock: a child's taps, a moment apart)
 await until('game.actors.length === 1 && game.mode === "play"');
 const sp = await state('game.actors[0].data.sp');
 check('a baby hatched', !!sp, `(${sp})`);
@@ -121,7 +126,7 @@ const onActor = (i = 0) => state(`(() => { const p = game.actors[${i}].centre().
 // hungry: take its food from the tray, then touch the dinosaur → it eats, the wish is done, a star and growth
 const food = await wish('food');
 await state('game.hud._cat("food")');
-await page.waitForTimeout(400);
+await page.waitForTimeout(400); // (wall clock: the tray slides open, a page animation)
 await page.mouse.click(...await xy(`game.hud.tray.querySelector('.item[data-id="${food}"]')`));
 check('a food picture is taken in the hand', await state('game.held?.id') === food && await state('!!document.querySelector(".heldfood")'));
 await page.mouse.click(...await onActor());
@@ -209,7 +214,7 @@ await state('(game.actors[0].setState("idle"), game.actors[0].idleFor = 0.5, gam
 
 // tap, toys, dress-up, night and day
 await state('(game.actors[0].tap(), game.useItem("ball"), game.useItem("bubbles"), game.useItem("music"))');
-await page.waitForTimeout(800);
+await advance(page, 3);
 check('dress-up opens: the close-up, with the hats\' pocket open (#52)', await state('(game.save.open.dress = true, game.hud.refreshOpen(), game.hud._cat("dress"), [game.mode, game.hud.open, game.visit.actor === game.actors[0]].join())') === 'visit,dress,true');
 await state('game.wear("party")');
 check('outfit is worn', await state('game.actors[0].data.outfit.hat') === 'party');
@@ -229,7 +234,7 @@ await state(`(game.wear(${JSON.stringify(piece)}), 1)`);
 check('…that very piece is the wish done', await state('game.wishes.of(game.actors[0])?.kind !== "outfit" && game.wishes.done === window.__wd + 1'), `(${piece})`);
 await state('(game.closeDress(), game.hud.closeTray(), game.save.stars = 0, game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), game._updateMeter(), 1)');
 // (it must stay a baby until the presents further down – a grown baby brings a nest instead of the gift box – but its xp may still rise for the checks in between)
-await state('(window.__xpCap = setInterval(() => { const a = game.actors[0]; if (a) a.data.xp = Math.min(a.data.xp, 15); }, 100), 1)');
+await state('(window.__xpCap = game.every(() => { const a = game.actors[0]; if (a) a.data.xp = Math.min(a.data.xp, 15); }), 1)');
 
 // bubbles are chased and popped; a visit feeds one dinosaur by hand
 // (no cold during the chase: one with an ouch is "not up to playing" and only sits and mopes, #119; it may have caught one already)
@@ -272,7 +277,7 @@ await state('(game.ballChoice = "bring", 1)'); // (straight back with it: what i
 await until('game.visit.ball?.phase === "hand"', 30000);
 // (what it does from here is recorded as it happens: near the back fence the ball lands a metre away and it has it
 // back in under a second of game time, too quick for a look now and then)
-await state('(() => { const a = game.actors[0]; window.__fx = []; window.__fsz = new Set(); a.setState = function (s, ...r) { if (window.__fx.at(-1)?.[0] !== s) window.__fx.push([s, game.mode, game.items.balls[0]?.claimedBy === a]); return Object.getPrototypeOf(a).setState.call(this, s, ...r); }; window.__fsi = setInterval(() => { const b = game.items.balls[0]; if (b && game.mode === "play") window.__fsz.add(b.mesh.scale.x.toFixed(4)); }, 50); return 1; })()');
+await state('(() => { const a = game.actors[0]; window.__fx = []; window.__fsz = new Set(); a.setState = function (s, ...r) { if (window.__fx.at(-1)?.[0] !== s) window.__fx.push([s, game.mode, game.items.balls[0]?.claimedBy === a]); return Object.getPrototypeOf(a).setState.call(this, s, ...r); }; window.__fsi = game.every(() => { const b = game.items.balls[0]; if (b && game.mode === "play") window.__fsz.add(b.mesh.scale.x.toFixed(4)); }); return 1; })()');
 // (from the ball in the hand: a swipe that starts on the dinosaur strokes it. The finger goes down where the ball is at
 // that very moment, inside the page: read first and pressed a call later, a slow machine had the held ball move away
 // from under the finger, and the swipe became a stroke, #102)
@@ -281,26 +286,27 @@ await state(`new Promise((ok) => { const el = game.canvas, p = game.visit.ball.m
   ev('pointerdown', 0); let i = 0; const t = setInterval(() => { ev('pointermove', ++i); if (i === 4) { clearInterval(t); ev('pointerup', 4); ok(1); } }, 16); })`);
 // (it sets off a frame or two after the finger lifts)
 const fetched = 'window.__fx.some(([s, m, mine]) => s === "fetchball" && m === "play" && mine)';
-await page.waitForFunction(fetched, null, { timeout: 5000, polling: 50 }).catch(() => {});
+await gameWait(page, fetched, 5000, 50).catch(() => {});
 check('fetch: a big flick in the close-up throws far, the close-up ends and it runs after the ball', await state(fetched), `(${await state('JSON.stringify({ mode: game.mode, sp: game.actors[0].data.sp, seen: window.__fx, claimed: !!game.items.balls[0]?.claimedBy, vball: game.visit.ball?.phase ?? null })')})`);
 await until('game.items.balls[0] && !game.items.balls[0].thrown && !game.items.balls[0].carrier && game.actors[0].state !== "carry"', 60000);
-await state('(() => { clearInterval(window.__fsi); window.__fst = window.__fx.map((x) => x[0]); delete game.actors[0].setState; return 1; })()');
+await state('(() => { game.unwatch(window.__fsi); window.__fst = window.__fx.map((x) => x[0]); delete game.actors[0].setState; return 1; })()');
 await until('game.items.balls[0].pos.y < game.items.balls[0].radius + 0.05 && game.items.balls[0].vel.length() < 0.3', 8000); // (dropped: let it land and roll)
 check('…one size all the way: thrown, rolling, carried (or pushed with the nose) and dropped (#63)', await state('[...window.__fsz].every((x) => Math.abs(x - window.__R) < 1e-4) && window.__fst.includes("carry")'), `(${await state('JSON.stringify({ sizes: [...window.__fsz], states: window.__fst })')})`);
 check('…and brings it back to the front', await state('game.items.balls[0].pos.z > game.world.bounds.rz * 0.3'), `(z ${await state('game.items.balls[0].pos.z.toFixed(2) + " of " + game.world.bounds.rz.toFixed(2) + " " + JSON.stringify({ st: game.actors[0].state, prev: window.__fst, n: game.actors.length, mode: game.mode, ball: [game.items.balls[0].pos.x.toFixed(2), game.items.balls[0].pos.y.toFixed(2)], dino: [game.actors[0].pos.x.toFixed(2), game.actors[0].pos.z.toFixed(2)], frozen: game.actors[0].frozen, asleep: game.actors[0].asleep, night: game.night })')})`);
 { // in the park: a flick on the ball throws it the way the finger went, and a ball wish is done when it comes back
   await state('(() => { const a = game.actors[0]; a.stop(); a.setState("idle"); a.idleFor = 30; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.wishes.start(a, "play", "ball"); window.__wd = game.wishes.done; const b = game.items.balls[0]; if (b.pos.z > game.world.bounds.rz * 0.6) b.pos.z = game.world.bounds.rz * 0.4; return 1; })()');
   await until('game.items.balls[0].idle > 0.3');
-  await state('(() => { const a = game.actors[0]; game.items.clearPoops(); a.poopT = 0; a.stop(); a.setState("idle"); a.idleFor = 30; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.wishes.start(a, "play", "ball").actT = 60; window.__wd = game.wishes.done; return 1; })()'); // (no pile under the ball, and it stands still: a ball-wisher that walks to the ball by itself and kicks it helped itself, no star (seen when the flick came 3 s late); now: a wish at test speed lives ~15 s, and a ball just brought back waits 15 s before it counts as lying still)
+  await state('(() => { const a = game.actors[0]; game.items.clearPoops(); a.poopT = 0; a.stop(); a.setState("idle"); a.idleFor = 30; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); game.wishes.start(a, "play", "ball").actT = 60; window.__wd = game.wishes.done; const b = game.items.balls[0]; if (a.distTo(b.pos) < 1.4) a.pos.set(b.pos.x + (b.pos.x > 0 ? -1.5 : 1.5), 0, b.pos.z); return 1; })()'); // (not beside the ball: its body in front of it on the screen takes the touch, by the rule for a ball at its feet; failed once under load, #60) (no pile under the ball, and it stands still: a ball-wisher that walks to the ball by itself and kicks it helped itself, no star (seen when the flick came 3 s late); now: a wish at test speed lives ~15 s, and a ball just brought back waits 15 s before it counts as lying still)
   await state('(window.__we = [], window.__we0 ??= game.wishes._end, game.wishes._end = function (w, c, s) { if (w.actor === game.actors[0]) window.__we.push([w.kind, w.item, !!c, !!s, +w.age.toFixed(1), +w.ttl.toFixed(1), !!w.given, new Error().stack.split("\\n").slice(2, 6).map((l) => l.trim().replace(/\\(.*\\//, "(")).join(" < ")]); return window.__we0.call(this, w, c, s); }, 1)'); // (what ended its wish: told if the check fails)
   const [bx, by] = await state('(() => { const p = game.items.balls[0].pos.clone().project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()');
-  await state('(() => { window.__p0 = game.items.balls[0].pos.clone(); window.__far = 0; const i = setInterval(() => { const b = game.items.balls[0]; if (!b) return clearInterval(i); window.__far = Math.max(window.__far, Math.hypot(b.pos.x - window.__p0.x, b.pos.z - window.__p0.z)); }, 50); setTimeout(() => clearInterval(i), 60000); return 1; })()');
+  await state('(() => { window.__p0 = game.items.balls[0].pos.clone(); window.__far = 0; const i = game.every(() => { const b = game.items.balls[0]; if (!b) return game.unwatch(i); window.__far = Math.max(window.__far, Math.hypot(b.pos.x - window.__p0.x, b.pos.z - window.__p0.z)); }); setTimeout(() => game.unwatch(i), 60000); return 1; })()');
   const what = await state(`JSON.stringify({ mode: game.mode, held: game.held?.id ?? null, item: game.items.pick(game._ray(${bx}, ${by}))?.kind ?? null, el: document.elementFromPoint(${bx}, ${by})?.id || document.elementFromPoint(${bx}, ${by})?.className, open: game.hud.open })`);
   await page.mouse.move(bx, by); await page.mouse.down();
+  const downKind = await state('[...game.pointers.values()].map((P) => P.kind).join()'); // (who took the touch: the ball, or a dinosaur in front of it)
   for (let i = 1; i <= 6; i++) await page.mouse.move(bx, by - i * 80); // (a long flick: a short one is a short throw)
   await page.mouse.up();
   const afterFlick = await state('JSON.stringify(game.wishes.list.map((w) => [w.kind, w.item, +w.age.toFixed(1), !!w.given, w.actor === game.actors[0]]))');
-  check('…a flick on the ball in the park throws it, and the one that wished for it runs after it', await state('game.items.balls[0].thrown && game.items.balls[0].claimedBy === game.actors[0]'), `(at ${Math.round(bx)},${Math.round(by)} ${what} → ${await state('JSON.stringify({ thrown: game.items.balls[0].thrown, by: game.items.balls[0].claimedBy?.data.sp ?? null, st: game.actors[0].state })')})`);
+  check('…a flick on the ball in the park throws it, and the one that wished for it runs after it', await state('game.items.balls[0].thrown && game.items.balls[0].claimedBy === game.actors[0]'), `(at ${Math.round(bx)},${Math.round(by)} ${what} down: ${downKind} → ${await state('JSON.stringify({ thrown: game.items.balls[0].thrown, by: game.items.balls[0].claimedBy?.data.sp ?? null, st: game.actors[0].state })')})`);
   await until('!game.items.balls[0].thrown && !game.items.balls[0].carrier && game.actors[0].state !== "carry"', 60000);
   check('…it flies away into the park, comes back, and the wish is done', await state('window.__far > game.world.bounds.rz * 0.6 && /* (how far depends on how fast the browser delivers the finger) */ game.wishes.done >= window.__wd + 1') /* (≥: at test speed a second ball wish can come and be done during the same fetch) */, `(${await state('window.__far.toFixed(1) + " m away in a park " + (2 * game.world.bounds.rz).toFixed(1) + " m deep; wishes done: " + (game.wishes.done - window.__wd) + "; ended: " + JSON.stringify(window.__we) + "; wishes now: " + JSON.stringify(game.wishes.list.map((w) => [w.kind, w.item, w.actor === game.actors[0]]))')}; just after the flick: ${afterFlick})`);
   await state('(game.wishes._end = window.__we0, game.ballChoice = null, 1)');
@@ -428,7 +434,7 @@ check('no piles in the first minutes of a new game', await state('(game.save.wis
     } return null; })()`);
   check('…a pile counts as one of the things asked', !!spot && await state('game.wishes.asked >= 1 && game.items.poops.length === 1'));
   await page.mouse.click(...spot);
-  if (!await page.waitForFunction('game.items.poops[0]?.phase !== "sit"', null, { timeout: 5000, polling: 100 }).then(() => true, () => false)) {
+  if (!await gameWait(page, 'game.items.poops[0]?.phase !== "sit"', 5000, 100).then(() => true, () => false)) {
     console.log('   (the touch did not reach the pile: ' + await state(`JSON.stringify({ at: (() => { const e = document.elementFromPoint(${spot[0]}, ${spot[1]}); return e === game.canvas ? 'canvas' : e ? e.tagName + '.' + e.className : null; })(), mode: game.mode, held: game.held, pile: game.items.poops.map((p) => [p.phase, +p.age.toFixed(1)]), pick: game.items.pick(game._ray(${spot[0]}, ${spot[1]}))?.kind ?? null, rewards: game.rewards.active, grow: !!game.growShow })`) + ')');
     await page.mouse.click(...spot);
   }
@@ -458,13 +464,13 @@ check('…a plaster makes it better', await state('game.actors[0].data.plaster >
 await state('game.hud.closeTray()');
 await state('(game.present = game.present ?? window.__present ?? null, window.__present = null, game.director.holdUntil = 0, 1)');
 
-await state('(clearInterval(window.__xpCap), game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), window.__xpCap = setInterval(() => { const a = game.actors[0]; if (a) a.data.xp = Math.min(a.data.xp, 4); }, 100), 1)'); // (a baby until the presents below: all the play in between would grow it, and then the present waiting is a nest of eggs, not a gift box)
+await state('(game.unwatch(window.__xpCap), game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), window.__xpCap = game.every(() => { const a = game.actors[0]; if (a) a.data.xp = Math.min(a.data.xp, 4); }), 1)'); // (a baby until the presents below: all the play in between would grow it, and then the present waiting is a nest of eggs, not a gift box)
 // new toys: trampoline and fetching stick (they come out of gift boxes)
-await state('(window.__tst = [], window.__tsi = setInterval(() => { const s = game.actors[0].state; if (window.__tst.at(-1) !== s) window.__tst.push(s); }, 30), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.actors[0].cool = {}, game.useItem("trampoline"))');
+await state('(window.__tst = [], window.__tsi = game.every(() => { const s = game.actors[0].state; if (window.__tst.at(-1) !== s) window.__tst.push(s); }), game.actors[0].setState("idle"), game.actors[0].idleFor = 0, game.actors[0].cool = {}, game.useItem("trampoline"))');
 await until('game.actors[0].state === "bounce" || (game.actors[0].cool.tramp ?? 0) > 0'); // (a bounce is over in a blink at test speed)
 check('the trampoline is bounced on', true);
 await until('(game.actors[0].cool.tramp ?? 0) > 0 && game.actors[0].state !== "hopoff"', 15000);
-await state('(clearInterval(window.__tsi), 1)');
+await state('(game.unwatch(window.__tsi), 1)');
 check('…and it hops off over the rim, not walking through it (#69)', await state('window.__tst.join(" ").includes("bounce hopoff")'), `(${await state('window.__tst.join(" ")')})`);
 { // walking across the park, the trampoline is in the way: round it, never through it (#69)
   // (round it where there is room; a small park may leave none: then it hops across the mat, never walks through it)
@@ -503,7 +509,7 @@ await state('game.items.clear()');
 
 // zoom: the wheel (or a pinch) comes closer, and night brings back the overview
 await page.mouse.move(512, 420); await page.mouse.wheel(0, -400);
-await page.waitForTimeout(200);
+await gameWait(page, "game.world.zoom > 1.2", 3000).catch(() => {});
 check('the view can be zoomed', await state('game.world.zoom > 1.2'), `(×${await state('game.world.zoom.toFixed(2)')})`);
 await state('game.setNight(true)');
 await until('game.actors[0].state === "sleep"');
@@ -524,7 +530,7 @@ await state('game.usePlace("nest")');
 check('a decoration can be put in the park', await state('game.decor.count("nest") === 1 && game.here.decor.some((d) => d.id === "nest")'), `(${thumbs} pictures in the tray)`);
 await state('(game.usePlace("nest"), game.usePlace("nest"), game.usePlace("nest"))');
 check('…up to three of a kind', await state('game.decor.count("nest")') === 3);
-await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.world.resetZoom(), 1)'); await page.waitForTimeout(600);
+await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.world.resetZoom(), 1)'); await advance(page, 2);
 { // drag one nest to the middle of the park, then another one onto the toy box
   // A touch goes to whatever is in front: a ball, a waiting present, a dinosaur. So look for a
   // spot on a nest that the game itself would give to that nest (and wait if there is none yet).
@@ -551,7 +557,7 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
       // again every few tries: a change-over can walk a new one in, in front of the nests, after the first step aside)
       if (n >= 30 && n % 8 === 6) await state(`(() => { const B = game.world.bounds; game.actors.forEach((a, i) => { if (a.frozen || a.script) return; a.stop(); a.pos.set((i % 2 ? 1 : -1) * B.rx * 0.9, a.pos.y, B.rz * 0.9); a.setState('idle'); a.idleFor = 30; });
         const P = game.present; if (P) { P.pos.set(B.rx * 0.85, 0, Math.sign(game.camera.position.z) * B.rz * 0.85); P.prop.group.position.x = P.pos.x; P.prop.group.position.z = P.pos.z; } })()`);
-      await page.waitForTimeout(200);
+      await advance(page, 0.5);
     }
     const why = await state(`JSON.stringify(game.decor.list.filter((d) => d.id === 'nest').map((it) => { const p = it.pos.clone().setY(0.4).project(game.camera), x = (p.x * 0.5 + 0.5) * innerWidth, y = (-p.y * 0.5 + 0.5) * innerHeight, ray = game._ray(x, y); return { uv: [+it.u.toFixed(2), +it.v.toFixed(2)], xy: [Math.round(x), Math.round(y)], item: !!game.items.pick(ray), present: game.present ? [+game.present.pos.x.toFixed(2), +game.present.pos.z.toFixed(2), +ray.distanceSqToPoint(game.present.pos.clone().setY(0.5)).toFixed(2)] : null, actor: game._pickActor(ray)?.data.sp ?? null, decor: game.decor.pick(ray)?.id ?? null }; }))`);
     throw new Error('no nest can be touched: something stands in front of every one of them ' + why);
@@ -562,9 +568,9 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
   const before = await state(`JSON.stringify({ mode: game.mode, rw: game.rewards.active, open: game.hud.open, held: !!game.held, pick: game.decor.pick(game._ray(${x}, ${y}))?.id ?? null, at: [${Math.round(x)}, ${Math.round(y)}] })`);
   await page.mouse.move(x, y); await page.mouse.down();
   const down = await state('JSON.stringify([...game.pointers.values()].map((P) => P.kind ?? "-"))');
-  await page.mouse.move(512, 430, { steps: 8 }); await page.waitForTimeout(300);
+  await page.mouse.move(512, 430, { steps: 8 }); await page.waitForTimeout(300); // (wall clock: the finger rests a moment; the game times a press by the clock (Game._stroking))
   check('a decoration is picked up by dragging', await state('document.getElementById("hud").dataset.carry === "1"'), `(${before} down: ${down} el: ${await state(`document.elementFromPoint(${x}, ${y})?.id || document.elementFromPoint(${x}, ${y})?.className`)})`);
-  await page.mouse.up(); await page.waitForTimeout(200);
+  await page.mouse.up(); await page.waitForTimeout(200); // (wall clock: the finger is lifted, the drop is read on the next frames)
   const moved = await state('game.decor.list.filter((d) => d.id === "nest").map((d) => Math.hypot(d.u, d.v)).sort()[0]');
   check('…and stays where it was put', moved < 0.6 && await state('game.here.decor.some((d) => d.id === "nest" && Math.hypot(d.u, d.v) < 0.6)'), `(${u0.toFixed(2)}, ${v0.toFixed(2)} → ${moved.toFixed(2)} from the middle)`);
   // (a dinosaur may walk in front between finding the nest and touching it: then try again)
@@ -574,19 +580,19 @@ await state('(game.decor.poke(game.decor.list[0]), game.hud.closeTray(), game.wo
     await page.mouse.move(x2, y2); await page.mouse.down();
     kinds.push(await state('[...game.pointers.values()].map((P) => P.kind ?? "-").join()'));
     await page.mouse.move(x2 + 40, y2 + 60, { steps: 4 });
-    carried = await page.waitForFunction('!!document.getElementById("hud").dataset.carry', null, { timeout: 3000, polling: 100 }).then(() => true, () => false);
-    if (!carried) { await page.mouse.up(); await page.waitForTimeout(400); }
+    carried = await gameWait(page, '!!document.getElementById("hud").dataset.carry', 3000, 100).then(() => true, () => false);
+    if (!carried) { await page.mouse.up(); await page.waitForTimeout(400); } // (wall clock: as above)
   }
   await page.mouse.move(512, 740, { steps: 8 });
   // (on a slow machine the frame that notices "over the toy box" can be a while: wait for it, do not guess)
-  const over = await page.waitForFunction('document.getElementById("hud").dataset.carry === "over"', null, { timeout: 8000, polling: 100 }).then(() => true, () => false);
+  const over = await gameWait(page, 'document.getElementById("hud").dataset.carry === "over"', 8000, 100).then(() => true, () => false);
   await page.mouse.up();
   const tidy = 'game.decor.count("nest") === 2 && game.here.decor.filter((d) => d.id === "nest").length === 2 && !document.getElementById("hud").dataset.carry';
-  await page.waitForFunction(tidy, null, { timeout: 8000, polling: 100 }).catch(() => {});
+  await gameWait(page, tidy, 8000, 100).catch(() => {});
   check('…or tidied away into the toy box', await state(tidy), `(over the box: ${over}, nests: ${await state('game.decor.count("nest")')}, carry: ${await state('document.getElementById("hud").dataset.carry ?? "-"')}, picked from ${Math.round(x2)},${Math.round(y2)}, carried: ${carried} after ${tries} tries, under the finger: ${kinds.join(' | ')})`);
 }
 
-await state('(clearInterval(window.__xpCap), game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), 1)');
+await state('(game.unwatch(window.__xpCap), game.actors[0].data.xp = Math.min(game.actors[0].data.xp, 4), 1)');
 // a full star meter turns into a gift box that flies into the park; opening it starts a reward scene
 // (the play so far may already have earned one: then that present is the one we follow)
 await state('(() => { const [p, pend] = window.__gift ?? []; if (p && !game.present && !game.presentFlying && !game.here.pending) { game.present = p; game.here.pending = pend; } else p?.prop.group.removeFromParent(); window.__gift = null; return 1; })()');
@@ -637,7 +643,7 @@ check('from the ninth egg on, a nest waits until the youngest is all grown up (#
 await until('game.arrivals.length === 0');
 check('with two dinosaurs comes the album (and no megaphone: #52)', await state('!game.hud.albumBtn.hidden && !game.hud.cats.call && !game.save.open.call'));
 // the close-up button always shows a face, also when it became visible while everybody slept (#42)
-await state('(game.setNight(true), 1)'); await page.waitForTimeout(300);
+await state('(game.setNight(true), 1)'); await advance(page, 1);
 await state('(game.hud.cats.visit.querySelector("canvas")?.remove(), delete game.hud.cats.visit.dataset.who, game.hud.refreshVisit(), game.setNight(false), 1)');
 await until('game.actors.every((a) => !a.asleep)');
 await until('!game.here.pending || !!game.present', 60000); // (a present the night put out of sight lands again first, #128: not in the middle of the close-ups below)
@@ -718,7 +724,7 @@ check('…and gets up again when the close-up ends', ((m, w, st) => m === 'play'
       // (every side taken, as near the fence: it does not go now, never into the nest; it tries again later)
       if (!g2 && !a.fav) return { s1: [s1.x, s1.z].map((v) => +v.toFixed(2)), noSpot: true, clear: true, state: a.state };
       return { s1: [s1.x, s1.z].map((v) => +v.toFixed(2)), s2: s2 && [s2.x, s2.z].map((v) => +v.toFixed(2)), clear: !!s2 && s2.distanceTo(s1) > 0.8 + a.radius * 0.6 }; })()`);
-    const went = moved.onIt || moved.noSpot ? true : moved.clear && await page.waitForFunction('game.favourites.visits > window.__fv0', null, { timeout: 60000, polling: 100 }).then(() => true, () => false);
+    const went = moved.onIt || moved.noSpot ? true : moved.clear && await gameWait(page, 'game.favourites.visits > window.__fv0', 60000, 100).then(() => true, () => false);
     await state('(window.__nest && game.obstacles.includes(window.__nest) && game.obstacles.splice(game.obstacles.indexOf(window.__nest), 1), window.__nest = null, game.wishes.off = window.__wo, game.actors[0].cool.fav = 1e9, 1)');
     check('…with a nest where it would stand, it stands on another side and still uses it (#126)', went, `(${JSON.stringify(moved)}, state ${await state('game.actors[0].state')})`);
     await until('!game.actors[0].fav && game.actors[0].state !== "fav"');
@@ -744,12 +750,12 @@ await until('game.camera.fov < 20');
 await state('(window.__vis = game.lookout._visible, game.lookout._visible = () => false, 1)');
 const yaw0 = await state('game.world.binoc.yaw');
 // (the furthest it went while sliding: a finger that then rests lets the glass steady on what is near the middle, by design)
-await state('(window.__ymax = game.world.binoc.yaw, window.__yi = setInterval(() => { window.__ymax = Math.max(window.__ymax, game.world.binoc?.yaw ?? -9); }, 10), 1)');
+await state('(window.__ymax = game.world.binoc.yaw, window.__yi = game.every(() => { window.__ymax = Math.max(window.__ymax, game.world.binoc?.yaw ?? -9); }), 1)');
 const under = await state('(() => { const e = document.elementFromPoint(600, 380); return (e?.id || String(e?.className?.baseVal ?? e?.className ?? e?.tagName)).slice(0, 40); })()');
 await page.mouse.move(600, 380); await page.mouse.down();
 const kinds = await state('JSON.stringify({ ptr: [...game.pointers.values()].map((P) => P.kind ?? "-"), mode: game.mode, rw: game.rewards.active })');
-await page.mouse.move(380, 330, { steps: 6 }); await page.waitForTimeout(150);
-check('…a finger slides the view', await state('(clearInterval(window.__yi), window.__ymax)') > yaw0 + 0.02, `(yaw ${yaw0.toFixed(3)} → max ${(await state('window.__ymax')).toFixed(3)}, now ${(await state('game.world.binoc.yaw')).toFixed(3)}; under the finger: ${under}, ${kinds})`); // (while it is down: let go, and the glass may hold on to a dinosaur)
+await page.mouse.move(380, 330, { steps: 6 }); await page.waitForTimeout(150); // (wall clock: the finger rests; a flick is measured on the clock)
+check('…a finger slides the view', await state('(game.unwatch(window.__yi), window.__ymax)') > yaw0 + 0.02, `(yaw ${yaw0.toFixed(3)} → max ${(await state('window.__ymax')).toFixed(3)}, now ${(await state('game.world.binoc.yaw')).toFixed(3)}; under the finger: ${under}, ${kinds})`); // (while it is down: let go, and the glass may hold on to a dinosaur)
 await page.mouse.up();
 await state('(game.lookout._visible = window.__vis, 1)');
 await state(`(() => { const s = game.sights.all().find((x) => x.id === 'pteranodon'), v = s.pos.clone().sub(game.camera.position), B = game.world.binoc;
@@ -789,10 +795,13 @@ check('…the Pteranodon in the sky is found and named', await state('document.q
 check('…and they are put down again', await state('game.mode === "play" && !game.world.binoc'));
 await until('Math.abs(game.camera.fov - game.world.baseFov) < 1');
 // the binoculars' handling (#138: slide, flick, tap) and their first looks (#136: an easy thing shows itself) (tools/smoke-binoc.mjs)
+lap('up to the binoculars');
 await binocSteps({ page, state, until, check });
 // the later sights (#109): they arrive one at a time on the play clock (tools/smoke-sights.mjs)
+lap('binoculars');
 await sightSteps({ page, state, until, check });
 
+lap('sights');
 // ball play (#68): the ball picture dragged out of the close-up's play row is a throw into the park; after the chase the
 // dinosaur may play on with it by itself (a kick, a nose push, a pounce, bouncing it on its nose) or with a friend
 // (a gift box waiting (stars from the binoculars' finds can fill the meter) keeps the close-up shut: opened first)
@@ -810,15 +819,15 @@ await until('game.mode === "visit" && game.visit.actor === game.actors[0]');
 check('ball play: the ball picture dragged out of the close-up throws the ball into the park, and it runs after it', await state('game.mode === "play" && game.items.balls[0]?.claimedBy === game.actors[0] && game.actors[0].state === "fetchball"'), `(${await state('JSON.stringify({ mode: game.mode, st: game.actors[0].state })')})`);
 // (the ball out of the park is measured only while it is free: bounced on a nose it goes where the head is, and a
 // head at the rim held it a little past it, #95)
-await state('(() => { const a = game.actors[0]; window.__bpo = 0; window.__bpl = null; window.__bpi = setInterval(() => { const B = game.items.balls[0]; if (!B) return; if (!B.puppet) window.__bpo = Math.max(window.__bpo, (B.pos.x / game.world.bounds.rx) ** 2 + (B.pos.z / game.world.bounds.rz) ** 2); if (a.bp) { window.__bpl = a.bp.log; window.__bpt = a.bp.total; } }, 50); return 1; })()'); // (its log, kept: every move in it, however short)
+await state('(() => { const a = game.actors[0]; window.__bpo = 0; window.__bpl = null; window.__bpi = game.every(() => { const B = game.items.balls[0]; if (!B) return; if (!B.puppet) window.__bpo = Math.max(window.__bpo, (B.pos.x / game.world.bounds.rx) ** 2 + (B.pos.z / game.world.bounds.rz) ** 2); if (a.bp) { window.__bpl = a.bp.log; window.__bpt = a.bp.total; } }); return 1; })()'); // (its log, kept: every move in it, however short)
 await until('game.actors[0].state === "ballplay"', 30000);
 await until('game.actors[0].state !== "ballplay"', 120000);
 check('…it plays on by itself: a kick, a nose push, a pounce and the ball bounced on its nose, then it leaves the ball and trots off', await state('["kick", "nose", "pounce", "juggled", "end"].every((m) => window.__bpl?.includes(m)) && !game.items.balls[0].claimedBy && game.actors[0].state !== "carry" && window.__bpo < 1.05'), `(${await state('JSON.stringify({ moves: window.__bpl, total: +(window.__bpt ?? 0).toFixed(1), out: +window.__bpo.toFixed(2), st: game.actors[0].state, claimed: !!game.items.balls[0].claimedBy })')})`);
 // (the friend is kept near and free while the ball is fetched: a friend is only called from 9 m, and not in the middle of a little gesture; seen once in a big park)
-await state('(() => { clearInterval(window.__bpi); for (const a of game.actors) { a.stop(); a.setState("idle"); a.idleFor = 30; } game.ballChoice = { moves: ["friend"], end: "bring", passes: 2 }; window.__mate = []; window.__mi = setInterval(() => { const f = game.actors[1], s = f.state; if (window.__mate.at(-1) !== s) window.__mate.push(s); if (game.actors[0].state === "fetchball" && s !== "ballmate") { const B = game.items.balls[0]; if (f.emote) { f.emote.end?.(f); f.emote = null; f.emoteQueue.length = 0; } if (B && f.distTo(B.pos) > 6) { f.stop(); f.pos.set(B.pos.x + (B.pos.x > 0 ? -3 : 3), 0, B.pos.z); game.world.clamp(f.pos, 1); f.setState("idle"); f.idleFor = 30; } } }, 50); game.items.throwBall(0, -1, 5, 3, game.actors[0]); return 1; })()');
+await state('(() => { game.unwatch(window.__bpi); for (const a of game.actors) { a.stop(); a.setState("idle"); a.idleFor = 30; } game.ballChoice = { moves: ["friend"], end: "bring", passes: 2 }; window.__mate = []; window.__mi = game.every(() => { const f = game.actors[1], s = f.state; if (window.__mate.at(-1) !== s) window.__mate.push(s); if (game.actors[0].state === "fetchball" && s !== "ballmate") { const B = game.items.balls[0]; if (f.emote) { f.emote.end?.(f); f.emote = null; f.emoteQueue.length = 0; } if (B && f.distTo(B.pos) > 6) { f.stop(); f.pos.set(B.pos.x + (B.pos.x > 0 ? -3 : 3), 0, B.pos.z); game.world.clamp(f.pos, 1); f.setState("idle"); f.idleFor = 30; } } }); game.items.throwBall(0, -1, 5, 3, game.actors[0]); return 1; })()');
 await until('game.actors[0].state === "carry"', 120000).catch(() => {});
 check('…or a friend comes to play: they kick it to each other, then it brings the ball back', await state('window.__mate.includes("ballmate") && game.actors[1].state !== "ballmate" && game.actors[0].state === "carry"'), `(${await state('JSON.stringify({ mate: window.__mate, st: game.actors[0].state })')})`);
-await state('(clearInterval(window.__mi), game.ballChoice = null, game.items.clear(), 1)');
+await state('(game.unwatch(window.__mi), game.ballChoice = null, game.items.clear(), 1)');
 
 // two dinosaurs squabble: storm clouds, then a touch from the child makes them friends again
 await until('game.actors.length === 2 && game.mode === "play" && game.actors.every((a) => !a.frozen && !a.asleep)');
@@ -863,8 +872,10 @@ check('…and both snacks are eaten', await state('game.items.foods.filter((f) =
 
 // they play together (#21): tag and follow the leader, joining with a tap, and everything that lets go of a game
 await until('game.actors.length === 2 && game.mode === "play" && game.actors.every((a) => !a.frozen && !a.asleep)');
+lap('up to the games together');
 await togetherSteps({ page, state, until, check });
 
+lap('games together');
 // a rain shower (#9, #10): a puddle on the lawn, a dinosaur wallows in it and comes out muddy; the sponge in the
 // close-up washes it (a star). Drooping flowers: the watering can, touched on the bed, waters them (a star);
 // nobody waters them, then the next shower does (no star).
@@ -963,14 +974,14 @@ await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather
 }
 
 // album and grown-ups panel build without errors
-await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(900);
+await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(900); // (wall clock: the album builds its pages and fades in)
 await page.click('.overlay .card.have');
 check('album card names the dinosaur', (await state('document.querySelector(".overlay .title b").textContent')).length > 2);
 await page.click('.overlay .card.unknown');
 await state('(game.hud.openParents(), 1)');
 await page.waitForSelector('.qr canvas', { timeout: 15000 }).catch(() => {}); // (made a moment later: the link is compressed first)
 check('transfer QR code is drawn', await state('!!document.querySelector(".qr canvas")'));
-await page.waitForFunction('document.querySelector(".version")?.textContent', null, { timeout: 15000 }).catch(() => {});
+await gameWait(page, 'document.querySelector(".version")?.textContent', 15000).catch(() => {});
 check('version is shown to grown-ups', !!(await state('document.querySelector(".version")?.textContent')), `(${await state('document.querySelector(".version")?.textContent')})`);
 await state('(game.hud.closeOverlay(), 1)');
 
@@ -988,7 +999,9 @@ await Promise.all([page.waitForEvent('load', { timeout: 30000 }), state(`(() => 
 await until('window.game && window.game.started');
 check('…another copy of the game saved a newer park: this one does not write over it, it reloads and shows it', await state('game.save.wishes >= 7777 && game.actors.length') === before, `(${await state('JSON.stringify({ wishes: game.save.wishes, n: game.actors.length })')})`);
 await state('(game.persist = () => {}, localStorage.clear())');
-await page.goto(link.replace('#', query + '#'), { waitUntil: 'load' });
+// (the address differs from this page's only in its #… part: the page answers the new hash with a reload of its own
+// (main.js, hashchange), so wait for that load, not for the old page's game: the reload would come in the middle of a step)
+await Promise.all([page.waitForEvent('load', { timeout: 30000 }), page.goto(link.replace('#', query + '#'), { waitUntil: 'load' })]);
 await until('window.game && window.game.started');
 check('transfer link restores the park', await state('game.actors.length') === before && await state('game.decor.has("nest")') && await state('game.save.sights.join() === "quetzalcoatlus,geyser"'));
 { // a park that takes this one's place (a link, a file, start over) keeps it aside, and a grown-up can bring it back
@@ -1073,18 +1086,18 @@ check('transfer link restores the park', await state('game.actors.length') === b
     await state('game.save.dinos.length === 7 && game.actors.length === 4 && game.livesIn("valley").length === 4 && game.livesIn("beach").length === 3 && game.areasOwned.join() === "valley,beach"'), await state(where));
   check('…a window for each area down the left edge, the one he is in marked', await state('(() => { const w = [...document.querySelectorAll(".areas .win")]; return w.length === 2 && w[0].classList.contains("cur") && w.every((x) => x.getBoundingClientRect().width >= 50 && x.getBoundingClientRect().left < 120); })()'), await state(where));
   // the album: the three in the beach show it; this area is full, so a look at one brings no come-here button
-  await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(500);
+  await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(500); // (wall clock: the album fades in)
   check('…the album shows who lives in another place', await state('[...document.querySelectorAll(".overlay .card.out")].map((c) => c.dataset.area).join() === "beach,beach,beach"'));
   const out = await state('(() => { const r = document.querySelector(".overlay .card.out").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
-  await page.mouse.click(...out); await page.waitForTimeout(400);
+  await page.mouse.click(...out); await page.waitForTimeout(400); // (wall clock: the card opens, a page animation)
   check('…a look at one: its name, and nobody moves (the album only looks; calling is the whistle\'s)', await state('game.hud.albumOpen && !document.querySelector(".overlay .round.home") && !!document.querySelector(".overlay .title b").textContent && game.livesIn("beach").length === 3 && game.actors.length === 4'));
-  await state('(game.hud.closeOverlay(), 1)'); await page.waitForTimeout(300);
+  await state('(game.hud.closeOverlay(), 1)'); await page.waitForTimeout(300); // (wall clock: the album fades out)
   // a smear down the edge (pressed on one window, let go elsewhere) goes nowhere; a clean tap on the window he is in: they hop
   const win = (id) => state(`(() => { const r = document.querySelector('.areas .win[data-area="${id}"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   const [bx, by] = await win('beach'), [vx, vy] = await win('valley');
   await page.mouse.move(bx, by); await page.mouse.down(); await page.mouse.move(vx, vy, { steps: 4 }); await page.mouse.up();
   await page.mouse.move(vx, vy); await page.mouse.down(); await page.mouse.up();
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(600); // (wall clock: a moment for a trip to start if it wrongly would; the windows time taps by the clock)
   check('…a smear over the windows and a tap on his own window go nowhere', await state('game.save.area === "valley" && !game.travelling && game.actors.length === 4'), await state(where));
   // a clean tap on the beach window: there he goes; the valley stands still meanwhile
   await page.mouse.click(bx, by);
@@ -1100,24 +1113,24 @@ check('transfer link restores the park', await state('game.actors.length') === b
   check('the whistle has arrived beside the door (two places, somebody elsewhere)', !!wAt && await state('game.save.open.whistle === true && !game.hud.whistle.hidden && game.hud.whistle.getBoundingClientRect().left > game.hud.door.getBoundingClientRect().right'));
   await state('(window.__called = 0, window.__ca = game.callAll.bind(game), game.callAll = (m) => { window.__called++; window.__ca(m); }, 1)');
   // (a mashing finger: the second tap comes straight after, with nothing in between; then a look)
-  await page.mouse.click(...wAt); await page.waitForTimeout(120); await page.mouse.click(...wAt); await page.waitForTimeout(500);
+  await page.mouse.click(...wAt); await page.waitForTimeout(120); await page.mouse.click(...wAt); await page.waitForTimeout(500); // (wall clock: the whistle times its taps by the clock (hud.js _callDown)) (and the row has popped in)
   const faces = () => state('[...document.querySelectorAll(".callrow .face")].map((f) => f.dataset.area).join()');
   check('…a tap: everybody here is called to the front, and the faces of the four in the valley pop up beside it', await state('window.__called === 1 && game.hud.calling') && await faces() === 'valley,valley,valley,valley', await faces());
   check('…a second tap straight after (a mashing finger) leaves it open', await state('game.hud.calling'));
-  await page.waitForTimeout(1100); await page.mouse.click(...wAt); await page.waitForTimeout(300);
+  await page.waitForTimeout(1100); await page.mouse.click(...wAt); await page.waitForTimeout(300); // (wall clock: past the whistle's 900 ms double-tap window) (the row answers)
   check('…a tap a moment later folds it, like every button', await state('!game.hud.calling'));
   // two fingers on a face (a palm): nobody comes
-  await page.waitForTimeout(400); await page.mouse.click(...wAt); await page.waitForTimeout(600);
+  await page.waitForTimeout(400); await page.mouse.click(...wAt); await page.waitForTimeout(600); // (wall clock: a new touch, apart from the last) (the faces answer)
   const fAt = await state('(() => { const f = document.querySelector(".callrow .face"); window.__calledSp = f.dataset.sp; const r = f.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
   await state(`new Promise((ok) => { const f = document.querySelector(".callrow .face"), [x, y] = ${JSON.stringify(fAt)}, ev = (type, id) => f.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch' }));
     ev('pointerdown', 31); ev('pointerdown', 32); setTimeout(() => { ev('pointerup', 31); ev('pointerup', 32); setTimeout(ok, 300); }, 100); })`);
   check('…two fingers on a face call nobody', await state('game.livesIn("beach").length === 3 && game.hud.calling'));
   // here is room for one: a clean tap on a face, and that one comes running in from the left
-  await page.mouse.click(...fAt); await page.waitForTimeout(400);
+  await page.mouse.click(...fAt); await page.waitForTimeout(400); // (wall clock: the face's tap is answered on the clock)
   check('…a tap on a face: the row folds, it lives here now and runs in from the left, its face moves to this window', await state('(() => { const d = game.save.dinos.find((x) => x.sp === window.__calledSp), a = game.actors.find((o) => o.data === d); return !game.hud.calling && d.area === "beach" && !!a && a.pos.x < 0 && game.livesIn("valley").length === 3 && game.roomIn("beach") === 0; })()'), await state(where));
   await state('(game.callAll = window.__ca, 1)');
   // the beach is full now: a face takes him to it instead, and there it comes to the front
-  await page.waitForTimeout(500); await page.mouse.click(...wAt);
+  await page.waitForTimeout(500); await page.mouse.click(...wAt); // (wall clock: a new touch, apart from the last)
   await until('game.hud.calling && document.querySelectorAll(".callrow .face").length === 3', 5000); await page.waitForTimeout(500); // (the faces have popped in)
   // (and stand still: on a slow runner the tap measured mid pop-in landed beside the face, on the park, #121: nightly 50463428751's trace "down::true")
   await until('(() => { const f = document.querySelector(".callrow .face"); if (!f || f.getAnimations({ subtree: true }).some((a) => a.playState === "running" && a.effect?.getComputedTiming?.().iterations !== Infinity)) return false; const r = f.getBoundingClientRect(), k = r.left + "," + r.top + "," + r.width; const same = window.__fk === k; window.__fk = k; return same; })()', 5000);
@@ -1138,7 +1151,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   // the nest: the beach is full now, the valley has room: the nest waits in the valley's window, which beckons
   await state('(game.save.stars = 0, game._updateMeter(), delete game._checkMeter, game._checkMeter(), 1)'); // (an empty meter: this is about the nest, not a gift box)
   await until('game.save.areas.valley?.pending?.kind === "egg"', 10000);
-  await page.waitForTimeout(2200);
+  await gameWait(page, "document.querySelector('.areas .win[data-area=valley]')?.classList.contains('nest')", 5000).catch(() => {});
   check('a nest that does not fit here waits in the window of the area with room (it beckons)', await state('!game.present && document.querySelector(".areas .win[data-area=valley]").classList.contains("nest") && !game.here.pending'), await state('JSON.stringify(game.save.areas)'));
   // (owner, after the areas: the hand keeps reminding while it waits, until he has found a waiting nest three times: the coach, #133)
   const remind = await state(`(() => { const C = game.coach; C.hide(); C.ready(); delete game.save.learn.nest; window.__nest = 0; C.log.length = 0;
@@ -1151,10 +1164,10 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.present && game.present.kind === "egg" && game.present.prop.landed', 20000);
   check('…there it lands in the park, and the window stops beckoning (a waiting nest found: counted, the reminders end after three)', await state('!document.querySelector(".areas .win.nest") && game.save.learn.nest === 1'));
   // a gift box that holds a place: a new area, its window pops in
-  await state('(game.applyUnlock("snow"), 1)'); await page.waitForTimeout(800);
+  await state('(game.applyUnlock("snow"), 1)'); await gameWait(page, "document.querySelectorAll('.areas .win').length === 3", 5000).catch(() => {});
   check('a gift box with a new place in it: a third window pops in (an empty area, ready for dinosaurs)', await state('document.querySelectorAll(".areas .win").length === 3 && !!document.querySelector(".areas .win[data-area=snow]") && game.areasOwned.includes("snow")'));
   // four places on a phone held sideways: the windows shrink to stay in one column above the door (owner: "how this menu scale")
-  await state('(game.applyUnlock("desert"), 1)'); await page.waitForTimeout(1200);
+  await state('(game.applyUnlock("desert"), 1)'); await page.waitForTimeout(1200); // (wall clock: the fourth window pops in, a page animation, before its size is read)
   const col = await state(`(() => { const w = [...document.querySelectorAll(".areas .win")].map((x) => x.getBoundingClientRect()), d = game.hud.door.getBoundingClientRect();
     return { n: w.length, sizes: w.map((r) => Math.round(r.width)), lefts: [...new Set(w.map((r) => Math.round(r.left)))], bottom: Math.round(Math.max(...w.map((r) => r.bottom))), door: Math.round(d.top) }; })()`);
   check('…four places on a phone: four windows of at least 50 px in one column, above the door', col.n === 4 && col.sizes.every((x) => x >= 50) && Math.max(...col.lefts) - Math.min(...col.lefts) <= 2 && col.bottom <= col.door, JSON.stringify(col));
@@ -1179,9 +1192,9 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('window.game && window.game.started');
   check('a reload opens in the area he was in, with its dinosaurs', await state('game.save.area === "valley" && game.world.themeId === "valley" && game.actors.length === 3 && game.save.dinos.length === 7'), await state(where));
   // night: the windows sleep with the album (nobody travels in the dark)
-  await state('(game.wishes.off = true, game.setNight(true), 1)'); await page.waitForTimeout(500);
+  await state('(game.wishes.off = true, game.setNight(true), 1)'); await advance(page, 1);
   check('at night the windows are gone and nobody travels', await state('getComputedStyle(document.querySelector(".areas")).display === "none" && game.goToArea("beach") === false && game.save.area === "valley"'));
-  await state('(game.setNight(false), 1)'); await page.waitForTimeout(500);
+  await state('(game.setNight(false), 1)'); await advance(page, 1);
   check('…in the morning they are back', await state('getComputedStyle(document.querySelector(".areas")).display !== "none"'));
   await page.setViewportSize({ width: 1024, height: 768 });
 }
@@ -1190,13 +1203,13 @@ check('transfer link restores the park', await state('game.actors.length') === b
 // album closes, and it does not open until the morning
 {
   await page.setViewportSize({ width: 844, height: 390 });
-  await state('(game.wishes.off = true, game.hud.openAlbum(), 1)'); await page.waitForTimeout(600);
-  await state('(game.setNight(true), 1)'); await page.waitForTimeout(400);
+  await state('(game.wishes.off = true, game.hud.openAlbum(), 1)'); await page.waitForTimeout(600); // (wall clock: the album fades in)
+  await state('(game.setNight(true), 1)'); await advance(page, 1);
   check('at night the album closes, and its button is gone', await state('!game.hud.albumOpen && getComputedStyle(game.hud.albumBtn).display === "none"'));
   await until('game.actors.every((a) => a.asleep)', 60000);
-  await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(400);
+  await state('(game.hud.openAlbum(), 1)'); await page.waitForTimeout(400); // (wall clock: the album would be fading in now if it opened)
   check('…and it does not open at night, so nobody is called over in the dark', await state('!game.hud.albumOpen'));
-  await state('(game.setNight(false), 1)'); await page.waitForTimeout(400);
+  await state('(game.setNight(false), 1)'); await advance(page, 1);
   check('…in the morning the button is back', await state('getComputedStyle(game.hud.albumBtn).display !== "none"'));
   await page.setViewportSize({ width: 1024, height: 768 });
 }
@@ -1210,11 +1223,11 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.goto(base + '/', { waitUntil: 'load' });
   await page.goto(url, { waitUntil: 'load' });
   await until('window.game && window.game.started');
-  await state('(game.wishes.off = true, window.__gs = [], window.__gsi = setInterval(() => { if (game.growShow) window.__gs.push(game.growShow.actor.data.sp); }, 50), 1)');
+  await state('(game.wishes.off = true, window.__gs = [], window.__gsi = game.every(() => { if (game.growShow) window.__gs.push(game.growShow.actor.data.sp); }), 1)');
   const tri = 'game.actors.find((a) => a.data.sp === "triceratops")', rex = 'game.actors.find((a) => a.data.sp === "trex")';
   check('a reload in the middle of growing up: it comes back at the size he saw (a baby), the other one as it is', await state(`${tri}.stage === 0 && ${rex}.stage === 1`));
   await until(`${tri}.stage === 1 && !game.growShow && !${tri}.growing`, 90000);
-  check('…and its growing-up show is played again; the save now knows he has seen it', await state(`(clearInterval(window.__gsi), window.__gs.includes("triceratops") && !window.__gs.includes("trex") && game.save.dinos.find((d) => d.sp === "triceratops").shown === 1)`), await state('JSON.stringify([...new Set(window.__gs)])'));
+  check('…and its growing-up show is played again; the save now knows he has seen it', await state(`(game.unwatch(window.__gsi), window.__gs.includes("triceratops") && !window.__gs.includes("trex") && game.save.dinos.find((d) => d.sp === "triceratops").shown === 1)`), await state('JSON.stringify([...new Set(window.__gs)])'));
 }
 
 
@@ -1356,7 +1369,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   check('…a tap takes a photo of that dinosaur: a soft flash, the print flies to the album, and the photo is kept (a JPEG of a few dozen KB)', got.kept.join() === '1' && got.sp === 'trex' && got.jpeg && got.kb > 3 && got.kb < 150 && got.print && got.soft, JSON.stringify(got));
   await state('(game.photoAt = performance.now(), 1)'); // (the first photo "just now": the wait for it and the check above can take longer than the 1.6 s under load, CPU=4)
   await press('.round.camera');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(300); // (wall clock: the camera's flash, a page animation; a second press within 250 ms is no press)
   check('…a second tap straight after does not take another (one at a time: no flicker of flashes)', await state('window.__prints === 1 && !game.hud.camBtn.classList.contains("fresh")'));
   await press('.round.album');
   await until('document.querySelectorAll(".overlay .card").length === 10', 10000);
@@ -1475,14 +1488,14 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const ph = await ctx.newPage();
   const errs = []; ph.on('pageerror', (e) => errs.push(e.message));
   await ph.goto(url, { waitUntil: 'load' });
-  await ph.waitForFunction('window.game && game.started', null, { timeout: 30000 });
-  await ph.waitForTimeout(1500);
+  await gameWait(ph, 'window.game && game.started', 30000);
+  await ph.waitForTimeout(1500); // (wall clock on purpose: the park must not move on while the phone is held upright)
   const up = await ph.evaluate(() => ({ shown: !document.getElementById('turn').hidden, words: document.getElementById('turn').textContent.trim().length, t0: game.time }));
-  await ph.waitForTimeout(1500);
+  await ph.waitForTimeout(1500); // (wall clock on purpose: as above)
   const t1 = await ph.evaluate(() => game.time);
   check('a phone held upright: a picture of a phone turning covers the park (no words), and time stands still', up.shown && up.words === 0 && t1 === up.t0, JSON.stringify({ ...up, t1 }));
   await ph.setViewportSize({ width: 844, height: 390 });
-  const went = await ph.waitForFunction('document.getElementById("turn").hidden && game.time > ' + up.t0, null, { timeout: 15000 }).then(() => true, () => false);
+  const went = await gameWait(ph, 'document.getElementById("turn").hidden && game.time > ' + up.t0, 15000).then(() => true, () => false);
   check('…turned sideways: the picture goes and the park goes on from the same moment', went && errs.length === 0, JSON.stringify({ errs, t: await ph.evaluate(() => game.time), turned: await ph.evaluate(() => game.turned) }));
   await ctx.close();
 }
@@ -1500,15 +1513,15 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('!game.learning?.show', 30000).catch(() => {});
   const sp = await state('(() => { window.__wo2 = game.wishes.off; game.wishes.off = true; game.hud.closeTray(); for (const x of game.actors) if (!x.frozen && !x.script) { x.stop(); x.setState(x.asleep ? x.state : "idle"); x.idleFor = 60; } const free = (x) => !x.asleep && !x.script && !x.frozen, onPark = (x) => { const c = x.centre().project(game.camera); return document.elementFromPoint((c.x + 1) / 2 * innerWidth, (1 - c.y) / 2 * innerHeight) === game.canvas; }; const a = game.actors.find((x) => free(x) && onPark(x)) ?? game.actors.find(free); a.data.ouch = null; return a.data.sp; })()'); // (one not standing behind a button)
   const who = `game.actors.find((x) => x.data.sp === ${JSON.stringify(sp)})`;
-  await page.waitForTimeout(300);
+  await advance(page, 0.5);
   let at = await state(`(() => { const a = ${who}, c = a.centre().project(game.camera), x0 = (c.x + 1) / 2 * innerWidth, y0 = (1 - c.y) / 2 * innerHeight;
     for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, -28], [0, 12], [20, -20], [-20, -20]]) if (document.elementFromPoint(x0 + dx, y0 + dy) === game.canvas && game._pickActor(game._ray(x0 + dx, y0 + dy)) === a) return [x0 + dx, y0 + dy]; // (on the park itself: not on a button in front of it, such as the whistle)
     return [x0, y0]; })()`);
   // (two fingers on it at once, as a flat hand pats: one pat, not a double tap, #98)
   const pat = await state(`new Promise((ok) => { const el = game.canvas, [x, y] = ${JSON.stringify(at)}, ev = (type, id) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, isPrimary: id === 21, pointerType: 'touch' }));
     ev('pointerdown', 21); ev('pointerdown', 22); setTimeout(() => { ev('pointerup', 21); setTimeout(() => { ev('pointerup', 22); setTimeout(() => ok(game.mode), 400); }, 60); }, 120); })`);
-  await page.waitForTimeout(700);
-  await page.mouse.click(...at); await page.waitForTimeout(700);
+  await page.waitForTimeout(700); // (wall clock: a double tap opens the close-up 0.4 s later, on the clock (Game._visitDue))
+  await page.mouse.click(...at); await page.waitForTimeout(700); // (wall clock: as above)
   const one = await state('game.mode');
   // (a toddler's tap-tap-tap is a row of hellos, and so is a double tap straight after a tap: #100. The taps are fired inside
   // the page on a clock that is moved on by hand (performance.now plus an offset that only grows): in software WebGL a frame
@@ -1520,9 +1533,9 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const taps = async (gaps) => { await state(`(() => { game.squabble?.cancel(); const I = game.items; for (const b of I.bubbles) { b.gone = true; game.scene.remove(b.sprite); } I.bubbles = []; I.clearPoops(); for (const f of I.foods) f.consume(); I.foods = []; game._clearHeld?.(); /* (a bubble, a pile or food in front of it takes the first tap, and the next two were a fresh double tap) */ for (const x of game.actors) { x.data.ouch = null; const w = game.wishes.of(x); if (w) game.wishes._end(w, false, true); } const el = game.canvas, [x, y] = ${JSON.stringify(at)}, real = window.__pn ??= performance.now.bind(performance);
     performance.now = () => real() + (window.__off ?? 0); const wait = (ms) => { window.__off = (window.__off ?? 0) + ms; };
     const ev = (type) => el.dispatchEvent(new PointerEvent(type, { pointerId: 31, clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerType: 'touch' }));
-    ev('pointerdown'); wait(40); ev('pointerup'); for (const g of ${JSON.stringify(gaps)}) { wait(g); ev('pointerdown'); wait(40); ev('pointerup'); } wait(400); return 1; })()`); await page.waitForTimeout(1200); return state('game.mode'); };
-  const mash = await taps([80, 80]); await page.waitForTimeout(700);
-  const soon = await taps([460, 80]); await page.waitForTimeout(700);
+    ev('pointerdown'); wait(40); ev('pointerup'); for (const g of ${JSON.stringify(gaps)}) { wait(g); ev('pointerdown'); wait(40); ev('pointerup'); } wait(400); return 1; })()`); await page.waitForTimeout(1200); return state('game.mode'); }; // (wall clock: the taps above are timed on the clock, and so is the answer)
+  const mash = await taps([80, 80]); await page.waitForTimeout(700); // (wall clock: apart from the next taps)
+  const soon = await taps([460, 80]); await page.waitForTimeout(700); // (wall clock: apart from the next taps)
   const drum = await taps([293, 293]); await page.waitForTimeout(700); // (a steady 3 taps a second: the review's case)
   // (aim again at the dinosaur, now: another may have walked in front of it during the rhythms above; and the others hold
   // still until the double tap has landed: a Triceratops walked in between the aim and the tap once, #125)
@@ -1549,11 +1562,11 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const at = await state('(() => { const r = game.hud.fullBtn.getBoundingClientRect(); return r.width ? [r.x + r.width / 2, r.y + r.height / 2] : null; })()');
   if (at) {
     await page.mouse.click(...at);
-    const on = await page.waitForFunction('!!document.fullscreenElement', null, { timeout: 5000 }).then(() => true, () => false);
-    await page.mouse.click(...at); await page.waitForTimeout(600);
+    const on = await gameWait(page, '!!document.fullscreenElement', 5000).then(() => true, () => false);
+    await page.mouse.click(...at); await page.waitForTimeout(600); // (wall clock: the page leaves full screen)
     const stays = await fs();
-    await page.mouse.move(...at); await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.up();
-    const off = await page.waitForFunction('!document.fullscreenElement', null, { timeout: 5000 }).then(() => true, () => false);
+    await page.mouse.move(...at); await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.up(); // (wall clock: a long press, timed on the clock (hud.js holding, 1.3 s))
+    const off = await gameWait(page, '!document.fullscreenElement', 5000).then(() => true, () => false);
     check('full screen: a tap on its button switches it on; a tap does not switch it off, a long press does', on && stays && off, JSON.stringify({ on, stays, off }));
   } else check('full screen: the park has its button', false, '(no button)');
 }
@@ -1575,7 +1588,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
     await until('!game.growShow', 90000);
     if (await state('!!game.present || !!game.presentFlying')) { await until('game.present && game.present.prop.landed', 20000); await state('game.openPresent()'); await until('!game.rewards.active && game.mode === "play"', 90000); }
   };
-  await page.waitForTimeout(1500); await noPresent();
+  await advance(page, 6); await noPresent();
   // (measured with the park's own camera, wherever the eased one is right now)
   const frame = `(() => { const W = game.world, c = game.camera.clone(); c.fov = W.baseFov; c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); c.position.copy(W.camBase); c.lookAt(W.camLook); c.updateMatrixWorld();
     const big = game.actors.reduce((m, a) => Math.max(m, a.model.dims.length * a.model.scale), 0), p = (x) => W.camLook.clone().setY(0).setX(x).project(c).x;
@@ -1603,7 +1616,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   // the way back (#65): whatever moved the camera, the way back is the whole park for the screen as it is now
   await page.setViewportSize({ width: 844, height: 390 });
   await until('game.world.view.width === 844');
-  await page.mouse.move(420, 200); await page.mouse.wheel(0, -400); await page.waitForTimeout(200);
+  await page.mouse.move(420, 200); await page.mouse.wheel(0, -400); await advance(page, 1);
   const z0 = await state('game.world.zoom');
   const zWhy = z0 > 1.2 ? '' : ' ' + await state('JSON.stringify({ can: game._canZoom(), mode: game.mode, rw: game.rewards.active, gs: !!game.growShow, focus: !!game.world.camFocus, el: document.elementFromPoint(420, 200)?.id || document.elementFromPoint(420, 200)?.className })');
   await page.setViewportSize({ width: 390, height: 844 }); await until('game.world.view.width === 390');
@@ -1635,7 +1648,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await state('game.setNight(true)');
   await page.setViewportSize({ width: 844, height: 390 }); await until('game.world.view.width === 844');
   await state('game.setNight(false)');
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(900); // (wall clock: the ledge comes back, page layout)
   const ins = await state('JSON.stringify({ used: game.world.view.inset, now: game.hud.bottomInset })');
   check('…a turn at night: in the morning the park sits above the ledge as it is now', Math.abs(JSON.parse(ins).used - JSON.parse(ins).now) <= 1, ins);
   // something that owned the camera ends some other way: the park takes the camera back
@@ -1650,10 +1663,10 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await noPresent(); // (one may have come meanwhile: it comes first, #66)
   await state('(game.save.stars = 0, 1)');
   await state('(() => { const a = game.actors.find((x) => !x.asleep); game.wishes.off = false; game.wishes.start(a, "cuddle"); game.wishes.off = true; game.select(a, false); game.openVisit(a); })()'); // (a wish the close-up answers: a sleepy one rests there, without its bubble, #135)
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(300); // (wall clock: half way, the camera still on its way to the close-up)
   const mid = await state(bub);
   await until('game.mode === "visit" && game.world.camPos.distanceTo(game.world.camFocus.pos) < 0.05', 20000);
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(300); // (a few frames for the bubble to be placed where the camera now is)
   const end = await state(bub);
   check('in a close-up the wish bubble stays beside the head, while the camera moves and after (#67)', mid && end && mid.d < 0.45 * mid.short && end.d < 0.45 * end.short && end.size <= 0.25 * end.short && end.size >= 50, JSON.stringify({ mid, end }));
   await state('game.closeVisit()');
@@ -1691,7 +1704,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   check('…while it waits in the park the door stays away', await state('game.openVisit() === false && getComputedStyle(game.hud.door).visibility === "hidden"'));
   await state('game.openPresent()');
   await until('!game.rewards.active && game.mode === "play"', 90000);
-  await page.waitForTimeout(400);
+  await gameWait(page, "!game.hud.door.classList.contains('away')", 5000).catch(() => {});
   check('…opened: the door is back', await state('!game.hud.door.classList.contains("away") && !game.present'));
   await state('(game.openVisit(), game.here.pending = { kind: "gift", sp: [] }, game._presentArrived(game.here.pending, game._presentSpot()), 1)'); // (as if it had set off just before the door was tapped)
   check('…a gift that arrives during a close-up waits in the save', await state('game.mode === "visit" && !game.present && !!game.here.pending'));
@@ -1718,14 +1731,14 @@ await until('window.game && !document.getElementById("about").hidden');
   const at = await state('(() => { const b = document.querySelector("#start .full"); if (!b) return null; const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()');
   if (at) {
     await page.mouse.click(...at);
-    const on = await page.waitForFunction('!!document.fullscreenElement', null, { timeout: 5000 }).then(() => true, () => false);
+    const on = await gameWait(page, '!!document.fullscreenElement', 5000).then(() => true, () => false);
     await page.mouse.click(...at);
-    const off = await page.waitForFunction('!document.fullscreenElement', null, { timeout: 5000 }).then(() => true, () => false);
+    const off = await gameWait(page, '!document.fullscreenElement', 5000).then(() => true, () => false);
     check('start screen: a tap on the full-screen button switches it on, another off, and the game does not start', on && off && await state('!game.started'), JSON.stringify({ on, off }));
   } else check('start screen: it has a full-screen button', false);
 }
 await page.click('#about');
-await page.waitForTimeout(500);
+await page.waitForTimeout(500); // (wall clock: the about page opens)
 check('start screen: the page for parents opens (and the game has not started)', await state('!!document.querySelector(".sheet.pg .pg-badge") && !game.started'));
 check('…with every picture drawn', await state('document.querySelectorAll(".pg-tile").length === 10 && document.querySelectorAll(".pg-step").length === 3 && [...document.querySelectorAll(".sheet.pg canvas")].every((c) => c.width > 0)'));
 await page.click('.sheet.pg .close');
@@ -1735,46 +1748,50 @@ check('…and closes back to the start screen, still not started', await state('
   const words = 'JSON.stringify({ lang: document.documentElement.lang, title: document.title, h1: document.getElementById("title").textContent, saved: game.save.settings.lang, pressed: [...document.querySelectorAll("#langs .flag")].filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.dataset.lang), started: game.started })';
   await state('(game.save.settings.lang = "en", game.applySettings(), 1)');
   await page.click('#langs .flag[data-lang="nl"]');
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(400); // (wall clock: the page's words change)
   check('start screen: the Dutch flag switches to Dutch at once (and the game has not started)', await state(`(() => { const w = JSON.parse(${words}); return w.lang === "nl" && w.title === "Mijn Dino" && w.h1 === "Mijn Dino" && w.saved === "nl" && w.pressed.join() === "nl" && !w.started && !document.getElementById("start").classList.contains("gone"); })()`), await state(words));
   await page.reload({ waitUntil: 'load' });
   await until('window.game && !document.getElementById("langs").hidden');
   check('…a reload keeps Dutch', await state(`(() => { const w = JSON.parse(${words}); return w.lang === "nl" && w.h1 === "Mijn Dino" && w.saved === "nl" && w.pressed.join() === "nl" && !w.started; })()`), await state(words));
   await page.click('#langs .flag[data-lang="en"]');
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(400); // (wall clock: the page's words change)
   check('…the English flag switches back (the long English title too), still not started', await state(`(() => { const w = JSON.parse(${words}); return w.lang === "en" && w.title.startsWith("My Dino –") && w.h1 === "My Dino" && w.saved === "en" && w.pressed.join() === "en" && !w.started; })()`), await state(words));
 }
 await page.mouse.click(512, 300);
 await until('game.started');
 check('…a tap then starts the game', true);
-await state('(game.hud.openParents(), 1)'); await page.waitForTimeout(300);
-await page.click('.pg-enter'); await page.waitForTimeout(300);
+await state('(game.hud.openParents(), 1)'); await page.waitForTimeout(300); // (wall clock: the grown-ups' page opens)
+await page.click('.pg-enter'); await page.waitForTimeout(300); // (wall clock: the card's page opens)
 check('grown-ups panel: the card at the top opens the same page', await state('!!document.querySelector(".sheet.pg .pg-earn")'));
 await state('(game.hud.closeOverlay(), 1)');
 
+lap('the rest');
+});
+await page.close(); // (its park keeps drawing otherwise: the pages after this one get the machine to themselves)
+
 // test scenarios (dev/scenarios.html): ?try=<id> opens a ready-made park in a save slot of its own; the child's park is never touched
-{
+await section('scenarios', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 } });
   const tp = await ctx.newPage();
   const errs = []; tp.on('pageerror', (e) => errs.push(e.message));
-  await tp.goto(base + '/?autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
-  await tp.waitForFunction('window.game && game.started', null, { timeout: 60000 });
+  await tp.goto(base + '/?autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0', { waitUntil: 'load' });
+  await gameWait(tp, 'window.game && game.started', 60000);
   const park = () => tp.evaluate(() => { const s = JSON.parse(localStorage.getItem('my-dino-save-v1') || 'null'); return s && JSON.stringify({ d: s.dinos, a: s.area, st: s.stars, u: s.unlocked }); }); // (not t / w: the page that closes saves once more)
   await tp.evaluate(() => game.persist());
   const own = await park();
-  await tp.goto(base + '/?try=call-over&autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
-  await tp.waitForFunction('window.game && game.started && game.actors.length', null, { timeout: 60000 });
+  await tp.goto(base + '/?try=call-over&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0', { waitUntil: 'load' });
+  await gameWait(tp, 'window.game && game.started && game.actors.length', 60000);
   const got = await tp.evaluate(() => JSON.stringify({ area: game.save.area, here: game.actors.length, all: game.save.dinos.length, url: location.search, mark: document.querySelector('.slotmark')?.textContent ?? null }));
   const g = JSON.parse(got);
   check('a test scenario opens its park in a slot of its own, with a small "test" label', g.area === 'beach' && g.here === 2 && g.all === 6 && /slot=try/.test(g.url) && !/try=/.test(g.url.replace('slot=try', '')) && !!g.mark, got);
   await tp.evaluate(() => game.persist());
   check('…and the child\'s own park is untouched', !!own && await park() === own);
   await tp.reload({ waitUntil: 'load' });
-  await tp.waitForFunction('window.game && game.started', null, { timeout: 60000 });
+  await gameWait(tp, 'window.game && game.started', 60000);
   check('…a reload plays on in the test slot', await tp.evaluate(() => game.save.dinos.length === 6 && game.save.area === 'beach') && errs.length === 0, JSON.stringify(errs));
   // everything unlocked: no gift box at all (never one with nothing in it); the stars stay in the meter, for whatever a later version adds
-  await tp.goto(base + '/?try=everything&autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
-  await tp.waitForFunction('window.game && game.started && game.actors.length', null, { timeout: 60000 });
+  await tp.goto(base + '/?try=everything&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0', { waitUntil: 'load' });
+  await gameWait(tp, 'window.game && game.started && game.actors.length', 60000);
   // the gifts of milestone 4's first block (#106): every outfit on every dinosaur here (each slot, then a frame), and every decoration
   // put out, by day and by night (the lanterns glow), with no error
   const block = await tp.evaluate(async () => {
@@ -1786,9 +1803,9 @@ await state('(game.hud.closeOverlay(), 1)');
     return { errs, out: D.filter((id) => game.decor.has(id)).length, unlocked: ['cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge'].every((id) => game.save.unlocked.includes(id)) };
   });
   await tp.evaluate(() => game.setNight(true));
-  const night = await tp.waitForFunction('game.night && game.world.night > 0.9', null, { timeout: 60000, polling: 200 }).then(() => true, () => false); // (the lanterns lit)
+  const night = await gameWait(tp, 'game.night && game.world.night > 0.9', 60000, 200).then(() => true, () => false); // (the lanterns lit)
   await tp.evaluate(() => game.setNight(false));
-  await tp.waitForFunction('!game.night && game.actors.some((a) => !a.asleep && a.state !== "sleep" && a.state !== "drowsy")', null, { timeout: 60000, polling: 200 });
+  await gameWait(tp, '!game.night && game.actors.some((a) => !a.asleep && a.state !== "sleep" && a.state !== "drowsy")', 60000, 200);
   check('the first block of new gifts (#106): five outfits on every dinosaur, five decorations out and tapped, by day and night, no error', block.errs.length === 0 && block.out === 5 && block.unlocked && night && errs.length === 0, JSON.stringify({ ...block, night, page: errs }));
   // the second block's outfits (#106): each on every dinosaur here (with a frame); the bell collar rings as it walks in the park (the
   // game asks once a step, the sound plays at most one every 0.7 s), never standing in a close-up; the headphones' head bop nods.
@@ -1829,6 +1846,9 @@ await state('(game.hud.closeOverlay(), 1)');
     const { applyOutfit } = await import('/src/dino/outfits.js'), THREE = await import('/src/three.js'), out = {};
     const tri = game.actors.find((a) => a.data.sp === 'triceratops'), rex = game.actors.find((a) => a.data.sp === 'trex');
     const keep = [tri, rex].map((a) => ({ ...a.data.outfit }));
+    // (standing still with its head up: measured against the head while it grazed, the bow was "behind" it, 0.09, seen once)
+    for (const a of [tri, rex]) { a.stop(); a.setState('idle'); a.idleFor = 30; if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0; }
+    await game.advanceUntil(() => false, 2);
     const wear = (a, id) => { a.data.outfit = { hat: null, eyes: null, neck: id }; applyOutfit(a.model, a.data.outfit); a.model.update(0.016); a.model.group.updateMatrixWorld(true); return a.model.attachments[0]; };
     const local = (a, p) => a.model.group.worldToLocal(p.clone()); // (in the dinosaur's own frame: +z its snout)
     { const p = wear(tri, 'bow'), c = local(tri, new THREE.Box3().setFromObject(p).getCenter(new THREE.Vector3())), head = local(tri, tri.model.boneWorld('head', new THREE.Vector3()));
@@ -1854,14 +1874,14 @@ await state('(game.hud.closeOverlay(), 1)');
     const a = game.actors.find((x) => F._dropBy(x, bath)); window.__v0 = F.visits; window.__drinker = a ?? null;
     return { errs, out: D.filter((id) => game.decor.has(id)).length, drinker: a?.data.sp ?? null };
   });
-  const drank = await tp.waitForFunction('(window.__drinker && !window.__drinker.fav && game.favourites.visits > window.__v0) || game.time > window.__w0.t + 40', null, { timeout: 240000, polling: 200 })
+  const drank = await gameWait(tp, '(window.__drinker && !window.__drinker.fav && game.favourites.visits > window.__v0) || game.time > window.__w0.t + 40', 240000, 200)
     .then(() => tp.evaluate(() => game.favourites.visits > window.__v0 && !!window.__drinker && window.__drinker.state !== 'fav'), () => false);
   const spun = await tp.evaluate(() => { const s = game.decor.list.find((o) => o.id === 'windmill')?.obj.children.find((c) => c.name === 'sails'); return s ? Math.abs(s.rotation.z - window.__w0.r0) : 0; });
   await tp.evaluate(() => game.setNight(true));
-  const night2 = await tp.waitForFunction('game.night && game.world.night > 0.9', null, { timeout: 60000, polling: 200 }).then(() => true, () => false);
-  const birdsAway = await tp.waitForFunction('(() => { const b = game.decor.list.find((o) => o.id === "birdbath"); return !b || !b.obj.userData.birds || b.obj.userData.birds.every((x) => x.st === "away"); })()', null, { timeout: 60000, polling: 200 }).then(() => true, () => false);
+  const night2 = await gameWait(tp, 'game.night && game.world.night > 0.9', 60000, 200).then(() => true, () => false);
+  const birdsAway = await gameWait(tp, '(() => { const b = game.decor.list.find((o) => o.id === "birdbath"); return !b || !b.obj.userData.birds || b.obj.userData.birds.every((x) => x.st === "away"); })()', 60000, 200).then(() => true, () => false);
   await tp.evaluate(() => game.setNight(false));
-  await tp.waitForFunction('!game.night && game.actors.some((a) => !a.asleep && a.state !== "sleep" && a.state !== "drowsy")', null, { timeout: 60000, polling: 200 });
+  await gameWait(tp, '!game.night && game.actors.some((a) => !a.asleep && a.state !== "sleep" && a.state !== "drowsy")', 60000, 200);
   check('the second block of gifts (#106): bird bath, windmill and tent out and tapped (the sails spin), a grown-up drinks at the bird bath, by day and night (the birds have gone to bed), no error',
     block2d.errs.length === 0 && block2d.out === 3 && !!block2d.drinker && drank && spun > 3 && night2 && birdsAway && errs.length === 0, JSON.stringify({ ...block2d, drank, spun: +spun.toFixed(1), night2, birdsAway, page: errs }));
   // a full park (16 decorations) and a new kind: a copy of the kind with the most copies goes home (its picture flies into the
@@ -1891,65 +1911,65 @@ await state('(game.hud.closeOverlay(), 1)');
     return out;
   });
   check('…a new thing is first in its pocket with a twinkle on it and on its tile, and loses it once used', fresh.tile0 && fresh.first === 'log' && fresh.firstNew && !fresh.after.includes('log') && !fresh.tile1 && !fresh.stillNew, JSON.stringify(fresh));
-  await tp.waitForFunction('game.mode === "visit" || (game.openVisit(game.actors.find((x) => !x.asleep) ?? null), false)', null, { timeout: 60000, polling: 500 }); // (tries until somebody is awake)
+  await gameWait(tp, 'game.mode === "visit" || (game.openVisit(game.actors.find((x) => !x.asleep) ?? null), false)', 60000, 500); // (tries until somebody is awake)
   const nothing = await tp.evaluate(() => { const H = game.hud; H.openPocket('dress'); const ids = [...H.pocket.querySelectorAll('.item')].map((b) => b.dataset.id); return { ids, N: H._pocketN() }; });
   check('…in a full dress-up pocket "nothing" is the last picture of the first handful, then the box', nothing.ids.length === nothing.N + 1 && nothing.ids[nothing.N - 1] === 'none' && nothing.ids[nothing.N] === '#box', JSON.stringify(nothing));
   await tp.evaluate(() => game.closeVisit());
   const st0 = await tp.evaluate(() => (game.wishes.off = true, game.save.stars = game.starsNeeded * 2, game._checkMeter(), game.save.stars));
-  await tp.waitForTimeout(2500);
+  await advance(tp, 10);
   const none = await tp.evaluate(() => ({ present: !!game.present, flying: !!game.presentFlying, pending: game.here.pending, stars: game.save.stars }));
   // an old save's dance-party box, here and waiting in another place: it never lands, its stars come back
   await tp.evaluate(() => { game.save.areas.valley.pending = { kind: 'party', sp: [] }; game.save.areas.beach.pending = { kind: 'gift', sp: [] }; game.save.stars = 0; game.save.rewards = 30; game.persist(); });
   await tp.reload({ waitUntil: 'load' });
-  await tp.waitForFunction('window.game && game.started && game.actors.length', null, { timeout: 60000 });
-  await tp.waitForTimeout(3500);
+  await gameWait(tp, 'window.game && game.started && game.actors.length', 60000);
+  await advance(tp, 10);
   const old = await tp.evaluate(() => ({ present: !!game.present, pend: Object.values(game.save.areas).filter((A) => A?.pending).length, stars: game.save.stars, rewards: game.save.rewards, need: game.starsNeeded }));
   check('with everything unlocked a full meter sends no gift box (never an empty one) and keeps its stars; an old empty box never lands and gives its stars back', !none.present && !none.flying && none.pending === null && none.stars === st0 && !old.present && old.pend === 0 && old.rewards === 28 && old.stars === 2 * old.need /* (everything still unlocked: the stars are kept, #112) */, JSON.stringify({ st0, none, old }));
   // a newer version brings one more thing to an old save that kept a big pile of stars: one gift box, then the usual pace (no flood, #112)
   await tp.evaluate(() => { game.save.unlocked = game.save.unlocked.filter((u) => u !== 'pirate'); game.save.stars = 1000; game.persist(); });
   await tp.reload({ waitUntil: 'load' });
-  await tp.waitForFunction('window.game && game.started && game.actors.length', null, { timeout: 60000 });
-  await tp.waitForFunction('game.present || game.presentFlying || game.time > 8', null, { timeout: 60000, polling: 200 }); // (game time: the meter looks 2.5 s after the start)
+  await gameWait(tp, 'window.game && game.started && game.actors.length', 60000);
+  await gameWait(tp, 'game.present || game.presentFlying || game.time > 8', 60000, 200); // (game time: the meter looks 2.5 s after the start)
   const back = await tp.evaluate(() => ({ box: !!game.present || !!game.presentFlying || !!game.here.pending, stars: game.save.stars, need: game.starsNeeded }));
   check('…an old save with 1,000 stars and one new thing gets one gift box, not a flood of them', back.box && back.stars < back.need, JSON.stringify(back));
   await ctx.close();
-}
+});
 
 // visitors from the air and the water (#110): a Pteranodon on the perch, a plesiosaur in the pond (tools/smoke-visitors.mjs,
 // in a park of its own: it also switches areas and reloads)
-await runVisitors({ browser, base, check });
+await section('visitors', () => runVisitors({ browser, base, check }));
 // the gift ladder's third block (#106): six outfits on every species and stage, four decorations that do their thing (a page of its own)
-await block3Steps({ browser, base, check });
+await section('block3', () => block3Steps({ browser, base, check }));
 // the two species after the first eight (#111): built, walking, their tricks, their favourite things, an old save (own pages)
-await species2Steps({ browser, base, check });
+await section('species2', () => species2Steps({ browser, base, check }));
 // a gift box at bedtime (#128): the night puts a box, a nest or a big present out of sight, it lands again in the morning (a page of its own)
-await nightBoxSteps({ browser, base, check });
-await directorSteps({ browser, base, check }); // the director: when the stage is free, and moments from the save (#78)
-await timerSteps({ browser, base, check }); // owned timers and the camera's owner (#80)
+await section('nightbox', () => nightBoxSteps({ browser, base, check }));
+await section('director', () => directorSteps({ browser, base, check })); // the director: when the stage is free, and moments from the save (#78)
+await section('timers', () => timerSteps({ browser, base, check })); // owned timers and the camera's owner (#80)
 // a dinosaur never has no place (#144): a full place opens the next one for the nest, a box waiting there makes it skip that
 // place, a nest with nowhere to go waits until a box is opened, a loaded park of five in one place (pages of their own)
-await placesSteps({ browser, base, check });
-await coachSteps({ browser, base, check }); // the pointing hand: one owner, ready buttons only, re-aimed, never covered (#133)
+await section('places', () => placesSteps({ browser, base, check }));
+await section('coach', () => coachSteps({ browser, base, check })); // the pointing hand: one owner, ready buttons only, re-aimed, never covered (#133)
 
 // a close-up's audience on a phone held sideways (#99): they may wait outside the fence (never in the trees), a tap on
 // one of them is a wave (only the faces switch the close-up), and afterwards everybody is back inside
-{
+await section('audience', async () => {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
   const tp = await ctx.newPage();
   const errs = []; tp.on('pageerror', (e) => errs.push(e.message));
-  await tp.goto(base + '/?try=valley-full&autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
-  await tp.waitForFunction('window.game && game.started && game.actors.length === 4', null, { timeout: 60000 });
+  await tp.goto(base + '/?try=valley-full&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0', { waitUntil: 'load' });
+  await gameWait(tp, 'window.game && game.started && game.actors.length === 4', 60000);
   await tp.evaluate(() => { game._checkMeter = () => {}; game.wishes.off = true; [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)); for (const a of game.actors) a.data.ouch = null; game.select(game.actors[0], true); game.hud._cat('visit'); });
-  await tp.waitForFunction('game.mode === "visit"', null, { timeout: 20000 });
+  await gameWait(tp, 'game.mode === "visit"', 20000);
   const g0 = await tp.evaluate(() => game.time);
-  await tp.waitForFunction(`(game.idle = 0, game.time - ${g0} > 8)`, null, { timeout: 120000, polling: 300 }); // (8 s of game time: they are on their way or sitting)
+  await gameWait(tp, `(game.idle = 0, game.time - ${g0} > 8)`, 120000, 300); // (8 s of game time: they are on their way or sitting)
   const spots = await tp.evaluate(() => game.actors.slice(1).map((o) => ({ sp: o.data.sp, w: !!o.watching, spot: o.watchSpot ? [o.watchSpot.x, o.watchSpot.z] : null, pos: [o.pos.x, o.pos.z] })));
   const inTrees = (x, z) => (x * x) / (9.0 * 9.0) + ((z + 0.5) * (z + 0.5)) / (5.9 * 5.9) > 1; // (the scenery ring starts at 1.06 × (9.4, 6.2) round z = -0.5: World.build; a metre less for the leaves and a body)
   check('in a close-up on a sideways phone the others watch, never from in the trees (#99)', spots.every((s) => s.w && !(s.spot && inTrees(...s.spot)) && !inTrees(...s.pos)), JSON.stringify(spots));
   // a tap on a watcher: through the game's own touch handling, a finger that went down on it and lifted (where it stands
   // on the screen does not matter here: on a phone it is often out of the picture, which is the point)
   // (one that has got to its spot: one still on its way out of the picture does not wave, by design: game.js _up)
-  await tp.waitForFunction('(game.idle = 0, game.actors.some((x) => x !== game.visit.actor && x.watching && !x.asleep && x.state !== "walk" && x.state !== "called"))', null, { timeout: 120000, polling: 300 }).catch(() => {});
+  await gameWait(tp, '(game.idle = 0, game.actors.some((x) => x !== game.visit.actor && x.watching && !x.asleep && x.state !== "walk" && x.state !== "called"))', 120000, 300).catch(() => {});
   const wave = await tp.evaluate(() => {
     const s = game.visit.actor, o = game.actors.find((x) => x !== s && x.watching && !x.asleep && x.state !== 'walk' && x.state !== 'called');
     if (!o) return { none: true };
@@ -1961,21 +1981,21 @@ await coachSteps({ browser, base, check }); // the pointing hand: one owner, rea
   });
   check('…a tap on a watcher gets a wave, and the close-up stays with its star (#99)', wave.star && wave.mode === 'visit' && wave.waved, JSON.stringify(wave));
   await tp.evaluate(() => game.closeVisit());
-  await tp.waitForFunction('game.mode === "play"', null, { timeout: 20000 });
-  const back = await tp.waitForFunction('game.actors.every((o) => !o.watching && game.world.clamp(o.pos.clone(), o.radius * 0.5).distanceTo(o.pos) < 0.1)', null, { timeout: 120000, polling: 300 }).then(() => true, () => false);
+  await gameWait(tp, 'game.mode === "play"', 20000);
+  const back = await gameWait(tp, 'game.actors.every((o) => !o.watching && game.world.clamp(o.pos.clone(), o.radius * 0.5).distanceTo(o.pos) < 0.1)', 120000, 300).then(() => true, () => false);
   check('…and when the close-up ends everybody is back inside the fence', back && errs.length === 0, back ? JSON.stringify(errs) : await tp.evaluate(() => JSON.stringify(game.actors.map((o) => [o.data.sp, o.state, +o.pos.x.toFixed(1), +o.pos.z.toFixed(1), +(o.outside ?? 0).toFixed(1)]))));
   await ctx.close();
-}
+});
 
 // toys (#107): the toy cap (one toy too many: the one left untouched longest goes home into the toys tile, never one in
 // use or wished for, never with a puff), the frisbee (a flick throws it, a dinosaur catches it and brings it back) and
 // the drum (a tap: the dinosaurs near it dance)
-{
+await section('toys', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   const tp = await ctx.newPage();
   const errs = []; tp.on('pageerror', (e) => errs.push(e.message));
-  await tp.goto(base + '/?try=everything&autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
-  await tp.waitForFunction('window.game && game.started && game.actors.length >= 2 && game.mode === "play"', null, { timeout: 60000 });
+  await tp.goto(base + '/?try=everything&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0', { waitUntil: 'load' });
+  await gameWait(tp, 'window.game && game.started && game.actors.length >= 2 && game.mode === "play"', 60000);
   await tp.evaluate(() => {
     game._checkMeter = () => {}; game.wishes.off = true; [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true));
     for (const a of game.actors) { a.data.ouch = null; a.frozen = true; } // (nobody takes a toy while the cap is checked)
@@ -1989,7 +2009,7 @@ await coachSteps({ browser, base, check }); // the pointing hand: one owner, rea
     game.hud.flyHome = (...r) => { window.__fly.push(r[3] ?? 'place'); return fly(...r); };
     game.useItem('ball'); game.useItem('trampoline'); game.useItem('stick');
   });
-  await tp.waitForFunction('(() => { const I = game.items; return I.balls[0] && !I._air(I.balls[0]) && I.balls[0].vel.length() < 0.3 && I.tramps[0]?.landed && !I.sticks[0]?.flying; })()', null, { timeout: 90000, polling: 100 });
+  await gameWait(tp, '(() => { const I = game.items; return I.balls[0] && !I._air(I.balls[0]) && I.balls[0].vel.length() < 0.3 && I.tramps[0]?.landed && !I.sticks[0]?.flying; })()', 90000, 100);
   // one toy too many: the drum. The trampoline was left untouched longest, so it goes home (after the drum has landed)
   const cap = await tp.evaluate(() => new Promise((ok) => {
     const I = game.items, t = I.tramps[0], tp0 = [t.pos.x, t.pos.z], h0 = I.homed, n0 = I.toysOut().length;
@@ -2022,15 +2042,15 @@ await coachSteps({ browser, base, check }); // the pointing hand: one owner, rea
   await tp.waitForTimeout(300); // (a few frames: the frisbee lies still where it was put)
   const [fx, fy] = await tp.evaluate(() => { const p = game.items.frisbees[0].pos.clone().project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; });
   const onIt = await tp.evaluate(([x, y]) => game.items.pick(game._ray(x, y))?.kind ?? null, [fx, fy]);
-  await tp.evaluate(() => { const f = game.items.frisbees[0]; window.__fr = { p0: f.pos.clone(), far: 0, top: 0, carriers: [] }; window.__fri = setInterval(() => { const R = window.__fr; R.far = Math.max(R.far, Math.hypot(f.pos.x - R.p0.x, f.pos.z - R.p0.z)); if (f.thrown && !f.carrier) R.top = Math.max(R.top, f.pos.y); if (f.carrier && !R.carriers.includes(f.carrier.data.sp)) R.carriers.push(f.carrier.data.sp); }, 30); });
+  await tp.evaluate(() => { const f = game.items.frisbees[0]; window.__fr = { p0: f.pos.clone(), far: 0, top: 0, carriers: [] }; window.__fri = game.every(() => { const R = window.__fr; R.far = Math.max(R.far, Math.hypot(f.pos.x - R.p0.x, f.pos.z - R.p0.z)); if (f.thrown && !f.carrier) R.top = Math.max(R.top, f.pos.y); if (f.carrier && !R.carriers.includes(f.carrier.data.sp)) R.carriers.push(f.carrier.data.sp); }); });
   await tp.mouse.move(fx, fy); await tp.mouse.down();
   for (let i = 1; i <= 6; i++) await tp.mouse.move(fx, fy - i * 60); // (a long flick: a short one is a short throw)
   await tp.mouse.up();
   const thrown = await tp.evaluate(() => { const f = game.items.frisbees[0]; return { thrown: f.thrown, by: f.claimedBy?.data.sp ?? null }; });
   await tp.evaluate(() => { window.__frt = game.time; });
-  const back = await tp.waitForFunction('(() => { const f = game.items.frisbees[0]; if (window.__fr.carriers.length > 0 && !f.thrown && !f.carrier && f.pos.y < 0.06) window.__frBack = true; return window.__frBack || game.time > window.__frt + 75; })()', null, { timeout: 360000, polling: 100 }) // (75 s of game time: a busy machine is slow in wall-clock seconds; 45 s was too short now and then, with the carrier a few steps from the front)
+  const back = await gameWait(tp, '(() => { const f = game.items.frisbees[0]; if (window.__fr.carriers.length > 0 && !f.thrown && !f.carrier && f.pos.y < 0.06) window.__frBack = true; return window.__frBack || game.time > window.__frt + 75; })()', 360000, 100) // (75 s of game time: a busy machine is slow in wall-clock seconds; 45 s was too short now and then, with the carrier a few steps from the front)
     .then(() => tp.evaluate(() => !!window.__frBack), () => false); // (back once is back: a dinosaur may pick it up again a moment later)
-  const fr = await tp.evaluate(() => { clearInterval(window.__fri); const f = game.items.frisbees[0]; return { ...window.__fr, p0: undefined, z: +f.pos.z.toFixed(2), rz: +game.world.bounds.rz.toFixed(2), t: +(game.time - window.__frt).toFixed(1), carrier: f.carrier && [f.carrier.data.sp, f.carrier.state, f.carrier.emoteName, !!f.carrier.target] }; });
+  const fr = await tp.evaluate(() => { game.unwatch(window.__fri); const f = game.items.frisbees[0]; return { ...window.__fr, p0: undefined, z: +f.pos.z.toFixed(2), rz: +game.world.bounds.rz.toFixed(2), t: +(game.time - window.__frt).toFixed(1), carrier: f.carrier && [f.carrier.data.sp, f.carrier.state, f.carrier.emoteName, !!f.carrier.target] }; });
   check('toys: a flick on the frisbee throws it; it glides away, a dinosaur catches it and brings it back to the front (#107)', onIt === 'frisbee' && thrown.thrown && !!thrown.by && back && fr.far > fr.rz * 0.6 && fr.top > 0.5 && fr.z > fr.rz * 0.3, JSON.stringify({ onIt, thrown, back, fr }));
   // the drum: a tap on it makes a beat, and the dinosaurs near it dance
   const dz = await tp.evaluate(() => {
@@ -2045,17 +2065,17 @@ await coachSteps({ browser, base, check }); // the pointing hand: one owner, rea
   const drum = await tp.evaluate(() => ({ danced: (game.items.danced ?? 0) - window.__dn, dancing: game.actors.filter((a) => a.emoteName === 'dance' && a.emote).length, n: game.actors.length, hit: +game.items.drums[0].hit.toFixed(2) }));
   check('toys: a tap on the drum makes a beat and the dinosaurs near it dance (#107)', onDrum === 'drum' && drum.danced >= 2 && drum.dancing >= 2 && errs.length === 0, JSON.stringify({ onDrum, drum, errs }));
   await ctx.close();
-}
+});
 
 // the kite (#107): brought, a free dinosaur takes the string and runs a loop with it high up, then puts it down on the grass;
 // it pays once, for the bringing (a dinosaur taking it for a run by itself pays nothing); a tap on it lying sends one off
 // again, and the runner lets go the moment it is called away (the whistle): the kite comes down, nobody is left holding it
-{
+await section('kite', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   const tp = await ctx.newPage();
   const errs = []; tp.on('pageerror', (e) => errs.push(e.message));
-  await tp.goto(base + '/?try=everything&autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
-  await tp.waitForFunction('window.game && game.started && game.actors.length >= 2 && game.mode === "play"', null, { timeout: 60000 });
+  await tp.goto(base + '/?try=everything&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0', { waitUntil: 'load' });
+  await gameWait(tp, 'window.game && game.started && game.actors.length >= 2 && game.mode === "play"', 60000);
   await tp.evaluate(() => {
     game._checkMeter = () => {}; game.wishes.off = true; [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true));
     for (const a of game.actors) a.data.ouch = null;
@@ -2064,10 +2084,10 @@ await coachSteps({ browser, base, check }); // the pointing hand: one owner, rea
     const rw = game.reward.bind(game); window.__pays = [];
     game.reward = (a, kind, ...r) => { window.__pays.push([a.data.sp, kind, game.items.kites[0]?.phase ?? null]); return rw(a, kind, ...r); };
     window.__kt = { top: 0, runners: [] };
-    window.__kti = setInterval(() => { const k = game.items.kites[0], R = window.__kt; if (!k) return; if (k.phase === 'fly') R.top = Math.max(R.top, k.k.y); if (k.carrier && !R.runners.includes(k.carrier.data.sp)) R.runners.push(k.carrier.data.sp); }, 30);
+    window.__kti = game.every(() => { const k = game.items.kites[0], R = window.__kt; if (!k) return; if (k.phase === 'fly') R.top = Math.max(R.top, k.k.y); if (k.carrier && !R.runners.includes(k.carrier.data.sp)) R.runners.push(k.carrier.data.sp); });
     game.useItem('kite'); window.__k0 = game.time;
   });
-  const flew = await tp.waitForFunction('(() => { const k = game.items.kites[0]; return (k && k.phase === "lie" && !k.carrier && !k.claimedBy && game.items.kiteFlights >= 1) || game.time > window.__k0 + 45; })()', null, { timeout: 240000, polling: 100 })
+  const flew = await gameWait(tp, '(() => { const k = game.items.kites[0]; return (k && k.phase === "lie" && !k.carrier && !k.claimedBy && game.items.kiteFlights >= 1) || game.time > window.__k0 + 45; })()', 240000, 100)
     .then(() => tp.evaluate(() => ({ ...window.__kt, top: +window.__kt.top.toFixed(2), flights: game.items.kiteFlights, phase: game.items.kites[0]?.phase, pays: window.__pays.filter((p) => p[1] === 'play'), holding: game.actors.filter((a) => a.state === 'kite' || a.state === 'tokite' || a.toy === game.items.kites[0]).length })), () => null);
   check('toys: the kite brought, a dinosaur runs a loop with it high on its string and puts it down on the grass; paid once, for the bringing (#107)',
     !!flew && flew.flights === 1 && flew.runners.length === 1 && flew.top > 1.5 && flew.phase === 'lie' && flew.holding === 0 && flew.pays.length === 1 && flew.pays[0][0] === flew.runners[0], JSON.stringify(flew));
@@ -2113,36 +2133,36 @@ await coachSteps({ browser, base, check }); // the pointing hand: one owner, rea
   const onKite = await tp.evaluate(([x, y]) => game.items.pick(game._ray(x, y))?.kind ?? null, kz);
   await tp.mouse.click(...kz);
   await tp.evaluate(() => { window.__k0 = game.time; });
-  const up = await tp.waitForFunction('(() => { const k = game.items.kites[0]; return (k.phase === "fly" && k.carrier && k.carrier.stateT > 1) || game.time > window.__k0 + 30; })()', null, { timeout: 240000, polling: 50 })
+  const up = await gameWait(tp, '(() => { const k = game.items.kites[0]; return (k.phase === "fly" && k.carrier && k.carrier.stateT > 1) || game.time > window.__k0 + 30; })()', 240000, 50)
     .then(() => tp.evaluate(() => { const k = game.items.kites[0]; window.__runner = k.carrier; return k.phase === 'fly' && !!k.carrier; }), () => false);
   await tp.evaluate(() => { game.callAll(); window.__k0 = game.time; });
-  const let_ = await tp.waitForFunction('(() => { const k = game.items.kites[0]; return k.phase === "lie" || game.time > window.__k0 + 10; })()', null, { timeout: 120000, polling: 50 })
+  const let_ = await gameWait(tp, '(() => { const k = game.items.kites[0]; return k.phase === "lie" || game.time > window.__k0 + 10; })()', 120000, 50)
     .then(() => tp.evaluate(() => { const k = game.items.kites[0], a = window.__runner; return { phase: k.phase, carrier: !!k.carrier, runner: a?.state, toy: !!a?.toy, pays: window.__pays.filter((p) => p[1] === 'play').length, t: +(game.time - window.__k0).toFixed(1) }; }), () => null);
-  await tp.evaluate(() => clearInterval(window.__kti));
+  await tp.evaluate(() => game.unwatch(window.__kti));
   check('…a tap on the lying kite sends a dinosaur off with it (paid); called away by the whistle it lets go, and the kite comes down (#107)',
     onKite === 'kite' && up && !!let_ && let_.phase === 'lie' && !let_.carrier && let_.runner !== 'kite' && !let_.toy && let_.pays === 1 && errs.length === 0, JSON.stringify({ onKite, up, let_, errs }));
   await ctx.close();
-}
+});
 
 // the tug rope and tug of war (#107, #21): in a page of its own (tools/smoke-tug.mjs)
-await runTug({ browser, base, check, errors });
+await section('tug', () => runTug({ browser, base, check, errors }));
 // the last two toys (the big ball and its game of pass, the sandpit) and the toy-wish rule: in a page of its own (tools/smoke-toys2.mjs)
-await runToys2({ browser, base, check, errors });
+await section('toys2', () => runToys2({ browser, base, check, errors }));
 // the seesaw (a pair rides it, or one alone with him as the other rider): in a page of its own (tools/smoke-seesaw.mjs)
-await runSeesaw({ browser, base, check, errors });
+await section('seesaw', () => runSeesaw({ browser, base, check, errors }));
 // the big toys moved and put away like decorations (#127): in a page of its own (tools/smoke-toysaway.mjs)
-await runToysAway({ browser, base, check, errors });
+await section('toysaway', () => runToysAway({ browser, base, check, errors }));
 // touching (play test with parents, #130–#132): food let go beside a dinosaur, pats, a dinosaur that holds still
-await runTouch({ browser, base, check, errors });
+await section('touch', () => runTouch({ browser, base, check, errors }));
 
 // the tent (#106): a baby crawls in, turns round and peeks its head out of the door, then hops out again; a tap on the tent
 // while it peeks is a "boo!" (it comes out giggling at once). Never stuck inside, never one in a game or asleep
-{
+await section('tent', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   const tp = await ctx.newPage();
   const errs = []; tp.on('pageerror', (e) => errs.push(e.message));
-  await tp.goto(base + '/?try=play-together&autostart=1&q=1&nosw=1&still=0', { waitUntil: 'load' });
-  await tp.waitForFunction('window.game && game.started && game.actors.some((a) => a.stage === 0) && game.mode === "play"', null, { timeout: 60000 });
+  await tp.goto(base + '/?try=play-together&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0', { waitUntil: 'load' });
+  await gameWait(tp, 'window.game && game.started && game.actors.some((a) => a.stage === 0) && game.mode === "play"', 60000);
   const tent = await tp.evaluate(() => {
     game._checkMeter = () => {}; game.wishes.off = true; [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true));
     game.decor.load([]);
@@ -2150,28 +2170,29 @@ await runTouch({ browser, base, check, errors });
     for (const a of game.actors) { a.data.ouch = null; if (a !== baby) a.frozen = true; }
     baby.stop(); baby.setState('idle');
     window.__baby = baby; window.__v0 = F.visits; window.__t0 = game.time; window.__in = 0;
-    window.__ti = setInterval(() => { if (baby.fav && baby.fav.t > 1.2 && baby.fav.t < 1.8) window.__in++; }, 30);
+    window.__ti = game.every(() => { if (baby.fav && baby.fav.t > 1.2 && baby.fav.t < 1.8) window.__in++; });
     return { ok: F._dropBy(baby, it), sp: baby.data.sp };
   });
   // the first visit plays to its end by itself
-  const peeked = await tp.waitForFunction('(window.__baby.fav && window.__baby.fav.t > 3) || game.time > window.__t0 + 40', null, { timeout: 240000, polling: 50 }).then(() => tp.evaluate(() => !!window.__baby.fav), () => false);
-  const whole = await tp.waitForFunction('(game.favourites.visits > window.__v0 && !window.__baby.fav) || game.time > window.__t0 + 60', null, { timeout: 240000, polling: 100 })
+  const peeked = await gameWait(tp, '(window.__baby.fav && window.__baby.fav.t > 3) || game.time > window.__t0 + 40', 240000, 50).then(() => tp.evaluate(() => !!window.__baby.fav), () => false);
+  const whole = await gameWait(tp, '(game.favourites.visits > window.__v0 && !window.__baby.fav) || game.time > window.__t0 + 60', 240000, 100)
     .then(() => tp.evaluate(() => ({ visits: game.favourites.visits - window.__v0, state: window.__baby.state, hidden: window.__in > 0, open: game.decor.list[0].obj.userData.open ?? 0 })), () => null);
   // again, and a tap on the tent while it peeks: out it comes, at once
   await tp.evaluate(() => { const b = window.__baby; b.stop(); b.setState('idle'); b.cool.dropBy = 0; window.__ok2 = game.favourites._dropBy(b, game.decor.list[0]); window.__t0 = game.time; });
-  await tp.waitForFunction('(window.__baby.fav && window.__baby.fav.t > 2.6) || game.time > window.__t0 + 40', null, { timeout: 240000, polling: 50 });
+  await gameWait(tp, '(window.__baby.fav && window.__baby.fav.t > 2.6) || game.time > window.__t0 + 40', 240000, 50);
   await tp.evaluate(() => { game.decor.poke(game.decor.list[0]); window.__t1 = game.time; });
-  const boo = await tp.waitForFunction('!window.__baby.fav || game.time > window.__t1 + 10', null, { timeout: 120000, polling: 50 })
+  const boo = await gameWait(tp, '!window.__baby.fav || game.time > window.__t1 + 10', 120000, 50)
     .then(() => tp.evaluate(() => ({ ok2: window.__ok2, out: !window.__baby.fav, t: +(game.time - window.__t1).toFixed(1), state: window.__baby.state })), () => null);
-  await tp.evaluate(() => clearInterval(window.__ti));
+  await tp.evaluate(() => game.unwatch(window.__ti));
   check('the tent (#106): a baby crawls in, peeks out of the door and hops out again; a tap on the tent while it peeks brings it out at once',
     tent.ok && peeked && !!whole && whole.visits === 1 && whole.state !== 'fav' && whole.hidden && whole.open === 0 && !!boo && boo.ok2 && boo.out && boo.t < 2 && errs.length === 0, JSON.stringify({ tent, peeked, whole, boo, errs }));
   await ctx.close();
-}
+});
 
 // the recorded voice (#140): every line said above has its clip; clips play, stop and keep quiet as they should (tools/smoke-voice.mjs)
-await runVoice({ browser, base, check, said });
+await section('voice', () => runVoice({ browser, base, check, said }));
 
+section.report();
 check('no page errors', errors.length === 0, errors.length ? '\n   ' + errors.join('\n   ') : '');
 await browser.close();
 process.exit(failed ? 1 : 0);

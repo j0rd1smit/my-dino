@@ -51,7 +51,7 @@ Quick start:
 - `npm start` serves the repo on http://localhost:8123 (no build; plain ES modules).
 - `node tools/shot.mjs '/dev/lab.html?all=1' out.png` takes a headless screenshot (software WebGL).
 - `npm run check` is the fast browser-free check (syntax, imports, offline file list, EN/NL keys); the deploy runs it too.
-- `npm test` runs the full Playwright smoke test (server must be running; about 6 minutes); `npm run test:quick` the one-minute CI gate.
+- `npm test` runs the full Playwright smoke test (server must be running; about 20 minutes, in sections: `node tools/smoke.mjs tug toys2` runs only those, and a failure ends only its section); `npm run test:quick` the one-minute CI gate. Its pages use the test flags `?seed=1&fixed=1&calm=…` and wait in game time (`notes/learnings.md`, "Writing smoke steps").
 - `dev/scenarios.html` (and `/?try=<id>`) opens ready-made parks from `dev/scenarios.json` in a separate test save slot, with QR codes for a real tablet.
 - `node tools/pace.mjs 30 2` plays 30 minutes as a keen, a casual and an ignoring child and prints the minutes to every milestone (fast, no drawing).
 - `node tools/monkey.mjs 200` mashes the screen like a toddler (taps, smears, whole hands) and checks the game survives; slow (~2 s per action in software WebGL).

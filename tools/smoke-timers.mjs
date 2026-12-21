@@ -8,23 +8,23 @@
 // Every wait is on the game's own state or clock (game.time), never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 /** ctx: { browser, base, check }. */
 export async function timerSteps({ browser, base, check }) {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   const tp = await ctx.newPage();
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(tp)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
-  // (as in the full suite: no games of their own, no shower of its own)
-  await tp.addInitScript(() => { const i = setInterval(() => { const G = window.game; if (!G?.together || G.__tmOff) return; G.__tmOff = true; G.together.off = true; const W = G.weather, s = W.start.bind(W); W.start = (why) => (why === 'test' ? s(why) : false); clearInterval(i); }, 20); });
+  // (as in the full suite: no games of their own, no shower of its own: calm=weather,games in the address, src/engine/testflags.js)
   const errs = [];
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
-  const wait = (js, ms = 60000) => tp.waitForFunction(js, null, { timeout: ms, polling: 100 }).then(() => true, () => false);
+  const wait = (js, ms = 60000) => gameWait(tp, js, ms, 100).then(() => true, () => false);
   const gameSeconds = async (sec) => { await state('(window.__tmT = game.time, 1)'); await wait(`game.time > window.__tmT + ${sec}`, 90000); };
   const calm = '(game._eggDue = () => false, game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), 1)';
 
-  await tp.goto(base + '/?try=call-over&autostart=1&q=1&nosw=1&still=0&fast=4', { waitUntil: 'load' });
+  await tp.goto(base + '/?try=call-over&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
   await wait('window.game && game.started && game.mode === "play" && game.actors.length === 2');
   await state(calm);
 

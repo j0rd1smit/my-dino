@@ -7,6 +7,7 @@
 // own games are off at boot; every wait is on the game's own clock or log, never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 /** ctx: { page, state, until, check }. */
 export async function toys2Steps({ state, until, check }) {
@@ -294,15 +295,14 @@ export async function toys2Steps({ state, until, check }) {
 export async function runToys2({ browser, base, check, errors }) {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   const page = await ctx.newPage();
-  // (no games of their own and no shower at boot, as in the suite: the steps start theirs by hand; an init script runs on every load)
-  await page.addInitScript(() => { const i = setInterval(() => { const G = window.game; if (!G?.together || G.__t2Off) return; G.__t2Off = true; G.together.off = true; const W = G.weather, s = W.start.bind(W); W.start = (why) => (why === 'test' ? s(why) : false); clearInterval(i); }, 20); });
+  // (as in the full suite: no games of their own, no shower of its own: calm=weather,games in the address, src/engine/testflags.js)
   let last = '';
   page.on('pageerror', (e) => errors.push(`${e.message} (toys2, after "${last}"; ${(e.stack ?? '').split('\n').slice(1, 4).map((l) => l.trim()).join(' < ')})`));
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
   const state = (js) => page.evaluate(js);
-  const until = (js, ms = 60000) => page.waitForFunction(js, null, { timeout: ms, polling: 100 });
-  await page.goto(base + '/?try=play-together&autostart=1&q=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
+  const until = (js, ms = 60000) => gameWait(page, js, ms, 100);
+  await page.goto(base + '/?try=play-together&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&fast=8&still=0&nosw=1', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length === 3', 30000);
   await state('(game.save.settings.ouch = false, game.save.playT = -1e9, 1)');
   await until('game.mode === "play" && game.actors.every((a) => !a.frozen)', 30000);

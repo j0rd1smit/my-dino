@@ -122,6 +122,10 @@ One answer to "is the stage free?", and the big moments worked out from the save
   present by setting `game.present = null` must also `game.director.hold(1e9)` (and set `holdUntil = 0` after): the
   director sees the box owed in the save and lands it again. A test that calls
 `game.step()` itself does not run the HUD. dt is clamped to 0–50 ms (never negative: see learnings, "Weather that fills the sky").
+With `?fixed=1` (tests, #60) every step is exactly 1/60 s: a frame runs as many of them as its time holds (at least
+one) × `fast`, so the game's speed is the same and only the step size stops depending on the machine.
+`game.advanceUntil(cond, gameSeconds)` (tests) steps the game without waiting for frames and draws now and then;
+while it runs, `frame()` only draws.
 
 ## Game modes
 
@@ -315,9 +319,11 @@ new file to `CORE` in `sw.js`.
 
 ## Testing
 
-- `npm start`, then `npm test` — `tools/smoke.mjs` (the full suite, about 6 minutes) plays
+- `npm start`, then `npm test` — `tools/smoke.mjs` (the full suite, about 20 minutes on a 4-core machine) plays
   hatch → feed → refuse → dress → night → present → reload → transfer link, and fails on any
-  page error. Run it before every push; CI only runs it nightly or by hand.
+  page error. Run it before every push; CI only runs it nightly or by hand. It runs in sections (the story on
+  one page, then the pages of their own and the modules): a failure ends its section, the seconds per section
+  are printed, and `node tools/smoke.mjs tug toys2` runs only those (#60).
 - `npm run test:quick` — `tools/quick-smoke.mjs` (about 40 s), the CI deploy gate: boot, hatch,
   feed, an old save, every button and page opens and closes, reload, start screen. No retry.
   `PW_CHANNEL=chrome` (both scripts) uses an installed Chrome instead of Playwright's browser.
@@ -327,14 +333,20 @@ new file to `CORE` in `sw.js`.
   with `full`. The repository is public, so standard runners cost no Actions minutes.
 - `node tools/play.mjs '/?autostart=1&q=1&nosw=1&fast=4' outdir 1180 820 wait:3000 tap:0.5,0.5 shot:a …`
   for scripted sessions with screenshots (see the header of the file for the step list).
+- Test flags (`src/engine/testflags.js`, #60; nothing changes without them): `seed=N` (a seeded `Math.random`, set
+  before any module runs: testflags.js is main.js's first import), `fixed=1` (steps of exactly 1/60 s, plus
+  `game.every(fn)` / `game.unwatch(fn)`: fn after every step), `calm=1` or `calm=weather,games,…` (weather, ouch,
+  piles, wishes, favourites, games: none starts by itself; `game.calm.<kind> = false` lets one come again). The
+  full suite opens every page with `seed=1&fixed=1`, most with `calm=weather,games`, and waits in game time
+  (`gameWait` in `tools/smoke-lib.mjs`, on `game.advanceUntil`). How to write a step: learnings.md, "Writing smoke steps".
 - URL flags: `autostart` (skip the start screen), `q` (lock render quality), `fast=N`,
   `nosw` (no service worker), `still=N` (seconds without a touch before time stands still,
   default 60, `0` = never: #64). The smoke tests run with `still=0`
   (their steps poke the game from the console, which is no touch) and switch them on in the
   steps about them. `window.game` is exposed for poking from the console.
   `voice=try` also plays a language's try-out voice clips (Recorded voice).
-  Both smoke scripts switch the dinosaurs' own games off at boot (`together.off`, an init
-  script, #21); the steps about games (`tools/smoke-together.mjs`, imported by `smoke.mjs`)
+  The full suite switches the dinosaurs' own games off at boot (`calm=weather,games`, #21, #60; the quick
+  smoke still uses an init script); the steps about games (`tools/smoke-together.mjs`, imported by `smoke.mjs`)
   start theirs by hand. `node tools/smoke-together.mjs` runs them alone (about 2 minutes) in
   the `play-together` scenario, plus the steps that change the park for good (growing up
   mid-game, a reload mid-game).

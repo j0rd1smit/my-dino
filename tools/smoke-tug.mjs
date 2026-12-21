@@ -9,6 +9,7 @@
 // off at boot; every wait is on the game's own clock or log, never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 /** ctx: { page, state, until, check }. A page of its own (it changes the park: a trip, growing up, a reload). */
 export async function tugSteps({ page, state, until, check }) {
@@ -65,7 +66,7 @@ export async function tugSteps({ page, state, until, check }) {
       };
       // every pay through the game's reward path, recorded
       const rw = G.reward.bind(G); G.reward = (a, kind, xp, stars, ...r) => { window.__pays.push([a.data.sp, kind, stars]); return rw(a, kind, xp, stars, ...r); };
-      // a recorder, every frame: during a pull, how far each end of the rope is from the mouth that holds it, and how far the
+      // a recorder, every step: during a pull, how far each end of the rope is from the mouth that holds it, and how far the
       // middle knot travels along the rope's line; at the end, whether both sat down
       window.__rec = null;
       const look = () => { const g = T.game, R = window.__rec;
@@ -74,8 +75,8 @@ export async function tugSteps({ page, state, until, check }) {
           if (g.beat === 'pull') { R.pull++; for (let i = 0; i < 2; i++) if (r.hold[i]) R.endErr = Math.max(R.endErr, r.E[i].distanceTo(r.hold[i].mouthPos())); const m = r.midPos, u = g.tl.u, d = (m.x - g.tl.c.x) * u.x + (m.z - g.tl.c.z) * u.z; R.lo = Math.min(R.lo, d); R.hi = Math.max(R.hi, d); R.held = R.held && !!r.hold[0] && !!r.hold[1]; }
           if (g.beat === 'end' && g.n >= 1 && g.n < 3) for (const a of g.players) R.sat[a.data.sp] = Math.max(R.sat[a.data.sp] ?? 0, a.model.cur.sit);
         }
-        requestAnimationFrame(look); };
-      requestAnimationFrame(look);
+      };
+      G.every(look); // (after every step, not every drawn frame: a wait in game time draws few frames)
       return 1;
     })()`);
   };
@@ -291,15 +292,14 @@ export async function tugSteps({ page, state, until, check }) {
 export async function runTug({ browser, base, check, errors }) {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   const page = await ctx.newPage();
-  // (no games of their own and no shower at boot, as in the suite: the steps start theirs by hand; an init script runs on every load)
-  await page.addInitScript(() => { const i = setInterval(() => { const G = window.game; if (!G?.together || G.__tuOff) return; G.__tuOff = true; G.together.off = true; const W = G.weather, s = W.start.bind(W); W.start = (why) => (why === 'test' ? s(why) : false); clearInterval(i); }, 20); });
+  // (as in the full suite: no games of their own, no shower of its own: calm=weather,games in the address, src/engine/testflags.js)
   let last = '';
   page.on('pageerror', (e) => errors.push(`${e.message} (tug, after "${last}"; ${(e.stack ?? '').split('\n').slice(1, 4).map((l) => l.trim()).join(' < ')})`));
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
   const state = (js) => page.evaluate(js);
-  const until = (js, ms = 60000) => page.waitForFunction(js, null, { timeout: ms, polling: 100 });
-  await page.goto(base + '/?try=play-together&autostart=1&q=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
+  const until = (js, ms = 60000) => gameWait(page, js, ms, 100);
+  await page.goto(base + '/?try=play-together&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&fast=8&still=0&nosw=1', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length === 3', 30000);
   await state('(game.save.settings.ouch = false, game.save.playT = -1e9, 1)');
   await until('game.mode === "play" && game.actors.every((a) => !a.frozen)', 30000);

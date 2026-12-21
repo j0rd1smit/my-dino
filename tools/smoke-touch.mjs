@@ -10,6 +10,7 @@
 // Every wait is on the game's own clock or state, never the wall clock alone.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 /** ctx: { page, state, until, check, cdp }. */
 export async function touchSteps({ page, state, until, check, cdp }) {
@@ -123,7 +124,13 @@ export async function touchSteps({ page, state, until, check, cdp }) {
     const at = await state(`(() => { const a = __t.by("stegosaurus"); game.wishes.start(a, "cuddle").actT = 1e9;
       const b = game.items.spawnBall(); const c = game.camera.position, dx = c.x - a.pos.x, dz = c.z - a.pos.z, n = Math.hypot(dx, dz), s = a.radius + 0.1; // (at its feet, beside its chest: the ball's generous reach covers the chest)
       b.pos.set(a.pos.x + dx / n * 0.25 + dz / n * s, b.radius, a.pos.z + dz / n * 0.25 - dx / n * s); b.vel.set(0, 0, 0);
-      game.items.update(0); return __t.onBody(a); })()`);
+      game.items.update(0);
+      // (a spot on its body and off the ball's own picture: where the ball itself is under the finger the ball takes it,
+      // as it should; seen when the park's layout put the ball in front of the chest from the camera)
+      const V = a.pos.constructor, ce = a.centre(new V()), own = b.radius * 1.6 + 0.05;
+      for (const dy of [0, 0.15, -0.1, 0.3, 0.45]) { const [x, y] = __t.xy(ce.clone().setY(ce.y + dy)); const r = game._ray(x, y);
+        if (__t.onPark(x, y) && game._pickActor(r) === a && game._ray(x, y).distanceToPoint(b.pos.clone().setY(Math.max(b.pos.y, 0.12))) > own) return [x, y]; }
+      return null; })()`);
     const ballFirst = at && await state(`game.items.pick(game._ray(${at[0]}, ${at[1]}))?.kind === 'ball'`);
     if (at) await state(`(__t.ev('pointerdown', ${JSON.stringify(at)}), 1)`);
     const kind = await state('[...game.pointers.values()].map((P) => P.kind).join()');
@@ -157,16 +164,15 @@ export async function touchSteps({ page, state, until, check, cdp }) {
 export async function runTouch({ browser, base, check, errors }) {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true });
   const page = await ctx.newPage();
-  // (no games of their own and no shower, as in the suite)
-  await page.addInitScript(() => { const i = setInterval(() => { const G = window.game; if (!G?.together || G.__tOff) return; G.__tOff = true; G.together.off = true; const W = G.weather, s = W.start.bind(W); W.start = (why) => (why === 'test' ? s(why) : false); clearInterval(i); }, 20); });
+  // (as in the full suite: no games of their own, no shower of its own: calm=weather,games in the address, src/engine/testflags.js)
   let last = '';
   page.on('pageerror', (e) => errors.push(`${e.message} (touch, after "${last}"; ${(e.stack ?? '').split('\n').slice(1, 4).map((l) => l.trim()).join(' < ')})`));
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
   const cdp = await ctx.newCDPSession(page);
   if (+process.env.CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
   const state = (js) => page.evaluate(js);
-  const until = (js, ms = 60000) => page.waitForFunction(js, null, { timeout: ms, polling: 100 });
-  await page.goto(base + '/?try=play-together&autostart=1&q=1&fast=8&still=0&nosw=1', { waitUntil: 'load' });
+  const until = (js, ms = 60000) => gameWait(page, js, ms, 100);
+  await page.goto(base + '/?try=play-together&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&fast=8&still=0&nosw=1', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length === 3', 30000);
   await state('(game.save.settings.ouch = false, game.save.playT = -1e9, 1)');
   await until('game.mode === "play"', 30000);

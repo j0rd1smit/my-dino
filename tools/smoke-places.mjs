@@ -12,6 +12,7 @@
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { SPECIES } from '../src/dino/species.js';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 const OPEN = Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'whistle'].map((k) => [k, true]));
 const SLOT = 'my-dino-save-v1';
@@ -21,13 +22,12 @@ export async function placesSteps({ browser, base, check }) {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   const tp = await ctx.newPage();
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(tp)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
-  // (no games of their own, no shower of its own: these steps are about where a nest goes)
-  await tp.addInitScript(() => { const i = setInterval(() => { const G = window.game; if (!G?.together || G.__plOff) return; G.__plOff = true; G.together.off = true; const W = G.weather, s = W.start.bind(W); W.start = (why) => (why === 'test' ? s(why) : false); clearInterval(i); }, 20); });
+  // (as in the full suite: no games of their own, no shower of its own: calm=weather,games in the address, src/engine/testflags.js)
   const errs = [];
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
-  const wait = (js, ms = 60000) => tp.waitForFunction(js, null, { timeout: ms, polling: 100 }).then(() => true, () => false);
+  const wait = (js, ms = 60000) => gameWait(tp, js, ms, 100).then(() => true, () => false);
   const gameSeconds = async (sec) => { await state('(window.__plT = game.time, 1)'); await wait(`game.time > window.__plT + ${sec}`, 90000); };
   // (nothing asks for anything, nobody gets a bump or a pile, no favourite thing of its own accord: only nests)
   const calm = '(game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), 1)';
@@ -40,13 +40,13 @@ export async function placesSteps({ browser, base, check }) {
   const openPark = async (save) => {
     await tp.goto(base + '/about/', { waitUntil: 'load' });
     await state(`(localStorage.clear(), localStorage.setItem(${JSON.stringify(SLOT)}, ${JSON.stringify(JSON.stringify(save))}), 1)`);
-    await tp.goto(base + '/?autostart=1&q=1&nosw=1&still=0&fast=4', { waitUntil: 'load' });
+    await tp.goto(base + '/?autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
     await wait('window.game && game.started && game.mode === "play" && game.actors.length > 0');
     await state(calm);
   };
 
   // 1. a full valley (four, the youngest about to be a kid) and no beach yet: the nest opens the beach and waits there
-  await tp.goto(base + '/?try=valley-full&autostart=1&q=1&nosw=1&still=0&fast=4', { waitUntil: 'load' });
+  await tp.goto(base + '/?try=valley-full&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
   await wait('window.game && game.started && game.mode === "play" && game.actors.length === 4');
   await state(calm);
   // (one point more makes the youngest a kid; a later baby grows at BABY_RATE, so it starts just under 20)
@@ -73,7 +73,7 @@ export async function placesSteps({ browser, base, check }) {
   await wait('game.save.area === "valley" && !game.travelling', 20000);
   await state('(() => { game.save.stars = 0; game._updateMeter(); game.save.areas.beach.pending = { kind: "gift", sp: [] }; const d = game.save.dinos.find((x) => x.area === "beach"); d.xp = 25; game.persist(); game._checkMeter(); return 1; })()'); // (time stands still in the beach: it grew in the save)
   const snow = await wait('game.save.areas.snow?.pending?.kind === "egg"', 20000);
-  await tp.waitForTimeout(800);
+  await tp.waitForTimeout(800); // (the nest flies into its window, on the clock)
   const three = JSON.parse(await state(where));
   check('…a gift box waiting in the only place with room: the nest opens the snow instead, and the box stays where it was',
     snow && three.owned.join() === 'valley,beach,snow' && three.pending.beach === 'gift' && three.wins.includes('snow:nest') && await state(roomOk), JSON.stringify(three));
@@ -105,7 +105,7 @@ export async function placesSteps({ browser, base, check }) {
   const sp5 = Object.keys(SPECIES).slice(0, 5);
   await openPark({ v: 5, open: OPEN, unlocked: ['look'], intro: 9, wishes: 30, stars: 0, rewards: 1, area: 'valley', settings: { ouch: false, poop: false },
     dinos: sp5.map((sp, i) => ({ id: i + 1, sp, seed: i + 3, xp: i === 4 ? 3 : 90, area: 'valley' })) });
-  await tp.waitForTimeout(800);
+  await tp.waitForTimeout(800); // (wall clock: the windows and the nest settle)
   const five = JSON.parse(await state(where));
   check('a loaded park with five in one place: four here (the newest baby among them), the fifth lives in the beach that opened, two windows',
     five.owned.join() === 'valley,beach' && five.lives.valley === 4 && five.lives.beach === 1 && five.wins.length === 2 && await state('game.actors.length === 4 && game.livesIn("valley").some((d) => d.id === 5)'),

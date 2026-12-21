@@ -9,18 +9,18 @@
 // the palm, 15 s for a learner, a tap on a bubble shows where; #150 the gift box first) and the red ✕ (#137).
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { gameWait, advance } from './smoke-lib.mjs';
 
 /** ctx: { browser, base, check }. */
 export async function coachSteps({ browser, base, check }) {
   const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
   const tp = await ctx.newPage();
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(tp)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
-  await tp.addInitScript(() => { const i = setInterval(() => { const G = window.game; if (!G?.together || G.__cOff) return; G.__cOff = true; G.together.off = true; const W = G.weather, s = W.start.bind(W); W.start = (why) => (why === 'test' ? s(why) : false); clearInterval(i); }, 20); });
   const errs = [];
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
-  const wait = (js, ms = 30000) => tp.waitForFunction(js, null, { timeout: ms, polling: 100 }).then(() => true, () => false);
+  const wait = (js, ms = 30000) => gameWait(tp, js, ms, 100).then(() => true, () => false);
   // game seconds, stepped in the page (the coach runs in Game.step)
   const run = (sec, until = 'false') => state(`(() => { for (let i = 0; i < ${sec} * 20; i++) { game.step(0.05); if (${until}) return +game.time.toFixed(2); } return null; })()`);
   // nothing asks for anything, nothing of its own accord; the hand's log starts empty
@@ -31,7 +31,7 @@ export async function coachSteps({ browser, base, check }) {
   const shows = (skill) => state(`game.coach.log.filter((e) => e.skill === '${skill}').map((e) => e.t)`);
   const hand = `(() => { const h = game.hud.hand; return h && h.classList.contains('show') ? { x: parseFloat(h.style.left), y: parseFloat(h.style.top) } : null; })()`;
 
-  await tp.goto(base + '/?try=baby-grows&autostart=1&q=1&nosw=1&still=0&fast=1', { waitUntil: 'load' });
+  await tp.goto(base + '/?try=baby-grows&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=1', { waitUntil: 'load' });
   await wait('window.game && game.started && game.mode === "play" && game.actors.length === 1', 60000);
   await state('(game.openAll(), 1)'); // (every button in place, nothing waiting to pop in: the steps below choose what arrives)
   await state(calm);
@@ -161,7 +161,7 @@ export async function coachSteps({ browser, base, check }) {
   await state('(game.items.clear(), __A.stop(), __A.setState("idle"), __A.idleFor = 30, window.__st = game.save.stars, game.wishes.start(__A, "food", __food), game.wishes.of(__A).actT = 1e9, 1)');
   await run(6, 'game.fx.bubbles.some((x) => x.actor === __A && x.sr) && !__A.busy');
   const bAt = await tapBubble();
-  await tp.waitForTimeout(200);
+  await tp.waitForTimeout(200); // (wall clock: the bubble's tap is answered on the next frames)
   const tShow = await run(3, 'game.coach.log.some((e) => e.skill === "feed")');
   const showMe = await state('({ open: game.hud.open, want: document.querySelector(".pocket .item.want")?.dataset.id ?? null, wish: game.wishes.of(__A)?.kind ?? null, stars: game.save.stars - window.__st, L: game.coach.log.find((e) => e.skill === "feed") ?? null })');
   check('…a tap on a hungry one\'s bubble opens the food pocket with that food ringed, and the hand comes at once (no star, the wish still open)',
@@ -181,7 +181,7 @@ export async function coachSteps({ browser, base, check }) {
   await run(4, 'game.present?.prop.landed');
   await run(15, 'game.fx.bubbles.some((x) => x.actor === __A && x.sr)'); // (it may go and look at the box first: its bubble rests meanwhile)
   const pAt = await tapBubble();
-  await tp.waitForTimeout(150);
+  await tp.waitForTimeout(150); // (wall clock: as above)
   const boxFirst = await state('({ open: game.hud.open, wob: +(game.present?.prop.wob ?? 0).toFixed(2), op: window.__op })');
   const soap = await state(`(() => { const P = game.present, box = P.pos.clone().setY(0.5), cam = game.camera.position;
     game.items.spawnBubbles(P.pos, 3); const b = game.items.bubbles[game.items.bubbles.length - 1]; b.pos.lerpVectors(cam, box, 0.85); b.mesh?.position.copy(b.pos); b.group?.position.copy(b.pos);
@@ -333,7 +333,7 @@ export async function coachSteps({ browser, base, check }) {
       vis: getComputedStyle(H.xBtn).visibility, op: +getComputedStyle(H.xBtn.parentNode).opacity, bg: getComputedStyle(H.xBtn).backgroundColor, W: innerWidth, H: innerHeight }; })()`;
   const apart = (a, b) => !a || !b || a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1];
   const xOk = (g, min) => g.x && g.x[2] >= g.W - 110 && g.x[1] <= 110 && g.x[2] - g.x[0] >= min && apart(g.x, g.meter) && apart(g.x, g.ledge) && apart(g.x, g.pocket) && g.vis === 'visible' && g.op === 1;
-  const xTap = async () => { const g = await state(xRect); await tp.mouse.click((g.x[0] + g.x[2]) / 2, (g.x[1] + g.x[3]) / 2); await tp.waitForTimeout(300); };
+  const xTap = async () => { const g = await state(xRect); await tp.mouse.click((g.x[0] + g.x[2]) / 2, (g.x[1] + g.x[3]) / 2); await tp.waitForTimeout(300); }; // (wall clock: the button answers on the next frames, a page animation)
   const palm = `(() => { const b = game.hud.xBtn, r = b.getBoundingClientRect(), o = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerType: 'touch' };
     b.dispatchEvent(new PointerEvent('pointerdown', { ...o, pointerId: 31 })); b.dispatchEvent(new PointerEvent('pointerdown', { ...o, pointerId: 32, clientX: o.clientX + 20 }));
     b.dispatchEvent(new PointerEvent('pointerup', { ...o, pointerId: 32 })); b.dispatchEvent(new PointerEvent('pointerup', { ...o, pointerId: 31 })); return game.mode; })()`;
@@ -348,7 +348,7 @@ export async function coachSteps({ browser, base, check }) {
   check('…a palm on it (two fingers) does not leave; a clean tap goes back to the park, and counts for its hand', palmVisit === 'visit' && outVisit.mode === 'play' && !outVisit.frozen && outVisit.learn === 1, JSON.stringify({ palmVisit, outVisit }));
   await state(calm);
   await state('(game.openLook(), 1)');
-  await wait('game.mode === "look"', 5000); await tp.waitForTimeout(500);
+  await wait('game.mode === "look"', 5000); await tp.waitForTimeout(500); // (wall clock: the binoculars' buttons settle, page animations)
   const inLook = await state(xRect), palmLook = await state(palm);
   await xTap();
   check('…in the binoculars too (the other top buttons hidden), and a clean tap puts them down', xOk(inLook, 64) && palmLook === 'look' && await state('game.mode') === 'play', JSON.stringify({ inLook, palmLook }));
@@ -391,10 +391,10 @@ export async function coachSteps({ browser, base, check }) {
   // pockets have no ✕: a tap on its own tile folds it, and so does a touch on the park
   await state(calm);
   const tileAt = await state('(() => { game.hud.openPocket("toys"); const r = game.hud.cats.toys.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
-  await tp.waitForTimeout(300); await tp.mouse.click(...tileAt); await tp.waitForTimeout(300);
+  await tp.waitForTimeout(300); await tp.mouse.click(...tileAt); await tp.waitForTimeout(300); // (wall clock: the pocket opens, a page animation) (and answers the tap)
   const byTile = await state('game.hud.open');
-  await state('(game.hud.openPocket("toys"), 1)'); await tp.waitForTimeout(300);
-  await tp.mouse.click(380, 150); await tp.waitForTimeout(300);
+  await state('(game.hud.openPocket("toys"), 1)'); await tp.waitForTimeout(300); // (wall clock: the pocket opens)
+  await tp.mouse.click(380, 150); await tp.waitForTimeout(300); // (wall clock: the tap on the park is answered)
   const byPark = await state('game.hud.open');
   check('a pocket (no ✕) folds when its own tile is tapped again, and on a touch on the park', byTile === null && byPark === null, JSON.stringify({ byTile, byPark }));
   // the grown-ups' pages close by themselves: the panel after a minute untouched, the parents' page after a minute and a half
@@ -460,10 +460,10 @@ export async function coachSteps({ browser, base, check }) {
   // a phone held sideways (844 × 390): the ✕ is smaller and still clear of the meter and the rail
   const pctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
   const pp = await pctx.newPage();
-  await pp.goto(base + '/?try=baby-grows&autostart=1&q=1&nosw=1&still=0&fast=1', { waitUntil: 'load' });
-  await pp.waitForFunction('window.game && game.started && game.mode === "play" && game.actors.length === 1', null, { timeout: 60000, polling: 100 });
+  await pp.goto(base + '/?try=baby-grows&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=1', { waitUntil: 'load' });
+  await gameWait(pp, 'window.game && game.started && game.mode === "play" && game.actors.length === 1', 60000, 100);
   await pp.evaluate('(game.openAll(), game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.openVisit(game.actors[0]), 1)');
-  await pp.waitForTimeout(800);
+  await pp.waitForTimeout(800); // (wall clock: the close-up's pockets and faces settle, page animations)
   const phone = await pp.evaluate(xRect);
   if (process.env.SHOTS) { await pp.screenshot({ path: process.env.SHOTS + '/x-844.png' }); }
   check('the ✕ on a phone held sideways: 50–64 px, top right, clear of the meter and the rail', xOk(phone, 50) && phone.x[2] - phone.x[0] <= 64, JSON.stringify(phone));
