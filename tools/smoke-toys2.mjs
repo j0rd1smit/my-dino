@@ -171,7 +171,7 @@ export async function toys2Steps({ state, until, check }) {
   await state(`(() => { const s = game.items.spawnSand(__t2.open()); s.wantDig = false; s.byChild = false; game.items.sandBath = true; return 1; })()`);
   await wait('__t2.pit()?.phase === "lie"', 30000);
   // (the play-together park has no Ankylosaurus: one is made to stand in for it by its species name only for this step)
-  const bath = await state(`new Promise((done) => { const a = __t2.by('triceratops'), sp = a.data.sp; a.data.sp = 'ankylosaurus'; const s = __t2.pit(); const t0 = game.time; let saw = false, side = 9, sunk = 0, tapped = null, wig = false;
+  const bath = await state(`new Promise((done) => { const a = __t2.by('triceratops'), sp = a.data.sp; a.data.sp = 'ankylosaurus'; const s = __t2.pit(); const t0 = game.time; let saw = false, side = 9, sunk = 0, tapped = null, wig = false, misses = [], tapT = -9;
     const M = game.mud, d0 = M.dirty.bind(M); let dirtied = 0; M.dirty = (x, ...r) => { if (x === a) dirtied++; return d0(x, ...r); }; // (the mud's own door: never opened by sand)
     if (!game.items._sandSend(s, a)) { a.data.sp = sp; M.dirty = d0; return done({ ok: false }); }
     const look = () => {
@@ -179,9 +179,9 @@ export async function toys2Steps({ state, until, check }) {
         saw = true; const cam = game.camera.position, toCam = Math.atan2(cam.x - s.pos.x, cam.z - s.pos.z);
         if (a.dig.F?.t > 0.5 && a.dig.F.t < 4) { side = Math.min(side, 1 - Math.abs(Math.sin(a.heading - toCam))); sunk = Math.min(sunk, a.hopY); }
         if (a.dig.wig > 0) wig = true;
-        if (!tapped && a.dig.F?.t > 1.2) { const c = a.centre(a.pos.clone()), p = __t2.screen(c); const n0 = game.items.sandTaps ?? 0; if (p) { __t2.tapAt(p); tapped = { sand: (game.items.sandTaps ?? 0) - n0, wig: a.dig.wig > 0, sel: game.mode }; } }
+        if ((!tapped || (tapped.sand === 0 && misses.length < 5 && game.time - tapT > 0.4)) && a.dig.F?.t > 1.2) { const c = a.centre(a.pos.clone()), p = __t2.screen(c); const n0 = game.items.sandTaps ?? 0; if (p) { if (tapped) misses.push(tapped.miss); const hit = game._pickActor(game._ray(p[0], p[1])); __t2.tapAt(p); tapT = game.time; tapped = { sand: (game.items.sandTaps ?? 0) - n0, wig: a.dig.wig > 0, sel: game.mode, miss: hit === a ? 'it' : hit ? hit.species : 'none' }; } } // (a tap that missed, as on a loaded runner once (#152): he taps again)
       }
-      if (!s.diggers.includes(a) || game.time - t0 > 30) { a.data.sp = sp; M.dirty = d0; return done({ ok: true, saw, dirtied, mud: !!a.mud, side: +side.toFixed(2), sunk: +sunk.toFixed(2), tapped, wig, state: a.state, t: +(game.time - t0).toFixed(1) }); }
+      if (!s.diggers.includes(a) || game.time - t0 > 30) { a.data.sp = sp; M.dirty = d0; return done({ ok: true, saw, dirtied, mud: !!a.mud, side: +side.toFixed(2), sunk: +sunk.toFixed(2), tapped, misses, wig, state: a.state, t: +(game.time - t0).toFixed(1) }); }
       requestAnimationFrame(look); };
     look(); })`);
   check('…an Ankylosaurus takes a sand bath in it (its wallow): across the picture, sunk in the sand, and it comes out clean (never muddied)', bath.ok && bath.saw && bath.dirtied === 0 && !bath.mud && bath.side < 0.3 && bath.sunk < -0.05, JSON.stringify(bath));
