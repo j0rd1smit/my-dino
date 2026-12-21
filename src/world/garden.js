@@ -61,7 +61,7 @@ export class Garden {
 
   _canStart() {
     const G = this.game;
-    return G.started && G.mode === 'play' && !G.night && !G.still && !G.rewards.active && !G.growShow && (G.save.wishes ?? 0) >= 4
+    return G.director.free('garden') && (G.save.wishes ?? 0) >= 4
       && !G.weather?.shower; // (not one of the things asked, #73: no "fewer than the most" here; still: nobody touching, #64)
   }
 

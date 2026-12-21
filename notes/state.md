@@ -59,7 +59,9 @@ Live: https://jordismit.com/my-dino/ · the grown-ups panel (hold the gear) show
   **hedge** clipped like a long-neck). 3, 5, 7, 9 … 20 stars. When everything is unlocked **no gift box comes any more**
   (owner: never a box with nothing in it; one used to open empty). The stars still come and stay in the
   full meter; a later version that adds new things pays one box at once and then the usual pace. A touch on the box
-  opens it whatever lies or floats in front of it (a soap bubble used to take that tap, #150).
+  opens it whatever lies or floats in front of it (a soap bubble used to take that tap, #150). A box never lands while the
+  album or the grown-ups' page is open (it comes when it closes), and a favourite thing that waits its turn comes by
+  itself after its pause (it used to wait for the next star, #78).
 - **Something new is easy to find** (#106): when a gift is opened its picture flies into the tile it lives in (an outfit
   into the door: dress-up is in the close-up). The new thing is **first in its pocket** with a little four-pointed twinkle
   in the corner, and its tile has the twinkle too, until he has used it (or it was shown three times). After the new

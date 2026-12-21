@@ -197,7 +197,7 @@ export class Together {
 
   childTug(rope, fan = null) {
     const G = this.G;
-    if (this.on || !G.started || G.mode !== 'play' || G.night || G.travelling || G.rewards.active || G.growShow || G.present || G.presentFlying || G.held) return null;
+    if (this.on || !G.director.free('game')) return null;
     const pair = this.tugPair(rope, null, fan);
     return pair ? this.start('tug', pair, { byChild: true }) : null;
   }
@@ -215,7 +215,7 @@ export class Together {
   /** He brought or flicked the big ball: a game of pass now, if two can play (it pays once: passPay). Returns the game, or null. */
   childPass(ball, fan = null) {
     const G = this.G;
-    if (this.on || !G.started || G.mode !== 'play' || G.night || G.travelling || G.rewards.active || G.growShow || G.present || G.presentFlying || G.held) return null;
+    if (this.on || !G.director.free('game')) return null;
     const pair = this.passPair(ball, null, fan);
     return pair ? this.start('pass', pair, { byChild: true }) : null;
   }
@@ -243,7 +243,7 @@ export class Together {
   /** He brought the seesaw or tapped it: a pair rides now, if two can (it pays once: seesawPay). Returns the game, or null. */
   childSeesaw(s, fan = null) {
     const G = this.G;
-    if (this.on || !G.started || G.mode !== 'play' || G.night || G.travelling || G.rewards.active || G.growShow || G.present || G.presentFlying || G.held) return null;
+    if (this.on || !G.director.free('game')) return null;
     const pair = this.seesawPair(s, null, fan);
     return pair ? this.start('seesaw', pair, { byChild: true }) : null;
   }
@@ -251,7 +251,7 @@ export class Together {
   /** Nobody to ride with: this one sits at the low end alone, and he is the other rider (his taps push). */
   soloSeesaw(s, a) {
     const G = this.G;
-    if (this.on || !s || s.gone || !s.landed || s.user || !G.started || G.mode !== 'play' || G.night || G.travelling || G.rewards.active || G.growShow || G.present || G.presentFlying || G.held) return null;
+    if (this.on || !s || s.gone || !s.landed || s.user || !G.director.free('game')) return null;
     return this.start('seesaw', [a], { byChild: true });
   }
 

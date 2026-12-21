@@ -1,5 +1,9 @@
 # My Dino: game-engine review of time, events, scenes and ordering (16 Dec 2026)
 
+**Status (21 Dec 2026):** steps 1–3 are built (`src/engine/director.js`, #78: one `STAGE` table, moments from the
+save every 0.5 s, the present's landing on game time), and steps 8 and 10 (#80: owned timers, the camera's owner).
+Step 4, 5 and 7 were solved differently earlier (#62, #64, #40). Step 6 is #60.
+
 Read-only review of `main` at 2129c02. "Verified" means I read the code path end to end. It does
 **not** mean I reproduced it in a browser. "Suspect" means plausible but not traced fully.
 Line numbers are for src/ at that commit.

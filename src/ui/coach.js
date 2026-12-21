@@ -159,7 +159,7 @@ export class Coach {
   /** A big moment: everybody watches, no hand at all. */
   _big() {
     const G = this.game;
-    return !G.started || G.mode === 'intro' || G.mode === 'reward' || !!G.rewards?.active || !!G.growShow || !!G.travelling || !!G.presentFlying;
+    return G.mode === 'intro' || G.mode === 'reward' || !G.director.free('coach');
   }
 
   /** Nothing may show now (a big moment, a sheet, a carried decoration, time standing still …). */

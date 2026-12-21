@@ -452,8 +452,8 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
     the machine. It also gives `game.every(fn)` / `game.unwatch(fn)`: fn runs after every step.
   - `game.advanceUntil(cond, gameSeconds)` steps the game without waiting for frames (0.05 ms a step;
     a drawn frame costs ~100 ms in software WebGL), drawing now and then so that the page's own
-    animations and timers go on; while a star or a present flies or a double tap waits on the wall
-    clock, it goes at a frame's pace. The suite's `until` is `gameWait` (tools/smoke-lib.mjs): the
+    animations and timers go on; while a star or a present flies, a trip's iris plays or a double tap
+    waits on the wall clock, it goes at a frame's pace. The suite's `until` is `gameWait` (tools/smoke-lib.mjs): the
     condition is checked after **every step** (a short phase cannot slip between two polls), and a
     timeout of `ms` is `ms / 1000 × fast` game seconds, then the rest of `ms` as a plain poll (a sound,
     a page load). A condition that reads the page (`document.`, `classList`, a style, a rectangle …) is
@@ -475,10 +475,11 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   tap rhythm the game times with `performance.now()`) and says so in a comment. A navigation the page
   starts by itself (a hash change, another copy saving) is waited for with `page.waitForEvent('load')`:
   `gameWait` answers at once from the old page, where `waitForFunction` used to ride the reload out.
-- What stays on the wall clock in the game (#78 step 1 takes most of it off): the star's and the
-  present's flights (hud.js), a double tap's wait (`_visitDue`), the whistle's and the windows' tap
-  windows, held presses. Those are not deterministic between runs; advanceUntil slows down for the
-  first three.
+- What runs on the wall clock in the game: the star's and the present's flights (hud.js; since #78 only
+  their pictures), the iris of a trip (`travelling` until it ends), a double tap's wait (`_visitDue`),
+  the whistle's and the windows' tap windows, held presses. They are not deterministic between runs, so
+  advanceUntil goes at a frame's pace through the flights, the iris and the double tap: a timers step
+  (#80) saw a 4-second timer fire in the middle of a trip that stepping at full speed had stretched.
 - Budgets: a step ≤ 5 s, a section ≤ 30 s, the CI smoke ≤ 90 s. Wait timeouts are 3–5 times
   the normal time, never a flat minute.
 - Read the effect, not the same frame. Wait for a popping-in button's animation. Check that a
@@ -1940,3 +1941,28 @@ A fresh reviewer found four ways a needed hand never came, none visible in the p
   system asks its own question (`landed`, `phase`, `G.obstacles`, `_inUse`). The cheap way to answer all of them was to
   make a held toy look as if it were still dropping in (`landed` false / `phase` 'drop'), take its circles out of
   `G.obstacles`, and skip its own `update` (Items calls `_hold` instead).
+
+## The director and owned timers (#78, #80, 21 Dec 2026)
+
+- **State-derived logic undoes test hacks.** Several smoke steps "put a waiting present aside" with
+  `game.present = null` and left `here.pending` in the save. While moments were started only by events (a star
+  landing), nothing noticed. The director looks at the save every half second, saw a box owed and landed it again
+  in the middle of the ouch steps (the close-up was then refused). The game was right; the steps now also
+  `game.director.hold(1e9)`. Rule: a test that hides state must hide it from everything that derives from it, or
+  change the state for real (`_presentAway()` and clear `here.pending`).
+- **Cancelling must reach the timers of the current step.** `Game.step` takes the due timers out of the list before
+  running them, so a `cancel(owner)` from one of them first missed a later one due in the same step. The new smoke
+  step caught it at once (a timer cancelled by the one before it still ran). `cancel` now also marks `_due`.
+- **Keep the old blockers when centralising.** Every kind in `STAGE` was given exactly the facts its old test had
+  (the table step in `tools/smoke-director.mjs` pins them); only one was added on purpose (moments wait under the
+  album). Unifying them all would have changed when rain, piles or games may start, and that is a design decision,
+  not a refactor.
+- **Polling changes the pace, not only the order.** The review of the director: moments started by events came
+  "just after a kind act" by accident; polled, they come the moment the stage is free, which can be while he carries
+  food or right after another moment (a nest sent elsewhere, then a box 0.5 s later). Polling needs its own pause
+  and must name what a child is in the middle of (`held`, `playing`), not only the big scenes.
+- **Two clocks need a hand-over.** With the landing on game time and the picture on the wall clock, a slow tablet
+  (game time runs slower below 20 fps) showed a second with no box anywhere. The picture now waits for the game.
+- **Two servers on one port.** A helper had a baseline copy of the site served on the port I picked; my server died
+  with EADDRINUSE and my first quick smoke silently tested the wrong code. Check that the server serves the new file
+  (`curl -s -o /dev/null -w "%{http_code}" …/src/engine/director.js`) before trusting a run.

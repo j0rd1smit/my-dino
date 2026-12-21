@@ -93,7 +93,7 @@ export function learnFx(G, a) {
   G.fx.confetti(a.bubbleAnchor(), 26);
   G.fx.sparkle(a.centre(_w), 14, 0.3 + 0.2 * a.model.scale);
   G.audio.sfx('heal');
-  for (const o of G.actors) if (o !== a && !o.busy && !o.asleep && !o.removed && !o.script) G.after(0.2 + Math.random() * 0.6, () => { if (!o.busy && !o.asleep && !o.removed && !o.script) o.play(Math.random() < 0.5 ? 'cheer' : 'hop'); });
+  for (const o of G.actors) if (o !== a && !o.busy && !o.asleep && !o.removed && !o.script) G.after(0.2 + Math.random() * 0.6, () => { if (!o.busy && !o.asleep && !o.removed && !o.script) o.play(Math.random() < 0.5 ? 'cheer' : 'hop'); }, o);
 }
 
 export class Learning {
@@ -199,7 +199,7 @@ export class Learning {
       if (V.trick(k, { learn: true })) this.nextAt = G.time + GAP;
       return;
     }
-    if (G.mode !== 'play' || G.night || G.still || G.travelling || G.rewards?.active || G.growShow || G.presentFlying || G.held) return;
+    if (!G.director.free('learn')) return;
     for (const a of G.actors) {
       const k = this.due(a);
       if (!k || a.frozen || a.asleep || a.busy || a.script || a.growing || a.watching || G.wishes?.of(a) || !['idle', 'walk'].includes(a.state)) continue;
