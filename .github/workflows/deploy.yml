@@ -145,7 +145,7 @@ jobs:
   full:
     if: github.event_name == 'schedule' || inputs.full
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35 # (the full suite took 19–24 min on CI in December 2026: room for a slow runner; it never holds up a deploy)
     concurrency:
       group: full-smoke
       cancel-in-progress: true
