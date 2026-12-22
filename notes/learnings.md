@@ -1988,3 +1988,7 @@ mistake in the tests; the fourth was a real, small game bug.
 - **A fix for one kind of a thing must reach its siblings.** #126 taught standBeside to avoid a nest or a gift box,
   but the log and the tent choose their spot with their own code: a Parasaurolophus still walked into a nest at the
   near end of its log. The shared check is now `passingOf` in dino/favourites.js; a new spot rule must use it.
+- **A big dinosaur's head is in front of what stands below it.** The full run before this push: the drum in the middle
+  could not be grabbed, because the grown Brachiosaurus stood behind it with its head out over it (the game rightly
+  gives that touch to the dinosaur). A step that touches a small thing first sends the others to the back corners
+  (`__ta.only`), as the step before it already did; `__ta.covered(t)` now says in a failure line what took the touch.

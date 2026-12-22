@@ -62,7 +62,7 @@ export async function toysAwaySteps({ state, until, check }) {
         let from = this.reach(t);
         for (let i = 0; i < 40 && !from; i++) { await frame(); from = this.reach(t); } // (somebody walking in front of it: a moment later)
         const R = { from, carry: [], kind: null };
-        if (!from) R.why = this.dump();
+        if (!from) R.why = this.dump() + ' covered: ' + JSON.stringify(this.covered(t));
         if (!from) return R;
         this.ev('pointerdown', ...from);
         R.kind = [...G.pointers.values()].map((P) => P.kind).join();
@@ -74,6 +74,9 @@ export async function toysAwaySteps({ state, until, check }) {
         if (up) this.ev('pointerup', ...to);
         return R;
       },
+      // (for a failure line: what takes a touch on the toy's middle – an element over the canvas, or a dinosaur in front)
+      covered(t) { const c = t.pos.clone().setY(0.2).project(G.camera), x = (c.x + 1) / 2 * innerWidth, y = (1 - c.y) / 2 * innerHeight, el = document.elementFromPoint(x, y);
+        if (el !== G.canvas) return { el: el ? (el.id || el.className || el.tagName) : null }; const ray = G._ray(x, y), a = G._pickActor(ray); return { pick: I.pick(ray)?.kind ?? null, actor: a ? a.data.sp : null }; },
       box() { return [innerWidth / 2, innerHeight - Math.min(40, G.hud.bottomInset * 0.4)]; }, // (over the toy box: in the strip the buttons leave)
       f(v) { return [+v.x.toFixed(2), +v.z.toFixed(2)]; },
       dump() { return JSON.stringify({ mode: G.mode, night: G.night, carry: document.getElementById('hud').dataset.carry ?? '-', pointers: [...G.pointers.values()].map((P) => P.kind),
@@ -159,7 +162,9 @@ export async function toysAwaySteps({ state, until, check }) {
   check('…let go beyond the fence it lands inside the park', d5b.held && inside, JSON.stringify(d5b) + (inside ? '' : await dump()));
 
   // 6. the night falls while the drum is in his hand: it goes with the other toys, the toy box goes, nothing is stuck
-  await state('(window.__dr = game.items.spawnDrum(__ta.at(0, -0.1)), 1)'); // (taken out again in the middle: by the fence it may stand under the buttons)
+  // (taken out again in the middle: by the fence it may stand under the buttons; the others to the back corners first: a grown
+  // Brachiosaurus standing behind the middle holds its head out over the drum, and a touch there is its own – full run 22 Dec 2026)
+  await state('(__ta.only("triceratops"), window.__dr = game.items.spawnDrum(__ta.at(0, -0.1)), 1)');
   await wait('window.__dr.landed && window.__dr.beatT <= 0', 20000);
   const d6 = await state(`(async () => __ta.drag(window.__dr, __ta.screen(__ta.at(0, 0.2)), false))()`);
   await state('(game.setNight(true), 1)');
@@ -168,6 +173,7 @@ export async function toysAwaySteps({ state, until, check }) {
   check('the night falls while a toy is carried: it goes with the other toys and the toy box goes', d6.held && night && await state('game.pointers.size === 0'), JSON.stringify(d6) + (night ? '' : await dump()));
   await state('(game.setNight(false), 1)');
   await wait('!game.night', 10000);
+  await state('__ta.free()');
 
   // 7. the kite and the tug rope lying unused (owner on #127: "you should be able to remove them to clean up"): a drag takes
   // it to the toy box and it is put away; whoever his touch sent for it turns back; let go elsewhere, it just lies there
