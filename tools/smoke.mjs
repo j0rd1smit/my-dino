@@ -2060,10 +2060,12 @@ await section('toys', async () => {
     window.__dn = I.danced ?? 0; d.beatT = 0;
     const p = d.pos.clone().setY(0.3).project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight];
   });
-  const onDrum = await tp.evaluate(([x, y]) => game.items.pick(game._ray(x, y))?.kind ?? null, dz);
+  await advance(tp, 0.2); // (a few steps in game time: the dinosaurs' bodies are drawn where they now stand, not still in front of the drum where the frisbee was brought; a slow machine may draw no frame between two evaluates – nightly 22 Dec 2026)
+  const onDrum = await tp.evaluate(([x, y]) => { const r = game._ray(x, y), a = game._pickActor(r); return { it: game.items.pick(r)?.kind ?? null, actor: a ? a.data.sp : null, mode: game.mode, held: game.held?.id ?? null }; }, dz);
   await tp.mouse.click(...dz);
+  await gameWait(tp, '(game.items.danced ?? 0) - window.__dn >= 2', 10000).catch(() => {});
   const drum = await tp.evaluate(() => ({ danced: (game.items.danced ?? 0) - window.__dn, dancing: game.actors.filter((a) => a.emoteName === 'dance' && a.emote).length, n: game.actors.length, hit: +game.items.drums[0].hit.toFixed(2) }));
-  check('toys: a tap on the drum makes a beat and the dinosaurs near it dance (#107)', onDrum === 'drum' && drum.danced >= 2 && drum.dancing >= 2 && errs.length === 0, JSON.stringify({ onDrum, drum, errs }));
+  check('toys: a tap on the drum makes a beat and the dinosaurs near it dance (#107)', onDrum.it === 'drum' && drum.danced >= 2 && drum.dancing >= 2 && errs.length === 0, JSON.stringify({ onDrum, drum, errs }));
   await ctx.close();
 });
 

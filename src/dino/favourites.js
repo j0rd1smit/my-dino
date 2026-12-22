@@ -64,13 +64,20 @@ function standOn(a, it, F, back = 0) {
  * right and a little behind it if there is room (the face turns towards the child), else
  * wherever the paddock allows.
  */
+/**
+ * Can a stand at p, or is a gift box, a nest, a seesaw or a trampoline in the way? (It could never get there, and gave
+ * up on every visit after 16 s, #126.) Decorations are not counted here: standBeside weighs them on its own.
+ */
+function passingOf(G, a, p) {
+  return !(G.obstacles ?? []).some((o) => Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.6)
+    && !(G.items?.tramps ?? []).some((o) => !o.gone && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.7 + 0.1);
+}
+
 function standBeside(G, a, it, F, dist) {
   const c = it.pos, sx = a.pos.x <= c.x ? -1 : 1;
   const dirs = [[sx, -0.3], [-sx, -0.3], [sx, 0.3], [-sx, 0.3], [0, 1], [-c.x, -c.z], [sx, -1], [-sx, -1]]; // (the last two, in front of it, only when every other side is taken)
-  // (not in a decoration, nor in a gift box, a nest, a seesaw or on a trampoline standing beside it: it could never
-  // get there, and gave up on every visit after 16 s, #126)
-  const passing = (p) => !(G.obstacles ?? []).some((o) => Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.6)
-    && !(G.items?.tramps ?? []).some((o) => !o.gone && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.7 + 0.1);
+  // (not in a decoration, nor in a gift box, a nest, a seesaw or on a trampoline standing beside it: passing, #126)
+  const passing = (p) => passingOf(G, a, p);
   const free = (p) => passing(p) && !G.decor.list.some((o) => o !== it && o.solid && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.solid + a.radius * 0.6);
   let best = null, edge = null, first = null;
   for (const [x, z] of dirs) {
@@ -368,7 +375,13 @@ const ACTS = {
       // straight across: the end on its own side. And never an end that is outside the paddock
       let s = Math.abs(ax.z) > 0.25 ? Math.sign(ax.z) : (a.pos.x - it.pos.x) * ax.x + (a.pos.z - it.pos.z) * ax.z >= 0 ? 1 : -1;
       let p = it.pos.clone().addScaledVector(ax, s * d);
-      if (G.world.clamp(p.clone(), a.radius * 0.6).distanceTo(p) > 0.05) { s = -s; p = it.pos.clone().addScaledVector(ax, s * d); }
+      // (the other end when this one is outside the paddock, or a nest or a gift box stands at it; both taken: no visit now,
+      // it tries again later – the smoke step caught a Parasaurolophus walking into the nest at its log, #126)
+      const out = (q) => G.world.clamp(q.clone(), a.radius * 0.6).distanceTo(q) > 0.05;
+      if (out(p) || !passingOf(G, a, p)) {
+        s = -s; p = it.pos.clone().addScaledVector(ax, s * d);
+        if (!passingOf(G, a, G.world.clamp(p.clone(), a.radius * 0.6))) return null;
+      }
       F.side = s;
       F.face = Math.atan2(-ax.x * s, -ax.z * s);
       return G.world.clamp(p, a.radius * 0.6);
@@ -554,6 +567,7 @@ export const VISITS = {
       const [fr, bk] = ends(a), D = TENT.d, f = tentDir(it);
       F.f = f;
       F.door = it.pos.clone().addScaledVector(f, D + fr + 0.1); // the snout at the door
+      if (!passingOf(M.game, a, F.door)) return null; // (a nest or a gift box at the door: no visit now, later; #126)
       F.inn = it.pos.clone().addScaledVector(f, ((D - bk - 0.05) + (fr - D + 0.05)) / 2); // all of it inside
       F.peek = it.pos.clone().addScaledVector(f, Math.min(D + 0.35 - fr, D - bk * 0.5)); // turned round: the head out of the door (the rest inside)
       F.out = it.pos.clone().addScaledVector(f, D + bk + 0.3); // out, its tail past the door

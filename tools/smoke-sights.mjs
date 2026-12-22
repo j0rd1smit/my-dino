@@ -88,11 +88,18 @@ export async function sightSteps({ page, state, until, check, alone = false }) {
       if (!await wait(`game.sights.all().some((s) => s.id === '${id}')`, 60000)) return { id, there: false };
       level = await state(`game.sights.all().find((s) => s.id === '${id}')?.level ?? null`);
       if (await state('game.mode') !== 'look') await state('(game.openLook(), 1)');
-      await state(`(() => { const s = game.sights.all().find((x) => x.id === '${id}'); if (!s) return; const v = s.pos.clone().sub(game.camera.position), B = game.world.binoc, L = game.lookout;
-        B.yaw = Math.atan2(v.x, -v.z); B.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); B.fov = 16; L.idle = -1.5; L.aim = null; L.paid.set('${id}', game.time); game.idle = 0; })()`); // (paid: no star, this run's star meter stays as it was)
+      // (the glass is held on it at every step until it is named, as a child holds it still: the camera still eases to where
+      // he stands as the binoculars come up, so one aim from where it was a moment ago can rest the glass on the snail
+      // next to it instead – nightly 22 Dec 2026. What the glass rested on is recorded for the failure line.)
+      await state(`(() => { const L = game.lookout, B = game.world.binoc; window.__rest = [];
+        const aim = () => { const s = game.sights.all().find((x) => x.id === '${id}'); if (!s || !game.world.binoc) return; const v = s.pos.clone().sub(game.camera.position);
+          B.yaw = Math.atan2(v.x, -v.z); B.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); B.fov = 16; L.idle = -1.5; game.idle = 0;
+          if (L.aim && window.__rest.at(-1) !== L.aim) window.__rest.push(L.aim); };
+        L.aim = null; L.paid.set('${id}', game.time); aim(); window.__aimF = game.every ? game.every(aim) : null; })()`); // (paid: no star, this run's star meter stays as it was)
       said = await wait(`game.lookout.said.has('${id}') || !game.sights.all().some((s) => s.id === '${id}')`, 30000) && await state(`game.lookout.said.has('${id}')`);
+      await state('(window.__aimF && game.unwatch(window.__aimF), window.__aimF = null, 1)');
     }
-    return { id, level, said, found: await state(`game.save.found.includes('${id}')`), names: await state('window.__shown'), twinkle: await state(twinkle) };
+    return { id, level, said, found: await state(`game.save.found.includes('${id}')`), names: await state('window.__shown'), twinkle: await state(twinkle), rested: await state('window.__rest') };
   };
   const q = await find('quetzalcoatlus');
   check('…the Quetzalcoatlus high in the sky (easy) is found and named; the binoculars still twinkle for the geyser', q.level === 1 && q.said && q.found && q.names.includes('Quetzalcoatlus') && q.twinkle, JSON.stringify(q));

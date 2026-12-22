@@ -95,10 +95,15 @@ export async function touchSteps({ page, state, until, check, cdp }) {
     check('…let go far from everybody it lies on the grass, nobody is given it, and a touch on it takes it back in the hand',
       !!to && lies && await state('game.held?.id === "fern" && !game.items.foods.some((f) => !f.gone)'), JSON.stringify({ to, at, lies }));
     // a quick second tap on the picture (a small finger's double tap) keeps it in the hand; one a moment later puts it down
+    // (the fern taken back is gone but stays in the list until the next step: count the ones that are not gone; a slow machine may run no frame between two evaluates – nightly 22 Dec 2026)
+    const lying = '(game.items.foods.filter((f) => !f.gone).length)';
+    const before = await state(`({ lying: ${lying}, mode: game.mode, held: game.held?.id ?? null })`);
     await state('(game._clearHeld(), game.hold("fern"), game.hold("fern"), 1)');
     const kept = await state('game.held?.id === "fern"');
-    await state('(game.held.at -= 1000, game.hold("fern"), 1)');
-    check('…a quick second tap on the food picture keeps it in the hand; the same picture a moment later puts it down', kept && await state('!game.held && game.items.foods.length === 1'));
+    await state('(game.held && (game.held.at -= 1000), game.hold("fern"), 1)');
+    const after = await state(`({ lying: ${lying}, held: game.held?.id ?? null, mode: game.mode })`);
+    check('…a quick second tap on the food picture keeps it in the hand; the same picture a moment later puts it down',
+      before.lying === 0 && kept && !after.held && after.lying === 1, JSON.stringify({ before, kept, after }));
   }
   // 3. #131: taps alone answer "stroke me", once; a short stroke does too
   {

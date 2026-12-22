@@ -1966,3 +1966,25 @@ A fresh reviewer found four ways a needed hand never came, none visible in the p
 - **Two servers on one port.** A helper had a baseline copy of the site served on the port I picked; my server died
   with EADDRINUSE and my first quick smoke silently tested the wrong code. Check that the server serves the new file
   (`curl -s -o /dev/null -w "%{http_code}" …/src/engine/director.js`) before trusting a run.
+
+## The first nightly on the deterministic suite (22 Dec 2026)
+
+The nightly run after #60 failed four steps (three causes) that passed every time here, also at CPU=4. Three were one
+mistake in the tests; the fourth was a real, small game bug.
+
+- **No frame is promised between two `evaluate` calls.** CI runs real Chrome on a slower machine; there a second
+  evaluate can arrive before the page drew a frame, so nothing the game does *in a step* has happened yet:
+  - the drum: the dinosaurs were moved away from it, then it was tapped – but a touch picks dinosaurs by their bones,
+    and bones move only in a step, so a dinosaur still stood (for the touch) in front of the drum;
+  - the food picture: the fern taken back is `gone` but leaves `items.foods` only in the next step, so
+    `foods.length === 1` counted it;
+  - the binoculars: the camera eases to where he stands as they come up; an aim computed from the camera of a
+    moment ago rested the glass on the snail next to the geyser.
+  Rule: after a test moves something, `await advance(page, 0.2)` before a touch depends on it; count what is *not
+  gone*, not a list's length; a check that needs the game to answer a touch waits for the answer (`gameWait`), it
+  does not read straight after the click; and something the test must keep doing while the game runs (holding the
+  glass on a target) goes in `game.every(fn)`, not in one evaluate. Print the values a check reads, so a nightly
+  failure explains itself (the old food step printed nothing).
+- **A fix for one kind of a thing must reach its siblings.** #126 taught standBeside to avoid a nest or a gift box,
+  but the log and the tent choose their spot with their own code: a Parasaurolophus still walked into a nest at the
+  near end of its log. The shared check is now `passingOf` in dino/favourites.js; a new spot rule must use it.
