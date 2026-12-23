@@ -1992,3 +1992,13 @@ mistake in the tests; the fourth was a real, small game bug.
   could not be grabbed, because the grown Brachiosaurus stood behind it with its head out over it (the game rightly
   gives that touch to the dinosaur). A step that touches a small thing first sends the others to the back corners
   (`__ta.only`), as the step before it already did; `__ta.covered(t)` now says in a failure line what took the touch.
+
+## A hold that measured itself with two clocks (23 Dec 2026)
+
+The new hold ring (engine/screen.js holdToAct) first timed the press with `performance.now()` at pointerdown and the
+frame's own timestamp (the argument requestAnimationFrame passes) after that. In a real browser they agree; on the
+smoke test's main page an earlier step moves `performance.now()` ahead (the double-tap steps fake the clock), so the
+ring's progress came out negative and it never filled – only the release (which measures with `performance.now()`)
+still fired it. Rule: measure a duration with one clock at both ends; in this game that is `performance.now()` (the
+tests may shift it, and everything reads the same shifted clock). And headless Chrome takes about 0.8 s to leave full
+screen once asked: a step that checks "off while the finger is still down" waits for it instead of a fixed pause.

@@ -179,8 +179,9 @@ export async function togetherSteps({ page, state, until, check, alone = false }
   };
   const taken = {};
   for (const [name, js] of Object.entries(takers)) {
-    await state('__tg.quiet()');
-    await state(`(() => { const [a, b] = __tg.pair(); window.__pa = a; window.__pb = b; return __tg.start('tag', [a, b]); })()`);
+    // (quiet and start in one breath: a cheer the close-up's audience still had to give can start between two evaluates,
+    // and a cheering dinosaur is busy – seen 23 Dec 2026, "not started: alone")
+    await state(`(() => { __tg.quiet(); const [a, b] = __tg.pair(); window.__pa = a; window.__pb = b; return __tg.start('tag', [a, b]); })()`);
     await wait('window.__g && (window.__g.done || ["ready", "chase"].includes(window.__g.beat))', 60000);
     await state(js);
     await state('(window.__t0 = game.time, 1)');

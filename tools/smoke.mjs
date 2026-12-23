@@ -1567,8 +1567,9 @@ check('transfer link restores the park', await state('game.actors.length') === b
     await page.mouse.click(...at); await page.waitForTimeout(600); // (wall clock: the page leaves full screen)
     const stays = await fs();
     // (wall clock: a long press is timed on the clock, engine/screen.js holdToAct, 1.3 s; it switches off while the finger is still down)
-    await page.mouse.move(...at); await page.mouse.down(); await page.waitForTimeout(1600);
-    const offHeld = await fs() === false; await page.mouse.up();
+    // (the browser takes a moment to leave full screen once asked – about 0.8 s headless: the finger stays down until it has, up to 4 s)
+    await page.mouse.move(...at); await page.mouse.down();
+    const offHeld = await page.waitForFunction(() => !document.fullscreenElement, null, { timeout: 4000, polling: 100 }).then(() => true, () => false); await page.mouse.up();
     const off = await gameWait(page, '!document.fullscreenElement', 5000).then(() => true, () => false);
     check('full screen: a tap on its button switches it on; a tap does not switch it off, a long press does (when its ring is full, before the finger lifts)', on && stays && off && offHeld, JSON.stringify({ on, stays, off, offHeld }));
   } else check('full screen: the park has its button', false, '(no button)');
