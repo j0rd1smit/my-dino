@@ -37,30 +37,63 @@ export function toggleFullscreen() {
   goSideways();
 }
 
+/** The ring a grown-up's hold button fills (holdToAct): put it first inside the button. */
+export const HOLD_RING = '<span class="hold"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="44"/><circle class="fill" cx="50" cy="50" r="44" pathLength="100"/></svg></span>';
+
 /**
- * A grown-up's button (owner, December 2026): only a press held for `ms` counts, so a three-year-old's
- * tap does nothing. A ring fills while it is held (css `.hold`), turns yellow when it is enough
- * (`.armed`), and the action runs on the release: on a phone a browser allows full screen only from a
- * finger lifting, not from a timer while it is still down. Let go early: `onShort` (a hint), nothing else.
+ * A grown-up's button (owner, December 2026): only a press held for `ms` counts, so a three-year-old's tap does
+ * nothing. While it is held a ring fills round it, drawn well outside the button (on a phone the thumb covers the
+ * button itself); when it is full the action happens at once, with a short buzz where the device can (Android; an
+ * iPhone or iPad has no vibration for web pages), so the grown-up never wonders whether it was long enough. Let go
+ * early: the ring runs back empty and `onShort` (a hint for the grown-up, in words; for a child it is just nothing).
+ * No sound and no show either way: a tap must never be fun. A finger that slides off (more than about a fingertip)
+ * lets go too. `quick()`: this time a plain tap does it, on the release (entering full screen: a browser allows that
+ * only from a finger lifting, not from a timer; leaving it, or opening a page, may happen while the finger is down).
+ * Owner, 23 Dec 2026: "not clear when you pressed long enough … especially on phone where my thumb covers the button".
  */
 export function holdToAct(b, action, { ms = 1300, onShort = null, quick = null } = {}) {
-  let t0 = 0, armed = false, down = false, timer = null, fast = false;
-  const reset = () => { clearTimeout(timer); timer = null; down = false; armed = false; fast = false; b.classList.remove('holding', 'armed'); };
+  let t0 = 0, down = false, fast = false, fired = false, raf = 0, x0 = 0, y0 = 0, p = 0;
+  const fill = (v) => { p = v; const f = b.querySelector('.hold .fill'); if (f) f.style.strokeDashoffset = String(100 * (1 - v)); };
+  const stopAnim = () => { cancelAnimationFrame(raf); raf = 0; };
+  const drain = () => { // (the ring runs back: a quarter of a second from where it was)
+    stopAnim(); const from = p, s0 = performance.now();
+    const go = () => { const k = Math.min(1, (performance.now() - s0) / 250); fill(from * (1 - k)); if (k < 1) raf = requestAnimationFrame(go); else { raf = 0; b.classList.remove('holding'); } };
+    raf = requestAnimationFrame(go);
+  };
+  const fire = () => {
+    fired = true; stopAnim(); fill(1);
+    b.classList.add('done'); setTimeout(() => { b.classList.remove('done', 'holding'); fill(0); }, 450);
+    try { navigator.vibrate?.(25); } catch { /* no buzz here */ }
+    action();
+  };
+  // (performance.now(), not the frame's own timestamp: that one can lag behind the clock the press started on, and the
+  // ring then never fills – the smoke test's page showed it)
+  const tick = () => { const k = (performance.now() - t0) / ms; if (k >= 1) { fire(); return; } fill(Math.max(0, k)); raf = requestAnimationFrame(tick); };
+  const cancel = (hint) => {
+    if (!down) return;
+    down = false;
+    if (fired || fast) return;
+    drain();
+    if (hint) onShort?.();
+  };
   b.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation();
-    reset(); down = true; t0 = performance.now();
-    if (quick?.()) { fast = true; return; } // (quick: this time a plain tap does it, e.g. into full screen; only the way back needs the hold)
-    b.classList.add('holding');
-    timer = setTimeout(() => { armed = true; b.classList.add('armed'); }, ms);
+    stopAnim(); b.classList.remove('done');
+    down = true; fired = false; fast = !!quick?.(); t0 = performance.now(); x0 = e.clientX; y0 = e.clientY;
+    try { b.setPointerCapture?.(e.pointerId); } catch { /* fine */ }
+    if (fast) return;
+    b.classList.add('holding'); fill(0);
+    raf = requestAnimationFrame(tick);
   });
+  b.addEventListener('pointermove', (e) => { if (down && Math.hypot(e.clientX - x0, e.clientY - y0) > 40) cancel(false); });
   b.addEventListener('pointerup', (e) => {
     e.preventDefault(); e.stopPropagation();
     if (!down) return;
-    const held = performance.now() - t0, ok = fast || armed || held >= ms, short = held < 600; // (the time held decides: a busy page can fire the timer late)
-    reset();
-    if (ok) action(); else if (short) onShort?.();
+    if (fast) { down = false; action(); return; }
+    if (!fired && performance.now() - t0 >= ms) { down = false; fire(); return; } // (a busy page may draw its last frame late: the time held decides)
+    cancel(true);
   });
-  for (const n of ['pointercancel', 'pointerleave']) b.addEventListener(n, reset);
+  b.addEventListener('pointercancel', () => cancel(false));
   b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
   b.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); action(); } });
 }

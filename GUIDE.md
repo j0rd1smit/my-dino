@@ -63,7 +63,7 @@ Ways out: the red cross in the top right corner goes back to the park from a clo
 - Squabbles, little ouches and poop can each be switched off.
 - The microphone is off unless you switch it on. Then a shout calls the dinosaurs; nothing is recorded.
 - It works offline and can be put on the home screen. A park moves to another tablet with a QR code. On an iPhone or iPad the game on the home screen keeps its own park, apart from Safari: put it on the home screen first, move a park into it with “Save to file” and “Load from file”, and save to a file now and then.
-- Settings: hold the gear in the top right corner for a second.
+- Settings: hold the gear in the top right corner until the ring round it is full.
 
 ## Nederlands
 
@@ -119,4 +119,4 @@ Terug: het rode kruisje rechtsboven gaat van een close-up en van de verrekijker 
 - Ruzietjes, kleine pijntjes en poep kun je elk uitzetten.
 - De microfoon staat uit tot jij hem aanzet. Dan roept een schreeuw de dino’s; er wordt niets opgenomen.
 - Het werkt zonder internet en kan op het beginscherm. Een park verhuist met een QR-code naar een andere tablet. Op een iPhone of iPad heeft het spel op het beginscherm een eigen park, los van Safari: zet het eerst op het beginscherm, verhuis een park erheen met “Opslaan als bestand” en “Bestand laden”, en sla af en toe op als bestand.
-- Instellingen: houd het tandwiel rechtsboven een tel vast.
+- Instellingen: houd het tandwiel rechtsboven vast tot de ring eromheen vol is.

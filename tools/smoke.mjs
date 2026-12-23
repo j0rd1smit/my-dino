@@ -622,7 +622,8 @@ check('reward scene finishes by itself, with something new in the toy box', awai
 check('…and only then is the saved present cleared', await state('game.here.pending === null'));
 await state('(game.hud.closeTray(), 1)');
 await until('game.mode === "play" && game.arrivals.length === 0');
-check('the first gift box (the binoculars came by the clock in this run) is a hat: dress-up arrives', await state('game.save.unlocked.includes("cowboy") && !game.hud.cats.dress.hidden && game.hud.cats.place.hidden && game.hud.albumBtn.hidden'));
+{ const first = await state('({ unlocked: game.save.unlocked, dress: !game.hud.cats.dress.hidden, place: !game.hud.cats.place.hidden, album: !game.hud.albumBtn.hidden, open: Object.keys(game.save.open ?? {}).filter((k) => game.save.open[k]), playT: Math.round(game.save.playT ?? 0) })');
+  check('the first gift box (the binoculars came by the clock in this run) is a hat: dress-up arrives', first.unlocked.includes('cowboy') && first.dress && !first.place && !first.album, JSON.stringify(first)); }
 check('his binoculars and the dinosaurs\' pair are one thing: no second binoculars gift (#48)', await state('import("./src/game.js").then((m) => game.save.unlocked.includes("look") && game.outfitsOwned.includes("binocs") && !m.UNLOCK_ORDER.includes("binocs"))'));
 
 // a new dinosaur is earned by raising the baby: when it has grown, a nest of eggs arrives (no stars involved)
@@ -1565,10 +1566,31 @@ check('transfer link restores the park', await state('game.actors.length') === b
     const on = await gameWait(page, '!!document.fullscreenElement', 5000).then(() => true, () => false);
     await page.mouse.click(...at); await page.waitForTimeout(600); // (wall clock: the page leaves full screen)
     const stays = await fs();
-    await page.mouse.move(...at); await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.up(); // (wall clock: a long press, timed on the clock (hud.js holding, 1.3 s))
+    // (wall clock: a long press is timed on the clock, engine/screen.js holdToAct, 1.3 s; it switches off while the finger is still down)
+    await page.mouse.move(...at); await page.mouse.down(); await page.waitForTimeout(1600);
+    const offHeld = await fs() === false; await page.mouse.up();
     const off = await gameWait(page, '!document.fullscreenElement', 5000).then(() => true, () => false);
-    check('full screen: a tap on its button switches it on; a tap does not switch it off, a long press does', on && stays && off, JSON.stringify({ on, stays, off }));
+    check('full screen: a tap on its button switches it on; a tap does not switch it off, a long press does (when its ring is full, before the finger lifts)', on && stays && off && offHeld, JSON.stringify({ on, stays, off, offHeld }));
   } else check('full screen: the park has its button', false, '(no button)');
+}
+
+// a grown-up's hold (owner, 23 Dec 2026: "not clear when you pressed long enough … my thumb covers the entire button"): a
+// ring well outside the gear fills while it is held and the page opens the moment it is full, the finger still down;
+// let go early and the ring runs back, with a hint in words for the grown-up; a finger that slides away lets go
+{
+  const g = await state('(() => { game.hud.closeOverlay(); const r = game.hud.gearBtn.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; })()');
+  const ring = () => state(`(() => { const b = game.hud.gearBtn, h = b.querySelector('.hold'), r = h.getBoundingClientRect(); return { holding: b.classList.contains('holding'), seen: getComputedStyle(h).opacity, wide: +(r.width / ${g[2]}).toFixed(2), fill: +Number(h.querySelector('.fill').style.strokeDashoffset || 100).toFixed(0), open: !game.hud.overlay.classList.contains('hidden'), tip: game.hud.tip.classList.contains('hidden') ? null : game.hud.tip.textContent }; })()`);
+  // (all on the wall clock: the ring is the page's own animation)
+  await page.mouse.move(g[0], g[1]); await page.mouse.down(); await page.waitForTimeout(500);
+  const mid = await ring(); await page.mouse.up(); await page.waitForTimeout(500);
+  const early = await ring();
+  await page.mouse.down(); await page.waitForTimeout(400); await page.mouse.move(g[0] - 80, g[1] + 40, { steps: 4 }); await page.waitForTimeout(1300);
+  const slid = await ring(); await page.mouse.up(); await page.mouse.move(g[0], g[1]); await page.waitForTimeout(300);
+  await page.mouse.down(); await page.waitForTimeout(1600);
+  const full = await ring(); await page.mouse.up();
+  check('the grown-ups\' gear: held, a ring twice its size fills round it; let go early, the ring runs back, nothing opens, a hint in words', mid.holding && mid.wide > 2 && mid.fill < 95 && mid.fill > 5 && !mid.open && !early.holding && !early.open && /ring/.test(early.tip ?? ''), JSON.stringify({ mid, early }));
+  check('…a finger that slides away lets go; held until the ring is full, the page opens while the finger is still down', !slid.open && full.open, JSON.stringify({ slid, full }));
+  await state('(game.hud.closeOverlay(), 1)');
 }
 
 // phones (#70): a park of three grown-ups on a phone held sideways is no longer three big animals in a small

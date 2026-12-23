@@ -123,7 +123,7 @@ Why it works this way: [game-loop.md](game-loop.md).
 
 ## For grown-ups
 
-Hold the gear for a second (the panel fits every screen: on a sideways phone the settings are in two columns and the QR code has its buttons beside it): language, sound, voice, microphone, squabbles on / off, poop on / off, full screen sideways on a phone (on / off; only shown on a phone that can), **the
+Hold the gear for a second (a ring well outside it fills, starting at the bottom, so a thumb does not hide it; the page opens the moment it is full, with a short buzz on Android; let go early and the ring runs back with a hint in words; the full-screen button leaves full screen the same way) (the panel fits every screen: on a sideways phone the settings are in two columns and the QR code has its buttons beside it): language, sound, voice, microphone, squabbles on / off, poop on / off, full screen sideways on a phone (on / off; only shown on a phone that can), **the
 photos he took** (a tap saves or shares one: the share sheet on a phone or tablet, a download elsewhere), moving
 the save to another device (link, QR code or file; only the file carries the photos; what he has learned to do
 travels too, so the hands do not come back on a new tablet), **show the hints again** (every pointing hand comes

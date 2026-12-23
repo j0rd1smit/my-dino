@@ -953,13 +953,22 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   upright framing code (`t` near 0 with `ph` > 0) is kept: it is still what a tablet or a phone in
   between gets, and it does no harm; the start screen is covered too, so the first tap on a phone is
   always made sideways.
-- **The full-screen button (December 2026).** `screen.js` `holdToAct(button, action, { ms, onShort })`
-  is the press-and-hold for grown-up buttons: pointerdown starts the `.holding` ring (and a timer
-  that adds `.armed`, only for the look); on **pointerup** the time held decides (≥ `ms`, 1.3 s)
-  and the action runs there, because a browser grants full screen only inside a user activation,
-  and on touch that is the release, never a timer. A release under 0.6 s calls `onShort` (the park
-  button shows the `hold_hint` tip). `quick()` (optional): when it says yes at pointerdown, a plain
-  tap acts (the park's button: a tap goes **into** full screen, only leaving it needs the hold;
+- **The full-screen button and the gear (December 2026).** `screen.js` `holdToAct(button, action, { ms, onShort, quick })`
+  is the press-and-hold for grown-up buttons; both the gear (`_bindGear`) and the park's full-screen button use it,
+  and both carry `HOLD_RING` (an SVG track + fill) first inside them. Since 23 Dec 2026 (owner: "not clear when you
+  pressed long enough … my thumb covers the entire button") the ring is 2.4× the button (`inset: calc(var(--btn) *
+  -.72)`), the empty track shows at once, and the fill (stroke-dashoffset, driven by requestAnimationFrame) starts at
+  the bottom and runs through the left, towards the middle of the screen (the buttons sit top right, a thumb comes
+  from the right). When it is full the action runs **at once, the finger still down**, the ring flashes yellow
+  (`.done`) and `navigator.vibrate(25)` buzzes where there is one (Android; iOS and iPadOS give web pages no
+  vibration, most tablets have no motor, so the ring is the feedback and the buzz a bonus). Let go early: the ring
+  runs back in 0.25 s and `onShort` (the `hold_hint` tip, words for the grown-up: "Keep holding until the ring is
+  full"). No sound and no show for an early release: a child's tap must not be fun. Pointer capture keeps a thumb that
+  wobbles off the small button; a slide of more than 40 px lets go (no hint). A release at ≥ `ms` before the last
+  frame came still fires (a busy page draws late). The action may run while the finger is down because nothing that
+  uses it needs a user activation: leaving full screen and opening a page do not; **entering** full screen does (on
+  touch only the release grants it), so that stays a plain tap via `quick()`. `quick()` (optional): when it says yes at
+  pointerdown, a plain tap acts (the park's button: a tap goes **into** full screen, only leaving it needs the hold;
   owner, after the areas). Enter or space on a keyboard acts at once. `toggleFullscreen()`
   exits when in full screen, otherwise `goSideways()`. `Hud.fullBtn` uses it
   (`.round.tiny.full`, before the gear, hidden in a close-up like the gear and where

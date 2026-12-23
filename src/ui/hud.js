@@ -13,7 +13,7 @@ import { t, dinoText, LANGS, getLang } from '../engine/i18n.js';
 import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, replacedSave, restoreReplaced, SAVE_VERSION, OPEN_KEYS } from '../engine/save.js';
 import { qrcode } from '../../vendor/qrcode.mjs';
 import { photoOf, allPhotos, setPhotos, clearPhotos } from '../engine/photos.js';
-import { isPhone, canFullscreen, holdToAct, toggleFullscreen, isFullscreen } from '../engine/screen.js';
+import { isPhone, canFullscreen, holdToAct, HOLD_RING, toggleFullscreen, isFullscreen } from '../engine/screen.js';
 import { ARRIVE_SKILL } from './coach.js';
 
 /** The picture of each game in the close-up's play row. */
@@ -100,12 +100,13 @@ export class Hud {
     this.glass = el('div', 'glass');
     this.glass.innerHTML = '<svg width="100%" height="100%"><defs><mask id="glassmask"><rect width="100%" height="100%" fill="#fff"/><circle class="h1" fill="#000"/><circle class="h2" fill="#000"/></mask></defs>'
       + '<rect width="100%" height="100%" fill="#0d1018" mask="url(#glassmask)"/><circle class="aim" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="3"/></svg>';
-    this.gearBtn = el('button', 'round tiny gear', `<span class="hold"></span>${svgIcon('gear')}`);
-    // full screen on and off, for a grown-up: press and hold, then let go (owner: the switch in the panel was too hidden)
-    this.fullBtn = el('button', 'round tiny full', `<span class="hold"></span>${svgIcon('full')}`);
+    this.gearBtn = el('button', 'round tiny gear', `${HOLD_RING}${svgIcon('gear')}`);
+    // full screen on and off, for a grown-up (owner: the switch in the panel was too hidden): a tap switches it on, a press
+    // held until its ring is full switches it off (engine/screen.js holdToAct)
+    this.fullBtn = el('button', 'round tiny full', `${HOLD_RING}${svgIcon('full')}`);
     this.fullBtn.hidden = !canFullscreen();
     holdToAct(this.fullBtn, () => toggleFullscreen(), { onShort: () => this._tip(t('hold_hint')), quick: () => !isFullscreen() }); // (owner: a tap goes full screen; only leaving it needs the hold)
-    document.addEventListener('fullscreenchange', () => { this.fullBtn.innerHTML = `<span class="hold"></span>${svgIcon(isFullscreen() ? 'unfull' : 'full')}`; });
+    document.addEventListener('fullscreenchange', () => { this.fullBtn.innerHTML = `${HOLD_RING}${svgIcon(isFullscreen() ? 'unfull' : 'full')}`; });
     this._bindGear();
     // the camera (#19): only in the close-up, where the binoculars are in the park; the photo flies into the album
     this.camBtn = el('button', 'round small camera', svgIcon('camera'));
@@ -1432,24 +1433,10 @@ export class Hud {
   }
 
   // -------------------------------------------------------- grown-ups gate
-  _bindGear() {
-    const b = this.gearBtn;
-    let timer = null, t0 = 0;
-    const cancel = () => {
-      if (!timer) return;
-      clearTimeout(timer); timer = null;
-      b.classList.remove('holding');
-      if (performance.now() - t0 < 600) this._tip(t('hold_hint'));
-    };
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      t0 = performance.now();
-      b.classList.add('holding');
-      timer = setTimeout(() => { timer = null; b.classList.remove('holding'); this.openParents(); }, 1300);
-    });
-    for (const n of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(n, cancel);
-    b.addEventListener('keydown', (e) => { if (e.key === 'Enter') this.openParents(); });
+  _bindGear() { // (the same hold as the full-screen button: the ring fills round it, and when it is full the page opens)
+    holdToAct(this.gearBtn, () => this.openParents(), { onShort: () => this._tip(t('hold_hint')) });
   }
+
 
   /**
    * The page for parents (start screen and grown-ups panel). Made to be skimmed in half a
