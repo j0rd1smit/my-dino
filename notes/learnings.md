@@ -2069,3 +2069,7 @@ screen once asked: a step that checks "off while the finger is still down" waits
   the bird popped up and vanished mid-air. Pick start and end by projecting through the camera.
 - **A smoke step's name is a claim.** The touch step said "the only dinosaur here" on a page with a T. rex frozen at
   the back (frozen is still there for the game). Name the step for what the page really is.
+- **A wall-clock wait between two inputs races a slow frame** (full suite at CPU=4, 24 Dec 2026): the long-press step
+  pressed the gear, waited 400 ms and then slid the mouse away to check that a slide lets go. One frame took over a
+  second, so the 1.3 s ring was already full when the slide arrived, and the page opened. When a step needs two inputs
+  "close together", send both in one `evaluate`: no frame can run between them.

@@ -1612,8 +1612,14 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.mouse.move(g[0], g[1]); await page.mouse.down(); await page.waitForTimeout(500);
   const mid = await ring(); await page.mouse.up(); await page.waitForTimeout(500);
   const early = await ring();
-  await page.mouse.down(); await page.waitForTimeout(400); await page.mouse.move(g[0] - 80, g[1] + 40, { steps: 4 }); await page.waitForTimeout(1300);
-  const slid = await ring(); await page.mouse.up(); await page.mouse.move(g[0], g[1]); await page.waitForTimeout(300);
+  // (the finger goes down and slides away in one page task: no frame between them can fill the ring first. With a real
+  // 400 ms wait and a mouse move, a full-suite run at CPU=4 drew one frame over a second long and the ring was full before
+  // the slide arrived: the page opened, 24 Dec 2026)
+  await state(`(() => { const b = game.hud.gearBtn, ev = (type, x, y) => b.dispatchEvent(new PointerEvent(type, { pointerId: 71, clientX: x, clientY: y, bubbles: true, isPrimary: true, pointerType: 'touch', buttons: 1 }));
+    ev('pointerdown', ${g[0]}, ${g[1]}); ev('pointermove', ${g[0] - 80}, ${g[1] + 40}); return 1; })()`);
+  await page.waitForTimeout(1600);
+  const slid = await ring(); await state(`(game.hud.gearBtn.dispatchEvent(new PointerEvent('pointerup', { pointerId: 71, clientX: ${g[0] - 80}, clientY: ${g[1] + 40}, bubbles: true, pointerType: 'touch' })), 1)`);
+  await page.mouse.move(g[0], g[1]); await page.waitForTimeout(300);
   await page.mouse.down(); await page.waitForTimeout(1600);
   const full = await ring(); await page.mouse.up();
   check('the grown-ups\' gear: held, a ring twice its size fills round it; let go early, the ring runs back, nothing opens, a hint in words', mid.holding && mid.wide > 2 && mid.fill < 95 && mid.fill > 5 && !mid.open && !early.holding && !early.open && /ring/.test(early.tip ?? ''), JSON.stringify({ mid, early }));
