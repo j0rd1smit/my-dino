@@ -210,8 +210,8 @@ export class Squabble {
     this.t += dt;
     const t = this.t;
     switch (this.phase) {
-      case 'meet':
-        if (t > 12) this._end();
+      case 'meet': // (near the fence a big one may first turn round and circle its spot: nearly there is close enough)
+        if (t > 12) { if (Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < this.dist + 0.8) { a.stop(); this._begin(); } else this._end(); }
         break;
       case 'grumble':
         if (this.step === 0) { a.play('grumble', true); fx.badge(a, 'cloud', 60); this.step = 1; }

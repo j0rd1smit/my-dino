@@ -2048,3 +2048,9 @@ screen once asked: a step that checks "off while the finger is still down" waits
   picture (built bare) stayed red and check-outfits (which measured only shape, building hats bare) passed. Shared
   bodies go in a plain function (`knitHat`). check-outfits now also puts every hat and neck piece on through
   `applyOutfit` and fails on any three.js warning while building.
+- **A squabble that never met** (full suite, 24 Dec 2026): "a touch makes peace" failed with "over before a touch;
+  phases seen: meet". The squabble gives the walker 12 s to reach its spot nose to nose; measured, a grown Stegosaurus by
+  a fence first turns round and circles the spot and takes up to 8.25 s of game time, so a crowded park or a loaded
+  machine runs out. In the game nothing bad happened (the squabble simply did not start), but the margin was thin:
+  now, when time runs out and they are within reach (`dist + 0.8`), it begins anyway. The two smoke steps put the pair
+  in the open middle of the park, facing each other (`tiffPlace`), instead of wherever the first one happened to stand.

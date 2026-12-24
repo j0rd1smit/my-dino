@@ -834,8 +834,11 @@ await state('(game.unwatch(window.__mi), game.ballChoice = null, game.items.clea
 // two dinosaurs squabble: storm clouds, then a touch from the child makes them friends again
 await until('game.actors.length === 2 && game.mode === "play" && game.actors.every((a) => !a.frozen && !a.asleep)');
 await state('(game.actors.forEach((a) => { a.stop(); a.setState("idle"); a.idleFor = 30; }), game._checkMeter = () => {}, window.__st = game.save.stars, 1)'); // (no present takes the peace star: the check counts stars; un-stubbed after the snack squabble)
+// (close together, in the open middle, facing each other: by a fence a big one first turns round and circles its spot,
+// seen 8 of the 12 s it has to meet on a fast machine and over them on a loaded one, nightly-like run 24 Dec 2026)
+const tiffPlace = '(() => { const [a, b] = game.actors; a.pos.set(-(a.sepR + b.sepR + 1.5) / 2, 0, 0.3); b.pos.set(a.pos.x + a.sepR + b.sepR + 1.5, 0, 0.3); a.facePoint(b.pos); b.facePoint(a.pos); return 1; })()';
 // (close together: in a big park a slow machine can spend the whole meeting time walking over)
-await state('(() => { const [a, b] = game.actors, p = a.pos.clone(); p.x += a.sepR + b.sepR + 1.5 * (p.x > 0 ? -1 : 1); game.world.clamp(p, 0.8); b.pos.copy(p); return 1; })()');
+await state(tiffPlace);
 // (at eight steps a frame on a slow machine a whole squabble can pass between two looks: real speed for this bit)
 // (who takes one out of its tiff, with where from: printed when a squabble ends before its time)
 const tiffSpy = '(() => { window.__tiffOut = []; for (const a of game.actors.slice(0, 2)) { if (a.__ss0) a.setState = a.__ss0; const s0 = a.__ss0 = a.setState; a.setState = function (s, ...r) { if (this.state === "tiff" && s !== "tiff" && window.__tiffOut.length < 6) window.__tiffOut.push(this.data.sp + " → " + s + " @" + game.time.toFixed(1) + ": " + new Error().stack.split("\\n").slice(2, 5).map((l) => l.trim().replace(/^at /, "").replace(/\\(?https?:[^)]*\\/(src\\/[^)]*)\\)?/, "($1)")).join(" < ")); return s0.call(this, s, ...r); }; } return 1; })()';
@@ -856,7 +859,7 @@ check('…and they are friends again', await state('game.actors.every((a) => !a.
 await until('game.actors.every((a) => !a.busy && !a.asleep && !a.script)');
 // (the meter does not spend stars on a present during this bit: the check counts them exactly; the ball branch's run saw −4)
 await state('(game.items.clear(), game.actors.forEach((a) => { a.stop(); a.setState("idle"); a.idleFor = 30; }), game._checkMeter = () => {}, window.__st = game.save.stars, window.__fast = game.fast, game.fast = 1, 1)');
-await state('(() => { const [a, b] = game.actors, p = a.pos.clone(); p.x += a.sepR + b.sepR + 1.5 * (p.x > 0 ? -1 : 1); game.world.clamp(p, 0.8); b.pos.copy(p); return 1; })()'); // (close together, as above: seen 4.4 m apart and the squabble ran out while they walked over; #59 merge)
+await state(tiffPlace); // (close together, as above: seen 4.4 m apart and the squabble ran out while they walked over; #59 merge)
 const about = await state('game.actors[0].spec.likes[0]'), snack2 = await state('game.actors[1].spec.likes[0]');
 await state(tiffSpy);
 check('two dinosaurs can squabble about a snack', !!await state(`!!game.startSquabble(game.actors[0], game.actors[1], { about: ${JSON.stringify(about)} })`));
