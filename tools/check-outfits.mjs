@@ -51,6 +51,25 @@ for (const id of ids.length ? ids : Object.keys(SPECIES)) {
     if (verbose) console.log(`${id} ${stage}: ${line.join(', ')}`);
   }
 }
+// Every holiday's things (src/holidays.js) are an outfit or a decoration, travel in a transfer link, and build.
+{
+  const { HOLIDAYS, HOLIDAY_ITEMS, holidaysAt } = await import('../src/holidays.js');
+  const { DECOR_IDS, makeDecor } = await import('../src/world/decor.js');
+  const { LINK_IDS } = await import('../src/engine/save.js');
+  for (const id of HOLIDAY_ITEMS) {
+    if (!OUTFITS[id] && !DECOR_IDS.includes(id)) problems.push(`holiday thing ${id} is neither an outfit nor a decoration`);
+    else if (DECOR_IDS.includes(id)) { try { makeDecor(id); } catch (e) { problems.push(`holiday decoration ${id} does not build: ${e.message}`); } }
+    if (!LINK_IDS.includes(id)) problems.push(`holiday thing ${id} is missing from LINK_IDS (engine/save.js): append it at the end`);
+  }
+  if (new Set(HOLIDAY_ITEMS).size !== HOLIDAY_ITEMS.length) problems.push('a holiday thing is in two holidays');
+  // every holiday comes round in each of the next years (a date rule that breaks shows as a holiday with no days)
+  for (const h of HOLIDAYS) for (let y = 2026; y <= 2040; y++) {
+    const days = [h.day(y)].flat();
+    if (!days.length || days.some((d) => !(d instanceof Date) || isNaN(d) || d.getFullYear() !== y)) { problems.push(`holiday ${h.id} has no proper day in ${y}`); break; }
+    const near = (d, k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + k);
+    if (!days.some((d) => [0, 1, -1, 2].some((k) => holidaysAt(near(d, k)).some((x) => x.h === h)))) problems.push(`holiday ${h.id} ${y}: no day round it brings its box`);
+  }
+}
 if (problems.length) {
   console.error(`check-outfits: ${problems.length} problem(s)\n  ${problems.join('\n  ')}`);
   process.exit(1);

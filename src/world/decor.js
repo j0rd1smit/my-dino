@@ -24,6 +24,28 @@ const add = (g, geo, mat, pos = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1]) => 
 };
 const sphere = (r, w = 14, h = 10) => new THREE.SphereGeometry(r, w, h);
 
+// (for the holiday things) a lumpy ball: oliebollen, twigs
+const fluffGeo = (r, seed = 0) => {
+  const geo = new THREE.IcosahedronGeometry(r, 2), p = geo.attributes.position, v = new V3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const h = Math.sin(Math.round(v.x * 400) * 12.9898 + Math.round(v.y * 400) * 78.233 + Math.round(v.z * 400) * 37.719 + seed * 3.1) * 43758.5453;
+    v.multiplyScalar(0.9 + 0.2 * (h - Math.floor(h)));
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  geo.computeVertexNormals();
+  return geo;
+};
+// a smiling moon face for the lantern, flat, facing +z
+const moonFace = () => {
+  const sh = new THREE.Shape(), n = 14, R = 0.13;
+  for (let i = 0; i <= n; i++) { const a = Math.PI / 2 + (i / n) * Math.PI; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * R, Math.sin(a) * R); }
+  for (let i = n - 1; i > 0; i--) { const a = Math.PI / 2 + (i / n) * Math.PI; sh.lineTo(Math.cos(a) * R * 0.4 + R * 0.1, Math.sin(a) * R * 0.9); }
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: false });
+  geo.translate(0, 0, -0.01);
+  return geo;
+};
+
 // The dinosaurs' favourite things are "triangle soup" like the scenery (props.js): one mesh
 // with vertex colours each, so a thing costs a single draw call.
 const soupMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
@@ -1340,6 +1362,355 @@ const BUILD = {
     g.userData.poke = 'knock';
     return g;
   },
+
+  // ---- Dutch holidays through the year (src/holidays.js) ----
+  /** New Year: a dish piled high with oliebollen under powdered sugar; a tap puffs up the sugar. */
+  oliebollen() {
+    const g = new THREE.Group();
+    add(g, new THREE.CylinderGeometry(0.5, 0.36, 0.08, 26), M(0xf4f6fa, { roughness: 0.35 }), [0, 0.04, 0]);
+    add(g, new THREE.TorusGeometry(0.48, 0.025, 6, 30), M(0x3f6fd8, { roughness: 0.4 }), [0, 0.08, 0], [Math.PI / 2, 0, 0]);
+    const ball = M(0xb8742e, { roughness: 0.85 }), sugar = M(0xffffff, { roughness: 1 }), raisin = M(0x4a2a1a, { roughness: 0.7 });
+    const pile = [[0, 0.17, 0], [0.24, 0.16, 0.06], [-0.2, 0.16, 0.14], [0.04, 0.16, -0.24], [-0.16, 0.16, -0.16], [0.18, 0.16, -0.2], [0.06, 0.34, 0.02], [-0.08, 0.33, -0.08], [0.14, 0.32, 0.12], [0.02, 0.5, 0]];
+    pile.forEach(([x, y, z], i) => {
+      const r = 0.13 + (i % 3) * 0.01;
+      add(g, fluffGeo(r, i), ball, [x, y, z]);
+      add(g, sphere(r * 0.86, 12, 6), sugar, [x, y + r * 0.22, z], [0, i, 0], [1, 0.6, 1]); // (the sugar on top)
+      add(g, sphere(0.022, 6, 4), raisin, [x + r * 0.7, y - r * 0.1, z + r * 0.55]);
+    });
+    g.userData.poke = 'dust';
+    return g;
+  },
+
+  /** Three Kings: a big golden paper star on a pole, turning slowly; it lights up at night and spins when tapped. */
+  kingstar() {
+    const g = new THREE.Group();
+    add(g, new THREE.CylinderGeometry(0.04, 0.05, 1.5, 8), M(0x8a5a32, { roughness: 0.9 }), [0, 0.75, 0]);
+    add(g, new THREE.CylinderGeometry(0.2, 0.24, 0.08, 14), M(0x6b4a2c, { roughness: 0.9 }), [0, 0.04, 0]);
+    const gold = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb81f, emissiveIntensity: 0.1, roughness: 0.35, metalness: 0.3 });
+    const sh = new THREE.Shape();
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2 + Math.PI / 2, q = i % 2 ? 0.17 : 0.42; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); }
+    const sg = new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.06, bevelSegments: 1 });
+    sg.translate(0, 0, -0.04);
+    const star = new THREE.Group(); star.position.y = 1.8; g.add(star);
+    add(star, sg, gold);
+    const ribbons = [0xe8303c, 0x3f8fff, 0x2fa84f].map((c) => M(c, { roughness: 0.6, side: THREE.DoubleSide }));
+    ribbons.forEach((m, i) => add(g, new THREE.PlaneGeometry(0.06, 0.5), m, [Math.cos(i * 2.1) * 0.06, 1.33, Math.sin(i * 2.1) * 0.06], [0, i * 2.1, 0.12 * (i - 1)]));
+    let spin = 0, flash = 0;
+    g.userData.tick = (o, t, dt = 0.016, night = 0) => {
+      const d = Math.min(dt, 0.05);
+      if (o.userData.kick) { o.userData.kick = 0; spin = 14; flash = 1; }
+      spin = Math.max(0, spin - d * 6); flash = Math.max(0, flash - d);
+      star.rotation.y += d * (0.6 + spin);
+      gold.emissiveIntensity = 0.1 + night * 0.9 + flash * 0.6;
+    };
+    g.userData.dispose = () => gold.dispose();
+    g.userData.poke = 'glow';
+    return g;
+  },
+
+  /** Palm Sunday: a palmpasen stick, a cross of sticks with green twigs, a garland of sweets and a bread rooster on the top. */
+  palmstick() {
+    const g = new THREE.Group();
+    const wood = M(0xc8955a, { roughness: 0.85 });
+    add(g, new THREE.CylinderGeometry(0.035, 0.045, 1.4, 8), wood, [0, 0.7, 0]);
+    add(g, new THREE.CylinderGeometry(0.03, 0.03, 0.8, 8), wood, [0, 1.05, 0], [0, 0, Math.PI / 2]);
+    add(g, new THREE.CylinderGeometry(0.18, 0.22, 0.08, 14), M(0x8a6238, { roughness: 0.9 }), [0, 0.04, 0]);
+    const green = M(0x2f8f3f, { roughness: 0.85 });
+    for (const sd of [1, -1]) for (let i = 0; i < 4; i++) add(g, fluffGeo(0.07, i), green, [sd * (0.12 + i * 0.08), 1.06, 0.02]); // box twigs along the arms
+    const sweets = [0xff3b4a, 0xffd23f, 0x3f8fff, 0xff8a1f, 0x8a4fd8].map((c) => M(c, { roughness: 0.3 }));
+    for (const sd of [1, -1]) for (let i = 0; i <= 8; i++) { const u = i / 8, x = sd * u * 0.38, y = 1.0 - Math.sin(u * Math.PI) * 0.18; add(g, sphere(0.035, 8, 6), sweets[i % 5], [x, y - 0.02, 0.05]); } // a garland hanging under each arm
+    for (const sd of [1, -1]) add(g, sphere(0.06, 10, 8), M(0xff6f3a, { roughness: 0.5 }), [sd * 0.42, 0.98, 0]); // an orange on each end
+    const bread = M(0xd9964a, { roughness: 0.8 }), cock = new THREE.Group(); cock.position.y = 1.52; g.add(cock); // the bread rooster
+    add(cock, sphere(0.14, 14, 10), bread, [0, 0, 0], [0, 0, 0], [1.2, 0.9, 0.7]);
+    add(cock, sphere(0.08, 12, 8), bread, [0.13, 0.13, 0]);
+    add(cock, new THREE.ConeGeometry(0.03, 0.07, 6), M(0xffb02e), [0.22, 0.13, 0], [0, 0, -Math.PI / 2]);
+    add(cock, sphere(0.035, 8, 6), M(0xe8303c), [0.13, 0.22, 0]);
+    add(cock, sphere(0.1, 10, 8), bread, [-0.16, 0.08, 0], [0, 0, 0.6], [0.6, 1.2, 0.5]); // the tail
+    for (const sd of [1, -1]) add(cock, sphere(0.012, 6, 4), M(0x2a1a10), [0.17, 0.15, sd * 0.05]);
+    g.userData.poke = 'wobble';
+    return g;
+  },
+
+  /** Liberation Day: the Dutch flag waving on a white pole with an orange pennant. */
+  dutchflag() {
+    const g = new THREE.Group();
+    add(g, new THREE.CylinderGeometry(0.035, 0.045, 2.2, 10), M(0xf4f4f8, { roughness: 0.5 }), [0, 1.1, 0]);
+    add(g, sphere(0.07, 12, 8), M(0xffcf3f, { metalness: 0.5, roughness: 0.3 }), [0, 2.24, 0]);
+    add(g, new THREE.CylinderGeometry(0.22, 0.26, 0.1, 16), M(0x9aa3ad, { roughness: 0.7 }), [0, 0.05, 0]);
+    const W = 1.0, H = 0.66, flag = new THREE.Group(); flag.position.y = 1.85; g.add(flag);
+    // three stripes, each its own cloth (one cloth with vertex colours blurs them into pink and lilac)
+    const stripes = [0xd8283a, 0xffffff, 0x1f4fb8].map((c, i) => {
+      const geo = new THREE.PlaneGeometry(W, H / 3, 12, 1);
+      geo.translate(W / 2 + 0.04, H / 3 - (i * H) / 3, 0);
+      add(flag, geo, M(c, { roughness: 0.7, side: THREE.DoubleSide }));
+      return { p: geo.attributes.position, geo, base: Float32Array.from(geo.attributes.position.array) };
+    });
+    const pen = add(g, new THREE.ConeGeometry(0.1, 0.7, 3), M(0xff7a00, { roughness: 0.7 }), [0.38, 1.4, 0], [0, 0, Math.PI / 2], [1, 1, 0.12]);
+    let flap = 0;
+    g.userData.tick = (o, t, dt = 0.016) => {
+      if (o.userData.kick) { o.userData.kick = 0; flap = 1; }
+      flap = Math.max(0, flap - Math.min(dt, 0.05) * 0.5);
+      const sp = 3 + flap * 6, amp = 0.06 + flap * 0.06;
+      for (const { p, geo, base } of stripes) { for (let i = 0; i < p.count; i++) { const x = base[i * 3]; p.setZ(i, Math.sin(x * 5 - t * sp) * amp * x); } p.needsUpdate = true; geo.computeVertexNormals(); }
+      pen.rotation.x = Math.sin(t * sp * 0.8) * 0.4;
+    };
+    g.userData.dispose = () => { for (const st of stripes) st.geo.dispose(); };
+    g.userData.poke = 'swing';
+    return g;
+  },
+
+  /** Mother's Day: a zinc bucket full of tulips, red, yellow, pink and orange. */
+  tulips() {
+    const g = new THREE.Group();
+    add(g, new THREE.CylinderGeometry(0.34, 0.26, 0.5, 22, 1, true), M(0xaeb8c4, { metalness: 0.6, roughness: 0.35, side: THREE.DoubleSide }), [0, 0.25, 0]);
+    add(g, new THREE.CylinderGeometry(0.26, 0.26, 0.03, 22), M(0x9aa4b0, { metalness: 0.6, roughness: 0.4 }), [0, 0.015, 0]);
+    add(g, new THREE.TorusGeometry(0.34, 0.02, 6, 26), M(0xc4ccd6, { metalness: 0.6, roughness: 0.3 }), [0, 0.5, 0], [Math.PI / 2, 0, 0]);
+    add(g, new THREE.CylinderGeometry(0.32, 0.32, 0.02, 22), M(0x5a3c22, { roughness: 1 }), [0, 0.44, 0]);
+    const stem = M(0x3f9f3a, { roughness: 0.8 }), cols = [0xe8303c, 0xffd23f, 0xff6fae, 0xff8a1f, 0xffffff, 0xc58bff];
+    for (let i = 0; i < 9; i++) {
+      const a = i * 2.4, r = i ? 0.18 + (i % 2) * 0.06 : 0, x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.95 + ((i * 7) % 5) * 0.06, lean = r * 0.6;
+      const f = new THREE.Group(); f.position.set(x, 0.44, z); f.rotation.set(Math.sin(a) * lean, 0, -Math.cos(a) * lean); g.add(f);
+      add(f, new THREE.CylinderGeometry(0.015, 0.018, h - 0.44, 6), stem, [0, (h - 0.44) / 2, 0]);
+      add(f, sphere(0.06, 8, 6), stem, [0.04, 0.18, 0], [0, a, 0.5], [0.4, 2.2, 0.25]); // a leaf
+      const head = M(cols[i % cols.length], { roughness: 0.5 });
+      add(f, new THREE.SphereGeometry(0.085, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.75), head, [0, h - 0.44 + 0.07, 0], [0, 0, 0], [1, 1.35, 1]);
+      for (let k = 0; k < 3; k++) { const b = (k / 3) * Math.PI * 2; add(f, new THREE.ConeGeometry(0.035, 0.09, 4), head, [Math.cos(b) * 0.05, h - 0.44 + 0.17, Math.sin(b) * 0.05]); } // the pointed tips
+    }
+    g.userData.poke = 'petals';
+    return g;
+  },
+
+  /** Ascension Day: out early for a picnic (dauwtrappen): a checked blanket, a basket, a bottle of milk and a sandwich. */
+  picnic() {
+    const g = new THREE.Group(), n = 8, W = 1.3, geo = new THREE.PlaneGeometry(W, W, n, n).toNonIndexed();
+    geo.rotateX(-Math.PI / 2);
+    const cols = [], p = geo.attributes.position;
+    for (let i = 0; i < p.count; i += 3) {
+      const cx = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3, cz = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3;
+      const u = Math.floor((cx / W + 0.5) * n), v = Math.floor((cz / W + 0.5) * n), c = new THREE.Color((u + v) % 2 ? 0xffffff : 0xe8303c);
+      for (let k = 0; k < 3; k++) cols.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    const cloth = new THREE.Mesh(geo, M(0xffffff, { vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
+    cloth.position.y = 0.02; cloth.rotation.y = 0.3; cloth.receiveShadow = true; g.add(cloth);
+    const wicker = M(0xc8955a, { roughness: 0.95 }), basket = new THREE.Group(); basket.position.set(-0.22, 0.02, -0.15); g.add(basket);
+    add(basket, new THREE.BoxGeometry(0.46, 0.26, 0.32), wicker, [0, 0.13, 0]);
+    add(basket, new THREE.BoxGeometry(0.48, 0.04, 0.34), M(0xa8743e, { roughness: 0.9 }), [0, 0.28, 0]);
+    add(basket, new THREE.TorusGeometry(0.17, 0.02, 6, 16, Math.PI), M(0xa8743e, { roughness: 0.9 }), [0, 0.3, 0]);
+    add(g, new THREE.CylinderGeometry(0.06, 0.07, 0.26, 12), M(0xffffff, { roughness: 0.3 }), [0.3, 0.15, -0.2]); // the milk
+    add(g, new THREE.CylinderGeometry(0.035, 0.05, 0.06, 10), M(0x3f8fff, { roughness: 0.4 }), [0.3, 0.31, -0.2]);
+    add(g, new THREE.BoxGeometry(0.24, 0.05, 0.18), M(0xf2c27a, { roughness: 0.9 }), [0.2, 0.05, 0.25], [0, 0.5, 0]); // a sandwich
+    add(g, new THREE.BoxGeometry(0.22, 0.02, 0.16), M(0xffd23f, { roughness: 0.6 }), [0.2, 0.085, 0.25], [0, 0.5, 0]);
+    add(g, new THREE.BoxGeometry(0.24, 0.05, 0.18), M(0xf2c27a, { roughness: 0.9 }), [0.2, 0.12, 0.25], [0, 0.5, 0]);
+    add(g, sphere(0.08, 12, 8), M(0xe8303c, { roughness: 0.35 }), [-0.3, 0.09, 0.3]); // an apple
+    g.userData.poke = 'warm';
+    return g;
+  },
+
+  /** Pentecost: a Pinksterkroon, two crossed hoops wound with green and flowers, on a pole with a little flag. */
+  pentecostcrown() {
+    const g = new THREE.Group();
+    add(g, new THREE.CylinderGeometry(0.04, 0.05, 1.3, 8), M(0xf4f4f8, { roughness: 0.5 }), [0, 0.65, 0]);
+    add(g, new THREE.CylinderGeometry(0.2, 0.24, 0.08, 14), M(0x8a6238, { roughness: 0.9 }), [0, 0.04, 0]);
+    const green = M(0x3f9f3a, { roughness: 0.8 }), crown = new THREE.Group(); crown.position.y = 1.3; g.add(crown);
+    for (const a of [0, Math.PI / 2]) add(crown, new THREE.TorusGeometry(0.4, 0.045, 8, 28, Math.PI), green, [0, 0, 0], [0, a, 0]);
+    add(crown, new THREE.TorusGeometry(0.4, 0.05, 8, 30), green, [0, 0, 0], [Math.PI / 2, 0, 0]);
+    const fl = [0xff6fae, 0xffd23f, 0xffffff, 0xe8303c, 0xc58bff].map((c) => M(c, { roughness: 0.5 }));
+    let k = 0;
+    for (const a of [0, Math.PI / 2]) for (let i = 1; i < 8; i++) { const t = (i / 8) * Math.PI; add(crown, sphere(0.05, 8, 6), fl[k++ % 5], [Math.cos(t) * 0.4 * Math.cos(a), Math.sin(t) * 0.4, Math.cos(t) * 0.4 * Math.sin(a)]); }
+    for (let i = 0; i < 10; i++) { const t = (i / 10) * Math.PI * 2; add(crown, sphere(0.05, 8, 6), fl[k++ % 5], [Math.cos(t) * 0.4, 0, Math.sin(t) * 0.4]); }
+    const egg = M(0xfff2d8, { roughness: 0.5 }), lines = [0, Math.PI / 2, Math.PI, Math.PI * 1.5]; // painted eggs hang from the hoop
+    lines.forEach((t, i) => { add(crown, new THREE.CylinderGeometry(0.004, 0.004, 0.18, 4), M(0xffffff), [Math.cos(t + 0.78) * 0.4, -0.09, Math.sin(t + 0.78) * 0.4]); add(crown, sphere(0.055, 10, 8), i % 2 ? egg : fl[i], [Math.cos(t + 0.78) * 0.4, -0.21, Math.sin(t + 0.78) * 0.4], [0, 0, 0], [0.85, 1.15, 0.85]); });
+    add(crown, new THREE.CylinderGeometry(0.015, 0.015, 0.3, 6), M(0xf4f4f8), [0, 0.55, 0]);
+    add(crown, new THREE.ConeGeometry(0.09, 0.26, 3), M(0xff7a00, { roughness: 0.7 }), [0.13, 0.62, 0], [0, 0, Math.PI / 2], [1, 1, 0.15]);
+    g.userData.tick = (o, t) => { crown.rotation.y = Math.sin(t * 0.5) * 0.25; };
+    g.userData.poke = 'petals';
+    return g;
+  },
+
+  /** Keti Koti, the festival of freedom: two poles with a long line of bright little flags that flutter in the wind. */
+  bunting() {
+    const g = new THREE.Group(), wood = M(0xc8955a, { roughness: 0.85 }), S = 0.75;
+    for (const sd of [1, -1]) { add(g, new THREE.CylinderGeometry(0.035, 0.045, 1.5, 8), wood, [sd * S, 0.75, 0]); add(g, sphere(0.06, 10, 8), M(0xffd23f, { roughness: 0.4 }), [sd * S, 1.53, 0]); }
+    const rope = [], n = 9;
+    for (let i = 0; i <= 20; i++) { const u = i / 20; rope.push(new V3(-S + u * 2 * S, 1.42 - Math.sin(u * Math.PI) * 0.28, 0)); }
+    add(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rope), 30, 0.008, 4), M(0xffffff, { roughness: 0.6 }));
+    const cols = [0xe8303c, 0xffd23f, 0x2fa84f, 0xff8a1f, 0x3f8fff, 0xff6fae].map((c) => M(c, { roughness: 0.7, side: THREE.DoubleSide }));
+    const tri = new THREE.Shape(); tri.moveTo(-0.09, 0); tri.lineTo(0.09, 0); tri.lineTo(0, -0.24); tri.lineTo(-0.09, 0);
+    const tg = new THREE.ShapeGeometry(tri), flags = [];
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n, pv = new THREE.Group(); pv.position.set(-S + u * 2 * S, 1.42 - Math.sin(u * Math.PI) * 0.28, 0); g.add(pv);
+      add(pv, tg, cols[i % cols.length]); flags.push(pv);
+    }
+    let flap = 0;
+    g.userData.tick = (o, t, dt = 0.016) => {
+      if (o.userData.kick) { o.userData.kick = 0; flap = 1; }
+      flap = Math.max(0, flap - Math.min(dt, 0.05) * 0.6);
+      flags.forEach((f, i) => { f.rotation.x = Math.sin(t * (2.2 + flap * 5) + i * 0.8) * (0.25 + flap * 0.5); });
+    };
+    g.userData.poke = 'swing';
+    return g;
+  },
+
+  /** Animal Day: a treat for the animals (the dinosaurs too): a big cake with a bone on top and one candle. */
+  petcake() {
+    const g = new THREE.Group();
+    add(g, new THREE.CylinderGeometry(0.46, 0.46, 0.04, 26), M(0xf4f6fa, { roughness: 0.35 }), [0, 0.02, 0]);
+    add(g, new THREE.CylinderGeometry(0.36, 0.36, 0.32, 26), M(0xc8955a, { roughness: 0.8 }), [0, 0.2, 0]);
+    add(g, new THREE.CylinderGeometry(0.37, 0.37, 0.06, 26), M(0xff8fb8, { roughness: 0.5 }), [0, 0.37, 0]); // icing
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; add(g, sphere(0.05, 8, 6), M(0xff8fb8, { roughness: 0.5 }), [Math.cos(a) * 0.35, 0.33, Math.sin(a) * 0.35], [0, 0, 0], [1, 1.4, 1]); } // drips
+    const bone = new THREE.Group(); bone.position.set(0, 0.45, 0); bone.rotation.y = 0.5; g.add(bone);
+    const white = M(0xfff8ea, { roughness: 0.6 });
+    add(bone, new THREE.CylinderGeometry(0.045, 0.045, 0.36, 10), white, [0, 0, 0], [0, 0, Math.PI / 2]);
+    for (const sx of [1, -1]) for (const sz of [1, -1]) add(bone, sphere(0.06, 10, 8), white, [sx * 0.19, 0, sz * 0.045]);
+    const sprinkles = [0x3f8fff, 0xffd23f, 0x2fa84f, 0xffffff];
+    for (let i = 0; i < 16; i++) { const a = i * 2.39, r = 0.1 + (i % 4) * 0.06; add(g, new THREE.CylinderGeometry(0.008, 0.008, 0.04, 4), M(sprinkles[i % 4]), [Math.cos(a) * r, 0.405, Math.sin(a) * r], [Math.PI / 2, a, 0]); }
+    add(g, new THREE.CylinderGeometry(0.02, 0.02, 0.18, 8), M(0x3f8fff, { roughness: 0.4 }), [0.18, 0.49, -0.12]);
+    const flame = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffa21f, emissiveIntensity: 0.8, roughness: 0.4 });
+    const fl = add(g, sphere(0.03, 8, 6), flame, [0.18, 0.61, -0.12], [0, 0, 0], [1, 1.7, 1]);
+    g.userData.tick = (o, t, dt, night = 0) => { fl.scale.y = 1.7 + Math.sin(t * 11) * 0.25; flame.emissiveIntensity = 0.8 + night * 0.8; };
+    g.userData.dispose = () => flame.dispose();
+    g.userData.poke = 'warm';
+    return g;
+  },
+
+  /** St Martin: a round paper lantern (a smiling moon on it) hanging from a stick; it swings, and glows at night. */
+  lampion() {
+    const g = new THREE.Group();
+    add(g, new THREE.CylinderGeometry(0.03, 0.04, 1.5, 8), M(0x8a5a32, { roughness: 0.9 }), [0, 0.75, 0], [0, 0, -0.18]);
+    add(g, new THREE.CylinderGeometry(0.2, 0.24, 0.08, 14), M(0x6b4a2c, { roughness: 0.9 }), [0, 0.04, 0]);
+    add(g, sphere(0.04, 8, 6), M(0xe8303c), [0.27, 1.49, 0]);
+    const paper = new THREE.MeshStandardMaterial({ color: 0xffa21f, emissive: 0xff8a1f, emissiveIntensity: 0.05, roughness: 0.8 });
+    const face = new THREE.MeshStandardMaterial({ color: 0xfff2a8, emissive: 0xffe27a, emissiveIntensity: 0.05, roughness: 0.8 });
+    const hang = new THREE.Group(); hang.position.set(0.27, 1.47, 0); g.add(hang);
+    add(hang, new THREE.CylinderGeometry(0.004, 0.004, 0.3, 4), M(0x2a2a2a), [0, -0.15, 0]);
+    const ball = new THREE.SphereGeometry(0.26, 24, 16), bp = ball.attributes.position;
+    for (let i = 0; i < bp.count; i++) { const y = bp.getY(i), k = 1 - 0.06 * Math.abs(Math.sin(y * 40)); bp.setX(i, bp.getX(i) * k); bp.setZ(i, bp.getZ(i) * k); } // the paper's folds
+    ball.computeVertexNormals();
+    add(hang, ball, paper, [0, -0.55, 0], [0, 0, 0], [1, 0.85, 1]);
+    for (const y of [-0.33, -0.77]) add(hang, new THREE.CylinderGeometry(0.11, 0.11, 0.04, 14), M(0x3f8fff, { roughness: 0.5 }), [0, y, 0]);
+    add(hang, moonFace(), face, [0.05, -0.55, 0.24]);
+    let push = 0;
+    g.userData.tick = (o, t, dt = 0.016, night = 0) => {
+      if (o.userData.kick) { o.userData.kick = 0; push = 1; }
+      push = Math.max(0, push - Math.min(dt, 0.05) * 0.5);
+      hang.rotation.z = Math.sin(t * 1.6) * (0.06 + push * 0.4);
+      paper.emissiveIntensity = 0.05 + night * (0.85 + 0.1 * Math.sin(t * 8) * Math.sin(t * 5.1)) + push * 0.4;
+      face.emissiveIntensity = 0.05 + night * 0.9 + push * 0.4;
+    };
+    g.userData.dispose = () => { paper.dispose(); face.dispose(); };
+    g.userData.poke = 'glow';
+    return g;
+  },
+
+  /** Sinterklaas: a big wooden clog put out for him, with a carrot for his horse sticking out (and a few pepernoten). */
+  shoe() {
+    const g = new THREE.Group();
+    const wood = M(0xffd23f, { roughness: 0.6 }), dark = M(0xe8a21f, { roughness: 0.6 });
+    // a clog: a long rounded body with a flat sole, the toe pointing up a little at the front
+    const body = new THREE.SphereGeometry(1, 28, 16), bp = body.attributes.position;
+    for (let i = 0; i < bp.count; i++) {
+      let x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i);
+      y = Math.max(y, -0.55); // the flat sole
+      const front = Math.max(0, x); // (towards the toe it narrows and lifts)
+      bp.setXYZ(i, x * 0.42, y * 0.2 + 0.2 + front * front * 0.12, z * 0.2 * (1 - front * 0.35));
+    }
+    body.computeVertexNormals();
+    add(g, body, wood);
+    add(g, sphere(1, 18, 10), M(0x5a3a1e, { roughness: 1 }), [-0.13, 0.37, 0], [0, 0, 0.08], [0.17, 0.03, 0.13]); // the dark opening
+    add(g, new THREE.TorusGeometry(1, 0.15, 6, 22), dark, [-0.13, 0.37, 0], [Math.PI / 2, 0.08, 0], [0.17, 0.13, 0.17]);
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; add(g, sphere(0.03, 8, 6), M(0xe8303c), [0.16 + Math.cos(a) * 0.045, 0.26 + Math.sin(a) * 0.045, 0.17]); } // a painted flower on the side
+    add(g, sphere(0.025, 8, 6), M(0x3f8fff), [0.16, 0.26, 0.185]);
+    const carrot = new THREE.Group(); carrot.position.set(-0.13, 0.36, 0); carrot.rotation.set(0.25, 0, 0.5); g.add(carrot);
+    add(carrot, new THREE.ConeGeometry(0.06, 0.42, 10), M(0xff7a1f, { roughness: 0.6 }), [0, 0.12, 0], [Math.PI, 0, 0]);
+    for (let i = 0; i < 3; i++) add(carrot, new THREE.ConeGeometry(0.025, 0.18, 4), M(0x3f9f3a), [Math.cos(i * 2.1) * 0.02, 0.4, Math.sin(i * 2.1) * 0.02], [Math.cos(i * 2.1) * 0.4, 0, Math.sin(i * 2.1) * 0.4]);
+    const nut = M(0xa8642e, { roughness: 0.9 });
+    [[0.4, 0.3], [0.55, -0.2], [-0.45, 0.35], [0.1, -0.4], [-0.3, -0.35]].forEach(([x, z], i) => add(g, sphere(0.04, 8, 6), nut, [x, 0.03, z], [i, 0, 0], [1, 0.75, 1]));
+    g.userData.poke = 'knock';
+    return g;
+  },
+
+  /** The Sugar Feast and the Feast of the Sacrifice: a golden lantern with coloured windows and a crescent moon on top; it glows at night. */
+  crescentlantern() {
+    const g = new THREE.Group();
+    const gold = M(0xe8b32f, { metalness: 0.6, roughness: 0.3 });
+    const glass = [0x3fd0c8, 0xff6fae, 0xffd23f, 0x8a6fff, 0x3fd0c8, 0xff6fae].map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.05, roughness: 0.3, transparent: true, opacity: 0.85 }));
+    add(g, new THREE.CylinderGeometry(0.22, 0.28, 0.08, 6), gold, [0, 0.04, 0]);
+    add(g, new THREE.CylinderGeometry(0.2, 0.22, 0.05, 6), gold, [0, 0.1, 0]);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.PI / 6, r = 0.2 * Math.cos(Math.PI / 6);
+      add(g, new THREE.PlaneGeometry(0.2, 0.46), glass[i], [Math.sin(a) * r, 0.36, Math.cos(a) * r], [0, a, 0]);
+      add(g, new THREE.BoxGeometry(0.025, 0.48, 0.025), gold, [Math.sin(a + Math.PI / 6) * 0.2, 0.36, Math.cos(a + Math.PI / 6) * 0.2]);
+    }
+    const light = new THREE.MeshStandardMaterial({ color: 0xfff2a8, emissive: 0xffd23f, emissiveIntensity: 0.2, roughness: 0.4 });
+    add(g, sphere(0.07, 10, 8), light, [0, 0.33, 0], [0, 0, 0], [1, 1.4, 1]);
+    add(g, new THREE.ConeGeometry(0.26, 0.26, 6), gold, [0, 0.72, 0]);
+    add(g, sphere(0.04, 8, 6), gold, [0, 0.87, 0]);
+    const ms = new THREE.Shape(), n = 16, R = 0.16;
+    for (let i = 0; i <= n; i++) { const a = Math.PI / 2 + (i / n) * Math.PI; ms[i ? 'lineTo' : 'moveTo'](Math.cos(a) * R, Math.sin(a) * R); }
+    for (let i = n - 1; i > 0; i--) { const a = Math.PI / 2 + (i / n) * Math.PI; ms.lineTo(Math.cos(a) * R * 0.45 + R * 0.12, Math.sin(a) * R * 0.85); }
+    const mg = new THREE.ExtrudeGeometry(ms, { depth: 0.03, bevelEnabled: false });
+    mg.translate(0.04, 0, -0.015);
+    const moon = add(g, mg, gold, [0, 1.04, 0], [0, 0, -0.4]);
+    add(g, new THREE.TorusGeometry(0.07, 0.012, 6, 14), gold, [0, 0.93, 0]);
+    let flash = 0;
+    g.userData.tick = (o, t, dt = 0.016, night = 0) => {
+      if (o.userData.kick) { o.userData.kick = 0; flash = 1; }
+      flash = Math.max(0, flash - Math.min(dt, 0.05));
+      const f = 1 + 0.08 * Math.sin(t * 7) * Math.sin(t * 4.3);
+      glass.forEach((m) => { m.emissiveIntensity = (0.05 + night * 0.7 + flash * 0.5) * f; });
+      light.emissiveIntensity = (0.2 + night * 1.2 + flash) * f;
+      moon.rotation.y = Math.sin(t * 0.7) * 0.4;
+    };
+    g.userData.dispose = () => { for (const m of glass) m.dispose(); light.dispose(); };
+    g.userData.poke = 'glow';
+    return g;
+  },
+
+  /** The Sugar Feast: a cake stand piled with colourful sweets and dates. */
+  sweets() {
+    const g = new THREE.Group(), gold = M(0xe8b32f, { metalness: 0.5, roughness: 0.3 });
+    add(g, new THREE.CylinderGeometry(0.16, 0.22, 0.06, 18), gold, [0, 0.03, 0]);
+    add(g, new THREE.CylinderGeometry(0.04, 0.06, 0.3, 10), gold, [0, 0.2, 0]);
+    add(g, new THREE.CylinderGeometry(0.46, 0.4, 0.05, 26), gold, [0, 0.37, 0]);
+    add(g, new THREE.TorusGeometry(0.46, 0.025, 6, 30), gold, [0, 0.4, 0], [Math.PI / 2, 0, 0]);
+    const cols = [0xff6fae, 0x3fd0c8, 0xffd23f, 0xffffff, 0xc58bff, 0x7cf03a].map((c) => M(c, { roughness: 0.35 })), date = M(0x6b3a1a, { roughness: 0.5 });
+    let k = 0;
+    for (const [r, y, n] of [[0.32, 0.45, 11], [0.17, 0.53, 6], [0, 0.6, 1]]) for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (k % 4 === 3) add(g, sphere(0.06, 10, 8), date, [x, y, z], [0, a, 0], [1.6, 0.8, 0.8]);
+      else add(g, sphere(0.065, 10, 8), cols[k % cols.length], [x, y, z], [0, 0, 0], [1, 0.8, 1]);
+      k++;
+    }
+    g.userData.poke = 'pop';
+    return g;
+  },
+
+  /** Divali, the festival of lights: little clay lamps (diyas) round a bright flower pattern on the ground; their flames glow at night. */
+  diyas() {
+    const g = new THREE.Group();
+    const cols = [0xff3b6a, 0xffd23f, 0xff8a1f, 0x3fc8e8, 0x8a4fd8];
+    cols.forEach((c, i) => add(g, new THREE.CylinderGeometry(0.62 - i * 0.12, 0.62 - i * 0.12, 0.012, 24 - i * 2), M(c, { roughness: 0.9 }), [0, 0.006 + i * 0.004, 0], [0, i * 0.3, 0])); // the rangoli
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; add(g, sphere(0.1, 10, 6), M(cols[i % 2 ? 1 : 0], { roughness: 0.9 }), [Math.cos(a) * 0.62, 0.008, Math.sin(a) * 0.62], [0, -a, 0], [1.4, 0.06, 0.7]); } // petals round it
+    const clay = M(0xc25a2a, { roughness: 0.85 }), flames = [];
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + 0.3, r = 0.42, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const lamp = new THREE.SphereGeometry(0.11, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+      add(g, lamp, M(0xc25a2a, { roughness: 0.85, side: THREE.DoubleSide }), [x, 0.12, z], [0, a, 0], [1.3, 0.9, 1]);
+      add(g, new THREE.ConeGeometry(0.035, 0.07, 6), clay, [x + Math.cos(a) * 0.13, 0.11, z + Math.sin(a) * 0.13], [0, 0, 0], [1, 1, 1]);
+      const m = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffa21f, emissiveIntensity: 0.6, roughness: 0.4 });
+      flames.push([add(g, new THREE.ConeGeometry(0.035, 0.12, 8), m, [x + Math.cos(a) * 0.13, 0.2, z + Math.sin(a) * 0.13]), m]);
+    }
+    let flash = 0;
+    g.userData.tick = (o, t, dt = 0.016, night = 0) => {
+      if (o.userData.kick) { o.userData.kick = 0; flash = 1; }
+      flash = Math.max(0, flash - Math.min(dt, 0.05));
+      flames.forEach(([f, m], i) => { f.scale.set(1, 1 + 0.25 * Math.sin(t * 10 + i * 2) + flash * 0.6, 1); m.emissiveIntensity = 0.6 + night * 1.0 + flash; });
+    };
+    g.userData.dispose = () => { for (const [, m] of flames) m.dispose(); };
+    g.userData.poke = 'glow';
+    return g;
+  },
 };
 
 /** Sizes of the favourite things that the acts in dino/favourites.js need to know. */
@@ -1361,7 +1732,7 @@ export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
 export const MAX_COPIES = 3, MAX_DECOR = 16;
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
-const SOLID = { xmastree: 0.7, pumpkin: 0.45, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55 };
+const SOLID = { xmastree: 0.7, pumpkin: 0.45, oliebollen: 0.5, kingstar: 0.25, palmstick: 0.3, dutchflag: 0.3, tulips: 0.4, picnic: 0.7, pentecostcrown: 0.3, bunting: 0.3, petcake: 0.45, lampion: 0.3, shoe: 0.5, crescentlantern: 0.35, sweets: 0.45, diyas: 0.6, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55 };
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened

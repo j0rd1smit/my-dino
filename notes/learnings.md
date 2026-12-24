@@ -2026,3 +2026,18 @@ screen once asked: a step that checks "off while the finger is still down" waits
   until no window runs a finite animation (`getAnimations({ subtree: true })`, endless beckoning ignored). (2) A fresh
   phone context's `goto` ran past Playwright's default 30 s on a busy runner and ended the story section: that goto has
   90 s now. A wait on a page animation waits for the animation, not for a number of milliseconds.
+
+## A holiday calendar for a whole year (24 Dec 2026)
+
+- **Overlapping windows are the normal case, not an edge case.** With 21 holidays, three can be on at once (New Year and
+  Christmas; Ascension, Liberation Day and Mother's Day in early May; Divali and Halloween). "The first holiday whose
+  window holds today" starved the later rows; `holidaysAt` returns every one, nearest day first, and `holidayDue` walks
+  them. Keep one box a day overall, not one per holiday: the play time per day stays as it was.
+- **Check the year, not the day.** The smoke test plays every day of 2027 and asserts all 26 things arrive, one a day.
+  That catches a window too narrow to ever win against its neighbours, which a test of single dates does not.
+- **Moving feasts:** the Islamic feasts follow the mean lunar year (354.367 days) from one known date and land within a
+  day of the published Umm al-Qura dates up to 2035 (and twice in 2033). Divali does not: which new moon it is depends on
+  the Hindu leap month, so it is a table of published dates to 2035 with a new-moon fallback. A day off does not matter
+  with a window of several days; `check-outfits` checks every holiday has a proper day each year to 2040.
+- **A vertex-coloured plane blurs stripes**: the Dutch flag came out pink and lilac. Hard colour edges need their own
+  vertices (three planes here). And a lathe for a clog was harder to bend right than a deformed sphere with a flat sole.

@@ -1495,7 +1495,7 @@ export class Hud {
     const chains = [
       box('pg-chain', svg('star'), el('u', '', '›'), svg('gift')),
       box('pg-chain', baby(), el('u', '', '›'), svg('nest')),
-      box('pg-chain', copyCanvas(I.outfit('santahat')), copyCanvas(I.outfit('chickhat')), copyCanvas(I.decor('pumpkin'))), // (holiday gifts, src/holidays.js)
+      box('pg-chain', copyCanvas(I.outfit('orangecrown')), copyCanvas(I.decor('lampion')), copyCanvas(I.outfit('santahat'))), // (holiday gifts, src/holidays.js)
     ];
     const earn = el('div', 'pg-earn');
     pairs('guide_earns').forEach(([a, b], i) => earn.append(box(`pg-card e${i}`, chains[i], el('b', '', a), el('span', '', b))));

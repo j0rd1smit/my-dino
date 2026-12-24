@@ -136,7 +136,7 @@ One star meter paying for everything made a new dinosaur feel like any other pre
 | **A new egg** | the youngest dinosaur growing from baby to kid (from the ninth egg on: to grown-up, #111) | "my baby is big, now there is room for a new one" |
 | **Its favourite thing** | a dinosaur becoming adult: the decoration that species loves | "it is grown up and gets its own place" |
 | **Stars → gift boxes** | everything else: wishes, finds with the binoculars, making peace, free play (slowly) | pocket money: hats, toys, decorations, places |
-| **A holiday box** (24 Dec 2026) | a few minutes of play in the week before or after Christmas, Easter or Halloween | "it is Christmas in my park too": a nice extra |
+| **A holiday box** (24 Dec 2026) | a few minutes of play around one of 21 holidays through the year (Dutch ones, Christmas, Easter, Halloween, the Sugar Feast, Divali) | "it is Christmas in my park too": a nice extra |
 
 So the chain of dinosaurs is: hatch → care → it grows → a nest arrives beside the proud
 dinosaur → pick an egg → a new baby to care for. One baby at a time.
@@ -503,16 +503,36 @@ game, did not slow down. One run each, so noisy.
 santa hat for Christmas … like RuneScape does it. It should fit in with the normal reward loops, and should not miss
 anything if you don't play around those times; but if you do you get a nice extra." (`src/holidays.js`)
 
-- **When**: from a week before Christmas (25 Dec), Easter (it moves: worked out per year) and Halloween (31 Oct) to a
-  week after it, local date. In that window, after 2.5 minutes of the day's play (the play clock: it stands still when
-  nobody touches the screen), **a box in the holiday's colours drops in from the sky**, the way the big blue present for
-  growing up does: green with a red ribbon for Christmas, lilac with yellow for Easter, orange with purple for Halloween.
-  At most one a day. The director decides the moment, like every present (never at night, in a close-up, under the
-  album…), after a nest that is due and before an ordinary gift box.
-- **What**: Christmas a floppy **Santa hat** (white fur, a pompom that swings) and, on another day of the same
-  Christmas, a little **Christmas tree** whose baubles twinkle and glow at night; Easter a fluffy **Easter chick** sitting
-  on the head (not bunny ears: those are on the ladder already; not an egg: a toddler would take it for a dino egg);
-  Halloween a big friendly **pumpkin lantern** with a smile (round eyes, nothing scary) that glows at night.
+And the same day: "I would like something for every Dutch holiday through the year as well … common or uncommon."
+
+- **When**: around each holiday, local date. The big ones (Christmas, Easter) last a week either side; where Dutch
+  holidays crowd together the windows are narrower (`win: [before, after]` per row: King's Day a week before and 3 days
+  after, Ascension, Luilak and Pentecost a few days each, Sinterklaas from his arrival three weeks before pakjesavond). In
+  a window, after 2.5 minutes of the day's play (the play clock: it stands still when nobody touches the screen), **a box
+  in the holiday's colours drops in from the sky**, the way the big blue present for growing up does. **At most one a
+  day**, whatever is on: where windows overlap (New Year and Christmas, Ascension and Liberation Day, Divali and
+  Halloween) the holiday whose day is nearest goes first and the other comes another day. A child who plays every day of
+  2027 gets all 26 things, one a day (the smoke test plays that year). The director decides the moment, like every
+  present (never at night, in a close-up, under the album…), after a nest that is due and before an ordinary gift box.
+- **What, through the year** (one or two things each; hats where a hat says the holiday, decorations otherwise):
+  New Year (1 Jan) oliebollen on a dish and the orange bobble hat of the New Year's dive · Three Kings (6 Jan) a golden
+  star on a pole, the children's star-singing · Carnival (Sunday before Ash Wednesday, the south) a red-yellow-green
+  jester's cap with bells · Valentine's Day heart boppers · Easter a fluffy chick (not bunny ears: on the ladder already;
+  not an egg: a toddler takes it for a dino egg) and a Palm Sunday stick with a bread rooster (Palmpasen, the east) ·
+  King's Day (27 Apr, the 26th when the 27th is a Sunday) a puffy orange crown · Liberation Day (5 May) a waving Dutch
+  flag · Mother's Day (2nd Sunday of May) a bucket of tulips · Ascension (Easter + 39, early out, dauwtrappen) a picnic ·
+  Luilak (the Saturday before Pentecost, North Holland: waking the lie-abeds with pots and pans) a saucepan helmet ·
+  Pentecost a Pinksterkroon · Father's Day (3rd Sunday of June) a dad's tie · Keti Koti (1 July, the festival of freedom)
+  bright bunting · Prinsjesdag (3rd Tuesday of September, the day of the hats) a fancy hat with a flower and a feather ·
+  Animal Day (4 Oct) a cake with a bone · Halloween a friendly pumpkin lantern · Sint-Maarten (11 Nov) a paper lantern
+  with a moon · Sinterklaas (5 Dec) his mitre and a clog with a carrot for his horse · Christmas a Santa hat and a tree ·
+  the Sugar Feast and the Feast of the Sacrifice (they move: worked out from the lunar year) a crescent-moon lantern and a
+  stand of sweets · Divali (a table of published dates to 2035, then the new moon) little clay lamps on a rangoli.
+- **Choices made on purpose**: nothing scary and no Zwarte Piet (Sinterklaas brings his own mitre and the clog);
+  **4 May, Remembrance Day, is a quiet day**: no box at all (Liberation Day's window starts on the 5th, Keti Koti's on
+  the 1st, the evening before being remembrance); the feasts of the big Muslim and Hindustani communities are in, as
+  something festive (a lantern, sweets, lamps), never as clothes from someone's culture; no birthday (it would need a
+  date entered by a parent, i.e. reading).
 - **It fits the loop and never takes anything away**: no stars are paid and no rung of the gift ladder is used, so the
   ladder, the prices and the pace stay as they are (the pace tool sees no holidays), and nothing in the game ever needs a
   holiday thing. A thing only comes into a pocket he already has (a hat once dress-up is open, a decoration once the
@@ -520,8 +540,8 @@ anything if you don't play around those times; but if you do you get a nice extr
 - **Missing it costs nothing for good**: each holiday's things come back every year until he has them all, in order.
   Once he has them, that holiday brings no box (no empty boxes, as with the ladder).
 - **Adding a holiday or a thing**: a row in `HOLIDAYS`; outfits or decorations only; append the ids at the end of
-  LINK_IDS. Ideas for later (not built): Sinterklaas (5 Dec) for the Dutch family, King's Day (27 Apr, an orange crown),
-  a birthday (would need a date entered by a parent, i.e. reading: no).
+  LINK_IDS. `npm run check` (check-outfits) fails when a thing is neither, is missing from LINK_IDS, does not build, or
+  when a holiday has no proper day in a year up to 2040.
 
 ## Toys, and the toy cap (#107)
 

@@ -221,11 +221,11 @@ const HATS = {
   },
 
   // ---- the gift ladder, third block (#106) ----
-  beanie() { // a knitted red bobble hat with white stripes and a white turned-up cuff; the big fluffy bobble wobbles as it walks
+  beanie(c = { main: 0xe8303c, stripe: 0xffffff, cuff: 0xffffff, bob: 0xffffff }) { // a knitted red bobble hat with white stripes and a white turned-up cuff; the big fluffy bobble wobbles as it walks
     const g = new THREE.Group();
     const dome = new THREE.SphereGeometry(0.39, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2);
     const p = dome.attributes.position, cols = [];
-    const red = new THREE.Color(0xe8303c), white = new THREE.Color(0xffffff);
+    const red = new THREE.Color(c.main), white = new THREE.Color(c.stripe);
     for (let i = 0; i < p.count; i++) {
       const a = Math.atan2(p.getZ(i), p.getX(i)), y = p.getY(i), rib = 1 + 0.035 * Math.cos(a * 22); // knitted ribs
       p.setXYZ(i, p.getX(i) * rib, y * 1.18, p.getZ(i) * rib);
@@ -238,11 +238,11 @@ const HATS = {
     const cp = cuff.attributes.position;
     for (let i = 0; i < cp.count; i++) { const a = Math.atan2(cp.getZ(i), cp.getX(i)), k = 1 + 0.04 * Math.cos(a * 22); cp.setX(i, cp.getX(i) * k); cp.setZ(i, cp.getZ(i) * k); }
     cuff.computeVertexNormals();
-    g.add(mesh(cuff, M(0xffffff, { roughness: 0.95, side: THREE.DoubleSide }), [0, 0.07, 0]));
+    g.add(mesh(cuff, M(c.cuff, { roughness: 0.95, side: THREE.DoubleSide }), [0, 0.07, 0]));
     const bob = new THREE.Group(); // the bobble, on its own pivot so it can wobble
     bob.position.y = 0.5;
     bob.userData.swing = { axis: 'z', rest: 0, k: 0.3, ph: 0.4 };
-    bob.add(mesh(fluffGeometry(0.2), M(0xffffff, { roughness: 1 }), [0, 0.13, 0]));
+    bob.add(mesh(fluffGeometry(0.2), M(c.bob, { roughness: 1 }), [0, 0.13, 0]));
     g.add(bob);
     return g;
   },
@@ -378,6 +378,117 @@ const HATS = {
     for (const sd of [1, -1]) head.add(mesh(new THREE.SphereGeometry(0.038, 10, 8), black, [sd * 0.095, 0.17, 0.17]));
     for (const a of [-0.35, 0, 0.35]) head.add(mesh(new THREE.ConeGeometry(0.025, 0.1, 6), yellow, [Math.sin(a) * 0.05, 0.34, -0.02], [0, 0, a])); // a tuft on top
     g.add(head);
+    return g;
+  },
+
+  // ---- Dutch holidays through the year (src/holidays.js) ----
+  newyearhat() { // New Year: the bright orange bobble hat of the New Year's dive into the cold sea
+    return HATS.beanie({ main: 0xff7a00, stripe: 0xffa94d, cuff: 0xff8c1a, bob: 0xff7a00 });
+  },
+  jesterhat() { // Carnival: a fool's cap in red, yellow and green, three floppy points with a golden bell on each; they flop as it walks
+    const g = new THREE.Group();
+    const cols = [0xe8303c, 0xffd23f, 0x2fa84f], gold = M(0xffcf3f, { metalness: 0.6, roughness: 0.3 });
+    g.add(mesh(new THREE.CylinderGeometry(0.38, 0.4, 0.16, 26, 1, true), M(0x2fa84f, { roughness: 0.8, side: THREE.DoubleSide }), [0, 0.08, 0]));
+    g.add(mesh(new THREE.SphereGeometry(0.37, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), M(0xffd23f, { roughness: 0.8 }), [0, 0.14, 0], [0, 0, 0], [1, 0.55, 1]));
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; g.add(mesh(new THREE.SphereGeometry(0.04, 8, 6), gold, [Math.cos(a) * 0.4, 0.08, Math.sin(a) * 0.4])); } // studs round the band
+    const L = 0.62;
+    [[Math.PI / 2, cols[0]], [-Math.PI / 2, cols[2]], [0, cols[1]]].forEach(([az, c], i) => {
+      const piv = new THREE.Group();
+      piv.position.set(0, 0.2, 0);
+      piv.rotation.set(-0.75, az, 0, 'YXZ'); // (leans out to the side or the back, then flops over)
+      piv.userData.swing = { axis: 'x', rest: -0.75, k: 0.2, ph: i * 1.3 };
+      const geo = new THREE.CylinderGeometry(0.035, 0.17, L, 18, 8, true);
+      geo.translate(0, L / 2, 0);
+      const gp = geo.attributes.position;
+      for (let k = 0; k < gp.count; k++) { const y = gp.getY(k); gp.setZ(k, gp.getZ(k) - 0.42 * Math.pow(y / L, 2)); }
+      geo.computeVertexNormals();
+      piv.add(mesh(geo, M(c, { roughness: 0.8 })));
+      piv.add(mesh(new THREE.SphereGeometry(0.075, 12, 10), gold, [0, L + 0.02, -0.44]));
+      g.add(piv);
+    });
+    return g;
+  },
+  heartboppers() { // Valentine's Day: a pink headband with two red hearts on springs that bob about as it walks
+    const g = new THREE.Group();
+    const pink = M(0xff5c8a, { roughness: 0.5 }), red = M(0xff2d55, { roughness: 0.35 }), spring = M(0xe0e4ec, { metalness: 0.5, roughness: 0.3 });
+    g.add(mesh(new THREE.TorusGeometry(0.42, 0.04, 8, 28, Math.PI), pink, [0, -0.33, 0])); // over the top, ear to ear
+    const sh = new THREE.Shape(heartPoints(0.16));
+    const heart = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 2 });
+    heart.translate(0, 0, -0.035);
+    for (const sd of [1, -1]) {
+      const bob = new THREE.Group();
+      bob.position.set(sd * 0.17, 0.04, 0);
+      bob.rotation.z = -sd * 0.25;
+      bob.userData.swing = { axis: 'z', rest: -sd * 0.25, k: 0.35, ph: sd * 1.1 };
+      const coil = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => new V3(Math.cos(i * 0.9) * 0.03, i * 0.009, Math.sin(i * 0.9) * 0.03))), 80, 0.008, 5);
+      bob.add(mesh(coil, spring));
+      bob.add(mesh(heart, red, [0, 0.5, 0]));
+      g.add(bob);
+    }
+    return g;
+  },
+  orangecrown() { // King's Day: a soft, puffy orange crown with round tips, a red-white-blue band and white pompoms
+    const g = new THREE.Group();
+    const orange = M(0xff7a00, { roughness: 0.6 }), white = M(0xffffff, { roughness: 1 });
+    g.add(mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.26, 26, 1, true), M(0xff7a00, { roughness: 0.6, side: THREE.DoubleSide }), [0, 0.13, 0]));
+    [0xe8303c, 0xffffff, 0x1f4fb8].forEach((c, i) => g.add(mesh(new THREE.TorusGeometry(0.385 - i * 0.001, 0.022, 6, 30), M(c, { roughness: 0.6 }), [0, 0.035 + i * 0.045, 0], [Math.PI / 2, 0, 0])));
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + Math.PI / 2;
+      g.add(mesh(new THREE.ConeGeometry(0.13, 0.3, 12), orange, [Math.cos(a) * 0.32, 0.4, Math.sin(a) * 0.32], [Math.sin(a) * 0.2, 0, -Math.cos(a) * 0.2]));
+      g.add(mesh(fluffGeometry(0.075), white, [Math.cos(a) * 0.35, 0.57, Math.sin(a) * 0.35]));
+    }
+    return g;
+  },
+  panhat() { // Luilak: a shiny saucepan worn upside down as a helmet, its long handle sticking out sideways (to wake the lie-abeds)
+    const g = new THREE.Group();
+    const steel = M(0xc9d1db, { metalness: 0.75, roughness: 0.28 }), dark = M(0x2a2f3a, { roughness: 0.5 });
+    g.add(mesh(new THREE.CylinderGeometry(0.4, 0.42, 0.36, 28, 1, true), M(0xc9d1db, { metalness: 0.75, roughness: 0.28, side: THREE.DoubleSide }), [0, 0.18, 0]));
+    g.add(mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.03, 28), steel, [0, 0.37, 0])); // (its bottom, now on top)
+    g.add(mesh(new THREE.TorusGeometry(0.43, 0.03, 8, 30), steel, [0, 0.01, 0], [Math.PI / 2, 0, 0])); // the rim
+    g.add(mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.6, 10), dark, [0.7, 0.2, 0], [0, 0, Math.PI / 2 + 0.15])); // the handle
+    g.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), dark, [1.0, 0.24, 0]));
+    return g;
+  },
+  fancyhat() { // Prinsjesdag, the day of the hats: a wide purple hat with a big pink flower and a long feather sweeping back that sways
+    const g = new THREE.Group();
+    const purple = M(0x7a3fc8, { roughness: 0.6 });
+    const brim = new THREE.CylinderGeometry(0.72, 0.72, 0.03, 36, 1);
+    const bp = brim.attributes.position;
+    for (let i = 0; i < bp.count; i++) { const x = bp.getX(i), z = bp.getZ(i), d = Math.hypot(x, z); bp.setY(i, bp.getY(i) + Math.max(0, d - 0.4) * 0.35 * Math.sin(Math.atan2(z, x))); } // a wavy brim, up at one side
+    brim.computeVertexNormals();
+    g.add(mesh(brim, purple, [0, 0.03, 0]));
+    g.add(mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.26, 26), purple, [0, 0.17, 0]));
+    g.add(mesh(new THREE.TorusGeometry(0.33, 0.035, 8, 28), M(0xffd23f, { roughness: 0.4 }), [0, 0.08, 0], [Math.PI / 2, 0, 0]));
+    const fl = new THREE.Group(); fl.position.set(0.32, 0.2, 0.12); g.add(fl); // the flower, at the side
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; fl.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), M(0xff6fae, { roughness: 0.6 }), [Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0.02], [0, 0, a], [1, 0.55, 0.3])); }
+    fl.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), M(0xffd23f), [0, 0, 0.05]));
+    fl.rotation.y = 0.9;
+    const fe = new THREE.Group(); fe.position.set(0.25, 0.25, -0.05); fe.rotation.set(-0.5, 0, -0.55); // the feather, sweeping back
+    fe.userData.swing = { axis: 'x', rest: -0.5, k: 0.12, ph: 0.7 };
+    fe.add(mesh(hornGeometry(0.9, 0.08, 0.9), M(0x3fc8e8, { roughness: 0.7 }), [0, 0, 0], [0, Math.PI / 2, Math.PI / 2], [1, 1, 0.35]));
+    g.add(fe);
+    return g;
+  },
+  mitre() { // Sinterklaas: his tall red mitre with a gold border, a gold band and a gold cross on the front
+    const g = new THREE.Group();
+    const red = M(0xd2242f, { roughness: 0.6 }), gold = M(0xffcf3f, { metalness: 0.55, roughness: 0.3 });
+    const W = 0.4, H = 1.05;
+    const sh = new THREE.Shape();
+    sh.moveTo(-W, 0); sh.lineTo(-W, H * 0.45); sh.quadraticCurveTo(-W * 0.95, H * 0.85, 0, H); sh.quadraticCurveTo(W * 0.95, H * 0.85, W, H * 0.45); sh.lineTo(W, 0); sh.lineTo(-W, 0);
+    const body = new THREE.ExtrudeGeometry(sh, { depth: 0.44, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.08, bevelSegments: 3, curveSegments: 16 });
+    body.translate(0, 0, -0.22);
+    const bp = body.attributes.position;
+    for (let i = 0; i < bp.count; i++) { const y = bp.getY(i); bp.setZ(i, bp.getZ(i) * (1 - 0.75 * Math.max(0, y / H))); } // thin towards the point, from the side too
+    body.computeVertexNormals();
+    g.add(mesh(body, red));
+    g.add(mesh(new THREE.BoxGeometry(W * 2 + 0.12, 0.1, 0.62), gold, [0, 0.05, 0])); // the band round the bottom
+    for (const z of [1, -1]) {
+      const zz = z * 0.33;
+      g.add(mesh(new THREE.BoxGeometry(0.1, H * 0.78, 0.03), gold, [0, H * 0.43, zz * (1 - 0.75 * 0.43)], [z * 0.25, 0, 0])); // the band up the middle
+    }
+    const cz = 0.33 * (1 - 0.75 * 0.62) + 0.04;
+    g.add(mesh(new THREE.BoxGeometry(0.07, 0.3, 0.03), gold, [0, H * 0.62, cz], [0.28, 0, 0])); // the cross
+    g.add(mesh(new THREE.BoxGeometry(0.22, 0.07, 0.03), gold, [0, H * 0.66, cz - 0.01], [0.28, 0, 0]));
     return g;
   },
 };
@@ -552,6 +663,20 @@ const NECK = {
     tie.add(mesh(new THREE.SphereGeometry(0.5, 14, 10), blue, [0, 0, D * 0.3], [0, 0, 0], [H * 0.42, H * 0.5, D * 2.2])); // the knot
     tie.add(mesh(new THREE.CircleGeometry(H * 0.08, 12), white, [0, 0.02 * H, D * 0.3 + D * 1.12]));
     g.add(tie);
+    return g;
+  },
+  tie(a) { // Father's Day: a dad's necktie, red with yellow dots, a knot under the chin and a long tie hanging down in front
+    const s = pieceSize(a);
+    const g = ringAroundNeck(a, s * 0.09, 0xf4f4f8, 1.01);
+    const red = M(0xd8283a, { roughness: 0.55 }), dot = M(0xffd23f, { roughness: 0.5 });
+    const y0 = -a.hb - s * 0.12, L = s * 1.7;
+    g.add(mesh(new THREE.CylinderGeometry(s * 0.2, s * 0.14, s * 0.3, 4), red, [0, y0, s * 0.18], [0, Math.PI / 4, 0], [1, 1, 0.55])); // the knot
+    const blade = new THREE.Shape();
+    blade.moveTo(-s * 0.12, 0); blade.lineTo(s * 0.12, 0); blade.lineTo(s * 0.3, -L * 0.85); blade.lineTo(0, -L); blade.lineTo(-s * 0.3, -L * 0.85); blade.lineTo(-s * 0.12, 0);
+    const bg = new THREE.ExtrudeGeometry(blade, { depth: s * 0.07, bevelEnabled: false });
+    const b = mesh(bg, red, [0, y0 - s * 0.12, s * 0.16], [0.18, 0, 0]);
+    g.add(b);
+    for (const [u, v] of [[0, 0.25], [-0.12, 0.45], [0.12, 0.55], [0, 0.72]]) b.add(mesh(new THREE.CircleGeometry(s * 0.06, 10), dot, [u * s, -v * L, s * 0.075]));
     return g;
   },
   bow(a) {
@@ -1028,6 +1153,8 @@ export const OUTFITS = {
   wizard: { slot: 'hat' }, bellcollar: { slot: 'neck' }, bunnyears: { slot: 'hat' }, headphones: { slot: 'hat', fitted: true }, bowtie: { slot: 'neck' },
   beanie: { slot: 'hat' }, snorkel: { slot: 'eyes' }, firehelmet: { slot: 'hat' }, sombrero: { slot: 'hat', min: 0.085, iconTilt: 0.75 }, swimring: { slot: 'neck', fat: true }, unicorn: { slot: 'hat', brow: true }, // (third block)
   santahat: { slot: 'hat' }, chickhat: { slot: 'hat' }, // (holiday gifts, src/holidays.js)
+  newyearhat: { slot: 'hat' }, jesterhat: { slot: 'hat' }, heartboppers: { slot: 'hat' }, orangecrown: { slot: 'hat' }, panhat: { slot: 'hat' },
+  fancyhat: { slot: 'hat', iconTilt: 0.6 }, mitre: { slot: 'hat' }, tie: { slot: 'neck' }, // (Dutch holidays)
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS);
 export const NECK_IDS = Object.keys(NECK); // (the ring-like neck pieces; the cape and the wings fit themselves to the body)
