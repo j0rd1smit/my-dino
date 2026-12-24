@@ -2041,3 +2041,8 @@ screen once asked: a step that checks "off while the finger is still down" waits
   with a window of several days; `check-outfits` checks every holiday has a proper day each year to 2040.
 - **A vertex-coloured plane blurs stripes**: the Dutch flag came out pink and lilac. Hard colour edges need their own
   vertices (three planes here). And a lathe for a clog was harder to bend right than a deformed sphere with a flat sole.
+- **A hat builder takes no arguments of its own** (review): `applyOutfit` calls every hat as `HATS[id](headFit(…))`, so
+  `beanie(colours = …)` got the head's fit as its colours and the ladder beanie came out white, while its pocket
+  picture (built bare) stayed red and check-outfits (which measured only shape, building hats bare) passed. Shared
+  bodies go in a plain function (`knitHat`). check-outfits now also puts every hat and neck piece on through
+  `applyOutfit` and fails on any three.js warning while building.

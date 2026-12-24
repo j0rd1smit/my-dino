@@ -221,31 +221,7 @@ const HATS = {
   },
 
   // ---- the gift ladder, third block (#106) ----
-  beanie(c = { main: 0xe8303c, stripe: 0xffffff, cuff: 0xffffff, bob: 0xffffff }) { // a knitted red bobble hat with white stripes and a white turned-up cuff; the big fluffy bobble wobbles as it walks
-    const g = new THREE.Group();
-    const dome = new THREE.SphereGeometry(0.39, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2);
-    const p = dome.attributes.position, cols = [];
-    const red = new THREE.Color(c.main), white = new THREE.Color(c.stripe);
-    for (let i = 0; i < p.count; i++) {
-      const a = Math.atan2(p.getZ(i), p.getX(i)), y = p.getY(i), rib = 1 + 0.035 * Math.cos(a * 22); // knitted ribs
-      p.setXYZ(i, p.getX(i) * rib, y * 1.18, p.getZ(i) * rib);
-      const c = y > 0.12 && y < 0.18 || y > 0.27 && y < 0.32 ? white : red; cols.push(c.r, c.g, c.b);
-    }
-    dome.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-    dome.computeVertexNormals();
-    g.add(mesh(dome, M(0xffffff, { vertexColors: true, roughness: 0.95 }), [0, 0.05, 0]));
-    const cuff = new THREE.CylinderGeometry(0.42, 0.43, 0.17, 28, 1, true);
-    const cp = cuff.attributes.position;
-    for (let i = 0; i < cp.count; i++) { const a = Math.atan2(cp.getZ(i), cp.getX(i)), k = 1 + 0.04 * Math.cos(a * 22); cp.setX(i, cp.getX(i) * k); cp.setZ(i, cp.getZ(i) * k); }
-    cuff.computeVertexNormals();
-    g.add(mesh(cuff, M(c.cuff, { roughness: 0.95, side: THREE.DoubleSide }), [0, 0.07, 0]));
-    const bob = new THREE.Group(); // the bobble, on its own pivot so it can wobble
-    bob.position.y = 0.5;
-    bob.userData.swing = { axis: 'z', rest: 0, k: 0.3, ph: 0.4 };
-    bob.add(mesh(fluffGeometry(0.2), M(c.bob, { roughness: 1 }), [0, 0.13, 0]));
-    g.add(bob);
-    return g;
-  },
+  beanie() { return knitHat(); }, // a knitted red bobble hat with white stripes and a white turned-up cuff; the big fluffy bobble wobbles as it walks
   sombrero() { // a huge straw sombrero: the brim curls up all round, a tall round crown with a bright zigzag band, pompoms swinging from the brim
     const g = new THREE.Group();
     const strawD = M(0xf0b83a, { roughness: 0.85 });
@@ -383,7 +359,7 @@ const HATS = {
 
   // ---- Dutch holidays through the year (src/holidays.js) ----
   newyearhat() { // New Year: the bright orange bobble hat of the New Year's dive into the cold sea
-    return HATS.beanie({ main: 0xff7a00, stripe: 0xffa94d, cuff: 0xff8c1a, bob: 0xff7a00 });
+    return knitHat({ main: 0xff7a00, stripe: 0xffa94d, cuff: 0xff8c1a, bob: 0xff7a00 });
   },
   jesterhat() { // Carnival: a fool's cap in red, yellow and green, three floppy points with a golden bell on each; they flop as it walks
     const g = new THREE.Group();
@@ -494,6 +470,34 @@ const HATS = {
 };
 
 /** A fluffy ball (a bobble): a lumpy sphere. */
+// A knitted bobble hat (the beanie; the New Year's dive hat in orange). Its own function, not a HATS entry with a
+// colour argument: applyOutfit calls every hat with the head's fit (review: the beanie turned white).
+function knitHat(c = { main: 0xe8303c, stripe: 0xffffff, cuff: 0xffffff, bob: 0xffffff }) {
+  const g = new THREE.Group();
+  const dome = new THREE.SphereGeometry(0.39, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2);
+  const p = dome.attributes.position, cols = [];
+  const red = new THREE.Color(c.main), white = new THREE.Color(c.stripe);
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.atan2(p.getZ(i), p.getX(i)), y = p.getY(i), rib = 1 + 0.035 * Math.cos(a * 22); // knitted ribs
+    p.setXYZ(i, p.getX(i) * rib, y * 1.18, p.getZ(i) * rib);
+    const k = y > 0.12 && y < 0.18 || y > 0.27 && y < 0.32 ? white : red; cols.push(k.r, k.g, k.b);
+  }
+  dome.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  dome.computeVertexNormals();
+  g.add(mesh(dome, M(0xffffff, { vertexColors: true, roughness: 0.95 }), [0, 0.05, 0]));
+  const cuff = new THREE.CylinderGeometry(0.42, 0.43, 0.17, 28, 1, true);
+  const cp = cuff.attributes.position;
+  for (let i = 0; i < cp.count; i++) { const a = Math.atan2(cp.getZ(i), cp.getX(i)), k = 1 + 0.04 * Math.cos(a * 22); cp.setX(i, cp.getX(i) * k); cp.setZ(i, cp.getZ(i) * k); }
+  cuff.computeVertexNormals();
+  g.add(mesh(cuff, M(c.cuff, { roughness: 0.95, side: THREE.DoubleSide }), [0, 0.07, 0]));
+  const bob = new THREE.Group(); // the bobble, on its own pivot so it can wobble
+  bob.position.y = 0.5;
+  bob.userData.swing = { axis: 'z', rest: 0, k: 0.3, ph: 0.4 };
+  bob.add(mesh(fluffGeometry(0.2), M(c.bob, { roughness: 1 }), [0, 0.13, 0]));
+  g.add(bob);
+  return g;
+}
+
 function fluffGeometry(r) {
   const g = new THREE.IcosahedronGeometry(r, 2), p = g.attributes.position, v = new V3();
   for (let i = 0; i < p.count; i++) {

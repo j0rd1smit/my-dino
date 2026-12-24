@@ -93,7 +93,7 @@ export const HOLIDAYS = [
   { id: 'liberation', day: (y) => date(y, 5, 5), win: [0, 6], items: ['dutchflag'], box: { box: 0x1f4fb8, lid: 0xffffff, rib: 0xe8303c } }, // Bevrijdingsdag (from the 5th: the 4th is Remembrance Day)
   { id: 'mothersday', day: (y) => nth(y, 5, 0, 2), win: [3, 3], items: ['tulips'], box: { box: 0xff6fae, lid: 0xff94c4, rib: 0xffe14a } }, // Moederdag: a bucket of tulips
   { id: 'ascension', day: (y) => addDays(easter(y), 39), win: [1, 3], items: ['picnic'], box: { box: 0x7fd0ff, lid: 0xa6deff, rib: 0xffffff } }, // Hemelvaartsdag: out early, dauwtrappen, a picnic
-  { id: 'luilak', day: (y) => addDays(easter(y), 48), win: [2, 0], items: ['panhat'], box: { box: 0x8d99a8, lid: 0xb2bcc8, rib: 0xffd23f } }, // Luilak (North Holland): wake the lie-abeds with pots and pans
+  { id: 'luilak', day: (y) => addDays(easter(y), 48), win: [4, 0], items: ['panhat'], box: { box: 0x8d99a8, lid: 0xb2bcc8, rib: 0xffd23f } }, // Luilak (North Holland): wake the lie-abeds with pots and pans
   { id: 'pentecost', day: (y) => addDays(easter(y), 49), win: [0, 3], items: ['pentecostcrown'], box: { box: 0x3fbf6a, lid: 0x66d68a, rib: 0xffe14a } }, // Pinksteren: the Pinksterkroon of green and flowers
   // summer
   { id: 'fathersday', day: (y) => nth(y, 6, 0, 3), win: [3, 3], items: ['tie'], box: { box: 0x2f7fd8, lid: 0x55a0ee, rib: 0xffd23f } }, // Vaderdag

@@ -1446,12 +1446,13 @@ const BUILD = {
       return { p: geo.attributes.position, geo, base: Float32Array.from(geo.attributes.position.array) };
     });
     const pen = add(g, new THREE.ConeGeometry(0.1, 0.7, 3), M(0xff7a00, { roughness: 0.7 }), [0.38, 1.4, 0], [0, 0, Math.PI / 2], [1, 1, 0.12]);
-    let flap = 0;
+    let flap = 0, frame = 0;
     g.userData.tick = (o, t, dt = 0.016) => {
       if (o.userData.kick) { o.userData.kick = 0; flap = 1; }
       flap = Math.max(0, flap - Math.min(dt, 0.05) * 0.5);
       const sp = 3 + flap * 6, amp = 0.06 + flap * 0.06;
-      for (const { p, geo, base } of stripes) { for (let i = 0; i < p.count; i++) { const x = base[i * 3]; p.setZ(i, Math.sin(x * 5 - t * sp) * amp * x); } p.needsUpdate = true; geo.computeVertexNormals(); }
+      const shade = (frame = (frame + 1) % 4) === 0; // (the light on the cloth every fourth frame: computeVertexNormals makes garbage)
+      for (const { p, geo, base } of stripes) { for (let i = 0; i < p.count; i++) { const x = base[i * 3]; p.setZ(i, Math.sin(x * 5 - t * sp) * amp * x); } p.needsUpdate = true; if (shade) geo.computeVertexNormals(); }
       pen.rotation.x = Math.sin(t * sp * 0.8) * 0.4;
     };
     g.userData.dispose = () => { for (const st of stripes) st.geo.dispose(); };
@@ -1519,8 +1520,9 @@ const BUILD = {
     let k = 0;
     for (const a of [0, Math.PI / 2]) for (let i = 1; i < 8; i++) { const t = (i / 8) * Math.PI; add(crown, sphere(0.05, 8, 6), fl[k++ % 5], [Math.cos(t) * 0.4 * Math.cos(a), Math.sin(t) * 0.4, Math.cos(t) * 0.4 * Math.sin(a)]); }
     for (let i = 0; i < 10; i++) { const t = (i / 10) * Math.PI * 2; add(crown, sphere(0.05, 8, 6), fl[k++ % 5], [Math.cos(t) * 0.4, 0, Math.sin(t) * 0.4]); }
-    const egg = M(0xfff2d8, { roughness: 0.5 }), lines = [0, Math.PI / 2, Math.PI, Math.PI * 1.5]; // painted eggs hang from the hoop
-    lines.forEach((t, i) => { add(crown, new THREE.CylinderGeometry(0.004, 0.004, 0.18, 4), M(0xffffff), [Math.cos(t + 0.78) * 0.4, -0.09, Math.sin(t + 0.78) * 0.4]); add(crown, sphere(0.055, 10, 8), i % 2 ? egg : fl[i], [Math.cos(t + 0.78) * 0.4, -0.21, Math.sin(t + 0.78) * 0.4], [0, 0, 0], [0.85, 1.15, 0.85]); });
+    const gold = M(0xffcf3f, { metalness: 0.55, roughness: 0.3 }); // little bells hang from the hoop (not eggs: a toddler would take them for dino eggs)
+    const bell = new THREE.CylinderGeometry(0.02, 0.06, 0.09, 12, 1, true);
+    [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach((t) => { const x = Math.cos(t + 0.78) * 0.4, z = Math.sin(t + 0.78) * 0.4; add(crown, new THREE.CylinderGeometry(0.004, 0.004, 0.14, 4), M(0xffffff), [x, -0.07, z]); add(crown, bell, M(0xffcf3f, { metalness: 0.55, roughness: 0.3, side: THREE.DoubleSide }), [x, -0.17, z]); add(crown, sphere(0.022, 8, 6), gold, [x, -0.22, z]); });
     add(crown, new THREE.CylinderGeometry(0.015, 0.015, 0.3, 6), M(0xf4f4f8), [0, 0.55, 0]);
     add(crown, new THREE.ConeGeometry(0.09, 0.26, 3), M(0xff7a00, { roughness: 0.7 }), [0.13, 0.62, 0], [0, 0, Math.PI / 2], [1, 1, 0.15]);
     g.userData.tick = (o, t) => { crown.rotation.y = Math.sin(t * 0.5) * 0.25; };

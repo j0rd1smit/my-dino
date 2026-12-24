@@ -860,7 +860,7 @@ export class Game {
   }
 
   /**
-   * A holiday box (src/holidays.js): a week either side of Christmas, Easter or Halloween, after a few minutes of the day's
+   * A holiday box (src/holidays.js): around one of the holidays of the year (Dutch ones, Christmas, Easter, Halloween, the Sugar Feast, Divali), after a few minutes of the day's
    * play, a box in the holiday's colours drops in from the sky, the way a favourite thing does. It costs no stars and takes
    * no rung of the ladder; what is in it comes back the next year if he was not playing then. True: one came.
    */

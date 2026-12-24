@@ -23,6 +23,10 @@ const VISIBLE = 0.55, TOUCH = 30;
 // what hangs on it 56–100 %; before #129 the baby T. rex's bow, medal and binoculars were 0 %, the kid's 6–22 %, a grown
 // T. rex's binoculars 31 %. Glasses rise at most 0.96 eye radii (heart glasses on a Velociraptor), the old bridge 1.25–1.5)
 const BAND = 0.25, HANGS = 0.5, RISE = 1.1;
+// A three.js warning while building is a broken piece (review, 24 Dec 2026: the beanie got the head's fit as its colours
+// and came out white, with "parameter 'color' has value of undefined"; the shape was fine, so nothing else noticed).
+const warnings = new Set(), warn0 = console.warn;
+console.warn = (...a) => { const m = a.join(' '); if (/THREE/.test(m)) warnings.add(m); else warn0(...a); };
 const args = process.argv.slice(2), verbose = args.includes('-v');
 const ids = args.filter((a) => a !== '-v');
 const problems = [];
@@ -51,6 +55,20 @@ for (const id of ids.length ? ids : Object.keys(SPECIES)) {
     if (verbose) console.log(`${id} ${stage}: ${line.join(', ')}`);
   }
 }
+// Every hat and neck piece put on the way the game does it (applyOutfit: a hat gets the head's fit), on every species grown up: it
+// builds, and builds without a warning (the check above builds a hat bare, as its pocket picture is).
+{
+  const { applyOutfit } = await import('../src/dino/outfits.js');
+  const { Group } = await import('../src/three.js');
+  for (const id of ids.length ? ids : Object.keys(SPECIES)) {
+    const built = buildDino(applyAge(SPECIES[id], 1));
+    for (const [o, { slot }] of Object.entries(OUTFITS)) {
+      if (slot !== 'hat' && !NECK_IDS.includes(o)) continue; // (the cape, the wings and the glasses need a whole model with its skin)
+      const bones = new Proxy({}, { get: (t, k) => (t[k] ??= new Group()) });
+      try { applyOutfit({ built, bones }, { [slot]: o }); } catch (e) { problems.push(`${id}: ${o} does not go on: ${e.message}`); }
+    }
+  }
+}
 // Every holiday's things (src/holidays.js) are an outfit or a decoration, travel in a transfer link, and build.
 {
   const { HOLIDAYS, HOLIDAY_ITEMS, holidaysAt } = await import('../src/holidays.js');
@@ -70,6 +88,7 @@ for (const id of ids.length ? ids : Object.keys(SPECIES)) {
     if (!days.some((d) => [0, 1, -1, 2].some((k) => holidaysAt(near(d, k)).some((x) => x.h === h)))) problems.push(`holiday ${h.id} ${y}: no day round it brings its box`);
   }
 }
+for (const w of warnings) problems.push(`a warning while building: ${w}`);
 if (problems.length) {
   console.error(`check-outfits: ${problems.length} problem(s)\n  ${problems.join('\n  ')}`);
   process.exit(1);

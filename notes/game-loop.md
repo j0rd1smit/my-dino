@@ -522,7 +522,7 @@ And the same day: "I would like something for every Dutch holiday through the ye
   King's Day (27 Apr, the 26th when the 27th is a Sunday) a puffy orange crown · Liberation Day (5 May) a waving Dutch
   flag · Mother's Day (2nd Sunday of May) a bucket of tulips · Ascension (Easter + 39, early out, dauwtrappen) a picnic ·
   Luilak (the Saturday before Pentecost, North Holland: waking the lie-abeds with pots and pans) a saucepan helmet ·
-  Pentecost a Pinksterkroon · Father's Day (3rd Sunday of June) a dad's tie · Keti Koti (1 July, the festival of freedom)
+  Pentecost a Pinksterkroon with little bells (not eggs) · Father's Day (3rd Sunday of June) a dad's tie · Keti Koti (1 July, the festival of freedom)
   bright bunting · Prinsjesdag (3rd Tuesday of September, the day of the hats) a fancy hat with a flower and a feather ·
   Animal Day (4 Oct) a cake with a bone · Halloween a friendly pumpkin lantern · Sint-Maarten (11 Nov) a paper lantern
   with a moon · Sinterklaas (5 Dec) his mitre and a clog with a carrot for his horse · Christmas a Santa hat and a tree ·
