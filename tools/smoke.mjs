@@ -1169,7 +1169,10 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await state('(game.applyUnlock("snow"), 1)'); await gameWait(page, "document.querySelectorAll('.areas .win').length === 3", 5000).catch(() => {});
   check('a gift box with a new place in it: a third window pops in (an empty area, ready for dinosaurs)', await state('document.querySelectorAll(".areas .win").length === 3 && !!document.querySelector(".areas .win[data-area=snow]") && game.areasOwned.includes("snow")'));
   // four places on a phone held sideways: the windows shrink to stay in one column above the door (owner: "how this menu scale")
-  await state('(game.applyUnlock("desert"), 1)'); await page.waitForTimeout(1200); // (wall clock: the fourth window pops in, a page animation, before its size is read)
+  await state('(game.applyUnlock("desert"), 1)');
+  // (the fourth window pops in with a page animation: read the sizes once no window animates any more, not after a fixed
+  // 1.2 s: on a slow CI runner the new one was still mid-bounce, 86 px and shifted left, nightly 24 Dec 2026)
+  await page.waitForFunction(() => { const w = [...document.querySelectorAll('.areas .win')]; return w.length === 4 && !w.some((x) => x.getAnimations({ subtree: true }).some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)); }, null, { timeout: 15000 }).catch(() => {});
   const col = await state(`(() => { const w = [...document.querySelectorAll(".areas .win")].map((x) => x.getBoundingClientRect()), d = game.hud.door.getBoundingClientRect();
     return { n: w.length, sizes: w.map((r) => Math.round(r.width)), lefts: [...new Set(w.map((r) => Math.round(r.left)))], bottom: Math.round(Math.max(...w.map((r) => r.bottom))), door: Math.round(d.top) }; })()`);
   check('…four places on a phone: four windows of at least 50 px in one column, above the door', col.n === 4 && col.sizes.every((x) => x >= 50) && Math.max(...col.lefts) - Math.min(...col.lefts) <= 2 && col.bottom <= col.door, JSON.stringify(col));
@@ -1489,7 +1492,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1, screen: { width: 390, height: 844 } });
   const ph = await ctx.newPage();
   const errs = []; ph.on('pageerror', (e) => errs.push(e.message));
-  await ph.goto(url, { waitUntil: 'load' });
+  await ph.goto(url, { waitUntil: 'load', timeout: 90000 }); // (a fresh context loads every module again: 30 s ran out once on a busy CI runner, nightly 24 Dec 2026)
   await gameWait(ph, 'window.game && game.started', 30000);
   await ph.waitForTimeout(1500); // (wall clock on purpose: the park must not move on while the phone is held upright)
   const up = await ph.evaluate(() => ({ shown: !document.getElementById('turn').hidden, words: document.getElementById('turn').textContent.trim().length, t0: game.time }));

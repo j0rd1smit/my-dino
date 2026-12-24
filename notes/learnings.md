@@ -2021,3 +2021,8 @@ screen once asked: a step that checks "off while the finger is still down" waits
   could land in any test during a holiday week. `today()` is null on test pages (`?seed`, `?fixed`, `navigator.webdriver`)
   unless `?date=` names a day; the pace tool and the monkey are covered by `navigator.webdriver` too.
 
+- **Nightly 24 Dec 2026 (on 683767f): two CI-speed races, no game bug.** (1) "four places on a phone" waited a fixed
+  1.2 s of wall clock for the fourth window's pop-in and measured it mid-bounce (86 px, 15 px to the left): it now waits
+  until no window runs a finite animation (`getAnimations({ subtree: true })`, endless beckoning ignored). (2) A fresh
+  phone context's `goto` ran past Playwright's default 30 s on a busy runner and ended the story section: that goto has
+  90 s now. A wait on a page animation waits for the animation, not for a number of milliseconds.
