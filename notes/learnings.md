@@ -2002,3 +2002,22 @@ ring's progress came out negative and it never filled – only the release (whic
 still fired it. Rule: measure a duration with one clock at both ends; in this game that is `performance.now()` (the
 tests may shift it, and everything reads the same shifted clock). And headless Chrome takes about 0.8 s to leave full
 screen once asked: a step that checks "off while the finger is still down" waits for it instead of a fixed pause.
+
+## Holiday gifts: a new box needs a new kind (24 Dec 2026)
+
+- **What an older copy does with the save matters as much as what this one does.** The first holiday box was
+  `{ kind: 'gift', id: 'santahat' }`, like a favourite thing. The review asked what a copy of the game from before
+  holidays (still cached offline on a tablet) makes of it: its sanitiser keeps a gift's `id` only for a favourite thing,
+  so the box became an ordinary gift box: a free ladder rung, or, with everything unlocked, stars "back" that were never
+  paid. A box of its own kind (`'holiday'`) is dropped whole by an older copy, and the rule "missed things come again"
+  covers the rest. Ask this for every new thing in `pending`.
+- **`keepUnknown` keeps what the sanitiser does not name.** A new optional field the sanitiser checks (and leaves out when
+  it is wrong) must go into `SKIP`, or a broken value comes straight back as an "unknown field from a newer game". The
+  smoke step that feeds it a broken `holT` caught it.
+- **A step that checks that nothing happened must first check that something could have.** `_checkMeter()` returns at
+  once while the director holds the stage, so "no box before 2.5 minutes" would pass on a busy stage too: the step now
+  asserts `director.why('moment') === ''` before each such call.
+- **Automation is a date of its own.** Holidays follow the real date, and nightlies run on real dates, so a surprise box
+  could land in any test during a holiday week. `today()` is null on test pages (`?seed`, `?fixed`, `navigator.webdriver`)
+  unless `?date=` names a day; the pace tool and the monkey are covered by `navigator.webdriver` too.
+

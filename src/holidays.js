@@ -9,7 +9,8 @@
 // - earned by playing: from a week before the day to a week after it, a few minutes of play (the play clock, save.playT:
 //   it runs only while he plays) bring a box in the holiday's colours, the way a big blue present comes for growing up;
 // - nothing is lost by not playing then: the things come back every year until he has them, one box per holiday a year
-//   (the next thing of the list the following year), so a child who misses a Christmas gets the hat the next one;
+//   (at most one box a day: Christmas brings the hat one day and the tree another), so a child who misses a Christmas
+//   gets the hat the next one;
 // - only into a pocket he already has (an outfit needs dress-up, a decoration the place tray): a holiday never opens a
 //   button before its time; a park too young for it simply gets it next year;
 // - the director decides when (Game._checkMeter): never at night, in a close-up, under the album, while he carries food…
@@ -34,7 +35,7 @@ export function easter(y) {
 }
 
 /**
- * id, the day in a year, the things it brings in order (one a year), and its box: box, lid and ribbon colours.
+ * id, the day in a year, the things it brings in order (one a day), and its box: box, lid and ribbon colours.
  * Halloween is a friendly one: a smiling pumpkin lantern, nothing spooky.
  */
 export const HOLIDAYS = [
@@ -58,7 +59,7 @@ export function today() {
 const DAY = 86400000;
 const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
-/** The holiday whose window holds date d ({ h, year, key }), or null. A window may cross New Year (Christmas). */
+/** The holiday whose window holds date d ({ h, year, key, off }: key names that occurrence, e.g. christmas2026), or null. A window may cross New Year (Christmas). */
 export function holidayAt(d = today()) {
   if (!d) return null;
   const t = midnight(d);
@@ -77,9 +78,13 @@ export const boxOf = (id) => HOLIDAYS.find((h) => h.items.includes(id))?.box ?? 
 /** A local date as YYYY-MM-DD. */
 export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** The holiday thing in a waiting box (null: not a holiday box, or he has it by now). */
+/**
+ * The holiday thing in a waiting box (null: not a holiday box, a thing this copy of the game does not know, or he has it by
+ * now). A holiday box is `{ kind: 'holiday', sp: [], id }`: its own kind, so a copy of the game from before holidays drops
+ * it from the save (it knows only egg, gift and party) instead of opening it as an ordinary gift box; the thing comes again.
+ */
 export const holidayBoxed = (pending, save) =>
-  (pending?.kind === 'gift' && HOLIDAY_ITEMS.includes(pending.id) && !(save.unlocked ?? []).includes(pending.id) ? pending.id : null);
+  (pending?.kind === 'holiday' && HOLIDAY_ITEMS.includes(pending.id) && !(save.unlocked ?? []).includes(pending.id) ? pending.id : null);
 
 /**
  * Is a holiday box due now? save.holT is the day's record ({ d, at, got }: the local date, the play clock when this day

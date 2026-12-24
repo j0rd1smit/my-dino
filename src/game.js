@@ -29,7 +29,7 @@ import { Icons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
 import { Coach } from './ui/coach.js';
 import { RewardScene, makeNest, makeGift, animateProp } from './scenes/reward.js';
-import { holidayDue, holidayBoxed, boxOf, HOLIDAY_ITEMS } from './holidays.js';
+import { holidayDue, holidayBoxed, boxOf } from './holidays.js';
 import { Visit } from './scenes/visit.js';
 import { Learning } from './dino/learn.js';
 import { Lookout } from './scenes/lookout.js';
@@ -868,7 +868,7 @@ export class Game {
     const S = this.save, id = holidayDue(S, (x) => (OUTFITS[x] ? S.open.dress : S.open.place));
     if (!id) return false;
     S.holT.got = true;
-    const pending = this.here.pending = { kind: 'gift', sp: [], id };
+    const pending = this.here.pending = { kind: 'holiday', sp: [], id };
     this.persist();
     this.world.resetZoom(); // a present is a big moment: everybody should see where it lands
     const pos = this._presentSpot();
@@ -898,7 +898,7 @@ export class Game {
     const fav = kind === 'egg' ? null : this.favourites.boxed(pending); // a favourite thing is in it: a big present
     const hol = kind === 'egg' || fav ? null : holidayBoxed(pending, this.save); // a holiday thing: a box in the holiday's colours
     // (nothing left to put in it; a holiday box whose thing he has by now is empty too: it was never a ladder gift)
-    if (kind !== 'egg' && !fav && !hol && (HOLIDAY_ITEMS.includes(pending.id) || !this._nextUnlock())) { this._emptyBox(pending); return; }
+    if (kind !== 'egg' && !fav && !hol && (pending.kind === 'holiday' || !this._nextUnlock())) { this._emptyBox(pending); return; }
     const prop = kind === 'egg' ? makeNest(sp) : makeGift(!!fav, hol ? boxOf(hol) : null);
     prop.y = fresh ? 1.2 : 7; prop.landed = false;
     prop.group.position.copy(pos);
@@ -931,7 +931,7 @@ export class Game {
   _emptyBox(pending) {
     for (const A of Object.values(this.save.areas)) if (A?.pending === pending) A.pending = null;
     if (this.here.pending === pending) this.here.pending = null;
-    if (pending.kind !== 'egg' && !pending.id) { this.save.rewards = Math.max(0, this.save.rewards - 1); this.save.stars += this.starsNeeded; }
+    if (pending.kind !== 'egg' && pending.kind !== 'holiday' && !pending.id) { this.save.rewards = Math.max(0, this.save.rewards - 1); this.save.stars += this.starsNeeded; }
     this.persist();
     this._updateMeter();
   }

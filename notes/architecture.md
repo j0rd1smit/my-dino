@@ -160,10 +160,12 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   `save.holT = { d: 'YYYY-MM-DD', at: playT, got }` and answers the holiday's first thing he has not got, is not
   already waiting in another area's box and whose pocket is open (an outfit needs `open.dress`, a decoration
   `open.place`), once `PLAY_MIN` (2.5) minutes of that day's play clock have run; at most one a day (`got`). The box is
-  `here.pending = { kind: 'gift', sp: [], id }` like a favourite thing: no stars, no `rewards++`, no rung.
+  `here.pending = { kind: 'holiday', sp: [], id }`, landed like a favourite thing: no stars, no `rewards++`, no rung. Its
+  own kind on purpose (review): a copy of the game from before holidays knows only egg, gift and party and drops it, where
+  a `gift` with an id it does not know became a free ordinary box; the thing then simply comes again.
   `holidayBoxed(pending, save)` tells `_landPresent` (a box in the holiday's colours, `makeGift(false, boxOf(id))`,
   1.2× size; empty, never landing, if he has the thing by now), `_sweepEmptyBoxes` (keeps it) and `_emptyBox` (no stars
-  back: `pending.id` is set). The sanitiser keeps a `pending.id` in `HOLIDAY_ITEMS`; `holT` is in `keepUnknown`'s
+  back: `pending.id` is set). The sanitiser keeps a holiday box with any plain id (a thing of a later version: this copy empties it, no stars); `holT` is in `keepUnknown`'s
   SKIP (the sanitiser checks it). **Test pages have no holidays** (`today()` is null with `?seed`, `?fixed` or
   `navigator.webdriver`) unless `?date=YYYY-MM-DD` names a day (`?date=0`: off); `tools/smoke-holiday.mjs` tests it.
 - **Stars buy gift boxes only.** Meter full (`STAR_STEPS` in game.js: 3, 5, 7 … 20 stars,

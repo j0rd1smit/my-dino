@@ -41,16 +41,17 @@ export async function holidaySteps({ browser, base, check }) {
     S.unlocked = S.unlocked.filter((u) => u !== 'santahat' && u !== 'xmastree');
     for (const A of Object.values(S.areas)) if (A) A.pending = null;
     S.holT = { d: '2026-12-24', at: S.playT, got: false };
+    const free = game.director.why('moment'); // ('': nothing holds a moment back, so "no box" below means the rule, not a busy stage)
     game._checkMeter();
     const early = !!game.present || !!game.here.pending;
     S.holT.at = S.playT - 160;
     const stars = S.stars, rewards = S.rewards;
     game._checkMeter();
     const P = game.present, box = P?.prop.group.children[0]?.material.color.getHex();
-    return { early, id: P?.id ?? null, pending: game.here.pending?.id ?? null, box, got: S.holT.got, paid: S.stars !== stars || S.rewards !== rewards, size: P?.prop.size };
+    return { free, early, id: P?.id ?? null, pending: game.here.pending?.id ?? null, box, got: S.holT.got, paid: S.stars !== stars || S.rewards !== rewards, size: P?.prop.size };
   })()`);
   check('…a holiday box comes after a few minutes of the day\'s play (not before), green with the Santa hat inside, and costs no stars (also with the whole ladder unlocked)',
-    !first.early && first.id === 'santahat' && first.pending === 'santahat' && first.box === 0x2fa84f && first.got && !first.paid && first.size === 1.2, JSON.stringify(first));
+    first.free === '' && !first.early && first.id === 'santahat' && first.pending === 'santahat' && first.box === 0x2fa84f && first.got && !first.paid && first.size === 1.2, JSON.stringify(first));
 
   // it waits in the save: a reload brings the same box back
   await until('game.present && game.present.prop.landed', 30000);
@@ -68,11 +69,11 @@ export async function holidaySteps({ browser, base, check }) {
   const done = await wait('!game.rewards.active && game.mode === "play"', 60000);
   const after = await state(`(() => {
     const S = game.save, worn = game.actors.filter((a) => a.data.outfit.hat === 'santahat').length;
-    S.holT.at = S.playT - 600; game._checkMeter();
-    return { done: ${done}, unlocked: S.unlocked.includes('santahat'), owned: game.outfitsOwned.includes('santahat'), worn, again: !!game.present || !!game.here.pending };
+    S.holT.at = S.playT - 600; const free = game.director.why('moment'); game._checkMeter();
+    return { free, done: ${done}, unlocked: S.unlocked.includes('santahat'), owned: game.outfitsOwned.includes('santahat'), worn, again: !!game.present || !!game.here.pending };
   })()`);
   check('…opened, the Santa hat is on a dinosaur and in the dress-up box; the same day brings no second holiday box',
-    after.done && after.unlocked && after.owned && after.worn === 1 && !after.again, JSON.stringify(after));
+    after.free === '' && after.done && after.unlocked && after.owned && after.worn === 1 && !after.again, JSON.stringify(after));
 
   // the rules, day by day: the next day the tree; never into a closed pocket, never a thing he has, nothing outside the windows
   const rules = await state(`import('./src/holidays.js').then((H) => {
@@ -84,7 +85,7 @@ export async function holidaySteps({ browser, base, check }) {
       closed: due(mk({}), day(2026, 12, 25), (id) => id !== 'santahat' && id !== 'xmastree'),
       treeOnly: due(mk({}), day(2026, 12, 25), (id) => id === 'xmastree'),
       allHis: due(mk({ unlocked: ['santahat', 'xmastree'] }), day(2026, 12, 25)),
-      waiting: due(mk({ areas: { beach: { pending: { kind: 'gift', sp: [], id: 'santahat' } } } }), day(2026, 12, 25)),
+      waiting: due(mk({ areas: { beach: { pending: { kind: 'holiday', sp: [], id: 'santahat' } } } }), day(2026, 12, 25)),
       summer: due(mk({}), day(2026, 7, 1)),
       easter: due(mk({}), day(2027, 3, 30)),
       halloween: due(mk({}), day(2027, 11, 3)),
@@ -98,18 +99,21 @@ export async function holidaySteps({ browser, base, check }) {
   // a holiday box whose thing he has by now (another device, a link) is empty: it does not land, and no stars come out of it
   const empty = await state(`(() => {
     const S = game.save, stars = S.stars, rewards = S.rewards;
-    const P = game.here.pending = { kind: 'gift', sp: [], id: 'santahat' };
+    const P = game.here.pending = { kind: 'holiday', sp: [], id: 'santahat' };
     game._landPresent(P, false);
-    return { landed: !!game.present, pending: !!game.here.pending, stars: S.stars - stars, rewards: S.rewards - rewards };
+    const owned = !!game.present || !!game.here.pending;
+    const Q = game.here.pending = { kind: 'holiday', sp: [], id: 'snowglobe' }; // (a thing of a later version this copy does not know)
+    game._landPresent(Q, false);
+    return { landed: owned || !!game.present, pending: !!game.here.pending, stars: S.stars - stars, rewards: S.rewards - rewards };
   })()`);
-  check('…a holiday box whose thing he already has does not land, and pays out no stars', !empty.landed && !empty.pending && !empty.stars && !empty.rewards, JSON.stringify(empty));
+  check('…a holiday box whose thing he already has (or one this copy does not know) does not land, and pays out no stars', !empty.landed && !empty.pending && !empty.stars && !empty.rewards, JSON.stringify(empty));
 
   // the transfer link carries the holiday things and a waiting holiday box; nonsense in the save is dropped
   const link = await state(`import('./src/engine/save.js').then(async (M) => {
     const s = M.sanitize(JSON.parse(JSON.stringify(game.save)));
-    s.areas.beach = { decor: [], pending: { kind: 'gift', sp: [], id: 'xmastree' } };
+    s.areas.beach = { decor: [], pending: { kind: 'holiday', sp: [], id: 'xmastree' } };
     const m = await M.decodeSave(await M.encodeSave(s));
-    const junk = M.sanitize({ ...s, holT: { d: 'yesterday', at: 5 }, areas: { valley: { decor: [], pending: { kind: 'gift', sp: [], id: 'spaceship' } } } });
+    const junk = M.sanitize({ ...s, holT: { d: 'yesterday', at: 5 }, areas: { valley: { decor: [], pending: { kind: 'holiday', sp: [], id: 'Space ship!' } } } });
     const kept = M.sanitize({ ...s, holT: { d: '2026-12-24', at: 1e9, got: true } });
     return { hat: m.unlocked.includes('santahat'), box: m.areas.beach?.pending?.id, junkT: 'holT' in junk, junkBox: junk.areas.valley.pending?.id ?? null, kept: kept.holT };
   })`);

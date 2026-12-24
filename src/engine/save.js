@@ -21,7 +21,6 @@ import { SPECIES } from '../dino/species.js';
 import { XP_KID } from '../dino/growth.js';
 import { dropOldestPhoto } from './photos.js';
 import { slotKey } from './slot.js';
-import { HOLIDAY_ITEMS } from '../holidays.js';
 
 /** Storage slot. The "v1" is part of the name, not the format version: never change it. */
 const KEY = slotKey('my-dino-save-v1'); // (a test scenario plays in a slot of its own: engine/slot.js)
@@ -278,11 +277,12 @@ export function sanitize(raw) {
   const decor = (list) => (Array.isArray(list) ? list : []).filter((d) => d && typeof d === 'object' && typeof d.id === 'string').slice(0, 40)
     .map((d) => ({ id: d.id, u: num(d.u, -3, 3), v: num(d.v, -3, 3) }));
   const pending = (pd) => {
-    if (!pd || !['egg', 'gift', 'party'].includes(pd.kind)) return null;
+    if (!pd || !['egg', 'gift', 'party', 'holiday'].includes(pd.kind)) return null;
     const p = { kind: pd.kind, sp: (Array.isArray(pd.sp) ? pd.sp : []).filter((x) => SPECIES[x]).slice(0, 3) };
     // (a present for growing up holds that species' favourite thing; anything else in `id` is dropped and the box is an ordinary one)
     if (p.kind === 'gift' && typeof pd.id === 'string' && Object.values(SPECIES).some((sp) => sp.favourite === pd.id)) p.id = pd.id;
-    if (p.kind === 'gift' && HOLIDAY_ITEMS.includes(pd.id)) p.id = pd.id; // (or a holiday box, src/holidays.js)
+    // (a holiday box, src/holidays.js, keeps any plain id: one this copy does not know is emptied by Game._landPresent, no stars involved)
+    if (p.kind === 'holiday') { if (typeof pd.id !== 'string' || !/^[a-z]{1,24}$/.test(pd.id)) return null; p.id = pd.id; }
     return p;
   };
   s.area = AREA_IDS.includes(raw.area) ? raw.area : 'valley';
@@ -464,7 +464,7 @@ export const LINK_IDS = [
   'pachycephalosaurus', 'iguanodon', 'bonkstone', 'cones', // (#111: two species and their favourite things)
   'bigball', 'sandpit', // (the last two toys, December 2026)
   'seesaw', // (December 2026)
-  'santahat', 'xmastree', 'chickhat', 'pumpkin', // (holiday gifts, src/holidays.js)
+  'santahat', 'xmastree', 'chickhat', 'pumpkin', 'holiday', // (holiday gifts and their box's kind, src/holidays.js)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);
