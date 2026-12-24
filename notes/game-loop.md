@@ -101,7 +101,16 @@ instead (the box first). With food in his hand a tap on a hungry one's bubble gi
   tummy but earns no star: the star is for working out who gets what.
 - Food that was refused stays where it is for a few seconds and **can be picked up again**
   (a touch puts it back in his hand), so a wrong try is followed by a second try, not by the
-  game solving it for him.
+  game solving it for him. *Unless nobody awake in this place eats it* (#155, a parent: meat for
+  the only dinosaur, a plant eater; she loved the "no", then every touch near it picked the
+  meat up again and there was no way to give anything else): then a little bird takes it,
+  about 3 s after the "no", after 15 s lying there, or when he touches it (during the "no": once it
+  is over). It flies in from off the screen and out of it. A meat eater asleep does not count: its nap
+  would leave the trap in place, and food is never scarce. A wrong
+  try costs nothing and leaves nothing behind. Considered and not chosen: a cap tied to the
+  number of dinosaurs (the cap was not the problem), a bin (one more thing to learn), and
+  dragging lying food about (a drag from the pocket onto it was already a drop; the bird
+  makes the rest unnecessary).
 - Toys are not held: a toy lands in the park at once (with the dinosaur that asked for it, if
   one did). What he works out there is *which* toy.
 
@@ -551,6 +560,14 @@ And the same day: "I would like something for every Dutch holiday through the ye
   LINK_IDS. `npm run check` (check-outfits) fails when a thing is neither, is missing from LINK_IDS, does not build, or
   when a holiday has no proper day in a year up to 2040.
 
+
+**Food that is not food (#156).** The oliebollen, the pet cake, the sweets, the picnic and the shoe with a carrot look
+like things to eat, so a child puts one down and waits. The owner chose: dinosaurs come and sniff them, happily, and
+never eat them. Put down, the nearest one standing or sitting about comes over; carried somewhere new, the same, but
+not again for 25 s after the last sniff; passing within 6 m, a free one goes over now and then (not within 25 s of
+the last sniff). Only a free one: never one with a wish (hearts are "you did it": a hungry one sniffing pretend food
+with hearts reads as fed), never one on its way to food, a plaster or a call, never at night or in a big moment. A long sniff, two hearts, a hop. Not chosen: eating them (a
+decoration that disappears is a gift lost) or ignoring them (the reviewer's worry: "the dinosaurs don't want it").
 ## Toys, and the toy cap (#107)
 
 The owner (#101): "I like more toys that release incrementally … I really want them to have more

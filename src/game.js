@@ -1921,6 +1921,7 @@ export class Game {
         else if (TIDY_TOYS.includes(it.kind) && !this.items.playing(it.item)) { P.kind = 'toy'; P.toy = it.item; } // (the kite, the rope lying unused: carried to the toy box to tidy up)
         if (it.kind === 'bubble') it.item.pop();
         else if (it.kind === 'poop') this.items.scoopPoop(it.item); // cleaned up: the shovel takes it to the flower row (Items.scoopPoop counts it for the hand)
+        else if (it.kind === 'food' && !it.item.wanted()) { it.item.takeAway(); this.audio.sfx('pop', { gain: 0.5 }); } // nobody here (awake) eats it: a touch tidies it away, a bird takes it (#155; during a "no" it comes once the "no" is over)
         else if (it.kind === 'food') { // picked up again: back in the hand, for somebody else
           const id = it.item.type;
           this.fx.puff(it.item.pos.clone().setY(0.2), 3, 0xffffff, 0.4);

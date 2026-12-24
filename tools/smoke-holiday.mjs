@@ -170,6 +170,22 @@ export async function holidaySteps({ browser, base, check }) {
   await state('(game.setNight(false), Object.values(window.__hol).forEach((it) => game.decor.remove(it)), 1)');
   check('…every holiday decoration stands in the park and answers a tap, every holiday outfit goes on; the tree, the pumpkin and the lanterns light up at night; no page errors',
     placed.n === NEW.length + 2 && placed.worn === 8 && night && GLOW.every((id) => glow[id] > 0.5) && !errs.length, JSON.stringify({ placed, glow, page: errs }));
+
+  // #156: the oliebollen put down look like food: somebody comes over for a long, happy sniff (a heart), and nobody eats
+  // them (a child who puts them down waits for something to happen)
+  await state(`(() => { const G = game; G.together.end('test'); G.together.off = true; G.wishes.off = true; for (const w of [...G.wishes.list]) G.wishes._end(w, false, true);
+    G.items.clear(); for (const it of [...G.decor.list]) G.decor.remove(it);
+    for (const a of G.actors) { if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0; if (a.asleep) a.wake?.(); a.stop(); a.setState('idle'); a.idleFor = 30; }
+    window.__hearts = 0; const h = G.fx.hearts.bind(G.fx); G.fx.hearts = (...r) => { window.__hearts++; return h(...r); };
+    window.__ob = G.decor.add('oliebollen', new G.actors[0].pos.constructor(0, 0, G.world.bounds.rz * 0.3));
+    window.__came = G.actors.find((a) => a.target) ?? null; return 1; })()`);
+  const came = await state('window.__came ? window.__came.data.sp : null');
+  const sniffed = await wait('window.__hearts > 0 && window.__came && window.__came.distTo(window.__ob.pos) < window.__ob.solid + window.__came.reach + 1.2', 30000);
+  await advance(tp, 4);
+  const treat = await state('({ came: window.__came?.data.sp ?? null, hearts: window.__hearts, still: game.decor.list.includes(window.__ob), foods: game.items.foods.length, eating: game.actors.some((a) => a.state === "eat") })');
+  await state('(game.together.off = false, game.wishes.off = false, game.decor.remove(window.__ob), 1)');
+  check('…oliebollen put down look like food: somebody comes over for a happy sniff (a heart), nobody eats them and they stay (#156)',
+    !!came && sniffed && treat.still && !treat.foods && !treat.eating, JSON.stringify(treat));
   await ctx.close();
 }
 

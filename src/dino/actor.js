@@ -16,6 +16,7 @@ import { CARE, PLASTER_TIME, applyCare, sorePos } from './care.js';
 import { applyMud } from './mud.js';
 import { XP_KID, XP_ADULT, stageForXp } from './growth.js';
 import { mouthsBall } from '../world/items.js';
+import { TREATS } from '../world/decor.js';
 import { startBallPlay, ballPlayStep, ballMateStep, endBallPlay } from './ballplay.js';
 
 const V3 = THREE.Vector3;
@@ -513,6 +514,8 @@ export class Actor {
     if (G.items.goBigBall?.(this)) return; // off to bump the big ball about (now and then, by itself: no pay; items.js)
     if (G.items.goSand?.(this)) return; // off for a dig in the sandpit (now and then, by itself: no pay; items.js)
     if (G.favourites?.go(this)) return; // off to its favourite thing (now and then: favourites.js)
+    const treat = G.decor?.treatFor?.(this); // something that looks like food close by (#156): now and then, a sniff
+    if (treat && Math.random() < 0.5) { this._goDecor(treat); return; }
 
     if (D.outfit?.hat === 'headphones' && Math.random() < 0.2) { this.play('bop'); this.setState('idle'); this.idleFor = rand(3.4, 4.5); return; } // listening to its music (emotes.js)
     if (D.outfit?.eyes === 'snorkel' && Math.random() < 0.15) { this.play('blub'); this.setState('idle'); this.idleFor = rand(2.8, 3.6); return; } // bubbles out of its snorkel (emotes.js)
@@ -651,6 +654,7 @@ export class Actor {
     this.refused.add(food.uid);
     this.sniffed = food;
     if (food.beside === this && this.distTo(food.pos) < this.reach + 1.5) { // given to it, beside its mouth (#148): a sniff where it stands, then the "no" to him, its head in full view
+      food.refusedAt = this.game.time; // (#155: food nobody here eats is taken away a little after the "no")
       this.stop(); this.faceCamera(); this.setState('refuse');
       this.lookTarget = food.pos; this.lookTime = 1.3; // (the sniff's length: the shake looks at him)
       this.play('sniff'); this.play('shakeNo');
@@ -660,7 +664,7 @@ export class Actor {
     const p = food.pos.clone().addScaledVector(dir, this.reach + 0.15);
     this.lookTarget = food.pos; this.lookTime = 4;
     this.goTo(p, { arrive: 0.25, then: () => {
-      this.facePoint(food.pos); this.setState('refuse');
+      this.facePoint(food.pos); this.setState('refuse'); food.refusedAt = this.game.time;
       this.play('sniff'); this.play('shakeNo');
     } });
   }
@@ -738,11 +742,16 @@ export class Actor {
     } });
   }
 
-  /** Wander over to one of the decorations, sniff it and set it off. Returns false if there is none. */
-  _goDecor() {
+  /**
+   * Wander over to one of the decorations (or this one), sniff it and set it off. Returns false if there is none. One that
+   * looks like food (TREATS, #156) gets a long, happy sniff and a heart: it smells lovely, but it is not for eating.
+   */
+  _goDecor(given = null) {
     const D = this.game.decor;
-    const it = D?.random();
+    const it = given ?? D?.random();
     if (!it) return false;
+    const treat = TREATS.includes(it.id);
+    if (treat) it.sniffAt = this.game.time; // (one at a time comes over)
     this.lookTarget = it.pos; this.lookTime = 6;
     // stop with the nose at it, not the tummy in it
     const dir = new V3(this.pos.x - it.pos.x, 0, this.pos.z - it.pos.z);
@@ -751,6 +760,17 @@ export class Actor {
     const p = it.pos.clone().addScaledVector(dir, it.solid + this.reach * 0.8 + 0.1);
     this.goTo(p, { arrive: 0.3, then: () => {
       this.facePoint(it.pos);
+      if (treat) { // mmm: a long sniff, a heart, a happy little hop; nothing is eaten
+        if (!D.list.includes(it) || it.held) { this.setState('idle'); this.idleFor = 1; return; }
+        it.sniffAt = this.game.time;
+        this.setState('idle'); this.idleFor = 3.6;
+        this.play('sniff'); this.play('sniff'); this.play(pick(['giggle', 'hop', 'cheer']));
+        this.game.after(0.9, () => { if (!this.removed) this.game.fx.hearts(this.bubbleAnchor(), 2); }, this);
+        this.say('chirp');
+        it.wob = 0.6;
+        this.data.needs.fun = Math.min(1, this.data.needs.fun + 0.1);
+        return;
+      }
       this.setState('idle'); this.idleFor = 2.8;
       this.play('sniff'); this.play(pick(['hop', 'giggle', 'cheer']));
       D.poke(it);

@@ -141,12 +141,32 @@ const bad = await state('["fern", "fruit", "meat", "fish"].find((f) => !game.act
 await state(`(game.items.clear(), game.hold(${JSON.stringify(bad)}), game.give(${JSON.stringify(bad)}, game.actors[0]))`);
 await until('game.actors[0].refused.size > 0 && game.items.foods.every((f) => !f.forActor) && game.actors[0].state === "idle"'); // (sniffed, said no, and let go of it)
 check('food it does not eat is refused', await state('game.actors[0].data.xp === window.__xp && game.save.stars === window.__st && !!game.wishes.of(game.actors[0]) && game.items.foods.every((f) => !f.forActor)'));
-{ // …and it can be picked up from the ground again, for somebody else
-  const [fx, fy] = await state('(() => { const p = game.items.foods[0].pos.clone().setY(0.15).project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()');
+{ // …nobody here eats it: a little bird comes and takes it a little after the "no" (#155: a parent gave meat to the only
+  // dinosaur, a plant eater, liked its "no", and then could not give food again: every touch picked the meat up again)
+  const only = await state(`game.actors.filter((a) => !a.removed && !a.outside).every((a) => !a.spec.likes.includes(${JSON.stringify(bad)}))`);
+  await state('(window.__rf = game.items.foods.find((f) => !f.gone), window.__rfAt = game.time, 1)');
+  await until('!window.__rf || window.__rf.bird || window.__rf.gone', 30000).catch(() => {}); // (the bird flies a few seconds before the food is gone)
+  const bird = await state('!!window.__rf?.bird'), secs = await state('Math.round(game.time - window.__rfAt)');
+  await until('!window.__rf || window.__rf.gone', 15000).catch(() => {});
+  const took = await state(`({ bird: ${bird}, secs: ${secs}, gone: !window.__rf || window.__rf.gone, lying: game.items.foods.filter((f) => !f.gone).length })`);
+  check('…nobody here eats it: a bird comes and takes it away a little after the "no" (#155)', only && took.bird && took.secs <= 6 && took.gone && took.lying === 0, JSON.stringify({ only, ...took })); // (secs: the bird's own rule, not the 15 s one)
+  // a touch on food nobody here eats tidies it away at once (the bird), it does not go back in the hand
+  await state(`(game.items.clear(), window.__rf = game.items.spawnFood(${JSON.stringify(bad)}, game._inFrontOf(game.actors[0], 2.2)), window.__rf.waitT = 30, 1)`);
+  await until('window.__rf.landed');
+  const [mx, my] = await state('(() => { const p = window.__rf.pos.clone().setY(0.15).project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()');
+  await page.mouse.click(mx, my);
+  const tidied = await state('({ bird: !!window.__rf.bird || window.__rf.gone, held: game.held?.id ?? null })');
+  check('…a touch on food nobody here eats tidies it away (the bird takes it): it does not go back in the hand (#155)', tidied.bird && !tidied.held, JSON.stringify(tidied));
+  await until('window.__rf.gone', 30000).catch(() => {});
+  // food somebody here eats can still be picked up from the ground again, for somebody else
+  const good = await state('game.actors[0].spec.likes[0]');
+  await state(`(game.items.clear(), window.__gf = game.items.spawnFood(${JSON.stringify(good)}, game._inFrontOf(game.actors[0], 2.2)), window.__gf.waitT = 30, 1)`); // (waitT: nobody goes for it meanwhile)
+  await until('window.__gf.landed');
+  const [fx, fy] = await state('(() => { const p = window.__gf.pos.clone().setY(0.15).project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()');
   const under = await state(`(() => { const e = document.elementFromPoint(${fx}, ${fy}); return e === game.canvas ? 'canvas' : e ? e.tagName + '.' + e.className : 'nothing'; })()`);
   await page.mouse.click(fx, fy);
-  const picked = await state('game.held?.id') === bad && await state('game.items.foods.filter((f) => !f.gone).length') === 0; // (a taken food leaves the list on the next frame)
-  check('…and can be picked up again from the ground', picked, picked ? '' : `(touched ${under} at ${Math.round(fx)},${Math.round(fy)}; ${await state('JSON.stringify({ mode: game.mode, held: game.held, foods: game.items.foods.map((f) => ({ landed: f.landed, claimed: !!f.claimedBy, age: +f.age.toFixed(1) })) })')})`);
+  const picked = await state('game.held?.id') === good && await state('game.items.foods.filter((f) => !f.gone).length') === 0; // (a taken food leaves the list on the next frame)
+  check('…food somebody here eats can be picked up again from the ground', picked, picked ? '' : `(touched ${under} at ${Math.round(fx)},${Math.round(fy)}; ${await state('JSON.stringify({ mode: game.mode, held: game.held, foods: game.items.foods.map((f) => ({ landed: f.landed, claimed: !!f.claimedBy, age: +f.age.toFixed(1) })) })')})`);
   await state('(game._clearHeld(), 1)');
 }
 { // …it lands beside its mouth, sized to it, and never hides the head shake (#148: a drumstick as big as a baby landed

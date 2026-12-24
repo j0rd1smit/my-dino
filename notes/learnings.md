@@ -2054,3 +2054,18 @@ screen once asked: a step that checks "off while the finger is still down" waits
   machine runs out. In the game nothing bad happened (the squabble simply did not start), but the margin was thin:
   now, when time runs out and they are within reach (`dist + 0.8`), it begins anyway. The two smoke steps put the pair
   in the open middle of the park, facing each other (`tiffPlace`), instead of wherever the first one happened to stand.
+
+## Food nobody eats, food that is not food (#155, #156, 24 Dec 2026)
+
+- **A wrong try must leave nothing behind.** A parent gave meat to the only dinosaur, a plant eater; the "no" was fun,
+  but the meat then lay beside its mouth and every touch near it picked it up again. Now a little bird takes food nobody
+  awake here eats (about 3 s after the "no", after 15 s, or when touched). Asleep meat eaters do not count: the
+  reviewer showed a napping T. rex left the very same trap in place, and food is never scarce.
+- **Hearts mean "you did it".** The first version of the treat sniff (#156) let a dinosaur with an open hungry wish go
+  and sniff the oliebollen with hearts: that reads as "fed". Anything that shows hearts by itself must skip a
+  dinosaur with a wish, and must take only a *free* one (idle or sitting): pulling one that walks to food, to ask for
+  a plaster or to a whistle away from it breaks a promise the game just made.
+- **Things that fly in come from off the screen.** Fixed points beside the food were on screen at some window shapes:
+  the bird popped up and vanished mid-air. Pick start and end by projecting through the camera.
+- **A smoke step's name is a claim.** The touch step said "the only dinosaur here" on a page with a T. rex frozen at
+  the back (frozen is still there for the game). Name the step for what the page really is.

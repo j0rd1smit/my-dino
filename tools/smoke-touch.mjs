@@ -163,6 +163,23 @@ export async function touchSteps({ page, state, until, check, cdp }) {
     check('a walking dinosaur that is touched stops within half a second, turns to him (three-quarters) and stays while the finger is on it and a moment after (#132)',
       !!at && ok1 && faced < 0.75 && stayed < 0.35 && after < 0.35, JSON.stringify({ stopped, faced: +faced.toFixed(2), stayed: +stayed.toFixed(2), after: +after.toFixed(2) }));
   }
+  // 6. #155 (a parent): a plant eater said no to meat; a fern dragged out of the pocket and let go right on the meat lying
+  // beside its mouth is a drop (it gets the fern), never a touch that picks the meat up again. (The T. rex stands awake at
+  // the back here, so the meat stays where it is: with nobody awake who eats it the bird would take it, smoke.mjs story)
+  {
+    await state('__t.quiet("triceratops")');
+    await state('(() => { const a = __t.by("triceratops"), B = game.world.bounds; a.pos.set(-B.rx * 0.3, 0, B.rz * 0.15); a.heading = 1.2; a.data.needs.food = 0.3; game.give("meat", a); window.__meat = game.items.foods.at(-1); return 1; })()');
+    const no = await wait('__t.by("triceratops").refused.has(window.__meat.uid) && window.__meat.landed && __t.by("triceratops").state !== "refuse"', 20000);
+    await state('(window.__meat.waitT = 0, 1)');
+    const at = await state('window.__meat.gone || window.__meat.bird ? null : __t.xy(window.__meat.pos.clone().setY(0.12))');
+    const from = await picture('fern');
+    await state('new Promise((ok) => setTimeout(() => ok(1), 300))');
+    if (at && from) await drag(from, at);
+    const put = await state('JSON.stringify({ held: game.held?.id ?? null, foods: game.items.foods.filter((f) => !f.gone).map((f) => [f.type, f.forActor?.data.sp ?? null, !!f.bird]) })');
+    const ate = await wait('__t.by("triceratops").state === "eat" && __t.by("triceratops").food?.type === "fern"', 20000);
+    check('…a plant eater said no to meat (a meat eater about, so it stays): a fern let go right on the meat is a drop, it eats the fern, and the meat is not picked up again (#155)',
+      no && !!at && ate && !JSON.parse(put).held, `${JSON.stringify({ no, at })} ${put}`);
+  }
   await state('(game.actors.forEach((a) => { a.frozen = false; }), game.wishes.off = false, 1)');
 }
 

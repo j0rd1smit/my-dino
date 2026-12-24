@@ -451,6 +451,29 @@ const CARRY_MARGIN = { trampoline: 1.1, drum: 0.9, sandpit: SAND_W * 0.62, seesa
 
 let UID = 1;
 
+/** The little bird that takes away food nobody eats (#155): blue, a yellow belly, an orange beak, wings that flap. */
+const BIRD = {};
+function makeBird() {
+  BIRD.body ??= new THREE.SphereGeometry(0.14, 14, 10);
+  BIRD.head ??= new THREE.SphereGeometry(0.09, 12, 8);
+  BIRD.beak ??= new THREE.ConeGeometry(0.03, 0.08, 6).rotateX(Math.PI / 2);
+  BIRD.wing ??= new THREE.SphereGeometry(0.1, 10, 6).scale(1.6, 0.18, 0.8).translate(0.14, 0, 0);
+  BIRD.tail ??= new THREE.ConeGeometry(0.06, 0.16, 4).rotateX(-Math.PI / 2 - 0.3);
+  BIRD.eye ??= new THREE.SphereGeometry(0.018, 6, 4);
+  const m = (c) => (BIRD[c] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }));
+  const g = new THREE.Group(), add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; g.add(o); return o; };
+  add(BIRD.body, m(0x3f8fff), 0, 0, 0, 1, 0.9, 1.25);
+  add(BIRD.body, m(0xffd23f), 0, -0.04, 0.05, 0.8, 0.7, 0.95);
+  add(BIRD.head, m(0x3f8fff), 0, 0.1, 0.15);
+  add(BIRD.beak, m(0xff9a1f), 0, 0.09, 0.27);
+  for (const sx of [1, -1]) add(BIRD.eye, m(0x1a1a22), sx * 0.05, 0.13, 0.22);
+  add(BIRD.tail, m(0x2f6fd8), 0, 0.03, -0.2);
+  const wings = [1, -1].map((sx) => { const w = new THREE.Group(); w.position.set(sx * 0.07, 0.04, 0); const o = new THREE.Mesh(BIRD.wing, m(0x2f6fd8)); o.scale.x = sx; w.add(o); g.add(w); return w; });
+  g.userData.wings = wings;
+  g.scale.setScalar(1.8); // (big enough to see from across the park)
+  return g;
+}
+
 /** Food in the park at full size: its mesh scale (about a metre long; food a dinosaur does not eat is put down smaller, sized to it: Game.give). */
 export const FOOD_SCALE = 1.15;
 
@@ -475,10 +498,61 @@ class Food {
   consume() {
     this.gone = true;
     this.items.game.scene.remove(this.mesh);
+    if (this.bird) { this.items.game.scene.remove(this.bird.g); this.bird = null; }
+  }
+
+  /**
+   * Does anybody awake in this place eat it (ones just outside the fence too)? One asleep does not count: the meat by
+   * a plant eater's mouth would otherwise stay in the way all through a meat eater's nap (#155 review). Food is never
+   * scarce: when it wakes hungry, it asks, and he gives it a new piece.
+   */
+  wanted() { return this.items.game.actors.some((a) => !a.removed && !a.asleep && a.spec.likes.includes(this.type)); }
+
+  /**
+   * Food nobody here eats is taken away by a little bird (#155: a parent gave meat to the only dinosaur, a plant eater,
+   * liked its "no", and then could not give food again: every touch picked the meat up again). It flies in, picks it up
+   * and flies off with it; nobody has to do anything, and nothing is ever left lying in the way.
+   */
+  takeAway() {
+    if (this.bird || this.gone) return;
+    if (this.forActor) { this.tapped = true; return; } // (still in its "no": the bird comes once the "no" is over)
+    const G = this.items.game, side = Math.random() < 0.5 ? -1 : 1;
+    // it comes in from off the screen and leaves off it (never popping up or vanishing in view: #155 review)
+    const off = (dx, y, dz) => { const p = new V3(); for (let k = 1; k < 6; k++) { p.set(this.pos.x + dx * k, y + k, this.pos.z + dz * k); const c = p.clone().project(G.camera); if (Math.abs(c.x) > 1.25 || Math.abs(c.y) > 1.25 || c.z > 1) break; } return p; };
+    const from = off(side * 6, 3.5, -2.5), to = off(-side * 6, 4.5, -3.5);
+    this.bird = { g: makeBird(), t: 0, from, to, side };
+    this.claimedBy = { removed: false, food: this }; // (nobody else goes for it now, and a touch does not pick it up)
+    this.forActor = null;
+    G.scene.add(this.bird.g);
+  }
+
+  _fly(dt) {
+    const B = this.bird, G = this.items.game, g = B.g, IN = 1.3, GRAB = 0.35, OUT = 1.6;
+    B.t += dt;
+    const flap = Math.sin(B.t * 26) * 0.9;
+    g.userData.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * flap; });
+    const at = this.pos.clone().setY(this.y + 0.12);
+    if (B.t < IN) { // swoops down to it
+      const k = B.t / IN, e = 1 - (1 - k) * (1 - k);
+      g.position.lerpVectors(B.from, at, e); g.position.y += Math.sin(k * Math.PI) * 0.8;
+    } else if (B.t < IN + GRAB) { // pecks it up
+      g.position.copy(at); g.position.y += Math.abs(Math.sin((B.t - IN) * 18)) * 0.08;
+      if (!B.got) { B.got = true; G.audio.sfx('tweet'); G.fx.puff(at, 3, 0xffffff, 0.35); }
+    } else { // and flies off with it
+      const k = Math.min(1, (B.t - IN - GRAB) / OUT), e = k * k, fade = Math.min(1, (1 - k) / 0.15); // (and should it still be in view at the end: it shrinks away)
+      g.scale.setScalar(1.8 * fade);
+      g.position.lerpVectors(at, B.to, e);
+      this.mesh.position.copy(g.position).y -= 0.18;
+      this.mesh.scale.setScalar(this.sizeCur * FOOD_SCALE * (1 - 0.4 * k) * fade);
+      if (k >= 1) { this.consume(); return; }
+    }
+    const v = B.t < IN ? new V3().subVectors(at, B.from) : new V3().subVectors(B.to, at);
+    g.rotation.y = Math.atan2(v.x, v.z);
   }
 
   update(dt) {
     this.age += dt;
+    if (this.bird) { this._fly(dt); return; }
     if (!this.landed) {
       this.vy -= 14 * dt; this.y += this.vy * dt;
       if (this.y <= 0) {
@@ -493,6 +567,9 @@ class Food {
     if (this.claimedBy && (this.claimedBy.removed || (this.claimedBy.food !== this))) this.claimedBy = null;
     if (this.forActor && !this.claimedBy && (this.forActor.removed || this.age > 12)) this.forActor = null; // it never came: free for all
     if (this.waitT > 0) this.waitT -= dt; // somebody said "no thank you": the child gets a moment to pick it up and try another dinosaur
+    // nobody here eats it: once one of them has said no (and a little after), or when it has lain a while, a bird takes it
+    if (this.landed && !this.claimedBy && !this.contested && !this.forActor && !this.wanted()
+      && (this.tapped || (this.refusedAt != null && this.items.game.time - this.refusedAt > 3) || this.age > 15)) { this.takeAway(); return; }
     // nobody wanted it: tidy up with a little puff after a while
     if (this.age > 40 && !this.claimedBy) { this.items.game.fx.puff(this.pos.clone().setY(0.2), 6); this.consume(); }
   }

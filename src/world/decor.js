@@ -1730,6 +1730,11 @@ export const BONK_R = 0.46, BONK_H = 0.38, BONK_Y = 0.33, CONE_R = 0.14; // (BON
 
 /** Catalogue in tray order; the first two are available from the start. */
 export const DECOR_IDS = Object.keys(BUILD);
+/**
+ * Decorations that look like food (#156: a child puts down the oliebollen and waits for somebody to eat them): a dinosaur
+ * passing by comes and sniffs one, happily (a heart over its head). Nobody eats one, and it never goes away.
+ */
+export const TREATS = ['oliebollen', 'petcake', 'sweets', 'picnic', 'shoe'];
 export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
 export const MAX_COPIES = 3, MAX_DECOR = 16;
@@ -1948,7 +1953,43 @@ export class Decor {
     G.audio.sfx('plop'); G.audio.sfx('star', { delay: 0.15 });
     for (const a of G.actors) if (!a.busy && !a.asleep) { a.lookTarget = it.pos; a.lookTime = 3; }
     G.favourites?.placed(it); // somebody's favourite thing? It comes to use it (and a wish for it is done)
+    this._smell(it);
     return it;
+  }
+
+  /**
+   * Food-looking, just put down (#156): the nearest one standing or sitting about comes over for a sniff. Only one that
+   * is free: never one on its way somewhere (to food, to ask for a plaster, called in), never one with a wish (hearts are
+   * "you did it": a hungry one sniffing pretend food with hearts reads as fed), never in a big moment (#156 review).
+   */
+  _smell(it) {
+    if (!TREATS.includes(it.id) || it.far) return;
+    const G = this.game;
+    if (G.mode !== 'play' || G.night || G.rewards?.active || G.travelling) return;
+    let best = null, bd = 1e9;
+    for (const a of G.actors) {
+      if (!this._free(a)) continue;
+      const d = a.distTo(it.pos); if (d < bd) { bd = d; best = a; }
+    }
+    if (best) { best.stop(); best._goDecor(it); }
+  }
+
+  /** Free for a sniff at a treat (#156): standing or sitting about, nothing to ask, nowhere to go. */
+  _free(a) {
+    return !a.removed && !a.outside && !a.watching && !a.asleep && !a.busy && !a.script && !a.data.ouch && !a.favNow
+      && (a.state === 'idle' || a.state === 'sit') && !this.game.wishes?.of(a);
+  }
+
+  /** A food-looking decoration close by worth a sniff for this one, now and then (#156): not one sniffed a moment ago. */
+  treatFor(actor) {
+    const G = this.game, T = G.time;
+    if (G.mode !== 'play' || G.night || G.wishes?.of(actor) || actor.data.ouch) return null;
+    let best = null, bd = 6;
+    for (const it of this.list) {
+      if (it.far || it.held || it.user || !TREATS.includes(it.id) || T - (it.sniffAt ?? -1e9) < 25) continue;
+      const d = actor.distTo(it.pos); if (d < bd) { bd = d; best = it; }
+    }
+    return best;
   }
 
   /**
@@ -2007,6 +2048,7 @@ export class Decor {
     it.wob = 0.8;
     G.audio.sfx('plop');
     G.fx.puff(it.pos.clone().setY(0.15), 5);
+    if (G.time - (it.sniffAt ?? -1e9) >= 25) this._smell(it); // (carried somewhere new: it smells good there too, not again for 25 s)
     return true;
   }
 
