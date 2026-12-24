@@ -337,6 +337,49 @@ const HATS = {
     g.add(tuft);
     return g;
   },
+
+  // ---- holiday gifts (src/holidays.js): they come the week round a holiday, outside the ladder ----
+  santahat() { // a floppy red Santa hat: a thick white furry cuff, the top flops over backwards and its white pompom swings as it walks
+    const g = new THREE.Group();
+    const red = M(0xe02a36, { roughness: 0.85 }), white = M(0xffffff, { roughness: 1 });
+    const r0 = 0.4, r1 = 0.22, h0 = 0.52, L = 0.62; // the straight part, the floppy top's length
+    g.add(mesh(new THREE.CylinderGeometry(r1, r0, h0, 26, 1, true), red, [0, 0.06 + h0 / 2, 0]));
+    g.add(mesh(new THREE.SphereGeometry(r1 * 1.02, 22, 12), red, [0, 0.06 + h0 - 0.02, 0])); // (the bend: no gap where the top flops over)
+    const tip = new THREE.Group(); // the floppy top, on its own pivot: it hangs over backwards
+    tip.position.y = 0.06 + h0 - 0.02;
+    tip.rotation.x = -0.8;
+    tip.userData.swing = { axis: 'x', rest: -0.8, k: 0.18, ph: 0.3 };
+    const top = new THREE.CylinderGeometry(0.03, r1, L, 22, 8, true);
+    top.translate(0, L / 2, 0);
+    const tp = top.attributes.position;
+    for (let i = 0; i < tp.count; i++) { const y = tp.getY(i); tp.setZ(i, tp.getZ(i) - 0.3 * Math.pow(y / L, 2)); } // (it curls on further, like cloth)
+    top.computeVertexNormals();
+    tip.add(mesh(top, red));
+    tip.add(mesh(fluffGeometry(0.14), white, [0, L + 0.02, -0.31]));
+    g.add(tip);
+    // the cuff: a fat fluffy white ring
+    const cuff = new THREE.TorusGeometry(r0 + 0.01, 0.1, 10, 30), cp = cuff.attributes.position, v = new V3();
+    for (let i = 0; i < cp.count; i++) { v.fromBufferAttribute(cp, i); const k = 1 + 0.06 * Math.sin(v.x * 37) * Math.cos(v.y * 41 + v.z * 29); cp.setXYZ(i, v.x * (1 + (k - 1) * 0.3), v.y * k, v.z * (1 + (k - 1) * 0.3)); }
+    cuff.computeVertexNormals();
+    g.add(mesh(cuff, white, [0, 0.08, 0], [Math.PI / 2, 0, 0]));
+    return g;
+  },
+  chickhat() { // a fluffy yellow Easter chick sitting on its head, looking where it looks; it bobs its little head as it walks
+    const g = new THREE.Group();
+    const yellow = M(0xffd83a, { roughness: 1 }), orange = M(0xff9a1f, { roughness: 0.5 }), black = M(0x22262e, { roughness: 0.3 }), wing = M(0xffc21f, { roughness: 1 });
+    g.add(mesh(fluffGeometry(0.3), yellow, [0, 0.27, -0.04], [0, 0, 0], [1, 0.85, 1.12])); // the round fluffy body
+    for (const sd of [1, -1]) g.add(mesh(new THREE.SphereGeometry(0.14, 12, 8), wing, [sd * 0.27, 0.27, -0.06], [0, 0, sd * 0.5], [0.45, 0.9, 1.2])); // the stubby wings
+    g.add(mesh(new THREE.ConeGeometry(0.07, 0.16, 10), yellow, [0, 0.27, -0.38], [-Math.PI / 2 - 0.5, 0, 0])); // a little tail
+    const head = new THREE.Group();
+    head.position.set(0, 0.5, 0.1);
+    head.userData.swing = { axis: 'x', rest: 0, k: 0.14, ph: 0.8 };
+    head.add(mesh(fluffGeometry(0.2), yellow, [0, 0.12, 0]));
+    head.add(mesh(new THREE.ConeGeometry(0.06, 0.14, 10), orange, [0, 0.1, 0.24], [Math.PI / 2, 0, 0])); // the beak
+    for (const sd of [1, -1]) head.add(mesh(new THREE.SphereGeometry(0.038, 10, 8), black, [sd * 0.095, 0.17, 0.17]));
+    for (const a of [-0.35, 0, 0.35]) head.add(mesh(new THREE.ConeGeometry(0.025, 0.1, 6), yellow, [Math.sin(a) * 0.05, 0.34, -0.02], [0, 0, a])); // a tuft on top
+    g.add(head);
+    return g;
+  },
 };
 
 /** A fluffy ball (a bobble): a lumpy sphere. */
@@ -984,6 +1027,7 @@ export const OUTFITS = {
   cape: { slot: 'neck' }, wings: { slot: 'neck' }, // (they hang from the neck and lie on the back)
   wizard: { slot: 'hat' }, bellcollar: { slot: 'neck' }, bunnyears: { slot: 'hat' }, headphones: { slot: 'hat', fitted: true }, bowtie: { slot: 'neck' },
   beanie: { slot: 'hat' }, snorkel: { slot: 'eyes' }, firehelmet: { slot: 'hat' }, sombrero: { slot: 'hat', min: 0.085, iconTilt: 0.75 }, swimring: { slot: 'neck', fat: true }, unicorn: { slot: 'hat', brow: true }, // (third block)
+  santahat: { slot: 'hat' }, chickhat: { slot: 'hat' }, // (holiday gifts, src/holidays.js)
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS);
 export const NECK_IDS = Object.keys(NECK); // (the ring-like neck pieces; the cape and the wings fit themselves to the body)

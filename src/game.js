@@ -29,6 +29,7 @@ import { Icons } from './ui/icons.js';
 import { Hud } from './ui/hud.js';
 import { Coach } from './ui/coach.js';
 import { RewardScene, makeNest, makeGift, animateProp } from './scenes/reward.js';
+import { holidayDue, holidayBoxed, boxOf, HOLIDAY_ITEMS } from './holidays.js';
 import { Visit } from './scenes/visit.js';
 import { Learning } from './dino/learn.js';
 import { Lookout } from './scenes/lookout.js';
@@ -837,6 +838,7 @@ export class Game {
       this._landPresent(pending, false, pos);
       return;
     }
+    if (this._holidayGift()) return; // the week round a holiday: a box in its colours, outside the ladder (no stars involved, src/holidays.js)
     // (everything unlocked: no gift box. The stars stay in the meter, so a later version with new things pays one box: Game.start)
     if (!this._nextUnlock()) { this.save.allDone = true; return; }
     if (this.save.stars < this.starsNeeded) return;
@@ -858,6 +860,25 @@ export class Game {
   }
 
   /**
+   * A holiday box (src/holidays.js): a week either side of Christmas, Easter or Halloween, after a few minutes of the day's
+   * play, a box in the holiday's colours drops in from the sky, the way a favourite thing does. It costs no stars and takes
+   * no rung of the ladder; what is in it comes back the next year if he was not playing then. True: one came.
+   */
+  _holidayGift() {
+    const S = this.save, id = holidayDue(S, (x) => (OUTFITS[x] ? S.open.dress : S.open.place));
+    if (!id) return false;
+    S.holT.got = true;
+    const pending = this.here.pending = { kind: 'gift', sp: [], id };
+    this.persist();
+    this.world.resetZoom(); // a present is a big moment: everybody should see where it lands
+    const pos = this._presentSpot();
+    this.audio.sfx('gift');
+    for (const a of this.actors) if (!a.busy && !a.asleep) { a.lookTarget = pos; a.lookTime = 5; }
+    this._landPresent(pending, false, pos);
+    return true;
+  }
+
+  /**
    * The present has flown into the park. It only lands in the park itself: a close-up (or anything
    * else) in the meantime and it waits in the save, and lands from the sky on the way back (#66). Not at night either: it
    * lands in the morning, from the area's pending (#62).
@@ -875,13 +896,15 @@ export class Game {
     let sp = (pending.sp ?? []).filter((x) => !this.save.dinos.some((d) => d.sp === x));
     if (kind === 'egg' && !sp.length) { sp = this._eggChoices(); if (!sp.length) kind = 'gift'; }
     const fav = kind === 'egg' ? null : this.favourites.boxed(pending); // a favourite thing is in it: a big present
-    if (kind !== 'egg' && !fav && !this._nextUnlock()) { this._emptyBox(pending); return; } // (nothing left to put in it)
-    const prop = kind === 'egg' ? makeNest(sp) : makeGift(!!fav);
+    const hol = kind === 'egg' || fav ? null : holidayBoxed(pending, this.save); // a holiday thing: a box in the holiday's colours
+    // (nothing left to put in it; a holiday box whose thing he has by now is empty too: it was never a ladder gift)
+    if (kind !== 'egg' && !fav && !hol && (HOLIDAY_ITEMS.includes(pending.id) || !this._nextUnlock())) { this._emptyBox(pending); return; }
+    const prop = kind === 'egg' ? makeNest(sp) : makeGift(!!fav, hol ? boxOf(hol) : null);
     prop.y = fresh ? 1.2 : 7; prop.landed = false;
     prop.group.position.copy(pos);
     this.scene.add(prop.group);
-    this.present = { kind, prop, pos, t: 0, sparkT: 1, id: fav };
-    this.obstacles.push({ pos, radius: kind === 'egg' || fav ? 0.8 : 0.55, present: true });
+    this.present = { kind, prop, pos, t: 0, sparkT: 1, id: fav ?? hol };
+    this.obstacles.push({ pos, radius: kind === 'egg' || fav ? 0.8 : hol ? 0.65 : 0.55, present: true });
     this._updateMeter();
   }
 
@@ -916,7 +939,7 @@ export class Game {
   /** Everything unlocked: boxes that would be empty, waiting in any area, go (their stars back into the meter). */
   _sweepEmptyBoxes() {
     if (this._nextUnlock()) return;
-    for (const A of Object.values(this.save.areas)) if (A?.pending && A.pending.kind !== 'egg' && !this.favourites.boxed(A.pending) && !(A === this.here && this.present)) this._emptyBox(A.pending);
+    for (const A of Object.values(this.save.areas)) if (A?.pending && A.pending.kind !== 'egg' && !this.favourites.boxed(A.pending) && !holidayBoxed(A.pending, this.save) && !(A === this.here && this.present)) this._emptyBox(A.pending);
     this.hud.refreshAreas();
   }
 

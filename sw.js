@@ -13,7 +13,7 @@ const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'assets/icon.svg', 'assets/icon-192.png',
   'assets/voice/voices.json', 'assets/voice/en/manifest.json', 'assets/voice/nl/manifest.json', // (which clip says what: offline too)
   'vendor/three.min.js', 'vendor/qrcode.mjs',
-  'src/main.js', 'src/game.js', 'src/ladder.js', 'src/three.js',
+  'src/main.js', 'src/game.js', 'src/ladder.js', 'src/holidays.js', 'src/three.js',
   'src/dino/actor.js', 'src/dino/ballplay.js', 'src/dino/build.js', 'src/dino/care.js', 'src/dino/emotes.js', 'src/dino/favourites.js', 'src/dino/growth.js', 'src/dino/learn.js', 'src/dino/meshbuilder.js', 'src/dino/model.js', 'src/dino/mud.js', 'src/dino/together.js', 'src/dino/tricks.js', 'src/dino/wishes.js',
   'src/dino/outfits.js', 'src/dino/fit.js', 'src/dino/skin.js', 'src/dino/species.js',
   'src/engine/audio.js', 'src/engine/director.js', 'src/engine/i18n.js', 'src/engine/mic.js', 'src/engine/save.js', 'src/engine/slot.js', 'src/engine/photos.js', 'src/engine/screen.js', 'src/engine/speech.js', 'src/engine/testflags.js',

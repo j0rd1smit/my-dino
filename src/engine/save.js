@@ -21,6 +21,7 @@ import { SPECIES } from '../dino/species.js';
 import { XP_KID } from '../dino/growth.js';
 import { dropOldestPhoto } from './photos.js';
 import { slotKey } from './slot.js';
+import { HOLIDAY_ITEMS } from '../holidays.js';
 
 /** Storage slot. The "v1" is part of the name, not the format version: never change it. */
 const KEY = slotKey('my-dino-save-v1'); // (a test scenario plays in a slot of its own: engine/slot.js)
@@ -256,7 +257,7 @@ export function freshSave() {
  * never the names below: what older formats used and migrations took away, what the writer sets itself, and the
  * optional fields this game checks and leaves out when they are wrong.
  */
-const SKIP = new Set(['v', 'w', 'theme', 'decor', 'pending', 'know', 'in', 'since', 'allDone', 'sleepy', 'shown', 'trickNew', 'photos']); // (photos: a save file carries them beside the save, #19)
+const SKIP = new Set(['v', 'w', 'theme', 'decor', 'pending', 'know', 'in', 'since', 'allDone', 'sleepy', 'shown', 'trickNew', 'photos', 'holT']); // (holT: the holiday day record, src/holidays.js; photos: a save file carries them beside the save, #19)
 const keepUnknown = (to, from) => {
   let n = 0;
   for (const [k, x] of Object.entries(from)) {
@@ -281,6 +282,7 @@ export function sanitize(raw) {
     const p = { kind: pd.kind, sp: (Array.isArray(pd.sp) ? pd.sp : []).filter((x) => SPECIES[x]).slice(0, 3) };
     // (a present for growing up holds that species' favourite thing; anything else in `id` is dropped and the box is an ordinary one)
     if (p.kind === 'gift' && typeof pd.id === 'string' && Object.values(SPECIES).some((sp) => sp.favourite === pd.id)) p.id = pd.id;
+    if (p.kind === 'gift' && HOLIDAY_ITEMS.includes(pd.id)) p.id = pd.id; // (or a holiday box, src/holidays.js)
     return p;
   };
   s.area = AREA_IDS.includes(raw.area) ? raw.area : 'valley';
@@ -296,6 +298,11 @@ export function sanitize(raw) {
   if (s.night && typeof raw.sleepy === 'number' && Number.isFinite(raw.sleepy)) s.sleepy = raw.sleepy;
   s.t = Number(raw.t) || Date.now();
   s.playT = Math.max(0, Number(raw.playT) || 0); // seconds played (buttons also arrive by the clock)
+  // the day a holiday box was last looked for (src/holidays.js; optional, no version): the local date, the play clock then,
+  // and whether that day's box has come. A save from before has none: today starts now
+  if (raw.holT && typeof raw.holT === 'object' && typeof raw.holT.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(raw.holT.d)) {
+    s.holT = { d: raw.holT.d, at: Math.min(s.playT, Math.max(0, Number(raw.holT.at) || 0)), got: raw.holT.got === true };
+  }
   // the later sights that have arrived (#109; optional, no version): known ids only, in the order they came. A park from
   // before has none, and its clock starts now (sightAt = playT): the first comes a while into this visit, not at once
   s.sights = [...new Set((Array.isArray(raw.sights) ? raw.sights : []).filter((x) => LATER_SIGHTS.includes(x)))];
@@ -457,6 +464,7 @@ export const LINK_IDS = [
   'pachycephalosaurus', 'iguanodon', 'bonkstone', 'cones', // (#111: two species and their favourite things)
   'bigball', 'sandpit', // (the last two toys, December 2026)
   'seesaw', // (December 2026)
+  'santahat', 'xmastree', 'chickhat', 'pumpkin', // (holiday gifts, src/holidays.js)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);

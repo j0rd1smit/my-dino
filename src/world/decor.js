@@ -1275,6 +1275,71 @@ const BUILD = {
     g.userData.poke = 'cones';
     return g;
   },
+
+  // ---- holiday gifts (src/holidays.js): they come the week round a holiday, outside the ladder ----
+  /** A little Christmas tree: three green tiers, red, gold and blue baubles that twinkle (and glow at night), a gold star on top. */
+  xmastree() {
+    const g = new THREE.Group();
+    add(g, new THREE.CylinderGeometry(0.1, 0.13, 0.4, 10), M(0x7a5230, { roughness: 0.9 }), [0, 0.2, 0]);
+    const green = M(0x1f8a3f, { roughness: 0.8 }), tiers = [[0.78, 0.8, 0.72], [0.6, 0.72, 1.18], [0.4, 0.62, 1.6]];
+    for (const [r, h, y] of tiers) add(g, new THREE.ConeGeometry(r, h, 16), green, [0, y, 0]);
+    // own materials: they light up (the shared M() ones must not)
+    const glowing = (c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.15, roughness: 0.3 });
+    const baubles = [0xff3b4a, 0xffc21f, 0x3f8fff, 0xff6fd0].map(glowing), star = glowing(0xffd83a);
+    let k = 0;
+    tiers.forEach(([r, h, y], t) => {
+      const n = 7 - t * 2;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + t * 0.7, yy = y - h / 2 + 0.12, rr = r * (1 - 0.12 / h) * 0.96 + 0.03;
+        add(g, sphere(0.075, 10, 8), baubles[k++ % baubles.length], [Math.cos(a) * rr, yy, Math.sin(a) * rr]);
+      }
+    });
+    const sh = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + Math.PI / 2, q = i % 2 ? 0.08 : 0.19; sh[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); }
+    const sg = new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 });
+    sg.translate(0, 0, -0.03);
+    const top = add(g, sg, star, [0, 2.05, 0]);
+    let flash = 0;
+    g.userData.tick = (o, t, dt = 0.016, night = 0) => {
+      if (o.userData.kick) { o.userData.kick = 0; flash = 1; }
+      flash = Math.max(0, flash - Math.min(dt, 0.05) * 0.8);
+      baubles.forEach((m, i) => { m.emissiveIntensity = (0.12 + night * 0.75 + flash * 0.6) * (0.55 + 0.45 * Math.sin(t * 2.2 + i * 1.6)); });
+      star.emissiveIntensity = 0.3 + night * 0.9 + flash * 0.7;
+      top.rotation.y = Math.sin(t * 0.8) * 0.5;
+    };
+    g.userData.dispose = () => { for (const m of baubles) m.dispose(); star.dispose(); };
+    g.userData.poke = 'sparkle';
+    return g;
+  },
+
+  /** A big round pumpkin with a friendly carved smile (round eyes, nothing scary); a candle inside makes the face glow at night. */
+  pumpkin() {
+    const g = new THREE.Group();
+    const R = 0.46, SY = 0.78, rib = (a) => 1 - 0.07 * Math.pow(Math.abs(Math.sin(a * 4)), 0.6); // eight deep ribs
+    const body = new THREE.SphereGeometry(R, 32, 18), p = body.attributes.position;
+    for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = rib(a); p.setXYZ(i, p.getX(i) * k, p.getY(i) * SY, p.getZ(i) * k); }
+    body.computeVertexNormals();
+    add(g, body, M(0xff8a1f, { roughness: 0.6 }), [0, R * SY, 0]);
+    add(g, new THREE.CylinderGeometry(0.05, 0.07, 0.2, 8), M(0x5c8a2e, { roughness: 0.8 }), [0.02, R * SY * 2 + 0.06, 0], [0, 0, -0.25]);
+    add(g, sphere(0.09, 8, 6), M(0x6fbf3a, { roughness: 0.8 }), [0.14, R * SY * 2 - 0.02, 0.06], [0, 0.4, 0], [1.3, 0.3, 0.8]); // a leaf
+    const face = new THREE.MeshStandardMaterial({ color: 0x4a2306, emissive: 0xffb02e, emissiveIntensity: 0, roughness: 0.9 });
+    // the face lies on the skin: every piece is put just outside the pumpkin where it is
+    const on = (x, y) => { const yy = y / (R * SY), r = Math.sqrt(Math.max(0, 1 - yy * yy)) * R; const a = Math.atan2(Math.sqrt(Math.max(0, r * r - x * x)), x); return Math.sqrt(Math.max(0, r * r - x * x)) * rib(a) + 0.004; };
+    const cy = R * SY;
+    for (const sd of [1, -1]) { const x = sd * 0.15, y = 0.1; add(g, sphere(0.065, 12, 8), face, [x, cy + y, on(x, y) - 0.02], [0, sd * 0.32, 0], [1, 1.15, 0.45]); }
+    const pts = [];
+    for (let i = 0; i <= 12; i++) { const x = -0.2 + (i / 12) * 0.4, y = -0.1 - 0.12 * Math.cos((x / 0.2) * Math.PI / 2); pts.push(new V3(x, cy + y, on(x, y) - 0.012)); }
+    add(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.032, 6), face); // the big smile
+    let flash = 0;
+    g.userData.tick = (o, t, dt = 0.016, night = 0) => {
+      if (o.userData.kick) { o.userData.kick = 0; flash = 1; }
+      flash = Math.max(0, flash - Math.min(dt, 0.05) * 0.9);
+      face.emissiveIntensity = night * (1.1 + 0.15 * Math.sin(t * 9) * Math.sin(t * 5.3)) + flash; // (a candle flickers)
+    };
+    g.userData.dispose = () => face.dispose();
+    g.userData.poke = 'knock';
+    return g;
+  },
 };
 
 /** Sizes of the favourite things that the acts in dino/favourites.js need to know. */
@@ -1296,7 +1361,7 @@ export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
 export const MAX_COPIES = 3, MAX_DECOR = 16;
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
-const SOLID = { balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55 };
+const SOLID = { xmastree: 0.7, pumpkin: 0.45, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55 };
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened

@@ -117,9 +117,13 @@ const giftMats = {};
 // (the geometries are shared too, like the materials: a gift or nest built each time used to leave 9 or 4 behind, #79)
 const giftGeos = {};
 const geo = (k, make) => (giftGeos[k] ??= make());
-/** A gift box. big: the present a dinosaur gets for growing up (its favourite thing): half as big again, sky blue with gold. */
-export function makeGift(big = false) {
-  const M = (k, c) => { if (big) { k += 'B'; c = { box: 0x3f9bff, lid: 0x6fc0ff, rib: 0xffd23f }[k.slice(0, -1)] ?? c; } return (giftMats[k] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 })); };
+/**
+ * A gift box. big: the present a dinosaur gets for growing up (its favourite thing): half as big again, sky blue with gold.
+ * colours ({ box, lid, rib }): a holiday box (src/holidays.js), a little bigger than an ordinary one, in the holiday's colours.
+ */
+export function makeGift(big = false, colours = null) {
+  const own = big ? { box: 0x3f9bff, lid: 0x6fc0ff, rib: 0xffd23f } : colours, tag = big ? 'B' : colours ? ':' + colours.box + ':' + colours.rib : '';
+  const M = (k, c) => { if (own) c = own[k] ?? c; k += tag; return (giftMats[k] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 })); };
   const group = new THREE.Group();
   const add = (parent, geo, mat, pos) => { const m = new THREE.Mesh(geo, mat); m.position.set(...pos); m.castShadow = true; parent.add(m); return m; };
   add(group, geo('box', () => new THREE.BoxGeometry(0.8, 0.6, 0.8)), M('box', 0xff6f91), [0, 0.3, 0]);
@@ -133,7 +137,8 @@ export function makeGift(big = false) {
   for (const s of [1, -1]) { const b = add(lid, geo('bow', () => new THREE.SphereGeometry(0.16, 12, 8)), M('rib', 0xffe066), [s * 0.15, 0.24, 0]); b.scale.set(1, 0.6, 0.55); b.rotation.z = s * 0.5; }
   add(lid, geo('knot', () => new THREE.SphereGeometry(0.07, 10, 8)), M('rib', 0xffe066), [0, 0.2, 0]);
   group.add(lid);
-  return { group, lid, wob: 0, wobT: 0, y: 0, vy: 0, landed: true, size: big ? 1.5 : 1, big };
+  const size = big ? 1.5 : colours ? 1.2 : 1;
+  return { group, lid, wob: 0, wobT: 0, y: 0, vy: 0, landed: true, size, size0: size, big };
 }
 
 const NEST_EGG = 0.46; // size of an egg while it sits in the nest
@@ -491,7 +496,7 @@ export class RewardScene {
         this.lidV.y -= 16 * dt;
         b.lid.position.addScaledVector(this.lidV, dt);
         b.lid.rotation.x -= dt * 5; b.lid.rotation.z += dt * 2;
-        b.size = this.t > 0.5 ? 0.01 : b.big ? 1.5 : 1;
+        b.size = this.t > 0.5 ? 0.01 : b.size0 ?? 1;
         const o = this.item;
         const k = o.userData.k * easeOutBack(this.t / 0.6);
         o.scale.setScalar(Math.max(0.01, k));
