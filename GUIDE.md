@@ -47,6 +47,7 @@ Ways out: the red cross in the top right corner goes back to the park from a clo
 
 - **Stars become gift boxes.** A wish fulfilled is a star. A full star is a gift box: binoculars, hats, toys, new places.
 - **Care becomes a new egg.** Wishes make that dinosaur grow. When the baby is big, a nest of eggs arrives. A dinosaur that grows up gets a big blue present: the thing its kind loves most.
+- **Holidays bring a little extra.** In the week around Christmas, Easter and Halloween, a few minutes of play bring a box in the holiday's colours: a Santa hat, a Christmas tree, an Easter chick, a pumpkin lantern. Missed it? It comes again next year.
 
 ### Things to ask
 
@@ -103,6 +104,7 @@ Terug: het rode kruisje rechtsboven gaat van een close-up en van de verrekijker 
 
 - **Sterren worden cadeaus.** Een vervulde wens is een ster. Een volle ster is een cadeau: een verrekijker, hoedjes, speelgoed, nieuwe plekken.
 - **Zorgen wordt een nieuw ei.** Van wensen groeit die dino. Is de baby groot, dan komt er een nest met eieren. Wordt een dino volwassen, dan krijgt hij een groot blauw cadeau: waar zijn soort het meest van houdt.
+- **Feestdagen geven iets extra's.** In de week rond Kerst, Pasen en Halloween brengen een paar minuten spelen een doos in de kleuren van het feest: een kerstmuts, een kerstboom, een paaskuiken, een pompoenlantaarn. Gemist? Volgend jaar komt hij weer.
 
 ### Om te vragen
 

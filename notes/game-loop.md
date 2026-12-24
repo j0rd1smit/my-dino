@@ -136,6 +136,7 @@ One star meter paying for everything made a new dinosaur feel like any other pre
 | **A new egg** | the youngest dinosaur growing from baby to kid (from the ninth egg on: to grown-up, #111) | "my baby is big, now there is room for a new one" |
 | **Its favourite thing** | a dinosaur becoming adult: the decoration that species loves | "it is grown up and gets its own place" |
 | **Stars → gift boxes** | everything else: wishes, finds with the binoculars, making peace, free play (slowly) | pocket money: hats, toys, decorations, places |
+| **A holiday box** (24 Dec 2026) | a few minutes of play in the week before or after Christmas, Easter or Halloween | "it is Christmas in my park too": a nice extra |
 
 So the chain of dinosaurs is: hatch → care → it grows → a nest arrives beside the proud
 dinosaur → pick an egg → a new baby to care for. One baby at a time.
@@ -495,6 +496,32 @@ with time standing still elsewhere, a dinosaur only grows while he is in its pla
 children spread their time over up to four places. That is the owner's design and it makes the
 game last longer (#101 asked for that); the hatching of the species, which drives the early
 game, did not slow down. One run each, so noisy.
+
+## Holiday gifts (owner, 24 December 2026)
+
+"Decoration and costumes for specific holidays that you unlock by playing the week before or after the holiday, e.g. a
+santa hat for Christmas … like RuneScape does it. It should fit in with the normal reward loops, and should not miss
+anything if you don't play around those times; but if you do you get a nice extra." (`src/holidays.js`)
+
+- **When**: from a week before Christmas (25 Dec), Easter (it moves: worked out per year) and Halloween (31 Oct) to a
+  week after it, local date. In that window, after 2.5 minutes of the day's play (the play clock: it stands still when
+  nobody touches the screen), **a box in the holiday's colours drops in from the sky**, the way the big blue present for
+  growing up does: green with a red ribbon for Christmas, lilac with yellow for Easter, orange with purple for Halloween.
+  At most one a day. The director decides the moment, like every present (never at night, in a close-up, under the
+  album…), after a nest that is due and before an ordinary gift box.
+- **What**: Christmas a floppy **Santa hat** (white fur, a pompom that swings) and, on another day of the same
+  Christmas, a little **Christmas tree** whose baubles twinkle and glow at night; Easter a fluffy **Easter chick** sitting
+  on the head (not bunny ears: those are on the ladder already; not an egg: a toddler would take it for a dino egg);
+  Halloween a big friendly **pumpkin lantern** with a smile (round eyes, nothing scary) that glows at night.
+- **It fits the loop and never takes anything away**: no stars are paid and no rung of the gift ladder is used, so the
+  ladder, the prices and the pace stay as they are (the pace tool sees no holidays), and nothing in the game ever needs a
+  holiday thing. A thing only comes into a pocket he already has (a hat once dress-up is open, a decoration once the
+  place tray is), so a holiday never opens a button early; a park that is too young gets it next year.
+- **Missing it costs nothing for good**: each holiday's things come back every year until he has them all, in order.
+  Once he has them, that holiday brings no box (no empty boxes, as with the ladder).
+- **Adding a holiday or a thing**: a row in `HOLIDAYS`; outfits or decorations only; append the ids at the end of
+  LINK_IDS. Ideas for later (not built): Sinterklaas (5 Dec) for the Dutch family, King's Day (27 Apr, an orange crown),
+  a birthday (would need a date entered by a parent, i.e. reading: no).
 
 ## Toys, and the toy cap (#107)
 
