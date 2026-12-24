@@ -154,12 +154,13 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   dinosaur of stage 2 whose `spec.favourite` is not in `save.unlocked`. `_checkMeter()` asks
   `favourites.pay()`, which lands a big present (`game.here.pending = { kind: 'gift', sp: [], id }`)
   beside that dinosaur (only for a grown-up of the area he is in). See "Favourite things" below.
-- **A holiday box comes from playing in a holiday's window** (`src/holidays.js`, owner 24 Dec 2026). 21 holidays, each
+- **A holiday box comes from playing in a holiday's window** (`src/holidays.js`, owner 24 Dec 2026). 20 holidays, each
   a row `{ id, day(y) → Date or [Date], win: [before, after], items, box }` (days: fixed, Easter offsets, n-th weekdays,
   King's Day's Sunday rule, `eidFitr`/`eidAdha` from the mean lunar year, `divali` from a table then the new moon);
-  `holidaysAt(d)` lists every holiday on at d, nearest day first (none on a `QUIET` day, 4 May). In a window, `_checkMeter()` asks `_holidayGift()` after
+  `holidaysAt(d)` lists every holiday on at d, the day's owner first (its own day and the next first, then the nearer day,
+  coming before over, same-day ties take turns; none on a `QUIET` day, 4 May); `holidayAt(d)` is that owner: one holiday a day. In a window, `_checkMeter()` asks `_holidayGift()` after
   the nest and before the star gift (so also when `allDone`): `holidayDue(save, pocket)` keeps a day record
-  `save.holT = { d: 'YYYY-MM-DD', at: playT, got }` and answers, holiday by holiday nearest first, the first thing he has not got, is not
+  `save.holT = { d: 'YYYY-MM-DD', at: playT, got }` and answers the day's holiday's first thing he has not got, is not
   already waiting in another area's box and whose pocket is open (an outfit needs `open.dress`, a decoration
   `open.place`), once `PLAY_MIN` (2.5) minutes of that day's play clock have run; at most one a day (`got`). The box is
   `here.pending = { kind: 'holiday', sp: [], id }`, landed like a favourite thing: no stars, no `rewards++`, no rung. Its

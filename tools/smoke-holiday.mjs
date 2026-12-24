@@ -30,9 +30,9 @@ export async function holidaySteps({ browser, base, check }) {
   const cal = await state(`import('./src/holidays.js').then((H) => {
     const at = (y, m, d) => H.holidayAt(new Date(y, m - 1, d))?.key ?? null;
     return { easter: [2026, 2027, 2028].map((y) => H.ymd(H.easter(y))), today: H.ymd(H.today()),
-      keys: [at(2026, 12, 17), at(2026, 12, 18), at(2027, 1, 1), at(2027, 1, 2), at(2027, 4, 4), at(2026, 10, 31), at(2026, 8, 10), at(2026, 7, 1)] };
+      keys: [at(2026, 12, 17), at(2026, 12, 18), at(2027, 1, 1), at(2027, 1, 2), at(2027, 3, 30), at(2026, 10, 31), at(2026, 8, 10), at(2026, 7, 1)] };
   })`);
-  check('holidays: Easter is worked out for every year, Christmas lasts a week either side, New Year is the nearer one on its own days, the test page is on its ?date',
+  check('holidays: Easter is worked out for every year, Christmas starts a week before, New Year takes over on its own days, the test page is on its ?date',
     cal.easter.join() === '2026-04-05,2027-03-28,2028-04-16' && cal.keys.join() === ',christmas2026,newyear2027,newyear2027,easter2027,halloween2026,,ketikoti2026' && cal.today === '2026-12-24', JSON.stringify(cal));
 
   // no box before a few minutes of the day's play; then one in the holiday's colours, with the Santa hat, and no stars paid
@@ -96,8 +96,8 @@ export async function holidaySteps({ browser, base, check }) {
     rules.nextDay === 'xmastree' && rules.closed === null && rules.treeOnly === 'xmastree' && rules.allHis === null && rules.waiting === 'xmastree' && rules.summer === null
     && rules.easter === 'chickhat' && rules.halloween === 'pumpkin' && rules.nextYear === 'santahat', JSON.stringify(rules));
 
-  // the Dutch year (owner, 24 Dec 2026: "something for every Dutch holiday"): where windows overlap the nearer day goes
-  // first and the other comes another day; 4 May (Remembrance Day) is quiet; days that move (King's Day on a Sunday, Mother's
+  // the Dutch year (owner, 24 Dec 2026: "something for every Dutch holiday", and "no conflicting events at the same
+  // time"): every day belongs to one holiday only; 4 May (Remembrance Day) is quiet; days that move (King's Day on a Sunday, Mother's
   // Day, Prinsjesdag, the Sugar Feast, Divali); and a child who plays every day of a year gets every holiday thing, one a day
   const year = await state(`import('./src/holidays.js').then((H) => {
     const mk = (o) => ({ playT: 1000, unlocked: [], areas: {}, ...o });
@@ -110,15 +110,17 @@ export async function holidaySteps({ browser, base, check }) {
       if (id) { S.holT.got = true; S.unlocked.push(id); days++; }
     }
     return {
-      newYear: due(mk({}), day(2027, 1, 1)), thenXmas: due(mk({ unlocked: ['oliebollen', 'newyearhat'] }), day(2027, 1, 1)),
-      quiet: due(mk({}), day(2027, 5, 4)), liberation: due(mk({}), day(2027, 5, 5)), stMartin: due(mk({}), day(2027, 11, 11)), sint: due(mk({}), day(2027, 11, 20)),
+      newYear: due(mk({}), day(2027, 1, 1)), notXmas: due(mk({ unlocked: ['oliebollen', 'newyearhat'] }), day(2027, 1, 1)), xmasTail: due(mk({}), day(2026, 12, 29)),
+      owners: [day(2027, 5, 5), day(2027, 5, 6), day(2027, 5, 8), day(2035, 5, 13), day(2035, 5, 14)].map((d) => H.holidayAt(d)?.h.id ?? null),
+      quiet: due(mk({}), day(2027, 5, 4)), liberation: due(mk({}), day(2027, 5, 5)), stMartin: due(mk({}), day(2027, 11, 11)), sint: due(mk({}), day(2027, 11, 22)),
       divali: due(mk({}), day(2027, 10, 29)), eid: due(mk({}), day(2028, 2, 26)),
       dates: [D('kingsday', 2025), D('kingsday', 2027), D('mothersday', 2027), D('fathersday', 2027), D('prinsjesdag', 2027), D('carnival', 2027), D('pentecost', 2027), D('divali', 2028)],
       all: H.HOLIDAY_ITEMS.every((x) => S.unlocked.includes(x)), n: H.HOLIDAY_ITEMS.length, days,
     };
   })`);
-  check('…the Dutch year: the nearer holiday first, then the other; nothing on 4 May; every moving day lands right; a year of daily play brings every holiday thing, one a day',
-    year.newYear === 'oliebollen' && year.thenXmas === 'santahat' && year.quiet === null && year.liberation === 'dutchflag' && year.stMartin === 'lampion' && year.sint === 'mitre'
+  check('…the Dutch year: one holiday a day, never another one\'s things (two on the same day take turns); nothing on 4 May; every moving day lands right; a year of daily play brings every holiday thing, one a day',
+    year.newYear === 'oliebollen' && year.notXmas === null && year.xmasTail === 'santahat'
+    && year.owners.join() === 'liberation,ascension,mothersday,mothersday,pentecost' && year.quiet === null && year.liberation === 'dutchflag' && year.stMartin === 'lampion' && year.sint === 'mitre'
     && year.divali === 'diyas' && year.eid === 'crescentlantern'
     && year.dates.join() === '2025-04-26,2027-04-27,2027-05-09,2027-06-20,2027-09-21,2027-02-07,2027-05-16,2028-10-17'
     && year.all && year.days === year.n, JSON.stringify(year));

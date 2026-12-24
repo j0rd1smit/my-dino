@@ -136,7 +136,7 @@ One star meter paying for everything made a new dinosaur feel like any other pre
 | **A new egg** | the youngest dinosaur growing from baby to kid (from the ninth egg on: to grown-up, #111) | "my baby is big, now there is room for a new one" |
 | **Its favourite thing** | a dinosaur becoming adult: the decoration that species loves | "it is grown up and gets its own place" |
 | **Stars → gift boxes** | everything else: wishes, finds with the binoculars, making peace, free play (slowly) | pocket money: hats, toys, decorations, places |
-| **A holiday box** (24 Dec 2026) | a few minutes of play around one of 21 holidays through the year (Dutch ones, Christmas, Easter, Halloween, the Sugar Feast, Divali) | "it is Christmas in my park too": a nice extra |
+| **A holiday box** (24 Dec 2026) | a few minutes of play around one of 20 holidays through the year (Dutch ones, Christmas, Easter, Halloween, the Sugar Feast, Divali) | "it is Christmas in my park too": a nice extra |
 
 So the chain of dinosaurs is: hatch → care → it grows → a nest arrives beside the proud
 dinosaur → pick an egg → a new baby to care for. One baby at a time.
@@ -505,15 +505,23 @@ anything if you don't play around those times; but if you do you get a nice extr
 
 And the same day: "I would like something for every Dutch holiday through the year as well … common or uncommon."
 
-- **When**: around each holiday, local date. The big ones (Christmas, Easter) last a week either side; where Dutch
-  holidays crowd together the windows are narrower (`win: [before, after]` per row: King's Day a week before and 3 days
-  after, Ascension, Luilak and Pentecost a few days each, Sinterklaas from his arrival three weeks before pakjesavond). In
-  a window, after 2.5 minutes of the day's play (the play clock: it stands still when nobody touches the screen), **a box
-  in the holiday's colours drops in from the sky**, the way the big blue present for growing up does. **At most one a
-  day**, whatever is on: where windows overlap (New Year and Christmas, Ascension and Liberation Day, Divali and
-  Halloween) the holiday whose day is nearest goes first and the other comes another day. A child who plays every day of
-  2027 gets all 26 things, one a day (the smoke test plays that year). The director decides the moment, like every
-  present (never at night, in a close-up, under the album…), after a nest that is due and before an ordinary gift box.
+- **When**: around each holiday, local date: a couple of days before and a few after (`win: [before, after]` per row),
+  a week before Christmas and Easter (Palm Sunday is in it), two weeks before Sinterklaas (from his arrival). In a
+  window, after 2.5 minutes of the day's play (the play clock: it stands still when nobody touches the screen), **a box
+  in the holiday's colours drops in from the sky**, the way the big blue present for growing up does. At most one a day.
+- **One holiday at a time** (owner, 24 Dec 2026: "we don't want conflicting events at the same time"). Every day
+  belongs to exactly one holiday (`holidaysAt`, first of the list): a holiday's own day and the day after it are its own
+  first; otherwise the nearer day; a holiday still coming beats one that is over (the next one's run-up takes over from
+  the last one's tail); two on the very same day take turns, day by day (Pentecost on Mother's Day in 2035, the Feast of
+  the Sacrifice on Liberation Day in 2028). A day never brings another holiday's things. Measured over 2026–2060: no
+  holiday ever loses its turn, three times in 35 years one gets a single day (Liberation Day or Ascension in a crowded
+  early May), and a child who plays every day gets all 26 things every year (the smoke test plays 2027; check-outfits
+  checks each holiday has a day of its own per thing, every year to 2040). Luilak is no row of its own: it is the Saturday
+  before Pentecost, so Pentecost's window starts that day and brings its saucepan helmet.
+  The director decides the moment, like every present (never at night, in a close-up, under the album…), after a nest
+  that is due and before an ordinary gift box.
+- **Kept for good**: what comes out of a holiday box is his for ever, like every gift (in `save.unlocked`, carried by the
+  transfer link). A box that has landed waits, through reloads, until he opens it, also after the holiday is over.
 - **What, through the year** (one or two things each; hats where a hat says the holiday, decorations otherwise):
   New Year (1 Jan) oliebollen on a dish and the orange bobble hat of the New Year's dive · Three Kings (6 Jan) a golden
   star on a pole, the children's star-singing · Carnival (Sunday before Ash Wednesday, the south) a red-yellow-green
@@ -521,16 +529,16 @@ And the same day: "I would like something for every Dutch holiday through the ye
   not an egg: a toddler takes it for a dino egg) and a Palm Sunday stick with a bread rooster (Palmpasen, the east) ·
   King's Day (27 Apr, the 26th when the 27th is a Sunday) a puffy orange crown · Liberation Day (5 May) a waving Dutch
   flag · Mother's Day (2nd Sunday of May) a bucket of tulips · Ascension (Easter + 39, early out, dauwtrappen) a picnic ·
-  Luilak (the Saturday before Pentecost, North Holland: waking the lie-abeds with pots and pans) a saucepan helmet ·
-  Pentecost a Pinksterkroon with little bells (not eggs) · Father's Day (3rd Sunday of June) a dad's tie · Keti Koti (1 July, the festival of freedom)
+  Pentecost a Pinksterkroon with little bells (not eggs), and for Luilak the Saturday before (North Holland: waking the
+  lie-abeds with pots and pans) a saucepan helmet · Father's Day (3rd Sunday of June) a dad's tie · Keti Koti (1 July, the festival of freedom)
   bright bunting · Prinsjesdag (3rd Tuesday of September, the day of the hats) a fancy hat with a flower and a feather ·
   Animal Day (4 Oct) a cake with a bone · Halloween a friendly pumpkin lantern · Sint-Maarten (11 Nov) a paper lantern
   with a moon · Sinterklaas (5 Dec) his mitre and a clog with a carrot for his horse · Christmas a Santa hat and a tree ·
   the Sugar Feast and the Feast of the Sacrifice (they move: worked out from the lunar year) a crescent-moon lantern and a
   stand of sweets · Divali (a table of published dates to 2035, then the new moon) little clay lamps on a rangoli.
 - **Choices made on purpose**: nothing scary and no Zwarte Piet (Sinterklaas brings his own mitre and the clog);
-  **4 May, Remembrance Day, is a quiet day**: no box at all (Liberation Day's window starts on the 5th, Keti Koti's on
-  the 1st, the evening before being remembrance); the feasts of the big Muslim and Hindustani communities are in, as
+  **4 May, Remembrance Day, is a quiet day**: no box at all (Liberation Day's window starts on the 5th; Keti Koti's
+  on the 1st, the evening before being remembrance); the feasts of the big Muslim and Hindustani communities are in, as
   something festive (a lantern, sweets, lamps), never as clothes from someone's culture; no birthday (it would need a
   date entered by a parent, i.e. reading).
 - **It fits the loop and never takes anything away**: no stars are paid and no rung of the gift ladder is used, so the

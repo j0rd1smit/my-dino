@@ -71,7 +71,7 @@ for (const id of ids.length ? ids : Object.keys(SPECIES)) {
 }
 // Every holiday's things (src/holidays.js) are an outfit or a decoration, travel in a transfer link, and build.
 {
-  const { HOLIDAYS, HOLIDAY_ITEMS, holidaysAt } = await import('../src/holidays.js');
+  const { HOLIDAYS, HOLIDAY_ITEMS, holidayAt } = await import('../src/holidays.js');
   const { DECOR_IDS, makeDecor } = await import('../src/world/decor.js');
   const { LINK_IDS } = await import('../src/engine/save.js');
   for (const id of HOLIDAY_ITEMS) {
@@ -85,7 +85,8 @@ for (const id of ids.length ? ids : Object.keys(SPECIES)) {
     const days = [h.day(y)].flat();
     if (!days.length || days.some((d) => !(d instanceof Date) || isNaN(d) || d.getFullYear() !== y)) { problems.push(`holiday ${h.id} has no proper day in ${y}`); break; }
     const near = (d, k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + k);
-    if (!days.some((d) => [0, 1, -1, 2].some((k) => holidaysAt(near(d, k)).some((x) => x.h === h)))) problems.push(`holiday ${h.id} ${y}: no day round it brings its box`);
+    const own = days.reduce((n, d) => n + [-2, -1, 0, 1, 2, 3].filter((k) => holidayAt(near(d, k))?.h === h).length, 0);
+    if (own < h.items.length) problems.push(`holiday ${h.id} ${y}: only ${own} day(s) of its own for ${h.items.length} thing(s)`);
   }
 }
 for (const w of warnings) problems.push(`a warning while building: ${w}`);

@@ -2029,10 +2029,12 @@ screen once asked: a step that checks "off while the finger is still down" waits
 
 ## A holiday calendar for a whole year (24 Dec 2026)
 
-- **Overlapping windows are the normal case, not an edge case.** With 21 holidays, three can be on at once (New Year and
-  Christmas; Ascension, Liberation Day and Mother's Day in early May; Divali and Halloween). "The first holiday whose
-  window holds today" starved the later rows; `holidaysAt` returns every one, nearest day first, and `holidayDue` walks
-  them. Keep one box a day overall, not one per holiday: the play time per day stays as it was.
+- **Overlapping windows are the normal case, not an edge case.** With 20 holidays, three can be on at once (early May:
+  Liberation Day, Ascension, Mother's Day; Divali and Halloween). "The first holiday whose window holds today" starved
+  the later rows. The owner wanted no two at once, so every day has one owner (its own day and the next first, then the
+  nearer day, coming before over, same-day ties take turns), measured over 35 years before choosing: a plain "nearest
+  day" rule left Liberation Day a single day in 8 years and Pentecost none in 2035; Luilak, a day before Pentecost, now
+  rides with Pentecost instead of taking its days.
 - **Check the year, not the day.** The smoke test plays every day of 2027 and asserts all 26 things arrive, one a day.
   That catches a window too narrow to ever win against its neighbours, which a test of single dates does not.
 - **Moving feasts:** the Islamic feasts follow the mean lunar year (354.367 days) from one known date and land within a

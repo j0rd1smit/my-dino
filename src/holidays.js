@@ -6,11 +6,11 @@
 // HOW IT FITS THE LOOP (notes/game-loop.md, "Holiday gifts"):
 // - an extra, outside the gift ladder: a holiday box costs no stars and takes no rung, so the ladder, the star prices and
 //   "everything unlocked" stay as they are; nothing in the game ever needs a holiday thing;
-// - earned by playing: around the day (its window: a week either side, narrower where Dutch holidays crowd together), a
-//   few minutes of play (the play clock, save.playT: it runs only while he plays) bring a box in the holiday's colours,
-//   the way a big blue present comes for growing up;
-// - at most one holiday box a day, whatever is on: where two windows overlap the nearer day goes first, the other comes on
-//   another day of its window (or next year);
+// - earned by playing: around the day (its window: a couple of days before and a few after; a week before Christmas and
+//   Easter, two weeks before Sinterklaas), a few minutes of play (the play clock, save.playT: it runs only while he
+//   plays) bring a box in the holiday's colours, the way a big blue present comes for growing up;
+// - one holiday at a time and at most one box a day: every day belongs to one holiday only (holidaysAt: its own day and
+//   the day after first, then the nearer day, the coming one before the one that is over), so two holidays never mix;
 // - nothing is lost by not playing then: the things come back every year until he has them;
 // - only into a pocket he already has (an outfit needs dress-up, a decoration the place tray): a holiday never opens a
 //   button before its time; a park too young for it simply gets it next year;
@@ -23,7 +23,8 @@
 // ?date=0; a page driven by a test (?seed, ?fixed, or a browser under automation: the smoke tests, the pace tool, the
 // monkey) has none unless it names a day.
 
-/** Days before and after the day itself that count, unless a holiday says otherwise (win: [before, after]). */
+/** Days before and after the day itself that count, unless a holiday says otherwise (win: [before, after]); where windows
+ * meet, each day still belongs to one holiday only (holidaysAt). */
 export const WINDOW = 7;
 /** Minutes of play (the play clock) on a day inside a window before its box comes. */
 export const PLAY_MIN = 2.5;
@@ -83,31 +84,30 @@ export function divali(y) {
  */
 export const HOLIDAYS = [
   // winter
-  { id: 'newyear', day: (y) => date(y, 1, 1), win: [3, 3], items: ['oliebollen', 'newyearhat'], box: { box: 0x2b3a8f, lid: 0x3d50b8, rib: 0xffd23f } }, // Oud & Nieuw: oliebollen, and the orange hat of the New Year's dive
-  { id: 'threekings', day: (y) => date(y, 1, 6), win: [2, 3], items: ['kingstar'], box: { box: 0x6a3fb8, lid: 0x8559d6, rib: 0xffd23f } }, // Driekoningen: children go round singing with a star on a pole
-  { id: 'carnival', day: (y) => addDays(easter(y), -49), win: [3, 3], items: ['jesterhat'], box: { box: 0xe8303c, lid: 0xffd23f, rib: 0x2fa84f } }, // Carnaval (the south): red, yellow, green, a fool's cap with bells
-  { id: 'valentine', day: (y) => date(y, 2, 14), win: [3, 3], items: ['heartboppers'], box: { box: 0xff5c8a, lid: 0xff86a8, rib: 0xffffff } },
+  { id: 'newyear', day: (y) => date(y, 1, 1), win: [2, 2], items: ['oliebollen', 'newyearhat'], box: { box: 0x2b3a8f, lid: 0x3d50b8, rib: 0xffd23f } }, // Oud & Nieuw: oliebollen, and the orange hat of the New Year's dive
+  { id: 'threekings', day: (y) => date(y, 1, 6), win: [2, 4], items: ['kingstar'], box: { box: 0x6a3fb8, lid: 0x8559d6, rib: 0xffd23f } }, // Driekoningen: children go round singing with a star on a pole
+  { id: 'carnival', day: (y) => addDays(easter(y), -49), win: [2, 3], items: ['jesterhat'], box: { box: 0xe8303c, lid: 0xffd23f, rib: 0x2fa84f } }, // Carnaval (the south): red, yellow, green, a fool's cap with bells
+  { id: 'valentine', day: (y) => date(y, 2, 14), win: [2, 4], items: ['heartboppers'], box: { box: 0xff5c8a, lid: 0xff86a8, rib: 0xffffff } },
   // spring
-  { id: 'easter', day: easter, items: ['chickhat', 'palmstick'], box: { box: 0xb68cff, lid: 0xcbaaff, rib: 0xffe14a } }, // Pasen, with Palm Sunday's stick and its bread rooster (Palmpasen, the east)
-  { id: 'kingsday', day: (y) => (date(y, 4, 27).getDay() === 0 ? date(y, 4, 26) : date(y, 4, 27)), win: [7, 3], items: ['orangecrown'], box: { box: 0xff7a00, lid: 0xff9a33, rib: 0xffffff } }, // Koningsdag (the 26th when the 27th is a Sunday)
-  { id: 'liberation', day: (y) => date(y, 5, 5), win: [0, 6], items: ['dutchflag'], box: { box: 0x1f4fb8, lid: 0xffffff, rib: 0xe8303c } }, // Bevrijdingsdag (from the 5th: the 4th is Remembrance Day)
-  { id: 'mothersday', day: (y) => nth(y, 5, 0, 2), win: [3, 3], items: ['tulips'], box: { box: 0xff6fae, lid: 0xff94c4, rib: 0xffe14a } }, // Moederdag: a bucket of tulips
+  { id: 'easter', day: easter, win: [7, 4], items: ['chickhat', 'palmstick'], box: { box: 0xb68cff, lid: 0xcbaaff, rib: 0xffe14a } }, // Pasen, with Palm Sunday's stick and its bread rooster (Palmpasen, the east)
+  { id: 'kingsday', day: (y) => (date(y, 4, 27).getDay() === 0 ? date(y, 4, 26) : date(y, 4, 27)), win: [3, 4], items: ['orangecrown'], box: { box: 0xff7a00, lid: 0xff9a33, rib: 0xffffff } }, // Koningsdag (the 26th when the 27th is a Sunday)
+  { id: 'liberation', day: (y) => date(y, 5, 5), win: [0, 4], items: ['dutchflag'], box: { box: 0x1f4fb8, lid: 0xffffff, rib: 0xe8303c } }, // Bevrijdingsdag (from the 5th: the 4th is Remembrance Day)
+  { id: 'mothersday', day: (y) => nth(y, 5, 0, 2), win: [2, 3], items: ['tulips'], box: { box: 0xff6fae, lid: 0xff94c4, rib: 0xffe14a } }, // Moederdag: a bucket of tulips
   { id: 'ascension', day: (y) => addDays(easter(y), 39), win: [1, 3], items: ['picnic'], box: { box: 0x7fd0ff, lid: 0xa6deff, rib: 0xffffff } }, // Hemelvaartsdag: out early, dauwtrappen, a picnic
-  { id: 'luilak', day: (y) => addDays(easter(y), 48), win: [4, 0], items: ['panhat'], box: { box: 0x8d99a8, lid: 0xb2bcc8, rib: 0xffd23f } }, // Luilak (North Holland): wake the lie-abeds with pots and pans
-  { id: 'pentecost', day: (y) => addDays(easter(y), 49), win: [0, 3], items: ['pentecostcrown'], box: { box: 0x3fbf6a, lid: 0x66d68a, rib: 0xffe14a } }, // Pinksteren: the Pinksterkroon of green and flowers
+  { id: 'pentecost', day: (y) => addDays(easter(y), 49), win: [1, 3], items: ['pentecostcrown', 'panhat'], box: { box: 0x3fbf6a, lid: 0x66d68a, rib: 0xffe14a } }, // Pinksteren: the Pinksterkroon of green and flowers; and Luilak the Saturday before (North Holland: waking the lie-abeds with pots and pans), a saucepan helmet
   // summer
-  { id: 'fathersday', day: (y) => nth(y, 6, 0, 3), win: [3, 3], items: ['tie'], box: { box: 0x2f7fd8, lid: 0x55a0ee, rib: 0xffd23f } }, // Vaderdag
-  { id: 'ketikoti', day: (y) => date(y, 7, 1), win: [0, 6], items: ['bunting'], box: { box: 0xffc21f, lid: 0xffd65a, rib: 0x2fa84f } }, // Keti Koti, the festival of freedom (from the 1st: the evening before is remembrance)
+  { id: 'fathersday', day: (y) => nth(y, 6, 0, 3), win: [2, 4], items: ['tie'], box: { box: 0x2f7fd8, lid: 0x55a0ee, rib: 0xffd23f } }, // Vaderdag
+  { id: 'ketikoti', day: (y) => date(y, 7, 1), win: [0, 5], items: ['bunting'], box: { box: 0xffc21f, lid: 0xffd65a, rib: 0x2fa84f } }, // Keti Koti, the festival of freedom (from the 1st: the evening before is remembrance)
   // autumn
-  { id: 'prinsjesdag', day: (y) => nth(y, 9, 2, 3), win: [3, 3], items: ['fancyhat'], box: { box: 0x8a4fd8, lid: 0xa877ea, rib: 0xffd23f } }, // Prinsjesdag (3rd Tuesday of September): the day of the hats
-  { id: 'animalday', day: (y) => date(y, 10, 4), win: [3, 3], items: ['petcake'], box: { box: 0x5fbf4a, lid: 0x84d670, rib: 0xff6f91 } }, // Dierendag: a treat for the animals, the dinosaurs too
-  { id: 'halloween', day: (y) => date(y, 10, 31), win: [5, 5], items: ['pumpkin'], box: { box: 0xff8a1f, lid: 0xffa64d, rib: 0x8a4fd8 } },
-  { id: 'stmartin', day: (y) => date(y, 11, 11), win: [4, 3], items: ['lampion'], box: { box: 0xff9a1f, lid: 0xffbb55, rib: 0xe8303c } }, // Sint-Maarten: lanterns and singing door to door
-  { id: 'sinterklaas', day: (y) => date(y, 12, 5), win: [21, 1], items: ['mitre', 'shoe'], box: { box: 0xd2242f, lid: 0xe8434d, rib: 0xffd23f } }, // from his arrival by steamboat to pakjesavond
-  { id: 'christmas', day: (y) => date(y, 12, 25), items: ['santahat', 'xmastree'], box: { box: 0x2fa84f, lid: 0x45c063, rib: 0xe8303c } },
+  { id: 'prinsjesdag', day: (y) => nth(y, 9, 2, 3), win: [2, 4], items: ['fancyhat'], box: { box: 0x8a4fd8, lid: 0xa877ea, rib: 0xffd23f } }, // Prinsjesdag (3rd Tuesday of September): the day of the hats
+  { id: 'animalday', day: (y) => date(y, 10, 4), win: [2, 4], items: ['petcake'], box: { box: 0x5fbf4a, lid: 0x84d670, rib: 0xff6f91 } }, // Dierendag: a treat for the animals, the dinosaurs too
+  { id: 'halloween', day: (y) => date(y, 10, 31), win: [3, 4], items: ['pumpkin'], box: { box: 0xff8a1f, lid: 0xffa64d, rib: 0x8a4fd8 } },
+  { id: 'stmartin', day: (y) => date(y, 11, 11), win: [2, 4], items: ['lampion'], box: { box: 0xff9a1f, lid: 0xffbb55, rib: 0xe8303c } }, // Sint-Maarten: lanterns and singing door to door
+  { id: 'sinterklaas', day: (y) => date(y, 12, 5), win: [14, 1], items: ['mitre', 'shoe'], box: { box: 0xd2242f, lid: 0xe8434d, rib: 0xffd23f } }, // from his arrival by steamboat to pakjesavond
+  { id: 'christmas', day: (y) => date(y, 12, 25), win: [7, 4], items: ['santahat', 'xmastree'], box: { box: 0x2fa84f, lid: 0x45c063, rib: 0xe8303c } },
   // the feasts of the Muslim and the Hindustani families (they move through the year)
-  { id: 'eid', day: (y) => [...eidFitr(y), ...eidAdha(y)], win: [3, 3], items: ['crescentlantern', 'sweets'], box: { box: 0x1f8f8a, lid: 0x2fb3ad, rib: 0xffd23f } }, // Suikerfeest and Offerfeest
-  { id: 'divali', day: divali, win: [3, 3], items: ['diyas'], box: { box: 0xff6a1f, lid: 0xff8f4d, rib: 0xffd23f } }, // the festival of lights
+  { id: 'eid', day: (y) => [...eidFitr(y), ...eidAdha(y)], win: [2, 4], items: ['crescentlantern', 'sweets'], box: { box: 0x1f8f8a, lid: 0x2fb3ad, rib: 0xffd23f } }, // Suikerfeest and Offerfeest
+  { id: 'divali', day: divali, win: [2, 4], items: ['diyas'], box: { box: 0xff6a1f, lid: 0xff8f4d, rib: 0xffd23f } }, // the festival of lights
 ];
 export const HOLIDAY_ITEMS = HOLIDAYS.flatMap((h) => h.items);
 
@@ -126,7 +126,7 @@ const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).get
 const daysOf = (h, y) => [h.day(y)].flat();
 
 /**
- * Every holiday whose window holds date d, nearest day first: [{ h, day, off, key }] (off: days after the day, negative
+ * Every holiday whose window holds date d, the day's own holiday first (see the order below): [{ h, day, off, key }] (off: days after the day, negative
  * before; key names that occurrence, e.g. christmas2026). A window may cross New Year (Christmas, New Year). None on a
  * quiet day.
  */
@@ -142,10 +142,14 @@ export function holidaysAt(d = today()) {
       }
     }
   });
-  return out.sort((a, b) => Math.abs(a.off) - Math.abs(b.off) || a.i - b.i);
+  // one holiday a day (owner, 24 Dec 2026: no conflicting events at the same time): a holiday's own day, then the day
+  // after it, belong to it first; then the nearer day; then one still coming beats one that is over (the next one's
+  // run-up takes over from the last one's tail); two on the very same day take turns, day by day (Pentecost on Mother's Day)
+  const core = (x) => (x.off === 0 ? 0 : x.off === 1 ? 1 : 2), turn = Math.round(t / DAY) % 2 ? 1 : -1;
+  return out.sort((a, b) => core(a) - core(b) || Math.abs(a.off) - Math.abs(b.off) || (a.off > 0) - (b.off > 0) || (a.i - b.i) * turn);
 }
 
-/** The nearest holiday whose window holds date d, or null. */
+/** The holiday date d belongs to, or null: one at a time. */
 export const holidayAt = (d = today()) => holidaysAt(d)[0] ?? null;
 
 /** The colours of the box a holiday thing comes in (null: not a holiday thing). */
@@ -165,7 +169,7 @@ export const holidayBoxed = (pending, save) =>
 /**
  * Is a holiday box due now? save.holT is the day's record ({ d, at, got }: the local date, the play clock when this day
  * began, whether its box has come): at most one holiday box a day, after PLAY_MIN minutes of that day's play, while a
- * holiday on now has a thing he has not got and whose pocket (pocket(id): its button) is open; the nearest holiday first.
+ * day's holiday (one at a time: holidayAt) has a thing he has not got and whose pocket (pocket(id): its button) is open.
  * Returns the thing's id or null. (It updates save.holT for a new day; the caller marks `got` when the box comes.)
  */
 export function holidayDue(save, pocket, d = today()) {
@@ -174,9 +178,6 @@ export function holidayDue(save, pocket, d = today()) {
   if (save.holT?.d !== day) save.holT = { d: day, at: save.playT ?? 0, got: false };
   if (save.holT.got || (save.playT ?? 0) - save.holT.at < PLAY_MIN * 60) return null;
   const waiting = new Set(Object.values(save.areas ?? {}).map((A) => A?.pending?.id).filter(Boolean)); // (a box already waits for it in another place)
-  for (const H of holidaysAt(d)) {
-    const id = H.h.items.find((x) => !(save.unlocked ?? []).includes(x) && !waiting.has(x) && pocket(x));
-    if (id) return id;
-  }
-  return null;
+  const H = holidayAt(d); // (only the day's own holiday: never another one's things on its day)
+  return H?.h.items.find((x) => !(save.unlocked ?? []).includes(x) && !waiting.has(x) && pocket(x)) ?? null;
 }
