@@ -69,10 +69,10 @@ export async function species3Steps({ browser, base, check }) {
       const x0 = tip(), h0 = hands();
       if (!v.trick(${JSON.stringify(kind)})) { G.fx.notes = notes; G.audio.sfx = sfx; return ok({ ...rec, refused: true }); }
       const t0 = G.time, i = setInterval(() => {
-        rec.hands = Math.min(rec.hands, hands() / Math.max(1e-3, h0)); rec.glow = Math.max(rec.glow, m.hardMat.emissiveIntensity ?? 0);
+        rec.hands = Math.min(rec.hands, hands()); rec.glow = Math.max(rec.glow, m.hardMat.emissiveIntensity ?? 0);
         rec.swing = Math.max(rec.swing, Math.abs(tip() - x0) / (m.dims.length || 1));
         if (!v.trickNow || G.time > t0 + 12) { clearInterval(i); G.fx.notes = notes; G.audio.sfx = sfx;
-          const r = (x) => +x.toFixed(2); ok({ ...rec, hands: r(rec.hands), glow: r(rec.glow), swing: r(rec.swing), secs: r(G.time - t0), glowAfter: r(m.hardMat.emissiveIntensity ?? 0) }); }
+          const r = (x) => +x.toFixed(2); ok({ ...rec, hands: r(rec.hands / Math.max(1e-3, hands())) /* (of the hands' gap at rest, after it) */, h0: r(h0), glow: r(rec.glow), swing: r(rec.swing), secs: r(G.time - t0), glowAfter: r(m.hardMat.emissiveIntensity ?? 0) }); }
       }, 40); };
     let closing = false;
     const tq = G.time, j = setInterval(() => {
@@ -82,11 +82,23 @@ export async function species3Steps({ browser, base, check }) {
       if (G.time > tq + 30) { clearInterval(j); ok({ ...rec, refused: 'no close-up' }); }
     }, 50);
   })`);
+  // (the hands themselves are measured on a model of its own, frame by frame: in the page a slow frame can step over a clap)
+  const hands = await state(`(async () => {
+    const { DinoModel } = await import('./src/dino/model.js'), { trickPose, CLAPS } = await import('./src/dino/tricks.js'), out = {};
+    for (const st of [0, 1, 2]) {
+      const m = new DinoModel('allosaurus', { seed: 5 }, st), V = m.group.position.constructor, gap = () => { const f = m.legs.filter((l) => l.kind === 'fore').map((l) => l.footBone.getWorldPosition(new V())); return f[0].distanceTo(f[1]); };
+      let apart = 0, shut = 1e9;
+      for (let i = 0; i <= 150; i++) { const t = i / 60, P = m.pose; for (const k in P) P[k] = 0; trickPose(P, 'clap', t, {}); m.update(1 / 60); m.group.updateMatrixWorld(true);
+        if (Math.abs(t - 0.2) < 0.01) apart = gap(); if (CLAPS.some((c) => Math.abs(t - c) < 0.01)) shut = Math.min(shut, gap()); }
+      out[st] = +(shut / apart).toFixed(2); m.dispose();
+    }
+    return out;
+  })()`);
   const clap = await trick('allosaurus', 'clap'), crown = await trick('styracosaurus', 'crown');
   const swish = await trick('diplodocus', 'swish'), trumpet = await trick('corythosaurus', 'trumpet');
   check('…in the close-up the Allosaurus claps (its hands meet), the Styracosaurus\' crown lights up (and goes out again), the Diplodocus swishes its tail far to the side (whoosh, no crack), notes come out of the Corythosaurus\' crest',
-    [clap, crown, swish, trumpet].every((r) => !r.refused && r.secs > 2.5) && clap.hands < 0.6 && crown.glow > 0.4 && crown.glowAfter < 0.05
-      && swish.swing > 0.12 && swish.whoosh >= 2 && !swish.crack && trumpet.notes >= 3 && !errs.length, JSON.stringify({ clap, crown, swish, trumpet, page: errs }));
+    [clap, crown, swish, trumpet].every((r) => !r.refused && r.secs > 2.5) && Object.values(hands).every((k) => k < 0.6) && crown.glow > 0.4 && crown.glowAfter < 0.05
+      && swish.swing > 0.12 && swish.whoosh >= 2 && !swish.crack && trumpet.notes >= 3 && !errs.length, JSON.stringify({ hands, clap, crown, swish, trumpet, page: errs }));
   await state('(game.closeVisit(), 1)');
   await until('game.mode === "play"');
 
@@ -96,7 +108,9 @@ export async function species3Steps({ browser, base, check }) {
   const fav = (sp, id) => state(`new Promise((ok) => {
     const a = window.__s3.${sp}, G = game, it = G.decor.list.find((o) => o.id === '${id}'), v0 = G.favourites.visits;
     for (const o of G.actors) if (o !== a) { o.stop(); o.setState('idle'); o.idleFor = 1e4; o.cool.fav = 1e4; }
-    a.stop(); a.setState('idle'); a.favNow = true; a.cool.fav = 0;
+    // (it starts 2.5 m in front of its thing: this step is about the act, not the way there; a friend standing still as a
+    // statue on the straight line made the walk give up after 16 s, as it is meant to, and the next try is a minute later)
+    a.stop(); a.setState('idle'); a.pos.set(it.pos.x, 0, it.pos.z + 2.5); G.world.clamp(a.pos, a.radius + 0.2); a.favNow = true; a.cool.fav = 0;
     const burst = G.fx.burst, seen = { fav: false, bone: false, held: false, crouch: 0, wob: 0, swish: 0, leaves: 0, shake: 0, achoo: false };
     G.fx.burst = function (kind, p, n, o) { if (a.state === 'fav' && kind === 'crumb') seen.leaves += n; return burst.call(this, kind, p, n, o); }; // (bark, leaves, petals)
     const went = G.favourites.go(a), t0 = G.time;
@@ -105,6 +119,8 @@ export async function species3Steps({ browser, base, check }) {
       if (a.fav?.bone) seen.bone = true;
       if (it.obj.userData.held) seen.held = true;
       if (a.emote && a.emoteName === 'achoo') seen.achoo = true;
+      if (a.state !== seen.st) { seen.st = a.state; (seen.trace ??= []).push([+(G.time - t0).toFixed(1), a.state, +a.pos.x.toFixed(1), +a.pos.z.toFixed(1), a.frozen ? 'frozen' : '']); }
+      seen.last = [a.state, +a.pos.x.toFixed(2), +a.pos.z.toFixed(2), a.fav?.spot ? [+a.fav.spot.x.toFixed(2), +a.fav.spot.z.toFixed(2)] : null, [+it.pos.x.toFixed(2), +it.pos.z.toFixed(2)]]; // (where it got stuck, if it did)
       if (G.favourites.visits > v0 || G.time > t0 + 60) { clearInterval(i); G.fx.burst = burst; let props = 0; G.scene.traverse((o) => { if (o.userData?.own) props++; });
         a.cool.fav = 1e4; const r = (x) => +x.toFixed(2);
         ok({ went: !!went, ...seen, wob: r(seen.wob), crouch: r(seen.crouch), swish: r(seen.swish), shake: r(seen.shake), done: G.favourites.visits > v0, props, heldAfter: !!it.obj.userData.held, secs: r(G.time - t0) }); }

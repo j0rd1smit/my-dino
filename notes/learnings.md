@@ -2099,3 +2099,9 @@ screen once asked: a step that checks "off while the finger is still down" waits
   `--lang` at a time; clips already written are kept, only the manifest is written at the end.
 - **Whisper hears "Allosaurus" as "Hallo Zaurus" in Dutch** (score 0.5–0.56, kept): that is close to how a Dutch
   speaker says it; no respelling needed.
+- **A pose that lasts a tenth of a second can be skipped.** The clap's hands first met only while `clapIn` was on
+  for 0.12 s: a slow frame (software WebGL, `fast=4`, an old tablet) stepped over it and the hands never met; a test
+  sampling the page every 40 ms caught it only sometimes (it passed, then failed). Shape short beats as ramps in and
+  out, and measure a pose on a model of its own stepped at 1/60 s (as smoke-species2 does for the thumb spikes), not by
+  sampling the live page. Same for walks in a test: a friend frozen as a statue (`idleFor = 1e4`) on the straight
+  line makes a favourite visit give up after 16 s, by design; start the visitor near its thing.

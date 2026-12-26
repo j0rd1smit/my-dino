@@ -350,7 +350,8 @@ grown-up's stomp: front up), `flop` (lying on its side), `wink` (the camera-side
 - December 2026, the four after the first ten (TRICKS is append-only: the ids are in saves):
   - **clap** (Allosaurus, the `clap` / `clapIn` channels, 4.2 s): it leans in (bodyPitch 0.28), both
     free arms come up and in (`CLAP` in model.js: raise, elbow, open, shut) and the hands meet in
-    front of the chest at each of `CLAPS` (0.95, 1.4, 1.85, 2.3 s): a soft tap and a sparkle between
+    front of the chest at each of `CLAPS` (0.95, 1.4, 1.85, 2.3 s; `clapIn` a third of a second in and out, `shut`
+    1.1 so the wrists come to under a third of their resting gap: smoke-species3 measures it frame by frame): a soft tap and a sparkle between
     them; a giggle. Tuning history: raised less than ~1.6 rad the hands met at the belly, out of
     sight; more than ~2.2 they went into the chest; with the head tipped up the teeth showed too
     much (it looks level now).

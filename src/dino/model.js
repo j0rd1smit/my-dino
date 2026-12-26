@@ -21,7 +21,7 @@ const sstep = THREE.MathUtils.smoothstep;
 const TAU = Math.PI * 2;
 
 /** The clap (December 2026): how far both free arms come up, the forearm bends, and swing out (apart) and in (hands together). */
-const CLAP = { raise: 1.65, elbow: 0.85, open: 0.32, shut: 0.6 };
+const CLAP = { raise: 1.65, elbow: 0.85, open: 0.32, shut: 1.1 }; // (shut 0.6 left the wrists 60 % of their resting gap apart: no clap)
 const BROW_TILT = 0.62; // radians of lid slant at brow = ±1
 const LID_OPEN = -1.0, LID_SHUT = 0.22; // upper lid rot.x: tucked back … rim across the lower half of the eye
 const hiMat = new THREE.MeshBasicMaterial({ color: 0xffffff });

@@ -196,7 +196,7 @@ export function trickPose(P, kind, t, o = {}) {
     // clap, clap, clap, clap (a sparkle between its hands each time), a big smile, a giggle … hands down, a hop
     const up = ramp(t, 0.3, 0.7) * ramp(end, 0.8, 1.2);
     P.clap = up; P.bodyPitch = 0.28 * up; // (standing up a little taller: the hands come up in front of the chest)
-    P.clapIn = CLAPS.some((c) => t > c - 0.07 && t < c + 0.05) ? 1 : 0;
+    P.clapIn = Math.max(0, ...CLAPS.map((c) => 1 - Math.abs(t - c) / 0.16)); // (in and out over a third of a second: an on/off window of a tenth was skipped by a slow frame, the hands never met)
     P.squash = t < 0.3 ? 0.06 * Math.sin((t / 0.3) * Math.PI) : 0;
     P.lookPitch = 0.12 * up; P.jaw = (t > 2.6 && t < 3.2 ? 0.3 * (0.6 + 0.4 * Math.sin(t * 25)) : 0.3) * up; P.lidL = 0.55 * up; P.tailWag = 1; // (head level: tipped up, its teeth showed)
     P.headTilt = 0.12 * up * Math.sin(t * 5);
