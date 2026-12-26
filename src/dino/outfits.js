@@ -660,7 +660,8 @@ const NECK = {
     knot.add(mesh(new THREE.SphereGeometry(th * 2.2, 8, 6), M(0xffffff)));
     const up = new THREE.Group(); // (it floats straight up whichever way the neck points: model.js turns it, userData.float)
     up.userData.float = { k: 0.12, ph: 0.7 };
-    const L = head * 1.25 + s * 2.2, R = Math.max(head * 0.3, s * 1.3);
+    const pre = a.head == null; // (the pocket's picture, with no neck to fit: a short string and a big balloon, so it reads at that size)
+    const L = pre ? 0.6 : head * 1.25 + s * 2.2, R = pre ? 0.34 : Math.max(head * 0.3, s * 1.3);
     const balloon = balloonMesh(0xff3346, R);
     balloon.position.y = L;
     up.add(balloon);

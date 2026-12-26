@@ -38,6 +38,8 @@ export const UNLOCK_ORDER = [
   'hearts', 'swing', 'viking', 'stick', 'waterfall', 'wings', 'hedge', 'wizard', 'birdbath', 'bellcollar',
   'kite', 'windmill', 'bunnyears', 'tent', 'desert', 'headphones', 'bowtie', 'tugrope', 'perch', 'beanie',
   'sunflowers', 'snorkel', 'fountain', 'firehelmet', 'frisbee', 'sombrero', 'train', 'swimring', 'minivolcano', 'unicorn',
+  // the longer ladder (owner, 26 December 2026: "he will run out of things to unlock"); boxes from 61 on cost a little more (boxPrice)
+  'duckhat', 'sprinkler', 'rocket', 'mask', 'slide', 'balloon', 'crystals', 'hulahoop', 'umbrellahat', 'cactus', 'clownnose',
 ];
 
 /**

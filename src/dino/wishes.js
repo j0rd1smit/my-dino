@@ -47,7 +47,7 @@ const LATEST = { food: 0, toys: 40, visit: 80, night: 150, look: 240, dress: 420
  * Toys a dinosaur can wish for (if they are in the toy box): every one of them (owner, December 2026). Each is answered the
  * same way, by taking it out of the pocket (Game.useItem → brought): music is a dance, the rest come into the park.
  */
-const WISH_TOYS = ['ball', 'bubbles', 'stick', 'trampoline', 'frisbee', 'drum', 'kite', 'music', 'tugrope', 'bigball', 'sandpit', 'seesaw'];
+const WISH_TOYS = ['ball', 'bubbles', 'stick', 'trampoline', 'frisbee', 'drum', 'kite', 'music', 'tugrope', 'bigball', 'sandpit', 'seesaw', 'sprinkler', 'hulahoop'];
 
 export class Wishes {
   constructor(game) {

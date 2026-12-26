@@ -44,7 +44,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | --- | --- | --- | --- |
 | hungry | its food | takes that food and gives it to *that* dinosaur (on it, beside it, or put down on the grass and eaten by it within 25 s: #130; the right food put down by itself goes to it) | it finds a snack by itself |
 | cuddle | a hand stroking a happy head (a heart was read as "love", not as "stroke me") | strokes it (park or close-up) about a second, or pats it three times (#131: parents tapped; strokes and pats fill one meter, `Actor.cuddle`) | it nuzzles a friend |
-| play | any toy in the box that is not already out (ball, bubbles, music, stick, trampoline, frisbee, drum, kite, tug rope, big ball, sandpit, seesaw) | gives it that toy (takes it out of the pocket; the music: the dance) | it plays alone |
+| play | any toy in the box that is not already out (ball, bubbles, music, stick, trampoline, frisbee, drum, kite, tug rope, big ball, sandpit, seesaw, sprinkler, hula hoop) | gives it that toy (takes it out of the pocket; the music: the dance) | it plays alone |
 | sleepy | a moon | makes it night; its star comes **in the morning**, when it wakes up (#62) | everybody dozes off at dusk |
 | teeth (sometimes, after a meal he gave) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |
 | trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow, a mouth with sound waves, or one it learned: jump, flop, roll; #108); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
@@ -422,6 +422,14 @@ together with new things that arrive by themselves (species, sights), never alon
 opened and ladder gifts owned: an old park's `rewards` also counts the dance-party boxes of an early version. Never raise
 the price of a box number a live park has reached (`npm run check` pins boxes 1–62); a gentler ramp or a later top is fine.
 
+**The longer ladder** (owner, 26 December 2026: "he will run out of things to unlock"). Rungs 61–71 were appended
+after the seesaw, alternating dress-up, decorations and two toys, so every box past 60 is a new thing (and each costs
+the ramp's price): 61 **duck hat**, 62 **sprinkler** (toy), 63 **rocket**, 64 **superhero mask**, 65 **slide**, 66
+**balloon**, 67 **crystals**, 68 **hula hoop** (toy), 69 **umbrella hat**, 70 **cactus**, 71 **clown nose**. The two
+toys are 7 and 6 rungs after the frisbee and each other (the shape rules hold); both are things that need nobody and
+cannot fail (the sprinkler sprays whoever runs through, the hoop spins by itself when nobody is free), so they suit a
+late park of any size. A park that had everything (`allDone`) simply gets boxes again; nothing to migrate.
+
 **The late eggs wait a while too** (same day). From the eleventh egg on a nest also waits 45, 55, 65 … (at most 90)
 minutes of play (`playT`) after the last hatch (`EGG_GAP_FROM`, `save.eggAt`, set by `addDino`; optional, no version). A
 save without it gets its first new egg at once. Not chosen: a stricter growing-up or trick rule (time stands still in the
@@ -442,7 +450,7 @@ between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
   **seesaw** (20) works alone (he is the other rider) and with 7–8 dinosaurs pairs are common; the **big ball** (27)
   is best with many to pass to; the **stick** (34) is the ball again, so mid-game; the **kite** (41) is a spectacle for
   the long late game; the **tug rope** (48) wants a same-eater pair of one size, plenty once everybody is grown up; the
-  **frisbee** (55) is the stick that flies. No toy needs two dinosaurs: each toy for two has a solo game that also pays
+  **frisbee** (55) is the stick that flies; the longer ladder adds the **sprinkler** (62) and the **hula hoop** (68). No toy needs two dinosaurs: each toy for two has a solo game that also pays
   its wish.
 - **Places come when they are nice to have** (#144): the beach (5) half an hour before the fifth dinosaur even for a
   slower child, the snow (18) once the family fills two places, the desert (45) late and scenic, after every species.
@@ -693,6 +701,22 @@ press under 1.5 s is a big push, like a tap on the rider) or the whistle take th
 call stands: they come to him). The drum was chosen over the other #101 ideas (kite, tug rope,
 slide, seesaw) because it is a small standing thing (the trampoline's pushback in #112: a one-baby
 park is ~3 m deep), reuses the dance, and is the most direct cause and effect: tap, boom, they dance.
+
+**The sprinkler and the hula hoop** (gifts, rungs 62 and 68 of the longer ladder; December 2026; `src/world/gifttoys.js`,
+mixed into `Items`). **The sprinkler** is a small standing toy (carried and put away like the drum, not a big one for
+the cap): out of the pocket it drops in and sprays round for 6 s (a hiss, two arcs of drops, rings on the grass); every
+tap sprays again. Up to three free dinosaurs near it (within 6.5 m; the one that wished for it from anywhere) run to its
+near edge, beside it, then through the water: hops, giggles, a splash of drops, and out the far side they shake
+themselves dry and cheer. It needs nobody: the spray is the answer. Pay like the drum: each runner that gets wet after
+he set it off pays `reward('play', 1, 36)`, so the free-play clock makes it one star per 30 s; a wisher running through
+pays its wish. Put down by his finger it lands quietly (no spray, no pay). **The hula hoop** lies flat on the grass
+(tidied away like the kite, never while somebody spins it or is on its way): the nearest free dinosaur (the wisher
+first) steps into it and spins it round its middle for about 4 s, hips wiggling with it (the ring sized to its body,
+turning round the spine; on a Brachiosaurus, whose neck stands well above its hips, round the neck), giggling; then it
+drops round its feet, a hop and a cheer. A tap while it spins is a faster spin and a giggle; a tap with nobody free
+makes it spin on the grass by itself like a coin and fall flat. Pays once for what he did (brought or tapped, within
+30 s), like the kite; a dinosaur that takes it for a spin by itself now and then (`goHoop`) pays nothing. Both count for
+the toy cap, go home when untouched, and the night puts them away.
 
 ## Night and nobody there: what waits
 

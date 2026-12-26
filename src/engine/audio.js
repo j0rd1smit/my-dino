@@ -304,6 +304,14 @@ export class AudioSys {
         const gg = c.createGain(); gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(0.16 * g, t + 0.35); gg.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
         n.connect(f); f.connect(gg); gg.connect(this.master); n.start(t); n.stop(t + 1.7); break;
       }
+      case 'spray': { // the lawn sprinkler: a soft hiss of water for o.dur seconds, with a gentle tick-tick as it turns
+        const D = Math.max(1, o.dur ?? 6), c = this.ctx, n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
+        const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.7; f.frequency.value = 2600;
+        const gg = c.createGain(); gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(0.07 * g, t + 0.3); gg.gain.setValueAtTime(0.07 * g, t + D - 0.6); gg.gain.exponentialRampToValueAtTime(0.0001, t + D);
+        n.connect(f); f.connect(gg); gg.connect(this.master); n.start(t); n.stop(t + D + 0.05);
+        for (let k = 0.4; k < D - 0.4; k += 0.45) this._noise(t + k, 0.02, 3800, 1.5, 0.05 * g, 'highpass');
+        break;
+      }
       case 'pfft': this._noise(t, 0.16, 260, 0.9, 0.3 * g); this._tone(t, 150, 85, 0.18, 0.16 * g, 'sawtooth'); break; // a small, comical one
       case 'chime': [1568, 1976, 2349, 3136].forEach((f, i) => this._bell(t + i * 0.07, f, 0.9, 0.09 * g)); break; // the crystals: a glassy little run up
       case 'dress': this._bell(t, 988, 0.3, 0.13 * g); this._bell(t + 0.08, 1319, 0.4, 0.13 * g); break;

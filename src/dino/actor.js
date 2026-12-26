@@ -116,7 +116,7 @@ export class Actor {
 
   get id() { return this.data.id; }
   get asleep() { return this.state === 'sleep'; }
-  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate', 'game', 'kite', 'rope', 'dig'].includes(this.state); }
+  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate', 'game', 'kite', 'rope', 'dig', 'sprinkle', 'hoop'].includes(this.state); }
   /** What a sore dinosaur is asking for ('plaster' | 'medicine'), or null. */
   get needsCare() { return CARE[this.data.ouch]?.item ?? null; }
 
@@ -513,6 +513,7 @@ export class Actor {
     if (G.items.goKite?.(this)) return; // off for a run with the kite (now and then, by itself: no pay; #107, items.js)
     if (G.items.goBigBall?.(this)) return; // off to bump the big ball about (now and then, by itself: no pay; items.js)
     if (G.items.goSand?.(this)) return; // off for a dig in the sandpit (now and then, by itself: no pay; items.js)
+    if (G.items.goHoop?.(this)) return; // off for a spin with the hula hoop (now and then, by itself: no pay; world/gifttoys.js)
     if (G.favourites?.go(this)) return; // off to its favourite thing (now and then: favourites.js)
     const treat = G.decor?.treatFor?.(this); // something that looks like food close by (#156): now and then, a sniff
     if (treat && Math.random() < 0.5) { this._goDecor(treat); return; }
@@ -1015,6 +1016,8 @@ export class Actor {
       case 'tokite': case 'kite': G.items.kiteStep(this, dt, P); break; // the kite (#107): on its way to the spool, running a loop with it
       case 'torope': case 'rope': G.items.ropeStep(this, dt, P); break; // the tug rope with nobody to tug with (#107): on its way to it, shaking it
       case 'tosand': case 'dig': G.items.sandStep(this, dt, P); break; // the sandpit: on its way to it, digging (or a sand bath)
+      case 'sprinkle': G.items.sprinklerStep(this, dt, P); break; // running through the lawn sprinkler's water (world/gifttoys.js)
+      case 'tohoop': case 'hoop': G.items.hoopStep(this, dt, P); break; // the hula hoop: on its way into it, spinning it (world/gifttoys.js)
       case 'ballmate': ballMateStep(this, dt, P); break;
       case 'tobounce': case 'fetch': case 'carry': {
         const t = this.toy;
