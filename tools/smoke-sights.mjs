@@ -24,8 +24,8 @@ export async function sightSteps({ page, state, until, check, alone = false }) {
   // a new park has only today's sights: none of the later ones is there, nothing of them shows, no twinkle
   const fresh = await state(`import('./src/engine/save.js').then((m) => { const S = game.sights;
     return { arrived: game.save.sights.length, findable: S.all().filter((s) => m.LATER_SIGHTS.includes(s.id)).map((s) => s.id),
-      shown: [S.quetzal, ...S.gallis, S.spout, S.compy, S.croc, S.lava, ...S.flies, ...S.family].filter((o) => o?.visible).length,
-      perches: S.rim.filter((r) => ['geyser', 'bush', 'mammals'].includes(r.id) && r.on).length, twinkle: ${twinkle} }; })`);
+      shown: [S.quetzal, ...S.gallis, S.spout, S.compy, S.croc, S.lava, ...S.flies, ...S.family, S.raptor, S.mosa, S.rhampho, ...S.pachys, S.dimetro].filter((o) => o?.visible).length,
+      perches: S.rim.filter((r) => ['geyser', 'bush', 'mammals', 'dimetrodon'].includes(r.id) && r.on).length, twinkle: ${twinkle} }; })`);
   check('later sights (#109): a new park has only today\'s fourteen, nothing of the later ones shows, the binoculars do not twinkle',
     fresh.arrived === 0 && !fresh.findable.length && !fresh.shown && !fresh.perches && !fresh.twinkle, JSON.stringify(fresh));
 
@@ -131,6 +131,131 @@ export async function sightSteps({ page, state, until, check, alone = false }) {
   await state('(() => { const [p, pend, obs] = window.__sgGift ?? []; if (p && !game.present && !game.presentFlying && !game.here.pending) { game.present = p; game.here.pending = pend; game.obstacles.push(...obs); } else p?.prop.group.removeFromParent(); window.__sgGift = null; if (game._checkMeter0) game._checkMeter = game._checkMeter0; return 1; })()');
 }
 
+/**
+ * The second five later sights (December 2026): Microraptor (the jungle), Mosasaurus and Rhamphorhynchus (the beach),
+ * Pachyrhinosaurus (the snow), Dimetrodon (all but the snow). A page of its own ("new-sight": the valley, two dinosaurs,
+ * the first nine later sights already here and found); the section "sights2" of the full suite. Each comes on the play
+ * clock after the ninth, not before its time, the first that lives where he plays; it can be found there and not where it
+ * does not live, and its first find pays a star like any first find. ctx: { browser, base, check }.
+ */
+export async function laterSightSteps({ browser, base, check }) {
+  const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  const page = await ctx.newPage();
+  if (+process.env.CPU > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
+  const state = (js) => page.evaluate(js);
+  const until = (js, ms = 30000) => gameWait(page, js, ms, 100);
+  const wait = (js, ms = 30000) => until(js, ms).then(() => true, () => false);
+  const gameSeconds = async (sec) => { await state('(window.__sT = game.time, 1)'); await until(`game.time > window.__sT + ${sec}`, 60000); };
+  const twinkle = 'game.hud.lookBtn.classList.contains("new")';
+  await page.goto(base + '/?try=new-sight&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&fast=8&still=0&nosw=1', { waitUntil: 'load' });
+  await until('window.game && game.started && game.actors.length === 2 && game.mode === "play"', 60000);
+  // (a stage of its own: nothing new lands meanwhile; the first nine are here and found; every place is his)
+  const L9 = await state(`import('./src/engine/save.js').then((m) => { const G = game, S = G.save;
+    G._checkMeter = () => {}; S.settings.ouch = false; G.wishes.off = true; G.lookout.paid.clear();
+    for (const a of ['beach', 'snow', 'jungle']) if (!S.unlocked.includes(a)) S.unlocked.push(a);
+    S.sights = m.LATER_SIGHTS.slice(0, 9); S.found = [...new Set([...(S.found ?? []), ...S.sights])]; S.sightAt = 0; S.playT = 0;
+    G.sights.key = ''; G.hud.refreshNew(); return m.LATER_SIGHTS.slice(9); })`);
+  const due = await state('import("./src/world/sights.js").then((m) => [9, 10, 11, 12, 13].map((n) => m.sightDue(n)).concat(m.SIGHT_GAP * 60))');
+  const gap = due[5];
+  /** Bring the clock to the n-th time (it may come now), as if the last arrival was long enough ago. */
+  const clockTo = (sec) => state(`(game.save.playT = Math.max(${sec}, game.save.sightAt + ${gap}) + 5, game.sights.newsAt = -Infinity, 1)`);
+  const travel = async (id) => {
+    await until(`game.canTravel('${id}') || game.save.area === '${id}'`, 30000);
+    await state(`(game.save.area !== '${id}' && game.goToArea('${id}'), 1)`);
+    return wait(`game.save.area === '${id}' && !game.travelling && game.mode === 'play'`, 30000);
+  };
+  // found the usual way: the glass held on it (as a child holds it still), named, a first find's star (stars counted)
+  const find = async (id, tries = 3) => {
+    // (only this one can pay: the older sights are found and paid already, and free play pays nothing meanwhile)
+    await state(`(() => { const F = game.save.found, L = game.lookout, five = ${JSON.stringify(L9)}; game.freeStarT = 1e9;
+      for (const k of Object.keys(game.sights.pos)) if (!five.includes(k)) { if (!F.includes(k)) F.push(k); L.paid.set(k, game.time); } return 1; })()`);
+    const s0 = await state('game.save.stars');
+    let said = false, level = null;
+    for (let k = 0; k < tries && !said; k++) {
+      if (!await wait(`game.sights.all().some((s) => s.id === '${id}')`, 120000)) break;
+      level = await state(`game.sights.all().find((s) => s.id === '${id}')?.level ?? null`);
+      if (await state('game.mode') !== 'look') await state('(game.openLook(), 1)');
+      await state(`(() => { const L = game.lookout;
+        const aim = () => { const B = game.world.binoc, s = game.sights.all().find((x) => x.id === '${id}'); if (!s || !B) return; const v = s.pos.clone().sub(game.camera.position);
+          B.yaw = Math.atan2(v.x, -v.z); B.pitch = Math.atan2(v.y, Math.hypot(v.x, v.z)); B.fov = 16; L.idle = -1.5; game.idle = 0; };
+        L.aim = null; aim(); window.__aimF = game.every(aim); })()`);
+      said = await wait(`game.lookout.said.has('${id}') || !game.sights.all().some((s) => s.id === '${id}')`, 40000) && await state(`game.lookout.said.has('${id}')`);
+      await state('(window.__aimF && game.unwatch(window.__aimF), window.__aimF = null, 1)');
+    }
+    const r = { id, level, said, found: await state(`game.save.found.includes('${id}')`), stars: await state('game.save.stars') - s0 };
+    await state('(game.freeStarT = 0, 1)');
+    await state('(game.mode === "look" && game.closeLook(), 1)');
+    await wait('game.mode === "play"', 10000);
+    return r;
+  };
+  /** Which of the five could be found in this place (`here`: arrived, fits the place and the hour). */
+  const hereNow = () => state(`${JSON.stringify(L9)}.filter((id) => game.sights.here(id))`);
+
+  // the valley: the Dimetrodon is the first of the five that lives here (the jungle's Microraptor waits for the jungle); not before its time
+  await clockTo(due[0] - 45);
+  await state(`(game.save.playT = ${due[0]} - 40, 1)`);
+  await gameSeconds(3);
+  const early = await state('game.save.sights.length');
+  await clockTo(due[0]);
+  const came = await wait('game.save.sights.length === 10', 20000);
+  const d = { early, came, id: await state('game.save.sights[9]'), twinkle: await state(twinkle) };
+  check('later sights, the second five: in the valley the Dimetrodon comes first (the Microraptor lives in the jungle), on its time, and the binoculars twinkle',
+    early === 9 && came && d.id === 'dimetrodon' && d.twinkle, JSON.stringify(d));
+  const fd = await find('dimetrodon');
+  check('…the Dimetrodon on its warm rock behind the park (medium) is found and named; a first find pays a star; the twinkle goes',
+    fd.level === 2 && fd.said && fd.found && fd.stars === 1 && !await state(twinkle), JSON.stringify(fd));
+  await clockTo(due[1]);
+  await gameSeconds(3);
+  const valley = { n: await state('game.save.sights.length'), next: await state('game.sights.nextLater()'), here: await hereNow() };
+  check('…and nothing else comes in the valley: the other four live elsewhere (the beach, the snow, the jungle)',
+    valley.n === 10 && valley.next === null && valley.here.join() === 'dimetrodon', JSON.stringify(valley));
+
+  // the jungle: the Microraptor comes, clinging to a tree, and glides from tree to tree
+  const tj = await travel('jungle');
+  await clockTo(due[1]);
+  const cj = await wait('game.save.sights.length === 11', 20000);
+  const j = { tj, cj, id: await state('game.save.sights[10]'), here: await hereNow(), trees: await state('game.sights._trees().length') };
+  check('…in the jungle the Microraptor comes; there it can be found, and so can the Dimetrodon', tj && cj && j.id === 'microraptor' && j.here.join() === 'microraptor,dimetrodon' && j.trees > 2, JSON.stringify(j));
+  const fm = await find('microraptor');
+  check('…the Microraptor on a tree trunk (medium) is found and named, and pays its star', fm.level === 2 && fm.said && fm.found && fm.stars === 1, JSON.stringify(fm));
+
+  // the beach: the Mosasaurus, then the Rhamphorhynchus
+  const tb = await travel('beach');
+  await clockTo(due[2]);
+  const cb1 = await wait('game.save.sights.length === 12', 20000);
+  await clockTo(due[3]);
+  const cb2 = await wait('game.save.sights.length === 13', 20000);
+  const b = { tb, cb1, cb2, ids: await state('game.save.sights.slice(11)'), here: await hereNow() };
+  check('…on the beach the Mosasaurus comes, and the Rhamphorhynchus after it; the Microraptor is not found here',
+    tb && cb1 && cb2 && b.ids.join() === 'mosasaur,rhamphorhynchus' && b.here.join() === 'mosasaur,rhamphorhynchus,dimetrodon', JSON.stringify(b));
+  const fmo = await find('mosasaur');
+  check('…the Mosasaurus far out in the lagoon (easy) is found and named, and pays its star', fmo.level === 1 && fmo.said && fmo.found && fmo.stars === 1, JSON.stringify(fmo));
+  const frh = await find('rhamphorhynchus', 4);
+  check('…the Rhamphorhynchus skimming the water (medium) is found and named, and pays its star', frh.level === 2 && frh.said && frh.found && frh.stars === 1, JSON.stringify(frh));
+  const fish = await wait('game.sights.rh.phase === "fly" && game.sights.rhampho.userData.fish.visible', 90000);
+  check('…and it flies on with a fish it caught', fish);
+
+  // the snow: the Pachyrhinosaurus herd on the far hill; nothing of the beach, the jungle or the warm rock here
+  const ts = await travel('snow');
+  await clockTo(due[4]);
+  const cs = await wait('game.save.sights.length === 14', 20000);
+  const sn = { ts, cs, id: await state('game.save.sights[13]'), here: await hereNow(), rock: await state('game.sights.spot.dimetrodon.on'), twinkle: await state(twinkle) };
+  check('…in the snow the Pachyrhinosaurus come; only they can be found here (no Dimetrodon, no rock for it), and the binoculars twinkle',
+    ts && cs && sn.id === 'pachyrhinosaurus' && sn.here.join() === 'pachyrhinosaurus' && !sn.rock && sn.twinkle, JSON.stringify(sn));
+  const fp = await find('pachyrhinosaurus', 4);
+  check('…the Pachyrhinosaurus walking along the far hill (medium) are found and named, and pay their star; the twinkle goes',
+    fp.level === 2 && fp.said && fp.found && fp.stars === 1 && !await state(twinkle), JSON.stringify(fp));
+  const herds = await wait('game.sights.gal.u >= 0', 240000) && await state('game.sights.pc.u < 0');
+  check('…the Gallimimus run there too, taking turns with them on the hill (never both at once)', herds);
+  const all = await state('({ n: game.save.sights.length, next: game.sights.nextLater() })');
+  check('…all fourteen have come, and the clock brings nothing more', all.n === 14 && all.next === null, JSON.stringify(all));
+  check('…no page errors (the second five)', errs.length === 0, errs.join('\n'));
+  await ctx.close();
+}
+
 // ------------------------------------------------------------------ alone: node tools/smoke-sights.mjs
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { chromium } = createRequire(import.meta.url)('playwright');
@@ -154,6 +279,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   await until('game.mode === "play"', 30000);
   await sightSteps({ page, state, until, check, alone: true });
   check('no page errors', errors.length === 0, errors.join('\n'));
+  await laterSightSteps({ browser, base, check }); // (the section "sights2" of the full suite)
   console.log(`sights: ${((Date.now() - T0) / 1000).toFixed(0)} s`);
   await browser.close();
   process.exit(failed ? 1 : 0);

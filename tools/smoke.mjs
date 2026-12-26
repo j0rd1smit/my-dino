@@ -12,7 +12,7 @@ import { runToys2 } from './smoke-toys2.mjs';
 import { runSeesaw } from './smoke-seesaw.mjs';
 import { runToysAway } from './smoke-toysaway.mjs';
 import { runTouch } from './smoke-touch.mjs';
-import { sightSteps } from './smoke-sights.mjs';
+import { sightSteps, laterSightSteps } from './smoke-sights.mjs';
 import { binocSteps } from './smoke-binoc.mjs';
 import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
@@ -2004,6 +2004,8 @@ await section('visitors', () => runVisitors({ browser, base, check }));
 // the gift ladder's third block (#106): six outfits on every species and stage, four decorations that do their thing (a page of its own)
 await section('block3', () => block3Steps({ browser, base, check }));
 await section('gifts', () => giftsSteps({ browser, base, check })); // (rungs 61–71: tools/smoke-gifts.mjs)
+// the second five later sights (December 2026): on the clock, where they live, found and paid (a page of its own: tools/smoke-sights.mjs)
+await section('sights2', () => laterSightSteps({ browser, base, check }));
 await section('holiday', () => holidaySteps({ browser, base, check }));
 // the two species after the first eight (#111): built, walking, their tricks, their favourite things, an old save (own pages)
 await section('species2', () => species2Steps({ browser, base, check }));

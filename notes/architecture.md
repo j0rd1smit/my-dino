@@ -2040,6 +2040,8 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   stop 6 s in the lane; the two herds take turns (neither starts while the other is on the hill), legs swung by the
   shear of `swingLegs(…, hip)`. **Dimetrodon** (`not: 'snowfall'`): a rim spot of its own (`RIM` deg 54, its
   `PERCH` a broad flat stone), side on (`yaw + 1.35`) so the sail shows; its head is a child group that turns.
+  Tested by `laterSightSteps` in tools/smoke-sights.mjs (the full suite's section `sights2`, own page, ~50 s): each
+  comes on its time where it lives (valley → Dimetrodon only; jungle, beach, snow), is found and pays its first star.
 - **A repeat find pays only on the free-play clock** (#112 §4): `_found` gives a star for a
   sight he found before only when `G.freeStarT <= 0`, and restarts it (`FREE_STAR`, 30 s), so
   panning between two known sights is no star farm. A first find pays as before.

@@ -802,7 +802,7 @@ export const ridgeAt = (x, d = 0) => { const k = Math.cos(clamp(d / RIDGE.w, -1,
 const GALLI_STOP = -20; // where the Gallimimus leader stops for a look (x on the far hill: the lane through the trees aims at −22)
 const HERD = [{ k: 1, back: 0 }, { k: 0.52, back: 8.5 }, { k: 0.88, back: 17 }]; // size, metres behind the leader
 // the Pachyrhinosaurus herd walks the Gallimimus' lane on the far hill (they take turns: never both at once), the young one on the near side of its mother
-const PACHY_HERD = [{ k: 1, back: 0, d: 3.4 }, { k: 0.9, back: 7, d: 3.6 }, { k: 0.55, back: 7.6, d: 4.9 }];
+const PACHY_HERD = [{ k: 1, back: 0, d: 3.4 }, { k: 0.9, back: 4.4, d: 3.6 }, { k: 0.55, back: 5, d: 5.1 }];
 // the rock of the Pteranodon nest: it stands among the trees and is taller than any of them
 // (to the right, clear of the volcano and the moon; the Pteranodon's loop passes right over it)
 const TOWER = { x: 23, z: -20, h: 15.2 };
@@ -1781,7 +1781,7 @@ export class Sights {
       const Pc = this.pc, on = has('pachyrhinosaurus'), v = 0.9;
       if (Pc.u < 0) { Pc.t -= dt; if (Pc.t < 0 && on && this.gal.u < 0) { Pc.u = 0; Pc.stop = -1; } }
       else {
-        if (Pc.stop < 0 && RIDGE.x1 + 4 - Pc.u < GALLI_STOP + 2) Pc.stop = 6;
+        if (Pc.stop < 0 && RIDGE.x1 + 4 - Pc.u < GALLI_STOP - 1.5) Pc.stop = 6; // (the herd's middle in the lane through the trees)
         if (Pc.stop > 0) Pc.stop = Math.max(0, Pc.stop - dt); else Pc.u += dt * v;
         if (RIDGE.x1 + 4 - Pc.u < RIDGE.x0 - 12 || !on) { Pc.u = -1; Pc.t = 25 + Math.random() * 20; }
       }
