@@ -139,7 +139,7 @@ function beamTex() {
   if (beamTexture) return beamTexture;
   const cv = document.createElement('canvas'); cv.width = 4; cv.height = 64;
   const c = cv.getContext('2d'), gr = c.createLinearGradient(0, 0, 0, 64);
-  gr.addColorStop(0, '#fff'); gr.addColorStop(0.35, '#777'); gr.addColorStop(1, '#000');
+  gr.addColorStop(0, '#fff'); gr.addColorStop(0.2, '#999'); gr.addColorStop(0.5, '#333'); gr.addColorStop(0.75, '#080808'); gr.addColorStop(0.88, '#000');
   c.fillStyle = gr; c.fillRect(0, 0, 4, 64);
   beamTexture = new THREE.CanvasTexture(cv);
   beamTexture.colorSpace = THREE.SRGBColorSpace;
