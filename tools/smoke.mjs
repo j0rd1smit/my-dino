@@ -18,6 +18,7 @@ import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
 import { holidaySteps } from './smoke-holiday.mjs';
 import { species2Steps } from './smoke-species2.mjs';
+import { species3Steps } from './smoke-species3.mjs';
 import { nightBoxSteps } from './smoke-nightbox.mjs';
 import { directorSteps } from './smoke-director.mjs';
 import { timerSteps } from './smoke-timers.mjs';
@@ -2005,6 +2006,8 @@ await section('block3', () => block3Steps({ browser, base, check }));
 await section('holiday', () => holidaySteps({ browser, base, check }));
 // the two species after the first eight (#111): built, walking, their tricks, their favourite things, an old save (own pages)
 await section('species2', () => species2Steps({ browser, base, check }));
+// the four species after the first ten (December 2026): built, their own tricks, their favourite things, the seesaw, an old save (own pages)
+await section('species3', () => species3Steps({ browser, base, check }));
 // a gift box at bedtime (#128): the night puts a box, a nest or a big present out of sight, it lands again in the morning (a page of its own)
 await section('nightbox', () => nightBoxSteps({ browser, base, check }));
 await section('director', () => directorSteps({ browser, base, check })); // the director: when the stage is free, and moments from the save (#78)

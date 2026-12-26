@@ -569,7 +569,7 @@ const ACTS = {
 
   /** Styracosaurus: leans its side on the old stump and rubs, up and down, eyes shut, like a bear; bark flakes fly. Then a shake. */
   stump: {
-    spot: (M, a, it, F) => standSide(M.game, a, it, F, STUMP_R + a.radius * 0.95),
+    spot: (M, a, it, F) => standSide(M.game, a, it, F, STUMP_R + a.model.dims.bodyR * a.model.scale * 0.95), // (its flank against the bark: measured, its belly is a little wider than bodyR)
     act(M, a, F, dt, P) {
       const G = M.game, it = F.it, t = F.t, side = F.side ?? 1;
       F.home ??= a.pos.clone();

@@ -1340,7 +1340,7 @@ const BUILD = {
           else b.quad(pt(a0, H, R * r0), pt(a0, H, R * r1), pt(a1, H, R * r1), pt(a1, H, R * r0), c);
         }
       }
-      b.add(ICO, M4([-0.18, H * 0.45, 0.26], [0.12, 0.1, 0.06], [0, -0.6, 0]), () => moss); // a patch of moss
+      b.add(ICO, M4([-0.17, H * 0.3, 0.3], [0.13, 0.09, 0.03], [0, -0.55, 0]), () => moss); // a patch of moss
       b.add(new THREE.CylinderGeometry(0.025, 0.03, 0.12, 6), M4([0.36, 0.06, 0.18], [1, 1, 1]), () => stalk); // and a little toadstool at its foot
       b.add(ICO, M4([0.36, 0.13, 0.18], [0.08, 0.045, 0.08]), () => cap);
     });
