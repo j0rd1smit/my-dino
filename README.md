@@ -45,15 +45,16 @@ has ready-made parks (a full valley, a waiting nest, night, everything unlocked,
 each with a QR code to scan with the tablet. They play in a separate test slot: the real park is
 never touched.
 
-**How long it lasts:** with the 60 gifts and 10 species of December 2026 (a toy about every seventh gift, the
-places when they are nice to have: `src/ladder.js`), a child who answers every wish needs about **6–6½ hours of play** until everything is
-unlocked (simulated runs: the last gift at 369, 380, 389 and 393 minutes; with 57 gifts single runs ranged from 6½ to 8½
-hours). The first three toys come within the first hour, then one about every 50 minutes. Along the way: the first 8 species after about 1¼ hours, all ten after 3⅓–4 hours (a late nest waits until
-everybody is grown up), every dinosaur grown up after about 4¼–6¼ hours, and the last of nine later binocular
-sights at about 8½ hours. A child who answers fewer wishes takes longer: one who answers about half had all 60 gifts
-after 9–9¾ hours (541 and 584 minutes), one who mostly ignores them 46 of the 60 after 10 hours. In 15 minutes a day that is about four to five weeks for a
-keen child. After the last gift no more gift boxes come, and the park is a place to care for and play with the
-family he has. Measured with `node tools/pace.mjs` (simulated children playing in 5-minute sessions and moving
+**How long it lasts:** with the 72 gifts, 14 species, 5 places and 14 later binocular sights of 26 December 2026
+(`src/ladder.js`; from the 61st gift on each box costs a little more, `boxPrice`), a child who answers every wish has
+every gift after about **7¾ hours of play** (one simulated run: gift box 60 at 355 minutes, box 72 at 473; the 60 gifts
+alone took 6–6½ hours). The jungle (the fifth place) comes with the 65th gift, at about 6½ hours. After the last gift
+the eggs and the sights keep coming, further apart: dinosaurs 11, 12 and 13 hatch at about 7, 9 and 12 hours (a late
+nest waits until everybody is grown up and a while after the last hatch), the 13th later sight at about 12½ hours; the
+longest stretch without anything new was 53 minutes. Earlier measurements (60 gifts, 10 species): a child who answers
+about half the wishes had all 60 gifts after 9–9¾ hours, one who mostly ignores them 46 of the 60 after 10 hours. In
+15 minutes a day the gifts alone last about a month for a keen child. Measured with `node tools/pace.mjs 780 1 keen`
+(simulated children playing in 5-minute sessions and moving
 between the places); a real child may well be slower. The aim is about 10 hours for a keen child, reached by adding
 more later: new gifts, species and sights need no migration (see "Making it last longer" in
 `notes/game-loop.md`).

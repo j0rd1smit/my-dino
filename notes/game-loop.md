@@ -444,6 +444,13 @@ fifth place, "Areas"), 66 **slide**, 67 **balloon**, 68 **crystals**, 69 **hula 
 cannot fail (the sprinkler sprays whoever runs through, the hoop spins by itself when nobody is free), so they suit a
 late park of any size. A park that had everything (`allDone`) simply gets boxes again; nothing to migrate.
 
+Measured with all of it (`node tools/pace.mjs 780 1 keen`, one run, 26 December 2026: 72 gifts, 14 species, 5 places,
+14 later sights): gift box 60 at 355 min, the jungle (box 65) at 390, box 72 and "every gift unlocked" at **473**;
+dinosaur 11 hatched at 418, 12 at 542, 13 at 711 (the 14th not within 780); later sights 10–13 at 557, 611, 682 and
+757 (session clock). Late boxes came 5–13 minutes apart. Longest stretch without an event 53 min (after the last gift);
+68 of 156 five-minute sessions without one, nearly all after the last gift. So the next things to add are more
+rungs past 72 (the ramp keeps each a little dearer), not slower eggs.
+
 **The late eggs wait a while too** (same day). From the eleventh egg on a nest also waits 45, 55, 65 … (at most 90)
 minutes of play (`playT`) after the last hatch (`EGG_GAP_FROM`, `save.eggAt`, set by `addDino`; optional, no version). A
 save without it gets its first new egg at once. Not chosen: a stricter growing-up or trick rule (time stands still in the
