@@ -354,9 +354,11 @@ grown-up's stomp: front up), `flop` (lying on its side), `wink` (the camera-side
     them; a giggle. Tuning history: raised less than ~1.6 rad the hands met at the belly, out of
     sight; more than ~2.2 they went into the chest; with the head tipped up the teeth showed too
     much (it looks level now).
-  - **crown** (Styracosaurus, 4.6 s): a bow, nose a little down (lookPitch +0.16: more hid the face),
-    so the spiked frill faces the child; the `glow` channel lights the hard parts (`hardMat.emissive`,
-    `spec.glow`, a warm orange) with a chime, a happy shake, and the glow goes out.
+  - **crown** (Styracosaurus, 4.6 s): a shallow bow (bodyPitch −0.3, nose only a little down: the
+    Pachycephalosaurus' deep bow hid this face), so the spiked frill faces the child; the `glow` channel
+    tints the hard parts towards `spec.glow` (a warm orange, `hardMat.color`) and lights them
+    (`hardMat.emissive`), with a chime, a happy shake; then it goes out. Emissive alone washed the cream
+    spikes out to white: nobody saw a glow.
   - **swish** (Diplodocus, the `swish` channel, 4.4 s): a look over the shoulder, then the tail
     swings far to one side, back across and to rest (the channel adds to the tail bones' follow,
     more towards the tip); soft whooshes with a sparkle off the tail tip. Never a crack: the owner's

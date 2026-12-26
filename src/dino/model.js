@@ -603,8 +603,11 @@ export class DinoModel {
 
     // ---- glow (the crown show): the hard parts light up ----
     if (C.glow > 0.002 || this.hardMat.emissiveIntensity) {
-      if (!this._glowSet) { this.hardMat.emissive.setHex(this.spec.glow ?? 0xffa040); this._glowSet = true; }
-      this.hardMat.emissiveIntensity = C.glow > 0.002 ? C.glow : 0;
+      if (!this._glowSet) { this.hardMat.emissive.setHex(this.spec.glow ?? 0xffa040); this._glowCol = new THREE.Color(this.spec.glow ?? 0xffa040); this._glowSet = true; }
+      const g = C.glow > 0.002 ? C.glow : 0;
+      // tinted AND lit: emissive alone on cream spikes only washed them out to white (not seen as a glow, December 2026)
+      this.hardMat.color.setRGB(1, 1, 1).lerp(this._glowCol, 0.75 * g);
+      this.hardMat.emissiveIntensity = 0.6 * g;
     }
 
     // ---- jaw ----
@@ -823,7 +826,7 @@ export class DinoModel {
     if (pose === 'jump') { P.jump = 1; P.armWave = 1; P.tailLift = 1; P.jaw = 0.4; P.lidL = 0.5; P.lookPitch = -0.15; } // (in the air; the lab lifts it)
     if (pose === 'stomp') { P.rear = 1; P.jaw = 0.5; P.lidL = 0.3; P.lookPitch = -0.18; P.tailLift = 0.6; }
     if (pose === 'clap') { P.clap = 1; P.clapIn = 1; P.bodyPitch = 0.28; P.jaw = 0.3; P.lidL = 0.55; P.lookPitch = 0.12; P.tailWag = 1; } // (December 2026: the own tricks at their peak)
-    if (pose === 'crown') { P.bodyPitch = -0.45; P.lookPitch = 0.3; P.glow = 1; P.tailLift = 1; P.lidL = 0.55; P.jaw = 0.2; }
+    if (pose === 'crown') { P.bodyPitch = -0.3; P.lookPitch = 0.06; P.glow = 1; P.tailLift = 1; P.lidL = 0.55; P.jaw = 0.2; }
     if (pose === 'swish') { P.swish = 1; P.lookYaw = 0.8; P.jaw = 0.3; P.lidL = 0.5; }
     if (pose === 'trumpet') { P.lookPitch = -0.6; P.jaw = 0.45; P.lidU = 0.4; P.tailWag = 1; }
     if (pose === 'thumbs') { P.thumbs = 1; P.jaw = 0.3; P.lidL = 0.55; P.lookPitch = -0.15; P.tailWag = 1; } // (#111: two thumbs up)

@@ -85,7 +85,7 @@ export async function species3Steps({ browser, base, check }) {
   const clap = await trick('allosaurus', 'clap'), crown = await trick('styracosaurus', 'crown');
   const swish = await trick('diplodocus', 'swish'), trumpet = await trick('corythosaurus', 'trumpet');
   check('…in the close-up the Allosaurus claps (its hands meet), the Styracosaurus\' crown lights up (and goes out again), the Diplodocus swishes its tail far to the side (whoosh, no crack), notes come out of the Corythosaurus\' crest',
-    [clap, crown, swish, trumpet].every((r) => !r.refused && r.secs > 2.5) && clap.hands < 0.6 && crown.glow > 0.5 && crown.glowAfter < 0.05
+    [clap, crown, swish, trumpet].every((r) => !r.refused && r.secs > 2.5) && clap.hands < 0.6 && crown.glow > 0.4 && crown.glowAfter < 0.05
       && swish.swing > 0.12 && swish.whoosh >= 2 && !swish.crack && trumpet.notes >= 3 && !errs.length, JSON.stringify({ clap, crown, swish, trumpet, page: errs }));
   await state('(game.closeVisit(), 1)');
   await until('game.mode === "play"');

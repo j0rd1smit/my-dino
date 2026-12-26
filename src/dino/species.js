@@ -726,7 +726,7 @@ export const SPECIES = {
     diet: meat,
     likes: ['meat', 'fish'],
     favourite: 'bone', // a giant chew bone it gnaws lying down, like a dog (favourites.js)
-    scale: 1.38, // a little smaller than the T. rex
+    scale: 1.46, // a little smaller than the T. rex
     sq: 2.25,
     spine: [
       [-2.1, 0.97, 0.012, 0.016],

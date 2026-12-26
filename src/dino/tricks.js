@@ -208,8 +208,8 @@ export function trickPose(P, kind, t, o = {}) {
     const tall = ramp(t, 0, 0.3) * (1 - ramp(t, 0.4, 0.8));
     const down = ramp(t, 0.45, 1.0) * ramp(end, 0.9, 1.3);
     const k = down * down * (3 - 2 * down);
-    P.bodyPitch = 0.1 * tall - 0.42 * k;
-    P.lookPitch = -0.15 * tall + 0.16 * k; // (nose a little down: the frill faces the child, the face still shows)
+    P.bodyPitch = 0.1 * tall - 0.3 * k; // (a shallower bow than the Pachycephalosaurus': deeper, the face went out of sight)
+    P.lookPitch = -0.15 * tall + 0.06 * k; // (nose a little down: the frill faces the child, the face still shows)
     P.glow = ramp(t, 0.95, 1.3) * ramp(end, 0.9, 1.4);
     P.tailLift = 1; P.lidL = 0.55 * k; P.jaw = 0.2 * k; P.tailWag = 1 - 0.5 * k;
     P.shake = t > 2.1 && t < 2.9 ? 0.55 : 0;

@@ -355,6 +355,14 @@ so single runs vary by about 1½ hours. Five-minute sessions without an event: 7
 the last sight (minute 500); before it 35 of 100. After about 8⅓ hours nothing new arrives: the next content
 should land between hours 6½ and 10 (#112).
 
+With **fourteen species** (the four after the first ten, 26 December 2026, together with the late-egg wait
+`EGG_GAP_FROM`), `BASE=… node tools/pace.mjs 900 1 keen` (one run): dinosaur 8 at 80 min, the ninth at 204, the tenth
+at 296, **the eleventh at 368, the twelfth at 496, the thirteenth at 705, the fourteenth at 784** (13 h); box 60 /
+every gift at 376; learned tricks up to 21 (the last at 795). A new species can come out of any egg (three of the
+species not yet in the park are offered), so a new one may hatch early: in this run the Styracosaurus was the second
+dinosaur. The gaps between the late eggs are the youngest's growing up (the twelfth stayed a kid for 194 minutes):
+longest stretch without an event 164 min, 99 five-minute sessions without one.
+
 **The last two toys** (December 2026: the big ball and the sandpit, rungs 58 and 59, appended after the unicorn horn:
 "toys come last", once everything else is his) make **59 gifts**. `BASE=… node tools/pace.mjs 600 1` (18 December
 2026, one run each): keen: every dinosaur grown up 372, box 57 at 381, **the big ball at 386, the sandpit at 392**
