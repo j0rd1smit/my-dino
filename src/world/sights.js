@@ -55,14 +55,22 @@ export const SIGHTS = {
   mammals: { level: 2 },
   deinosuchus: { level: 3, when: 'day', needs: 'water' },
   fireflies: { level: 2, when: 'night', not: 'snowfall' },
+  // the second five (December 2026), after the ninth: one for the jungle, two for the sea, one for the snow, one for the warm places
+  microraptor: { level: 2, when: 'day', needs: 'canopy' },
+  mosasaur: { level: 1, when: 'day', needs: 'water' },
+  rhamphorhynchus: { level: 2, when: 'day', needs: 'water' },
+  pachyrhinosaurus: { level: 2, when: 'day', needs: 'snowfall' },
+  dimetrodon: { level: 2, when: 'day', not: 'snowfall' },
 };
 
 /**
  * The later sights' clock (#109; the plan in #112): minutes of play (`save.playT`: play in the park, not the night, a
  * present, a close-up's … time standing still or a hidden page) at which the n-th is due. The first at 150 minutes,
- * then the gap grows from about half an hour to three quarters, so the last arrive around hour eight.
+ * then the gap grows from about half an hour to three quarters, so the ninth arrives around hour eight; the second five
+ * (December 2026) keep growing it, 50 to 70 minutes, so the last comes near hour thirteen (a carrot that comes a little
+ * slower as he gets better at the game, never a grind). APPEND ONLY, like LATER_SIGHTS.
  */
-export const SIGHT_DUE = [150, 182, 217, 255, 295, 337, 381, 426, 471];
+export const SIGHT_DUE = [150, 182, 217, 255, 295, 337, 381, 426, 471, 521, 576, 636, 701, 771];
 /** Minutes of play at least between two arrivals; a park from before (sanitize sets sightAt = playT) also waits this long. */
 export const SIGHT_GAP = 30;
 /** Minutes of play in which nothing else new happened (a gift box, a hatch, growing up, a learned trick) before one may arrive: a gap filler, never on top of a gift. */
@@ -227,10 +235,10 @@ function makeLongneck(mat) {
   return g;
 }
 const HIP = 3.3;
-/** Swing a pair of legs: the feet go `off` metres forward and `lift` up, the hips stay where they are (a shear, so one mesh does two legs). */
-function swingLegs(mesh, off, lift) {
-  const sy = 1 - lift / HIP;
-  mesh.matrix.set(1, 0, 0, 0, 0, sy, 0, HIP * (1 - sy), 0, -off / HIP, 1, off, 0, 0, 0, 1);
+/** Swing a pair of legs: the feet go `off` metres forward and `lift` up, the hips (at `hip`) stay where they are (a shear, so one mesh does two legs). */
+function swingLegs(mesh, off, lift, hip = HIP) {
+  const sy = 1 - lift / hip;
+  mesh.matrix.set(1, 0, 0, 0, 0, sy, 0, hip * (1 - sy), 0, -off / hip, 1, off, 0, 0, 0, 1);
 }
 
 /** What shows of a plesiosaur: the long neck, the small head, the back. Nose at +Z, the water line at y = 0. */
@@ -501,6 +509,184 @@ function makeSpout() {
   return new THREE.Mesh(b.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, transparent: true, opacity: 0.93 }));
 }
 
+// ------------------------------------------------------------------ the second five later sights (December 2026)
+/**
+ * Microraptor: a small dark dinosaur with four feathered wings (on its arms and on its legs) and a fan at the end of its
+ * tail. Nose at +Z, the body's middle at the origin, ≈ 0.95 long. Body + four wings that fold (clinging to a trunk) or
+ * spread (gliding).
+ */
+function makeMicroraptor(mat) {
+  const ink = col(0x262b3d), sheen = col(0x3d66c0), teal = col(0x48b4c4), pale = col(0x9aa3b8), eye = col(0xffd23f), snout = col(0x3c4256);
+  const g = new THREE.Group();
+  const b = new GeoBuf();
+  blob(b, [0, 0, 0], [0.075, 0.08, 0.16], (v) => (v.y < -0.45 ? pale : ink), [0, 0, 0], ico);
+  tube(b, [P(0, 0.03, 0.11), P(0, 0.075, 0.18), P(0, 0.095, 0.22)], [0.048, 0.038, 0.034], () => ink, 5);
+  blob(b, [0, 0.105, 0.25], [0.046, 0.044, 0.064], (v) => (v.y < -0.4 ? pale : ink));
+  const tip = P(0, 0.085, 0.36);
+  for (const s of [1, -1]) { b.tri(P(0.03 * s, 0.11, 0.29), P(0, 0.07, 0.29), tip, snout); b.tri(P(0.03 * s, 0.11, 0.29), tip, P(0, 0.125, 0.29), snout); }
+  dot(b, 0.036, 0.122, 0.265, 0.014, eye);
+  for (const [z, h] of [[0.24, 0.07], [0.215, 0.06], [0.19, 0.045]]) b.tri(P(0, 0.14, z + 0.02), P(0, 0.135, z - 0.03), P(0, 0.14 + h, z - 0.05), sheen); // a little crest of feathers
+  // the long tail, and the fan of feathers at its end (standing a little up, like a V, so it shows from the side too)
+  tube(b, [P(0, 0.0, -0.12), P(0, 0.01, -0.3), P(0, 0.015, -0.5), P(0, 0.02, -0.62)], [0.036, 0.022, 0.012, 0.004], () => ink, 5);
+  for (const s of [1, -1]) { b.tri(P(0, 0.02, -0.42), P(0.075 * s, 0.045, -0.6), P(0, 0.02, -0.74), sheen, teal, ink); b.tri(P(0, 0.02, -0.42), P(0.03 * s, 0.03, -0.5), P(0.075 * s, 0.045, -0.6), ink, sheen, teal); }
+  g.add(new THREE.Mesh(b.build(), mat));
+  g.userData.wings = [];
+  for (const [arm, s] of [[1, 1], [1, -1], [0, 1], [0, -1]]) {
+    const w = new THREE.Group(); w.position.set(0.055 * s, arm ? 0.035 : -0.035, arm ? 0.08 : -0.07);
+    const wb = new GeoBuf();
+    if (arm) { // the big front wing: dark at the arm, blue feathers, teal tips
+      const a = P(0, 0, 0.03), c = P(0.3 * s, 0, 0.05), t = P(0.4 * s, 0, -0.04), d = P(0.24 * s, 0, -0.15), e = P(0, 0, -0.1);
+      wb.tri(a, c, d, ink, sheen, sheen); wb.tri(a, d, e, ink, sheen, ink); wb.tri(c, t, d, sheen, teal, sheen);
+    } else { // the smaller hind wing on its leg
+      const a = P(0, 0, 0.02), c = P(0.17 * s, 0, -0.01), t = P(0.24 * s, 0, -0.12), e = P(0.03 * s, 0, -0.16);
+      wb.tri(a, c, t, ink, sheen, teal); wb.tri(a, t, e, ink, teal, sheen);
+    }
+    w.add(new THREE.Mesh(wb.build(), mat));
+    g.add(w);
+    g.userData.wings.push({ w, s, arm });
+  }
+  return g;
+}
+/** Spread (k = 1, gliding) or fold (k = 0, clinging) the Microraptor's four wings. */
+function raptorWings(g, k, t) {
+  for (const { w, s, arm } of g.userData.wings) {
+    const flut = k * Math.sin(t * 9 + (arm ? 0 : 1)) * 0.04; // (the feathers tremble a little in the air)
+    w.rotation.set(-(arm ? 0.9 : 0.5) * (1 - k), s * (arm ? 1.3 : 0.9) * (1 - k), s * (k * (arm ? 0.12 : 0.05) + flut), 'YXZ');
+    w.scale.set(lerp(0.55, 1, k), 1, lerp(0.7, 1, k));
+  }
+}
+
+/** A Mosasaurus: a big, friendly sea reptile with flippers and a tail fin. Nose at +Z, ≈ 10 long; the origin is 1.6 in front of its hips (it pivots there to breach). */
+function makeMosasaur(mat) {
+  const back = col(0x3c6582), mid = col(0x5a88a4), belly = col(0xe7ede4), eye = col(0x1a1f24), shine = col(0xffffff), fin = col(0x2f5571), mouth = col(0x2a3f50);
+  const sh = (v) => (v.y < -0.3 ? belly : v.y > 0.45 ? back : mid);
+  const b = new GeoBuf(), z0 = 1.6;
+  blob(b, [0, 0, 0.3 + z0], [0.85, 0.8, 2.4], sh, [0, 0, 0], ico);
+  blob(b, [0, 0.12, 2.9 + z0], [0.6, 0.55, 1.0], sh, [0.05, 0, 0], ico);
+  blob(b, [0, -0.02, 3.75 + z0], [0.4, 0.32, 0.8], sh, [0.08, 0, 0], ico);
+  for (const s of [1, -1]) { // big kind eyes with a glint, and a closed, smiling mouth
+    blob(b, [0.43 * s, 0.38, 3.05 + z0], [0.11, 0.12, 0.11], eye, [0, 0, 0], ico0);
+    blob(b, [0.5 * s, 0.43, 3.1 + z0], [0.035, 0.035, 0.035], shine, [0, 0, 0], ico0);
+    tube(b, [P(0.33 * s, -0.12, 4.35 + z0), P(0.42 * s, -0.12, 3.7 + z0), P(0.5 * s, -0.02, 3.1 + z0)], [0.025, 0.025, 0.02], () => mouth, 4);
+  }
+  tube(b, [P(0, 0, -1.8 + z0), P(0, -0.08, -3.0 + z0), P(0, -0.18, -4.2 + z0), P(0, -0.25, -5.2 + z0)], [0.78, 0.55, 0.32, 0.14], (i) => (i % 2 ? mid : back), 7);
+  // the tail fin: a crescent, the lower lobe the bigger
+  b.tri(P(0, -0.25, -5.0 + z0), P(0, 0.55, -5.75 + z0), P(0, -0.15, -5.6 + z0), fin);
+  b.tri(P(0, -0.25, -5.0 + z0), P(0, -0.15, -5.6 + z0), P(0, -1.25, -6.1 + z0), fin);
+  b.tri(P(0, -0.15, -5.6 + z0), P(0, 0.55, -5.75 + z0), P(0, -1.25, -6.1 + z0), fin);
+  b.tri(P(0, 0.7, -0.6 + z0), P(0, 1.05, -1.4 + z0), P(0, 0.62, -1.9 + z0), fin); // a low fin on its back
+  for (const s of [1, -1]) for (const [z, len] of [[1.3, 1.25], [-1.2, 1.0]]) { // four flippers
+    blob(b, [(0.75 + len * 0.45) * s, -0.45, z + z0 - 0.2], [len * 0.55, 0.07, 0.28], mid, [0, 0.45 * s, -0.25 * s]);
+  }
+  return new THREE.Mesh(b.build(), mat);
+}
+
+/**
+ * Rhamphorhynchus: a small flying reptile with narrow wings and a long tail with a diamond at its end, and a little fish
+ * once it has caught one. Nose at +Z, wing span ≈ 1.9.
+ */
+function makeRhampho(mat) {
+  const skin = col(0xc9763a), pale = col(0xf3dcae), wing = col(0xe0a25e), dark = col(0x7a4124), red = col(0xe2463a), eye = col(0x1c2126), beak = col(0xe9c47c);
+  const g = new THREE.Group();
+  const b = new GeoBuf();
+  blob(b, [0, 0, 0], [0.075, 0.07, 0.17], (v) => (v.y < -0.3 ? pale : skin), [0, 0, 0], ico);
+  blob(b, [0, 0.04, 0.19], [0.055, 0.055, 0.075], (v) => (v.y < -0.3 ? pale : skin));
+  const tip = P(0, -0.01, 0.46);
+  for (const s of [1, -1]) { b.tri(P(0.035 * s, 0.06, 0.24), P(0, 0.0, 0.24), tip, beak); b.tri(P(0.035 * s, 0.06, 0.24), tip, P(0, 0.075, 0.24), beak); }
+  dot(b, 0.04, 0.07, 0.21, 0.014, eye);
+  tube(b, [P(0, 0, -0.15), P(0, 0.005, -0.4), P(0, 0.01, -0.62), P(0, 0.015, -0.78)], [0.026, 0.014, 0.009, 0.006], () => dark, 4);
+  for (const s of [1, -1]) b.tri(P(0, 0.015, -0.7), P(0, 0.015 + 0.075 * s, -0.79), P(0, 0.015, -0.9), red); // the diamond at the end of its tail (upright)
+  for (const s of [1, -1]) b.tri(P(0.035 * s, -0.04, -0.12), P(0.05 * s, -0.06, -0.26), P(0.01 * s, -0.04, -0.16), dark); // feet trailing
+  g.add(new THREE.Mesh(b.build(), mat));
+  const fb = new GeoBuf(), silver = col(0xd6e2ea), blue = col(0x6f93b5);
+  blob(fb, [0, 0, 0], [0.12, 0.045, 0.03], (v) => (v.y > 0.2 ? blue : silver), [0, 0, 0], ico0);
+  fb.tri(P(-0.1, 0, 0), P(-0.19, 0.05, 0), P(-0.19, -0.05, 0), blue);
+  const fish = new THREE.Mesh(fb.build(), mat); fish.position.set(0.02, -0.015, 0.4); fish.visible = false;
+  g.add(fish); g.userData.fish = fish;
+  g.userData.wings = [];
+  for (const s of [1, -1]) {
+    const inner = new THREE.Group(); inner.position.set(0.06 * s, 0.03, 0.06);
+    const ib = new GeoBuf();
+    ib.tri(P(0, 0, 0.07), P(0.45 * s, 0, 0.07), P(0, 0, -0.2), skin, wing, pale);
+    ib.tri(P(0.45 * s, 0, 0.07), P(0.4 * s, 0, -0.1), P(0, 0, -0.2), wing, pale, pale);
+    inner.add(new THREE.Mesh(ib.build(), mat));
+    const outer = new THREE.Group(); outer.position.set(0.45 * s, 0, 0.06);
+    const ob = new GeoBuf();
+    ob.tri(P(0, 0, 0.01), P(0.5 * s, 0, -0.16), P(-0.05 * s, 0, -0.17), wing, dark, pale);
+    outer.add(new THREE.Mesh(ob.build(), mat));
+    inner.add(outer); g.add(inner);
+    g.userData.wings.push({ inner, outer, s });
+  }
+  return g;
+}
+
+/**
+ * Pachyrhinosaurus: a stocky horned dinosaur with a big flat bump on its nose instead of a horn, and a frill with two
+ * little spikes. Nose at +Z, feet at y = 0, ≈ 5 long and 2.5 high. The body and two pairs of legs that swing (shear).
+ */
+const PACHY_HIP = 1.35;
+function makePachy(mat) {
+  // (a little dark and warm: the haze of the distance lightens them, and on a white hill they must stand out)
+  const skin = col(0x6c543c), back = col(0x4a3a2a), belly = col(0xb59c74), frill = col(0xb8401f), rim = col(0xf6d27e), boss = col(0xeedcae), eye = col(0x1c2126), shine = col(0xffffff);
+  const sh = (v) => (v.y < -0.4 ? belly : v.y > 0.55 ? back : skin);
+  const g = new THREE.Group();
+  const b = new GeoBuf();
+  blob(b, [0, 1.5, 0], [1.02, 0.95, 1.75], sh, [0, 0, 0], ico);
+  tube(b, [P(0, 1.6, -1.5), P(0, 1.35, -2.45), P(0, 1.0, -3.25), P(0, 0.8, -3.65)], [0.58, 0.38, 0.17, 0.03], (i) => (i % 2 ? skin : back), 6);
+  blob(b, [0, 1.5, 2.0], [0.62, 0.64, 0.76], sh, [0.15, 0, 0], ico);
+  blob(b, [0, 1.25, 2.65], [0.42, 0.42, 0.5], sh, [0.2, 0, 0]);
+  blob(b, [0, 1.76, 2.62], [0.4, 0.3, 0.5], boss, [0.1, 0, 0]); // the big thick bump on its nose
+  blob(b, [0, 1.02, 3.08], [0.16, 0.14, 0.14], back, [0, 0, 0], ico0); // its beak
+  for (const s of [1, -1]) { blob(b, [0.44 * s, 1.7, 2.18], [0.08, 0.085, 0.08], eye, [0, 0, 0], ico0); blob(b, [0.5 * s, 1.74, 2.22], [0.028, 0.028, 0.028], shine, [0, 0, 0], ico0); }
+  // the frill: a thick shield behind the head, leaning back, with a pale rim, and two spikes on top that show from the side
+  blob(b, [0, 2.05, 1.45], [1.1, 1.0, 0.4], (v) => (Math.hypot(v.x, v.y) > 0.86 ? rim : frill), [-0.45, 0, 0], ico);
+  for (const s of [1, -1]) tube(b, [P(0.3 * s, 2.86, 1.08), P(0.4 * s, 3.28, 0.85), P(0.46 * s, 3.6, 0.55)], [0.14, 0.09, 0.02], () => rim, 5);
+  g.add(new THREE.Mesh(b.build(), mat));
+  g.userData.legs = [];
+  for (const set of [1, -1]) { // diagonal pairs step together
+    const lb = new GeoBuf();
+    for (const [x, z] of [[0.6 * set, 1.0], [-0.6 * set, -0.95]]) tube(lb, [P(x, PACHY_HIP, z), P(x, 0.7, z + 0.04), P(x, 0.12, z), P(x, 0, z + 0.05)], [0.34, 0.27, 0.26, 0.3], (i) => (i > 1 ? back : skin), 6);
+    const m = new THREE.Mesh(lb.build(), mat);
+    m.matrixAutoUpdate = false;
+    g.add(m);
+    g.userData.legs.push(m);
+  }
+  return g;
+}
+
+/**
+ * Dimetrodon: a sail-backed basker (it lived long before the dinosaurs). Low on four sprawling legs, a tall striped sail,
+ * a long tail. Faces +Z, feet at y = 0, ≈ 1.15 long. The body and its head (which turns).
+ */
+function makeDimetrodon(mat) {
+  const skin = col(0x8c7848), back = col(0x635232), belly = col(0xdccb9c), sail = col(0xe5703f), stripe = col(0xb4482c), spine = col(0xf5e6c4), eye = col(0x1c2126), shine = col(0xffffff);
+  const sh = (v) => (v.y < -0.35 ? belly : v.y > 0.5 ? back : skin);
+  const g = new THREE.Group();
+  const b = new GeoBuf();
+  blob(b, [0, 0.12, 0], [0.15, 0.105, 0.3], sh, [0, 0, 0], ico);
+  tube(b, [P(0, 0.11, -0.25), P(0.03, 0.07, -0.48), P(0.1, 0.04, -0.66), P(0.19, 0.03, -0.78)], [0.08, 0.048, 0.022, 0.004], (i) => (i % 2 ? skin : back), 6);
+  for (const [z, s] of [[0.17, 1], [0.17, -1], [-0.15, 1], [-0.15, -1]]) // sprawling legs: out to the side, elbows up, feet flat
+    tube(b, [P(0.1 * s, 0.1, z), P(0.21 * s, 0.12, z + 0.02), P(0.25 * s, 0.03, z + 0.05), P(0.27 * s, 0.0, z + 0.1)], [0.042, 0.034, 0.03, 0.03], () => skin, 5);
+  // the sail: spines from its back, a membrane between them, in stripes
+  const N = 9, sp = [];
+  for (let i = 0; i <= N; i++) { const u = i / N; sp.push([lerp(0.2, -0.22, u), 0.2 - 0.02 * Math.abs(u - 0.5), 0.21 + 0.36 * Math.sin(Math.PI * (0.08 + u * 0.84)) ** 0.8]); }
+  for (let i = 0; i < N; i++) {
+    const [z0, y0, t0] = sp[i], [z1, y1, t1] = sp[i + 1], c = i % 2 ? stripe : sail;
+    b.quad(P(0, y0, z0), P(0, t0, z0), P(0, t1, z1), P(0, y1, z1), c);
+  }
+  for (const [z, y, t] of sp) tube(b, [P(0, y, z), P(0, t + 0.035, z)], [0.012, 0.004], () => spine, 3);
+  g.add(new THREE.Mesh(b.build(), mat));
+  const head = new THREE.Group(); head.position.set(0, 0.14, 0.27);
+  const hb = new GeoBuf();
+  tube(hb, [P(0, -0.01, -0.06), P(0, 0.0, 0.04)], [0.08, 0.07], () => skin, 6);
+  blob(hb, [0, 0.02, 0.1], [0.075, 0.085, 0.12], sh, [0.1, 0, 0], ico);
+  blob(hb, [0, -0.01, 0.19], [0.05, 0.055, 0.07], sh, [0.15, 0, 0]);
+  for (const s of [1, -1]) { blob(hb, [0.06 * s, 0.06, 0.12], [0.02, 0.022, 0.02], eye, [0, 0, 0], ico0); blob(hb, [0.073 * s, 0.068, 0.128], [0.007, 0.007, 0.007], shine, [0, 0, 0], ico0); }
+  head.add(new THREE.Mesh(hb.build(), mat));
+  g.add(head); g.userData.head = head;
+  return g;
+}
+
 // ------------------------------------------------------------------ what they sit on (rebuilt for every place: its rock and bark colours)
 /** Each returns a GeoBuf around the origin, the camera side at +Z, plus where its animal goes. */
 const PERCH = {
@@ -571,6 +757,11 @@ const PERCH = {
     for (const [x, z, r] of [[0.62, 0.32, 0.11], [-0.66, 0.2, 0.13], [0.2, -0.5, 0.1], [-0.35, 0.5, 0.08]]) blob(b, [x, r * 0.5, z], [r, r * 0.7, r], dirt);
     return { b, seat: P(0, 0.29, 0.08), h: 0.6 };
   },
+  dimetrodon(T) { // a broad flat rock in the sun, warm to lie on (December 2026)
+    const b = new GeoBuf();
+    stone(b, P(0, 0, 0), 1.2, 0.46, 0.85, col(T.rock[0]), col(T.rock[1]), 9.4, 0.45);
+    return { b, seat: P(0.05, 0.27, -0.05), h: 1.15 };
+  },
   ammonite(T) { // a boulder with a coiled shell in it
     const b = new GeoBuf();
     stone(b, P(0, 0, 0), 0.78, 0.95, 0.6, col(T.rock[0]), col(T.rock[1]), 7.7);
@@ -596,6 +787,7 @@ const RIM = [
   { id: 'geyser', deg: 80, out: 3.0 },
   { id: 'bush', ids: ['butterflies', 'fireflies'], deg: 112, out: 2.8 },
   { id: 'mammals', deg: 166, out: 2.6 },
+  { id: 'dimetrodon', deg: 54, out: 3.6 }, // (the second five, December 2026)
 ];
 /** Where round the rim a perch may move to (degrees from its own place), nearest first, to be seen (more room towards the back: the left edge holds the areas' windows). */
 const NEAR = [0, 6, -6, 12, -12, 18, -18, 24, -24, 30, -30, -36, -42, -48, -54, -60];
@@ -609,6 +801,8 @@ export const ridgeZ = (x) => RIDGE.z + Math.sin(x * 0.11) * 2; // the line along
 export const ridgeAt = (x, d = 0) => { const k = Math.cos(clamp(d / RIDGE.w, -1, 1) * Math.PI / 2); return ridgeY(x) * k * k - 0.6; };
 const GALLI_STOP = -20; // where the Gallimimus leader stops for a look (x on the far hill: the lane through the trees aims at −22)
 const HERD = [{ k: 1, back: 0 }, { k: 0.52, back: 8.5 }, { k: 0.88, back: 17 }]; // size, metres behind the leader
+// the Pachyrhinosaurus herd walks the Gallimimus' lane on the far hill (they take turns: never both at once), the young one on the near side of its mother
+const PACHY_HERD = [{ k: 1, back: 0, d: 3.4 }, { k: 0.9, back: 7, d: 3.6 }, { k: 0.55, back: 7.6, d: 4.9 }];
 // the rock of the Pteranodon nest: it stands among the trees and is taller than any of them
 // (to the right, clear of the volcano and the moon; the Pteranodon's loop passes right over it)
 const TOWER = { x: 23, z: -20, h: 15.2 };
@@ -675,6 +869,25 @@ export class Sights {
     this.lavaGlow = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTexture('puff'), color: 0xff6a1a, transparent: true, depthWrite: false, fog: false })));
     this.burp = [0, 1, 2].map(() => add(new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTexture('puff'), color: 0x8a8079, transparent: true, opacity: 0, depthWrite: false, fog: false }))));
     this.burpT = 12;
+    // the second five (December 2026)
+    this.raptor = add(makeMicroraptor(mat), 1.45);
+    this.mr = { phase: 'off', t: 0, tree: null, from: new V3(), to: new V3(), side: 1, y: 0, top: 0, dur: 1 };
+    this.mosa = add(new THREE.Group());
+    this.mosa.add(makeMosasaur(mat));
+    this.ms = { phase: 'down', t: 10, u: 0, pos: new V3(0, 0, -24), yaw: 0, splash: new V3(), splashT: -1 };
+    { // the splash of a breaching mosasaur: drops thrown up and out, and rings on the water
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(48 * 3), 3));
+      this.msSpray = add(new THREE.Points(g, new THREE.PointsMaterial({ size: 2.2, map: fxTexture('puff'), color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false })));
+      this.msSpray.frustumCulled = false;
+      this.msFoam = [0, 1, 2].map(() => add(new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTexture('puff'), color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }))));
+      this.msRings = [0, 1, 2].map(() => add(new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }))));
+    }
+    this.rhampho = add(makeRhampho(mat), 1.6);
+    this.rh = { phase: 'away', t: 8, x: 0, dir: 1, z: -17, dip: 0, dipped: false };
+    this.rhRing = add(new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })));
+    this.pachys = PACHY_HERD.map((h) => add(makePachy(mat), h.k));
+    this.pc = { t: 20, u: -1, stop: -1 }; this.pcPos = new V3();
+    this.dimetro = add(makeDimetrodon(mat), 1.45);
     this.clockT = 0; this.news = null; this.newsAt = -Infinity; // (what was new, and when: the gap-filler rule)
     this.rim = RIM.map((r) => ({ ...r, pos: new V3(), seat: new V3(), yaw: 0, on: false, h: 1 }));
     this.spot = Object.fromEntries(this.rim.map((r) => [r.id, r]));
@@ -782,6 +995,11 @@ export class Sights {
     add('compsognathus', 0.35, this.compy.visible);
     add('mammals', 0.42, this.spot.mammals.on && this.fam.up > 0.7);
     add('deinosuchus', 1.2, this.crocS.up > 0.75);
+    add('microraptor', 0.55, this.raptor.visible);
+    add('mosasaur', 3, this.mosa.visible || (this.ms.splashT >= 0 && this.ms.splashT < 2));
+    add('rhamphorhynchus', 1, this.rhampho.visible);
+    add('pachyrhinosaurus', 3, this.pachys.some((g) => g.visible));
+    add('dimetrodon', 0.6, this.dimetro.visible);
     add('turtle', 0.5);
     add('longnecks', 6, this.herdPos.y > 7 && this.herd.some((g) => g.visible));
     add('nest', 1.5);
@@ -986,6 +1204,7 @@ export class Sights {
         const v = this._v, up = _up;
         for (let i = 0; i < 40; i++) {
           const x = -24 + Math.random() * 54, z = -13.5 - Math.random() * 8.5; // where its neck will be
+          if (this.ms.phase !== 'down' && this._apart(x, z, this.ms.pos) < 0.3) continue; // (not in front of the Mosasaurus, or behind it)
           const dir = x > 0 ? -1 : 1; // it looks across the water, towards the middle
           Sea.yaw = (dir * Math.PI) / 2;
           Sea.pos.set(x - dir * 1.1, 0, z);
@@ -1153,11 +1372,11 @@ export class Sights {
     // Gallimimus: a little herd runs along the far hill (in front of the long-necks' path), stops in the lane to look, and runs on
     {
       const Gm = this.gal, on = has('gallimimus');
-      if (Gm.u < 0) { Gm.t -= dt; if (Gm.t < 0 && on) { Gm.u = 0; Gm.stop = -1; } }
+      if (Gm.u < 0) { Gm.t -= dt; if (Gm.t < 0 && on && !(this.pc.u >= 0)) { Gm.u = 0; Gm.stop = -1; } } // (not while the Pachyrhinosaurus walk their lane)
       else {
         // (they stop for a few seconds where the lane through the trees lets him see them from a small park)
         if (Gm.stop < 0 && RIDGE.x1 + 6 - Gm.u < GALLI_STOP) Gm.stop = 4.5;
-        if (Gm.stop > 0) Gm.stop -= dt; else Gm.u += dt * 4.2;
+        if (Gm.stop > 0) Gm.stop = Math.max(0, Gm.stop - dt); else Gm.u += dt * 4.2; // (0: it has stopped once; it used to go below 0 and stop again, for ever)
         if (RIDGE.x1 + 6 - Gm.u < RIDGE.x0 - 16 || !on) { Gm.u = -1; Gm.t = 26 + Math.random() * 20; }
       }
       const lead = RIDGE.x1 + 6 - Gm.u, running = !(Gm.stop > 0);
@@ -1335,6 +1554,269 @@ export class Sights {
         rp.scale.setScalar(0.8 + u * 1.6);
         rp.material.opacity = 0.4 * (1 - u) * k;
         this.pos.deinosuchus.set(M.position.x + Math.sin(Cr.yaw) * 0.6, wy + 0.25, M.position.z + Math.cos(Cr.yaw) * 0.6);
+      }
+    }
+    this._later2(dt, t, day, cam);
+  }
+
+  // ---------------------------------------------------------------- the second five (December 2026)
+  /** The palms and tree ferns behind the park that something could cling to (rebuilt when the park changes). */
+  _trees() {
+    if (this.treesKey !== this.key) {
+      const W = this.game.world, cam = W.camBase;
+      this.treesKey = this.key;
+      this.trees = (W.occluders ?? []).filter((o) => o.stem && o.stem.h > 3.6 && o.z < -2 && Math.hypot(o.x - cam.x, o.z - cam.z) < 34);
+    }
+    return this.trees;
+  }
+
+  /** A point on the side of a tree's trunk (side s = ±1, as seen from where the child stands), y metres up. Returns the way into the trunk. */
+  _trunkAt(o, y, s, out) {
+    const st = o.stem, cam = this.game.world.camBase, u = clamp((y - st.at.y) / st.h, 0, 1);
+    const cx = st.at.x + st.lean.x * u * u * st.h, cz = st.at.z + st.lean.z * u * u * st.h, r = lerp(st.r0, st.r1, u) * 1.08 + 0.05;
+    let tx = cam.x - cx, tz = cam.z - cz; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+    const sx = tz * s, sz = -tx * s; // (across the line of sight: seen from the side, it shows its whole shape)
+    out.set(cx + sx * r + tx * 0.06, y, cz + sz * r + tz * 0.06);
+    return Math.atan2(-sx, -sz); // (its belly to the trunk)
+  }
+
+  /** The heights it clings at on a tree: where it lands after a glide, and where it climbs to. */
+  _clingYs(o) { const hi = clamp(o.stem.h * 0.7, 2.6, 5); return [Math.max(2.1, hi - 0.9), hi]; }
+
+  /** The next tree for the Microraptor: 3–11 m from the one it is on, where it can be seen landing, climbing and on the way. */
+  _raptorPick(from, at) {
+    const G = this.game, cam = G.world.camBase, p = new V3(), q = new V3(), ok = [];
+    const seen = (v) => clearLine(G, cam, v, false) && clearLine(G, cam, q.copy(v).setY(v.y + 0.35), false);
+    for (const o of this._trees()) {
+      if (o === from) continue;
+      const d = from ? Math.hypot(o.x - from.x, o.z - from.z) : 0;
+      if (from && (d < 3 || d > 11)) continue;
+      let s = Math.random() < 0.5 ? 1 : -1;
+      if (from) { const tx = cam.x - o.x, tz = cam.z - o.z; s = tz * (from.x - o.x) - tx * (from.z - o.z) > 0 ? 1 : -1; } // (it lands on the side it came from)
+      const [lo, hi] = this._clingYs(o);
+      this._trunkAt(o, hi, s, p); if (!seen(p)) continue;
+      this._trunkAt(o, lo, s, p); if (!seen(p)) continue;
+      if (from && !clearLine(G, cam, p.lerp(at, 0.5).setY((p.y + at.y) / 2 - 0.45), false)) continue;
+      ok.push({ o, s });
+    }
+    return ok.length ? ok[Math.floor(Math.random() * ok.length)] : null;
+  }
+
+  /** How far apart (radians, seen from where the child stands) the point (x, z) and p are: two sea animals do not come up in one line. */
+  _apart(x, z, p) {
+    const c = this.game.world.camBase, a = Math.atan2(x - c.x, c.z - z) - Math.atan2(p.x - c.x, c.z - p.z);
+    return Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+  }
+
+  _later2(dt, t, day, cam) {
+    const G = this.game, W = G.world, S = this.spot, has = (id) => this.here(id), wy = W.water?.position.y ?? 0, look = G.mode === 'look';
+
+    // Microraptor (the jungle): it clings to the side of a tree trunk, climbs a little, and now and then glides to the next tree
+    {
+      const M = this.raptor, R = this.mr, on = has('microraptor');
+      if (!on) { R.phase = 'off'; R.tree = null; }
+      R.t -= dt;
+      if (on && R.phase === 'off' && R.t < 0) {
+        const first = this._raptorPick(null);
+        if (first) { R.tree = first.o; R.side = first.s; [, R.y] = this._clingYs(first.o); R.top = R.y; R.phase = 'rest'; R.t = 5 + Math.random() * 4; } else R.t = 3;
+      } else if (R.phase === 'rest' && R.t < 0) {
+        this._trunkAt(R.tree, R.y, R.side, R.from);
+        const next = this._raptorPick(R.tree, R.from);
+        if (next) {
+          R.next = next; R.qa = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.3, this._trunkAt(R.tree, R.y, R.side, R.from), 0, 'YXZ'));
+          const [lo, hi] = this._clingYs(next.o);
+          R.qb = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.3, this._trunkAt(next.o, lo, next.s, R.to), 0, 'YXZ'));
+          // gliding: nose a little down, and banked so that its back and all four wings face the child (flat, they would be a line)
+          const fw = new V3().subVectors(R.to, R.from).setY(0).normalize(), mid = new V3().lerpVectors(R.from, R.to, 0.5);
+          const up = new V3().subVectors(cam, mid).normalize().multiplyScalar(0.9).add(Y).addScaledVector(fw, -0.15);
+          up.addScaledVector(fw, -up.dot(fw)).normalize();
+          R.qg = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3().crossVectors(up, fw), up, fw));
+          R.lo = lo; R.top = hi; R.dur = Math.max(1.8, R.from.distanceTo(R.to) / 3.2); R.u = 0; R.phase = 'glide';
+        } else R.t = 3;
+      } else if (R.phase === 'glide') {
+        R.u += dt / R.dur;
+        if (R.u >= 1) { R.tree = R.next.o; R.side = R.next.s; R.y = R.lo; R.phase = 'climb'; R.t = 2.6; }
+      } else if (R.phase === 'climb' && R.t < 0) { R.y = R.top; R.phase = 'rest'; R.t = 7 + Math.random() * 6; }
+      M.visible = on && R.phase !== 'off';
+      if (M.visible) {
+        if (R.phase === 'glide') {
+          const u = R.u, k = smooth(u / 0.18) * smooth((1 - u) / 0.18);
+          M.position.lerpVectors(R.from, R.to, u); M.position.y -= Math.sin(Math.PI * u) * 0.45;
+          if (u < 0.5) M.quaternion.slerpQuaternions(R.qa, R.qg, smooth(u / 0.18)); else M.quaternion.slerpQuaternions(R.qg, R.qb, smooth((u - 0.82) / 0.18));
+          raptorWings(M, k, t);
+        } else {
+          if (R.phase === 'climb') R.y = lerp(R.lo, R.top, smooth(1 - R.t / 2.6)) + Math.abs(Math.sin(t * 7)) * 0.03; // (in little hops)
+          const yaw = this._trunkAt(R.tree, R.y, R.side, M.position);
+          const peek = Math.round(Math.sin(t * 0.5 + 1) * 1.2) * 0.22; // (now and then it leans out and looks round)
+          M.rotation.set(-1.3 + Math.sin(t * 2.1) * 0.03, yaw + peek * R.side, Math.sin(t * 1.3) * 0.06, 'YXZ');
+          const cyc = t % 7.5; // (now and then it stretches its wings: a flash of blue)
+          raptorWings(M, R.phase === 'rest' && cyc < 1.4 ? 0.6 * Math.sin((Math.PI * cyc) / 1.4) : 0, t);
+        }
+        this.pos.microraptor.copy(M.position);
+      }
+    }
+
+    // Mosasaurus (the sea): far out it comes up, swims a little with its back and head above the water, rises
+    // half out with its nose to the sky, falls back on its side with a big white splash, and leaves rings on the water
+    {
+      const Ms = this.ms, on = has('mosasaur'), M = this.mosa, v = this._v;
+      Ms.t -= dt;
+      if (Ms.phase === 'down' && Ms.t < 0 && on && G.mode !== 'intro') {
+        for (let i = 0; i < 40; i++) {
+          const x = -24 + Math.random() * 48, z = -20.5 - Math.random() * 6.5;
+          Ms.yaw = (x > 0 ? -1 : 1) * (Math.PI / 2) + (Math.random() - 0.5) * 0.5;
+          if ((this.sea.phase === 'up' || this.sea.up > 0) && this._apart(x + Math.sin(Ms.yaw) * 3, z, this.sea.pos) < 0.3) continue; // (not in front of the plesiosaur, or behind it)
+          if (Math.hypot(x - this.crocS.pos.x, z - this.crocS.pos.z) < 7) continue; // (nor on top of the crocodile)
+          Ms.pos.set(x, 0, z);
+          const fx = Math.sin(Ms.yaw), fz = Math.cos(Ms.yaw);
+          if (!W.blocked(cam, v.set(x + fx * 4.5, wy + 0.6, z + fz * 4.5)) && !W.blocked(cam, v.set(x + fx * 3.5, wy + 2.5, z + fz * 3.5))) break;
+        }
+        Ms.phase = 'swim'; Ms.u = 0; Ms.side = Math.random() < 0.5 ? 1 : -1;
+      } else if (Ms.phase === 'swim') { Ms.u += dt / 7; if (Ms.u >= 1 || !on) { Ms.phase = on ? 'breach' : 'down'; Ms.u = 0; Ms.t = 8; } }
+      else if (Ms.phase === 'breach') {
+        Ms.u += dt / 3.6;
+        if (Ms.u >= 0.62 && Ms.splashT < 0) {
+          Ms.splashT = 0;
+          Ms.splash.set(Ms.pos.x + Math.sin(Ms.yaw) * 3.6, wy, Ms.pos.z + Math.cos(Ms.yaw) * 3.6);
+          if (look) G.audio.sfx('gush', { gain: 0.7 });
+        }
+        if (Ms.u >= 1) { Ms.phase = 'down'; Ms.t = 13 + Math.random() * 9; }
+      }
+      M.visible = on && (Ms.phase === 'swim' || Ms.phase === 'breach');
+      if (M.visible) {
+        const fx = Math.sin(Ms.yaw), fz = Math.cos(Ms.yaw);
+        let y, pitch, roll = 0;
+        if (Ms.phase === 'swim') {
+          const k = smooth(Ms.u / 0.22);
+          Ms.pos.x += fx * dt * 0.9; Ms.pos.z += fz * dt * 0.9;
+          y = wy - 2.6 + 2.15 * k + Math.sin(t * 1.2) * 0.05; pitch = -0.07 - 0.1 * (1 - k);
+        } else {
+          const u = Ms.u, up = smooth(u / 0.4), fall = smooth((u - 0.4) / 0.24), sink = smooth((u - 0.66) / 0.34);
+          Ms.pos.x += fx * dt * 0.6; Ms.pos.z += fz * dt * 0.6;
+          pitch = -0.07 - 0.62 * up * (1 - fall) + 0.3 * sink;
+          roll = 0.8 * fall * Ms.side;
+          y = wy - 0.45 + 0.75 * up * (1 - fall) - 0.35 * fall - 2.8 * sink;
+        }
+        M.position.set(Ms.pos.x, y, Ms.pos.z);
+        M.rotation.set(pitch, Ms.yaw, roll, 'YXZ');
+        const reach = 4.2; // (where to aim: its head and shoulders)
+        this.pos.mosasaur.set(Ms.pos.x + fx * reach * Math.cos(pitch), Math.max(wy + 0.4, y - Math.sin(pitch) * reach), Ms.pos.z + fz * reach * Math.cos(pitch));
+      } else if (Ms.splashT >= 0) this.pos.mosasaur.set(Ms.splash.x, wy + 1.2, Ms.splash.z);
+      // the splash: drops thrown up and out, falling back; three rings
+      const Sp = this.msSpray;
+      if (Ms.splashT >= 0) Ms.splashT += dt;
+      if (Ms.splashT > 4.5) Ms.splashT = -1;
+      const st = Ms.splashT;
+      Sp.visible = st >= 0 && st < 2.3;
+      if (Sp.visible) {
+        const P = Sp.geometry.attributes.position;
+        for (let i = 0; i < P.count; i++) {
+          const low = i % 2, a = i * 2.4, out = (low ? 0.6 + (i % 5) * 0.35 : 0.9 + (i % 5) * 0.5) * st, vy = low ? 2 + (i % 3) * 0.8 : 4.5 + (i % 4) * 1.6; // (half of them a low white heap, half thrown high)
+          P.setXYZ(i, Ms.splash.x + Math.sin(a) * out, Math.max(wy, wy + vy * st - 4.9 * st * st), Ms.splash.z + Math.cos(a) * out * 0.7);
+        }
+        P.needsUpdate = true;
+        Sp.material.opacity = 0.95 * (1 - smooth((st - 1.4) / 0.9));
+      }
+      this.msFoam.forEach((f, j) => { // (a white cloud of foam where it fell)
+        const age = st - j * 0.15;
+        f.visible = st >= 0 && age > 0 && age < 2.6;
+        if (!f.visible) return;
+        const side = (j - 1) * 1.6;
+        f.position.set(Ms.splash.x + Math.cos(Ms.yaw) * side, wy + 0.8 + age * 0.9 - j * 0.2, Ms.splash.z - Math.sin(Ms.yaw) * side);
+        f.scale.setScalar(4 + age * 3 - j * 0.5);
+        f.material.opacity = smooth(age / 0.15) * (1 - smooth((age - 1) / 1.6));
+      });
+      this.msRings.forEach((r, j) => {
+        const age = st - j * 0.45;
+        r.visible = st >= 0 && age > 0 && age < 3.8;
+        if (!r.visible) return;
+        r.position.set(Ms.splash.x, wy + 0.03, Ms.splash.z);
+        r.scale.set(1.2 + age * 2.2, 1, (1.2 + age * 2.2) * 0.8);
+        r.material.opacity = 0.55 * (1 - age / 3.8);
+      });
+    }
+
+    // Rhamphorhynchus (the sea): it flies low across the water, swoops down to skim the surface, and flies on with a little fish
+    {
+      const Rh = this.rh, on = has('rhamphorhynchus'), F = this.rhampho, v = this._v;
+      if (Rh.phase === 'away') {
+        Rh.t -= dt;
+        if (Rh.t < 0 && on && G.mode !== 'intro') {
+          // the stretch of water that shows best between the palms, and the spot in it nearest the middle for the catch
+          let best = -1;
+          for (const z of [-14.5, -15.5, -16.5, -17.5, -18.5, -19.5, -20.5]) {
+            let n = 0, dip = null;
+            for (let x = -22; x <= 22; x += 4) if (!W.blocked(cam, v.set(x, wy + 1.6, z))) { n++; if (!W.blocked(cam, v.set(x, wy + 0.5, z)) && (dip === null || Math.abs(x) < Math.abs(dip))) dip = x; }
+            if (n + Math.random() * 0.5 > best) { best = n; Rh.z = z; Rh.dip = dip ?? 0; }
+          }
+          Rh.dir = Math.random() < 0.5 ? 1 : -1; Rh.x = -32 * Rh.dir; Rh.dipped = false; Rh.ringT = -1;
+          F.userData.fish.visible = false; Rh.phase = 'fly';
+        }
+      } else {
+        Rh.x += Rh.dir * dt * 4.2;
+        if (Rh.x * Rh.dir > 32 || !on) { Rh.phase = 'away'; Rh.t = 14 + Math.random() * 12; }
+      }
+      F.visible = on && Rh.phase === 'fly';
+      if (F.visible) {
+        const dd = (Rh.x - Rh.dip) * Rh.dir, swoop = Math.exp(-((dd / 3.4) ** 2)); // (dd < 0: before the catch)
+        F.position.set(Rh.x, wy + 2.3 + Math.sin(t * 0.9) * 0.25 - 1.95 * swoop, Rh.z + Math.sin(t * 0.5) * 0.5);
+        F.rotation.set((-dd / 3.4) * swoop * 0.9, Rh.dir > 0 ? Math.PI / 2 : -Math.PI / 2, Math.sin(t * 0.8) * 0.1, 'YXZ');
+        if (!Rh.dipped && dd > 0) {
+          Rh.dipped = true; Rh.ringT = 0; F.userData.fish.visible = true; this.rhRing.position.set(Rh.dip, wy + 0.03, Rh.z);
+          if (look) G.audio.sfx('plop', { gain: 0.6 });
+        }
+        const glide = swoop > 0.35 ? 1 : 0, flap = Math.sin(t * 8.5) * (1 - glide);
+        for (const w of F.userData.wings) { w.inner.rotation.z = w.s * (0.1 + flap * 0.5 + glide * 0.18); w.outer.rotation.z = w.s * (Math.sin(t * 8.5 - 0.7) * (1 - glide) * 0.45 - 0.05); }
+        this.pos.rhamphorhynchus.copy(F.position);
+      }
+      const rr = this.rhRing;
+      if (Rh.ringT >= 0) Rh.ringT += dt;
+      rr.visible = Rh.ringT >= 0 && Rh.ringT < 2.5;
+      if (rr.visible) { rr.scale.setScalar(0.3 + Rh.ringT * 1.1); rr.material.opacity = 0.6 * (1 - Rh.ringT / 2.5); }
+    }
+
+    // Pachyrhinosaurus (the snow): a little herd walks slowly along the far hill, in the Gallimimus' lane (they take turns),
+    // stops in the gap in the trees for a look about, and walks on
+    {
+      const Pc = this.pc, on = has('pachyrhinosaurus'), v = 0.9;
+      if (Pc.u < 0) { Pc.t -= dt; if (Pc.t < 0 && on && this.gal.u < 0) { Pc.u = 0; Pc.stop = -1; } }
+      else {
+        if (Pc.stop < 0 && RIDGE.x1 + 4 - Pc.u < GALLI_STOP + 2) Pc.stop = 6;
+        if (Pc.stop > 0) Pc.stop = Math.max(0, Pc.stop - dt); else Pc.u += dt * v;
+        if (RIDGE.x1 + 4 - Pc.u < RIDGE.x0 - 12 || !on) { Pc.u = -1; Pc.t = 25 + Math.random() * 20; }
+      }
+      const lead = RIDGE.x1 + 4 - Pc.u, walking = !(Pc.stop > 0);
+      let n = 0;
+      this.pachys.forEach((g, i) => {
+        const H = PACHY_HERD[i], x = lead + H.back;
+        g.visible = on && Pc.u >= 0 && x > RIDGE.x0 + 1 && x < RIDGE.x1 - 1;
+        if (!g.visible) return;
+        const slope = ridgeAt(x + 0.5, H.d) - ridgeAt(x - 0.5, H.d);
+        g.position.set(x, ridgeAt(x, H.d) - 0.12 * H.k, ridgeZ(x) + H.d);
+        g.rotation.set(Math.atan(slope) * 0.8, -Math.PI / 2 + (walking ? Math.sin(t * 0.7 + i) * 0.04 : Math.sin(t * 0.9 + i * 2) * 0.35), Math.sin(t * 1.4 / H.k + i) * 0.015, 'YXZ');
+        const T = 1.5 * Math.sqrt(H.k), ph = (t / T + i * 0.31) % 1, reach = walking ? (0.3 * v * T) / H.k : 0;
+        g.userData.legs.forEach((m, s) => {
+          const q = (ph + s * 0.5) % 1;
+          if (q < 0.6) swingLegs(m, reach * (1 - (2 * q) / 0.6), 0, PACHY_HIP);
+          else { const u = (q - 0.6) / 0.4; swingLegs(m, reach * (2 * u - 1), walking ? Math.sin(Math.PI * u) * 0.18 : 0, PACHY_HIP); }
+        });
+        if (!n++) this.pcPos.set(0, 0, 0);
+        this.pcPos.add(g.position);
+      });
+      if (n) { this.pcPos.divideScalar(n); this.pcPos.y += 1.6; this.pos.pachyrhinosaurus.copy(this.pcPos); }
+    }
+
+    // Dimetrodon: it basks on its warm rock with its sail to the sun, breathes slowly, and now and then turns its head to look
+    {
+      const R = S.dimetrodon, D = this.dimetro;
+      D.visible = R.on && has('dimetrodon');
+      if (D.visible) {
+        D.position.copy(R.seat);
+        D.scale.set(1.45, 1.45 * (1 + Math.sin(t * 1.3) * 0.015), 1.45);
+        D.rotation.set(0, R.yaw + 1.35, 0, 'YXZ'); // (side on: the whole sail shows)
+        const cyc = t % 9.5, lookK = smooth((cyc - 4) / 0.5) * smooth((7 - cyc) / 0.5);
+        D.userData.head.rotation.set(0.04 - lookK * 0.12, -lookK * 0.8, 0, 'YXZ');
+        this.pos.dimetrodon.set(R.seat.x, R.seat.y + 0.4, R.seat.z);
       }
     }
   }

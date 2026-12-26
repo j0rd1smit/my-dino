@@ -112,19 +112,22 @@ export function trunk(buf, at, height, r0, r1, lean, col0, col1, segs = 5, radia
 /** Cycad / palm: stout trunk with a crown of long fronds. */
 export function palm(buf, at, h, rnd, palette) {
   const lean = new V3((rnd() - 0.5) * 0.5, 0, (rnd() - 0.5) * 0.5);
-  const top = trunk(buf, at, h, h * 0.09 + 0.08, h * 0.06 + 0.05, lean, palette.bark, palette.barkLight);
+  const r0 = h * 0.09 + 0.08, r1 = h * 0.06 + 0.05;
+  const top = trunk(buf, at, h, r0, r1, lean, palette.bark, palette.barkLight);
   const n = 9 + Math.floor(rnd() * 4);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + rnd() * 0.4;
     const dir = new V3(Math.cos(a), 0.55 + rnd() * 0.5, Math.sin(a)).normalize();
     frond(buf, top, dir, new V3(0, 1, 0), h * (0.55 + rnd() * 0.25) + 0.6, 0.16 + h * 0.03, 0.55, palette.leafDark, palette.leaf, 6);
   }
+  return { at, h, lean, r0, r1 }; // (its trunk: something can cling to it, world/sights.js)
 }
 
 /** Tree fern (the jungle, #114): a thin, dark, shaggy trunk and an umbrella of long arching fronds, lighter at the tips. */
 export function treefern(buf, at, h, rnd, palette) {
   const lean = new V3((rnd() - 0.5) * 0.3, 0, (rnd() - 0.5) * 0.3);
-  const top = trunk(buf, at, h, h * 0.06 + 0.07, h * 0.045 + 0.05, lean, palette.bark, palette.barkLight, 5, 6);
+  const r0 = h * 0.06 + 0.07, r1 = h * 0.045 + 0.05;
+  const top = trunk(buf, at, h, r0, r1, lean, palette.bark, palette.barkLight, 5, 6);
   const n = 12 + Math.floor(rnd() * 4);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + rnd() * 0.3;
@@ -136,6 +139,7 @@ export function treefern(buf, at, h, rnd, palette) {
     const a = (i / 4) * Math.PI * 2 + rnd();
     frond(buf, top, new V3(Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3).normalize(), new V3(1, 0, 0), h * 0.16 + 0.15, 0.06, 2.4, palette.leaf, palette.leafDark, 4);
   }
+  return { at, h, lean, r0, r1 };
 }
 
 /** Giant elephant-ear leaves (the jungle): a clump of wide, short leaves on stalks, nodding outwards. */

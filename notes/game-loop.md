@@ -406,8 +406,10 @@ grows by adding, and none of it needs a save migration:
 - **A species**: add it at the end of `SPECIES` (the egg order); from the ninth egg on a nest waits until the
   youngest is grown up (`LATE_EGG`), so each late species adds roughly its whole growing-up time. Add it,
   grown up, to the "everything" scenario with its favourite thing (`npm run check` says so if you forget).
-- **A later sight**: append to `LATER_SIGHTS`; past the planned times (`SIGHT_DUE`) each further one comes
-  45 minutes after the last.
+- **A later sight**: append to `LATER_SIGHTS` and give it a time at the end of `SIGHT_DUE` (append only; the gaps grow:
+  the second five are 50, 55, 60, 65, 70 minutes apart); without one, each further one comes 45 minutes after the
+  last planned time. A live park already past every due time gets the new ones `SIGHT_GAP` (30) minutes apart,
+  each in a quiet moment, the first 30 minutes after its last arrival.
 - Old saves keep what they have; unknown ids in a save or a link travel as plain names (`keepUnknown`, `toNum`).
 Then run `node tools/pace.mjs 600 1 keen` and add the numbers here and in the README.
 
@@ -464,10 +466,13 @@ between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
   third toy in a row (after two toys the first missing outfit, decoration or place comes first), so they come two at
   a time. A new game never needs that rule.
 
-**The sights channel** (#109). Nine later binocular sights arrive on the play clock (`save.playT`:
+**The sights channel** (#109). Fourteen later binocular sights arrive on the play clock (`save.playT`:
 only play mode counts; not night, not time standing still, not a reward, a growing-up show or a
 present on the way). The first at 150 minutes, then gaps that grow from 32 to 45 minutes, so the
-ninth comes near minute 471 (hour 8). One is held back while something else new happened in the
+ninth comes near minute 471 (hour 8); the second five (owner, 26 December 2026: "more binocular things to see …
+especially if you add new scenes") keep growing the gap, 50 to 70 minutes, so the fourteenth is due near minute 771
+(hour 13): Microraptor (the jungle), Mosasaurus and Rhamphorhynchus (the beach), Pachyrhinosaurus (the snow),
+Dimetrodon (every place but the snow). Most of them live in one place, so they also give a reason to visit the others. One is held back while something else new happened in the
 last 4 minutes (a gift box, an egg or a new dinosaur, growing up, a trick, a present on the way)
 and comes once it is quiet; two never come closer than 30 minutes. It asks nothing of him: the
 binoculars twinkle until he finds it, and the first find pays a star like any first find. It is
@@ -874,7 +879,7 @@ with a pop and the pointing hand exactly when its reason is on screen.
 | a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log, wobble-stone, cone heap; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
 | with its decoration | washing (the Ankylosaurus' mud puddle makes it muddy), watering (a flower bed can droop) | the thing brings its task | |
 | later gift boxes | a toy about every seventh box (trampoline, sandpit, drum, seesaw, big ball, stick, kite, tug rope, frisbee: "The gift ladder's order"), the places, hats and decorations between | | |
-| after about 2½ hours of play | **a new thing to find with the binoculars**, one at a time (nine, #109): the binoculars pop and twinkle until it is found | the late game, when the gift boxes thin out, still brings something new; nothing he must do | `SIGHT_DUE` on `playT`: 150, 182, 217, 255, 295, 337, 381, 426, 471 min |
+| after about 2½ hours of play | **a new thing to find with the binoculars**, one at a time (fourteen, #109; the last five December 2026): the binoculars pop and twinkle until it is found; one that lives elsewhere comes when he plays there | the late game, when the gift boxes thin out, still brings something new; nothing he must do | `SIGHT_DUE` on `playT`: 150, 182, 217, 255, 295, 337, 381, 426, 471, then 521, 576, 636, 701, 771 min |
 
 **Never stuck** (owner: "the progress path is a bit too linear now. That is dangerous in
 case he does not get a step he will be stuck … there should always be multiple points to
