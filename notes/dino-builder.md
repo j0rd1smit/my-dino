@@ -398,6 +398,14 @@ piece fits every species. Three slots: `hat`, `eyes`, `neck`. The cape and the w
 neck slot and are fitted to the body surface (`anchors.body`, from build.js): they skin to the
 dinosaur's own bones, so the cape bends when it lies, sleeps or sits up, and they keep clear of plates,
 sails, feathers and armour by themselves (a slit for the plates and the sail, lifted over armour).
+The backpack (December 2026) is the third body piece: a rounded box with a pocket on `anchors.body.at` between the
+hips and the chest, with flat strap ribbons laid along the body surface (`ribbon(pts, ns)`: a strip through surface
+points, lifted along their normals). `backBumps`/`clearance` decide: a gap along the spine (plates, sail, mane) splits it
+into two smaller packs, one on each side (panniers); low armour only lifts it a little (the scutes hide under it,
+`lift * 0.25`). The fairy lights' bulbs share one material per colour (`bulbMats`); `outfitGlow(night, t)`, called by
+Game.update, sets their glow for every garland at once (`outfitGlowNow()` for tests). The moustache is a `FACE` piece:
+two variable-radius tubes (`fatTube`) laid along the upper lip from `anchors.nose`, sampled against the head's own
+sections (`hatAt`) so it hugs every snout, each ending in an upward curl.
 Anything with `userData.flap` flutters (model.js); anything with `userData.swing = { axis, rest, k, ph }`
 dangles: it sways a little standing and swings once a step walking (the bell, the bunny ears, the wizard hat's
 floppy tip: put the part that moves in its own pivot group, its origin where it hangs from). A hat builder gets the

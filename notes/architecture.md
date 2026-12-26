@@ -1595,6 +1595,17 @@ stands above 1.5× the hip height (the Brachiosaurus), `anchors.neckAt(0.4)`; th
 there, sized 1.6× the body's half thickness, and its centre circles the spine (an eccentric ring with a small tilt), so
 it reads as a hoop on every body shape without a pose per species. The sprinkler's hiss is `audio.sfx('spray', { dur })`.
 
+**The bowling pins and the ball pit** (December 2026, `src/world/gifttoys2.js`, in the offline list): the same pattern,
+`GIFT_TOYS2` mixed in after `GIFT_TOYS`; lists `pinsets` and `pits`. Both are `CARRY_TOYS` (the release branch of the
+drum: `y`, `vy`, `quiet`). Each sets `spinning` while it is in use (pins not all standing, balls in the air, somebody in
+the pit) and `claimedBy` / `user` / `wantPlay`, which is all `_inUse` needs. Actor states: `tobowl` and `bowl`
+(`Items.bowlStep`: the style is per species, `bowlStyle`; the swish turns its back with `faceTo` and uses `P.swish`, the
+leaf pile's pose), `topit` and `pit` (`Items.pitStep`: the dive and the climb out move `a.pos` and `a.hopY` by hand;
+hidden "under the balls" is simply `hopY` below the ground: the grass and the ball heap hide it). A tap on the one in the
+pit is a tap on the pit (Game._down, like the bathing Ankylosaurus in the sandpit). Pins are one shared lathe geometry,
+five meshes turned about their foot; the pit's resting balls are one soup mesh, the 16 flying ones plain meshes.
+New sounds for the second wave's things: `sea`, `tune`, `horn`, `burner`, `putt`, `clatter` (engine/audio.js).
+
 ## Squabbles and small ouches (`src/dino/care.js`)
 
 - `Squabble(game, a, b, { ouch, about })` is a little director for two actors: phases

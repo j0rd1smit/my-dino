@@ -41,6 +41,8 @@ export const UNLOCK_ORDER = [
   // the longer ladder (owner, 26 December 2026: "he will run out of things to unlock"); boxes from 61 on cost a little more
   // (boxPrice). The jungle (the fifth place) after the first toy and hat, for the new species' babies
   'duckhat', 'sprinkler', 'rocket', 'mask', 'jungle', 'slide', 'balloon', 'crystals', 'hulahoop', 'umbrellahat', 'cactus', 'clownnose',
+  // the longer ladder's second wave (rungs 73–84, December 2026)
+  'hotairballoon', 'backpack', 'conch', 'bowling', 'toadstool', 'carousel', 'moustache', 'lighthouse', 'fairylights', 'hardhat', 'ballpit', 'digger',
 ];
 
 /**

@@ -44,7 +44,7 @@ the animal acts it out (rubs its tummy, yawns, scratches a muddy flank).
 | --- | --- | --- | --- |
 | hungry | its food | takes that food and gives it to *that* dinosaur (on it, beside it, or put down on the grass and eaten by it within 25 s: #130; the right food put down by itself goes to it) | it finds a snack by itself |
 | cuddle | a hand stroking a happy head (a heart was read as "love", not as "stroke me") | strokes it (park or close-up) about a second, or pats it three times (#131: parents tapped; strokes and pats fill one meter, `Actor.cuddle`) | it nuzzles a friend |
-| play | any toy in the box that is not already out (ball, bubbles, music, stick, trampoline, frisbee, drum, kite, tug rope, big ball, sandpit, seesaw, sprinkler, hula hoop) | gives it that toy (takes it out of the pocket; the music: the dance) | it plays alone |
+| play | any toy in the box that is not already out (ball, bubbles, music, stick, trampoline, frisbee, drum, kite, tug rope, big ball, sandpit, seesaw, sprinkler, hula hoop, bowling pins, ball pit) | gives it that toy (takes it out of the pocket; the music: the dance) | it plays alone |
 | sleepy | a moon | makes it night; its star comes **in the morning**, when it wakes up (#62) | everybody dozes off at dusk |
 | teeth (sometimes, after a meal he gave) | a toothbrush; the close-up button beckons with one | close-up, the toothbrush, rubs | the bubble goes (it peeks) |
 | trick (now and then, once tricks have been seen) | the trick's picture (paw, sitting dino, round arrow, a mouth with sound waves, or one it learned: jump, flop, roll; #108); the close-up button beckons with it | close-up, that picture (or its gesture) | ends after its time like any wish |
@@ -444,6 +444,13 @@ fifth place, "Areas"), 66 **slide**, 67 **balloon**, 68 **crystals**, 69 **hula 
 cannot fail (the sprinkler sprays whoever runs through, the hoop spins by itself when nobody is free), so they suit a
 late park of any size. A park that had everything (`allDone`) simply gets boxes again; nothing to migrate.
 
+**Its second wave** (December 2026), rungs 73–84 after the clown nose, the same rhythm: 73 **hot-air balloon**, 74
+**backpack**, 75 **conch**, 76 **bowling pins** (toy), 77 **toadstool**, 78 **carousel**, 79 **moustache**, 80
+**lighthouse**, 81 **fairy lights**, 82 **hard hat**, 83 **ball pit** (toy), 84 **digger**. The toys are again 7 rungs
+apart (after the hula hoop at 69), and again need nobody and cannot fail: the pins fall over by themselves when nobody
+is free, the balls fly up anyway. Five decorations whose tap is a little show (rise, peek, spin, sweep, scoop), two of
+them with something at night (the lighthouse's beam, the fairy lights' twinkle).
+
 Measured with all of it (`node tools/pace.mjs 780 1 keen`, one run, 26 December 2026: 72 gifts, 14 species, 5 places,
 14 later sights): gift box 60 at 355 min, the jungle (box 65) at 390, box 72 and "every gift unlocked" at **473**;
 dinosaur 11 hatched at 418, 12 at 542, 13 at 711 (the 14th not within 780); later sights 10–13 at 557, 611, 682 and
@@ -471,7 +478,7 @@ between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
   **seesaw** (20) works alone (he is the other rider) and with 7–8 dinosaurs pairs are common; the **big ball** (27)
   is best with many to pass to; the **stick** (34) is the ball again, so mid-game; the **kite** (41) is a spectacle for
   the long late game; the **tug rope** (48) wants a same-eater pair of one size, plenty once everybody is grown up; the
-  **frisbee** (55) is the stick that flies; the longer ladder adds the **sprinkler** (62) and the **hula hoop** (68). No toy needs two dinosaurs: each toy for two has a solo game that also pays
+  **frisbee** (55) is the stick that flies; the longer ladder adds the **sprinkler** (62), the **hula hoop** (69), the **bowling pins** (76) and the **ball pit** (83). No toy needs two dinosaurs: each toy for two has a solo game that also pays
   its wish.
 - **Places come when they are nice to have** (#144): the beach (5) half an hour before the fifth dinosaur even for a
   slower child, the snow (18) once the family fills two places, the desert (45) late and scenic, after every species.
@@ -742,7 +749,21 @@ makes it spin on the grass by itself like a coin and fall flat. Pays once for wh
 30 s), like the kite; a dinosaur that takes it for a spin by itself now and then (`goHoop`) pays nothing. Both count for
 the toy cap, go home when untouched, and the night puts them away.
 
-## Night and nobody there: what waits
+**The bowling pins and the ball pit** (gifts, rungs 76 and 83, the longer ladder's second wave; December 2026;
+`src/world/gifttoys2.js`, mixed into `Items` like the first two). Both are small standing toys, carried and put away
+like the drum (not big ones for the cap). **The pins**: five big soft pins in a triangle. Out of the pocket (or a tap
+on them standing) the nearest free dinosaur (the wisher first) runs to a spot by them and knocks them over in its own
+way: a head push (Triceratops, Styracosaurus, Pachycephalosaurus), a tail swish (the long tails; it turns its back
+first), the Ankylosaurus its club; the others either. Clatter, stars, a cheer; three seconds later the pins hop back up.
+With nobody free the tapped pin wobbles and topples by itself; a tap on fallen pins stands them up at once (every tap
+answers). Pays like the drum and the seesaw: `reward('play', 1, 36)` for a knock he caused (one star per 30 s), a
+wisher's knock pays its wish. **The ball pit**: a blow-up ring full of balls, flat (a tap on it anywhere or a hand's
+width round it, or on the one in it). Every tap throws balls up. A baby or a kid (never a grown-up unless it wished:
+then any size, a grown-up only sits in it to its tummy) runs to the rim, dives in, is hidden under the balls (sunk
+below the ground through the balls) for a second, pops its head out giggling, and after a couple of seconds climbs out
+over the rim towards him; a tap on it while it is in pops it up at once, giggling. Nobody small free: only the balls.
+Pays once for what he did, like the kite and the hoop. Neither has a "by itself" game yet (no `goBowl` / `goPit`).
+: what waits
 
 **The night is for sleeping** (#62, owner after his first bedtime on a phone: "even before my
 Dino was in his bed we got a star and as a result new eggs; this messed up the sleeping. Maybe

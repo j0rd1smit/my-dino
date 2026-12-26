@@ -7,6 +7,7 @@ import { fxTexture } from './fx.js';
 import { startBallPlay } from '../dino/ballplay.js';
 import { Seesaw, SEE, seesawThumb } from './seesaw.js';
 import { GIFT_TOYS, sprinklerThumb, hoopThumb, HOOP_R } from './gifttoys.js';
+import { GIFT_TOYS2, bowlingThumb, pitThumb, PIT_R } from './gifttoys2.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -157,6 +158,8 @@ const BUILDERS = {
   seesaw(b) { seesawThumb(b); }, // (the pocket's picture; the seesaw in the park is world/seesaw.js)
   sprinkler(b) { sprinklerThumb(b); }, // (the pocket's pictures; in the park: world/gifttoys.js)
   hulahoop(b) { hoopThumb(b); },
+  bowling(b) { bowlingThumb(b); }, // (the second wave's: world/gifttoys2.js)
+  ballpit(b) { pitThumb(b); },
   fern(b) {
     const dark = col(0x2f7a35), light = col(0x7fd05a);
     for (let i = 0; i < 9; i++) {
@@ -420,7 +423,7 @@ const BALL_PICK = 0.64;
 /** Is this mouth big enough to carry the ball? A small head pushes it along with its nose instead (#63). */
 export const mouthsBall = (a) => a.model.dims.headLen * a.model.scale * 0.7 >= BALL_R;
 /** Toys in tray order. The first three are there from the start; the others come out of gift boxes. */
-export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick', 'frisbee', 'drum', 'kite', 'tugrope', 'bigball', 'sandpit', 'seesaw', 'sprinkler', 'hulahoop'];
+export const TOY_IDS = ['ball', 'bubbles', 'music', 'trampoline', 'stick', 'frisbee', 'drum', 'kite', 'tugrope', 'bigball', 'sandpit', 'seesaw', 'sprinkler', 'hulahoop', 'bowling', 'ballpit'];
 /**
  * The toy cap (#107, UX review on #106): at most this many toys lie in the park at once (bubbles and music are moments,
  * not things, and do not count), and at most BIG_CAP of them are big standing ones (the trampoline, the drum, the seesaw). One more
@@ -434,7 +437,7 @@ export const STARTER_TOYS = ['ball', 'bubbles', 'music'];
  * ball, the frisbee and the big ball are thrown by that same drag, and the stick, the kite and the tug rope are carried
  * off by the dinosaurs anyway (and all of them go home by themselves when nobody plays with them).
  */
-export const CARRY_TOYS = ['trampoline', 'drum', 'sandpit', 'seesaw', 'sprinkler']; // (the sprinkler: world/gifttoys.js)
+export const CARRY_TOYS = ['trampoline', 'drum', 'sandpit', 'seesaw', 'sprinkler', 'bowling', 'ballpit']; // (the sprinkler: world/gifttoys.js; the pins and the ball pit: gifttoys2.js)
 /**
  * Loose toys he can tidy away the same way (owner on #127: "not movable, but you should be able to remove them to clean
  * up"): the kite and the tug rope, only while nobody plays with them (Items.playing: a run, a tug, somebody on its way). Let
@@ -443,7 +446,7 @@ export const CARRY_TOYS = ['trampoline', 'drum', 'sandpit', 'seesaw', 'sprinkler
  */
 export const TIDY_TOYS = ['kite', 'tugrope', 'hulahoop']; // (the hula hoop: world/gifttoys.js)
 /** Carried, a toy keeps this far inside the fence (its own spawn margins; the seesaw then finds its own room). */
-const CARRY_MARGIN = { trampoline: 1.1, drum: 0.9, sandpit: SAND_W * 0.62, seesaw: 1.0, kite: 0.8, tugrope: 0.9, sprinkler: 0.8, hulahoop: HOOP_R + 0.3 };
+const CARRY_MARGIN = { trampoline: 1.1, drum: 0.9, sandpit: SAND_W * 0.62, seesaw: 1.0, kite: 0.8, tugrope: 0.9, sprinkler: 0.8, hulahoop: HOOP_R + 0.3, bowling: 1.0, ballpit: PIT_R + 0.4 };
 
 let UID = 1;
 
@@ -1055,7 +1058,7 @@ class Frisbee {
 }
 
 /** A dinosaur in one of these states is playing with its `toy` (the toy cap leaves that one alone, #107). */
-const PLAYING = ['play', 'fetch', 'fetchball', 'carry', 'tobounce', 'bounce', 'hopoff', 'ballplay', 'ballmate', 'tokite', 'kite', 'torope', 'rope', 'tosand', 'dig', 'sprinkle', 'tohoop', 'hoop'];
+const PLAYING = ['play', 'fetch', 'fetchball', 'carry', 'tobounce', 'bounce', 'hopoff', 'ballplay', 'ballmate', 'tokite', 'kite', 'torope', 'rope', 'tosand', 'dig', 'sprinkle', 'tohoop', 'hoop', 'tobowl', 'bowl', 'topit', 'pit'];
 
 /** Dinosaurs this close to the drum dance when it is played (#107). */
 const DRUM_NEAR = 4.5;
@@ -1757,6 +1760,7 @@ export class Items {
     this.sandpits = []; // the sandpit: one at most
     this.seesaws = []; // the seesaw: one at most (world/seesaw.js)
     this.sprinklers = []; this.hoops = []; // the lawn sprinkler and the hula hoop: one of each at most (world/gifttoys.js)
+    this.pinsets = []; this.pits = []; // the bowling pins and the ball pit: one of each at most (world/gifttoys2.js)
     this.hops = []; // toys on their way home (#107)
     this.poops = [];
     this.homed = 0; // how many toys went home (tests)
@@ -2648,7 +2652,7 @@ export class Items {
 
   // ------------------------------------------------------------ the toy cap (#107)
   /** The toys lying in the park (bubbles and music are moments, not things). */
-  toysOut() { return [...this.balls, ...this.frisbees, ...this.sticks, ...this.tramps, ...this.drums, ...this.kites, ...this.ropes, ...this.bigballs, ...this.sandpits, ...this.seesaws, ...this.sprinklers, ...this.hoops].filter((t) => !t.gone); }
+  toysOut() { return [...this.balls, ...this.frisbees, ...this.sticks, ...this.tramps, ...this.drums, ...this.kites, ...this.ropes, ...this.bigballs, ...this.sandpits, ...this.seesaws, ...this.sprinklers, ...this.hoops, ...this.pinsets, ...this.pits].filter((t) => !t.gone); }
 
   /** Is this toy out in the park? (The toy pocket shows those with the "on" fill, like a worn hat.) */
   isOut(id) { return this.toysOut().some((t) => t.type === id); }
@@ -2726,6 +2730,7 @@ export class Items {
     if (t.type === 'drum') { t.landed = false; t.beatT = 0; const i = G.obstacles?.indexOf(t.ob) ?? -1; if (i >= 0) G.obstacles.splice(i, 1); } // (lands again where he puts it)
     else if (t.type === 'trampoline') { t.landed = false; t.dip = 0; }
     else if (t.type === 'sprinkler') { t.landed = false; t.sprayT = 0; t.pop = 1; }
+    else if (t.type === 'bowling' || t.type === 'ballpit') { t.landed = false; t.pop = 1; t.wantPlay = false; }
     else if (t.type === 'sandpit') { t.phase = 'drop'; for (const f of t.finds) G.scene.remove(f.mesh); t.finds = []; t.wob = 0; }
     else if (t.type === 'seesaw') { t.phase = 'drop'; t._obsOff(); t.mv = null; t.land = null; t.wob = 0; }
     else { t.phase = 'drop'; t.pop = 1; } // (the kite, the rope: nothing picks it, calls for it or runs with it while it is in his hand; pop: its size in _hold)
@@ -2757,6 +2762,9 @@ export class Items {
     } else if (t.type === 'sprinkler') { // (the runners stop where they are, happy)
       for (const a of [...t.runners]) { a.toy = null; a.spr = null; happy(a); }
       t.runners = []; t.fan = null;
+    } else if (t.type === 'bowling' || t.type === 'ballpit') { // (whoever is on its way turns back; one in the pit hops out, happy)
+      const c = t.claimedBy, u = t.user; t.claimedBy = null; t.user = null; t.fan = null; t.wantPlay = false;
+      for (const a of [c, u]) if (a && a.toy === t && !a.removed) { a.toy = null; a.bowl = null; a.pitD = null; happy(a); }
     } else if (t.type === 'hulahoop') { // (whoever his touch just sent for it turns back)
       const c = t.claimedBy; t.claimedBy = null; t.wantPlay = false; t.fan = null;
       if (c && c.toy === t && !c.removed) { c.toy = null; if (c.state === 'tohoop') { c.stop(); c.setState('idle'); c.idleFor = 1; } }
@@ -2806,8 +2814,8 @@ export class Items {
     t.held = false; t.idle = 0;
     if (t.away) { this.putAway(t); return false; }
     const p = t.pos.clone(), from = Math.max(0.05, t.lift);
-    if (t.type === 'trampoline' || t.type === 'drum' || t.type === 'sprinkler') {
-      this.clearSpot(p, t.type === 'trampoline' ? 0.85 : t.type === 'drum' ? 0.45 : 0.4, CARRY_MARGIN[t.type], t);
+    if (t.type === 'trampoline' || t.type === 'drum' || t.type === 'sprinkler' || t.type === 'bowling' || t.type === 'ballpit') {
+      this.clearSpot(p, { trampoline: 0.85, drum: 0.45, bowling: 0.6, ballpit: PIT_R }[t.type] ?? 0.4, CARRY_MARGIN[t.type], t);
       t.pos.copy(p); t.y = from; t.vy = 0; t.quiet = t.type !== 'trampoline'; // (it falls the last bit: a boing, or a soft boom)
     } else if (t.type === 'sandpit') {
       t.drop(this._sandAt(p), from);
@@ -2903,6 +2911,11 @@ export class Items {
     }
     for (const b of this.sticks) if (!b.gone && !b.carrier && !b.flying) test(b, 0.6, 'stick');
     for (const s of this.sprinklers) if (!s.gone && !s.held) test(s, 0.65, 'sprinkler', _w.copy(s.pos).setY(s.y + 0.25)); // (generous: a toddler's finger)
+    for (const b of this.pinsets) if (!b.gone && !b.held) { test(b, 0.8, 'bowling', _w.copy(b.pos).setY(b.y + 0.4)); for (let i = 0; i < b.pins.length; i++) test(b, 0.42, 'bowling', b.pinAt(i, _w).setY(b.y + 0.4)); } // (any pin, or the middle: a toddler's finger)
+    for (const s of this.pits) if (!s.gone && !s.held && ray.direction.y < -1e-3) { // (flat: anywhere on it, and a hand's width round it)
+      const t = (s.y + 0.22 - ray.origin.y) / ray.direction.y;
+      if (t > 0 && t < bt && Math.hypot(ray.origin.x + ray.direction.x * t - s.pos.x, ray.origin.z + ray.direction.z * t - s.pos.z) < PIT_R + 0.3) { bt = t; best = { kind: 'ballpit', item: s, t }; }
+    }
     for (const h of this.hoops) if (!h.gone && !h.held && h.phase !== 'worn') test(h, HOOP_R + 0.25, 'hulahoop', h.phase === 'solo' ? h.pose.p : _w.copy(h.pos).setY(0.1)); // (worn: a tap on it is a tap on the one spinning it)
     for (const t of this.tramps) if (!t.gone && t.landed) test(t, t.radius + 0.15, 'trampoline', _w.copy(t.pos).setY(0.2)); // (the mat: a boing, and he can carry it, #127)
     for (const b of this.bigballs) if (!b.gone) test(b, b.radius + 0.3, 'bigball');
@@ -2934,7 +2947,7 @@ export class Items {
       f.m.rotation.z = 0.35 * d; f.top.rotation.z = 1.6 * d * (0.85 + 0.15 * Math.sin(i * 2.3)); // the stem leans, the head hangs
       f.top.scale.setScalar((1 + 0.4 * Math.sin(Math.PI * Math.min(1, f.bloom))) * (1 - 0.25 * d));
     });
-    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.frisbees, this.drums, this.kites, this.ropes, this.bigballs, this.sandpits, this.seesaws, this.sprinklers, this.hoops, this.hops, this.poops]) {
+    for (const list of [this.foods, this.balls, this.bubbles, this.tramps, this.sticks, this.frisbees, this.drums, this.kites, this.ropes, this.bigballs, this.sandpits, this.seesaws, this.sprinklers, this.hoops, this.pinsets, this.pits, this.hops, this.poops]) {
       for (let i = list.length - 1; i >= 0; i--) { if (list[i].held) this._hold(list[i], dt); else list[i].update(dt); if (list[i].gone) list.splice(i, 1); } // (held: in his hand, #127)
     }
     this._capCheck(dt);
@@ -2947,9 +2960,9 @@ export class Items {
     for (const f of this.foods) f.consume();
     for (const b of this.balls) b.remove();
     for (const b of this.bubbles) { b.gone = true; this.game.scene.remove(b.sprite); }
-    for (const t of [...this.tramps, ...this.sticks, ...this.frisbees, ...this.drums, ...this.kites, ...this.ropes, ...this.bigballs, ...this.seesaws, ...this.sprinklers, ...this.hoops, ...(keepSand ? [] : this.sandpits), ...this.hops]) t.remove();
+    for (const t of [...this.tramps, ...this.sticks, ...this.frisbees, ...this.drums, ...this.kites, ...this.ropes, ...this.bigballs, ...this.seesaws, ...this.sprinklers, ...this.hoops, ...this.pinsets, ...this.pits, ...(keepSand ? [] : this.sandpits), ...this.hops]) t.remove();
     this.clearPoops();
-    this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = []; this.frisbees = []; this.drums = []; this.kites = []; this.ropes = []; this.bigballs = []; this.seesaws = []; this.sprinklers = []; this.hoops = []; this.hops = [];
+    this.foods = []; this.balls = []; this.bubbles = []; this.tramps = []; this.sticks = []; this.frisbees = []; this.drums = []; this.kites = []; this.ropes = []; this.bigballs = []; this.seesaws = []; this.sprinklers = []; this.hoops = []; this.pinsets = []; this.pits = []; this.hops = [];
     if (!keepSand) this.sandpits = [];
     if (!this.sandpits.includes(this.newest)) this.newest = null;
   }
@@ -2959,3 +2972,4 @@ const _v = new V3(), _w = new V3();
 const DRY = new THREE.Color(0xa08a66); // what a thirsty flower's colours fade towards
 
 Object.assign(Items.prototype, GIFT_TOYS); // the sprinkler and the hula hoop (world/gifttoys.js)
+Object.assign(Items.prototype, GIFT_TOYS2); // the bowling pins and the ball pit (world/gifttoys2.js)

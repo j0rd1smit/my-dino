@@ -90,7 +90,7 @@ export class Icons {
     return this._cached('item:' + type, () => {
       const m = makeItemMesh(type);
       m.castShadow = false;
-      return this.snapshot(m, { dir: type === 'fish' || type === 'meat' ? [0.15, 0.3, 1] : type === 'plaster' ? [0.15, 1, 0.45] : type === 'frisbee' ? [0.25, 0.9, 1] : type === 'kite' ? [0.12, 0.15, 1] : type === 'tugrope' ? [0.1, 1, 0.75] : type === 'sandpit' ? [0.3, 0.8, 1] : type === 'seesaw' ? [0.2, 0.45, 1] : type === 'hulahoop' ? [0.1, 0.35, 1] : [0.5, 0.45, 1] });
+      return this.snapshot(m, { dir: type === 'fish' || type === 'meat' ? [0.15, 0.3, 1] : type === 'plaster' ? [0.15, 1, 0.45] : type === 'frisbee' ? [0.25, 0.9, 1] : type === 'kite' ? [0.12, 0.15, 1] : type === 'tugrope' ? [0.1, 1, 0.75] : type === 'sandpit' ? [0.3, 0.8, 1] : type === 'seesaw' ? [0.2, 0.45, 1] : type === 'hulahoop' ? [0.1, 0.35, 1] : type === 'ballpit' ? [0.3, 0.75, 1] : type === 'bowling' ? [0.3, 0.3, 1] : [0.5, 0.45, 1] });
     });
   }
 
@@ -456,7 +456,7 @@ export class Icons {
 
   /** Canvas for anything a thought bubble or button may ask for by name. */
   get(name) {
-    if (['fern', 'fruit', 'meat', 'fish', 'ball', 'stick', 'trampoline', 'frisbee', 'drum', 'kite', 'tugrope', 'bigball', 'sandpit', 'seesaw', 'sprinkler', 'hulahoop', 'plaster', 'medicine', 'poop', 'toothbrush', 'sponge', 'can'].includes(name)) return this.item(name);
+    if (['fern', 'fruit', 'meat', 'fish', 'ball', 'stick', 'trampoline', 'frisbee', 'drum', 'kite', 'tugrope', 'bigball', 'sandpit', 'seesaw', 'sprinkler', 'hulahoop', 'bowling', 'ballpit', 'plaster', 'medicine', 'poop', 'toothbrush', 'sponge', 'can'].includes(name)) return this.item(name);
     return this.symbol(name);
   }
 }

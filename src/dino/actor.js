@@ -116,7 +116,7 @@ export class Actor {
 
   get id() { return this.data.id; }
   get asleep() { return this.state === 'sleep'; }
-  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate', 'game', 'kite', 'rope', 'dig', 'sprinkle', 'hoop'].includes(this.state); }
+  get busy() { return this.frozen || this.emote || ['eat', 'refuse', 'sleep', 'drowsy', 'pet', 'bounce', 'carry', 'tiff', 'fav', 'ballplay', 'ballmate', 'game', 'kite', 'rope', 'dig', 'sprinkle', 'hoop', 'bowl', 'pit'].includes(this.state); }
   /** What a sore dinosaur is asking for ('plaster' | 'medicine'), or null. */
   get needsCare() { return CARE[this.data.ouch]?.item ?? null; }
 
@@ -1018,6 +1018,8 @@ export class Actor {
       case 'tosand': case 'dig': G.items.sandStep(this, dt, P); break; // the sandpit: on its way to it, digging (or a sand bath)
       case 'sprinkle': G.items.sprinklerStep(this, dt, P); break; // running through the lawn sprinkler's water (world/gifttoys.js)
       case 'tohoop': case 'hoop': G.items.hoopStep(this, dt, P); break; // the hula hoop: on its way into it, spinning it (world/gifttoys.js)
+      case 'tobowl': case 'bowl': G.items.bowlStep(this, dt, P); break; // the bowling pins: charging over, knocking them flying (world/gifttoys2.js)
+      case 'topit': case 'pit': G.items.pitStep(this, dt, P); break; // the ball pit: on its way, diving in and popping up (world/gifttoys2.js)
       case 'ballmate': ballMateStep(this, dt, P); break;
       case 'tobounce': case 'fetch': case 'carry': {
         const t = this.toy;
