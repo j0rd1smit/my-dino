@@ -127,14 +127,8 @@ class Pins {
         G.audio.sfx('clatter', { gain: 0.4 });
         for (const p of this.pins) p.wob = 0.7;
         if (this.quiet) this.quiet = false;
-        else if (this.wantPlay) { this.wantPlay = false; this.callT = this.items._bowlCall(this, this.fan) ? 0 : 20; }
+        else if (this.wantPlay) { this.wantPlay = false; this.items._bowlCall(this, this.fan); }
       }
-    }
-    // nobody free when it landed (review 26 Dec 2026: everybody still busy, and nobody ever came): it asks again now and then
-    // for a while, the first that is free comes
-    if (this.callT > 0 && this.landed && !this.held && !this.claimedBy) {
-      this.callT -= dt;
-      if ((this.callAt = (this.callAt ?? 1.5) - dt) <= 0) { this.callAt = 1.5; if (this.items._bowlCall(this, null)) this.callT = 0; }
     }
     this.pop += (1 - this.pop) * Math.min(1, dt * 9);
     this.hit *= Math.exp(-dt * 8);
@@ -244,12 +238,8 @@ class BallPit {
         this.y = 0; this.landed = true; G.fx.puff(_v.copy(this.pos).setY(0.15), 5);
         G.audio.sfx('bounce', { gain: 0.7 });
         if (this.quiet) this.quiet = false;
-        else { this.toss(6); G.audio.sfx('pop', { gain: 0.5 }); if (this.wantPlay) { this.wantPlay = false; this.callT = this.items._pitCall(this, this.fan) ? 0 : 20; } }
+        else { this.toss(6); G.audio.sfx('pop', { gain: 0.5 }); if (this.wantPlay) { this.wantPlay = false; this.items._pitCall(this, this.fan); } }
       }
-    }
-    if (this.callT > 0 && this.landed && !this.held && !this.claimedBy && !this.user) { // (as the pins: it asks again for a while)
-      this.callT -= dt;
-      if ((this.callAt = (this.callAt ?? 1.5) - dt) <= 0) { this.callAt = 1.5; if (this.items._pitCall(this, null)) this.callT = 0; }
     }
     this.pop += (1 - this.pop) * Math.min(1, dt * 9);
     this.wob *= Math.exp(-dt * 4);
@@ -314,6 +304,27 @@ export const GIFT_TOYS2 = {
   },
 
   /** Somebody comes to knock the pins over (the one that wished for them first, else the nearest free one). null: nobody free. */
+  /**
+   * Where a dinosaur stands to play with a toy at c: dist out along dir (from the toy towards it), in the park, and clear of
+   * the decorations and nests. Blocked that way: the nearest way round the toy that is clear. (Review 26 Dec 2026: the spot
+   * behind the pins could be against the rocket or the slide; it never got there, and gave up after 12 s.)
+   */
+  _approach(c, dir, dist, a) {
+    const G = this.game, solids = this._solids(), r = a.radius * 0.6 + 0.2;
+    const at = (th) => {
+      const cs = Math.cos(th), sn = Math.sin(th), x = dir.x * cs - dir.z * sn, z = dir.x * sn + dir.z * cs;
+      return G.world.clamp(c.clone().add(new c.constructor(x * dist, 0, z * dist)), r);
+    };
+    const room = (p) => solids.reduce((m, o) => Math.min(m, Math.hypot(p.x - o.pos.x, p.z - o.pos.z) - o.radius - r), Infinity);
+    let best = at(0), br = room(best);
+    for (const th of [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.1, -2.1, 2.6, -2.6, Math.PI]) {
+      if (br >= 0) break;
+      const p = at(th), rr = room(p);
+      if (rr > br) { best = p; br = rr; }
+    }
+    return best;
+  },
+
   _bowlCall(b, fan = null) {
     const G = this.game;
     if (!b || b.gone || !b.landed || b.claimedBy || !b.standing || G.mode !== 'play' || G.night) return null;
@@ -330,7 +341,7 @@ export const GIFT_TOYS2 = {
     dir.normalize();
     // push: its nose just short of the pins; a swish: its tail over them (its body beside them, turned away)
     const back = style === 'push' ? 0.55 + a.reach * 0.9 : Math.max(0.85, a.model.dims.length * sc * 0.4) + 0.2;
-    const spot = G.world.clamp(b.pos.clone().addScaledVector(dir, back), a.radius * 0.6 + 0.2);
+    const spot = this._approach(b.pos, dir, back, a);
     a.bowl = { style, spot, t: 0, knocked: false, side: Math.random() < 0.5 ? 1 : -1 };
     a.lookTarget = b.pos; a.lookTime = 3;
     a.say('happy');
@@ -418,7 +429,7 @@ export const GIFT_TOYS2 = {
     const dir = _v.set(a.pos.x - s.pos.x, 0, a.pos.z - s.pos.z);
     if (dir.lengthSq() < 0.04) dir.set(0, 0, 1);
     dir.normalize();
-    const rim = G.world.clamp(s.pos.clone().addScaledVector(dir, PIT_R + a.radius * 0.5 + 0.1), a.radius * 0.6 + 0.2);
+    const rim = this._approach(s.pos, dir, PIT_R + a.radius * 0.5 + 0.1, a);
     a.lookTarget = s.pos; a.lookTime = 3;
     a.say('happy');
     a.goTo(rim, { run: true, arrive: 0.3, state: 'topit', then: () => this._pitIn(s, a) });

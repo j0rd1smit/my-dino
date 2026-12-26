@@ -2157,5 +2157,9 @@ screen once asked: a step that checks "off while the finger is still down" waits
   widening a shared helper.
 - **Check a flaky step on the old code before blaming the change.** The sprinkler's second spray and the bowling charge
   failed in some runs with the fix and without it (#161). Two runs of the old code side by side settled it in 3 minutes.
-- **One call at landing is not enough.** The pins and the ball pit called a dinosaur once, at landing; with everybody
-  busy (shaking dry after the sprinkler) nobody ever came. They now ask again every 1.5 s for 20 s (`callT`).
+- **A spot to walk to must be reachable.** The bowling charge failed in some runs: the spot behind the pins could be
+  against the rocket or the slide, the dinosaur pushed against it for 12 s and gave up (#161). Logging the walker's path
+  every step showed it at once. `_approach` now turns round the toy to a clear spot (pins and ball pit). Asking again
+  every 1.5 s (tried first) did not help and made the carried pins fall over: removed.
+- **A test tap goes where the finger goes.** The sprinkler's second spray "failed" because a dinosaur standing in front of
+  it took the tap, as it would for a child. The step now moves that one aside, still in reach.

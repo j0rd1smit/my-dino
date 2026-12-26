@@ -17,6 +17,7 @@ export const GIFT_TOYS2 = ['bowling', 'ballpit'];
 export const GIFT_DECOR2 = ['hotairballoon', 'conch', 'carousel', 'lighthouse', 'digger'];
 
 /** ctx: { browser, base, check }. */
+const __round = (x) => +(+x).toFixed(2);
 export async function giftsSteps({ browser, base, check }) {
   const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 } });
   const tp = await ctx.newPage();
@@ -106,6 +107,9 @@ export async function giftsSteps({ browser, base, check }) {
   check('the sprinkler drops in and sprays round; the dinosaurs near it run through the water (and he gets a star)', ran && sp1.sprays === 1 && sp1.runs >= 2 && sp1.stars === 1 && sp1.out, JSON.stringify(sp1));
   const settled = await wait('game.actors.every((a) => a.state !== "sprinkle") && __s.sprayT <= 0', 60000); // (a tap while it still sprays is no new spray: wait it out, and say so if it did not end)
   await state('(window.__w0 = game.items.sprinkled, window.__st = game.save.stars, 1)');
+  // (a dinosaur standing in front of it takes the tap, as a child's finger would: it steps aside first, still in reach)
+  await state(`(() => { const c = __s.pos.clone().setY(0.3).project(game.camera), x = (c.x * 0.5 + 0.5) * innerWidth, y = (-c.y * 0.5 + 0.5) * innerHeight;
+    for (let k = 0; k < 4; k++) { const a = game._pickActor(game._ray(x, y)); if (!a) break; const d = a.pos.clone().sub(__s.pos).setY(0); if (d.lengthSq() < 0.01) d.set(1, 0, 0); a.pos.copy(game.world.clamp(a.pos.clone().add(d.setLength(2.2)), a.radius)); a.model.group.position.copy(a.pos); a.model.group.updateMatrixWorld(true); } return 1; })()`);
   const hit = await state('__g.tap(__s.pos.clone().setY(0.3))');
   const again = await wait('game.items.sprinkled > window.__w0', 20000);
   const sp2 = await state('({ settled: ' + settled + ', hit: ' + JSON.stringify(hit) + ', sprays: __s.sprays, stars: game.save.stars - __st })');
@@ -205,9 +209,10 @@ export async function giftsSteps({ browser, base, check }) {
   // the bowling pins: out of the pocket they drop in, the nearest free one charges over and knocks them flying (a star);
   // they hop back up by themselves
   await state('(__g.quiet(), __g.only("trex", "triceratops", "stegosaurus"), window.__st = game.save.stars, window.__b0 = game.items.bowled ?? 0, game.useItem("bowling", null, null), window.__b = game.items.pinsets[0], 1)');
-  const knocked = await wait('(game.items.bowled ?? 0) > window.__b0', 20000);
+  const knocked = await wait('((window.__bl ??= []), (__b.claimedBy && (__bl.length > 600 && __bl.splice(1, 1), __bl.push([__b.claimedBy.data.sp.slice(0, 4), __b.claimedBy.state, +__b.claimedBy.pos.x.toFixed(2), +__b.claimedBy.pos.z.toFixed(2), __b.claimedBy.bowl && +__b.claimedBy.bowl.spot.x.toFixed(2), __b.claimedBy.bowl && +__b.claimedBy.bowl.spot.z.toFixed(2)]))), (game.items.bowled ?? 0) > window.__b0)', 20000);
+  if (!knocked) console.log('bowl path', JSON.stringify({ pins: [__round(await state('__b.pos.x')), __round(await state('__b.pos.z'))], first: await state('__bl[0]'), last: await state('__bl.slice(-3)'), n: await state('__bl.length'), obs: await state('[...game.items._solids()].map((o) => [+o.pos.x.toFixed(1), +o.pos.z.toFixed(1), +o.radius.toFixed(2)])'), B: await state('[game.world.bounds.rx, game.world.bounds.rz]') }));
   await advance(tp, 0.8);
-  const bw1 = await state('({ down: __b.pins.filter((p) => p.st === "down").length, stars: game.save.stars - __st, out: game.items.isOut("bowling"), who: game.actors.map((a) => a.data.sp.slice(0, 5) + ":" + a.state + (a.frozen ? ":frozen" : "") + (a.toy ? ":" + a.toy.type : "")), claimed: !!__b.claimedBy, callT: +(__b.callT ?? 0).toFixed(1) })');
+  const bw1 = await state('({ down: __b.pins.filter((p) => p.st === "down").length, stars: game.save.stars - __st, out: game.items.isOut("bowling"), who: game.actors.map((a) => [a.data.sp.slice(0, 5), a.state, a.frozen && "frozen", a.toy?.type, game.items._kiteFree(a) ? "free" : "busy", a.asleep && "asleep", a.script && "script", a.watching && "watching", a.outside && "outside", a.food && "food", a.stateT | 0].filter(Boolean).join(":")), claimed: !!__b.claimedBy, calls: game.items.bowlCalls ?? 0, landed: __b.landed, standing: __b.standing, mode: game.mode, night: !!game.night, zone: game.zone?.owner?.data.sp ?? null })');
   const back = await wait('__b.standing && game.actors.every((a) => !["tobowl", "bowl"].includes(a.state))', 10000);
   check('the bowling pins drop in; somebody charges over and knocks them all flying (a star); they hop back up', knocked && bw1.down === 5 && bw1.stars === 1 && bw1.out && back, JSON.stringify({ knocked, ...bw1, back }));
   // nobody free: the pin he taps wobbles and falls over by itself; a tap on fallen pins stands them up; somebody free comes (no star so soon)

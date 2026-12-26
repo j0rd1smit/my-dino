@@ -461,8 +461,8 @@ rungs past 72 (the ramp keeps each a little dearer), not slower eggs.
 **Standing toys keep out of each other** (review, 26 December 2026). A toy out of the pocket or put down by hand keeps
 off the sandpit, seesaw, sprinkler, hoop, pins and ball pit as well as the decorations (`Items._standing`, only when a
 toy itself is placed: dinosaurs still run into them). In a big park they never overlap now (40 tries, before 14–28); a
-park of three dinosaurs is too small to hold four toys apart every time. The pins and the pit ask for a dinosaur again
-every 1.5 s for 20 s when nobody was free at landing. A swishing tail now winds up away from the pins and sweeps back
+park of three dinosaurs is too small to hold four toys apart every time. The dinosaur that comes for the pins or the
+pit stands on a clear spot round it (`_approach`: it could get stuck against a decoration). A swishing tail now winds up away from the pins and sweeps back
 through them as they fall. A decoration that finds its own spot tries 26 along the rim (it was 13 for a park of 16).
 
 **The late eggs wait a while too** (same day). From the eleventh egg on a nest also waits 45, 55, 65 … (at most 90)
