@@ -718,6 +718,9 @@ export function buildDino(spec) {
     glasses: { bone: B.head, pos: hl(0, ey, E.t * H.len).sub(headJoint), halfWidth: ex, eyeR: E.r, up: hu.clone(), fwd: hf.clone() },
     neck: neckAt(spec.scarfAt ?? 0.72),
     back: (() => { const r = spine.atS(lerp(sHip, sChest, 0.7)); return { bone: tubeWeights(r.s)[0][0], pos: new V3(0, r.y + r.ht, r.z), w: r.w, tan: new V3(0, r.ty, r.tz) }; })(),
+    // the tip of the snout (where the head's skin closes in front), for a face piece there (the clown nose, outfits.js):
+    // in head bone space, the way forward and up, and the snout's half width and height there
+    nose: (() => { const last = hs[hs.length - 1], yc = cutY(last); return { bone: B.head, pos: hl(0, (yc + last.top) / 2, H.len + last.w * 0.35).sub(headJoint), w: last.w, h: (last.top - yc) / 2, up: hu.clone(), fwd: hf.clone() }; })(),
   };
   anchors.back.pos.sub(bones[anchors.back.bone].pos);
   anchors.neckAt = neckAt;

@@ -241,3 +241,18 @@ export function hill(buf, at, radius, height, rnd, colLow, colHigh, snow = null,
 
 export function makeRng(seed) { return mulberry32(seed); }
 export { C as col };
+
+/**
+ * A rubber duck (yellow, an orange beak, two black eyes), about a third of a metre long, facing +x, sitting on y = 0. The
+ * sandpit's find (world/items.js) and the duck hat (dino/outfits.js). T: a matrix applied after (where it sits, how big).
+ */
+const DUCK_ICO = new THREE.IcosahedronGeometry(1, 2);
+export function duckInto(b, T = new THREE.Matrix4()) {
+  const yel = C(0xffd21f), lite = C(0xffe46a), beak = C(0xff8a1f), eye = C(0x1c1a18);
+  const at = (pos, scl, rot = [0, 0, 0]) => T.clone().multiply(new THREE.Matrix4().compose(new V3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new V3(...scl)));
+  b.add(DUCK_ICO, at([0, 0.1, 0], [0.17, 0.1, 0.12]), (v) => (v.y > 0.4 ? lite : yel));
+  b.add(DUCK_ICO, at([-0.13, 0.16, 0], [0.06, 0.07, 0.05], [0, 0, 0.6]), () => yel); // the tail up
+  b.add(DUCK_ICO, at([0.11, 0.24, 0], [0.085, 0.085, 0.08]), () => yel);
+  b.add(DUCK_ICO, at([0.2, 0.22, 0], [0.055, 0.022, 0.045]), () => beak);
+  for (const z of [0.045, -0.045]) b.add(DUCK_ICO, at([0.16, 0.27, z], [0.018, 0.022, 0.015]), () => eye);
+}

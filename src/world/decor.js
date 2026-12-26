@@ -236,6 +236,18 @@ export function makeCone() {
  * Builders return a Group standing on y = 0, roughly 1–2 m big.
  * userData.tick(group, time, dt) animates it; userData.poke = what a tap does.
  */
+/**
+ * One balloon (the balloons decoration's; also the balloon a dinosaur can wear, dino/outfits.js): radius r, its knot at
+ * the origin and the balloon above it. Added to `parent` if given.
+ */
+export function balloonMesh(hex, r = 0.27, parent = null) {
+  const g = new THREE.Group();
+  add(g, sphere(r), M(hex, { roughness: 0.3 }), [0, r * (0.34 / 0.27), 0], [0, 0, 0], [1, 1.18, 1]);
+  add(g, new THREE.ConeGeometry(r * (0.05 / 0.27), r * (0.08 / 0.27), 6), M(hex));
+  parent?.add(g);
+  return g;
+}
+
 const BUILD = {
   balloons() {
     const g = new THREE.Group();
@@ -246,8 +258,7 @@ const BUILD = {
       const b = new THREE.Group();
       const a = (i / 3) * Math.PI * 2;
       const top = new V3(Math.cos(a) * 0.3, 1.5 + i * 0.22, Math.sin(a) * 0.2);
-      add(b, sphere(0.27), M(c, { roughness: 0.3 }), top.toArray(), [0, 0, 0], [1, 1.18, 1]);
-      add(b, new THREE.ConeGeometry(0.05, 0.08, 6), M(c), [top.x, top.y - 0.34, top.z]);
+      balloonMesh(c, 0.27, b).position.set(top.x, top.y - 0.34, top.z);
       const len = top.length();
       const s = add(b, new THREE.CylinderGeometry(0.006, 0.006, len, 4), M(0xffffff), [top.x / 2, top.y / 2, top.z / 2]);
       s.quaternion.setFromUnitVectors(new V3(0, 1, 0), top.clone().normalize());

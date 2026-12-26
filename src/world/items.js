@@ -2,7 +2,7 @@
 // Models are procedural (see props.js). The same builders are used for the
 // tray thumbnails so a button always shows exactly what will appear.
 import * as THREE from '../three.js';
-import { GeoBuf, frond, col } from './props.js';
+import { GeoBuf, frond, col, duckInto } from './props.js';
 import { fxTexture } from './fx.js';
 import { startBallPlay } from '../dino/ballplay.js';
 import { Seesaw, SEE, seesawThumb } from './seesaw.js';
@@ -270,14 +270,7 @@ const BUILDERS = {
   sandpitFrame(b) { sandFrame(b); }, // (the frame, the bucket, the spade: SandPit draws its sand as a mesh of its own, so rain can darken it)
   sandpitSand(b) { sandTop(b); },
   sandpit(b) { sandFrame(b); sandTop(b); }, // (the pocket picture and the gift)
-  findDuck(b) { // a rubber duck: yellow, an orange beak, two black eyes (about a third of a metre long: it reads from across the room)
-    const yel = col(0xffd21f), lite = col(0xffe46a), beak = col(0xff8a1f), eye = col(0x1c1a18);
-    b.add(ico, M4([0, 0.1, 0], [0.17, 0.1, 0.12]), (v) => (v.y > 0.4 ? lite : yel));
-    b.add(ico, M4([-0.13, 0.16, 0], [0.06, 0.07, 0.05], [0, 0, 0.6]), () => yel); // the tail up
-    b.add(ico, M4([0.11, 0.24, 0], [0.085, 0.085, 0.08]), () => yel);
-    b.add(ico, M4([0.2, 0.22, 0], [0.055, 0.022, 0.045]), () => beak);
-    for (const z of [0.045, -0.045]) b.add(ico, M4([0.16, 0.27, z], [0.018, 0.022, 0.015]), () => eye);
-  },
+  findDuck(b) { duckInto(b); }, // a rubber duck: yellow, an orange beak, two black eyes (about a third of a metre long: it reads from across the room; world/props.js, also the duck hat)
   findBone(b) { // a cartoon bone (a dog's toy): a stick with two round knobs at each end
     const bone = col(0xfff4dc), shade = col(0xa98a5c); // (a pale bone with a toffee-brown underside: on pale sand it still has an outline)
     const cyl = new THREE.CylinderGeometry(0.035, 0.035, 0.3, 8);

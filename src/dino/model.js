@@ -521,6 +521,13 @@ export class DinoModel {
     this.phase = (this.phase + f * dt * (veff > 0.01 ? 1 : 0)) % 1;
     const ph = this.phase;
     // outfit pieces that dangle (outfits.js, userData.swing): a slow sway standing, a swing with every step walking
+    // a balloon on its string (outfits.js, userData.float): straight up whatever the neck does, swaying a little, a step bobs it
+    if (this.floaters) for (const o of this.floaters) {
+      const w = o.userData.float;
+      o.parent.getWorldQuaternion(_fq).invert();
+      _fe.set(w.k * Math.sin(t * 1.3 + w.ph) + amp * 0.08 * Math.sin(TAU * ph * 2), 0, w.k * Math.cos(t * 1.1 + w.ph));
+      o.quaternion.copy(_fq).multiply(_fq2.setFromEuler(_fe));
+    }
     if (this.swingers) for (const o of this.swingers) { const w = o.userData.swing; o.rotation[w.axis] = w.rest + w.k * (0.25 * Math.sin(t * 2.2 + w.ph) + amp * Math.sin(TAU * ph * 2 + w.ph)); }
     const FP = this.flopPose, JP = this.jumpPose, flat = C.flop * FP.flat, fs = C.flop - flat; // (flat: belly down, a lying pose; fs: on its side)
     const lie = Math.max(C.crouch, flat);
@@ -823,4 +830,5 @@ export class DinoModel {
 const _v = new V3();
 const _m = new THREE.Matrix4();
 const _low = { y: 0, z: 0 };
+const _fq = new THREE.Quaternion(), _fq2 = new THREE.Quaternion(), _fe = new THREE.Euler(); // (the balloon: model.update)
 const DEG = Math.PI / 180;

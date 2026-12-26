@@ -4,6 +4,8 @@
 // fits every species (yes, including the tiny Stegosaurus head).
 import * as THREE from '../three.js';
 import { hardPoints, pieceShape, countClashes, hardTop, skinTris, skinNear, underSkin } from './fit.js';
+import { GeoBuf, duckInto } from '../world/props.js';
+import { balloonMesh } from '../world/decor.js';
 
 const V3 = THREE.Vector3;
 const mats = new Map();
@@ -314,6 +316,42 @@ const HATS = {
     return g;
   },
 
+  // ---- the longer ladder (December 2026) ----
+  duckhat() { // a yellow rubber duck (the sandpit's find, world/props.js) sitting on its head, looking where it looks; it bobs as it walks
+    const g = new THREE.Group(), duck = new THREE.Group();
+    const b = new GeoBuf();
+    duckInto(b, new THREE.Matrix4().compose(new V3(0, 0, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0)), new V3(2.8, 2.8, 2.8)));
+    duck.add(mesh(b.build(), M(0xffffff, { vertexColors: true, roughness: 0.35 })));
+    duck.position.set(0, -0.02, -0.04);
+    duck.userData.swing = { axis: 'x', rest: 0, k: 0.22, ph: 0.4 }; // (it rocks to and fro like a duck on the water)
+    g.add(duck);
+    return g;
+  },
+  umbrellahat() { // a little striped umbrella on a headband (an arch over the head), turning slowly round
+    const g = new THREE.Group();
+    const band = M(0xff4f8a, { roughness: 0.5 }), pole = M(0xf4f4f8, { roughness: 0.4 });
+    g.add(mesh(new THREE.TorusGeometry(0.34, 0.04, 8, 24, Math.PI), band, [0, -0.2, 0])); // the headband: an arch from side to side over the top
+    g.add(mesh(new THREE.SphereGeometry(0.06, 10, 8), band, [0, 0.15, 0]));
+    g.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 8), pole, [0, 0.45, 0]));
+    const top = new THREE.Group();
+    top.position.y = 0.72;
+    top.userData.spin = 1.3; // (slowly round, like an umbrella twirled)
+    const cone = new THREE.ConeGeometry(0.62, 0.28, 8, 1, true).toNonIndexed(), p = cone.attributes.position, cols = [];
+    const C1 = new THREE.Color(0xff3b4a), C2 = new THREE.Color(0xffffff), C3 = new THREE.Color(0x3f9bff);
+    for (let i = 0; i < p.count; i += 3) { // (one colour per panel: the face's middle angle)
+      const a = Math.atan2((p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3, (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3);
+      const k = Math.floor(((a / (Math.PI * 2)) * 8 + 8)) % 8, c = k % 2 ? C2 : k % 4 ? C3 : C1;
+      for (let j = 0; j < 3; j++) cols.push(c.r, c.g, c.b);
+    }
+    cone.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    cone.computeVertexNormals();
+    top.add(mesh(cone, M(0xffffff, { vertexColors: true, roughness: 0.5, side: THREE.DoubleSide, flatShading: true })));
+    top.add(mesh(new THREE.SphereGeometry(0.05, 10, 8), M(0xffd23f, { roughness: 0.35 }), [0, 0.16, 0])); // the knob on top
+    for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; top.add(mesh(new THREE.SphereGeometry(0.035, 8, 6), pole, [Math.cos(a) * 0.6, -0.15, Math.sin(a) * 0.6])); } // the rib tips
+    g.add(top);
+    return g;
+  },
+
   // ---- holiday gifts (src/holidays.js): they come the week round a holiday, outside the ladder ----
   santahat() { // a floppy red Santa hat: a thick white furry cuff, the top flops over backwards and its white pompom swings as it walks
     const g = new THREE.Group();
@@ -613,6 +651,26 @@ function bowtieWing(w, h, d) {
 }
 
 const NECK = {
+  balloon(a) { // a red balloon (the balloons decoration's, world/decor.js) on a string tied round the neck, floating up over it and bobbing
+    const s = pieceSize(a), th = s * 0.06, head = a.head ?? 1;
+    const g = ringAroundNeck(a, th, 0xffffff, 1.03);
+    const sx = a.w * 1.03, sy = ((a.ht + a.hb) / 2) * 1.03, ang = a.bib ? -Math.PI / 2 + BIB_ARC / 2 - 0.1 : 0.35; // (the knot on its side, a little up; a bib: at the end of its arc)
+    const knot = new THREE.Group();
+    knot.position.set(Math.cos(ang) * sx, Math.sin(ang) * sy, 0);
+    knot.add(mesh(new THREE.SphereGeometry(th * 2.2, 8, 6), M(0xffffff)));
+    const up = new THREE.Group(); // (it floats straight up whichever way the neck points: model.js turns it, userData.float)
+    up.userData.float = { k: 0.12, ph: 0.7 };
+    const L = head * 1.25 + s * 2.2, R = Math.max(head * 0.3, s * 1.3);
+    const balloon = balloonMesh(0xff3346, R);
+    balloon.position.y = L;
+    up.add(balloon);
+    const str = mesh(new THREE.CylinderGeometry(th * 0.6, th * 0.6, L, 5), M(0xffffff), [0, L / 2, 0]);
+    str.castShadow = false;
+    up.add(str);
+    knot.add(up);
+    g.add(knot);
+    return g;
+  },
   swimring(a) { // a fat red-and-white swim ring round the neck
     const s = pieceSize(a), th = s * 0.52;
     const g = new THREE.Group(), r = (a.w + (a.ht + a.hb) / 2) / 2;
@@ -1016,6 +1074,68 @@ function eyeGroup(e, d) {
 }
 
 const FACE = {
+  /**
+   * A red superhero mask (goes with the cape): a flat red piece round each eye with a big round hole, so the eye, its lids
+   * and every blink show through, a band over the snout between them, and two short ties fluttering out behind.
+   */
+  mask(model) {
+    const g = new THREE.Group(), eyes = model.built.eyes, red = M(0xe0222e, { roughness: 0.5, side: THREE.DoubleSide });
+    const r0 = eyes[0].r, ends = [];
+    const bridge = glassesBridge(model.built);
+    for (const e of eyes) {
+      const r = e.r, grp = eyeGroup(e, 0.5);
+      const back = e.side >= 0 ? 1 : -1; // (the group's x points backwards on the right eye, forwards on the left: eyeGroup's lookAt)
+      const sh = new THREE.Shape();
+      const n = 28;
+      for (let i = 0; i <= n; i++) { // the outline: wider than high, a little point at the back corner
+        const t = (i / n) * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t), pt = Math.max(0, c * back) ** 4 * 0.35;
+        sh[i ? 'lineTo' : 'moveTo'](c * r * (2.35 + pt), sn * r * (sn > 0 ? 1.5 : 1.75) + pt * r * 0.4);
+      }
+      const hole = new THREE.Path();
+      hole.absarc(0, 0, r * 1.1, 0, Math.PI * 2, true);
+      sh.holes.push(hole);
+      grp.add(mesh(new THREE.ExtrudeGeometry(sh, { depth: r * 0.16, bevelEnabled: true, bevelThickness: r * 0.05, bevelSize: r * 0.05, bevelSegments: 1, curveSegments: 6 }), red, [0, 0, -r * 0.08]));
+      for (const k of [-1, 1]) { // the ties: two short ribbons out of the back corner, fluttering
+        const tie = new THREE.Group();
+        tie.position.set(back * r * 2.5, r * 0.25, 0);
+        tie.rotation.z = (back > 0 ? 0 : Math.PI) + k * 0.35;
+        tie.userData.swing = { axis: 'y', rest: 0, k: 0.5, ph: k + e.side };
+        tie.add(mesh(new THREE.BoxGeometry(r * 1.5, r * 0.32, r * 0.08), red, [r * 0.75, 0, 0]));
+        grp.add(tie);
+      }
+      g.add(grp);
+      if (bridge) { const to = bridge.mid.clone().sub(grp.position), dn = e.dir; to.addScaledVector(dn, -to.dot(dn)).normalize(); ends.push(grp.position.clone().addScaledVector(to, r * 2.0)); }
+      else ends.push(grp.position.clone().add(new V3(-e.side * r * 1.6, 0, 0)));
+    }
+    // the band over the snout, between the eye pieces (as the glasses' bridge lies on the skin; without a head, straight across)
+    const tube = r0 * 0.6;
+    const pts = bridge
+      ? [ends[0], bridge.skin(ends[0].clone().lerp(bridge.mid, 0.5)).addScaledVector(bridge.up, tube), bridge.mid.clone().addScaledVector(bridge.up, tube), bridge.skin(ends[1].clone().lerp(bridge.mid, 0.5)).addScaledVector(bridge.up, tube), ends[1]]
+      : [ends[0], ends[0].clone().lerp(ends[1], 0.5).add(new V3(0, r0 * 0.3, r0 * 0.2)), ends[1]];
+    g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, tube, 8), red, [0, 0, 0], [0, 0, 0], [1, 1, 1]));
+    return g;
+  },
+
+  /** A big round shiny red clown nose on the tip of the snout (with a little white shine). */
+  clownnose(model) {
+    const g = new THREE.Group(), red = M(0xff2028, { roughness: 0.22 }), shine = M(0xffffff, { roughness: 0.2 });
+    const A = model.built.anchors?.nose, eyeR = model.built.eyes[0].r;
+    if (!A) { // (the pocket's picture: the nose alone)
+      g.add(mesh(new THREE.SphereGeometry(0.2, 20, 14), red));
+      g.add(mesh(new THREE.SphereGeometry(0.05, 10, 8), shine, [-0.07, 0.09, 0.14], [0, 0, 0], [1, 0.7, 0.5]));
+      return g;
+    }
+    const r = Math.max(eyeR * 1.15, Math.min(A.w * 1.15, A.h * 1.6));
+    const up = A.up.clone().normalize(), fwd = A.fwd.clone().normalize(), right = new V3().crossVectors(up, fwd).normalize();
+    const nose = new THREE.Group();
+    nose.position.copy(A.pos).addScaledVector(fwd, r * 0.55).addScaledVector(up, r * 0.15);
+    nose.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd));
+    nose.add(mesh(new THREE.SphereGeometry(r, 22, 16), red));
+    nose.add(mesh(new THREE.SphereGeometry(r * 0.25, 10, 8), shine, [r * 0.3, r * 0.45, r * 0.68], [0, 0, 0], [1, 0.7, 0.5]));
+    g.add(nose);
+    return g;
+  },
+
   /** A diving mask (a chunky yellow frame, blue glass) and a bright orange snorkel up beside the head; now and then it blows bubbles out of it (emotes.js `blub`). */
   snorkel(model) {
     const g = new THREE.Group(), F = faceFrame(model);
@@ -1159,6 +1279,7 @@ export const OUTFITS = {
   santahat: { slot: 'hat' }, chickhat: { slot: 'hat' }, // (holiday gifts, src/holidays.js)
   newyearhat: { slot: 'hat' }, jesterhat: { slot: 'hat' }, heartboppers: { slot: 'hat' }, orangecrown: { slot: 'hat' }, panhat: { slot: 'hat' },
   fancyhat: { slot: 'hat', iconTilt: 0.6 }, mitre: { slot: 'hat' }, tie: { slot: 'neck' }, // (Dutch holidays)
+  duckhat: { slot: 'hat' }, mask: { slot: 'eyes' }, balloon: { slot: 'neck' }, umbrellahat: { slot: 'hat' }, clownnose: { slot: 'eyes' }, // (the longer ladder, December 2026)
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS);
 export const NECK_IDS = Object.keys(NECK); // (the ring-like neck pieces; the cape and the wings fit themselves to the body)
@@ -1408,6 +1529,7 @@ export function applyOutfit(model, outfit) {
   model.spinners = [];
   model.flappers = [];
   model.swingers = [];
+  model.floaters = [];
   model.jingle = false;
   model.blower = null;
   if (!outfit) return;
@@ -1441,6 +1563,7 @@ export function applyOutfit(model, outfit) {
     if (c.userData.spin) model.spinners.push(c);
     if (c.userData.flap) model.flappers.push(c);
     if (c.userData.swing) model.swingers.push(c); // (it dangles: model.js)
+    if (c.userData.float) model.floaters.push(c); // (it floats straight up, a balloon on its string: model.js)
     if (c.userData.jingle) model.jingle = true; // (a bell: it rings as it walks, actor.js)
     if (c.userData.blow) model.blower = c; // (the snorkel's top: the bubbles come out there, emotes.js)
   });
