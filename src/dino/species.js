@@ -920,7 +920,7 @@ export const SPECIES = {
     },
     extras: [
       // a row of small orange spines along the middle of the back, from the neck down the tail (big on a baby too)
-      { type: 'armor', rows: 22, f0: 13.6, f1: 2.6, angles: [0], size: 0.055, spiky: true, spikeLen: 2.3, lift: 0.4, sweep: 0.35, color: 0xf08a2a, tipColor: 0xffc24a },
+      { type: 'armor', rows: 22, f0: 13.3, f1: 2.6, angles: [0], size: 0.055, spiky: true, spikeLen: 2.3, lift: 0.4, sweep: 0.35, color: 0xf08a2a, tipColor: 0xffc24a },
     ],
     // signature colour: warm elephant grey with darker bands (the Brachiosaurus is slate blue)
     skin: {

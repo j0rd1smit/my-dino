@@ -171,6 +171,10 @@ can reach it.
 | Parasaurolophus | hollow log | toots into one end, the notes come out of the other |
 | Pachycephalosaurus (#111) | round wobble-stone (a squat granite boulder with a band of moss) | dome down, a wiggle, little steps, a gentle bonk: the stone rocks, boing boing, sparkles off its top; a happy head wag, a giggle (never a friend or the child, no stars at its head) |
 | Iguanodon (#111) | heap of monkey-puzzle cones | a cone rolls to its feet, a front foot up high, a stamp: the cone cracks open, it munches the nuts |
+| Allosaurus (December 2026) | giant chew bone | picks it up, lies down like a dog and gnaws it, tail thumping, a purr; puts it back and stretches |
+| Styracosaurus (December 2026) | scratching stump | its flank against the bark, rubs back and forth like a bear, eyes shut, bark flakes; a shake |
+| Diplodocus (December 2026) | leaf pile | back to the pile, a look over its shoulder, three swishes of its tail: the leaves fly; a giggle, a hop |
+| Corythosaurus (December 2026) | blossom tree | sniffs the flowers, a nudge, petals shower down, a tickle … a happy sneeze, a giggle |
 
 - **Any size uses it.** The thing is earned by the first grown-up of a species, but a baby
   of that species (there is one dinosaur per species, so: the same animal in an old park,

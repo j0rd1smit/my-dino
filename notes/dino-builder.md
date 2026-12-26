@@ -104,6 +104,14 @@ the last two. `dev/review.html` draws the full sheets for a review (see `model-r
    (`dir [0.15, 1, 0.6]`), `len`, `r`. Two spikes pointing in and up crossed into a white X between
    the front feet: from the game camera, crossed bones on the grass. It shrinks to a nub on a baby.
    `spike()` takes `fade` (> 1: the tip colour only near the tip).
+   December 2026 (the four after the first ten): a **horn** takes its own `col` and `tip` colours,
+   `blunt` (a rounded end: the Allosaurus' orange brow horns, which must read as a soft ridge, never
+   as devil horns) and `fade`. A **frill** takes `spikes` (the Styracosaurus' crown): `{ at, sizes,
+   len, r, up, col, tip, fade }`, `at` a list of fractions of the frill's span (0 = the top
+   middle; every other one is mirrored), each spike grown from the rim outward along the frill and
+   `up` towards the sky, named `spike` (so check-outfits keeps hats out of it). A **crest** takes
+   `grow` (how big it is on a baby, default 0.26): the Corythosaurus' helmet stays at 0.62, so the
+   baby already has its round crest.
 5. **Derived data** returned for the rig: `dims` (length, height, hipY, chin, bodyR, front, …),
    `legs`, `eyes`, `chains`, `rest` (profiles the pose solvers need), and `anchors` for
    outfits (`hat`, `glasses`, `neck`, `back`). `spec.scarfAt` moves the neck anchor
@@ -133,6 +141,10 @@ what tells them apart, so do not add a second palette that drifts towards a neig
 | Spinosaurus | blue-violet | orange / red banded sail |
 | Pachycephalosaurus | rose pink | dome: the head's pink below, freckled ochre top; rose-brown knobs at the back corners |
 | Iguanodon | plum purple | pale lilac stripes, ivory thumb spikes with dark tips, a light horn beak |
+| Allosaurus | charcoal | bright yellow stripes, cream belly, blunt orange brow horns |
+| Styracosaurus | raspberry red | dark spots, gold-rimmed frill with six cream spikes tipped gold |
+| Diplodocus | warm grey | bands, a row of little orange spines down its back |
+| Corythosaurus | turquoise | dark stripes, a helmet crest from turquoise to red-orange |
 
 A 512×256 canvas per individual: back → flank → belly gradient from the palette (shifted
 only a little by the individual's `seed`, so every individual keeps the species colour),
@@ -254,6 +266,10 @@ for a T. rex is its bow), so a wish, a chest tap or a test can never ask for the
 | Spinosaurus | **paw**: a big clawed hand up beside the head (`arm [2.8, 0.4, 1.2], rear 0.45`) | sits upright (0.9), sail high | arms long enough; a hind foot hid under the belly |
 | Pachycephalosaurus | **bow** (deep, 0.65: it shows the child its dome) | sits up like a teddy (0.95) | arms far too small for a paw |
 | Iguanodon | **paw** = thumbs up: stands up, one hand held out low at the shoulder (`ang 35, out 0.8, rear 0.85, tuck 1`) and **twisted** (`twist −1.1`) so the thumb spike points at the sky | sits on its haunches (0.95) | see "The thumb" below |
+| Allosaurus | **paw**: its long arm held out (`arm [2.5, 0.3, 1.2], rear 0.4, lean 0.25`) | sits up (1.0) | unlike the T. rex its arms are long enough |
+| Styracosaurus | **paw** as the Triceratops | dog's sit | built from the Triceratops |
+| Diplodocus | **paw** as the Brachiosaurus | rump down (0.7) | built from the Brachiosaurus |
+| Corythosaurus | **paw** as the Parasaurolophus | on its haunches | built from the Parasaurolophus |
 
 **The Iguanodon's thumb** (#111). A spike that points along the arm (down when the arm hangs) can
 never point up with the arm raised high: lifted beside the head it pointed down past the mouth
@@ -315,6 +331,10 @@ grown-up's stomp: front up), `flop` (lying on its side), `wink` (the camera-side
 | Spinosaurus | jump | jump | flop (on its side, the sail lies out like a fan) | roll: the sail would go into the ground |
 | Pachycephalosaurus | jump | jump | **bonk**, roll | |
 | Iguanodon | jump | jump | **thumbs**, flop (on its side) | |
+| Allosaurus | jump | jump | **clap**, flop | |
+| Styracosaurus | jump | stomp (0.35) | **crown**, flop (pancake) | roll: the spikes would go into the ground |
+| Diplodocus | jump | stomp (0.25) | **swish**, flop (pancake) | roll: the neck goes into the ground |
+| Corythosaurus | jump | jump | **trumpet**, flop, roll | |
 
 **Own tricks** (#111): the two species after the first eight each learn a trick of their own first.
 - **bonk** (Pachycephalosaurus, `trickPose` 'bonk', 4.6 s): a ball pops up on the grass in front of
@@ -327,13 +347,29 @@ grown-up's stomp: front up), `flop` (lying on its side), `wink` (the camera-side
   round: scale it by `BALL_R` (the first version filled the close-up with a giant beach ball).
 - **thumbs** (Iguanodon, the `thumbs` channel, 4.4 s): the paw's stance with both hands at once (both
   twisted), a sparkle at each thumb, a proud call, a little pump of the hands, a hop.
+- December 2026, the four after the first ten (TRICKS is append-only: the ids are in saves):
+  - **clap** (Allosaurus, the `clap` / `clapIn` channels, 4.2 s): it leans in (bodyPitch 0.28), both
+    free arms come up and in (`CLAP` in model.js: raise, elbow, open, shut) and the hands meet in
+    front of the chest at each of `CLAPS` (0.95, 1.4, 1.85, 2.3 s): a soft tap and a sparkle between
+    them; a giggle. Tuning history: raised less than ~1.6 rad the hands met at the belly, out of
+    sight; more than ~2.2 they went into the chest; with the head tipped up the teeth showed too
+    much (it looks level now).
+  - **crown** (Styracosaurus, 4.6 s): a bow, nose a little down (lookPitch +0.16: more hid the face),
+    so the spiked frill faces the child; the `glow` channel lights the hard parts (`hardMat.emissive`,
+    `spec.glow`, a warm orange) with a chime, a happy shake, and the glow goes out.
+  - **swish** (Diplodocus, the `swish` channel, 4.4 s): a look over the shoulder, then the tail
+    swings far to one side, back across and to rest (the channel adds to the tail bones' follow,
+    more towards the tip); soft whooshes with a sparkle off the tail tip. Never a crack: the owner's
+    brief, a whip crack would startle.
+  - **trumpet** (Corythosaurus, 4.4 s): head up, three notes out of the crest at `TOOTS` (its own
+    voice, pitch 0.9 → 1.06 → 1.26, the last long), music notes from the hat anchor (the crest top).
 - Their ball play: `spec.ballBonk` turns the Pachycephalosaurus' kick into a bonk (ballplay.js: head
   down, a wiggle, two little steps, the kick with a boing, a hop).
 
 `spec.learns` lists what a grown-up learns, in order (default `['flop', 'roll']`, minus its own
 tricks, at most three). A species' own big trick (the realism notes' "headbutt", "show off the
 crest" …) was meant as a third: none of the first eight has a cheap one yet, so each learns one or two
-(the Pachycephalosaurus and the Iguanodon do: bonk and thumbs, above).
+(the Pachycephalosaurus and the Iguanodon do: bonk and thumbs, above; so do the four after the first ten).
 Sheets: `dev/lab.html?grid=1&trick=flop&t=2.6&game=1`, `&trick=jump&t=1.0` (`&stage=1` for kids),
 `&pose=stomp&stage=2`; the full smoke test checks a jump leaves the ground, a stomp keeps the hind
 feet down, a flop lies on its side (or belly down) with one eye open, a roll is onto its back.
