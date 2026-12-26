@@ -318,6 +318,19 @@ export class AudioSys {
       }
       case 'pfft': this._noise(t, 0.16, 260, 0.9, 0.3 * g); this._tone(t, 150, 85, 0.18, 0.16 * g, 'sawtooth'); break; // a small, comical one
       case 'chime': [1568, 1976, 2349, 3136].forEach((f, i) => this._bell(t + i * 0.07, f, 0.9, 0.09 * g)); break; // the crystals: a glassy little run up
+      // (the longer ladder's second wave)
+      case 'sea': { // the conch: the soft "whoosh" of the sea, a slow swell up and away
+        const c = this.ctx, n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;
+        const f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(1100, t + 0.7); f.frequency.linearRampToValueAtTime(400, t + 1.6);
+        const gg = c.createGain(); gg.gain.setValueAtTime(0.0001, t); gg.gain.exponentialRampToValueAtTime(0.16 * g, t + 0.6); gg.gain.exponentialRampToValueAtTime(0.0001, t + 1.7);
+        n.connect(f); f.connect(gg); gg.connect(this.master); n.start(t); n.stop(t + 1.8);
+        break;
+      }
+      case 'tune': [784, 659, 784, 988, 880, 784, 659, 784].forEach((f, i) => { this._bell(t + i * 0.19, f, 0.4, 0.1 * g); this._tone(t + i * 0.19, f / 2, f / 2, 0.15, 0.05 * g, 'triangle'); }); break; // the carousel: a little fairground waltz, one and a half seconds
+      case 'horn': this._tone(t, 220, 214, 0.55, 0.13 * g, 'triangle'); this._tone(t, 330, 322, 0.55, 0.06 * g, 'sine'); break; // the lighthouse: one soft, low "hoooo"
+      case 'burner': this._noise(t, 0.45, 380, 0.7, 0.22 * g); this._noise(t + 0.05, 0.35, 1200, 1, 0.05 * g, 'bandpass'); break; // the hot-air balloon's flame: a soft "fwoosh"
+      case 'clatter': for (let i = 0; i < 5; i++) { const f = rand(700, 1100); this._tone(t + i * 0.055 + rand(0, 0.03), f, f * 0.7, 0.07, 0.13 * g, 'triangle'); } this._noise(t, 0.12, 900, 0.8, 0.12 * g); break; // the bowling pins go over: a soft wooden clatter
+      case 'putt': for (let i = 0; i < 5; i++) this._tone(t + i * 0.1, 95, 70, 0.07, 0.16 * g, 'sawtooth'); break; // the toy digger's little engine: putt-putt-putt
       case 'dress': this._bell(t, 988, 0.3, 0.13 * g); this._bell(t + 0.08, 1319, 0.4, 0.13 * g); break;
       case 'shutter': this._noise(t, 0.025, 3200, 0.9, 0.3 * g, 'highpass'); this._tone(t, 2200, 1200, 0.025, 0.08 * g, 'square'); this._noise(t + 0.08, 0.035, 2400, 0.9, 0.22 * g, 'highpass'); break; // the camera (#19): click-clack, short and soft
       case 'rain': // a soft hiss and a pitter-patter (played over and over while it rains: world/weather.js)
