@@ -81,9 +81,9 @@ export async function placesSteps({ browser, base, check }) {
   // 3. every place full or with a box waiting: no nest anywhere (nobody homeless); it comes once a box is opened
   const fav = Object.keys(SPECIES).map((sp) => SPECIES[sp].favourite).filter(Boolean);
   const sp9 = Object.keys(SPECIES).slice(0, 9), home = ['valley', 'valley', 'valley', 'valley', 'beach', 'beach', 'beach', 'beach', 'snow'];
-  await openPark({ v: 5, open: OPEN, unlocked: ['look', 'cowboy', 'flowerbed', 'trampoline', 'beach', 'snow', 'desert', ...fav], intro: 9, wishes: 60, stars: 0, rewards: 7,
+  await openPark({ v: 5, open: OPEN, unlocked: ['look', 'cowboy', 'flowerbed', 'trampoline', 'beach', 'snow', 'desert', 'jungle', ...fav], intro: 9, wishes: 60, stars: 0, rewards: 7,
     area: 'valley', settings: { ouch: false, poop: false },
-    areas: { valley: { decor: [], pending: null }, beach: { decor: [], pending: null }, snow: { decor: [], pending: { kind: 'gift', sp: [] } }, desert: { decor: [], pending: { kind: 'gift', sp: [] } } },
+    areas: { valley: { decor: [], pending: null }, beach: { decor: [], pending: null }, snow: { decor: [], pending: { kind: 'gift', sp: [] } }, desert: { decor: [], pending: { kind: 'gift', sp: [] } }, jungle: { decor: [], pending: { kind: 'gift', sp: [] } } },
     dinos: sp9.map((sp, i) => ({ id: i + 1, sp, seed: i + 3, xp: 150, area: home[i] })) });
   const pure = await state(`(() => { const as = (patch) => { const save = JSON.parse(JSON.stringify(game.save)); patch(save); return game._eggArea.call(Object.assign(Object.create(game), { save })); };
     return { due: game._eggDue(), none: as(() => {}), snowFree: as((s) => { s.areas.snow.pending = null; }), inSnow: as((s) => { s.area = 'snow'; }) }; })()`);
@@ -91,7 +91,7 @@ export async function placesSteps({ browser, base, check }) {
   await gameSeconds(4);
   const four = JSON.parse(await state(where));
   check('every place full or with a gift box waiting: the nest waits (no place is lost, nobody is homeless); a box opened, or he stands in its place, and it fits',
-    pure.due === true && pure.none === null && pure.snowFree === 'snow' && pure.inSnow === 'snow' && !Object.values(four.pending).includes('egg') && four.owned.length === 4 && await state(roomOk),
+    pure.due === true && pure.none === null && pure.snowFree === 'snow' && pure.inSnow === 'snow' && !Object.values(four.pending).includes('egg') && four.owned.length === 5 && await state(roomOk),
     JSON.stringify({ pure, four }));
   await tapWin('snow');
   await wait('game.save.area === "snow" && !game.travelling', 20000);
