@@ -1580,6 +1580,17 @@ low end. Pairs: `seesawSimilar` (looser than `similar`; `SEESAW_MIXED_EATERS` on
 counts; asleep, sore, muddy, wishing, eating, away or growing do not); the tug rope's `tapRope` likewise answers a tap
 during `tugWait` without starting the wait again.
 
+**The sprinkler and the hula hoop** (December 2026, `src/world/gifttoys.js`). The two classes live there, and their
+`Items` methods are one object, `GIFT_TOYS`, mixed in at the end of items.js with `Object.assign(Items.prototype, …)`, so
+items.js only gained the lists (`sprinklers`, `hoops`), their lines in `toysOut`, `pick`, `update`, `clear`, the cap's
+`_inUse` (`spinning`, `sprayT`, `runners`) and the carry/tidy branches. Actor states: `sprinkle` (a run to the near edge
+of the spray, beside the sprinkler, then through: two `goTo` legs, `Items.sprinklerStep`), `tohoop` and `hoop`
+(`Items.hoopStep`). Worn, the hoop is placed every frame from the dinosaur's bones: `hoopSpot(model)` (cached on the
+model) takes the body's ring a third of the way from the hips to the chest (`anchors.body.at`) or, when the neck's middle
+stands above 1.5× the hip height (the Brachiosaurus), `anchors.neckAt(0.4)`; the hoop's plane is square to the spine
+there, sized 1.6× the body's half thickness, and its centre circles the spine (an eccentric ring with a small tilt), so
+it reads as a hoop on every body shape without a pose per species. The sprinkler's hiss is `audio.sfx('spray', { dur })`.
+
 ## Squabbles and small ouches (`src/dino/care.js`)
 
 - `Squabble(game, a, b, { ouch, about })` is a little director for two actors: phases

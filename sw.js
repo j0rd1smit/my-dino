@@ -18,7 +18,7 @@ const CORE = [
   'src/dino/outfits.js', 'src/dino/fit.js', 'src/dino/skin.js', 'src/dino/species.js',
   'src/engine/audio.js', 'src/engine/director.js', 'src/engine/i18n.js', 'src/engine/mic.js', 'src/engine/save.js', 'src/engine/slot.js', 'src/engine/photos.js', 'src/engine/screen.js', 'src/engine/speech.js', 'src/engine/testflags.js',
   'src/scenes/lookout.js', 'src/scenes/reward.js', 'src/scenes/visit.js', 'src/ui/coach.js', 'src/ui/hud.js', 'src/ui/icons.js',
-  'src/world/beds.js', 'src/world/decor.js', 'src/world/fx.js', 'src/world/garden.js', 'src/world/items.js', 'src/world/props.js', 'src/world/seesaw.js', 'src/world/sights.js', 'src/world/visitors.js', 'src/world/weather.js', 'src/world/world.js',
+  'src/world/beds.js', 'src/world/decor.js', 'src/world/fx.js', 'src/world/garden.js', 'src/world/gifttoys.js', 'src/world/items.js', 'src/world/props.js', 'src/world/seesaw.js', 'src/world/sights.js', 'src/world/visitors.js', 'src/world/weather.js', 'src/world/world.js',
 ];
 
 const CLIP = /\/assets\/voice\/[a-z]+\/[0-9a-f]+\.mp3$/;

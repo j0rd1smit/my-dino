@@ -49,6 +49,7 @@ const moonFace = () => {
 // The dinosaurs' favourite things are "triangle soup" like the scenery (props.js): one mesh
 // with vertex colours each, so a thing costs a single draw call.
 const soupMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
+const glossyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0 });
 const wetMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0, side: THREE.DoubleSide });
 const soup = (g, fn, mat = soupMat) => {
   const b = new GeoBuf();
@@ -236,6 +237,18 @@ export function makeCone() {
  * Builders return a Group standing on y = 0, roughly 1–2 m big.
  * userData.tick(group, time, dt) animates it; userData.poke = what a tap does.
  */
+/**
+ * One balloon (the balloons decoration's; also the balloon a dinosaur can wear, dino/outfits.js): radius r, its knot at
+ * the origin and the balloon above it. Added to `parent` if given.
+ */
+export function balloonMesh(hex, r = 0.27, parent = null) {
+  const g = new THREE.Group();
+  add(g, sphere(r), M(hex, { roughness: 0.3 }), [0, r * (0.34 / 0.27), 0], [0, 0, 0], [1, 1.18, 1]);
+  add(g, new THREE.ConeGeometry(r * (0.05 / 0.27), r * (0.08 / 0.27), 6), M(hex));
+  parent?.add(g);
+  return g;
+}
+
 const BUILD = {
   balloons() {
     const g = new THREE.Group();
@@ -246,8 +259,7 @@ const BUILD = {
       const b = new THREE.Group();
       const a = (i / 3) * Math.PI * 2;
       const top = new V3(Math.cos(a) * 0.3, 1.5 + i * 0.22, Math.sin(a) * 0.2);
-      add(b, sphere(0.27), M(c, { roughness: 0.3 }), top.toArray(), [0, 0, 0], [1, 1.18, 1]);
-      add(b, new THREE.ConeGeometry(0.05, 0.08, 6), M(c), [top.x, top.y - 0.34, top.z]);
+      balloonMesh(c, 0.27, b).position.set(top.x, top.y - 0.34, top.z);
       const len = top.length();
       const s = add(b, new THREE.CylinderGeometry(0.006, 0.006, len, 4), M(0xffffff), [top.x / 2, top.y / 2, top.z / 2]);
       s.quaternion.setFromUnitVectors(new V3(0, 1, 0), top.clone().normalize());
@@ -1110,6 +1122,229 @@ const BUILD = {
     return g;
   },
 
+  // ---- the longer ladder (December 2026) ----
+
+  /**
+   * A toy rocket on a launch pad: white with a red nose and fins and a round blue window. A tap: whoosh, smoke puffs, up it
+   * goes about two metres, a striped parachute pops open at the top and it floats back down, swaying, onto its pad.
+   */
+  rocket() {
+    const g = new THREE.Group(), w = new THREE.Group(); w.scale.setScalar(1.3); g.add(w);
+    const grey = col(0x9aa3ad), greyD = col(0x6f7882), yel = col(0xffd23f), white = col(0xf6f6f8), red = col(0xe8323c), blue = col(0x52b8ff), dark = col(0x3a3f48);
+    soup(w, (b) => { // the pad: a round grey stand with yellow lights round its rim
+      b.add(new THREE.CylinderGeometry(0.42, 0.46, 0.08, 20), M4([0, 0.04, 0], [1, 1, 1]), (v) => (v.y > 0 ? grey : greyD));
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; b.add(ICO, M4([Math.cos(a) * 0.38, 0.09, Math.sin(a) * 0.38], [0.04, 0.03, 0.04]), () => yel); }
+    });
+    const ship = new THREE.Group(); w.add(ship);
+    soup(ship, (b) => {
+      b.add(new THREE.CylinderGeometry(0.1, 0.13, 0.1, 14), M4([0, 0.13, 0], [1, 1, 1]), () => dark); // the nozzle
+      b.add(new THREE.CylinderGeometry(0.17, 0.2, 0.62, 18), M4([0, 0.49, 0], [1, 1, 1]), (v) => (v.y > 0.18 && v.y < 0.24 ? red : white));
+      b.add(new THREE.ConeGeometry(0.17, 0.34, 18), M4([0, 0.97, 0], [1, 1, 1]), () => red);
+      b.add(new THREE.CylinderGeometry(1, 1, 1, 16), M4([0, 0.55, 0.17], [0.085, 0.03, 0.085], [Math.PI / 2, 0, 0]), (v) => (v.y > 0.3 && Math.hypot(v.x, v.z) < 0.75 ? blue : grey)); // the window
+      for (let i = 0; i < 3; i++) { // three fins
+        const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
+        b.add(BOX, M4([Math.cos(a) * 0.22, 0.27, Math.sin(a) * 0.22], [0.14, 0.26, 0.03], [0, -a, 0]).multiply(M4([0, 0, 0], [1, 1, 1], [0, 0, 0.35])), () => red);
+      }
+    });
+    const chute = new THREE.Group(); chute.position.y = 1.55; chute.visible = false; ship.add(chute);
+    soup(chute, (b) => { // a striped dome and four strings down to the nose
+      const dome = new THREE.SphereGeometry(0.5, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+      const C = [red, white, yel, white];
+      b.add(dome, M4([0, 0, 0], [1, 0.7, 1]), (v) => C[Math.floor(((Math.atan2(v.z, v.x) / (Math.PI * 2)) * 8 + 8.5)) % 4]);
+      dome.dispose();
+      for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; stick(b, new V3(Math.cos(a) * 0.48, 0.02, Math.sin(a) * 0.48), new V3(0, -0.42, 0), 0.008, white); }
+    });
+    const smoke = puffer(w, 12), base = new V3();
+    let phase = 'rest', T = 0, y = 0, open = 0, trail = 0, sway = 0;
+    g.userData.launches = 0; // (tests)
+    g.userData.height = () => y;
+    g.userData.tick = (o, t, dt = 0.016) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) {
+        o.userData.kick = 0;
+        if (phase === 'rest') { phase = 'up'; T = 0; o.userData.launches++; for (let k = 0; k < 6; k++) smoke.puff(base.set((k % 3 - 1) * 0.15, 0.12, (k % 2 - 0.5) * 0.2), 0.3 + k * 0.04, k % 2 ? 0xffffff : 0xfff0d8, 0.25 + k * 0.05, 1.4); }
+        else sway = 1; // (in the air: it wiggles under its parachute; the poke sparkles)
+      }
+      T += dt;
+      if (phase === 'up') {
+        const k = Math.min(1, T / 0.9);
+        y = 2 * (1 - (1 - k) * (1 - k));
+        if ((trail -= dt) < 0) { trail = 0.07; smoke.puff(base.set(0, y + 0.1, 0), 0.18, 0xffffff, -0.1, 0.9); }
+        ship.rotation.z = 0.05 * Math.sin(T * 30);
+        if (k >= 1) { phase = 'down'; T = 0; chute.visible = true; o.userData.sfx = 'pop'; }
+      } else if (phase === 'down') {
+        open = Math.min(1, open + dt * 4);
+        y = Math.max(0, y - dt * (0.25 + 0.3 * open));
+        sway *= Math.exp(-dt * 1.5);
+        ship.rotation.z = (0.12 + 0.2 * sway) * Math.sin(T * 2.4);
+        ship.rotation.x = 0.06 * Math.cos(T * 1.9);
+        if (y <= 0) { phase = 'rest'; o.userData.sfx = 'bounce'; smoke.puff(base.set(0, 0.1, 0), 0.32, 0xf4f4f4, 0.2, 1.1); }
+      } else {
+        open = Math.max(0, open - dt * 5);
+        ship.rotation.z *= Math.exp(-dt * 8); ship.rotation.x *= Math.exp(-dt * 8);
+      }
+      chute.visible = open > 0.01;
+      chute.scale.set(0.2 + 0.8 * open, open, 0.2 + 0.8 * open);
+      ship.position.y = y;
+      smoke.tick(dt);
+    };
+    g.userData.dispose = () => smoke.dispose();
+    g.userData.poke = 'rocket';
+    g.userData.pickY = 0.5;
+    return g;
+  },
+
+  /**
+   * A playground slide: a ladder at the back, a little platform, a red chute down to the front (along +x). A baby or a kid
+   * now and then climbs up and slides down (dino/favourites.js VISITS); a grown-up gives the ball on the platform a nudge
+   * and it rolls down the chute. A tap: whoever is near comes (a little one rides, a grown-up nudges the ball); nobody
+   * free: the ball rolls down by itself.
+   */
+  slide() {
+    const g = new THREE.Group(), S = SLIDE;
+    const red = col(0xf0443c), redD = col(0xc8302e), yel = col(0xffd23f), blue = col(0x3f8fe0), blueD = col(0x2f6fb8), white = col(0xffffff);
+    soup(g, (b) => {
+      const N = 14, W = S.w;
+      for (let i = 0; i < N; i++) { // the chute: a trough with low sides
+        const xa = S.x0 + ((S.x1 - S.x0) * i) / N, xb = S.x0 + ((S.x1 - S.x0) * (i + 1)) / N, ya = slideY(xa), yb = slideY(xb);
+        b.quad(new V3(xa, ya, -W), new V3(xa, ya, W), new V3(xb, yb, W), new V3(xb, yb, -W), i % 2 ? red : col(0xff5a4e));
+        for (const s of [-1, 1]) {
+          b.quad(new V3(xa, ya, s * W), new V3(xb, yb, s * W), new V3(xb, yb + 0.12, s * W), new V3(xa, ya + 0.12, s * W), redD);
+          stick(b, new V3(xa, ya + 0.12, s * W), new V3(xb, yb + 0.12, s * W), 0.022, yel);
+        }
+        b.quad(new V3(xa, ya - 0.03, W), new V3(xa, ya - 0.03, -W), new V3(xb, yb - 0.03, -W), new V3(xb, yb - 0.03, W), redD); // (its underside)
+      }
+      const P0 = S.ladder + 0.18, P1 = S.x0; // the platform
+      b.add(BOX, M4([(P0 + P1) / 2, S.top - 0.03, 0], [P1 - P0 + 0.04, 0.06, W * 2 + 0.16]), (v) => (v.y > 0 ? yel : col(0xd9a92a)));
+      for (const x of [P0, P1]) for (const z of [-1, 1]) stick(b, new V3(x, 0, z * (W + 0.06)), new V3(x, S.top + 0.32, z * (W + 0.06)), 0.035, blue, blueD); // posts, up past the platform for the rails
+      for (const z of [-1, 1]) { stick(b, new V3(P0, S.top + 0.3, z * (W + 0.06)), new V3(P1, S.top + 0.3, z * (W + 0.06)), 0.025, blue); b.add(ICO, M4([P1, S.top + 0.33, z * (W + 0.06)], [0.05, 0.05, 0.05]), () => yel); }
+      for (const z of [-1, 1]) stick(b, new V3(S.ladder - 0.22, 0, z * (W + 0.06)), new V3(P0, S.top, z * (W + 0.06)), 0.03, blue, blueD); // the ladder
+      for (let k = 1; k <= 4; k++) { const u = k / 5, x = S.ladder - 0.22 + (P0 - S.ladder + 0.22) * u; stick(b, new V3(x, S.top * u, -(W + 0.06)), new V3(x, S.top * u, W + 0.06), 0.022, white); }
+      for (const z of [-1, 1]) stick(b, new V3(S.x1 - 0.05, slideY(S.x1) - 0.02, z * W), new V3(S.x1 - 0.05, 0, z * W), 0.03, blue, blueD); // a foot at the bottom
+    });
+    // the ball: it waits on the platform; a nudge rolls it down the chute, off the end, a bounce, and it pops back up there
+    const ball = new THREE.Group(); g.add(ball);
+    const BR = 0.12;
+    soup(ball, (b) => b.add(ICO, M4([0, 0, 0], [BR, BR, BR]), (v) => (v.y > 0.35 ? col(0x3fa0ff) : v.y < -0.35 ? col(0xffd23f) : col(0xff4f8a))), glossyMat);
+    const rest = new V3(S.x0 - 0.18, S.top + BR, 0.08);
+    let roll = -1, pop = 1, spin = 0;
+    g.userData.rolls = 0; // (tests)
+    g.userData.ball = ball;
+    g.userData.rolling = () => roll >= 0;
+    g.userData.tick = (o, t, dt = 0.016) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.roll) { o.userData.roll = 0; if (roll < 0) { roll = 0; o.userData.rolls++; o.userData.sfx = 'whee'; } }
+      if (roll >= 0) {
+        roll += dt;
+        const k1 = 0.25, k2 = k1 + 0.95, k3 = k2 + 0.55; // along the platform, down the chute, a bounce off the end
+        if (roll < k1) ball.position.set(rest.x + (S.x0 - rest.x) * (roll / k1), S.top + BR, rest.z * (1 - roll / k1));
+        else if (roll < k2) { const u = (roll - k1) / (k2 - k1), e = u * u * (1.6 - 0.6 * u), x = S.x0 + (S.x1 - S.x0) * e; ball.position.set(x, slideY(x) + BR, 0); }
+        else if (roll < k3) { const u = (roll - k2) / (k3 - k2), x = S.x1 + 0.7 * u; ball.position.set(x, BR + Math.sin(u * Math.PI) * 0.28 + (slideY(S.x1) * (1 - u) * (1 - u)), 0); if (u > 0.5 && pop === 1) o.userData.sfx = 'bounce'; if (u > 0.5) pop = 0.999; }
+        else { pop = Math.max(0, pop - dt * 4); if (pop <= 0) { roll = -1; ball.position.copy(rest); } }
+        spin += dt * 9;
+      } else pop = Math.min(1, pop + dt * 3);
+      if (roll < 0) ball.position.copy(rest);
+      ball.rotation.z = -spin;
+      ball.scale.setScalar(Math.max(0.01, pop));
+    };
+    g.userData.poke = 'slide';
+    g.userData.pickY = 0.55;
+    g.userData.pickR = 1.05; // (it is long: a finger anywhere on it)
+    g.userData.alongRim = true; // (turned along the fence: Decor._turn)
+    return g;
+  },
+
+  /** A cluster of purple crystals on a rock: a tap and they chime and light up; at night they glow softly. */
+  crystals() {
+    const g = new THREE.Group(), w = new THREE.Group(); w.scale.setScalar(1.3); g.add(w);
+    const rockA = col(0x8a8296), rockB = col(0x6e6680), rockC = col(0xa59cb2);
+    soup(w, (b) => {
+      for (const [x, z, s, r] of [[0, 0, 0.42, 0], [0.32, 0.12, 0.24, 1], [-0.3, 0.16, 0.22, 2], [0.06, -0.26, 0.24, 3], [-0.18, -0.2, 0.18, 4]]) b.add(ICO0, M4([x, 0.04, z], [s, s * 0.45, s * 0.9], [0, r, 0]), (v, i) => [rockA, rockB, rockC][Math.floor(i / 3) % 3]);
+    });
+    const mat = glowMat();
+    const P = [0xa35cff, 0xc59bff, 0x8a3ff0, 0xe2c9ff].map(col);
+    const shards = [[0, 0, 0.95, 0.12, 0.05, 0.08, 0], [0.2, 0.08, 0.62, 0.09, 0.35, 0.25, 1], [-0.2, 0.1, 0.7, 0.1, -0.3, 0.3, 2], [0.08, -0.16, 0.5, 0.08, 0.15, -0.4, 3], [-0.12, -0.12, 0.42, 0.07, -0.2, -0.35, 1], [0.32, -0.05, 0.36, 0.065, 0.55, -0.1, 2], [-0.34, 0.0, 0.32, 0.06, -0.6, 0.05, 3]];
+    soup(w, (b) => {
+      const prism = new THREE.CylinderGeometry(1, 1.05, 1, 6), tip = new THREE.ConeGeometry(1, 1.5, 6);
+      for (const [x, z, h, r, tz, tx, c] of shards) {
+        const base = M4([x, 0.06, z], [1, 1, 1], [tx, 0, tz]), C = P[c], L = C.clone().lerp(col(0xffffff), 0.35);
+        b.add(prism, base.clone().multiply(M4([0, h / 2, 0], [r, h, r])), (v) => (v.y > 0.3 ? L : C));
+        b.add(tip, base.clone().multiply(M4([0, h + r * 0.75, 0], [r, r, r])), (v) => (v.y > 0.2 ? col(0xffffff).lerp(C, 0.4) : L));
+      }
+      prism.dispose(); tip.dispose();
+    }, mat);
+    let lit = null, flash = 0;
+    const light = () => { // a soft purple light on the grass round it (made the first time it glows)
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.8), new THREE.MeshBasicMaterial({ map: soft(), color: 0xb070ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      pool.rotation.x = -Math.PI / 2; pool.position.y = 0.03; pool.renderOrder = 1; g.add(pool);
+      return pool;
+    };
+    g.userData.chimes = 0; // (tests)
+    g.userData.glow = () => mat.emissiveIntensity;
+    g.userData.tick = (o, t, dt = 0.016, night = 0) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) { o.userData.kick = 0; flash = 1; o.userData.chimes++; }
+      flash = Math.max(0, flash - dt * 0.6);
+      mat.emissiveIntensity = 0.08 + night * (0.45 + 0.08 * Math.sin(t * 1.3)) + flash * 0.85;
+      mat.color.setScalar(1 - 0.35 * night);
+      const want = night * 0.55 + flash * 0.5;
+      if (want > 0.01) { lit ??= light(); lit.visible = true; lit.material.opacity = want; } else if (lit) lit.visible = false;
+    };
+    g.userData.dispose = () => { mat.dispose(); if (lit) lit.material.dispose(); };
+    g.userData.poke = 'chime';
+    g.userData.pickY = 0.45;
+    return g;
+  },
+
+  /** A round cactus in a pot: a tap and it wobbles, and a pink flower pops open on top (it closes again after a while). */
+  cactus() {
+    const g = new THREE.Group(), w = new THREE.Group(); g.add(w);
+    const pot = col(0xd8743e), potD = col(0xb85a2c), soil = col(0x5a3a24), g1 = col(0x4fae4a), g2 = col(0x3a8f3c), spine = col(0xfff6dc);
+    const R = 0.34, cy = 0.33 + R * 0.9;
+    soup(w, (b) => {
+      b.add(new THREE.CylinderGeometry(0.3, 0.23, 0.3, 18), M4([0, 0.15, 0], [1, 1, 1]), (v) => (v.y < -0.1 ? potD : pot));
+      b.add(new THREE.CylinderGeometry(0.34, 0.33, 0.07, 18), M4([0, 0.3, 0], [1, 1, 1]), () => potD);
+      b.add(new THREE.CylinderGeometry(0.31, 0.31, 0.02, 18), M4([0, 0.33, 0], [1, 1, 1]), () => soil);
+      const body = new THREE.SphereGeometry(1, 24, 14), p = body.attributes.position, v = new V3();
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const a = Math.atan2(v.z, v.x), k = 1 + 0.07 * Math.cos(a * 8) * Math.sqrt(1 - v.y * v.y); p.setXYZ(i, v.x * k, v.y, v.z * k); } // eight soft ribs
+      body.computeVertexNormals();
+      b.add(body, M4([0, cy, 0], [R, R * 0.92, R]), (q) => (Math.cos(Math.atan2(q.z, q.x) * 8) > 0.3 ? g1 : g2));
+      body.dispose();
+      for (let r = 0; r < 8; r++) for (const yy of [-0.45, 0, 0.45]) { // little white spine tufts on the ribs
+        const a = (r / 8) * Math.PI * 2, c = Math.sqrt(1 - yy * yy);
+        b.add(ICO0, M4([Math.cos(a) * R * 1.06 * c, cy + yy * R * 0.92, Math.sin(a) * R * 1.06 * c], [0.022, 0.022, 0.022]), () => spine);
+      }
+      b.add(new THREE.SphereGeometry(1, 12, 8), M4([R * 0.86, cy - R * 0.25, R * 0.3], [0.1, 0.1, 0.1]), () => g1); // a little bud on its side
+    });
+    const flower = new THREE.Group(); flower.position.y = cy + R * 0.88; w.add(flower);
+    const fl = new THREE.Group(); fl.scale.setScalar(1.7); flower.add(fl); // (big: it has to read from across the room)
+    const petals = [];
+    for (let i = 0; i < 7; i++) {
+      const piv = new THREE.Group(); piv.rotation.y = (i / 7) * Math.PI * 2; fl.add(piv);
+      const p = new THREE.Group(); piv.add(p); petals.push(p);
+      soup(p, (b) => b.add(ICO, M4([0, 0.1, 0], [0.05, 0.11, 0.025]), (v) => (v.y > 0.3 ? col(0xff8fc8) : col(0xff4fa0))));
+    }
+    soup(fl, (b) => b.add(ICO, M4([0, 0.02, 0], [0.045, 0.035, 0.045]), () => col(0xffd23f)));
+    let bloom = 0, openT = 0, tilt = 0, tv = 0;
+    g.userData.blooms = 0; // (tests)
+    g.userData.bloom = () => bloom;
+    const shape = () => { for (const p of petals) p.rotation.x = 0.15 + 1.25 * bloom; flower.scale.setScalar(0.35 + 0.65 * Math.min(1, bloom * 1.6)); };
+    shape();
+    g.userData.tick = (o, t, dt = 0.016) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) { o.userData.kick = 0; openT = 7; tv += 3.2; o.userData.blooms++; }
+      openT -= dt;
+      const want = openT > 0 ? 1 : 0;
+      bloom += (want - bloom) * Math.min(1, dt * (want > bloom ? 9 : 1.5));
+      tv += (-30 * tilt - 3 * tv) * dt; tilt += tv * dt; // (a wobble that settles)
+      w.rotation.z = tilt * 0.35; w.rotation.x = tilt * 0.12;
+      shape();
+    };
+    g.userData.poke = 'cactus';
+    g.userData.pickY = 0.5;
+    return g;
+  },
+
   // ---- the favourite things (dino/favourites.js): each is what one species loves and uses ----
 
   /** Brachiosaurus: a tall tree with leaves at three heights, so the baby, the kid and the grown-up each reach a helping. */
@@ -1723,6 +1958,13 @@ export const LOG_R = 0.36, LOG_LEN = 1.7;
 export const BATH_Y = 0.6, BATH_R = 0.42;
 /** The tent's half width, ridge height and half depth (a baby crawls in: favourites.js VISITS). The door faces +z. */
 export const TENT = { w: 0.8, h: 1.08, d: 0.85 };
+/**
+ * The slide (favourites.js VISITS rides it): along its own +x the ladder's top (`ladder`), the platform's height (`top`), the
+ * chute from x0 (top) to x1 (bottom) and its half width.
+ */
+export const SLIDE = { top: 0.95, ladder: -1.0, x0: -0.5, x1: 1.0, w: 0.3, end: 0.14 };
+/** The chute's height at x (local): flat at the top, steep in the middle, flat at the bottom. */
+export const slideY = (x) => { const u = Math.min(1, Math.max(0, (x - SLIDE.x0) / (SLIDE.x1 - SLIDE.x0))); return SLIDE.end + (SLIDE.top - SLIDE.end) * (1 - u * u * (3 - 2 * u)); };
 /** The height of the perch's ledge, where the Pteranodon sits (world/visitors.js). */
 export const PERCH_TOP = 1.3;
 /** The Pachycephalosaurus' stone (#111): its radius and the height of its middle; the Iguanodon's cones' radius. */
@@ -1739,7 +1981,7 @@ export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
 export const MAX_COPIES = 3, MAX_DECOR = 16;
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
-const SOLID = { xmastree: 0.7, pumpkin: 0.45, oliebollen: 0.5, kingstar: 0.25, palmstick: 0.3, dutchflag: 0.3, tulips: 0.4, picnic: 0.7, pentecostcrown: 0.3, bunting: 0.3, petcake: 0.45, lampion: 0.3, shoe: 0.5, crescentlantern: 0.35, sweets: 0.45, diyas: 0.6, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55 };
+const SOLID = { xmastree: 0.7, pumpkin: 0.45, oliebollen: 0.5, kingstar: 0.25, palmstick: 0.3, dutchflag: 0.3, tulips: 0.4, picnic: 0.7, pentecostcrown: 0.3, bunting: 0.3, petcake: 0.45, lampion: 0.3, shoe: 0.5, crescentlantern: 0.35, sweets: 0.45, diyas: 0.6, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55, rocket: 0.45, slide: 0.9, crystals: 0.5, cactus: 0.42 };
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened
@@ -1748,7 +1990,7 @@ const FRONT = 0.9; // but not in front of it, where presents are opened
  * inside the paddock, where the dinosaurs can walk: never out on the rim.
  */
 const INSIDE = 0.76;
-const INSIDE_IDS = new Set(['pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'birdbath', 'tent', 'bonkstone', 'cones']); // (and the bird bath and the tent: a dinosaur drinks there, a baby crawls in)
+const INSIDE_IDS = new Set(['pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'birdbath', 'tent', 'bonkstone', 'cones', 'slide']); // (and the bird bath, the tent and the slide: a dinosaur drinks there, a baby crawls in, a kid slides down)
 
 /**
  * A rain puddle (world/weather.js, #74): the mud puddle's shape (a low wet mound with splashes
@@ -1849,7 +2091,17 @@ export class Decor {
     else it.pos.set(it.u * b.rx, 0, it.v * b.rz);
   }
 
-  _turn(it) { it.obj.rotation.y = it.far ? 0 : Math.atan2(-it.pos.x, -it.pos.z + 0.01) * 0.5; } // a little towards the middle
+  _turn(it) {
+    if (it.obj.userData.alongRim && !it.far) { // (the slide: its length along the fence, so both ends stay in the park; seen from the side where it can be)
+      const b = this.game.world.bounds, nx = it.pos.x / (b.rx * b.rx), nz = it.pos.z / (b.rz * b.rz);
+      let tx = -nz, tz = nx;
+      if (tx < 0 || (Math.abs(tx) < 1e-6 && tz > 0)) { tx = -tx; tz = -tz; }
+      if (Math.hypot(tx, tz) < 1e-9) { tx = 1; tz = 0; } // (in the very middle: across the picture)
+      it.obj.rotation.y = Math.atan2(-tz, tx);
+      return;
+    }
+    it.obj.rotation.y = it.far ? 0 : Math.atan2(-it.pos.x, -it.pos.z + 0.01) * 0.5; // a little towards the middle
+  }
 
   /**
    * A free place on the rim at the back or the sides: where a decoration goes when nobody says where.
@@ -2064,7 +2316,7 @@ export class Decor {
     for (const it of this.list) {
       if (it.far) continue;
       const c = _v.copy(it.pos).setY(it.low ? 0.1 : it.obj.userData.pickY ?? 0.7);
-      const r = it.low ? 0.9 : 0.75;
+      const r = it.low ? 0.9 : it.obj.userData.pickR ?? 0.75;
       _w.subVectors(c, ray.origin);
       const t = _w.dot(ray.direction);
       if (t < 0) continue;
@@ -2106,6 +2358,10 @@ export class Decor {
     else if (kind === 'train') { G.fx.stars(top.setY(0.7), 3); } // (toot toot and a quick lap: its tick)
     else if (kind === 'cones') { G.audio.sfx('tap'); G.audio.sfx('pop', { gain: 0.4, delay: 0.1 }); G.fx.burst('crumb', top.setY(0.5), 7, { speed: 0.8, up: 1.6, gravity: -6, life: 0.8, size: 0.1, spread: 0.3, colors: [0x8a5a2e, 0xb98a4e, 0xd9a85a] }); } // (a cone hops: its wobble)
     else if (kind === 'volcano') { G.audio.sfx('pfft'); G.fx.sparkle(top.setY(0.9), 8, 0.35); } // (a big puff: its tick)
+    else if (kind === 'rocket') { G.audio.sfx('whoosh'); G.audio.sfx('pfft', { gain: 0.7 }); G.fx.sparkle(top.setY(1.0 + (it.obj.userData.height?.() ?? 0)), 6, 0.35); } // (up it goes, or a wiggle under its parachute: its tick)
+    else if (kind === 'chime') { G.audio.sfx('chime'); G.fx.sparkle(top.setY(0.9), 12, 0.45); } // (they light up: its tick)
+    else if (kind === 'cactus') { G.audio.sfx('wobble'); G.audio.sfx('pop', { gain: 0.6, delay: 0.15 }); G.fx.burst('crumb', top.setY(0.95), 6, { speed: 0.7, up: 1.3, gravity: -2.5, life: 1.1, size: 0.1, spread: 0.2, colors: [0xff8fc8, 0xff4fa0, 0xffd23f] }); } // (a wobble and a flower: its tick)
+    else if (kind === 'slide') G.favourites?.slideTap?.(it); // somebody small rides it, a grown-up nudges the ball, or the ball rolls down by itself (favourites.js)
     else if (kind === 'tent') { // the flaps fly open and somebody giggles: the baby in it, if there is one (then out it comes: favourites.js)
       const F = it.user?.fav, a = F?.it === it ? it.user : null;
       if (a) { a.say('giggle'); F.boo = true; } else G.audio.voice('chirp', 0, 'giggle');

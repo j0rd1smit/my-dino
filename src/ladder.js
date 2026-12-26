@@ -38,8 +38,9 @@ export const UNLOCK_ORDER = [
   'hearts', 'swing', 'viking', 'stick', 'waterfall', 'wings', 'hedge', 'wizard', 'birdbath', 'bellcollar',
   'kite', 'windmill', 'bunnyears', 'tent', 'desert', 'headphones', 'bowtie', 'tugrope', 'perch', 'beanie',
   'sunflowers', 'snorkel', 'fountain', 'firehelmet', 'frisbee', 'sombrero', 'train', 'swimring', 'minivolcano', 'unicorn',
-  // the longer ladder (26 December 2026): the jungle, the fifth place
-  'jungle',
+  // the longer ladder (owner, 26 December 2026: "he will run out of things to unlock"); boxes from 61 on cost a little more
+  // (boxPrice). The jungle (the fifth place) after the first toy and hat, for the new species' babies
+  'duckhat', 'sprinkler', 'rocket', 'mask', 'jungle', 'slide', 'balloon', 'crystals', 'hulahoop', 'umbrellahat', 'cactus', 'clownnose',
 ];
 
 /**

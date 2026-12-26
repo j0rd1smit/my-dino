@@ -245,7 +245,7 @@ export async function toys2Steps({ state, until, check }) {
       const paid = window.__pays.some((p) => p[0] === 'stegosaurus' && p[1] === 'wish');
       out[id] = (paid ? 'paid' : W.list.includes(w) ? 'open' : 'ended unpaid') + (there ? '' : ' not out'); }
     window.__dry = false; window.__t2.quiet(); return out; })()`);
-  check('…every toy in the box can be wished for, and taking it out of the pocket puts it in the park and pays the wish', Object.values(every).length === 12 && Object.values(every).every((v) => v === 'paid'), JSON.stringify(every));
+  check('…every toy in the box can be wished for, and taking it out of the pocket puts it in the park and pays the wish', Object.values(every).length === (await state('import("./src/world/items.js").then((m) => m.TOY_IDS.length)')) && Object.values(every).every((v) => v === 'paid'), JSON.stringify(every));
   await state('__t2.quiet()');
   await wait('__t2.free("stegosaurus")', 30000);
   // (with all three free: the one that wished for it is the one that plays with it, and one star is paid in all: the wish's)
