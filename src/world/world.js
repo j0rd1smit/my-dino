@@ -59,11 +59,12 @@ export const THEMES = {
     plants: { rock: 6, palm: 2, bush: 2, fern: 1 },
   },
   // the fifth place (#114, 26 December 2026): the jungle of the picture books. Deep, saturated greens and red-brown soil,
-  // a warm hazy sky, tree ferns and giant leaves, big red and orange flowers. No flags: nearly every sight fits there.
+  // a warm hazy sky, tree ferns and giant leaves, big red and orange flowers. Only `canopy` (the Microraptor glides from
+  // tree to tree here): nearly every sight fits there.
   // (Append new places at the END: the scenery's seed is the place's number, and links carry AREA_IDS by number.)
   jungle: {
     sky: [0x3f9fd0, 0xd8f0d0], fog: 0xcfe8cf, ground: [0x5a9a3e, 0x3f7a2c, 0x7ab454], dirt: 0x8a5a3a,
-    hills: [0x2f7a3a, 0x5aa04a], far: [0x5f9a8a, 0x93c2b0],
+    hills: [0x2f7a3a, 0x5aa04a], far: [0x5f9a8a, 0x93c2b0], canopy: true,
     leaf: 0x3fa03a, leafDark: 0x1f6a2c, pine: 0x2f7a3c, pineDark: 0x1d4f2e, bark: 0x5a3a26, barkLight: 0x7a5236,
     rock: [0x6f7466, 0x9aa08c], grass: [0x3f8a34, 0x7cc45a], flowers: [0xff4a4a, 0xff9a2a, 0xff4ab4, 0xffe066],
     plants: { treefern: 5, bigleaf: 4, fern: 4, palm: 2, bush: 2, rock: 1 },
@@ -301,17 +302,19 @@ export class World {
       let k = pick();
       if (front && (k === 'palm' || k === 'conifer' || k === 'treefern')) k = rnd() < 0.5 ? 'fern' : 'rock';
       const depth = Math.max(0, Math.min(1, (-z + 4) / 16));
+      let stem = null; // (a palm's or a tree fern's trunk, for the Microraptor: world/sights.js)
       const make = (B) => {
-        if (k === 'palm') palm(B, at, 2.2 + rnd() * 2.6 + depth * 2, rnd, pal);
+        if (k === 'palm') stem = palm(B, at, 2.2 + rnd() * 2.6 + depth * 2, rnd, pal);
         else if (k === 'conifer') conifer(B, at, 3 + rnd() * 3 + depth * 3, rnd, pal);
         else if (k === 'fern') fern(B, at, 0.7 + rnd() * 0.8, rnd, pal);
-        else if (k === 'treefern') treefern(B, at, 2.4 + rnd() * 2.2 + depth * 2, rnd, pal);
+        else if (k === 'treefern') stem = treefern(B, at, 2.4 + rnd() * 2.2 + depth * 2, rnd, pal);
         else if (k === 'bigleaf') bigleaf(B, at, 0.8 + rnd() * 0.7, rnd, pal);
         else if (k === 'bush') bush(B, at, 0.7 + rnd() * 0.8, rnd, pal);
         else rock(B, at, 0.3 + rnd() * 0.9, rnd, rockA, rockB);
       };
       big(k, () => make(buf));
       const o = occ[occ.length - 1];
+      if (stem) o.stem = stem;
       // a tall tree in the lane to the far hill is taken out again (built first, so every other tree stays where it was)
       const tree = k === 'palm' || k === 'conifer' || k === 'treefern';
       if (tree && inLane(o.x, o.z, o.r)) { buf.pos.length = buf.col.length = buf.nor.length = o.i0; occ.pop(); }

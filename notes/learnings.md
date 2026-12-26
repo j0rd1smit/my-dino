@@ -2105,3 +2105,18 @@ screen once asked: a step that checks "off while the finger is still down" waits
   out, and measure a pose on a model of its own stepped at 1/60 s (as smoke-species2 does for the thumb spikes), not by
   sampling the live page. Same for walks in a test: a friend frozen as a statue (`idleFor = 1e4`) on the straight
   line makes a favourite visit give up after 16 s, by design; start the visitor near its thing.
+
+## The second five sights (26 Dec 2026)
+
+- **A "stopped once" flag that is also a countdown**: the Gallimimus stop (`Gm.stop`: −1 not yet, > 0 counting down)
+  ended below 0, so `stop < 0 && in the lane` started it again: from their first run on they stood in the lane for
+  good (since #109; nobody noticed, they were simply always there). A deterministic step size (`?fixed=1`) made it
+  visible as a herd that never left. Clamp such a countdown at 0 (`Math.max(0, stop - dt)`) and keep −1 for "not yet".
+- **Flat wings from the side are a line.** A glider seen from the park (camera 5 m up, the animal 2–4 m up, 20 m off)
+  shows its wings edge-on. Banking it towards the camera (`up` = world up + the way to the camera, made square to the
+  heading) shows all four wings of the Microraptor; the Rhamphorhynchus' flapping does the same job.
+- **Two sea animals in one line of sight** overlap even 10 m apart in depth (the plesiosaur in front of the Mosasaurus'
+  splash, every run with `seed=1`): keep them apart by their angle from the camera (`Sights._apart`), not by distance.
+- **Screenshots of a moment**: `game.advanceUntil(cond)` with the aim in `game.every`, then `game.fast = 0` freezes the
+  game while the page still draws, so the picture shows the moment the condition held (the scratch script reopened
+  the binoculars when the long wait had put them down by themselves).

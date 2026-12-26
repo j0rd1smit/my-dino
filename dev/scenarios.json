@@ -987,7 +987,12 @@
     "compsognathus",
     "mammals",
     "deinosuchus",
-    "fireflies"
+    "fireflies",
+    "microraptor",
+    "mosasaur",
+    "rhamphorhynchus",
+    "pachyrhinosaurus",
+    "dimetrodon"
    ],
    "sightAt": 900
   }

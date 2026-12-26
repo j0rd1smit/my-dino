@@ -56,7 +56,8 @@ export const OPEN_KEYS = ['food', 'visit', 'toys', 'night', 'look', 'dress', 'pl
  * The sights that arrive one at a time as he plays (#109; world/sights.js has their models and the clock), in the
  * order they are offered. APPEND ONLY: `save.sights` keeps the ids that have arrived, and sanitize drops any other.
  */
-export const LATER_SIGHTS = ['quetzalcoatlus', 'geyser', 'gallimimus', 'butterflies', 'lava', 'compsognathus', 'mammals', 'deinosuchus', 'fireflies'];
+export const LATER_SIGHTS = ['quetzalcoatlus', 'geyser', 'gallimimus', 'butterflies', 'lava', 'compsognathus', 'mammals', 'deinosuchus', 'fireflies',
+  'microraptor', 'mosasaur', 'rhamphorhynchus', 'pachyrhinosaurus', 'dimetrodon']; // (the second five, December 2026: after hour 8)
 
 /**
  * What the pointing hand teaches (ui/coach.js SKILLS has how many times each must be done). `save.learn[skill]` counts
@@ -282,6 +283,7 @@ export function fromNewer(raw) {
     if (!AREA_IDS.includes(id)) return true;
     if (Array.isArray(A?.pending?.sp) && A.pending.sp.some(sp)) return true;
   }
+  if (Array.isArray(raw.sights) && raw.sights.some((x) => typeof x === 'string' && !LATER_SIGHTS.includes(x))) return true; // (a later sight this copy does not know: it would drop it)
   return typeof raw.area === 'string' && !AREA_IDS.includes(raw.area);
 }
 
@@ -494,6 +496,7 @@ export const LINK_IDS = [
   'jungle', // (the fifth place, 26 December 2026)
   'duckhat', 'sprinkler', 'rocket', 'mask', 'slide', 'balloon', 'crystals', 'hulahoop', 'umbrellahat', 'cactus', 'clownnose', // (the longer ladder, rungs 61–71, December 2026)
   'allosaurus', 'styracosaurus', 'diplodocus', 'corythosaurus', 'bone', 'stump', 'leafpile', 'blossom', // (December 2026: four species and their favourite things)
+  'microraptor', 'mosasaur', 'rhamphorhynchus', 'pachyrhinosaurus', 'dimetrodon', // (the second five later sights, December 2026)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);

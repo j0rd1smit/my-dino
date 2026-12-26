@@ -1969,7 +1969,8 @@ A new game shows the star meter, the gear and the food button (why and when: `no
 - **The catalogue** is `SIGHTS` in sights.js: `id → { level, when, needs, not }`.
   `level` 1 easy (big or moving, in the open), 2 medium (smaller, further, in a tree, or it
   comes and goes), 3 hard (tiny and still, or only there now and then). `when: 'day' |
-  'night'`; `needs` / `not` name a theme flag (`volcano`, `water`, `snowfall`).
+  'night'`; `needs` / `not` name a theme flag (`volcano`, `water`, `snowfall`, `canopy`: the jungle's, for the
+  Microraptor).
   `Sights.here(id)` answers "does it exist in this place, at this hour"; `Sights.all()`
   returns what can be found *right now* as `{ id, pos, r, level, sky }` (the mammal only
   while it is out of its hole, the plesiosaur while it is up, the long-necks while they are
@@ -2010,16 +2011,17 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   out.png 1180 820 3000 "<js>"` where the js calls `game.openLook()` and sets
   `game.world.binoc.yaw / pitch / fov` towards `game.sights.pos.<id>` (and
   `game.lookout.idle = -1e6` so the glass stays put). The smoke test finds the nest this way.
-- **Later sights arrive on the play clock** (#109). `LATER_SIGHTS` in save.js lists nine more
+- **Later sights arrive on the play clock** (#109). `LATER_SIGHTS` in save.js lists fourteen more
   (Quetzalcoatlus, geyser, Gallimimus, butterflies, lava, Compsognathus, a mammal family,
-  Deinosuchus, fireflies; append only, it is the order they are offered); `save.sights` holds
+  Deinosuchus, fireflies; then, December 2026, Microraptor, Mosasaurus (`mosasaur`), Rhamphorhynchus,
+  Pachyrhinosaurus, Dimetrodon; append only, it is the order they are offered); `save.sights` holds
   the ones that have arrived, `save.sightAt` the `playT` of the last. `Sights.here(id)` is
   `arrived(id) && _fits(id)` (the first 14 have always arrived). `Sights._clock(dt)` looks once a
   second and only in play mode with nothing else on the stage (not still, not night, no reward,
   no growing-up show, no present waiting or flying); it releases `nextLater()` (the first not yet
   arrived that fits this place and hour, else one that fits the place, else the first) when
-  `playT >= sightDue(n)` (`SIGHT_DUE`: 150, 182, 217, 255, 295, 337, 381, 426, 471 minutes; the gap
-  grows from 32 to 45), at least `SIGHT_GAP` (30) minutes after the last, and `SIGHT_QUIET` (4)
+  `playT >= sightDue(n)` (`SIGHT_DUE`: 150, 182, 217, 255, 295, 337, 381, 426, 471, then 521, 576, 636,
+  701, 771 minutes; the gap grows from 32 to 45, then 50 to 70), at least `SIGHT_GAP` (30) minutes after the last, and `SIGHT_QUIET` (4)
   minutes after anything else new (`_newsKey`: gift boxes, unlocked, dinosaurs, grown, tricks; a
   present). `arrive(id)` saves and calls `hud.sightArrived()`: the binoculars pop with a soft plop
   and twinkle (`.round.look.new`, from `hud.refreshNew()` while `Sights.unseen()` is not empty)
@@ -2027,6 +2029,23 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   one sight (`RIM.ids`: the flowering bush is the butterflies' by day, the fireflies' at night) and
   is built when any of them has arrived and fits the place. When a small park has no free rim spot
   left, `_settle` takes the roomiest one (it used to fall to the park's middle).
+- **The second five (December 2026)**, all in `Sights._later2`. **Microraptor** (`needs: 'canopy'`): it clings to
+  the side of a palm's or tree fern's trunk (`_trunkAt`: the side across the line of sight, so it shows in profile;
+  the trunk comes from `world.occluders[i].stem` = `{ at, h, lean, r0, r1 }`, returned by `palm()` / `treefern()` in
+  props.js), climbs, and glides to another trunk 3–11 m away (`_raptorPick`: landing, climbing spot and the middle of
+  the glide must be seen), banked towards the camera so its four wings face him (edge-on they were a line). Phases
+  off → rest → glide → climb. **Mosasaurus** (`mosasaur`, `needs: 'water'`): a spot in the far lagoon (z −20 … −27,
+  seen from the camera, not in one line with a plesiosaur that is up: `_apart`, nor on the crocodile); swim 7 s →
+  breach 3.6 s (pivot near its hips, nose up 0.7 rad, falls back on its side) → a splash (48 points, three foam
+  sprites, three rings). The plesiosaur in turn keeps out of its line. **Rhamphorhynchus** (`needs: 'water'`): flies
+  across x −32 … 32 low over the lagoon at the z that shows best between the palms, swoops to the water at the visible
+  spot nearest the middle, a ring, and flies on with a fish (`userData.fish`). **Pachyrhinosaurus**
+  (`needs: 'snowfall'`, `PACHY_HERD`): three walk the Gallimimus' lane on the far hill (d 3.4 – 5.1) at 0.9 m/s and
+  stop 6 s in the lane; the two herds take turns (neither starts while the other is on the hill), legs swung by the
+  shear of `swingLegs(…, hip)`. **Dimetrodon** (`not: 'snowfall'`): a rim spot of its own (`RIM` deg 54, its
+  `PERCH` a broad flat stone), side on (`yaw + 1.35`) so the sail shows; its head is a child group that turns.
+  Tested by `laterSightSteps` in tools/smoke-sights.mjs (the full suite's section `sights2`, own page, ~50 s): each
+  comes on its time where it lives (valley → Dimetrodon only; jungle, beach, snow), is found and pays its first star.
 - **A repeat find pays only on the free-play clock** (#112 §4): `_found` gives a star for a
   sight he found before only when `G.freeStarT <= 0`, and restarts it (`FREE_STAR`, 30 s), so
   panning between two known sights is no star farm. A first find pays as before.
