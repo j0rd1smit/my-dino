@@ -11,7 +11,7 @@ import { stageForXp } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
 import { UNLOCK_ORDER, FIRST_LADDER, boxPrice } from './ladder.js';
 const LADDER_SET = new Set(UNLOCK_ORDER);
-import { OUTFITS, STARTER_OUTFITS, applyOutfit } from './dino/outfits.js';
+import { OUTFITS, STARTER_OUTFITS, applyOutfit, outfitGlow } from './dino/outfits.js';
 import { Squabble } from './dino/care.js';
 import { Together } from './dino/together.js';
 import { Director } from './engine/director.js';
@@ -2343,6 +2343,7 @@ export class Game {
     this.learning.step(dt);
     this.items.update(dt);
     this.decor.update(dt, this.time);
+    outfitGlow(this.world.night, this.time); // (the fairy lights twinkle at night)
     this.visitors.update(dt);
     this.beds.update(dt);
     this._zoomFollowStep(dt);

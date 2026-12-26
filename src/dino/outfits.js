@@ -14,6 +14,20 @@ function M(hex, o = {}) {
   if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.6, metalness: 0, ...o }));
   return mats.get(k);
 }
+// The fairy lights' bulbs: one shared glowing material per colour, so the whole park's garlands twinkle together
+// (outfitGlow, from Game.update: dim by day, bright at night, each colour on its own beat).
+const BULB_COLS = [0xff3b4a, 0xffd23f, 0x3fa0ff, 0x5fe05a, 0xff7fd0];
+const bulbMats = BULB_COLS.map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.25, roughness: 0.25, metalness: 0 }));
+const bulbMat = (i) => bulbMats[i % bulbMats.length];
+/** Every fairy light in the park: night 0 (day) … 1 (night), t the game's clock. */
+export function outfitGlow(night, t) {
+  bulbMats.forEach((m, i) => {
+    const tw = 0.5 + 0.5 * Math.sin(t * (1.7 + i * 0.37) + i * 2.1);
+    m.emissiveIntensity = 0.25 + night * (0.7 + 0.9 * tw * tw);
+  });
+}
+/** How bright the fairy lights glow now (tests). */
+export const outfitGlowNow = () => Math.max(...bulbMats.map((m) => m.emissiveIntensity));
 const mesh = (geo, mat, pos = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1]) => {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(...pos); m.rotation.set(...rot); m.scale.set(...scl);
@@ -351,6 +365,45 @@ const HATS = {
     g.add(top);
     return g;
   },
+  // (the second wave, rungs 73–84)
+  toadstool() { // a toadstool's cap: a round red dome with big white dots, cream gills under its rim and a short cream stalk
+    const g = new THREE.Group();
+    const R = 0.52, T = 1.15, K = 0.85, rimY = 0.13, y0 = rimY - R * Math.cos(T) * K; // (the dome's sphere: its rim at rimY)
+    g.add(mesh(new THREE.SphereGeometry(R, 30, 12, 0, Math.PI * 2, 0, T), M(0xe8202c, { roughness: 0.45 }), [0, y0, 0], [0, 0, 0], [1, K, 1]));
+    g.add(mesh(new THREE.CircleGeometry(R * Math.sin(T), 30).rotateX(Math.PI / 2), M(0xfff0d2, { roughness: 0.9, side: THREE.DoubleSide }), [0, rimY, 0])); // the gills underneath
+    g.add(mesh(new THREE.TorusGeometry(R * Math.sin(T) - 0.02, 0.025, 6, 30), M(0xfff0d2, { roughness: 0.9 }), [0, rimY, 0], [Math.PI / 2, 0, 0])); // (a soft cream lip, so the rim reads)
+    g.add(mesh(new THREE.CylinderGeometry(0.24, 0.29, rimY + 0.02, 20), M(0xfff6e4, { roughness: 0.85 }), [0, rimY / 2, 0]));
+    const white = M(0xffffff, { roughness: 0.6 });
+    for (const [th, ph, s] of [[0.05, 0, 0.1], [0.55, 0.3, 0.085], [0.6, 1.6, 0.09], [0.55, 2.9, 0.085], [0.6, 4.3, 0.09], [0.95, 0.95, 0.07], [0.95, 2.3, 0.07], [1.0, 3.6, 0.07], [0.95, 5.1, 0.07], [0.9, 5.9, 0.06]]) {
+      const n = new V3(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
+      const dot = mesh(new THREE.SphereGeometry(s, 12, 6), white, [n.x * R, y0 + n.y * R * K, n.z * R], [0, 0, 0], [1, 0.3, 1]);
+      dot.quaternion.setFromUnitVectors(new V3(0, 1, 0), new V3(n.x, n.y / K, n.z).normalize());
+      g.add(dot);
+    }
+    return g;
+  },
+  hardhat() { // a yellow builder's hard hat: a round dome with three raised ridges front to back and a short brim with a peak in front
+    const g = new THREE.Group();
+    const yel = M(0xffc21f, { roughness: 0.3, metalness: 0.05 }), ridge = M(0xf0a810, { roughness: 0.32, metalness: 0.05 });
+    g.add(mesh(new THREE.SphereGeometry(0.38, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2), yel, [0, 0.02, 0], [0, 0, 0], [1, 1.02, 1.1]));
+    const brim = new THREE.RingGeometry(0.34, 0.56, 36, 3);
+    brim.rotateX(-Math.PI / 2);
+    const bp = brim.attributes.position;
+    for (let i = 0; i < bp.count; i++) { // a short brim all round, a long peak in front (+z), tipped down a little
+      const x = bp.getX(i), z = bp.getZ(i), a = Math.atan2(z, x), d = Math.hypot(x, z), front = Math.max(0, Math.sin(a)) ** 2;
+      const r = 0.36 + ((d - 0.34) / 0.22) * (0.07 + 0.2 * front);
+      bp.setXYZ(i, Math.cos(a) * r, -(r - 0.36) * (0.18 + 0.25 * front), Math.sin(a) * r * 1.1);
+    }
+    brim.computeVertexNormals();
+    g.add(mesh(brim, M(0xffc21f, { roughness: 0.3, side: THREE.DoubleSide }), [0, 0.035, 0]));
+    for (const k of [0, -0.42, 0.42]) { // the ridges: arcs over the top from the brim in front to the back, the middle one the biggest
+      const r = new THREE.Group();
+      r.rotation.z = k;
+      r.add(mesh(new THREE.TorusGeometry(0.39, k ? 0.022 : 0.035, 6, 30, Math.PI), ridge, [0, 0.025, 0], [0, Math.PI / 2, 0], [1.1, 1.04, 1])); // (its local x lies along the dome's long way)
+      g.add(r);
+    }
+    return g;
+  },
 
   // ---- holiday gifts (src/holidays.js): they come the week round a holiday, outside the ladder ----
   santahat() { // a floppy red Santa hat: a thick white furry cuff, the top flops over backwards and its white pompom swings as it walks
@@ -670,6 +723,26 @@ const NECK = {
     up.add(str);
     knot.add(up);
     g.add(knot);
+    return g;
+  },
+  fairylights(a) { // a garland of little coloured bulbs on a green wire round the neck; they twinkle at night (outfitGlow)
+    const s = pieceSize(a), th = s * 0.045;
+    const g = ringAroundNeck(a, th, 0x2f6a34, 1.04);
+    const sx = a.w * 1.04 + th * 0.4, sy = ((a.ht + a.hb) / 2) * 1.04 + th * 0.4;
+    const n = a.bib ? 7 : 12, from = a.bib ? -Math.PI / 2 - BIB_ARC / 2 + 0.12 : 0, span = a.bib ? BIB_ARC - 0.24 : Math.PI * 2;
+    const bulbGeo = new THREE.SphereGeometry(s * 0.16, 10, 8), cap = M(0x2f6a34, { roughness: 0.6 });
+    for (let i = 0; i < n; i++) {
+      const t = from + (span * (i + (a.bib ? 0 : 0.5))) / (a.bib ? n - 1 : n), c = Math.cos(t), sn = Math.sin(t);
+      const out = new V3(c / sx, sn / sy, 0).normalize(); // (straight out from the wire: the ellipse's normal)
+      const b = new THREE.Group();
+      b.position.set(c * sx, sn * sy, 0);
+      b.quaternion.setFromUnitVectors(new V3(0, 1, 0), out);
+      b.add(mesh(new THREE.CylinderGeometry(s * 0.06, s * 0.07, s * 0.1, 8), cap, [0, s * 0.05, 0]));
+      const bulb = mesh(bulbGeo, bulbMat(i), [0, s * 0.24, 0], [0, 0, 0], [1, 1.35, 1]);
+      bulb.castShadow = false;
+      b.add(bulb);
+      g.add(b);
+    }
     return g;
   },
   swimring(a) { // a fat red-and-white swim ring round the neck
@@ -999,7 +1072,90 @@ function wingSide(sd, L) {
   return hinge;
 }
 
+/** A flat strap through the points pts (normals ns: the way out of the body there), w wide, lifted d off it. */
+function ribbon(pts, ns, w, d) {
+  const pos = [], idx = [], side = new V3(), t = new V3();
+  pts.forEach((p, i) => {
+    t.subVectors(pts[Math.min(pts.length - 1, i + 1)], pts[Math.max(0, i - 1)]).normalize();
+    side.crossVectors(ns[i], t).normalize().multiplyScalar(w / 2);
+    for (const k of [-1, 1]) pos.push(p.x + side.x * k + ns[i].x * d, p.y + side.y * k + ns[i].y * d, p.z + side.z * k + ns[i].z * d);
+    if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A box w × h × d with its edges rounded off (radius r): the backpack's soft shapes. */
+function roundBox(w, h, d, r, seg = 4) {
+  const g = new THREE.BoxGeometry(w, h, d, seg, seg, seg), p = g.attributes.position, v = new V3(), c = new V3(), H = new V3(w / 2 - r, h / 2 - r, d / 2 - r);
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    c.set(Math.max(-H.x, Math.min(H.x, v.x)), Math.max(-H.y, Math.min(H.y, v.y)), Math.max(-H.z, Math.min(H.z, v.z)));
+    v.sub(c); if (v.lengthSq() > 1e-12) v.setLength(r);
+    p.setXYZ(i, c.x + v.x, c.y + v.y, c.z + v.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * The backpack itself, R (the body's half thickness) big: in a frame x across, y out of the back, z along the spine
+ * towards the head. A soft red pack, a darker pocket with a yellow zip on its outside, a loop to hang it by at the front.
+ */
+function packMesh(R) {
+  const g = new THREE.Group(), red = M(0xe0303a, { roughness: 0.75 }), dark = M(0xb32430, { roughness: 0.75 }), yel = M(0xffd23f, { roughness: 0.5 });
+  const W = R * 1.05, D = R * 0.6, L = R * 1.2;
+  g.add(mesh(roundBox(W, D, L, R * 0.18), red, [0, D / 2 - R * 0.06, 0]));
+  g.add(mesh(roundBox(W * 0.72, D * 0.32, L * 0.56, R * 0.1), dark, [0, D - R * 0.04, -L * 0.12])); // the pocket on its outside
+  g.add(mesh(new THREE.BoxGeometry(W * 0.62, R * 0.03, R * 0.035), yel, [0, D + D * 0.12, -L * 0.12 + L * 0.2])); // its zip
+  g.add(mesh(new THREE.SphereGeometry(R * 0.05, 8, 6), yel, [W * 0.3, D + D * 0.12, -L * 0.12 + L * 0.2])); // the zip's pull
+  g.add(mesh(roundBox(W * 0.8, R * 0.1, L * 0.3, R * 0.04), dark, [0, D - R * 0.02, L * 0.36])); // the flap over its top at the front
+  return g;
+}
+
 const BODY = {
+  /**
+   * A little red backpack on the back, between the hips and the shoulders, with a strap down each side. Like the cape it
+   * keeps clear of what grows on the back: over low armour it sits higher, and plates, a sail or a feather mane get two
+   * smaller packs, one each side of them (panniers), so nothing goes through it.
+   */
+  backpack(model) {
+    const A = model.built.anchors.body, bones = model.built.bones;
+    const s = lerp(A.sHip, A.sChest, 0.55), c = clearance(backBumps(model), s - 0.08, s + 0.08);
+    const r = A.at(s, 0).r, R = (r.w + r.ht) / 2, split = c.gap > 0;
+    const th = split ? Math.min(c.gap + 0.45, c.side - 0.3) : 0, k = split ? 0.72 : 1, lift = c.lift * 0.25 + R * 0.01; // (over low armour: sunk in a little, the scutes hidden under it)
+    const out = [], strap = M(0x8a1f28, { roughness: 0.8, side: THREE.DoubleSide }), buckle = M(0xffd23f, { roughness: 0.45 });
+    const ds = (R * 0.42 * k) / A.L; // (the straps: just in front of and behind the pack's middle, in spine units)
+    for (const sd of split ? [1, -1] : [0]) {
+      const S = A.at(s, sd * th, lift);
+      const [bone] = S.w.reduce((a, b) => (b[1] > a[1] ? b : a));
+      const n = S.n.clone().normalize(), tan = S.tan.clone().addScaledVector(n, -S.tan.dot(n)).normalize(), right = new V3().crossVectors(n, tan).normalize();
+      const pack = packMesh(R * k);
+      pack.position.copy(S.p).sub(bones[bone].pos);
+      pack.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, n, tan));
+      model.bones[bone].add(pack);
+      out.push(pack);
+      // its straps: from the pack's edge down the side, over armour, stopping above side spikes
+      const strapIn = Math.abs(sd * th) + 0.42 * k, strapOut = Math.min(2.1, c.side - 0.12);
+      for (const side of sd ? [sd] : [1, -1]) {
+        if (strapOut <= strapIn + 0.2) continue;
+        for (const d of [ds, -ds]) {
+          const pts = [], ns = [];
+          for (let i = 0; i <= 10; i++) { const t = strapIn + ((strapOut - strapIn) * i) / 10, S2 = A.at(s + d, side * t, c.lift + R * 0.02); pts.push(S2.p.sub(bones[bone].pos)); ns.push(S2.n); }
+          const sm = mesh(ribbon(pts, ns, R * 0.15, R * 0.02), strap);
+          sm.castShadow = false;
+          pack.parent.add(sm); out.push(sm);
+          const b = mesh(new THREE.BoxGeometry(R * 0.11, R * 0.04, R * 0.13), buckle, pts[5].toArray()); // a yellow buckle half way down
+          b.quaternion.setFromUnitVectors(new V3(0, 1, 0), A.at(s + d, side * (strapIn + strapOut) / 2).n);
+          pack.parent.add(b); out.push(b);
+        }
+      }
+    }
+    return out;
+  },
   cape(model) {
     const m = new THREE.SkinnedMesh(capeSheet(model).geometry(), sheetMat());
     m.castShadow = true;
@@ -1028,6 +1184,12 @@ const BODY = {
 /** Stand-ins for the pocket pictures. */
 const BODY_PREVIEW = {
   cape: capeHanging,
+  backpack() { // standing up, its pocket to the front, the loop on top, two straps showing at its sides
+    const g = new THREE.Group(), turn = new THREE.Group(), p = packMesh(0.62);
+    p.rotation.x = Math.PI / 2; turn.rotation.z = Math.PI; turn.add(p); g.add(turn);
+    for (const sd of [1, -1]) g.add(mesh(new THREE.TorusGeometry(0.2, 0.025, 6, 16, Math.PI), M(0x8a1f28, { roughness: 0.8 }), [sd * 0.25, 0.02, -0.05], [0, Math.PI / 2, Math.PI / 2]));
+    return g;
+  },
   wings() {
     const g = new THREE.Group();
     for (const sd of [1, -1]) { const w = wingSide(sd, 0.5); w.position.x = sd * 0.05; g.add(w); }
@@ -1043,6 +1205,26 @@ const GLASSES = {
   stars: { frame: 0xffcf3f, tint: 0x20242c, shape: 'star' },
   hearts: { frame: 0xff2d7a, tint: 0xff5ca3, opacity: 0.78, shape: 'heart' }, // pink heart-shaped sunglasses
 };
+
+/** A tube along `curve` whose radius changes along it (rad(t), t 0 … 1): the moustache's fat, tapering halves. */
+function fatTube(curve, rad, n = 40, m = 8) {
+  const F = curve.computeFrenetFrames(n, false), pos = [], idx = [], p = new V3(), q = new V3();
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, r = rad(t);
+    curve.getPointAt(t, p);
+    for (let j = 0; j <= m; j++) {
+      const a = (j / m) * Math.PI * 2;
+      q.copy(F.normals[i]).multiplyScalar(Math.cos(a) * r).addScaledVector(F.binormals[i], Math.sin(a) * r).add(p);
+      pos.push(q.x, q.y, q.z);
+    }
+  }
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + m + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
 
 /** A heart outline round the origin, point down, about 2r wide. */
 function heartPoints(r, n = 26) {
@@ -1134,6 +1316,33 @@ const FACE = {
     nose.add(mesh(new THREE.SphereGeometry(r, 22, 16), red));
     nose.add(mesh(new THREE.SphereGeometry(r * 0.25, 10, 8), shine, [r * 0.3, r * 0.45, r * 0.68], [0, 0, 0], [1, 0.7, 0.5]));
     g.add(nose);
+    return g;
+  },
+
+  /**
+   * A big curly moustache under the nostrils (on the snout tip, the clown nose's anchor, a little lower): two fat brown
+   * halves that hug the sides of the snout and curl up at their ends. It stays low on the snout: the eyes, their lids and
+   * every blink show over it.
+   */
+  moustache(model) {
+    const g = new THREE.Group(), brown = M(0x4a2c1a, { roughness: 0.85 });
+    const B = model.built, eyeR = B.eyes[0].r, pre = !B.anchors?.nose; // (pre: the pocket's picture, on a plain stand-in snout)
+    const A = pre ? { pos: new V3(), w: 0.1, h: 0, up: new V3(0, 1, 0), fwd: new V3(0, 0, 1) } : B.anchors.nose;
+    const up = A.up.clone().normalize(), fwd = A.fwd.clone().normalize(), right = new V3().crossVectors(up, fwd).normalize();
+    const len = pre ? 1 : B.anchors.hat.len;
+    const axis = pre ? (t) => ({ p: new V3(0, 0, (t - 1) * len), w: 0.13 }) : (t) => { const h = B.anchors.hatAt(t); return { p: h.pos.clone().addScaledVector(up, -h.y), w: h.w }; };
+    const W = pre ? 0.2 : Math.max(eyeR * 2.2, A.w * 1.8), r0 = W * 0.3;
+    const lip = A.pos.clone().sub(axis(1).p).dot(up) - A.h * 0.3; // (under the nostrils: a little below the nose, along the sides of the snout)
+    const front = A.pos.clone().addScaledVector(fwd, A.w * 0.25 + W * 0.04).addScaledVector(up, -A.h * 0.25);
+    const Lb = Math.min(len * 0.22, W * 0.85);
+    const half = (sd) => {
+      const P = [front.clone()];
+      for (const k of [0.25, 0.5, 0.75, 1]) { const S = axis(1 - (k * Lb) / len); P.push(S.p.addScaledVector(up, lip - W * 0.12 * k).addScaledVector(right, sd * (S.w + r0 * (1 - 0.3 * k)))); }
+      const e = P[P.length - 1], out = right.clone().multiplyScalar(sd); // the curl: out, up and round
+      for (const [o, u, f] of [[0.3, 0.12, -0.06], [0.46, 0.5, -0.04], [0.3, 0.8, 0.02], [0.1, 0.66, 0.05], [0.16, 0.46, 0.05]]) P.push(e.clone().addScaledVector(out, W * o).addScaledVector(up, W * u).addScaledVector(fwd, W * f));
+      return mesh(fatTube(new THREE.CatmullRomCurve3(P), (t) => W * (0.1 + 0.14 * Math.exp(-(((t - 0.28) / 0.18) ** 2))), 56, 10), brown);
+    };
+    g.add(half(1), half(-1));
     return g;
   },
 
@@ -1281,6 +1490,7 @@ export const OUTFITS = {
   newyearhat: { slot: 'hat' }, jesterhat: { slot: 'hat' }, heartboppers: { slot: 'hat' }, orangecrown: { slot: 'hat' }, panhat: { slot: 'hat' },
   fancyhat: { slot: 'hat', iconTilt: 0.6 }, mitre: { slot: 'hat' }, tie: { slot: 'neck' }, // (Dutch holidays)
   duckhat: { slot: 'hat' }, mask: { slot: 'eyes' }, balloon: { slot: 'neck' }, umbrellahat: { slot: 'hat' }, clownnose: { slot: 'eyes' }, // (the longer ladder, December 2026)
+  backpack: { slot: 'neck' }, toadstool: { slot: 'hat' }, moustache: { slot: 'eyes' }, fairylights: { slot: 'neck' }, hardhat: { slot: 'hat' }, // (the longer ladder's second wave)
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS);
 export const NECK_IDS = Object.keys(NECK); // (the ring-like neck pieces; the cape and the wings fit themselves to the body)
