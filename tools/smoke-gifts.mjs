@@ -1,6 +1,7 @@
 // Smoke steps for the gift ladder's longer end (rungs 61–71, December 2026): five outfits (duck hat, superhero mask,
 // balloon, umbrella hat, clown nose), two toys (the lawn sprinkler, the hula hoop) and four decorations (rocket, slide,
-// crystals, cactus). Part of the full suite (tools/smoke.mjs calls giftsSteps as the section "gifts"), and it runs alone:
+// crystals, cactus); and its second wave (rungs 73–84): five outfits (backpack, toadstool, moustache, fairy lights, hard
+// hat), two toys (the bowling pins, the ball pit) and five decorations (hot-air balloon, conch, carousel, lighthouse, digger). Part of the full suite (tools/smoke.mjs calls giftsSteps as the section "gifts"), and it runs alone:
 //   node tools/smoke-gifts.mjs            (BASE=http://localhost:8243 for another server)
 // It opens a page of its own (the "play-together" scenario: a grown-up T. rex, a kid Triceratops and a baby Stegosaurus,
 // in its test slot). Every wait is on the game's own clock (game.time), never on the wall clock.
@@ -11,6 +12,9 @@ import { gameWait, advance } from './smoke-lib.mjs';
 export const GIFT_OUTFITS = { duckhat: 'hat', mask: 'eyes', balloon: 'neck', umbrellahat: 'hat', clownnose: 'eyes' };
 export const GIFT_TOYS = ['sprinkler', 'hulahoop'];
 export const GIFT_DECOR = ['rocket', 'slide', 'crystals', 'cactus'];
+export const GIFT_OUTFITS2 = { backpack: 'neck', toadstool: 'hat', moustache: 'eyes', fairylights: 'neck', hardhat: 'hat' };
+export const GIFT_TOYS2 = ['bowling', 'ballpit'];
+export const GIFT_DECOR2 = ['hotairballoon', 'conch', 'carousel', 'lighthouse', 'digger'];
 
 /** ctx: { browser, base, check }. */
 export async function giftsSteps({ browser, base, check }) {
@@ -29,7 +33,7 @@ export async function giftsSteps({ browser, base, check }) {
   await state(`(() => {
     const G = game, I = G.items;
     G._checkMeter = () => {}; G.save.settings.ouch = false; G.wishes.off = true; [...G.wishes.list].forEach((w) => G.wishes._end(w, false, true));
-    G.save.unlocked.push(...${JSON.stringify([...Object.keys(GIFT_OUTFITS), ...GIFT_TOYS, ...GIFT_DECOR])});
+    G.save.unlocked.push(...${JSON.stringify([...Object.keys(GIFT_OUTFITS), ...GIFT_TOYS, ...GIFT_DECOR, ...Object.keys(GIFT_OUTFITS2), ...GIFT_TOYS2, ...GIFT_DECOR2])});
     G.decor.load([]); G.together.off = true; if (G.learning) G.learning.nextAt = 1e9;
     window.__g = {
       quiet() { I.clear(); I.drumT = I.kiteT = I.bigT = I.sandT = I.hoopT = 1e9; G.freeStarT = 0; G.idle = 0;
@@ -47,10 +51,10 @@ export async function giftsSteps({ browser, base, check }) {
     return 1;
   })()`);
 
-  // every new outfit on every species at every stage (baby, kid, grown-up), and on the dinosaurs here; its picture is not empty
+  // every new outfit (both waves) on every species at every stage (baby, kid, grown-up), and on the dinosaurs here; its picture is not empty
   const fit = await state(`(async () => {
     const { DinoModel } = await import('./src/dino/model.js'), { SPECIES_IDS } = await import('./src/dino/species.js'), { applyOutfit, OUTFITS } = await import('./src/dino/outfits.js');
-    const O = ${JSON.stringify(GIFT_OUTFITS)}, bad = [], V = game.camera.position.constructor;
+    const O = ${JSON.stringify({ ...GIFT_OUTFITS, ...GIFT_OUTFITS2 })}, bad = [], V = game.camera.position.constructor;
     let n = 0;
     for (const sp of SPECIES_IDS) for (const st of [0, 1, 2]) {
       const m = new DinoModel(sp, { seed: 5 }, st);
@@ -65,6 +69,7 @@ export async function giftsSteps({ browser, base, check }) {
           if (!ok) throw new Error('nothing on it, or not a number');
           if (id === 'balloon' && !m.floaters.length) throw new Error('no balloon that floats');
           if (id === 'umbrellahat' && !m.spinners?.length && !m.swingers.length) throw new Error('nothing that turns');
+          if (id === 'backpack' && m.attachments.length < 3) throw new Error('no pack and straps');
           n++;
         } catch (e) { bad.push(sp + st + '/' + id + ': ' + e.message); }
       }
@@ -74,7 +79,7 @@ export async function giftsSteps({ browser, base, check }) {
     const blank = Object.keys(O).filter((id) => { const c = game.icons.outfit(id), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) k++; return k < c.width * c.height * 0.05; });
     return { n, species: SPECIES_IDS.length, bad, owned: Object.keys(O).every((id) => game.outfitsOwned.includes(id)), blank };
   })()`);
-  check('longer ladder: five new outfits on every species at every stage (baby, kid, grown-up) and on the dinosaurs here, each with a picture', fit.n === 5 * fit.species * 3 && fit.species >= 10 && !fit.bad.length && fit.owned && !fit.blank.length && !errs.length, JSON.stringify({ ...fit, page: errs }));
+  check('longer ladder: its ten new outfits on every species at every stage (baby, kid, grown-up) and on the dinosaurs here, each with a picture', fit.n === 10 * fit.species * 3 && fit.species >= 10 && !fit.bad.length && fit.owned && !fit.blank.length && !errs.length, JSON.stringify({ ...fit, page: errs }));
 
   // the balloon floats up on its string whichever way the head points (it is turned to the world's up every frame)
   const up = await state(`(async () => {
@@ -191,6 +196,122 @@ export async function giftsSteps({ browser, base, check }) {
   await state('(game.setNight(false), 1)');
   await wait('!game.night && game.mode === "play"', 30000);
   check('…at night the crystals glow softly; no page errors', glow > 0.15 && !errs.length, JSON.stringify({ glow, page: errs }));
+
+  // ---------------------------------------------------------------- the second wave (rungs 73–84)
+  const pics2 = await state(`${JSON.stringify(GIFT_TOYS2)}.filter((id) => { const c = game.icons.item(id), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) k++; return k < c.width * c.height * 0.05; })`);
+  const owned2 = await state(`${JSON.stringify(GIFT_TOYS2)}.every((id) => game.toysOwned.includes(id))`);
+  check('second wave: the bowling pins and the ball pit are in the toy pocket, each with a picture', !pics2.length && owned2, JSON.stringify({ blank: pics2, owned: owned2 }));
+
+  // the bowling pins: out of the pocket they drop in, the nearest free one charges over and knocks them flying (a star);
+  // they hop back up by themselves
+  await state('(__g.quiet(), __g.only("trex", "triceratops", "stegosaurus"), window.__st = game.save.stars, window.__b0 = game.items.bowled ?? 0, game.useItem("bowling", null, null), window.__b = game.items.pinsets[0], 1)');
+  const knocked = await wait('(game.items.bowled ?? 0) > window.__b0', 20000);
+  await advance(tp, 0.8);
+  const bw1 = await state('({ down: __b.pins.filter((p) => p.st === "down").length, stars: game.save.stars - __st, out: game.items.isOut("bowling") })');
+  const back = await wait('__b.standing && game.actors.every((a) => !["tobowl", "bowl"].includes(a.state))', 10000);
+  check('the bowling pins drop in; somebody charges over and knocks them all flying (a star); they hop back up', knocked && bw1.down === 5 && bw1.stars === 1 && bw1.out && back, JSON.stringify({ knocked, ...bw1, back }));
+  // nobody free: the pin he taps wobbles and falls over by itself; a tap on fallen pins stands them up; somebody free comes (no star so soon)
+  await state('(__g.only(), window.__solo = game.items.bowlSolos ?? 0, 1)');
+  const tapB = await state('__g.tap(__b.pinAt(0).setY(0.4))');
+  const fell = await wait('(game.items.bowlSolos ?? 0) > window.__solo && __b.pins.filter((p) => p.st === "down").length === 1', 5000);
+  const tapB2 = await state('__g.tap(__b.pinAt(0).setY(0.4))');
+  const stood = await wait('__b.standing', 5000);
+  await state('(__g.only("triceratops"), window.__st = game.save.stars, window.__b0 = game.items.bowled, game.freeStarT = 10, 1)');
+  const tapB3 = await state('__g.tap(__b.pinAt(1).setY(0.4))');
+  const came2 = await wait('game.items.bowled > window.__b0', 20000);
+  const bst = await state('game.save.stars - __st');
+  check('…a tap with nobody free: the pin falls over by itself; a tap stands it up; with somebody free a tap sends that one (no second star so soon)',
+    tapB === 'bowling' && fell && tapB2 === 'bowling' && stood && tapB3 === 'bowling' && came2 && bst === 0, JSON.stringify({ tapB, fell, tapB2, stood, tapB3, came2, stars: bst }));
+  // a wish for them: bringing them pays the wish
+  await wait('game.actors.every((a) => !["tobowl", "bowl"].includes(a.state))', 10000);
+  const wishB = await state(`(() => { __g.quiet(); __g.only('trex', 'triceratops', 'stegosaurus'); const a = __g.by('stegosaurus'); game.wishes.off = false; window.__ww = game.wishes.start(a, 'play', 'bowling'); game.wishes.off = true; window.__st = game.save.stars; game.useItem('bowling'); return !!window.__ww; })()`);
+  const paidB = await wait('!game.wishes.of(__g.by("stegosaurus"))', 20000);
+  const wstB = await state('game.save.stars - __st');
+  check('…a dinosaur that wished for the bowling pins knocks them over when he brings them, and the wish pays', wishB && paidB && wstB >= 1, JSON.stringify({ wishB, paidB, stars: wstB }));
+
+  // the ball pit: it drops in with a shower of balls; a little one dives in (a star), is gone under, pops up and climbs out
+  await wait('game.actors.every((a) => !["tobowl", "bowl"].includes(a.state))', 10000);
+  await state('(__g.quiet(), __g.only("trex", "triceratops", "stegosaurus"), window.__st = game.save.stars, window.__p0 = game.items.pitDives ?? 0, game.useItem("ballpit", null, null), window.__p = game.items.pits[0], 1)');
+  const dove = await wait('(game.items.pitDives ?? 0) > window.__p0', 20000);
+  const pp1 = await state('({ who: __p.user?.data.sp, stage: __p.user?.stage, stars: game.save.stars - __st, tosses: __p.tosses })');
+  await advance(tp, 0.5);
+  const under = await state('__p.user ? +(__p.user.hopY + __p.user.model.dims.height * __p.user.model.scale).toFixed(2) : null');
+  const peek = await wait('__p.user?.pitD?.up', 5000);
+  const outP = await wait('!__p.user && game.actors.every((a) => !["topit", "pit"].includes(a.state))', 10000);
+  check('the ball pit drops in; a little one dives in (a star), is gone under the balls, pops its head out and climbs out', dove && pp1.stage < 2 && pp1.stars === 1 && pp1.tosses >= 2 && under != null && under < 0.05 && peek && outP, JSON.stringify({ dove, ...pp1, under, peek, outP }));
+  // nobody free: the balls fly up anyway
+  await state('(__g.only(), window.__ps = game.items.pitSolos ?? 0, window.__t0 = __p.tosses, 1)');
+  const tapP = await state('__g.tap(__p.pos.clone().setY(0.25))');
+  const solo2 = await state('({ solos: (game.items.pitSolos ?? 0) - __ps, tosses: __p.tosses - __t0 })');
+  check('…a tap with nobody free: the balls fly up anyway', tapP === 'ballpit' && solo2.solos === 1 && solo2.tosses === 1, JSON.stringify({ tapP, ...solo2 }));
+  // a wish: the grown-up that wished for it comes (it sits in it), and the wish pays
+  const wishP = await state(`(() => { __g.quiet(); __g.only('trex', 'triceratops', 'stegosaurus'); const a = __g.by('trex'); game.wishes.off = false; window.__ww = game.wishes.start(a, 'play', 'ballpit'); game.wishes.off = true; window.__st = game.save.stars; game.useItem('ballpit'); return !!window.__ww; })()`);
+  const paidP = await wait('!game.wishes.of(__g.by("trex"))', 20000);
+  const wstP = await state('({ stars: game.save.stars - __st, in: game.items.pits[0]?.user?.data.sp ?? null })');
+  check('…the grown-up that wished for the ball pit gets in when he brings it, and the wish pays', wishP && paidP && wstP.stars >= 1, JSON.stringify({ wishP, paidP, ...wstP }));
+
+  // the toy cap counts them; the pins are carried like the drum (quietly: nobody comes, no star), the pit put away in the toy box
+  await wait('game.actors.every((a) => !["topit", "pit"].includes(a.state))', 10000);
+  await state('(__g.quiet(), __g.only("trex", "triceratops", "stegosaurus"), game.useItem("bowling", null, null), 1)');
+  await wait('game.items.pinsets[0]?.landed && game.actors.every((a) => !["tobowl", "bowl"].includes(a.state)) && game.items.pinsets[0].standing', 15000);
+  await state('(game.useItem("ballpit", null, null), 1)');
+  await wait('game.items.pits[0]?.landed && game.actors.every((a) => !["topit", "pit"].includes(a.state))', 15000);
+  const moved2 = await state(`(() => { const I = game.items, b = I.pinsets[0], s = I.pits[0], r = { out: I.toysOut().map((t) => t.type) }; window.__mv = { b, st: game.save.stars, k: I.bowled };
+    __g.only(); r.grab = I.grabToy(b); I.carryToy(b, b.pos.clone().setX(b.pos.x * 0.5 + 0.3)); r.moved = I.releaseToy(b); r.grabP = I.grabToy(s); I.carryToy(s, s.pos, true); I.releaseToy(s); r.away = s.gone && !I.isOut('ballpit'); return r; })()`);
+  const landed2 = await wait('__mv.b.landed', 10000);
+  await advance(tp, 1);
+  const quiet2 = await state('({ knocked: game.items.bowled - __mv.k, stars: game.save.stars - __mv.st, standing: __mv.b.standing })');
+  check('…both count as toys out; the pins are carried like the drum and land quietly, the ball pit is put away in the toy box',
+    moved2.out.includes('bowling') && moved2.out.includes('ballpit') && moved2.grab && moved2.moved && moved2.grabP && moved2.away && landed2 && quiet2.knocked === 0 && quiet2.stars === 0 && quiet2.standing, JSON.stringify({ ...moved2, landed2, ...quiet2 }));
+  // one toy too many: the one left untouched longest goes home
+  await state('(__g.only("trex", "triceratops", "stegosaurus"), game.useItem("ballpit", null, null), game.useItem("sprinkler", null, null), game.useItem("hulahoop", null, null), window.__home = game.items.homed, 1)');
+  const capped2 = await wait('game.items.toysOut().length <= 3 && game.items.homed > window.__home', 20000);
+  const cap2 = await state('game.items.toysOut().map((t) => t.type)');
+  check('…the toy cap: with one too many out, one goes home', capped2, JSON.stringify(cap2));
+  await state('(game.useItem("bowling", null, null), game.useItem("ballpit", null, null), 1)');
+  await advance(tp, 1);
+  await state('(game.setNight(true), 1)');
+  await wait('game.night', 20000);
+  const night2 = await state('({ b: game.items.pinsets.length, p: game.items.pits.length, busy: game.actors.filter((a) => ["tobowl", "bowl", "topit", "pit"].includes(a.state)).length, sunk: game.actors.filter((a) => a.hopY < -0.05).length })');
+  await state('(game.setNight(false), 1)');
+  await wait('!game.night && game.mode === "play"', 30000);
+  check('…the night tidies the pins and the ball pit away, and nobody is left in them', !night2.b && !night2.p && !night2.busy && !night2.sunk, JSON.stringify(night2));
+
+  // the five decorations: out from the places pocket, each with a picture; each tap answers (no star)
+  const placed2 = await state(`(() => {
+    __g.quiet(); game.decor.load([]);
+    const B = game.world.bounds, D = ${JSON.stringify(GIFT_DECOR2)}, spots = { hotairballoon: [-0.5, -0.75], conch: [0.55, 0.25], carousel: [0.05, -0.55], lighthouse: [0.6, -0.55], digger: [-0.55, 0.25] }, bad = [];
+    for (const id of D) { try { const [u, v] = spots[id], p = new game.camera.position.constructor(u * B.rx, 0, v * B.rz).project(game.camera); game.usePlace(id, (p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight); } catch (e) { bad.push(id + ': ' + e.message); } }
+    const blank = D.filter((id) => { const c = game.icons.decor(id), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) k++; return k < c.width * c.height * 0.05; });
+    window.__d = Object.fromEntries(D.map((id) => [id, game.decor.list.find((o) => o.id === id)]));
+    window.__paid = 0;
+    return { bad, out: D.filter((id) => game.decor.has(id)), owned: D.every((id) => game.decorOwned.includes(id)), saved: D.every((id) => game.here.decor.some((d) => d.id === id)), blank };
+  })()`);
+  check('…five new decorations go out from the places pocket, are saved, each with a picture', !placed2.bad.length && placed2.out.length === 5 && placed2.owned && placed2.saved && !placed2.blank.length, JSON.stringify(placed2));
+  const u2 = (js) => state(`(() => { const H = __d.hotairballoon.obj.userData, C = __d.conch.obj.userData, R = __d.carousel.obj.userData, L = __d.lighthouse.obj.userData, G = __d.digger.obj.userData; return ${js}; })()`);
+  const e0 = await u2('({ r: H.rises, p: C.peeks, s: R.spins, w: L.sweeps, d: G.scoops, h: +H.height().toFixed(2) })');
+  const hits2 = [];
+  for (const id of GIFT_DECOR2) hits2.push(await poke(id));
+  await advance(tp, 0.4);
+  const beam = await u2('+L.beam().toFixed(2)');
+  await advance(tp, 1.2);
+  const e1 = await u2('({ h: +H.height().toFixed(2), out: +C.out().toFixed(2), speed: +R.speed().toFixed(2), busy: G.busy() })');
+  await advance(tp, 7);
+  const e2 = await u2('({ r: H.rises, p: C.peeks, s: R.spins, w: L.sweeps, d: G.scoops, h: +H.height().toFixed(2), out: +C.out().toFixed(2), speed: +R.speed().toFixed(2), busy: G.busy(), beam: L.beam() })'), paid2 = await state('window.__paid ?? 0');
+  check('…a tap: the hot-air balloon rises and comes back down, the crab peeks out of the conch, the carousel goes round, the lighthouse sweeps its beam, the digger scoops; no star',
+    hits2.every(Boolean) && e2.r === e0.r + 1 && e2.p === e0.p + 1 && e2.s === e0.s + 1 && e2.w === e0.w + 1 && e2.d === e0.d + 1 && e1.h > e0.h + 0.4 && e2.h < e0.h + 0.15 && e1.out > 0.8 && e2.out < 0.1 && e1.speed > 1 && e2.speed < 0.2 && e1.busy && !e2.busy && beam > 0.3 && e2.beam === 0 && paid2 === 0,
+    JSON.stringify({ hits2, e0, beam, e1, e2, paid: paid2 }));
+
+  // at night the lighthouse's lamp glows and its beam turns; fairy lights twinkle (glowing bulbs) on whoever wears them
+  await state(`(async () => { const { applyOutfit } = await import('./src/dino/outfits.js'); const a = __g.by('trex'); window.__fo = { ...a.data.outfit }; a.data.outfit = { ...a.data.outfit, neck: 'fairylights' }; applyOutfit(a.model, a.data.outfit); game.setNight(true); return 1; })()`);
+  await wait('game.night && game.world.night > 0.95', 30000);
+  await advance(tp, 1);
+  const glow2 = await state(`(async () => { const { outfitGlowNow } = await import('./src/dino/outfits.js'); const L = __d.lighthouse.obj.userData; return { lamp: +L.glow().toFixed(2), beam: +L.beam().toFixed(2), bulbs: +outfitGlowNow().toFixed(2) }; })()`);
+  await state(`(async () => { const { applyOutfit } = await import('./src/dino/outfits.js'); const a = __g.by('trex'); a.data.outfit = __fo; applyOutfit(a.model, __fo); game.setNight(false); return 1; })()`);
+  await wait('!game.night && game.mode === "play"', 30000);
+  await advance(tp, 2);
+  const day2 = await state(`(async () => { const { outfitGlowNow } = await import('./src/dino/outfits.js'); return +outfitGlowNow().toFixed(2); })()`);
+  check('…at night the lighthouse lamp glows and its beam turns, and fairy lights glow (dim again by day); no page errors', glow2.lamp > 1 && glow2.beam > 0.3 && glow2.bulbs > 0.6 && day2 < 0.4 && !errs.length, JSON.stringify({ ...glow2, day: day2, page: errs }));
   await ctx.close();
 }
 

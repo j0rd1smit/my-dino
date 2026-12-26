@@ -2120,3 +2120,20 @@ screen once asked: a step that checks "off while the finger is still down" waits
 - **Screenshots of a moment**: `game.advanceUntil(cond)` with the aim in `game.every`, then `game.fast = 0` freezes the
   game while the page still draws, so the picture shows the moment the condition held (the scratch script reopened
   the binoculars when the long wait had put them down by themselves).
+
+## The longer ladder's second wave (26 Dec 2026)
+
+- **Stripes on a vertex-coloured cylinder or cone smear** when the colour is picked from the vertex position (a
+  CylinderGeometry has rows only at its ends, so bands by height come out as one colour or a gradient). Bands round a
+  tower: stack one open cylinder per band (the lighthouse, the carousel pole). Wedges round it: colour by face, not by
+  angle: in a non-indexed CylinderGeometry/ConeGeometry the side comes first, 6 vertices per segment, so
+  `Math.floor(i / 6) % 2` alternates per wedge and `i >= radial * 6` are the caps (the carousel roof and stage).
+- **`GeoBuf.add`'s colour function runs per vertex**: a counter inside it (`() => C[k++ % n]`) gives every corner of a
+  ball another colour. Pick the colour before the call. And a two-layer heap coloured `k % 6` with k counted per ball
+  showed only the even colours on top.
+- **Hidden in a ball pit is just `hopY` below the ground**: the grass and the ball heap cover the model, no clipping
+  needed (sink it by its whole height and a bit: a Stegosaurus' plates stick out of 1.05 × its height).
+- **A tap during a scripted moment may run before the moment starts**: the test's tap on the ball pit came after the
+  little one was already in (it had arrived in that second), set the tickle, and the "under" phase never showed. Steps
+  that tap a toy should tap only when nobody is on the way or in it, and the step code must not drop back to an
+  earlier phase once a later one began (`!D.up && …`).
