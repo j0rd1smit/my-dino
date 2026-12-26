@@ -20,6 +20,8 @@ const clamp = THREE.MathUtils.clamp;
 const sstep = THREE.MathUtils.smoothstep;
 const TAU = Math.PI * 2;
 
+/** The clap (December 2026): how far both free arms come up, the forearm bends, and swing out (apart) and in (hands together). */
+const CLAP = { raise: 1.65, elbow: 0.85, open: 0.32, shut: 0.6 };
 const BROW_TILT = 0.62; // radians of lid slant at brow = ±1
 const LID_OPEN = -1.0, LID_SHUT = 0.22; // upper lid rot.x: tucked back … rim across the lower half of the eye
 const hiMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -38,6 +40,10 @@ const RATE = {
   rear: 7, // a heavy grown-up's jump is a stomp (#108): front up high, the front feet off the ground (spec.jump.rear)
   flop: 6, // "play dead", gently (#108): over onto its side, legs folded; a big one belly down, legs splayed (spec.flop)
   wink: 14, // one eye open while the other stays shut: the peek (#108)
+  clap: 6, // clap (December 2026, the Allosaurus' own trick): both long arms up in front of the chest …
+  clapIn: 30, // … and the hands together (fast: each clap is a target of 1 for a moment, tricks.js)
+  glow: 4, // the Styracosaurus' crown show: the hard parts (its spikes and horn) light up in spec.glow
+  swish: 7, // the Diplodocus' tail swish: −1 … 1 sweeps the whole tail to one side and the other
   seat: 4, // sitting in a seat (the seesaw): the seat body (seatUp), hind legs dangling over the seat's front rim (model.seatAt)
 };
 
@@ -595,6 +601,12 @@ export class DinoModel {
     const cs = 1 + br * (0.012 + lie * 0.022);
     this.B.chest.scale.set(cs, cs, 1);
 
+    // ---- glow (the crown show): the hard parts light up ----
+    if (C.glow > 0.002 || this.hardMat.emissiveIntensity) {
+      if (!this._glowSet) { this.hardMat.emissive.setHex(this.spec.glow ?? 0xffa040); this._glowSet = true; }
+      this.hardMat.emissiveIntensity = C.glow > 0.002 ? C.glow : 0;
+    }
+
     // ---- jaw ----
     this.B.jaw.rotation.x = C.jaw * (this.spec.head.jawOpen ?? 0.56); // ~32° at most: a yawn, not a threat
 
@@ -607,7 +619,7 @@ export class DinoModel {
       const idle = 0.05 * u * Math.sin(t * 1.3 - i * 0.7) * stand;
       const walk = -swayYaw * 0.9 * u * 1.2 + amp * 0.06 * u * Math.sin(TAU * ph - i * 0.6);
       const wag = C.tailWag * 0.3 * (0.4 + u) * Math.sin(t * wagF - i * 0.55) * (1 - lie * 0.75) * (1 - fs * (0.92 - 0.6 * u * u)); // (flopped on its side: only the tip wags, #108)
-      const follow = -clamp(C.turn, -2.5, 2.5) * 0.09 * u;
+      const follow = -clamp(C.turn, -2.5, 2.5) * 0.09 * u + C.swish * (1.5 / nT) * (0.4 + u) * stand; // (the swish: the whole tail sweeps to one side)
       this.tail[i].rotation.set(
         C.tailLift * 0.12 * liftK * fx * stand * (1 - su) + (i === 0 ? -(pit[0] - lie * LIE.pit[0]) * 0.7 + su * (0.3 * SU.pitch + SU.tail) : -su * SU.tailDown * fx) + (this.seatAt ? C.seat * (i === 0 ? this.seatAt.tail ?? 0 : -(this.seatAt.tailDown ?? 0) * fx) : 0) + lie * TL.pit[i] + amp * 0.02 * Math.sin(TAU * ph * 2 - i * 0.5) * fx + br * 0.004 * stand,
         (idle + walk + wag + follow + wig * 0.8 * u) * (i === 0 ? 1 : fx) + yawL * TL.yaw[i] - fs * 0.07 * fx * this.rollPose.side, // (on its side the tail droops to the ground)
@@ -636,6 +648,12 @@ export class DinoModel {
         L.bones[0].rotation.x = -wave * 0.8 - paw * (mine ? PW.arm[0] : 1.1) - beg * SU.arms[0] + Math.sin(t * 1.7 + L.side) * 0.05 * stand + amp * 0.12 * Math.sin(TAU * ph + (L.side > 0 ? 0 : Math.PI)) + fold * L.fold[0];
         L.bones[0].rotation.z = mine ? L.side * paw * PW.arm[2] : 0; // (out sideways: z swings the hanging limb before x does, so side × z is always outwards)
         if (L.bones[1]) L.bones[1].rotation.x = -wave * 0.5 - paw * (mine ? PW.arm[1] : 0.5) - beg * SU.arms[1] - C.jaw * 0.15 * stand + fold * L.fold[1];
+        if (C.clap > 0.001) { // clapping: both arms up in front of the chest, apart … and the hands together (clapIn)
+          const k = C.clap * (1 - fold), ci = C.clapIn;
+          L.bones[0].rotation.x = lerp(L.bones[0].rotation.x, -CLAP.raise, k);
+          L.bones[0].rotation.z = lerp(L.bones[0].rotation.z, L.side * (CLAP.open - (CLAP.open + CLAP.shut) * ci), k);
+          if (L.bones[1]) L.bones[1].rotation.x = lerp(L.bones[1].rotation.x, -CLAP.elbow, k);
+        }
         continue;
       }
       // foot target in root space
@@ -804,6 +822,10 @@ export class DinoModel {
     if (pose === 'flop') { P.flop = 1; P.lidU = 1; P.lidL = 0.35; P.wink = 1; P.lookPitch = -0.12; P.headTilt = 0.15; P.tailWag = 1; } // (#108: the peek)
     if (pose === 'jump') { P.jump = 1; P.armWave = 1; P.tailLift = 1; P.jaw = 0.4; P.lidL = 0.5; P.lookPitch = -0.15; } // (in the air; the lab lifts it)
     if (pose === 'stomp') { P.rear = 1; P.jaw = 0.5; P.lidL = 0.3; P.lookPitch = -0.18; P.tailLift = 0.6; }
+    if (pose === 'clap') { P.clap = 1; P.clapIn = 1; P.bodyPitch = 0.28; P.jaw = 0.3; P.lidL = 0.55; P.lookPitch = 0.12; P.tailWag = 1; } // (December 2026: the own tricks at their peak)
+    if (pose === 'crown') { P.bodyPitch = -0.45; P.lookPitch = 0.3; P.glow = 1; P.tailLift = 1; P.lidL = 0.55; P.jaw = 0.2; }
+    if (pose === 'swish') { P.swish = 1; P.lookYaw = 0.8; P.jaw = 0.3; P.lidL = 0.5; }
+    if (pose === 'trumpet') { P.lookPitch = -0.6; P.jaw = 0.45; P.lidU = 0.4; P.tailWag = 1; }
     if (pose === 'thumbs') { P.thumbs = 1; P.jaw = 0.3; P.lidL = 0.55; P.lookPitch = -0.15; P.tailWag = 1; } // (#111: two thumbs up)
     this.update(dt);
   }

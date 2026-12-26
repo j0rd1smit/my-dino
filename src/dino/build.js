@@ -795,7 +795,8 @@ const EXTRAS = {
         const base = c.hl((sd || 0) * h.x, h.y, h.t * c.H.len);
         const dir = new V3().addScaledVector(c.X, (sd || 0) * h.dir[0]).addScaledVector(c.hu, h.dir[1]).addScaledVector(c.hf, h.dir[2]);
         const bend = h.bend ? new V3().addScaledVector(c.X, (sd || 0) * h.bend[0]).addScaledVector(c.hu, h.bend[1]).addScaledVector(c.hf, h.bend[2]).normalize() : null;
-        c.spike(base, dir, h.len, h.r, c.headSkin, h.dark ? c.COL.hornDark : c.COL.horn, c.COL.ivory, { bend, curl: h.curl ?? 0, seg: 7, rings: 5 });
+        // (col / tip: a horn of its own colour, the Allosaurus' red-orange brow horns; blunt: a rounded knob, never a needle)
+        c.spike(base, dir, h.len, h.r, c.headSkin, h.col != null ? c.lin(h.col) : h.dark ? c.COL.hornDark : c.COL.horn, h.tip != null ? c.lin(h.tip) : c.COL.ivory, { bend, curl: h.curl ?? 0, seg: 7, rings: 5, blunt: !!h.blunt, fade: h.fade ?? 1 });
       }
     }
   },
@@ -851,6 +852,17 @@ const EXTRAS = {
         b.push(mb.v(point(phi, 1, true), uv, [f * 8, 3.2], rim, headSkin, partR));
       }
       mb.grid([a, b], SKIN, true);
+    }
+    if (cfg.spikes) { // (Styracosaurus: a crown of long spikes standing out of the rim, `at` = where along the rim, ± a share of the span)
+      const S = cfg.spikes, col = c.lin(S.col ?? 0xf3e2b0), tip = c.lin(S.tip ?? 0xffd23f);
+      S.at.forEach((f, i) => {
+        for (const sd of f === 0 ? [1] : [1, -1]) {
+          const phi = sd * f * span, p1 = point(phi, 1, false).lerp(point(phi, 1, true), 0.5), p0 = point(phi, 0.8, false).lerp(point(phi, 0.8, true), 0.5);
+          const dir = p1.clone().sub(p0).normalize().addScaledVector(c.hu, S.up ?? 0.25).normalize();
+          const len = S.len * (S.sizes?.[i] ?? 1);
+          c.spike(p1.clone().addScaledVector(dir, -len * 0.12), dir, len, S.r * (S.sizes?.[i] ?? 1), headSkin, col, tip, { seg: 7, rings: 4, fade: S.fade ?? 1.4 });
+        }
+      });
     }
     if (cfg.studs) {
       const every = cfg.studEvery ?? 2;

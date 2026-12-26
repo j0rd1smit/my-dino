@@ -803,7 +803,11 @@
     "grass",
     "pond",
     "bonkstone",
-    "cones"
+    "cones",
+    "bone",
+    "stump",
+    "leafpile",
+    "blossom"
    ],
    "stars": 19,
    "rewards": 30,
@@ -936,6 +940,34 @@
      "seed": 67,
      "xp": 150,
      "area": "beach"
+    },
+    {
+     "id": 11,
+     "sp": "allosaurus",
+     "seed": 71,
+     "xp": 150,
+     "area": "snow"
+    },
+    {
+     "id": 12,
+     "sp": "styracosaurus",
+     "seed": 75,
+     "xp": 150,
+     "area": "desert"
+    },
+    {
+     "id": 13,
+     "sp": "diplodocus",
+     "seed": 79,
+     "xp": 150,
+     "area": "snow"
+    },
+    {
+     "id": 14,
+     "sp": "corythosaurus",
+     "seed": 83,
+     "xp": 150,
+     "area": "desert"
     }
    ],
    "found": [

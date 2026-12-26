@@ -491,6 +491,7 @@ export const LINK_IDS = [
   'santahat', 'xmastree', 'chickhat', 'pumpkin', 'holiday', // (holiday gifts and their box's kind, src/holidays.js)
   'oliebollen', 'newyearhat', 'kingstar', 'jesterhat', 'heartboppers', 'palmstick', 'orangecrown', 'dutchflag', 'tulips', 'picnic', 'panhat', // (Dutch holidays)
   'pentecostcrown', 'tie', 'bunting', 'fancyhat', 'petcake', 'lampion', 'mitre', 'shoe', 'crescentlantern', 'sweets', 'diyas',
+  'allosaurus', 'styracosaurus', 'diplodocus', 'corythosaurus', 'bone', 'stump', 'leafpile', 'blossom', // (December 2026: four species and their favourite things)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);

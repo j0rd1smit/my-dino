@@ -34,7 +34,7 @@ export class Visit {
     this.brush = null; // brushing teeth (#44): { mesh, foam, rubT, burst, idle, said, t }
     this.foam = null; // the foam round the mouth (a few white blobs)
     this.grinT = 0; // the sparkling grin after brushing
-    this.trickNow = null; // a trick being done (#46): { kind: 'paw' | 'sit' | 'spin' | 'speak' | 'roll' | 'bow' | 'jump' | 'flop' | 'bonk' | 'thumbs', t, dur, five, peak, learn, beat }
+    this.trickNow = null; // a trick being done (#46): { kind: 'paw' | 'sit' | 'spin' | 'speak' | 'roll' | 'bow' | 'jump' | 'flop' | 'bonk' | 'thumbs' | 'clap' | 'crown' | 'swish' | 'trumpet', t, dur, five, peak, learn, beat }
     this.wash = null; // the sponge (#9): { mesh, phase: 'hand' | 'go' | 'scrub' | 'back', t, idle, i, from, queued, size }
     this.later = null; // a picture given during a short animation, done right after it (#77): { fn, arg, t }
   }

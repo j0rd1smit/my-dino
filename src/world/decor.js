@@ -97,6 +97,8 @@ const LEAFY = (() => {
   g.computeVertexNormals();
   return g;
 })();
+/** A smooth ball (shared normals: a soft cloud, not a faceted rock): the blossom tree's crown. */
+const BLOOM = new THREE.SphereGeometry(1, 12, 9);
 /**
  * A soup material whose glow takes the colour of each vertex (the lanterns: a red one glows red).
  * `emissiveIntensity` is the glow; every lantern string has its own copy (they share one shader).
@@ -1298,6 +1300,98 @@ const BUILD = {
     return g;
   },
 
+  // ---- December 2026: the favourite things of the four species after the first ten ----
+
+  /**
+   * Allosaurus: a giant cartoon chew bone on a patch of dug-up earth. It picks it up, lies down and gnaws it like a dog
+   * (favourites.js: the act hides this bone, `userData.held`, and holds one of its own, makeBone(), at its mouth). A tap: a squeak.
+   */
+  bone() {
+    const g = new THREE.Group();
+    const earth = col(0x7a5a3a), earthL = col(0x9a7650), grass = col(0x6fae4f);
+    soup(g, (b) => {
+      mound(b, [[0.62, 0], [0.55, 0.025], [0.3, 0.035]], 12, (i, j) => (i > 1 ? earthL : j % 2 ? earth : earthL), (a) => 0.1 * Math.sin(a * 3 + 1), 0.62);
+      for (const [x, z] of [[0.66, 0.2], [-0.62, -0.26], [0.2, 0.42]]) b.add(ICO0, M4([x, 0.03, z], [0.07, 0.05, 0.06], [0, x * 4, 0]), () => earth); // clods
+      for (const [x, z, a] of [[-0.5, 0.3, 0.4], [0.52, -0.3, 2.4]]) frond(b, new V3(x, 0, z), new V3(Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3).normalize(), new V3(0, 0, 1), 0.22, 0.03, 0.4, grass, grass, 3);
+    });
+    const bone = makeBone(); bone.position.y = BONE.r1 * 0.95; bone.rotation.y = 0.25; g.add(bone);
+    g.userData.tick = (o) => { bone.visible = !o.userData.held; };
+    g.userData.poke = 'squeak';
+    return g;
+  },
+
+  /** Styracosaurus: a thick old tree stump with rough bark and a cut top, to rub its side on like a bear (bark flakes fly). */
+  stump() {
+    const g = new THREE.Group();
+    const bark = col(0x6b4a30), barkD = col(0x4f3522), barkL = col(0x8a6440), wood = col(0xe6c793), ring = col(0xc49a62), moss = col(0x6fae4f), cap = col(0xffb02e), stalk = col(0xfff3dc);
+    soup(g, (b) => {
+      const R = STUMP_R, H = STUMP_H, seg = 12;
+      const wob = (a, y) => 1 + 0.07 * Math.sin(a * 5 + y * 3) + (y < 0.15 ? 0.25 * (0.15 - y) / 0.15 * (0.6 + 0.4 * Math.sin(a * 3)) : 0); // (roots flare out at the foot)
+      const pt = (a, y, r) => new V3(Math.cos(a) * r * wob(a, y), y, Math.sin(a) * r * wob(a, y));
+      const ys = [0, 0.08, 0.3, 0.55, H];
+      for (let i = 0; i < ys.length - 1; i++) for (let j = 0; j < seg; j++) {
+        const a0 = (j / seg) * Math.PI * 2, a1 = ((j + 1) / seg) * Math.PI * 2, c = j % 3 === 0 ? barkD : j % 3 === 1 ? bark : barkL;
+        b.quad(pt(a0, ys[i], R), pt(a0, ys[i + 1], R), pt(a1, ys[i + 1], R), pt(a1, ys[i], R), c);
+      }
+      for (let j = 0; j < seg; j++) { // the cut top: pale wood with rings
+        const a0 = (j / seg) * Math.PI * 2, a1 = ((j + 1) / seg) * Math.PI * 2;
+        for (const [r0, r1, c] of [[1, 0.72, wood], [0.72, 0.62, ring], [0.62, 0.36, wood], [0.36, 0.28, ring], [0.28, 0, wood]]) {
+          if (r1 === 0) b.tri(new V3(0, H, 0), pt(a1, H, R * r0), pt(a0, H, R * r0), c);
+          else b.quad(pt(a0, H, R * r0), pt(a0, H, R * r1), pt(a1, H, R * r1), pt(a1, H, R * r0), c);
+        }
+      }
+      b.add(ICO, M4([-0.18, H * 0.45, 0.26], [0.12, 0.1, 0.06], [0, -0.6, 0]), () => moss); // a patch of moss
+      b.add(new THREE.CylinderGeometry(0.025, 0.03, 0.12, 6), M4([0.36, 0.06, 0.18], [1, 1, 1]), () => stalk); // and a little toadstool at its foot
+      b.add(ICO, M4([0.36, 0.13, 0.18], [0.08, 0.045, 0.08]), () => cap);
+    });
+    g.userData.poke = 'wobble';
+    return g;
+  },
+
+  /** Diplodocus: a big soft pile of autumn leaves, red, orange and yellow. Its tail swishes through it and the leaves fly up. */
+  leafpile() {
+    const g = new THREE.Group();
+    const cols = [col(0xd8321e), col(0xf08a2a), col(0xffd21f), col(0x9a4a22), col(0xf2a93a)];
+    soup(g, (b) => {
+      const rnd = makeRng(23);
+      mound(b, [[0.78, 0], [0.7, 0.12], [0.5, 0.26], [0.22, 0.33]], 14, (i, j) => [cols[1], cols[4], cols[0]][(i + j) % 3], (a, i) => 0.08 * Math.sin(a * 4 + i), 0.82);
+      const R = [[0.78, 0], [0.7, 0.12], [0.5, 0.26], [0.22, 0.33], [0, 0.33]];
+      const hAt = (r) => { for (let k = 0; k < R.length - 1; k++) if (r >= R[k + 1][0]) return R[k + 1][1] + (R[k][1] - R[k + 1][1]) * (r - R[k + 1][0]) / (R[k][0] - R[k + 1][0]); return 0.33; };
+      for (let i = 0; i < 60; i++) { // the leaves on top of it, each a flat lozenge lying on the heap
+        const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * 0.72, y = hAt(rr * 1.04) + 0.02;
+        b.add(ICO0, M4([Math.cos(a) * rr, y, Math.sin(a) * rr * 0.82], [0.11, 0.016, 0.065], [rnd() * 0.5 - 0.25, rnd() * 6.3, rnd() * 0.5 - 0.25]), () => cols[i % 5]);
+      }
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + 0.3, r = 0.9 + 0.2 * Math.sin(i * 7); b.add(ICO0, M4([Math.cos(a) * r, 0.012, Math.sin(a) * r * 0.85], [0.08, 0.012, 0.05], [0, a * 2, 0]), () => cols[(i + 2) % 5]); } // a few blown off
+    });
+    g.userData.poke = 'leafpile';
+    return g;
+  },
+
+  /** Corythosaurus: a little blossom tree, a crown of pink and white flowers; petals shower down when it is shaken. */
+  blossom() {
+    const g = new THREE.Group();
+    const bark = col(0x6b4a3a), barkL = col(0x8e6a55), pink = col(0xff86bf), pinkL = col(0xffbfdc), pinkD = col(0xf06aa6), white = col(0xfffafc), grass = col(0x6fae4f);
+    const crown = new THREE.Group(); crown.position.y = BLOSSOM_Y; g.add(crown); // (it sways about the top of the trunk)
+    soup(g, (b) => {
+      const top = trunk(b, new V3(0, 0, 0), BLOSSOM_Y, 0.17, 0.09, new V3(0.04, 0, 0), bark, barkL, 5, 7);
+      for (const [dx, dz, up] of [[0.42, 0.12, 0.3], [-0.4, 0.15, 0.36], [0.06, -0.4, 0.32]]) stick(b, new V3(top.x * 0.7, BLOSSOM_Y - 0.35, 0), new V3(top.x + dx, BLOSSOM_Y + up - 0.1, dz), 0.04, bark, barkL); // branches
+      for (const [x, z, a] of [[0.25, 0.2, 0.3], [-0.22, 0.25, 2.2], [0.05, -0.28, 4.1]]) frond(b, new V3(x, 0, z), new V3(Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3).normalize(), new V3(0, 0, 1), 0.2, 0.03, 0.4, grass, grass, 3);
+    });
+    soup(crown, (b) => {
+      const rnd = makeRng(31), q = new V3();
+      const balls = [[0.04, 0.32, 0, 0.5], [0.48, 0.12, 0.1, 0.38], [-0.44, 0.16, 0.12, 0.38], [0.06, 0.1, -0.4, 0.38], [0, 0.66, 0.02, 0.32]];
+      for (const [x, y, z, r] of balls) b.add(BLOOM, M4([x, y, z], [r, r * 0.86, r]), (v) => mixc(pink, pinkL, 0.5 + 0.5 * v.y)); // soft round clouds of blossom
+      for (let i = 0; i < 40; i++) { // and the flowers on them: round white blobs with a pink heart
+        const [x, y, z, r] = balls[i % balls.length], a = rnd() * Math.PI * 2, e = rnd() * 1.2 - 0.2;
+        q.set(Math.cos(a) * Math.cos(e), Math.sin(e) * 0.86, Math.sin(a) * Math.cos(e)).multiplyScalar(r * 0.97).add(new V3(x, y, z));
+        b.add(ICO, M4([q.x, q.y, q.z], [0.075, 0.06, 0.075], [0, a, 0]), (v) => (v.y > 0.6 ? pinkD : i % 4 ? white : pinkD));
+      }
+    });
+    g.userData.tick = (o, t) => { const w = o.userData.shake ?? 0; crown.rotation.z = Math.sin(t * 0.8) * 0.015 + w * 0.05 * Math.sin(t * 18); crown.rotation.x = w * 0.04 * Math.sin(t * 15 + 1); if (w) o.userData.shake = Math.max(0, w - 0.02); };
+    g.userData.poke = 'blossom';
+    return g;
+  },
+
   // ---- holiday gifts (src/holidays.js): they come the week round a holiday, outside the ladder ----
   /** A little Christmas tree: three green tiers, red, gold and blue baubles that twinkle (and glow at night), a gold star on top. */
   xmastree() {
@@ -1728,6 +1822,22 @@ export const PERCH_TOP = 1.3;
 /** The Pachycephalosaurus' stone (#111): its radius and the height of its middle; the Iguanodon's cones' radius. */
 export const BONK_R = 0.46, BONK_H = 0.38, BONK_Y = 0.33, CONE_R = 0.14; // (BONK_H: its half height, squat: ~0.75 as tall as wide)
 
+/** The four favourite things of December 2026: the bone's knobs and shaft, the stump, the blossom tree's crown height. */
+export const BONE = { len: 1.0, r0: 0.075, r1: 0.12 }, STUMP_R = 0.34, STUMP_H = 0.72, BLOSSOM_Y = 1.5;
+
+/**
+ * A giant cartoon chew bone (the Allosaurus'): a round shaft and two double knobs at each end, ivory, lying along x, its middle at the
+ * origin. The decoration has one; the Allosaurus' act holds one of its own at its mouth (scaled per stage).
+ */
+export function makeBone() {
+  const g = new THREE.Group(), ivory = col(0xf6ecd2), shade = col(0xe0d0ac), L = BONE.len / 2;
+  soup(g, (b) => {
+    stick(b, new V3(-L * 0.8, 0, 0), new V3(L * 0.8, 0, 0), BONE.r0, shade, ivory);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.add(ICO, M4([sx * L, 0, sz * BONE.r1 * 0.62], [BONE.r1, BONE.r1 * 0.95, BONE.r1]), (v) => (v.y > 0.2 ? ivory : shade));
+  });
+  return g;
+}
+
 /** Catalogue in tray order; the first two are available from the start. */
 export const DECOR_IDS = Object.keys(BUILD);
 /**
@@ -1739,7 +1849,7 @@ export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
 export const MAX_COPIES = 3, MAX_DECOR = 16;
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
-const SOLID = { xmastree: 0.7, pumpkin: 0.45, oliebollen: 0.5, kingstar: 0.25, palmstick: 0.3, dutchflag: 0.3, tulips: 0.4, picnic: 0.7, pentecostcrown: 0.3, bunting: 0.3, petcake: 0.45, lampion: 0.3, shoe: 0.5, crescentlantern: 0.35, sweets: 0.45, diyas: 0.6, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55 };
+const SOLID = { xmastree: 0.7, pumpkin: 0.45, oliebollen: 0.5, kingstar: 0.25, palmstick: 0.3, dutchflag: 0.3, tulips: 0.4, picnic: 0.7, pentecostcrown: 0.3, bunting: 0.3, petcake: 0.45, lampion: 0.3, shoe: 0.5, crescentlantern: 0.35, sweets: 0.45, diyas: 0.6, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55, bone: 0.55, stump: 0.42, leafpile: 0.62, blossom: 0.35 };
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened
@@ -1748,7 +1858,7 @@ const FRONT = 0.9; // but not in front of it, where presents are opened
  * inside the paddock, where the dinosaurs can walk: never out on the rim.
  */
 const INSIDE = 0.76;
-const INSIDE_IDS = new Set(['pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'birdbath', 'tent', 'bonkstone', 'cones']); // (and the bird bath and the tent: a dinosaur drinks there, a baby crawls in)
+const INSIDE_IDS = new Set(['pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'birdbath', 'tent', 'bonkstone', 'cones', 'bone', 'stump', 'leafpile', 'blossom']); // (and the bird bath and the tent: a dinosaur drinks there, a baby crawls in)
 
 /**
  * A rain puddle (world/weather.js, #74): the mud puddle's shape (a low wet mound with splashes
@@ -2104,6 +2214,9 @@ export class Decor {
     else if (kind === 'fountain') { G.audio.sfx('gush', { gain: 0.6 }); G.fx.drops(it.pos.clone().setY(0.5), 10, { speed: 1, up: 2.2, spread: 0.4 }); G.fx.ripple(it.pos, 0xffffff, 1.6); } // (the big spout: its tick)
     else if (kind === 'train') { G.fx.stars(top.setY(0.7), 3); } // (toot toot and a quick lap: its tick)
     else if (kind === 'cones') { G.audio.sfx('tap'); G.audio.sfx('pop', { gain: 0.4, delay: 0.1 }); G.fx.burst('crumb', top.setY(0.5), 7, { speed: 0.8, up: 1.6, gravity: -6, life: 0.8, size: 0.1, spread: 0.3, colors: [0x8a5a2e, 0xb98a4e, 0xd9a85a] }); } // (a cone hops: its wobble)
+    else if (kind === 'squeak') { G.audio.sfx('boop'); G.audio.sfx('boop', { delay: 0.16, gain: 0.7 }); G.fx.stars(top.setY(0.5), 3); } // (December 2026: the chew bone squeaks like a dog's toy)
+    else if (kind === 'leafpile') { G.audio.sfx('pop', { gain: 0.45 }); G.audio.sfx('whoosh', { gain: 0.35 }); G.fx.burst('crumb', top.setY(0.4), 14, { speed: 1.1, up: 2.2, gravity: -2.2, life: 1.6, size: 0.14, spread: 0.5, colors: LEAFPILE_COLS }); }
+    else if (kind === 'blossom') { it.obj.userData.shake = 1; G.audio.sfx('heart', { gain: 0.7 }); G.fx.burst('crumb', top.setY(BLOSSOM_Y + 0.1), 14, { speed: 0.6, up: 0.4, gravity: -1.1, life: 2.4, size: 0.12, spread: 0.8, colors: BLOSSOM_COLS }); }
     else if (kind === 'volcano') { G.audio.sfx('pfft'); G.fx.sparkle(top.setY(0.9), 8, 0.35); } // (a big puff: its tick)
     else if (kind === 'tent') { // the flaps fly open and somebody giggles: the baby in it, if there is one (then out it comes: favourites.js)
       const F = it.user?.fav, a = F?.it === it ? it.user : null;
@@ -2152,3 +2265,5 @@ export class Decor {
 
 const _v = new V3();
 const _w = new V3();
+/** The colours of the leaves that fly from the leaf pile, and of the blossom's petals (favourites.js uses them too). */
+export const LEAFPILE_COLS = [0xe8452a, 0xf08a2a, 0xf5c518, 0xc2582a], BLOSSOM_COLS = [0xff9cc8, 0xfff2f8, 0xf06aa6, 0xffd0e4];
