@@ -717,6 +717,291 @@ export const SPECIES = {
     learns: ['thumbs', 'flop'], // (#111: its own trick first, two thumbs up; then the flop on its side)
     voice: 'moo',
   },
+
+  // ---- December 2026: four more after the first ten (the egg order: appended, so old saves keep theirs). Each is built from
+  // the closest of the first ten and carries one big signature a three-year-old dinosaur expert knows it by ----
+
+  allosaurus: { // (from the T. rex: slimmer, a long low head with red-orange horns over the eyes, long three-fingered arms)
+    id: 'allosaurus',
+    diet: meat,
+    likes: ['meat', 'fish'],
+    favourite: 'bone', // a giant chew bone it gnaws lying down, like a dog (favourites.js)
+    scale: 1.46, // a little smaller than the T. rex
+    sq: 2.25,
+    spine: [
+      [-2.1, 0.97, 0.012, 0.016],
+      [-1.66, 1.0, 0.04, 0.055],
+      [-1.22, 1.03, 0.085, 0.11, 0.115],
+      [-0.8, 1.06, 0.14, 0.18, 0.19],
+      [-0.4, 1.08, 0.22, 0.26, 0.28],
+      [0.0, 1.08, 0.3, 0.3, 0.36],
+      [0.34, 1.05, 0.34, 0.3, 0.42],
+      [0.64, 1.08, 0.3, 0.28, 0.37],
+      [0.86, 1.18, 0.21, 0.21, 0.25],
+      [1.0, 1.31, 0.17, 0.165, 0.185],
+      [1.1, 1.42, 0.15, 0.14, 0.15],
+      [1.2, 1.48, 0.135, 0.125, 0.13],
+    ],
+    hip: 5, chest: 7,
+    bones: { tail: 6, spine: 2, neck: 2 },
+    head: {
+      len: 0.7, pitch: 8, sq: 2.6,
+      st: [ // longer, lower and narrower than the T. rex's box of a head
+        [0.0, 0.13, 0.15, 0.15],
+        [0.12, 0.165, 0.19, 0.2],
+        [0.3, 0.17, 0.2, 0.225],
+        [0.46, 0.14, 0.165, 0.2],
+        [0.66, 0.118, 0.145, 0.17],
+        [0.84, 0.108, 0.13, 0.145],
+        [0.95, 0.09, 0.105, 0.115],
+        [1.0, 0.05, 0.055, 0.065],
+      ],
+      mouth: { hinge: 0.22, y0: -0.04, y1: -0.035, corner: 0.1, smile: 0.045, narrow: 0.9 },
+      eye: { t: 0.31, y: 0.5, r: 0.07, fwd: 26 },
+      teeth: { n: 4, len: 0.04, t0: 0.46 }, // (few and small: a friendly smile)
+      hatT: 0.2,
+    },
+    hind: {
+      at: 5, x: 0.6, y: -0.06,
+      segs: [[0.44, 38], [0.5, -34], [0.3, 24]],
+      r: [0.32, 0.16, 0.08, 0.072], flat: 0.6, bulge: [0.07, 0.32, 0],
+      footX: 0.86,
+      foot: { type: 'toes', n: 3, len: 0.26, claw: 0.065, h: 0.055, spread: 26 },
+    },
+    fore: { // long arms with three big fingers: unlike the T. rex it CAN give a paw
+      at: 7.4, x: 0.78, y: -0.45, ground: false,
+      segs: [[0.3, -30], [0.28, 55]],
+      r: [0.085, 0.062, 0.046], bend: -1, bulge: [0.08, 0.04],
+      foot: { type: 'hand', n: 3, claw: 0.08, clawR: 0.45 },
+    },
+    extras: [
+      // the red-orange horns in front of the eyes: blunt, round knobs (its signature), and a low ridge down the snout
+      { type: 'horns', list: [{ t: 0.4, x: 0.1, y: 0.2, dir: [0.3, 1, 0.25], len: 0.13, r: 0.06, col: 0xf0602a, tip: 0xffa23a, blunt: true }] },
+      { type: 'lumps', list: [{ t: 0.62, x: 0.06, y: 0.15, r: [0.035, 0.03, 0.1], v: 0.97 }] },
+    ],
+    // signature colour: charcoal with bright yellow stripes (a bumblebee), a pale yellow belly
+    skin: {
+      palettes: [{ base: 0x58606c, back: 0x363c46, belly: 0xfbeeb4, mark: 0xf5c518 }],
+      pattern: 'stripes', gap: 26, stripeW: 9, depth: 0.5,
+    },
+    // the close-up's tricks: it gives a paw (a big three-fingered hand up and out) and sits up
+    paw: { arm: [2.5, 0.3, 1.2], rear: 0.4, lean: 0.25 }, sit: { pitch: 1.0 },
+    learns: ['clap', 'flop'], // (its own trick first: it claps its hands; then it flops on its side)
+    voice: 'growl',
+  },
+
+  styracosaurus: { // (from the Triceratops: a frill crowned with six long spikes, one big horn on the nose, no brow horns)
+    id: 'styracosaurus',
+    diet: plants,
+    likes: ['fern', 'fruit'],
+    favourite: 'stump', // a scratching stump it rubs its side on like a bear (favourites.js)
+    scale: 1.15, // a little smaller than the Triceratops
+    sq: 2.3,
+    spine: [
+      [-1.04, 0.4, 0.03, 0.035],
+      [-0.84, 0.52, 0.09, 0.1],
+      [-0.62, 0.7, 0.17, 0.18],
+      [-0.4, 0.87, 0.26, 0.25, 0.27],
+      [-0.18, 0.99, 0.35, 0.3, 0.35],
+      [0.0, 1.05, 0.42, 0.33, 0.42],
+      [0.4, 1.03, 0.5, 0.36, 0.5],
+      [0.8, 0.97, 0.45, 0.33, 0.46],
+      [1.04, 0.92, 0.32, 0.26, 0.32],
+      [1.2, 0.89, 0.24, 0.2, 0.22],
+    ],
+    hip: 5, chest: 7,
+    bones: { tail: 4, spine: 2, neck: 1 },
+    head: {
+      len: 0.7, pitch: 20, sq: 2.4,
+      st: [
+        [0.0, 0.2, 0.21, 0.2],
+        [0.15, 0.24, 0.25, 0.24],
+        [0.36, 0.225, 0.235, 0.235],
+        [0.58, 0.16, 0.18, 0.2],
+        [0.78, 0.115, 0.145, 0.165],
+        [0.9, 0.08, 0.1, 0.14],
+        [0.97, 0.05, 0.05, 0.14],
+        [1.0, 0.02, 0.008, 0.125],
+      ],
+      mouth: { hinge: 0.46, y0: -0.08, y1: -0.055, corner: 0.08, smile: 0.03, narrow: 0.88, jawEnd: 0.92, hook: 0.07 },
+      eye: { t: 0.4, y: 0.42, r: 0.062, fwd: 12 },
+      beak: { t: 0.88, color: 0xe2c6b0 },
+      nostril: { t: 0.8, v: 0.7 },
+      hatT: 0.34, hatLift: 0.3,
+      hatPerch: ['frill', 'frillBack'],
+    },
+    hind: {
+      at: 5, x: 0.5, y: -0.1,
+      segs: [[0.5, 20], [0.5, -18]],
+      r: [0.35, 0.165, 0.13], flat: 0.72, bulge: [0.04, 0.1],
+      foot: { type: 'stump', h: 0.1, nails: 3 },
+    },
+    fore: {
+      at: 7, x: 0.58, y: -0.2,
+      segs: [[0.42, -14], [0.42, 12]],
+      r: [0.26, 0.135, 0.115], flat: 0.72, bend: -1, bulge: [0, 0.08],
+      foot: { type: 'stump', h: 0.1, nails: 3 },
+    },
+    extras: [
+      // a shorter, rounder shield than the Triceratops', a golden rim, and the crown: six long spikes out of the rim (cream, yellow tips)
+      { type: 'frill', t: 0.16, len: 0.46, tilt: 50, dish: -14, span: 112, thick: 0.06, wide: 1.0, rim: 0xe8a23a, spot: 0x8a2450, spotW: 0.3,
+        spikes: { at: [0.08, 0.32, 0.56], sizes: [1.1, 1.0, 0.82], len: 0.5, r: 0.064, up: 0.35, col: 0xfff2d2, tip: 0xffb300, fade: 0.9 } },
+      // one big straight horn on the nose; no brow horns, only two small bumps
+      { type: 'horns', list: [
+        { t: 0.75, x: 0, y: 0.15, dir: [0, 1, 0.32], len: 0.42, r: 0.075, sym: false },
+        { t: 0.36, x: 0.12, y: 0.205, dir: [0.4, 0.8, 0.3], len: 0.06, r: 0.04, blunt: true },
+      ] },
+    ],
+    // signature colour: raspberry red (and its crown of cream spikes with yellow tips)
+    skin: {
+      palettes: [{ base: 0xc23c6e, back: 0x8a2450, belly: 0xfbe8ee, mark: 0x6e1a40 }],
+      pattern: 'spots', count: 50, depth: 0.42, spotR: 7,
+    },
+    scarfAt: 0.78, ringAt: -0.75,
+    glow: 0xff7a1a, // (its own trick: the spikes of the crown light up)
+    paw: { ang: 160, out: 0.7, lean: 0.2, rear: 0.6, sink: 0, tuck: 1 }, sit: { pitch: 0.95 },
+    learns: ['crown', 'flop'], jump: { stomp: true, rear: 0.35 }, flop: { flat: true }, // (its own trick first: it shows the child its crown)
+    voice: 'bellow',
+  },
+
+  diplodocus: { // (from the Brachiosaurus: the neck held level and forward, hips higher than the shoulders, a very long whip tail)
+    id: 'diplodocus',
+    diet: plants,
+    likes: ['fern', 'fruit'],
+    favourite: 'leafpile', // a pile of autumn leaves its tail swishes through (favourites.js)
+    scale: 1.3,
+    sq: 2.15,
+    spine: [ // a long whip of a tail, the back highest over the hips, a long neck held out level
+      [-3.1, 0.58, 0.007, 0.009],
+      [-2.7, 0.63, 0.016, 0.02],
+      [-2.3, 0.7, 0.032, 0.038],
+      [-1.9, 0.78, 0.058, 0.066],
+      [-1.5, 0.88, 0.095, 0.105],
+      [-1.1, 0.98, 0.15, 0.16],
+      [-0.6, 1.1, 0.25, 0.26, 0.27],
+      [-0.22, 1.16, 0.35, 0.33, 0.36],
+      [0.0, 1.17, 0.4, 0.36, 0.42],
+      [0.4, 1.13, 0.44, 0.38, 0.48],
+      [0.8, 1.05, 0.4, 0.35, 0.44],
+      [1.08, 1.06, 0.26, 0.25, 0.28],
+      [1.4, 1.12, 0.185, 0.175, 0.195],
+      [1.75, 1.2, 0.145, 0.135, 0.145],
+      [2.1, 1.33, 0.12, 0.112, 0.118],
+      [2.42, 1.44, 0.105, 0.098, 0.102],
+    ],
+    hip: 8, chest: 10,
+    bones: { tail: 8, spine: 2, neck: 5 },
+    head: {
+      len: 0.52, pitch: 22, sq: 2.3,
+      st: [ // a long low head with a rounded snout
+        [0.0, 0.1, 0.105, 0.105],
+        [0.22, 0.125, 0.145, 0.115],
+        [0.42, 0.118, 0.13, 0.108],
+        [0.66, 0.102, 0.095, 0.094],
+        [0.88, 0.098, 0.07, 0.084],
+        [1.0, 0.058, 0.038, 0.056],
+      ],
+      mouth: { hinge: 0.5, y0: -0.035, y1: -0.03, corner: 0.08, smile: 0.045, narrow: 0.92 },
+      eye: { t: 0.3, y: 0.36, r: 0.068, fwd: 14 },
+      nostril: { t: 0.42, v: 0.9 },
+      hatT: 0.32,
+    },
+    hind: {
+      at: 8, x: 0.5, y: -0.1,
+      segs: [[0.6, 10], [0.58, -8]],
+      r: [0.35, 0.165, 0.14], flat: 0.75, bulge: [0, 0.06],
+      foot: { type: 'stump', h: 0.11, nails: 3 },
+    },
+    fore: {
+      at: 10, x: 0.52, y: -0.15,
+      segs: [[0.52, -6], [0.5, 6]],
+      r: [0.27, 0.14, 0.125], flat: 0.75, bend: -1, bulge: [0, 0.04],
+      foot: { type: 'stump', h: 0.1, nails: 1, nail: 0.34 },
+    },
+    extras: [
+      // a row of small orange spines along the middle of the back, from the neck down the tail (big on a baby too)
+      { type: 'armor', rows: 22, f0: 13.3, f1: 2.6, angles: [0], size: 0.055, spiky: true, spikeLen: 2.3, lift: 0.4, sweep: 0.35, color: 0xf08a2a, tipColor: 0xffc24a },
+    ],
+    // signature colour: warm elephant grey with darker bands (the Brachiosaurus is slate blue)
+    skin: {
+      palettes: [{ base: 0x9d968e, back: 0x6e675f, belly: 0xf4eee2, mark: 0x5a544d }],
+      pattern: 'bands', gap: 30, depth: 0.42,
+    },
+    ringAt: 1.3, // (the swim ring round the back of its head: its spines run all down the neck)
+    eat: { nose: 62 },
+    gait: { f0: 0.62, lift: 0.14 },
+    paw: { ang: 150, out: 0.6, lean: 0.25, rear: 0.3, sink: 0.3 }, sit: { pitch: 0.7 },
+    learns: ['swish', 'flop'], jump: { stomp: true, rear: 0.25 }, flop: { flat: true }, // (its own trick first: the tail swish)
+    voice: 'rumble',
+  },
+
+  corythosaurus: { // (from the Parasaurolophus: a round half-moon helmet crest instead of the long tube)
+    id: 'corythosaurus',
+    diet: plants,
+    likes: ['fruit', 'fern'],
+    favourite: 'blossom', // a blossom tree: petals shower down on it, a happy sneeze (favourites.js)
+    scale: 1.28,
+    sq: 2.2,
+    spine: [
+      [-2.0, 0.85, 0.014, 0.03],
+      [-1.6, 0.92, 0.045, 0.12],
+      [-1.2, 1.0, 0.08, 0.19],
+      [-0.8, 1.06, 0.12, 0.25],
+      [-0.4, 1.1, 0.2, 0.29, 0.3],
+      [0.0, 1.1, 0.29, 0.31, 0.36],
+      [0.4, 1.04, 0.33, 0.31, 0.41],
+      [0.8, 0.98, 0.29, 0.27, 0.36],
+      [1.0, 1.06, 0.19, 0.2, 0.24],
+      [1.14, 1.2, 0.14, 0.15, 0.16],
+      [1.24, 1.34, 0.115, 0.12, 0.12],
+      [1.34, 1.43, 0.105, 0.105, 0.105],
+    ],
+    hip: 5, chest: 7,
+    bones: { tail: 6, spine: 2, neck: 3 },
+    head: {
+      len: 0.52, pitch: 22, sq: 2.3,
+      st: [ // a shorter face than the Parasaurolophus', ending in a broad duck bill
+        [0.0, 0.1, 0.11, 0.11],
+        [0.2, 0.112, 0.13, 0.12],
+        [0.45, 0.098, 0.11, 0.1],
+        [0.66, 0.09, 0.082, 0.084],
+        [0.84, 0.115, 0.054, 0.062],
+        [0.95, 0.12, 0.036, 0.045],
+        [1.0, 0.085, 0.015, 0.024],
+      ],
+      mouth: { hinge: 0.5, y0: -0.038, y1: -0.022, corner: 0.08, smile: 0.04, narrow: 0.92 },
+      eye: { t: 0.3, y: 0.42, r: 0.056, fwd: 12 },
+      beak: { t: 0.86, color: 0x2a5c6a },
+      nostril: { t: 0.8, v: 0.72 },
+      hatT: 0.2, hatS: 1.2,
+    },
+    hind: {
+      at: 5, x: 0.62, y: -0.2,
+      segs: [[0.44, 26], [0.46, -24], [0.24, 14]],
+      r: [0.27, 0.135, 0.075, 0.068], flat: 0.62, bulge: [0.05, 0.24, 0],
+      footX: 0.9,
+      foot: { type: 'toes', n: 3, len: 0.17, claw: 0.03, h: 0.05, spread: 24 },
+    },
+    fore: {
+      at: 7.1, x: 0.62, y: -0.5,
+      segs: [[0.38, -8], [0.4, 6]],
+      r: [0.13, 0.07, 0.06], flat: 0.8, bend: -1,
+      foot: { type: 'stump', h: 0.05, nails: 2, nail: 0.4, flare: 1.25 },
+    },
+    extras: [
+      // the round half-moon helmet on top of the head (a flat, tall, rounded crest, bright orange-red), big on a baby too
+      { type: 'crest', path: [[0.31, 0.05], [0.15, 0.37], [-0.05, 0.13]], r0: 0.1, r1: 0.11, flat: 0.42, taper: 0.22, color0: 0x2fb0cf, color: 0xf2552c, blend: 0.3, grow: 0.62 },
+    ],
+    // signature colour: turquoise (with an orange-red helmet)
+    skin: {
+      palettes: [{ base: 0x2fb0cf, back: 0x1a7896, belly: 0xeef8f2, mark: 0x135f78 }],
+      pattern: 'stripes', gap: 30, stripeW: 9, depth: 0.4,
+    },
+    gait: { duty: 0.6, runUp: [2.6, 3.4] },
+    paw: { ang: 160, out: 0.7, lean: 0.2, rear: 0.85, sink: 0.1, tuck: 1 }, sit: { pitch: 0.95 },
+    learns: ['trumpet', 'flop', 'roll'], // (its own trick first: it trumpets through its helmet)
+    voice: 'toot',
+  },
 };
 
 for (const s of Object.values(SPECIES)) s._maxW = Math.max(...s.spine.map((r) => r[2]));
@@ -771,7 +1056,7 @@ export function applyAge(spec, age) {
     const o = structuredClone(e);
     if (o.type === 'horns') o.list.forEach((h) => { h.len *= ek * hk; h.r *= lerp(1, 0.8, k) * hk; h.x *= hk; h.y *= hk; });
     if (o.type === 'lumps') o.list.forEach((l) => { l.x *= hk; l.y *= hk; l.r = l.r.map((q) => q * hk * lerp(1, 0.8, k)); });
-    if (o.type === 'frill') { o.len *= lerp(1, 0.72, k) * hk; o.thick *= hk; if (o.studs) o.studs *= hk * 0.8; }
+    if (o.type === 'frill') { o.len *= lerp(1, 0.72, k) * hk; o.thick *= hk; if (o.studs) o.studs *= hk * 0.8; if (o.spikes) { o.spikes.len *= hk * lerp(1, 0.55, k); o.spikes.r *= hk * lerp(1, 0.85, k); } } // (a baby's crown: short, still six)
     if (o.type === 'plates') { o.size *= lerp(1, 0.8, k); o.wide = (o.wide ?? 1) * lerp(1, 1.15, k); o.min = lerp(o.min ?? 0.2, 0.4, k); }
     if (o.type === 'tailSpikes') { o.len *= ek; o.r *= lerp(1, 0.7, k); }
     if (o.type === 'club') o.r *= lerp(1, 0.34, k);
@@ -779,7 +1064,7 @@ export function applyAge(spec, age) {
     if (o.type === 'sail') o.h *= lerp(1, 0.62, k);
     if (o.type === 'crest') {
       // hatchlings only have a low bump where the tube will grow
-      const g = lerp(1, 0.26, k);
+      const g = lerp(1, o.grow ?? 0.26, k); // (grow: how much of it a hatchling has; the Corythosaurus' helmet stays a clear half-moon)
       o.path = o.path.map(([z, y], i) => (i === 0 ? [z * hk * snout, y * hk] : [lerp(o.path[0][0] * snout, z, g) * hk, lerp(o.path[0][1], y, g) * hk]));
       o.r0 *= hk * lerp(1, 0.9, k); o.r1 *= hk * lerp(1, 1.1, k);
     }

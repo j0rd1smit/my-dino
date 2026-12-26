@@ -41,6 +41,29 @@ export function trickFx(G, a, kind, what) {
     G.audio.sfx('star', { gain: 0.6 });
   }
   if (kind === 'thumbs' && what === 'proud') a.say('roar');
+  // December 2026: the four own tricks of the species after the first ten
+  if (kind === 'clap' && what === 'clap') { // a soft clap and a sparkle where the two hands meet
+    const hands = m.legs.filter((L) => L.kind === 'fore').map((L) => L.footBone.getWorldPosition(new THREE.Vector3()));
+    if (hands.length === 2) G.fx.sparkle(hands[0].lerp(hands[1], 0.5), 4, 0.1 + 0.1 * s);
+    G.audio.sfx('tap', { gain: 0.6 }); G.audio.sfx('pop', { gain: 0.25, delay: 0.02 });
+  }
+  if ((kind === 'clap' || kind === 'trumpet') && what === 'giggle') a.say('giggle');
+  if (kind === 'crown' && what === 'peak') { // the spikes of the crown light up (model.js, the glow channel) with a chime
+    G.fx.sparkle(m.boneWorld('head', _w).addScaledVector(_u.set(0, 1, 0), 0.35 * s), 10, 0.2 + 0.25 * s);
+    G.audio.sfx('star', { gain: 0.7 });
+  }
+  if (kind === 'crown' && what === 'shake') a.say('happy');
+  if (kind === 'swish' && (what === 'whoosh' || what === 'whoosh2')) { // a soft whoosh, never a crack, and a sparkle off the tip of the tail
+    G.audio.sfx('whoosh', { gain: what === 'whoosh' ? 0.5 : 0.6 });
+    G.fx.sparkle(m.tail[m.tail.length - 1].getWorldPosition(_w), 5, 0.15 + 0.15 * s);
+  }
+  if (kind === 'swish' && what === 'proud') a.say('happy');
+  if (kind === 'trumpet' && /^toot\d$/.test(what)) { // three notes out of the crest, each a little higher, the last one long
+    const n = +what[4];
+    G.audio.voiceVia(a.spec.voice, a.stage, { seed: a.data?.seed ?? 0, gain: 0.8, pitch: [0.9, 1.06, 1.26][n], dur: [0.38, 0.38, 0.8][n], lowpass: 1600 });
+    const H = m.built.anchors.hat;
+    G.fx.notes(H ? m.B.head.localToWorld(_w.copy(H.pos)) : a.bubbleAnchor(_w), n === 2 ? 3 : 2);
+  }
 }
 
 /**

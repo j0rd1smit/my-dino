@@ -803,7 +803,11 @@
     "grass",
     "pond",
     "bonkstone",
-    "cones"
+    "cones",
+    "bone",
+    "stump",
+    "leafpile",
+    "blossom"
    ],
    "stars": 19,
    "rewards": 30,
@@ -936,6 +940,34 @@
      "seed": 67,
      "xp": 150,
      "area": "beach"
+    },
+    {
+     "id": 11,
+     "sp": "allosaurus",
+     "seed": 71,
+     "xp": 150,
+     "area": "snow"
+    },
+    {
+     "id": 12,
+     "sp": "styracosaurus",
+     "seed": 75,
+     "xp": 150,
+     "area": "desert"
+    },
+    {
+     "id": 13,
+     "sp": "diplodocus",
+     "seed": 79,
+     "xp": 150,
+     "area": "snow"
+    },
+    {
+     "id": 14,
+     "sp": "corythosaurus",
+     "seed": 83,
+     "xp": 150,
+     "area": "desert"
     }
    ],
    "found": [
@@ -1297,6 +1329,124 @@
      "seed": 31,
      "xp": 5,
      "area": "valley"
+    }
+   ]
+  }
+ },
+ {
+  "id": "four-more",
+  "title": "Four more: Allosaurus, Styracosaurus, Diplodocus, Corythosaurus",
+  "test": "December 2026: the four species after the first ten, grown up, with their favourite things (the chew bone, the scratching stump, the leaf pile, the blossom tree) and the seesaw in the toy box. Watch them go to their things: the Allosaurus gnaws its bone lying down, the Styracosaurus rubs its side on the stump, the Diplodocus swishes its tail through the leaves, the Corythosaurus sniffs the blossom and sneezes. Open each in the close-up for its own trick: clap, the crown (its spikes light up), the tail swish, the trumpet. Take out the seesaw.",
+  "save": {
+   "v": 5,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "seesaw",
+    "bone",
+    "stump",
+    "leafpile",
+    "blossom"
+   ],
+   "stars": 0,
+   "rewards": 3,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "bone",
+       "u": -0.62,
+       "v": -0.3
+      },
+      {
+       "id": "stump",
+       "u": -0.15,
+       "v": -0.8
+      },
+      {
+       "id": "leafpile",
+       "u": 0.62,
+       "v": -0.25
+      },
+      {
+       "id": "blossom",
+       "u": 0.25,
+       "v": -1.15
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "allosaurus",
+     "seed": 10,
+     "xp": 120,
+     "area": "valley",
+     "tricks": [
+      "jump",
+      "clap",
+      "flop"
+     ],
+     "learn": 0
+    },
+    {
+     "id": 2,
+     "sp": "styracosaurus",
+     "seed": 17,
+     "xp": 120,
+     "area": "valley",
+     "tricks": [
+      "jump",
+      "crown",
+      "flop"
+     ],
+     "learn": 0
+    },
+    {
+     "id": 3,
+     "sp": "diplodocus",
+     "seed": 24,
+     "xp": 120,
+     "area": "valley",
+     "tricks": [
+      "jump",
+      "swish",
+      "flop"
+     ],
+     "learn": 0
+    },
+    {
+     "id": 4,
+     "sp": "corythosaurus",
+     "seed": 31,
+     "xp": 120,
+     "area": "valley",
+     "tricks": [
+      "jump",
+      "trumpet",
+      "flop"
+     ],
+     "learn": 0
     }
    ]
   }

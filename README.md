@@ -6,7 +6,7 @@ to bed. Care earns stars, stars bring presents, presents bring new eggs, hats an
 
 - **No reading needed.** Every button is a picture; names and facts are spoken (English or Dutch).
 - **Nothing can go wrong.** Nobody dies, gets hurt or is sad. Everyone is friends.
-- **Real dinosaurs.** Ten species with believable shapes, three ages each, correct diets.
+- **Real dinosaurs.** Fourteen species with believable shapes, three ages each, correct diets.
 - **Private.** A static page: no accounts, no servers, no API keys, no tracking. Works offline.
 
 Built with three.js. Models, textures, animation, sounds and music are all generated in the

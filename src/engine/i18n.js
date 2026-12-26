@@ -102,7 +102,7 @@ const STR = {
     hello: 'Hello, {name}!',
     new_dino: 'It is a {name}!',
     brush: 'Brush, brush!', // brushing teeth in the close-up (#44)
-    trick_paw: 'Give a paw!', trick_sit: 'Sit!', trick_spin: 'Spin around!', trick_speak: 'Speak!', trick_bow: 'Take a bow!', trick_roll: 'Roll over!', trick_jump: 'Jump!', trick_flop: 'Flop!', trick_bonk: 'Bonk!', trick_thumbs: 'Thumbs up!', // tricks (#46, #71, #83, #108, #111)
+    trick_paw: 'Give a paw!', trick_sit: 'Sit!', trick_spin: 'Spin around!', trick_speak: 'Speak!', trick_bow: 'Take a bow!', trick_roll: 'Roll over!', trick_jump: 'Jump!', trick_flop: 'Flop!', trick_bonk: 'Bonk!', trick_thumbs: 'Thumbs up!', trick_clap: 'Clap your hands!', trick_crown: 'Show your crown!', trick_swish: 'Swish your tail!', trick_trumpet: 'Toot your trumpet!', // tricks (#46, #71, #83, #108, #111, December 2026)
     // areas (notes/game-loop.md): the whistle calls one over from another place
     come_here: '{name}, come here!',
     cheese: 'Cheese!',
@@ -223,7 +223,7 @@ const STR = {
     hello: 'Hallo, {name}!',
     new_dino: 'Het is een {name}!',
     brush: 'Poets, poets!', // tandenpoetsen in de close-up (#44)
-    trick_paw: 'Geef een pootje!', trick_sit: 'Zit!', trick_spin: 'Rondje draaien!', trick_speak: 'Laat je horen!', trick_bow: 'Maak een buiging!', trick_roll: 'Rol om!', trick_jump: 'Spring!', trick_flop: 'Plof!', trick_bonk: 'Bonk!', trick_thumbs: 'Duimen omhoog!', // kunstjes (#46, #71, #83, #108, #111)
+    trick_paw: 'Geef een pootje!', trick_sit: 'Zit!', trick_spin: 'Rondje draaien!', trick_speak: 'Laat je horen!', trick_bow: 'Maak een buiging!', trick_roll: 'Rol om!', trick_jump: 'Spring!', trick_flop: 'Plof!', trick_bonk: 'Bonk!', trick_thumbs: 'Duimen omhoog!', trick_clap: 'Klap in je handen!', trick_crown: 'Laat je kroon zien!', trick_swish: 'Zwiep met je staart!', trick_trumpet: 'Toeter maar!', // kunstjes (#46, #71, #83, #108, #111, december 2026)
     // gebieden (notes/game-loop.md): het fluitje roept er een uit een andere plek hierheen
     come_here: '{name}, kom maar hier!',
     cheese: 'Zeg eens kaas!',
@@ -264,6 +264,10 @@ const DINO = {
     spinosaurus: { name: 'Spinosaurus', say: 'Spinosaurus', facts: ['Spinosaurus had a big sail on its back.', 'Spinosaurus loved to eat fish.', 'Spinosaurus spent lots of time in the water.'] },
     pachycephalosaurus: { name: 'Pachycephalosaurus', say: 'Packy-seffalo-sawrus', facts: ['Pachycephalosaurus had a thick, hard dome on its head.', 'There were little bumps all round its dome.', "Its name means 'thick-headed lizard'."] },
     iguanodon: { name: 'Iguanodon', say: 'Ig-wah-no-don', facts: ['Iguanodon had a big spike on each thumb.', 'People first thought that spike was a horn on its nose!', 'It could walk on four legs and on two.'] },
+    allosaurus: { name: 'Allosaurus', say: 'Allosaurus', facts: ['Allosaurus had two little horns above its eyes.', 'Allosaurus had long arms with three big fingers.', 'Allosaurus lived long before T. rex.'] },
+    styracosaurus: { name: 'Styracosaurus', say: 'Styracosaurus', facts: ['Styracosaurus had long spikes all round its frill, like a crown.', 'Styracosaurus had one big horn on its nose.', "Its name means 'spiked lizard'."] },
+    diplodocus: { name: 'Diplodocus', say: 'Diplodocus', facts: ['Diplodocus was as long as two buses.', 'Diplodocus had a very long tail, like a whip.', 'Diplodocus had little spikes all along its back.'] },
+    corythosaurus: { name: 'Corythosaurus', say: 'Corythosaurus', facts: ['Corythosaurus had a round crest on its head, like a helmet.', 'Its crest was hollow, so it could honk very loudly.', 'Corythosaurus had a beak like a duck.'] },
   },
   nl: {
     trex: { name: 'Tyrannosaurus rex', say: 'Tyrannosaurus rex', facts: ['T. rex had tanden zo groot als bananen.', 'T. rex had heel kleine armpjes met twee vingers.', 'T. rex kon eten van heel ver ruiken.'] },
@@ -276,6 +280,10 @@ const DINO = {
     spinosaurus: { name: 'Spinosaurus', say: 'Spinosaurus', facts: ['Spinosaurus had een groot zeil op zijn rug.', 'Spinosaurus at het liefst vis.', 'Spinosaurus was heel vaak in het water.'] },
     pachycephalosaurus: { name: 'Pachycephalosaurus', say: 'Pachy-cefalo-saurus', facts: ['Pachycephalosaurus had een dikke, harde koepel op zijn kop.', 'Rond zijn koepel zaten allemaal bobbeltjes.', "Zijn naam betekent 'dikkop-hagedis'."] },
     iguanodon: { name: 'Iguanodon', say: 'Iguanodon', facts: ['Iguanodon had een grote punt op elke duim.', 'Eerst dachten mensen dat die punt een hoorn op zijn neus was!', 'Hij kon op vier poten lopen en op twee.'] },
+    allosaurus: { name: 'Allosaurus', say: 'Allosaurus', facts: ['Allosaurus had twee kleine hoorntjes boven zijn ogen.', 'Allosaurus had lange armen met drie grote vingers.', 'Allosaurus leefde lang vóór T. rex.'] },
+    styracosaurus: { name: 'Styracosaurus', say: 'Styracosaurus', facts: ['Styracosaurus had lange punten rond zijn nekschild, net als een kroon.', 'Styracosaurus had één grote hoorn op zijn neus.', "Zijn naam betekent 'stekelhagedis'."] },
+    diplodocus: { name: 'Diplodocus', say: 'Diplodocus', facts: ['Diplodocus was zo lang als twee bussen.', 'Diplodocus had een heel lange staart, net als een zweep.', 'Diplodocus had kleine stekels over zijn hele rug.'] },
+    corythosaurus: { name: 'Corythosaurus', say: 'Corythosaurus', facts: ['Corythosaurus had een ronde kam op zijn kop, net als een helm.', 'Zijn kam was hol, zo kon hij heel hard toeteren.', 'Corythosaurus had een snavel, net als een eend.'] },
   },
 };
 

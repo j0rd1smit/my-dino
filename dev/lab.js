@@ -4,10 +4,11 @@
 //   /dev/lab.html?all=1&stage=0                  every species in a row, true relative size
 //   /dev/lab.html?grid=1&pose=sleep              every species in a grid, all drawn the same length
 //        &cols=4 &rot=60 &ids=trex,spinosaurus   (grid / all: columns, turn angle, which species)
-//   &pose=walk|run|roar|sleep|lie|sit|eat|look|happy|turn|cross|sad|ouch|sleepy|paw|situp|flop|jump|stomp|thumbs  &t=1.3
+//   &pose=walk|run|roar|sleep|lie|sit|eat|look|happy|turn|cross|sad|ouch|sleepy|paw|situp|flop|jump|stomp|thumbs|clap|crown|swish|trumpet  &t=1.3
 //                                                freeze an animation at time t (paw, situp: the tricks at their peak)
-//   &trick=paw|sit|roll|bow|jump|flop|bonk|thumbs &t=1.5  a trick of the close-up as it plays, at time t (#83, jump and flop #108,
+//   &trick=paw|sit|roll|bow|jump|flop|bonk|thumbs|clap|crown|swish|trumpet &t=1.5  a trick of the close-up as it plays, at time t (#83, jump and flop #108,
 //                                                bonk and thumbs #111: the bonk's ball is only in the game;
+//                                                clap, crown, swish, trumpet: December 2026, the four after the first ten;
 //                                                a heavy grown-up's jump is its stomp); &learn=1: it learns it (t from the first try)
 //   &paw={"ang":110} &sit={"pitch":0.9}          try other trick poses (JSON, merged over every species' spec.paw / spec.sit)
 //   &game=1                                      look from the game's camera (front, ~20° above), game grass

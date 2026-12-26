@@ -19,6 +19,7 @@ import { block3Steps } from './smoke-block3.mjs';
 import { giftsSteps } from './smoke-gifts.mjs';
 import { holidaySteps } from './smoke-holiday.mjs';
 import { species2Steps } from './smoke-species2.mjs';
+import { species3Steps } from './smoke-species3.mjs';
 import { nightBoxSteps } from './smoke-nightbox.mjs';
 import { directorSteps } from './smoke-director.mjs';
 import { timerSteps } from './smoke-timers.mjs';
@@ -26,6 +27,8 @@ import { recordSaid, runVoice } from './smoke-voice.mjs';
 import { placesSteps } from './smoke-places.mjs';
 import { coachSteps } from './smoke-coach.mjs';
 import { gameWait, advance, sections } from './smoke-lib.mjs';
+/** One album card a species (the album shows every species, met or not). */
+const N_SPECIES = (await import('../src/dino/species.js')).SPECIES_IDS.length;
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 // (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
@@ -1402,13 +1405,13 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await page.waitForTimeout(300); // (wall clock: the camera's flash, a page animation; a second press within 250 ms is no press)
   check('…a second tap straight after does not take another (one at a time: no flicker of flashes)', await state('window.__prints === 1 && !game.hud.camBtn.classList.contains("fresh")'));
   await press('.round.album');
-  await until('document.querySelectorAll(".overlay .card").length === 10', 10000);
+  await until(`document.querySelectorAll(".overlay .card").length === ${N_SPECIES}`, 10000);
   check('…the album opens over the close-up, and the photo fills the T. rex card', await state('game.mode === "visit" && game.hud.albumOpen && document.querySelectorAll(".overlay .card.photo").length === 1 && document.querySelector(".overlay .card.photo").dataset.sp === "trex" && document.querySelector(".overlay .card.photo img").src === window.__shot'));
   await state('(game.hud.closeOverlay(), game.closeVisit(), game.persist(), 1)');
   await page.reload({ waitUntil: 'load' });
   await until('window.game && window.game.started');
   await state('(game.hud.openAlbum(), 1)');
-  await until('document.querySelectorAll(".overlay .card").length === 10', 10000);
+  await until(`document.querySelectorAll(".overlay .card").length === ${N_SPECIES}`, 10000);
   check('…the photo survives a reload', await state('document.querySelector(".overlay .card.photo")?.dataset.sp === "trex"'));
   await state('(game.hud.openParents(), 1)');
   check('…grown-ups find it in their panel (a tap saves or shares it)', await state('document.querySelectorAll(".photos .shot img").length === 1'));
@@ -2007,6 +2010,8 @@ await section('gifts', () => giftsSteps({ browser, base, check })); // (rungs 61
 await section('holiday', () => holidaySteps({ browser, base, check }));
 // the two species after the first eight (#111): built, walking, their tricks, their favourite things, an old save (own pages)
 await section('species2', () => species2Steps({ browser, base, check }));
+// the four species after the first ten (December 2026): built, their own tricks, their favourite things, the seesaw, an old save (own pages)
+await section('species3', () => species3Steps({ browser, base, check }));
 // a gift box at bedtime (#128): the night puts a box, a nest or a big present out of sight, it lands again in the morning (a page of its own)
 await section('nightbox', () => nightBoxSteps({ browser, base, check }));
 await section('director', () => directorSteps({ browser, base, check })); // the director: when the stage is free, and moments from the save (#78)

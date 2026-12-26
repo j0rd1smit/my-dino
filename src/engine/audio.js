@@ -23,6 +23,10 @@ const VOICES = {
   // #111: a soft round hoot for the dome-headed Pachycephalosaurus, a long low moo for the herding Iguanodon
   hoot: { f: 190, wave: 'triangle', noise: 0.08, rough: 6, formants: [[600, 5, 1], [1200, 6, 0.4]], dur: 0.55, drive: 1.3, glide: [[0, 0.9], [0.3, 1.1], [1, 0.85]] },
   moo: { f: 70, wave: 'triangle', noise: 0.1, rough: 8, formants: [[300, 4, 1], [700, 5, 0.4]], dur: 1.4, drive: 1.4, glide: [[0, 0.85], [0.4, 1.1], [1, 0.8]] },
+  // December 2026: a rolling growl for the Allosaurus (higher and shorter than the T. rex's roar, a little purr in it), a round
+  // trumpet toot for the Corythosaurus (its helmet is hollow: softer and lower than the Parasaurolophus' honk)
+  growl: { f: 96, wave: 'sawtooth', noise: 0.4, rough: 52, formants: [[480, 4, 1], [1200, 5, 0.45], [2500, 6, 0.15]], dur: 0.9, drive: 2.0, glide: [[0, 0.85], [0.25, 1.15], [0.65, 1.05], [1, 0.7]] },
+  toot: { f: 118, wave: 'triangle', noise: 0.05, rough: 0, vibrato: [5, 0.04], formants: [[420, 5, 1], [840, 7, 0.55], [1260, 8, 0.2]], dur: 1.0, drive: 1.5, glide: [[0, 0.88], [0.15, 1.0], [0.8, 1.06], [1, 0.86]] },
 };
 const STAGE_PITCH = [2.6, 1.6, 1];
 const STAGE_DUR = [0.5, 0.75, 1];
