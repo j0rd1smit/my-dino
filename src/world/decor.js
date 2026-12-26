@@ -2554,8 +2554,8 @@ export class Decor {
   _freeSpot(inside = false, mid = 0.05, room = Infinity, it = null) {
     const b = this.game.world.bounds, view = it && this._view();
     let best = [0, -1.2], bd = -Infinity;
-    for (let i = 0; i < 13; i++) {
-      const th = ((12 + i * 13) * Math.PI) / 180;
+    for (let k = 0; k < 26; k++) { // (26 spots along the rim, every 6.5°: a park holds 16, and with 13 two could stand on one spot, review 26 Dec 2026)
+      const i = k / 2, th = ((12 + i * 13) * Math.PI) / 180;
       const u = Math.cos(th) * (inside ? INSIDE : 1 + 0.95 / b.rx), v = -Math.sin(th) * (inside ? INSIDE : 1 + 0.95 / b.rz);
       let d = 1e9;
       for (const o of this.list) if (!o.far && o !== it) d = Math.min(d, Math.hypot((u - o.u) * b.rx, (v - o.v) * b.rz));

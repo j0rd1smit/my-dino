@@ -458,6 +458,13 @@ dinosaur 11 hatched at 418, 12 at 542, 13 at 711 (the 14th not within 780); late
 68 of 156 five-minute sessions without one, nearly all after the last gift. So the next things to add are more
 rungs past 72 (the ramp keeps each a little dearer), not slower eggs.
 
+**Standing toys keep out of each other** (review, 26 December 2026). A toy out of the pocket or put down by hand keeps
+off the sandpit, seesaw, sprinkler, hoop, pins and ball pit as well as the decorations (`Items._standing`, only when a
+toy itself is placed: dinosaurs still run into them). In a big park they never overlap now (40 tries, before 14–28); a
+park of three dinosaurs is too small to hold four toys apart every time. The pins and the pit ask for a dinosaur again
+every 1.5 s for 20 s when nobody was free at landing. A swishing tail now winds up away from the pins and sweeps back
+through them as they fall. A decoration that finds its own spot tries 26 along the rim (it was 13 for a park of 16).
+
 **The late eggs wait a while too** (same day). From the eleventh egg on a nest also waits 45, 55, 65 … (at most 90)
 minutes of play (`playT`) after the last hatch (`EGG_GAP_FROM`, `save.eggAt`, set by `addDino`; optional, no version). A
 save without it gets its first new egg at once. Not chosen: a stricter growing-up or trick rule (time stands still in the

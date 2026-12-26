@@ -220,7 +220,7 @@ export const GIFT_TOYS = {
   spawnSprinkler(pos = null, fan = null) {
     const G = this.game, B = G.world.bounds;
     const p = pos ? pos.clone() : new V3(rand(-B.rx * 0.4, B.rx * 0.4), 0, rand(-B.rz * 0.3, B.rz * 0.25));
-    this.clearSpot(p, 0.4, 0.9);
+    this.clearSpot(p, 0.4, 0.9, 'sprinkler', true);
     let s = this.sprinklers.find((x) => !x.gone && !x.held);
     if (s) { s.pos.copy(p); s.y = 2.5; s.vy = 0; s.landed = false; s.sprayT = 0; } else { s = new Sprinkler(this, p); this.sprinklers.push(s); }
     s.fan = fan;
@@ -316,7 +316,7 @@ export const GIFT_TOYS = {
   spawnHoop(pos = null, fan = null) {
     const G = this.game, B = G.world.bounds;
     const p = pos ? pos.clone() : new V3(rand(-B.rx * 0.35, B.rx * 0.35), 0, rand(-B.rz * 0.1, B.rz * 0.35));
-    this.clearSpot(p, HOOP_R + 0.1, 1.0);
+    this.clearSpot(p, HOOP_R + 0.1, 1.0, 'hulahoop', true);
     let h = this.hoops.find((x) => !x.gone && !x.held);
     if (h && (h.phase === 'worn' || h.phase === 'solo')) { this.tapHoop(h); return h; }
     if (h) h.drop(p); else { h = new Hoop(this, p); this.hoops.push(h); }

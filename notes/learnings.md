@@ -2151,3 +2151,11 @@ screen once asked: a step that checks "off while the finger is still down" waits
   why every guard must ship before the first content it protects, as `SAVE_VERSION` 7 did for species.
 - **Write the review's combinations into the tests**: outfits × 14 species × stages are in `check-outfits` and
   `smoke-gifts`; a newer link, a newer place and an unknown decoration are now in `save-compat` and `smoke-places`.
+- **A helper used for one thing is used for many.** `Items.clearSpot` places toys, but also a dinosaur's landing spot off
+  the seesaw, food, sticks and puddles. Making it keep off the standing toys broke the sprinkler run-through and the
+  seesaw landing until it became opt-in (`toys = true`, only when a toy itself is put down). Grep every caller before
+  widening a shared helper.
+- **Check a flaky step on the old code before blaming the change.** The sprinkler's second spray and the bowling charge
+  failed in some runs with the fix and without it (#161). Two runs of the old code side by side settled it in 3 minutes.
+- **One call at landing is not enough.** The pins and the ball pit called a dinosaur once, at landing; with everybody
+  busy (shaking dry after the sprinkler) nobody ever came. They now ask again every 1.5 s for 20 s (`callT`).

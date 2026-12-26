@@ -22,6 +22,13 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ease = (u) => u * u * (3 - 2 * u);
 const bump = (t, a, b) => (t <= a || t >= b ? 0 : Math.sin(((t - a) / (b - a)) * Math.PI));
+const sm = (x) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
+/**
+ * The tail's swish at the pins (−1 … 1, times its side): a wind-up away from them, then a sweep back through them, crossing
+ * the middle (over the pins) at t = 0.5 when they fall, out the other side and home. (Review 26 Dec 2026: a plain swing out
+ * started over the pins and knocked them while moving away.)
+ */
+const swing = (t) => (t < 0.3 ? -sm(t / 0.3) : t < 0.7 ? -1 + 2 * sm((t - 0.3) / 0.4) : 1 - sm((t - 0.7) / 0.35));
 const M4 = (pos, scl, rot = [0, 0, 0]) => new THREE.Matrix4().compose(new V3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new V3(...scl));
 const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, side: THREE.DoubleSide });
 const geos = new Map();
@@ -120,8 +127,14 @@ class Pins {
         G.audio.sfx('clatter', { gain: 0.4 });
         for (const p of this.pins) p.wob = 0.7;
         if (this.quiet) this.quiet = false;
-        else if (this.wantPlay) { this.wantPlay = false; this.items._bowlCall(this, this.fan); }
+        else if (this.wantPlay) { this.wantPlay = false; this.callT = this.items._bowlCall(this, this.fan) ? 0 : 20; }
       }
+    }
+    // nobody free when it landed (review 26 Dec 2026: everybody still busy, and nobody ever came): it asks again now and then
+    // for a while, the first that is free comes
+    if (this.callT > 0 && this.landed && !this.held && !this.claimedBy) {
+      this.callT -= dt;
+      if ((this.callAt = (this.callAt ?? 1.5) - dt) <= 0) { this.callAt = 1.5; if (this.items._bowlCall(this, null)) this.callT = 0; }
     }
     this.pop += (1 - this.pop) * Math.min(1, dt * 9);
     this.hit *= Math.exp(-dt * 8);
@@ -231,8 +244,12 @@ class BallPit {
         this.y = 0; this.landed = true; G.fx.puff(_v.copy(this.pos).setY(0.15), 5);
         G.audio.sfx('bounce', { gain: 0.7 });
         if (this.quiet) this.quiet = false;
-        else { this.toss(6); G.audio.sfx('pop', { gain: 0.5 }); if (this.wantPlay) { this.wantPlay = false; this.items._pitCall(this, this.fan); } }
+        else { this.toss(6); G.audio.sfx('pop', { gain: 0.5 }); if (this.wantPlay) { this.wantPlay = false; this.callT = this.items._pitCall(this, this.fan) ? 0 : 20; } }
       }
+    }
+    if (this.callT > 0 && this.landed && !this.held && !this.claimedBy && !this.user) { // (as the pins: it asks again for a while)
+      this.callT -= dt;
+      if ((this.callAt = (this.callAt ?? 1.5) - dt) <= 0) { this.callAt = 1.5; if (this.items._pitCall(this, null)) this.callT = 0; }
     }
     this.pop += (1 - this.pop) * Math.min(1, dt * 9);
     this.wob *= Math.exp(-dt * 4);
@@ -263,7 +280,7 @@ export const GIFT_TOYS2 = {
   spawnPins(pos = null, fan = null) {
     const G = this.game, B = G.world.bounds;
     const p = pos ? pos.clone() : new V3(rand(-B.rx * 0.35, B.rx * 0.35), 0, rand(-B.rz * 0.2, B.rz * 0.3));
-    this.clearSpot(p, 0.6, 1.0);
+    this.clearSpot(p, 0.6, 1.0, 'bowling', true);
     let b = this.pinsets.find((x) => !x.gone && !x.held);
     if (b) { this._letGo(b); b.pos.copy(p); b.y = 2.5; b.vy = 0; b.landed = false; for (const q of b.pins) { q.st = 'up'; q.ang = 0; } }
     else { b = new Pins(this, p); this.pinsets.push(b); }
@@ -342,8 +359,8 @@ export const GIFT_TOYS2 = {
     B.t += dt;
     const t = B.t;
     if (B.style === 'push') { P.headDown = 0.7 * bump(t, 0, 0.7); P.lookPitch = 0.1; P.tailLift = 0.6; if (t < 0.4) { const f = dt * 1.2; a.pos.x += Math.sin(a.heading) * f; a.pos.z += Math.cos(a.heading) * f; } } // (a little lunge forward)
-    else { P.swish = B.side * (B.style === 'club' ? 1.2 : 1) * bump(t, 0.05, 0.95); P.tailLift = 0.4; P.lookYaw = -B.side * 0.6; }
-    if (!B.knocked && t > 0.4) {
+    else { P.swish = B.side * (B.style === 'club' ? 1.2 : 1) * swing(t); P.tailLift = 0.4; P.lookYaw = -B.side * 0.6; }
+    if (!B.knocked && t > (B.style === 'push' ? 0.4 : 0.5)) { // (a swish: the moment the tail sweeps back through them, swing())
       B.knocked = true;
       b.knock(B.style === 'push' ? a.pos : _w.set(a.pos.x - Math.sin(a.heading) * a.radius, 0, a.pos.z - Math.cos(a.heading) * a.radius));
       if (B.style === 'club') G.audio.sfx('bonk', { gain: 0.5 });
@@ -352,7 +369,7 @@ export const GIFT_TOYS2 = {
       else if (b.byChild && G.time - b.byAt < 30) { b.byChild = false; b.paidAt = G.time; a.reward('play', 1, 36); } // (he sent it: it pays; the free-play clock keeps it to one star per 30 s)
       this.bowled = (this.bowled ?? 0) + 1; // (tests)
     }
-    if (t > 0.85 && !B.cheer) { B.cheer = true; a.faceCamera(); a.play('cheer', true); a.say('giggle'); G.fx.stars(a.bubbleAnchor(), 3); }
+    if (t > (B.style === 'push' ? 0.85 : 1.1) && !B.cheer) { B.cheer = true; a.faceCamera(); a.play('cheer', true); a.say('giggle'); G.fx.stars(a.bubbleAnchor(), 3); }
     if (t > 2.2) { off(); a.idleFor = 1.8; }
   },
 
@@ -361,7 +378,7 @@ export const GIFT_TOYS2 = {
   spawnPit(pos = null, fan = null) {
     const G = this.game, B = G.world.bounds;
     const p = pos ? pos.clone() : new V3(rand(-B.rx * 0.35, B.rx * 0.35), 0, rand(-B.rz * 0.15, B.rz * 0.3));
-    this.clearSpot(p, PIT_R, PIT_R + 0.4);
+    this.clearSpot(p, PIT_R, PIT_R + 0.4, 'ballpit', true);
     let s = this.pits.find((x) => !x.gone && !x.held);
     if (s) { this._letGo(s); s.pos.copy(p); s.y = 2.5; s.vy = 0; s.landed = false; } else { s = new BallPit(this, p); this.pits.push(s); }
     s.fan = fan; s.wantPlay = true;

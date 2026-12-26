@@ -104,11 +104,11 @@ export async function giftsSteps({ browser, base, check }) {
   const ran = await wait('game.items.sprinkled >= 2', 30000);
   const sp1 = await state('({ on: __s.sprayT > 0, sprays: __s.sprays, runs: game.items.sprinkleRuns, wet: game.items.sprinkled, stars: game.save.stars - __st, out: game.items.isOut("sprinkler") })');
   check('the sprinkler drops in and sprays round; the dinosaurs near it run through the water (and he gets a star)', ran && sp1.sprays === 1 && sp1.runs >= 2 && sp1.stars === 1 && sp1.out, JSON.stringify(sp1));
-  await wait('game.actors.every((a) => a.state !== "sprinkle") && __s.sprayT <= 0', 30000);
+  const settled = await wait('game.actors.every((a) => a.state !== "sprinkle") && __s.sprayT <= 0', 60000); // (a tap while it still sprays is no new spray: wait it out, and say so if it did not end)
   await state('(window.__w0 = game.items.sprinkled, window.__st = game.save.stars, 1)');
   const hit = await state('__g.tap(__s.pos.clone().setY(0.3))');
   const again = await wait('game.items.sprinkled > window.__w0', 20000);
-  const sp2 = await state('({ hit: ' + JSON.stringify(hit) + ', sprays: __s.sprays, stars: game.save.stars - __st })');
+  const sp2 = await state('({ settled: ' + settled + ', hit: ' + JSON.stringify(hit) + ', sprays: __s.sprays, stars: game.save.stars - __st })');
   check('…a tap on it: it sprays again and they come running through again (no second star so soon)', hit === 'sprinkler' && again && sp2.sprays === 2 && sp2.stars === 0, JSON.stringify(sp2));
   // a wish for it: bringing it pays the wish
   await wait('game.actors.every((a) => a.state !== "sprinkle")', 30000);
@@ -207,7 +207,7 @@ export async function giftsSteps({ browser, base, check }) {
   await state('(__g.quiet(), __g.only("trex", "triceratops", "stegosaurus"), window.__st = game.save.stars, window.__b0 = game.items.bowled ?? 0, game.useItem("bowling", null, null), window.__b = game.items.pinsets[0], 1)');
   const knocked = await wait('(game.items.bowled ?? 0) > window.__b0', 20000);
   await advance(tp, 0.8);
-  const bw1 = await state('({ down: __b.pins.filter((p) => p.st === "down").length, stars: game.save.stars - __st, out: game.items.isOut("bowling") })');
+  const bw1 = await state('({ down: __b.pins.filter((p) => p.st === "down").length, stars: game.save.stars - __st, out: game.items.isOut("bowling"), who: game.actors.map((a) => a.data.sp.slice(0, 5) + ":" + a.state + (a.frozen ? ":frozen" : "") + (a.toy ? ":" + a.toy.type : "")), claimed: !!__b.claimedBy, callT: +(__b.callT ?? 0).toFixed(1) })');
   const back = await wait('__b.standing && game.actors.every((a) => !["tobowl", "bowl"].includes(a.state))', 10000);
   check('the bowling pins drop in; somebody charges over and knocks them all flying (a star); they hop back up', knocked && bw1.down === 5 && bw1.stars === 1 && bw1.out && back, JSON.stringify({ knocked, ...bw1, back }));
   // nobody free: the pin he taps wobbles and falls over by itself; a tap on fallen pins stands them up; somebody free comes (no star so soon)
@@ -268,6 +268,17 @@ export async function giftsSteps({ browser, base, check }) {
   const capped2 = await wait('game.items.toysOut().length <= 3 && game.items.homed > window.__home', 20000);
   const cap2 = await state('game.items.toysOut().map((t) => t.type)');
   check('…the toy cap: with one too many out, one goes home', capped2, JSON.stringify(cap2));
+  // (review 26 Dec 2026) toys out of the pocket never land in each other: the pins not in the ball pit, the pit not on the
+  // sandpit or the hoop (Items._standing in clearSpot); 30 tries, each from an empty park
+  const apart = await state(`(() => { const G = game, I = G.items, r = { n: 0, bad: [] }, d = (a, c) => Math.hypot(a.pos.x - c.pos.x, a.pos.z - c.pos.z);
+    for (let k = 0; k < 30; k++) { I.clear(); for (const id of ['sandpit', 'hulahoop', 'bowling', 'ballpit']) G.useItem(id, null, null);
+      const b = I.pinsets.find((x) => !x.gone), s = I.pits.find((x) => !x.gone), sand = I.sandpits.find((x) => !x.gone), h = I.hoops.find((x) => !x.gone);
+      if (!b || !s) continue; r.n++;
+      if (d(b, s) < 1.5) r.bad.push('pins-pit'); if (sand && d(s, sand) < 2.2) r.bad.push('pit-sand'); if (h && d(s, h) < 1.4) r.bad.push('pit-hoop'); }
+    I.clear(); return r; })()`);
+  // (a park of three is too small to hold all four apart every time: before the fix nearly every try had two in each
+  // other, now a handful of the 90 pairs; a bigger park has none, measured 26 Dec 2026)
+  check('…toys out of the pocket keep out of each other (the pins out of the ball pit, the pit off the sandpit and the hoop)', apart.n >= 25 && apart.bad.length <= 15, JSON.stringify(apart));
   await state('(game.useItem("bowling", null, null), game.useItem("ballpit", null, null), 1)');
   await advance(tp, 1);
   await state('(game.setNight(true), 1)');

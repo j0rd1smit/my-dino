@@ -1813,9 +1813,13 @@ export class Items {
    * Move a wanted spot out of things that stand in the park (a waiting present, decorations,
    * the trampoline), so whatever lands there can be reached by a dinosaur.
    */
-  clearSpot(p, r = 0.3, margin = 0.7, skip = null) {
-    const G = this.game, solids = this._solids().filter((o) => o !== skip); // (skip: the toy that is put down itself)
-    for (let i = 0; i < 3; i++) {
+  clearSpot(p, r = 0.3, margin = 0.7, skip = null, toys = false) {
+    // (skip: the toy that is put down itself, or its type: a toy that comes out again moves, it does not step off itself;
+    // toys: a toy is being put down, so it keeps off the standing toys too, and never stays in one. Only then: dinosaurs
+    // run into the sprinkler, land off the seesaw, dive into the pit)
+    const G = this.game, skipT = typeof skip === 'string' ? skip : skip?.type;
+    const solids = [...this._solids().filter((o) => o !== skip), ...(toys ? this._standing().filter((o) => o.ref !== skip && o.ref.type !== skipT) : [])];
+    for (let i = 0; i < (toys ? 6 : 3); i++) {
       for (const o of solids) {
         let dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz);
         const min = o.radius + r + 0.35;
@@ -1832,6 +1836,17 @@ export class Items {
   _solids() {
     const G = this.game;
     return [...(G.obstacles ?? []), ...(G.decor?.list ?? []).filter((d) => d.solid).map((d) => ({ pos: d.pos, radius: d.solid })), ...this.tramps.filter((t) => !t.gone)];
+  }
+
+  /**
+   * The standing toys a new toy must not land in (review 26 Dec 2026: the bowling pins came down inside the ball pit, the
+   * pit on the sandpit and the hoop): { pos, radius, ref }. Only for clearSpot: dinosaurs walk into these, so they are
+   * no solids for walking or rolling.
+   */
+  _standing() {
+    const R = { sandpit: SAND_W * 0.6, seesaw: 1.3, sprinkler: 0.35, hulahoop: HOOP_R, bowling: 0.6, ballpit: PIT_R };
+    return [...this.sandpits, ...this.seesaws, ...this.sprinklers, ...this.hoops, ...this.pinsets, ...this.pits]
+      .filter((t) => t && !t.gone && !t.held && t.pos).map((t) => ({ pos: t.pos, radius: R[t.type] ?? 0.5, ref: t }));
   }
 
   /** Put the trampoline down (there is only one: a second tap moves it). */
@@ -2382,7 +2397,7 @@ export class Items {
   /** Where the sandpit lies when it is put at p: off things that stand in the park, and off a puddle (SandPit._under; puddles keep off it too). */
   _sandAt(p) {
     const G = this.game;
-    this.clearSpot(p, SAND_W * 0.6, SAND_W * 0.62);
+    this.clearSpot(p, SAND_W * 0.6, SAND_W * 0.62, 'sandpit', true);
     for (const q of G.weather?.puddles ?? []) {
       const min = 1.1 * (q.k ?? 1) + SAND_W * 0.72, dx = p.x - q.pos.x, dz = p.z - q.pos.z, d = Math.hypot(dx, dz);
       if (d < min) { p.x = q.pos.x + (d > 1e-3 ? dx / d : 0) * min; p.z = q.pos.z + (d > 1e-3 ? dz / d : 1) * min; G.world.clamp(p, SAND_W * 0.62); }
@@ -2815,7 +2830,7 @@ export class Items {
     if (t.away) { this.putAway(t); return false; }
     const p = t.pos.clone(), from = Math.max(0.05, t.lift);
     if (t.type === 'trampoline' || t.type === 'drum' || t.type === 'sprinkler' || t.type === 'bowling' || t.type === 'ballpit') {
-      this.clearSpot(p, { trampoline: 0.85, drum: 0.45, bowling: 0.6, ballpit: PIT_R }[t.type] ?? 0.4, CARRY_MARGIN[t.type], t);
+      this.clearSpot(p, { trampoline: 0.85, drum: 0.45, bowling: 0.6, ballpit: PIT_R }[t.type] ?? 0.4, CARRY_MARGIN[t.type], t, true);
       t.pos.copy(p); t.y = from; t.vy = 0; t.quiet = t.type !== 'trampoline'; // (it falls the last bit: a boing, or a soft boom)
     } else if (t.type === 'sandpit') {
       t.drop(this._sandAt(p), from);
@@ -2828,7 +2843,7 @@ export class Items {
       t.k.copy(t.from.k); t.s.copy(t.from.s); t.q.copy(t.groundQ);
       t.phase = 'down'; t.t = 0; t.wantRun = false;
     } else if (t.type === 'hulahoop') { // (it drops there flat; nobody comes: it was only moved)
-      t.drop(this.clearSpot(p, HOOP_R + 0.1, CARRY_MARGIN.hulahoop, t), from); t.wantPlay = false;
+      t.drop(this.clearSpot(p, HOOP_R + 0.1, CARRY_MARGIN.hulahoop, t, true), from); t.wantPlay = false;
     } else if (t.type === 'tugrope') {
       t.mesh.scale.setScalar(1);
       t.drop(this.clearSpot(p, 0.7, 0.9), from, t.dir.clone()); t.wantPlay = false;
