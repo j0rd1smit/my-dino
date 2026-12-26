@@ -146,6 +146,16 @@ export async function placesSteps({ browser, base, check }) {
     })()`));
     check(two ? '…five places on a phone held sideways: a second column of windows, and the park framed right of it (#114)' : '…five places on a tablet: one column, the park framed as before',
       r.n === 5 && (two ? r.cols === 2 && r.left > 0 && r.rim >= r.right - 4 && r.size >= 50 : r.cols === 1 && r.left === 0), JSON.stringify(r));
+    if (!two) { // 7. a decoration this copy cannot build (a newer game's) is kept in the save through a trip, never dropped (review 26 Dec 2026)
+      await pp.evaluate(() => game.goToArea('valley'));
+      await gameWait(pp, 'game.save.area === "valley" && !game.travelling', 60000, 100).catch(() => {});
+      await pp.evaluate(() => { game.save.areas.jungle.decor.push({ id: 'notyetadecor', u: 0.4, v: 0.5 }); game.goToArea('jungle'); });
+      await gameWait(pp, 'game.save.area === "jungle" && !game.travelling', 60000, 100).catch(() => {});
+      await pp.evaluate(() => game.goToArea('valley'));
+      await gameWait(pp, 'game.save.area === "valley" && !game.travelling', 60000, 100).catch(() => {});
+      const kept = await pp.evaluate(() => game.save.areas.jungle.decor.filter((d) => d.id === 'notyetadecor').length);
+      check('…a decoration this copy does not know (a newer game\'s) stays in the save through two trips', kept === 1, String(kept));
+    }
     await pc.close();
   }
 }

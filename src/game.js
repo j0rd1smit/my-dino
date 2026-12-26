@@ -176,7 +176,7 @@ export class Game {
     this.visitors = new Visitors(this); // a Pteranodon on the perch, a plesiosaur in the pond: they come and go (world/visitors.js, #110)
     for (const d of save.dinos) if (d.area === save.area) this._spawn(d); // (the other areas stand still: nobody there is built, notes/game-loop.md "Areas")
     this.world.onBounds = () => { this.decor.layout(); if (this.beds.on) this.beds.layout(); }; // (the park easing to a new size, #90)
-    this.decor.load(this.here.decor.filter((d) => this.decorOwned.includes(d.id)));
+    this.decor.load(this.here.decor.filter((d) => this.decorOwned.includes(d.id) || !this.decor.knows(d.id))); // (one a newer game made: kept as it is)
     if (this.night) { // everybody is already tucked up in their own bed
       this.beds.show(true, true);
       for (const a of this.actors) {
@@ -582,7 +582,7 @@ export class Game {
     this.world.setTheme(id);
     for (const d of this.livesIn(id)) this._spawn(d);
     this._herdChanged(false);
-    this.decor.load(this.here.decor.filter((d) => this.decorOwned.includes(d.id)));
+    this.decor.load(this.here.decor.filter((d) => this.decorOwned.includes(d.id) || !this.decor.knows(d.id))); // (one a newer game made: kept as it is)
     this.world.resetZoom();
     this.hud.refresh();
     this.hud.refreshAreas();

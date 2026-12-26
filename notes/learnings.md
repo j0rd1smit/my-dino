@@ -2137,3 +2137,17 @@ screen once asked: a step that checks "off while the finger is still down" waits
   little one was already in (it had arrived in that second), set the tickle, and the "under" phase never showed. Steps
   that tap a toy should tap only when nobody is on the way or in it, and the step code must not drop back to an
   earlier phase once a later one began (`!D.up && …`).
+
+## Review of the longer ladder (26 Dec 2026)
+
+- **A guard has to sit on every way in.** `fromNewer` guarded the stored save only; a transfer link or a file from a
+  newer game went through `fromNum`, which turns an unknown number into nothing, and the park was saved over without
+  the new dinosaur, place or gift. Now `fromList` refuses a number past `LINK_IDS` (or a place past `AREA_IDS`), and
+  the file import runs `fromNewer`. When adding a "newer game" rule, list the ways a save comes in (storage, link,
+  file, the replaced-park swap) and test each.
+- **Two filters drop the unknown, not one.** A decoration this copy cannot build was skipped by `Decor.load` *and*
+  filtered out before that by `game.js` ("owned" only). The first test of the fix still failed because of the second.
+- **Copies already out cannot be fixed.** Old cached copies keep their old rules: what they drop is gone. That is
+  why every guard must ship before the first content it protects, as `SAVE_VERSION` 7 did for species.
+- **Write the review's combinations into the tests**: outfits × 14 species × stages are in `check-outfits` and
+  `smoke-gifts`; a newer link, a newer place and an unknown decoration are now in `save-compat` and `smoke-places`.

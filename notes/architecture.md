@@ -752,7 +752,13 @@ Guards against losing a park (save review, December 2026, all in `save.js`):
   that means a newer game, or one file of this page still the cached old one: the service worker races each file on its
   own). Before v7 an old copy dropped such a dinosaur and wrote the save back without it; v7 itself (an identity step)
   exists only so that the copies from before `fromNewer` stop writing. So **adding a species or a place needs no new
-  version** from v7 on. Unknown gifts, decorations and holiday ids travel as names (they were always kept).
+  version** from v7 on; also for a later sight (`fromNewer` knows `LATER_SIGHTS`). **Links and files** (review, 26
+  December 2026): a link with a number past the end of `LINK_IDS` or a place past `AREA_IDS` was made by a newer game
+  and is refused (`fromList`), and so is a link or a file whose save `fromNewer` flags (the grown-ups' file import runs
+  it too). Before, an older copy turned such numbers into nothing: the new dinosaur, place or gift was dropped and the
+  park saved over. Only an id this copy has never had a number for travels as a name. **A decoration this copy cannot
+  build** stays in the save as it was (`Decor.unknown`, written back by `toSave`; `game.js` loads it although it is
+  not "owned"); before, the next trip wrote the place's list back without it.
 - **Replaced on purpose** (a link, a file, start over: `storeSave(s, { replace: true })`,
   `clearSave()`): the park that was there goes to `my-dino-save-replaced`, and the grown-ups'
   panel offers "Bring back the previous park" (swaps the two; photos are cleared, as on any import).

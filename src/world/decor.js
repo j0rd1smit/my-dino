@@ -2477,14 +2477,18 @@ export class Decor {
 
   count(id) { let n = 0; for (const it of this.list) if (it.id === id) n++; return n; }
   has(id) { return this.count(id) > 0; }
+  /** Whether this copy of the game can build it (false: a newer game's decoration, kept in the save untouched). */
+  knows(id) { return !!BUILD[id]; }
 
   /** What goes into the save. */
-  toSave() { return this.list.map((it) => ({ id: it.id, u: +it.u.toFixed(3), v: +it.v.toFixed(3) })); }
+  toSave() { return [...this.list.map((it) => ({ id: it.id, u: +it.u.toFixed(3), v: +it.v.toFixed(3) })), ...(this.unknown ?? [])]; }
 
   /** Rebuild from the save (no fanfare). */
   load(arr) {
     for (const it of [...this.list]) this._drop(it);
     this.list.length = 0; // (switching areas loads another park's decorations)
+    // one this copy cannot build (a newer game's) is kept as it was and written back, never dropped (review 26 Dec 2026)
+    this.unknown = arr.filter((d) => d && typeof d.id === 'string' && !BUILD[d.id]).slice(0, MAX_DECOR).map((d) => ({ ...d }));
     for (const d of arr) {
       if (!BUILD[d.id] || this.list.length >= MAX_DECOR || this.count(d.id) >= MAX_COPIES) continue;
       this._make(d.id, d.u, d.v, false);

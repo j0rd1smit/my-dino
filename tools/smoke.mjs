@@ -2006,7 +2006,7 @@ await section('scenarios', async () => {
 await section('visitors', () => runVisitors({ browser, base, check }));
 // the gift ladder's third block (#106): six outfits on every species and stage, four decorations that do their thing (a page of its own)
 await section('block3', () => block3Steps({ browser, base, check }));
-await section('gifts', () => giftsSteps({ browser, base, check })); // (rungs 61–71: tools/smoke-gifts.mjs)
+await section('gifts', () => giftsSteps({ browser, base, check })); // (rungs 61–84: tools/smoke-gifts.mjs)
 // the second five later sights (December 2026): on the clock, where they live, found and paid (a page of its own: tools/smoke-sights.mjs)
 await section('sights2', () => laterSightSteps({ browser, base, check }));
 await section('holiday', () => holidaySteps({ browser, base, check }));

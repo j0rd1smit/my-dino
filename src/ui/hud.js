@@ -10,7 +10,7 @@ import { newestTrick } from '../dino/tricks.js';
 import { SPECIES, SPECIES_IDS } from '../dino/species.js';
 import { stageForXp } from '../dino/growth.js';
 import { t, dinoText, LANGS, getLang } from '../engine/i18n.js';
-import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, replacedSave, restoreReplaced, SAVE_VERSION, OPEN_KEYS } from '../engine/save.js';
+import { transferLink, sanitize, migrate, decodeSave, clearSave, storeSave, replacedSave, restoreReplaced, SAVE_VERSION, OPEN_KEYS, fromNewer } from '../engine/save.js';
 import { qrcode } from '../../vendor/qrcode.mjs';
 import { photoOf, allPhotos, setPhotos, clearPhotos } from '../engine/photos.js';
 import { isPhone, canFullscreen, holdToAct, HOLD_RING, toggleFullscreen, isFullscreen } from '../engine/screen.js';
@@ -1677,7 +1677,7 @@ export class Hud {
         const txt = (await f.text()).trim();
         const m = /[#&]s=([A-Za-z0-9_-]+)/.exec(txt);
         const raw = m ? null : JSON.parse(txt);
-        if (!m && Number(raw?.v) > SAVE_VERSION) throw new Error('made by a newer game'); // (it would be made older)
+        if (!m && (Number(raw?.v) > SAVE_VERSION || fromNewer(raw))) throw new Error('made by a newer game'); // (it would be made older, or lose what this copy does not know)
         const data = m ? await decodeSave(m[1]) : sanitize(migrate(raw));
         if (!data.dinos.length) throw new Error('empty');
         G.persist = () => {}; // do not let the old park overwrite the loaded one on the way out

@@ -267,6 +267,17 @@ for (const file of files) {
   const n = sanitize({ v: SAVE_VERSION, unlocked: ['zebra'], dinos: [{ id: 1, sp: 'trex', area: 'valley', outfit: { hat: 'notyetahat' } }] });
   const m = await decodeSave(await encodeSave(n));
   check(m.unlocked.includes('zebra') && m.dinos[0].outfit.hat === 'notyetahat', 'a name not in LINK_IDS does not survive a transfer link');
+  // a link from a newer game (a number past the end of this copy's LINK_IDS: a gift, species or place it does not know
+  // yet) is refused, never opened without it (review 26 Dec 2026); a place past AREA_IDS likewise
+  LINK_IDS.push('notyetagift');
+  const newer = await encodeSave(sanitize({ v: SAVE_VERSION, unlocked: ['look', 'notyetagift'], dinos: [{ id: 1, sp: 'trex', area: 'valley' }] }));
+  LINK_IDS.pop();
+  check(await decodeSave(newer).then(() => false, (e) => /newer/.test(e.message)), 'a link with a number past the end of LINK_IDS (a newer game) is opened instead of refused');
+  AREA_IDS.push('moonbase');
+  const newerPlace = await encodeSave(sanitize({ v: SAVE_VERSION, area: 'moonbase', areas: { moonbase: { decor: [] } }, dinos: [{ id: 1, sp: 'trex', area: 'moonbase' }] }));
+  AREA_IDS.pop();
+  check(await decodeSave(newerPlace).then(() => false, (e) => /newer/.test(e.message)), 'a link with a place past AREA_IDS (a newer game) is opened instead of refused');
+  check(fromNewer({ v: SAVE_VERSION, dinos: [], areas: { valley: { decor: [] } }, area: 'valley' }) === false, 'a plain park counts as newer');
 }
 
 // the size he has seen it at ("shown", #40: a growing-up show cut off by a reload comes again) is kept; nonsense is dropped,

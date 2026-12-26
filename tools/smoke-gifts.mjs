@@ -1,4 +1,4 @@
-// Smoke steps for the gift ladder's longer end (rungs 61–71, December 2026): five outfits (duck hat, superhero mask,
+// Smoke steps for the gift ladder's longer end (rungs 61–84, December 2026): five outfits (duck hat, superhero mask,
 // balloon, umbrella hat, clown nose), two toys (the lawn sprinkler, the hula hoop) and four decorations (rocket, slide,
 // crystals, cactus); and its second wave (rungs 73–84): five outfits (backpack, toadstool, moustache, fairy lights, hard
 // hat), two toys (the bowling pins, the ball pit) and five decorations (hot-air balloon, conch, carousel, lighthouse, digger). Part of the full suite (tools/smoke.mjs calls giftsSteps as the section "gifts"), and it runs alone:

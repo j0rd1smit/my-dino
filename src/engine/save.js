@@ -494,7 +494,7 @@ export const LINK_IDS = [
   'oliebollen', 'newyearhat', 'kingstar', 'jesterhat', 'heartboppers', 'palmstick', 'orangecrown', 'dutchflag', 'tulips', 'picnic', 'panhat', // (Dutch holidays)
   'pentecostcrown', 'tie', 'bunting', 'fancyhat', 'petcake', 'lampion', 'mitre', 'shoe', 'crescentlantern', 'sweets', 'diyas',
   'jungle', // (the fifth place, 26 December 2026)
-  'duckhat', 'sprinkler', 'rocket', 'mask', 'slide', 'balloon', 'crystals', 'hulahoop', 'umbrellahat', 'cactus', 'clownnose', // (the longer ladder, rungs 61–71, December 2026)
+  'duckhat', 'sprinkler', 'rocket', 'mask', 'slide', 'balloon', 'crystals', 'hulahoop', 'umbrellahat', 'cactus', 'clownnose', // (the longer ladder, rungs 61–72 without the jungle, December 2026)
   'allosaurus', 'styracosaurus', 'diplodocus', 'corythosaurus', 'bone', 'stump', 'leafpile', 'blossom', // (December 2026: four species and their favourite things)
   'microraptor', 'mosasaur', 'rhamphorhynchus', 'pachyrhinosaurus', 'dimetrodon', // (the second five later sights, December 2026)
   'hotairballoon', 'backpack', 'conch', 'bowling', 'toadstool', 'carousel', 'moustache', 'lighthouse', 'fairylights', 'hardhat', 'ballpit', 'digger', // (the longer ladder's second wave, rungs 73–84, December 2026)
@@ -547,7 +547,19 @@ export async function encodeSave(save) {
 /** The list form ("c"/"k") back into a save object (before migrate and sanitize). */
 function fromList(L) {
   if (!Array.isArray(L)) throw new Error('not a save code');
+  // A number past the end of LINK_IDS, or a place past AREA_IDS, was written by a newer game (a species, a place, a gift
+  // this copy does not know yet): refused like a newer version, never opened without it (review 26 Dec 2026: a park
+  // carried to a tablet still on an older copy lost its new dinosaurs, places and gifts and was saved over).
+  const known = (x) => typeof x !== 'number' || (Number.isInteger(x) && x >= 0 && x < LINK_IDS.length);
+  const place = (i) => i == null || (Number.isInteger(i) && i >= 0 && i < AREA_IDS.length);
+  const nums = (a) => (Array.isArray(a) ? a.flat(3) : [a]);
   const [v, nextId, stars, rewards, unlocked, open, area, lang, flags, found, x, areas, dinos, learned, later, done, skills] = L;
+  const D0 = Array.isArray(dinos) ? dinos : [];
+  const ids = [...nums(unlocked), lang, ...nums(found), ...nums(Array.isArray(later) ? later[0] : []), ...nums((Array.isArray(learned) ? learned : []).map((T) => (Array.isArray(T) ? T[0] : [])))];
+  (Array.isArray(areas) ? areas : []).forEach((A) => { if (!Array.isArray(A)) return; const dc = Array.isArray(A[0]) ? A[0] : []; for (let j = 0; j + 2 < dc.length; j += 3) ids.push(dc[j]); if (Array.isArray(A[1])) ids.push(A[1][0], ...nums(A[1][1]), A[1][2]); });
+  for (let j = 0; j + 7 < D0.length; j += 8) ids.push(D0[j + 1], D0[j + 5], D0[j + 6], D0[j + 7]);
+  const placesOk = place(area) && (!Array.isArray(areas) || areas.every((A, i) => i < AREA_IDS.length || A == null)) && D0.every((_, j) => j % 8 !== 4 || place(D0[j]));
+  if (!ids.every(known) || !placesOk) throw new Error('made by a newer game');
   const s = {
     v, nextId, stars, rewards, unlocked: (unlocked ?? []).map(fromNum).filter(Boolean),
     open: Object.fromEntries(OPEN_KEYS.filter((k, i) => open & (1 << i)).map((k) => [k, true])), area: AREA_IDS[area] ?? 'valley',
@@ -585,7 +597,9 @@ export async function decodeSave(code) {
     if (bar < 1 || raw.slice(0, bar) !== linkSum(text)) throw new Error('damaged save code');
     const data = JSON.parse(text);
     if (Number(data?.[0]) > SAVE_VERSION) throw new Error('made by a newer game');
-    return sanitize(migrate(fromList(data)));
+    const s = fromList(data);
+    if (fromNewer(s)) throw new Error('made by a newer game');
+    return sanitize(migrate(s));
   }
   const data = JSON.parse(raw);
   // the object form of format 4 and older (links made before the areas: still in chats and on paper)

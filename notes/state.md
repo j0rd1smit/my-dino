@@ -52,7 +52,7 @@ Live: https://jordismit.com/my-dino/ · the grown-ups panel (hold the gear) show
 - A full star meter turns into a **gift box** (83 things in a fixed order, ordered by what is nice to get when (owner,
   #143): binoculars (his own, and a pair the dinosaurs can wear), a hat, a decoration, then **a toy about every seventh
   box** (the trampoline 4th, the sandpit 8th, the drum 13th, the seesaw 20th, the big ball 27th, the stick 34th, the kite
-  41st, the tug rope 48th, the frisbee 55th, the sprinkler 62nd, the hula hoop 68th, the bowling pins 76th, the ball pit 83rd), the beach 5th, the snow 18th, the desert 45th, and hats and decorations
+  41st, the tug rope 48th, the frisbee 55th, the sprinkler 62nd, the hula hoop 69th, the bowling pins 76th, the ball pit 83rd), the beach 5th, the snow 18th, the desert 45th, and hats and decorations
   between; never three toys in a row, also for a park from before this order, which first gets the toys it missed, two
   at a time. Among them milestone 4's first block (#106): a red superhero
   **cape**, paper **lanterns** that glow at night, a **chef's** hat, a **fossil** in its rock, pink **heart** glasses,
