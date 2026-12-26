@@ -18,7 +18,7 @@
 import * as THREE from '../three.js';
 import { SPECIES } from './species.js';
 import { stageForXp } from './growth.js';
-import { DECOR_IDS, STARTER_DECOR, TREE_TIERS, SUNROCK_TOP, ROARROCK_TOP, LOG_R, LOG_LEN, BATH_Y, BATH_R, TENT, BONK_R, BONK_H, BONK_Y, CONE_R, makeCone } from '../world/decor.js';
+import { DECOR_IDS, STARTER_DECOR, TREE_TIERS, SUNROCK_TOP, ROARROCK_TOP, LOG_R, LOG_LEN, BATH_Y, BATH_R, TENT, BONK_R, BONK_H, BONK_Y, CONE_R, makeCone, SLIDE, slideY } from '../world/decor.js';
 import { makeItemMesh } from '../world/items.js';
 
 const V3 = THREE.Vector3;
@@ -529,6 +529,11 @@ export const FAVOURITE_IDS = Object.keys(ACTS);
 const tentDir = (it) => new V3(Math.sin(it.obj.rotation.y), 0, Math.cos(it.obj.rotation.y)); // where its door looks
 /** A baby's front (snout) and back (tail) from where it stands, in metres. */
 const ends = (a) => { const s = a.model.scale, d = a.model.dims; return [d.front * s, (d.length - d.front) * s]; };
+/** A point of the slide (its own x along the chute, z across it) in the park; and the heading that looks down its chute. */
+const slideAt = (it, x, z = 0, out = new V3()) => { const r = it.obj.rotation.y, c = Math.cos(r), s = Math.sin(r); return out.set(it.pos.x + c * x + s * z, 0, it.pos.z - s * x + c * z); };
+const slideHeading = (it) => Math.atan2(Math.cos(it.obj.rotation.y), -Math.sin(it.obj.rotation.y));
+/** Small enough to ride the slide: a baby or a kid that is not taller than a small child's slide allows. */
+const slideSmall = (a) => a.stage <= 1 && a.model.dims.height * a.model.scale < 1.3;
 export const VISITS = {
   /** Anybody whose mouth reaches the water: the birds fly off, it laps three times, and a happy "ah". */
   birdbath: {
@@ -616,6 +621,87 @@ export const VISITS = {
     },
     end(M, F) { F.it.obj.userData.open = 0; },
   },
+
+  /**
+   * The slide (December 2026). A baby or a kid: up the ladder, a moment on the platform (a look at the child, a giggle),
+   * "whee" down the chute and off the end with a hop, about four seconds. A grown-up (too big for it) stands beside the
+   * platform and nudges the ball, watches it roll down and cheers. A tap on the slide while a little one waits on top:
+   * down it goes at once (Decor.poke: slideTap).
+   */
+  slide: {
+    can(M, a, it) {
+      if (!slideSmall(a)) return true;
+      const W = M.game.world, [fr, bk] = ends(a), ok = (x) => { const p = slideAt(it, x); return W.clamp(p.clone(), a.radius * 0.6).distanceTo(p) < 0.05; };
+      return ok(SLIDE.ladder - 0.3 - fr) && ok(SLIDE.x1 + 0.4 + bk);
+    },
+    spot(M, a, it, F) {
+      const G = M.game;
+      F.small = slideSmall(a);
+      if (F.small) {
+        const [fr, bk] = ends(a);
+        F.x0 = SLIDE.ladder - 0.3 - fr * 0.7; F.xTop = SLIDE.x0 - 0.22; F.xOut = SLIDE.x1 + 0.35 + bk * 0.6;
+        F.face = slideHeading(it);
+        const foot = slideAt(it, F.x0);
+        if (!passingOf(G, a, foot)) return null;
+        return foot;
+      }
+      // a grown-up: beside the platform, on the side it comes from, its head over the ball
+      const d = SLIDE.w + 0.2 + a.reach * 0.75, ball = slideAt(it, SLIDE.x0 - 0.18, 0.08);
+      const ok = (q) => passingOf(G, a, q) && G.world.clamp(q.clone(), a.radius * 0.6).distanceTo(q) < 0.05;
+      const sides = [1, -1].map((sz) => slideAt(it, SLIDE.x0 - 0.2, sz * d)).filter(ok).sort((p, q) => p.lengthSq() - q.lengthSq()); // (the side nearer the middle first)
+      const p = sides[0];
+      if (!p) return null;
+      F.face = Math.atan2(ball.x - p.x, ball.z - p.z);
+      return p;
+    },
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it;
+      if (!F.small) { // the grown-up's nudge
+        const t = F.t, ball = it.obj.userData.ball.getWorldPosition(F.look ??= new V3());
+        a.lookTarget = ball; a.lookTime = 0.3;
+        P.headDown = 0.55 * bump(t, 0.4, 1.2); P.tailWag = 0.6;
+        if (once(F, 'nudge', 0.85)) { it.obj.userData.roll = 1; a.say('chirp'); }
+        if (once(F, 'yay', 2.3)) { a.play(Math.random() < 0.5 ? 'cheer' : 'hop', true); G.fx.stars(a.bubbleAnchor(), 2); }
+        return t > 2.6;
+      }
+      if (F.boo && F.t > 1.3 && F.t < 2.2) F.t = 2.2; // (a tap while it waits on top: off it goes)
+      F.boo = false;
+      const t = F.t, S = SLIDE;
+      const along = (x, y) => { slideAt(it, x, 0, M._v); a.pos.x = M._v.x; a.pos.z = M._v.z; F.spot.copy(a.pos); a.hopY = y; };
+      a.heading = F.face;
+      if (t < 1.3) { // up the ladder, step by step
+        const k = ramp(t, 0, 1.3), step = Math.floor(k * 5), f = k * 5 - step, e = (step + f * f * (3 - 2 * f)) / 5;
+        along(F.x0 + (F.xTop - F.x0) * e, S.top * e);
+        P.crouch = 0.25; P.armWave = 0.5; P.tailWag = 0.8; P.lookPitch = -0.15;
+        if (once(F, 'up', 0)) G.audio.sfx('tap', { gain: 0.5 });
+        return false;
+      }
+      if (t < 2.2) { // on top: a look at him, a giggle
+        along(F.xTop, S.top);
+        P.crouch = 0.55; P.tailWag = 1;
+        a.lookTarget = G.camera.position; a.lookTime = 0.3;
+        if (once(F, 'gig', 1.5)) { a.say('giggle'); G.fx.hearts(a.bubbleAnchor(), 1); }
+        return false;
+      }
+      if (t < 3.2) { // whee, down the chute
+        const u = ramp(t, 2.2, 3.2), e = u * u * (1.6 - 0.6 * u), x = F.xTop + (S.x1 - F.xTop) * e;
+        along(x, slideY(x));
+        P.crouch = 0.6; P.armWave = 1; P.jaw = 0.5; P.tailLift = 0.8; P.lidL = 0.2;
+        if (once(F, 'whee', 2.25)) { G.audio.sfx('whee'); a.say('happy'); }
+        return false;
+      }
+      const k = ramp(t, 3.2, 3.65); // off the end with a little hop
+      slideAt(it, S.x1, 0, F.a ??= new V3()); slideAt(it, F.xOut, 0, F.b ??= new V3());
+      leap(a, F.a, F.b, k, slideY(S.x1), 0, a.hopHeight * 0.5);
+      F.spot.copy(a.pos);
+      P.crouch = 0.5 * (1 - k); P.armWave = 0.6; P.tailLift = 0.6;
+      if (k < 1) return false;
+      G.fx.puff(M._v.set(a.pos.x, 0.1, a.pos.z), 3, 0xffffff, 0.4);
+      a.play('giggle', true);
+      M.rides = (M.rides ?? 0) + 1; // (tests)
+      return true;
+    },
+  },
 };
 
 /**
@@ -702,6 +788,25 @@ export class Favourites {
     } else if (!VISITS[it.id] || it.held || (it.user && it.user !== actor) || !VISITS[it.id].can(this, actor, it)) return false;
     actor.cool.dropBy = rand(40, 75);
     return this._visit(actor, it, VISITS[it.id]);
+  }
+
+  /**
+   * A tap on the slide (Decor.poke). A little one waiting on top: down it goes now. Else the nearest free baby or kid (up
+   * to 9 m) comes for a ride, or the nearest free grown-up (up to 7 m) comes to nudge the ball; nobody free: the ball rolls
+   * down by itself. Every tap answers (the poke's sound and the slide's wobble come first).
+   */
+  slideTap(it) {
+    const G = this.game, F = it.user?.fav;
+    if (F && F.it === it) { if (F.small) F.boo = true; it.user.say('giggle'); return 'busy'; }
+    let best = null, bs = 1e9;
+    if (G.mode === 'play' && !G.night) for (const a of G.actors) {
+      if (!G.items._kiteFree(a) || a.fav || !VISITS.slide.can(this, a, it)) continue;
+      const small = slideSmall(a), d = a.distTo(it.pos), score = d + (small ? 0 : 3);
+      if (d < (small ? 9 : 7) && score < bs) { bs = score; best = a; }
+    }
+    if (best && this._dropBy(best, it)) return slideSmall(best) ? 'ride' : 'nudge';
+    it.obj.userData.roll = 1;
+    return 'roll';
   }
 
   /**

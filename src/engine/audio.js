@@ -305,6 +305,7 @@ export class AudioSys {
         n.connect(f); f.connect(gg); gg.connect(this.master); n.start(t); n.stop(t + 1.7); break;
       }
       case 'pfft': this._noise(t, 0.16, 260, 0.9, 0.3 * g); this._tone(t, 150, 85, 0.18, 0.16 * g, 'sawtooth'); break; // a small, comical one
+      case 'chime': [1568, 1976, 2349, 3136].forEach((f, i) => this._bell(t + i * 0.07, f, 0.9, 0.09 * g)); break; // the crystals: a glassy little run up
       case 'dress': this._bell(t, 988, 0.3, 0.13 * g); this._bell(t + 0.08, 1319, 0.4, 0.13 * g); break;
       case 'shutter': this._noise(t, 0.025, 3200, 0.9, 0.3 * g, 'highpass'); this._tone(t, 2200, 1200, 0.025, 0.08 * g, 'square'); this._noise(t + 0.08, 0.035, 2400, 0.9, 0.22 * g, 'highpass'); break; // the camera (#19): click-clack, short and soft
       case 'rain': // a soft hiss and a pitter-patter (played over and over while it rains: world/weather.js)
