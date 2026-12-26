@@ -1761,6 +1761,7 @@ const PUDDLE = {
   beach: { rim: 0xc9a86a, mud: 0x8f7448, wet: 0x7d8f8a, shine: 0xb9d6d8, splash: 0xb08f58, bank: 0xe3cc92 },
   snow: { rim: 0xc6d4df, mud: 0x6a5a4c, wet: 0x7d8796, shine: 0xc4dcef, splash: 0xffffff, bank: 0xf4f8fb },
   desert: { rim: 0x9a5a34, mud: 0xa4603a, wet: 0xbf7a4c, shine: 0xe0a874, splash: 0xa4603a },
+  jungle: { rim: 0x4a3020, mud: 0x5a3a24, wet: 0x6e4a30, shine: 0x9a7452, splash: 0x5a3a24 },
 };
 export function makePuddle(theme = 'valley') {
   const P = PUDDLE[theme] ?? PUDDLE.valley, g = new THREE.Group();

@@ -38,6 +38,8 @@ export const UNLOCK_ORDER = [
   'hearts', 'swing', 'viking', 'stick', 'waterfall', 'wings', 'hedge', 'wizard', 'birdbath', 'bellcollar',
   'kite', 'windmill', 'bunnyears', 'tent', 'desert', 'headphones', 'bowtie', 'tugrope', 'perch', 'beanie',
   'sunflowers', 'snorkel', 'fountain', 'firehelmet', 'frisbee', 'sombrero', 'train', 'swimring', 'minivolcano', 'unicorn',
+  // the longer ladder (26 December 2026): the jungle, the fifth place
+  'jungle',
 ];
 
 /**

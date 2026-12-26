@@ -338,7 +338,7 @@ export class Game {
     if (turned) this.world.resetZoom();
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(w, h, false);
-    this.world.resize(w, h, this.hud?.bottomInset ?? 0, this.hud?.rightInset ?? 0);
+    this.world.resize(w, h, this.hud?.bottomInset ?? 0, this.hud?.rightInset ?? 0, this.hud?.leftInset ?? 0);
     if (turned && this.world.binoc) this.lookout.aimAhead(); // (binoculars up: aimed again from the new standpoint, for the new shape, #82)
     this.decor?.layout();
     if (this.beds?.on) this.beds.layout();
@@ -355,7 +355,7 @@ export class Game {
     if (this.viewT > 0) return;
     this.viewT = 0.3;
     const V = this.world.view;
-    if (!V || V.width !== window.innerWidth || V.height !== window.innerHeight || Math.abs(V.inset - (this.hud?.bottomInset ?? 0)) > 1 || Math.abs(V.right - (this.hud?.rightInset ?? 0)) > 1) this.resize();
+    if (!V || V.width !== window.innerWidth || V.height !== window.innerHeight || Math.abs(V.inset - (this.hud?.bottomInset ?? 0)) > 1 || Math.abs(V.right - (this.hud?.rightInset ?? 0)) > 1 || Math.abs((V.left ?? 0) - (this.hud?.leftInset ?? 0)) > 1) this.resize();
   }
 
   /**

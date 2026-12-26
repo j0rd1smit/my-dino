@@ -121,6 +121,38 @@ export function palm(buf, at, h, rnd, palette) {
   }
 }
 
+/** Tree fern (the jungle, #114): a thin, dark, shaggy trunk and an umbrella of long arching fronds, lighter at the tips. */
+export function treefern(buf, at, h, rnd, palette) {
+  const lean = new V3((rnd() - 0.5) * 0.3, 0, (rnd() - 0.5) * 0.3);
+  const top = trunk(buf, at, h, h * 0.06 + 0.07, h * 0.045 + 0.05, lean, palette.bark, palette.barkLight, 5, 6);
+  const n = 12 + Math.floor(rnd() * 4);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rnd() * 0.3;
+    const dir = new V3(Math.cos(a), 0.35 + rnd() * 0.35, Math.sin(a)).normalize();
+    frond(buf, top, dir, new V3(0, 1, 0), h * (0.45 + rnd() * 0.15) + 0.5, 0.2 + h * 0.035, 0.75, palette.leafDark, palette.leaf, 7);
+  }
+  // a tight curl of new fronds in the middle
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + rnd();
+    frond(buf, top, new V3(Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3).normalize(), new V3(1, 0, 0), h * 0.16 + 0.15, 0.06, 2.4, palette.leaf, palette.leafDark, 4);
+  }
+}
+
+/** Giant elephant-ear leaves (the jungle): a clump of wide, short leaves on stalks, nodding outwards. */
+export function bigleaf(buf, at, size, rnd, palette) {
+  const n = 5 + Math.floor(rnd() * 3);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rnd() * 0.5;
+    const out = new V3(Math.cos(a), 0, Math.sin(a));
+    const stalk = at.clone().addScaledVector(out, size * 0.1);
+    const h = size * (0.55 + rnd() * 0.35);
+    const top = new V3(at.x + out.x * size * 0.3, at.y + h, at.z + out.z * size * 0.3);
+    buf.quad(stalk, stalk.clone().add(new V3(0.02, 0, 0.02)), top.clone().add(new V3(0.02, 0, 0.02)), top, palette.leafDark);
+    const dir = new V3(out.x, 0.55 + rnd() * 0.3, out.z).normalize();
+    frond(buf, top, dir, new V3(0, 1, 0), size * (0.75 + rnd() * 0.3), size * (0.32 + rnd() * 0.1), 1.6 / size, palette.leafDark, palette.leaf, 6);
+  }
+}
+
 /** Conifer made of stacked, slightly irregular cone tiers (araucaria-like). */
 export function conifer(buf, at, h, rnd, palette) {
   const top = trunk(buf, at, h * 0.95, h * 0.05 + 0.06, 0.03, new V3(), palette.bark, palette.barkLight, 3, 5);

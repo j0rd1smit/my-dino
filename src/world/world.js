@@ -3,7 +3,7 @@
 // origin; the camera looks at it from +Z. Themes only change colours and the
 // plant mix, so switching place is instant.
 import * as THREE from '../three.js';
-import { GeoBuf, fern, palm, conifer, rock, bush, grassTuft, flower, hill, makeRng, col } from './props.js';
+import { GeoBuf, fern, palm, conifer, treefern, bigleaf, rock, bush, grassTuft, flower, hill, makeRng, col } from './props.js';
 
 const V3 = THREE.Vector3;
 const lerp = THREE.MathUtils.lerp;
@@ -57,6 +57,16 @@ export const THEMES = {
     leaf: 0x7fa650, leafDark: 0x4d7a3a, pine: 0x6d8f4e, pineDark: 0x46653a, bark: 0x7d5a3a, barkLight: 0xa98560,
     rock: [0xa8704a, 0xdba070], grass: [0x9aa65a, 0xd6d28a], flowers: [0xff7a5a, 0xffd94a],
     plants: { rock: 6, palm: 2, bush: 2, fern: 1 },
+  },
+  // the fifth place (#114, 26 December 2026): the jungle of the picture books. Deep, saturated greens and red-brown soil,
+  // a warm hazy sky, tree ferns and giant leaves, big red and orange flowers. No flags: nearly every sight fits there.
+  // (Append new places at the END: the scenery's seed is the place's number, and links carry AREA_IDS by number.)
+  jungle: {
+    sky: [0x3f9fd0, 0xd8f0d0], fog: 0xcfe8cf, ground: [0x5a9a3e, 0x3f7a2c, 0x7ab454], dirt: 0x8a5a3a,
+    hills: [0x2f7a3a, 0x5aa04a], far: [0x5f9a8a, 0x93c2b0],
+    leaf: 0x3fa03a, leafDark: 0x1f6a2c, pine: 0x2f7a3c, pineDark: 0x1d4f2e, bark: 0x5a3a26, barkLight: 0x7a5236,
+    rock: [0x6f7466, 0x9aa08c], grass: [0x3f8a34, 0x7cc45a], flowers: [0xff4a4a, 0xff9a2a, 0xff4ab4, 0xffe066],
+    plants: { treefern: 5, bigleaf: 4, fern: 4, palm: 2, bush: 2, rock: 1 },
   },
 };
 export const THEME_IDS = Object.keys(THEMES);
@@ -289,19 +299,21 @@ export class World {
       if (front && (Math.abs(x) < 8 || z > 9)) continue;
       const at = new V3(x, 0, z);
       let k = pick();
-      if (front && (k === 'palm' || k === 'conifer')) k = rnd() < 0.5 ? 'fern' : 'rock';
+      if (front && (k === 'palm' || k === 'conifer' || k === 'treefern')) k = rnd() < 0.5 ? 'fern' : 'rock';
       const depth = Math.max(0, Math.min(1, (-z + 4) / 16));
       const make = (B) => {
         if (k === 'palm') palm(B, at, 2.2 + rnd() * 2.6 + depth * 2, rnd, pal);
         else if (k === 'conifer') conifer(B, at, 3 + rnd() * 3 + depth * 3, rnd, pal);
         else if (k === 'fern') fern(B, at, 0.7 + rnd() * 0.8, rnd, pal);
+        else if (k === 'treefern') treefern(B, at, 2.4 + rnd() * 2.2 + depth * 2, rnd, pal);
+        else if (k === 'bigleaf') bigleaf(B, at, 0.8 + rnd() * 0.7, rnd, pal);
         else if (k === 'bush') bush(B, at, 0.7 + rnd() * 0.8, rnd, pal);
         else rock(B, at, 0.3 + rnd() * 0.9, rnd, rockA, rockB);
       };
       big(k, () => make(buf));
       const o = occ[occ.length - 1];
       // a tall tree in the lane to the far hill is taken out again (built first, so every other tree stays where it was)
-      const tree = k === 'palm' || k === 'conifer';
+      const tree = k === 'palm' || k === 'conifer' || k === 'treefern';
       if (tree && inLane(o.x, o.z, o.r)) { buf.pos.length = buf.col.length = buf.nor.length = o.i0; occ.pop(); }
     }
     // grass tufts + flowers sprinkled everywhere, including the play area edge
@@ -425,8 +437,8 @@ export class World {
   get overviewCam() { return this.laidOut ? this._cam : null; }
 
   /** Viewport changed (or the buttons along the bottom, or the rail of tiles on the right edge, grew/shrank). */
-  resize(width, height, bottomInset = 0, rightInset = 0) {
-    this.view = { width, height, inset: bottomInset, right: rightInset };
+  resize(width, height, bottomInset = 0, rightInset = 0, leftInset = 0) {
+    this.view = { width, height, inset: bottomInset, right: rightInset, left: leftInset };
     this._layout();
   }
 
@@ -485,7 +497,7 @@ export class World {
   /** Pick play-area size and camera distance for the current viewport and herd. */
   _layout(slide = false) {
     this.boundsTo = null; // (a change of the screen snaps)
-    const { width, height, inset, right = 0 } = this.view;
+    const { width, height, inset, right = 0, left = 0 } = this.view;
     const aspect = width / height;
     // (measured with a camera of its own: the real one may be looking through the binoculars, or easing)
     const cam = (this._cam ??= new THREE.PerspectiveCamera());
@@ -522,10 +534,12 @@ export class World {
     // (`slide`): the camera slides right (it does not turn), so the park's middle lands in the band's
     // middle (NDC `mid`), and everything that had to fit the screen's width fits the band's (half-width
     // `half`). On a phone held sideways the height decides and the park never reached the rail: as before.
-    const sh = slide ? THREE.MathUtils.clamp(right / width, 0, 0.3) : 0, mid = -sh, half = 1 - sh;
+    // The place windows down the left edge, when they need a second column (five places on a phone, #114): the park
+    // is framed right of them the same way, always (`left`, from ui/hud.js leftInset; 0 while one column holds them).
+    const sh = slide ? THREE.MathUtils.clamp(right / width, 0, 0.3) : 0, sl = THREE.MathUtils.clamp(left / width, 0, 0.3), mid = sl - sh, half = 1 - sh - sl;
     const v = new V3(), v2 = new V3(), aim = new V3();
     const place = (d, look) => {
-      const s = sh * Math.tan((F.fov * Math.PI) / 360) * aspect * d;
+      const s = (sh - sl) * Math.tan((F.fov * Math.PI) / 360) * aspect * d;
       cam.position.set(look.x + s, look.y + Math.sin(pitch) * d, look.z + Math.cos(pitch) * d);
       cam.lookAt(aim.set(look.x + s, look.y, look.z));
       cam.updateMatrixWorld();

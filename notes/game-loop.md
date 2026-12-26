@@ -873,7 +873,7 @@ the areas he is not in; a dinosaur can move to an area with room ("maybe with th
 option")**. Brainstormed by four sub-agents (toddler game design, pre-reader UX, save
 architecture, wild variations); the choice:
 
-- **The places are the areas**: valley, beach, snow, desert (in that order). The valley is his
+- **The places are the areas**: valley, beach, snow, desert, jungle (in that order; the jungle came with the longer ladder, 26 December 2026, #114). The valley is his
   from the start; a place opens with its gift box (`beach`, `snow`, `desert` are rungs 5, 18 and 45 of
   `UNLOCK_ORDER`, placed where a place is nice to have: #144, "The gift ladder's order"), or when a nest
   fits nowhere (below). The ladder is a nicety, never a requirement. The place tile no longer switches the scenery; each area has its own scenery, its
@@ -968,7 +968,11 @@ architecture, wild variations); the choice:
   door (down to 50 px; a 844×390 phone fits four at about 54 px) and past that go on in a second
   column beside the first. Every place keeps its window in the same order, always: the column
   is his map. A second column would need the camera to keep the park right of it (a `leftInset`
-  like the rail's `rightInset`); with four places that never happens, so it is not built yet.
+  like the rail's `rightInset`). **Built with the fifth place** (26 December 2026): `hud.leftInset` is the width of two
+  columns when the windows need them (worked out from the number of places and the column's room, which always keeps the
+  door's place, so it does not change at night or in an empty place), and `world.js _layout` frames the park right of
+  it, the same way it frames it left of the rail. A 844×390 phone holds four windows in one column (50 px); five go 4 + 1
+  and the park moves about 60 px right. A tablet holds five in one column. `tools/smoke-places.mjs` step 6 checks both.
 - **Presents**: the star meter is shared; a gift box lands where he is, and waits in that area if
   he leaves before opening it (it does not block the meter elsewhere). A favourite-thing present
   comes for a grown-up of the area he is in, so its thing is there with it.

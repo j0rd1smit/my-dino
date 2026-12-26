@@ -99,7 +99,7 @@ const health = await page.evaluate(() => {
   }
   if (!['intro', 'play', 'dress', 'visit', 'look', 'reward'].includes(g.mode)) bad.push('mode ' + g.mode);
   try { JSON.parse(JSON.stringify(g.save)); } catch (e) { bad.push('save does not serialise'); }
-  for (const id of ['valley', 'beach', 'snow', 'desert']) if (g.roomIn(id) < 0) bad.push(`${id}: more dinosaurs than an area holds`);
+  for (const id of ['valley', 'beach', 'snow', 'desert', 'jungle']) if (g.roomIn(id) < 0) bad.push(`${id}: more dinosaurs than an area holds`);
   if (g.actors.some((a) => a.data.area !== g.save.area)) bad.push('a dinosaur of another area is in the park');
   return { bad, mode: g.mode, dinos: g.actors.length, family: g.save.dinos.length, area: g.save.area, away: g.save.dinos.filter((d) => d.area !== g.save.area).length, stars: g.save.stars, rewards: g.save.rewards, night: g.night, decor: g.here.decor.length, overlay: !document.querySelector('.overlay').classList.contains('hidden') };
 });

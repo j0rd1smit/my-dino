@@ -125,6 +125,29 @@ export async function placesSteps({ browser, base, check }) {
   check('the gift ladder: a new game gets it in order; an old park gets the toys it missed, never a third toy in a row',
     order.fresh && order.early === 'sandpit' && order.streak === 'cape' && order.onlyToys === 'seesaw', JSON.stringify(order));
   await ctx.close();
+
+  // 6. (#114) five places on a phone held sideways: the windows need a second column, and the park is framed right of it
+  //    (hud.leftInset → world.js _layout): no window over the park's left rim; on a tablet one column, no inset
+  for (const [w, h, two] of [[844, 390, true], [1024, 768, false]]) {
+    const pc = await browser.newContext({ viewport: { width: w, height: h } });
+    const pp = await pc.newPage();
+    pp.on('pageerror', (e) => errs.push(e.message));
+    await pp.goto(base + '/?try=everything&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&lang=en', { waitUntil: 'load' });
+    await gameWait(pp, 'window.game && game.started && game.mode === "play"', 60000, 100);
+    await pp.evaluate(() => { game.applyUnlock('jungle'); game.save.dinos[0].area = game.save.dinos[1].area = 'jungle'; game.goToArea('jungle'); });
+    await gameWait(pp, 'game.save.area === "jungle" && !game.travelling && game.actors.length === 2', 60000, 100).catch(() => {});
+    await gameWait(pp, 'game.world.view.left === game.hud.leftInset', 10000, 100).catch(() => {});
+    const r = JSON.parse(await pp.evaluate(`(() => {
+      const wins = [...document.querySelectorAll('.areas .win')].map((e) => e.getBoundingClientRect());
+      const right = Math.max(...wins.map((b) => b.right)), cols = new Set(wins.map((b) => Math.round(b.left))).size;
+      const W = game.world, b = W.bounds, c = W._cam, v = new (c.position.constructor)();
+      let rim = Infinity; for (let i = 0; i <= 12; i++) { const a = Math.PI / 2 + (i / 12) * Math.PI; v.set(Math.cos(a) * b.rx, 0, Math.sin(a) * b.rz).project(c); rim = Math.min(rim, (v.x + 1) / 2 * innerWidth); }
+      return JSON.stringify({ n: wins.length, cols, right: Math.round(right), rim: Math.round(rim), left: W.view.left, size: Math.round(wins[0].width) });
+    })()`));
+    check(two ? '…five places on a phone held sideways: a second column of windows, and the park framed right of it (#114)' : '…five places on a tablet: one column, the park framed as before',
+      r.n === 5 && (two ? r.cols === 2 && r.left > 0 && r.rim >= r.right - 4 && r.size >= 50 : r.cols === 1 && r.left === 0), JSON.stringify(r));
+    await pc.close();
+  }
 }
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);

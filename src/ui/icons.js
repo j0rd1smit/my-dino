@@ -171,6 +171,13 @@ export class Icons {
       } else if (id === 'desert') {
         g.fillStyle = hex(T.rock[0]); g.beginPath(); g.ellipse(s * 0.27, s * 0.78, s * 0.13, s * 0.09, 0, 0, 7); g.fill();
         g.fillStyle = hex(T.rock[1]); g.beginPath(); g.ellipse(s * 0.24, s * 0.75, s * 0.07, s * 0.045, 0, 0, 7); g.fill();
+      } else if (id === 'jungle') { // a tree fern: an umbrella of drooping fronds, and a big leaf at its foot
+        g.strokeStyle = trunk; g.lineWidth = s * 0.035; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(s * 0.26, s * 0.86); g.lineTo(s * 0.27, s * 0.46); g.stroke();
+        g.strokeStyle = leaf; g.lineWidth = s * 0.04;
+        for (const a of [-3.0, -2.5, -2.0, -1.15, -0.65, -0.15]) { g.beginPath(); g.moveTo(s * 0.27, s * 0.46); g.quadraticCurveTo(s * 0.27 + Math.cos(a) * s * 0.12, s * 0.46 + Math.sin(a) * s * 0.1, s * 0.27 + Math.cos(a) * s * 0.2, s * 0.53); g.stroke(); }
+        g.fillStyle = hex(T.leafDark); g.beginPath(); g.ellipse(s * 0.4, s * 0.8, s * 0.09, s * 0.05, -0.5, 0, 7); g.fill();
+        g.fillStyle = '#ff4a4a'; g.beginPath(); g.arc(s * 0.16, s * 0.82, s * 0.035, 0, 7); g.fill();
       } else {
         g.strokeStyle = trunk; g.lineWidth = s * 0.03; g.lineCap = 'round';
         g.beginPath(); g.moveTo(s * 0.24, s * 0.84); g.quadraticCurveTo(s * 0.22, s * 0.64, s * 0.28, s * 0.5); g.stroke();

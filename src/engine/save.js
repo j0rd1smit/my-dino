@@ -42,7 +42,7 @@ const wOf = (txt) => { try { return JSON.parse(txt)?.w ?? null; } catch { return
 const keepAside = (key, txt) => { try { if (txt && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ at: Date.now(), save: txt })); } catch { /* full: carry on */ } };
 export const SAVE_VERSION = 7;
 /** The places, in the order they open; every one is an area with its own dinosaurs (the same ids as world.js THEMES: checked by tools/check.mjs). */
-export const AREA_IDS = ['valley', 'beach', 'snow', 'desert'];
+export const AREA_IDS = ['valley', 'beach', 'snow', 'desert', 'jungle']; // (append only: links carry them by number, the scenery is seeded by it)
 /** How many dinosaurs live in one area: the same on every screen, so a park moved to another device fits (owner, December 2026). */
 export const AREA_ROOM = 4;
 /** The areas he has: the valley, and every place a gift box (or an egg that fitted nowhere else) opened. */
@@ -491,6 +491,7 @@ export const LINK_IDS = [
   'santahat', 'xmastree', 'chickhat', 'pumpkin', 'holiday', // (holiday gifts and their box's kind, src/holidays.js)
   'oliebollen', 'newyearhat', 'kingstar', 'jesterhat', 'heartboppers', 'palmstick', 'orangecrown', 'dutchflag', 'tulips', 'picnic', 'panhat', // (Dutch holidays)
   'pentecostcrown', 'tie', 'bunting', 'fancyhat', 'petcake', 'lampion', 'mitre', 'shoe', 'crescentlantern', 'sweets', 'diyas',
+  'jungle', // (the fifth place, 26 December 2026)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);

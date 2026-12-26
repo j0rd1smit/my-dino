@@ -212,6 +212,19 @@ export class Hud {
   }
 
   /**
+   * Width (px) the place windows cover on the left edge when they need a second column (five places on a phone, #114),
+   * else 0: the park is framed right of them (world.js _layout). From the number of places and the column's room, not
+   * from what is drawn: it does not change at night, in an empty place or while a window pops in.
+   */
+  get leftInset() {
+    const n = this.game.areasOwned?.length ?? 0, u = this.uprobe.getBoundingClientRect().width || 56, gap = u * 0.16;
+    if (n < 2 || this._winMax == null) return this._left ?? 0;
+    const fits = n * 50 + (n - 1) * gap <= this._winMax + 0.5;
+    this._left = fits ? 0 : Math.round((this.meter.getBoundingClientRect().left || 8) + 2 * 50 + gap + 8);
+    return this._left;
+  }
+
+  /**
    * The parts of the screen the buttons cover in the park (px), for a decoration that picks its own spot (#F of the
    * UX review: on a phone the ends of the rim are under them): a strip down the left edge (the star, the place windows,
    * the door), one down the right (the rail, the moon) and the top right corner (the binoculars … the gear).
@@ -1323,7 +1336,10 @@ export class Hud {
     }
     if (this.areasEl.firstChild) { // the windows go down the left edge like the close-up's faces: under the star meter, above the door
       const H = this.root.clientHeight || innerHeight, top = Math.round(this.meter.getBoundingClientRect().bottom + 10);
-      const d = this.door.getBoundingClientRect(), max = Math.round((d.height ? d.top : H - 8) - 10 - top);
+      // (room for the door is kept also while it is away, an empty place: the column, and the camera's leftInset, stay put)
+      const d = this.door.getBoundingClientRect(), u0 = this.uprobe.getBoundingClientRect().width || 56;
+      if (d.height) this._doorUp = H - d.top;
+      const max = Math.round(H - (this._doorUp ?? u0 * 1.3 + 12) - 10 - top);
       if (this._winTop !== top || this._winMax !== max) { this._winTop = top; this._winMax = max; this.areasEl.style.top = `${top}px`; this.areasEl.style.maxHeight = `${max}px`; }
       // one column while it fits (owner: "how this menu scale in case we end-up with more than 4 locations"): the windows
       // shrink down to 50 px to stay in one column; past that they go on in a second column beside it
