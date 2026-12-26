@@ -2073,3 +2073,29 @@ screen once asked: a step that checks "off while the finger is still down" waits
   pressed the gear, waited 400 ms and then slid the mouse away to check that a slide lets go. One frame took over a
   second, so the 1.3 s ring was already full when the slide arrived, and the page opened. When a step needs two inputs
   "close together", send both in one `evaluate`: no frame can run between them.
+
+## Four more species after the first ten (26 Dec 2026)
+
+- **Build from the closest cousin, then change the silhouette first.** Each of the four is a copy of one of the
+  first eight (Allosaurus ← T. rex, Styracosaurus ← Triceratops, Diplodocus ← Brachiosaurus, Corythosaurus ←
+  Parasaurolophus) with one shape change that reads from across the park (blunt brow horns and long arms, a ring of
+  frill spikes, a level neck and a whip tail, a round helmet crest), and a colour no cousin has. Looked at in the
+  14-species lineup (`dev/lab.html?grid=1&cols=7&game=1`, stage 0 and 2) before anything else.
+- **A clap needs the arms raised into view.** Free arms that only swing inward meet at the belly, hidden behind it
+  from the game camera; raised too far they go into the chest. `CLAP` in model.js (raise ~1.65 rad, a bent elbow) plus a
+  small forward lean is what showed both hands meeting in front of the chest. With the head tipped up for the clap the
+  teeth dominated the face: keep the head level in a happy trick of a meat-eater.
+- **`bodyR` is not the belly.** Standing "flank against the stump" at stump radius + bodyR·scale·1.1 left a 10 cm gap
+  (measured: the nearest skin vertex to the stump's axis); 0.95 touches. Measure contact on the posed mesh, not on
+  the spec's numbers.
+- **Flat-shaded lumps read as rocks.** The blossom crown built from the hedge's lumpy icosahedron (`LEAFY`, normals per
+  face) looked like pink boulders; a `SphereGeometry` goes through `GeoBuf.add` with its smooth normals and reads as a
+  soft cloud of blossom. Small things on a heap must sit at the heap's real height (a piecewise height from the
+  mound's rings): the first leaves were buried inside the leaf pile.
+- **Tools that default to the main checkout's server.** `tools/pace.mjs` (and `node tools/smoke-*.mjs`) talk to
+  `BASE` (8123 by default): in a worktree with its own server, pass `BASE=http://localhost:<port>` or the run measures
+  the other checkout (pace prints a note when the species counts differ). `make-voice.mjs` for two languages ran
+  longer than a ten-minute foreground timeout (Whisper listens to every new clip): run it in the background, one
+  `--lang` at a time; clips already written are kept, only the manifest is written at the end.
+- **Whisper hears "Allosaurus" as "Hallo Zaurus" in Dutch** (score 0.5–0.56, kept): that is close to how a Dutch
+  speaker says it; no respelling needed.
