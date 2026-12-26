@@ -21,7 +21,7 @@ export async function nightBoxSteps({ browser, base, check }) {
   const state = (js) => tp.evaluate(js);
   const wait = (js, ms = 60000) => gameWait(tp, js, ms, 100).then(() => true, () => false);
   const gameSeconds = async (sec) => { await state('(window.__nbT = game.time, 1)'); await wait(`game.time > window.__nbT + ${sec}`, 90000); };
-  const moon = async () => { const [x, y] = await state('(() => { const r = game.hud.cats.sleep.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()'); await tp.mouse.click(x, y); };
+  const moon = async () => { if (await state('game.night')) await wait('game.sunReady', 60000); const [x, y] = await state('(() => { const r = game.hud.cats.sleep.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()'); await tp.mouse.click(x, y); };
   // (no nest and no favourite thing of their own accord: only the boxes the steps send; nothing asks for anything)
   const calm = '(game._eggDue = () => false, game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), 1)';
   const look = `JSON.stringify({ night: game.night, mode: game.mode, present: game.present ? [game.present.kind, game.present.prop.landed, !!game.present.id] : null,

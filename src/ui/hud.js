@@ -475,10 +475,21 @@ export class Hud {
 
   // -------------------------------------------------------------- pockets
   /** A press on a bottom button: the door, the moon, or a ledge tile (its pocket). */
+  /**
+   * The sun pressed before everybody is asleep (Game.sunReady): it does not wake the park, but it answers: the button
+   * nods sleepily, and the dinosaurs that already sleep snore with a z z z (shh, they are sleeping).
+   */
+  _sunWait() {
+    const G = this.game, b = this.cats.sleep;
+    b.classList.remove('shh'); void b.offsetWidth; b.classList.add('shh');
+    G.audio.sfx('pop', { gain: 0.25 });
+    for (const a of G.actors) if (a.asleep && !a.removed) { G.fx.zzz(a.bubbleAnchor()); a.say('snore', Math.random() * 0.3); }
+  }
+
   /** A tile or round button was pressed (via: how a close-up was asked for, Game.openVisit). */
   _cat(id, via = 'door') {
     const G = this.game;
-    if (id === 'sleep') { G.setNight(!G.night); return; }
+    if (id === 'sleep') { if (G.night && !G.sunReady) this._sunWait(); else G.setNight(!G.night); return; } // (the sun waits for everybody's z z z)
     if (id === 'water') { G.waterHere(); return; }
     if (id === 'call') { G.callAll(false); return; } // (no button any more: kept for the grown-ups' tools)
     if (id === 'visit') { if (G.mode === 'visit') { G.closeVisit(); } /* (the door out is a way out too, but the hand teaches the ✕: only the ✕ counts) */ else { this.foldPocket(); G.openVisit(this.doorActor, via); } return; } // (the one whose face is on the door) // the door: in, and the same door out
@@ -1296,6 +1307,9 @@ export class Hud {
 
   update(dt) {
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.banner.classList.add('hidden'); }
+    // at night the sun is sleepy (dim) until everybody sleeps (Game.sunReady); then it wakes with a bounce
+    const sleepy = this.game.night && !this.game.sunReady, S = this.cats.sleep.classList;
+    if (sleepy !== S.contains('sleepy')) { S.toggle('sleepy', sleepy); if (!sleepy && this.game.night) { S.remove('sunup'); void this.cats.sleep.offsetWidth; S.add('sunup'); } }
     // the watering can follows its flowers on the screen (the camera glides)
     if (this._canOn() === this.can.classList.contains('hidden')) this.refreshWater();
     if (!this.can.hidden) this._placeCan();
@@ -1314,7 +1328,7 @@ export class Hud {
       // one column while it fits (owner: "how this menu scale in case we end-up with more than 4 locations"): the windows
       // shrink down to 50 px to stay in one column; past that they go on in a second column beside it
       const n = this.areasEl.children.length, u = this.uprobe.getBoundingClientRect().width || 56, gap = u * 0.16;
-      const size = Math.round(Math.max(50, Math.min(Math.max(56, u * 0.92), (max - (n - 1) * gap) / Math.max(1, n))));
+      const size = Math.floor(Math.max(50, Math.min(Math.max(56, u * 0.92), (max - (n - 1) * gap) / Math.max(1, n)))); // (floor: rounded up, four windows on a 667×375 phone wrapped 3 + 1)
       if (this._winSize !== size) { this._winSize = size; this.areasEl.style.setProperty('--win', `${size}px`); }
       if ((this._winT = (this._winT ?? 0) + dt) > 1) { this._winT = 0; this._beckon(); }
     }

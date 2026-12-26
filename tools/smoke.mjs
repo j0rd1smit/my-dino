@@ -915,7 +915,8 @@ check('…and leaves a puddle on the lawn, in the colours of the place (#74)', a
 // (one goes and wallows when it is next at a loose end: no waiting for its turn here)
 await until('(game.actors.forEach((a) => { if (!a.mud) a.cool.puddle = Math.min(a.cool.puddle ?? 0, 0); }), game.actors.some((a) => !!a.mud))', 20000).catch(() => {});
 // (nobody went by itself yet: the dice and its other plans decide when; send the nearest one, the wallow is what is checked)
-await until('game.actors.some((a) => !!a.mud) || (() => { const p = game.weather.puddles.find((x) => !x.user && x.pop > 0.85); if (!p || game.actors.some((a) => a.fav)) return false; const a = game.actors.filter((x) => !x.mud && !x.asleep && !x.frozen && !x.script).sort((x, y) => x.distTo(p.pos) - y.distTo(p.pos))[0]; if (!a) return false; a.stop(); a.setState("idle"); a.cool.puddle = 0; p.rolled.delete(a.id); const r = Math.random; Math.random = () => 0.5; try { game.favourites._puddle(a); } finally { Math.random = r; } return false; })()', 120000).catch(async (e) => { console.log('puddles:', await state('JSON.stringify(game.weather.puddles.map((p) => ({ pos: [p.pos.x.toFixed(2), p.pos.z.toFixed(2)], pop: p.pop.toFixed(2), age: p.age.toFixed(0), user: p.user?.data.sp ?? null, rolled: [...p.rolled] })))')); throw e; });
+// (the puddle is kept fresh while we wait, and made again if it dried up: nightly 25 Dec 2026 waited past PUDDLE_TIME)
+await until('game.actors.some((a) => !!a.mud) || (() => { const W = game.weather; W.puddles.forEach((x) => { x.age = Math.min(x.age, 20); }); if (!W.puddles.length) { W._puddle(); return false; } const p = game.weather.puddles.find((x) => !x.user && x.pop > 0.85); if (!p || game.actors.some((a) => a.fav)) return false; const a = game.actors.filter((x) => !x.mud && !x.asleep && !x.frozen && !x.script).sort((x, y) => x.distTo(p.pos) - y.distTo(p.pos))[0]; if (!a) return false; a.stop(); a.setState("idle"); a.cool.puddle = 0; p.rolled.delete(a.id); const r = Math.random; Math.random = () => 0.5; try { game.favourites._puddle(a); } finally { Math.random = r; } return false; })()', 120000).catch(async (e) => { console.log('puddles:', await state('JSON.stringify(game.weather.puddles.map((p) => ({ pos: [p.pos.x.toFixed(2), p.pos.z.toFixed(2)], pop: p.pop.toFixed(2), age: p.age.toFixed(0), user: p.user?.data.sp ?? null, rolled: [...p.rolled] })))')); throw e; });
 {
   const muddy = await state('game.actors.findIndex((a) => !!a.mud)');
   check('a dinosaur rolls in it and comes out muddy (and not unhappy)', await state(`(() => { const a = game.actors[${muddy}]; return a.mud.on.length >= 4 && a.model.mudObjs.filter(Boolean).length === a.mud.on.length && !a.data.ouch; })()`), `(${await state(`game.actors[${muddy}].data.sp`)})`);
@@ -1450,7 +1451,12 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await state('(game.wishes.off = true, game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), window.__w = game.save.wishes, game.wishes.start(game.actors[0], "sleepy").actT = 1e9, 1)');
   await page.mouse.click(...await xy('game.hud.cats.sleep'));
   check('the moon answers a sleepy wish: night, and no star yet (it is not even in its bed)', await state('game.night && !game.wishes.list.length && game.save.sleepy === 1 && game.save.stars === 2 && game.save.wishes === window.__w'), await state(bed));
+  // (his mother, 26 December 2026: "he rushes the sleep part": the sun cannot wake the park before everybody's z z z)
+  await page.mouse.click(...await xy('game.hud.cats.sleep'));
+  check('…the sun pressed at once does not wake it: it stays night, the sun is sleepy and only nods', await state('game.night && !game.sunReady && game.hud.cats.sleep.classList.contains("sleepy") && game.hud.cats.sleep.classList.contains("shh")'), await state(bed));
   await until('game.actors[0].asleep', 30000);
+  await until('game.sunReady && !game.hud.cats.sleep.classList.contains("sleepy")', 30000);
+  check('…once it lies in its bed with its z z z the sun wakes up (a bounce)', await state('game.night && game.actors[0].zzzAt >= game.nightAt && game.hud.cats.sleep.classList.contains("sunup")'), await state(bed));
   // a star from somewhere else fills the meter, and the baby has grown big enough: both wait
   await state('(() => { game.save.stars = game.starsNeeded; game._checkMeter(); const a = game.actors[0]; game.reward(a, "test", 1, 0); window.__t0 = game.time; })()');
   await until('game.time - window.__t0 > 8');

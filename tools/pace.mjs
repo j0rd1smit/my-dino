@@ -75,7 +75,7 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
     actT -= dt;
     if (G.rewards.active) { if (actT < 0) { actT = 0.7; touch(); G.rewards.pointer({ distanceSqToPoint: () => Math.random() }); } return; }
     if (G.growShow) return;
-    if (G.night) { nightT += dt; if (nightT > 10) { nightT = 0; touch(); G.setNight(false); } return; }
+    if (G.night) { nightT += dt; if (nightT > 10 && G.sunReady) { nightT = 0; touch(); G.setNight(false); } return; }
     if (G.mode === 'visit') { visitT += dt; touch(); if (G.visit.wash) G.visit.scrub(); if (G.visit.brush) G.visit.takeBrush(); if (visitT > (G.visit.wash || G.visit.brush ? 25 : 7)) { visitT = 0; G.closeVisit(); } return; } // (washing: rub, rub, rub)
     if (G.mode !== 'play') return;
     if (G.present?.prop?.landed) { presentT += dt; if (presentT > P.present) { presentT = 0; touch(); G.openPresent(); } return; }

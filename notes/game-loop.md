@@ -693,6 +693,16 @@ night loses nothing, and nothing lands then) and the morning's `_checkMeter` dro
 a big present lands at the usual spot, not beside its dinosaur), where it opens as always. Not chosen: refusing the
 night while a box stands (the moon would yawn until he opens it: the night button looks broken instead).
 
+**The sun waits until everybody sleeps** (his mother, 26 December 2026: "he lets the dino sleep too little, he rushes
+the sleep part … disable the wake-up button until there is at least a z z z"). At night the sun button is dim
+(`Game.sunReady`, the `sleepy` class in ui/hud.js) until every dinosaur in the place lies in its bed and has shown its
+first z z z (`actor.zzzAt` ≥ `game.nightAt`), and 2½ s more (`SUN_AFTER`); then it bounces awake (`sunup`) and wakes
+the park as before. It is never a dead button: a press while it is dim nods it sleepily and the dinosaurs already in
+bed snore with a z z z ("shh, they sleep"). A place with nobody in it: ready after 2½ s. Whatever happens (a dinosaur
+that never reaches its bed) it is ready 40 s into the night (`SUN_LATEST`). A reload at night counts from the load.
+The sun's hint hand (coach) waits for it too. Measured: about 12 s of game time with three dinosaurs, from the moon to
+a sun that can be pressed. `pace.mjs`'s child presses it only once it is ready.
+
 **Time stands still while nobody plays** (#64, owner: "if I walk away the game keeps moving:
 I suddenly have a grown dino and a new egg while I was not there"). After a minute without a
 touch (or a shout), the clocks that make progress stop: nobody grows or earns a star, no new

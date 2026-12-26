@@ -484,7 +484,7 @@ const CUES = [
     if (!G.night) { C.nightAt = null; return; }
     C.nightAt ??= C.clock;
     // (a child tapping the sleeping park every few seconds is the stuck one: after twice the wait it comes between his taps)
-    if (C.clock - C.nightAt > EXIT_IDLE && (G.idle > EXIT_IDLE || (C.clock - C.nightAt > 2 * EXIT_IDLE && G.idle > 1.5)) && G.actors.every((a) => a.asleep || a.removed)) C._want('sun', { key: 'sun', at: G.hud.cats.sleep, night: true, prio: 40, gaps: EXIT_GAPS });
+    if (C.clock - C.nightAt > EXIT_IDLE && (G.idle > EXIT_IDLE || (C.clock - C.nightAt > 2 * EXIT_IDLE && G.idle > 1.5)) && G.actors.every((a) => a.asleep || a.removed) && G.sunReady) C._want('sun', { key: 'sun', at: G.hud.cats.sleep, night: true, prio: 40, gaps: EXIT_GAPS });
   },
   // the binoculars (#136): the hand shows the move that finds things, a slide from the thing that shows itself (the comet,
   // #138) into the ring in the middle (with 1:1 sliding that is exactly the move); with none showing, a slide across the

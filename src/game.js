@@ -67,6 +67,8 @@ const PAT_WINDOW = 1600;
 const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 /** From this many dinosaurs on, a nest comes only when the youngest is all grown up (not when it is a kid): #111. */
 export const LATE_EGG = 8;
+/** Bedtime (`sunReady`): the sun wakes the park SUN_AFTER s after the last first z z z, and at the latest SUN_LATEST s into the night. */
+const SUN_AFTER = 2.5, SUN_LATEST = 40;
 
 export { UNLOCK_ORDER }; // (the gift ladder lives in ladder.js: the one place to add to it)
 
@@ -163,6 +165,7 @@ export class Game {
     this.fx.topPx = () => (this.mode === 'visit' && !this.hud.banner.classList.contains('hidden') ? this.hud.banner.getBoundingClientRect().bottom + 6 : 0);
     this.resize();
     this.night = !!save.night;
+    this.nightAt = this.time; // (a reload at night: bedtime counts from here, `sunReady`)
     this.world.setNight(this.night, true);
     this.audio.setMode(this.night ? 'night' : 'day');
     this._catchUp();
@@ -1271,12 +1274,27 @@ export class Game {
     return this.world.clamp(new V3(a.pos.x + cx * back + cz * side * lat, 0, a.pos.z + cz * back - cx * side * lat), 0.3);
   }
 
+  /**
+   * May the sun wake the park yet? Only once every dinosaur here lies in its bed and has shown its first z z z, and a
+   * moment after (his mother, 26 December 2026: "he rushes the sleep part"; the sun button stays sleepy till then,
+   * ui/hud.js). Never later than SUN_LATEST seconds into the night, whatever happens (a dinosaur that cannot get to bed).
+   */
+  get sunReady() {
+    if (!this.night) return true;
+    const t = this.time - (this.nightAt ?? -1e9);
+    if (t >= SUN_LATEST) return true;
+    const here = this.actors.filter((a) => !a.removed);
+    if (!here.every((a) => a.zzzAt >= this.nightAt)) return false;
+    return this.time - Math.max(this.nightAt, ...here.map((a) => a.zzzAt)) >= SUN_AFTER;
+  }
+
   setNight(on) {
     if (on === this.night) return;
     // (not in the middle of a growing-up show, a gift flying in or a present's scene: the moon only yawns, #62 review)
     if (on ? !this.director.free('moon') : this.travelling) { this.audio.sfx('pop', { gain: 0.3 }); return; }
     this.night = on;
     this.save.night = on;
+    if (on) this.nightAt = this.time;
     this.coach.done(on ? 'moon' : 'sun'); // (only the moon and sun button change it)
     this.world.setNight(on);
     this.audio.setMode(on ? 'night' : 'day');

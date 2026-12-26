@@ -133,6 +133,11 @@ svg { width: 100%; height: 100%; display: block; }
 #hud[data-night="1"] .bar > :not(.moon), #hud[data-night="1"] .album { display: none; } /* (the album sleeps at night too) */
 #hud[data-night="1"] .bar > .moon { right: 50%; margin-right: calc(var(--u) * -.675); --c: #ffb43c; --btn: calc(var(--u) * 1.35); animation: breathe 2.4s ease-in-out infinite; }
 @keyframes breathe { 50% { transform: scale(1.07); } }
+/* bedtime: the sun is sleepy until everybody sleeps (Game.sunReady); a press then only nods (shh); ready, it bounces awake */
+#hud[data-night="1"] .bar > .moon.sleepy { animation: none; filter: saturate(.25) brightness(.75); opacity: .7; transition: filter .6s, opacity .6s; }
+#hud[data-night="1"] .bar > .moon.sleepy.shh { animation: shh .7s ease-in-out; }
+@keyframes shh { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-12deg) scale(.94); } 65% { transform: rotate(8deg) scale(.97); } }
+#hud[data-night="1"] .bar > .moon.sunup { animation: arrive .7s ease-out, breathe 2.4s ease-in-out .7s infinite; }
 /* the door also hears him calling (microphone) and rings when somebody comes */
 .door::before { content: ""; position: absolute; inset: -12%; border-radius: 50%; border: 4px solid #fff; opacity: 0; transform: scale(calc(.9 + var(--lvl, 0) * .5)); pointer-events: none; }
 .door.mic::before { opacity: calc(.25 + var(--lvl, 0) * .75); }

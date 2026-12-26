@@ -1106,7 +1106,7 @@ export class Actor {
           this.heading += angDiff(bed.heading, this.heading) * Math.min(1, dt * 2.5);
         }
         this.zT -= dt;
-        if (this.zT < 0) { this.zT = rand(2.2, 3.6); G.fx.zzz(this.bubbleAnchor()); if (Math.random() < 0.35) this.say('snore'); }
+        if (this.zT < 0) { this.zT = rand(2.2, 3.6); G.fx.zzz(this.bubbleAnchor()); if (Math.random() < 0.35) this.say('snore'); if (!(this.zzzAt >= G.nightAt)) this.zzzAt = G.time; } // (its first z z z tonight: Game.sunReady)
         if (!G.night && this.stateT > 1) this.wakeUp();
         break;
       }
