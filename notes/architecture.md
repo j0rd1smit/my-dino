@@ -513,6 +513,10 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
    walk gave up after 16 s on every visit, #126); `act(M, a, F, dt, P)` writes pose targets from `F.t` (seconds
    since it stood ready) and returns true when over; `once(F, key, time)` for one-off moments;
    `height(a, it)` for a thing one stands on; `leave: true` if it should walk off afterwards;
+   `standSide` (December 2026) stands side-on to the thing, its flank at it, turned the way that faces the
+   child most (the stump; `F.side` says which flank); the leaf pile turns `F.face` away so the tail lies over it.
+   A prop the act holds (the Allosaurus' bone, `makeBone()`) is the act's own copy (`userData.own`, `M.drop`
+   in `end`); the decoration hides its own while `userData.held` is set, and `end` clears it too.
    `end` to remove props. Emotes that set `hopY` (hop, cheer, giggle) must not be played while
    it stands on something: use `leap()` and write `hopY` in the act.
 4. Sizes: write everything from `a.reach`, `a.radius`, `a.hopHeight`, `a.mouthPos()` – never

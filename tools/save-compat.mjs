@@ -353,6 +353,7 @@ for (const file of files) {
   check(fromNewer({ dinos: [{ id: 1, sp: 'notyetasaurus', area: 'valley' }] }), 'a dinosaur of an unknown species does not mark a save as newer');
   check(fromNewer({ dinos: [], areas: { moonbase: { decor: [] } } }), 'an unknown place does not mark a save as newer');
   check(fromNewer({ dinos: [], areas: { valley: { pending: { kind: 'egg', sp: ['trex', 'notyetasaurus'] } } } }), 'an egg of an unknown species does not mark a save as newer');
+  check(fromNewer({ dinos: [], sights: ['geyser', 'notyetasight'] }) && !fromNewer({ dinos: [], sights: [...LATER_SIGHTS] }), 'an unknown later sight does not mark a save as newer (or a known one does)');
   check(!fromNewer({ dinos: [{ id: 1, sp: 'trex' }], unlocked: ['notyetahat'] }), 'an unknown gift alone marks a save as newer (gifts travel as names: no need)');
 }
 

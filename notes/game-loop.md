@@ -171,6 +171,10 @@ can reach it.
 | Parasaurolophus | hollow log | toots into one end, the notes come out of the other |
 | Pachycephalosaurus (#111) | round wobble-stone (a squat granite boulder with a band of moss) | dome down, a wiggle, little steps, a gentle bonk: the stone rocks, boing boing, sparkles off its top; a happy head wag, a giggle (never a friend or the child, no stars at its head) |
 | Iguanodon (#111) | heap of monkey-puzzle cones | a cone rolls to its feet, a front foot up high, a stamp: the cone cracks open, it munches the nuts |
+| Allosaurus (December 2026) | giant chew bone | picks it up, lies down like a dog and gnaws it, tail thumping, a purr; puts it back and stretches |
+| Styracosaurus (December 2026) | scratching stump | its flank against the bark, rubs back and forth like a bear, eyes shut, bark flakes; a shake |
+| Diplodocus (December 2026) | leaf pile | back to the pile, a look over its shoulder, three swishes of its tail: the leaves fly; a giggle, a hop |
+| Corythosaurus (December 2026) | blossom tree | sniffs the flowers, a nudge, petals shower down, a tickle … a happy sneeze, a giggle |
 
 - **Any size uses it.** The thing is earned by the first grown-up of a species, but a baby
   of that species (there is one dinosaur per species, so: the same animal in an old park,
@@ -350,6 +354,14 @@ dinosaurs make more wishes and so more stars: the gifts came sooner than in the 
 so single runs vary by about 1½ hours. Five-minute sessions without an event: 79 of 144, of which 44 are after
 the last sight (minute 500); before it 35 of 100. After about 8⅓ hours nothing new arrives: the next content
 should land between hours 6½ and 10 (#112).
+
+With **fourteen species** (the four after the first ten, 26 December 2026, together with the late-egg wait
+`EGG_GAP_FROM`), `BASE=… node tools/pace.mjs 900 1 keen` (one run): dinosaur 8 at 80 min, the ninth at 204, the tenth
+at 296, **the eleventh at 368, the twelfth at 496, the thirteenth at 705, the fourteenth at 784** (13 h); box 60 /
+every gift at 376; learned tricks up to 21 (the last at 795). A new species can come out of any egg (three of the
+species not yet in the park are offered), so a new one may hatch early: in this run the Styracosaurus was the second
+dinosaur. The gaps between the late eggs are the youngest's growing up (the twelfth stayed a kid for 194 minutes):
+longest stretch without an event 164 min, 99 five-minute sessions without one.
 
 **The last two toys** (December 2026: the big ball and the sandpit, rungs 58 and 59, appended after the unicorn horn:
 "toys come last", once everything else is his) make **59 gifts**. `BASE=… node tools/pace.mjs 600 1` (18 December

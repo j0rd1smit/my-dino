@@ -13,9 +13,10 @@
 /**
  * Every trick there is, each a picture in the close-up's play row (#46, speak #71, roll and bow #83, jump and flop #108;
  * #111: a species' own big trick, learned as a grown-up: the Pachycephalosaurus' gentle bonk of a ball with its dome, the
- * Iguanodon's two thumbs up). The ids are in saves (d.tricks): append only.
+ * Iguanodon's two thumbs up; December 2026: the Allosaurus claps, the Styracosaurus shows its crown, the Diplodocus swishes
+ * its tail, the Corythosaurus trumpets). The ids are in saves (d.tricks): append only.
  */
-export const TRICKS = ['paw', 'sit', 'spin', 'speak', 'roll', 'bow', 'jump', 'flop', 'bonk', 'thumbs'];
+export const TRICKS = ['paw', 'sit', 'spin', 'speak', 'roll', 'bow', 'jump', 'flop', 'bonk', 'thumbs', 'clap', 'crown', 'swish', 'trumpet'];
 /** The two body tricks a species does when spec.tricks does not say otherwise. */
 const BODY = ['paw', 'sit'];
 
@@ -64,15 +65,21 @@ export function trickFor(spec, kind, d = null) {
 /** The bonk (#111): the moment the dome touches the ball (learn.js bonkBall flies it from here). */
 export const BONK_HIT = 1.3;
 /** How long each trick takes (seconds of game time). */
-export const TRICK_TIME = { paw: 4.4, sit: 4.4, spin: 2.4, speak: 3, roll: 4.6, bow: 4.4, jump: 2.9, flop: 4.9, bonk: 4.6, thumbs: 4.4 };
+export const TRICK_TIME = { paw: 4.4, sit: 4.4, spin: 2.4, speak: 3, roll: 4.6, bow: 4.4, jump: 2.9, flop: 4.9, bonk: 4.6, thumbs: 4.4, clap: 4.2, crown: 4.6, swish: 4.4, trumpet: 4.4 };
+/** The claps of the clap and the honks of the trumpet (seconds into the trick). */
+export const CLAPS = [0.95, 1.4, 1.85, 2.3], TOOTS = [1.0, 1.65, 2.3];
 /** When the pose is reached: the moment of the sparkle ("look, it did it!"). Jump: it lands (or stomps); flop: one eye pops open. */
-export const TRICK_PEAK = { paw: 1.0, sit: 1.35, roll: 1.5, bow: 1.2, jump: 1.3, flop: 2.3, bonk: BONK_HIT, thumbs: 1.0 };
+export const TRICK_PEAK = { paw: 1.0, sit: 1.35, roll: 1.5, bow: 1.2, jump: 1.3, flop: 2.3, bonk: BONK_HIT, thumbs: 1.0, clap: 0.95, crown: 1.25, swish: 1.3, trumpet: 1.0 };
 /** Other moments that make a sound or a puff (the close-up and the park both play them): [t, what]. */
-export const TRICK_BEATS = { jump: [[0.62, 'off']], flop: [[0.78, 'plof'], [3.6, 'up']], bonk: [[0.05, 'ball'], [2.5, 'bounce'], [3.0, 'bounce'], [3.75, 'giggle']], thumbs: [[1.5, 'proud']] };
+export const TRICK_BEATS = {
+  jump: [[0.62, 'off']], flop: [[0.78, 'plof'], [3.6, 'up']], bonk: [[0.05, 'ball'], [2.5, 'bounce'], [3.0, 'bounce'], [3.75, 'giggle']], thumbs: [[1.5, 'proud']],
+  clap: CLAPS.map((c) => [c, 'clap']).concat([[2.8, 'giggle']]), crown: [[2.1, 'shake']], swish: [[1.15, 'whoosh'], [2.15, 'whoosh2'], [2.9, 'proud']],
+  trumpet: TOOTS.map((c, i) => [c, 'toot' + i]).concat([[3.1, 'giggle']]),
+};
 /** Learning a trick (#108): first it tries, wobbles … then it gets it. Seconds of trying before the trick itself. */
 export const LEARN_TRY = 1.4;
 /** The tricks that are poses written here (trickPose); spin and speak are the close-up's own. */
-export const BODY_TRICKS = ['paw', 'sit', 'roll', 'bow', 'jump', 'flop', 'bonk', 'thumbs'];
+export const BODY_TRICKS = ['paw', 'sit', 'roll', 'bow', 'jump', 'flop', 'bonk', 'thumbs', 'clap', 'crown', 'swish', 'trumpet'];
 
 const ramp = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
 
@@ -183,6 +190,52 @@ export function trickPose(P, kind, t, o = {}) {
     P.squash = t < 0.35 ? 0.07 * Math.sin((t / 0.35) * Math.PI) : 0;
     P.lookPitch = -0.2 * up; P.jaw = (t > 1.5 && t < 2.3 ? 0.55 : 0.3) * up; P.lidL = 0.55 * up; P.tailWag = 1;
     return end < 0.7 && end > 0.15 ? Math.sin(((0.7 - end) / 0.55) * Math.PI) * 0.45 : 0;
+  }
+  if (kind === 'clap') {
+    // (December 2026, the Allosaurus: unlike the T. rex its arms are long) a little bounce … both hands up in front of its chest …
+    // clap, clap, clap, clap (a sparkle between its hands each time), a big smile, a giggle … hands down, a hop
+    const up = ramp(t, 0.3, 0.7) * ramp(end, 0.8, 1.2);
+    P.clap = up; P.bodyPitch = 0.28 * up; // (standing up a little taller: the hands come up in front of the chest)
+    P.clapIn = Math.max(0, ...CLAPS.map((c) => 1 - Math.abs(t - c) / 0.16)); // (in and out over a third of a second: an on/off window of a tenth was skipped by a slow frame, the hands never met)
+    P.squash = t < 0.3 ? 0.06 * Math.sin((t / 0.3) * Math.PI) : 0;
+    P.lookPitch = 0.12 * up; P.jaw = (t > 2.6 && t < 3.2 ? 0.3 * (0.6 + 0.4 * Math.sin(t * 25)) : 0.3) * up; P.lidL = 0.55 * up; P.tailWag = 1; // (head level: tipped up, its teeth showed)
+    P.headTilt = 0.12 * up * Math.sin(t * 5);
+    return end < 0.6 && end > 0.15 ? Math.sin(((0.6 - end) / 0.45) * Math.PI) * 0.4 : 0;
+  }
+  if (kind === 'crown') {
+    // (December 2026, the Styracosaurus) standing tall … a deep bow, nose down, so the child sees its whole frill … the crown of
+    // spikes lights up and sparkles … a happy shake of the head … up again, a hop
+    const tall = ramp(t, 0, 0.3) * (1 - ramp(t, 0.4, 0.8));
+    const down = ramp(t, 0.45, 1.0) * ramp(end, 0.9, 1.3);
+    const k = down * down * (3 - 2 * down);
+    P.bodyPitch = 0.1 * tall - 0.3 * k; // (a shallower bow than the Pachycephalosaurus': deeper, the face went out of sight)
+    P.lookPitch = -0.15 * tall + 0.06 * k; // (nose a little down: the frill faces the child, the face still shows)
+    P.glow = ramp(t, 0.95, 1.3) * ramp(end, 0.9, 1.4);
+    P.tailLift = 1; P.lidL = 0.55 * k; P.jaw = 0.2 * k; P.tailWag = 1 - 0.5 * k;
+    P.shake = t > 2.1 && t < 2.9 ? 0.55 : 0;
+    return end < 0.6 && end > 0.15 ? Math.sin(((0.6 - end) / 0.45) * Math.PI) * 0.35 : 0;
+  }
+  if (kind === 'swish') {
+    // (December 2026, the Diplodocus) a look back over its shoulder at its tail … the tail swings out to one side … and SWISH, all
+    // the way across (a soft whoosh and a sparkle at the tip, never a loud crack) … and a smaller one back … a proud look at the child
+    const look = ramp(t, 0.2, 0.6) * (1 - ramp(t, 2.5, 2.9));
+    P.lookYaw = 0.9 * look * (t < 1.2 ? -1 : 1);
+    P.swish = t < 0.45 ? 0 : t < 1.05 ? -0.9 : t < 1.9 ? 1 : t < 2.5 ? -0.5 : 0;
+    P.squash = t < 0.3 ? 0.05 * Math.sin((t / 0.3) * Math.PI) : 0;
+    P.bodyRoll = 0.06 * (t > 1.05 && t < 1.6 ? Math.sin(((t - 1.05) / 0.55) * Math.PI) : 0);
+    const proud = ramp(t, 2.8, 3.1) * ramp(end, 0.4, 0.7);
+    P.jaw = 0.25 * look + 0.25 * proud; P.lidL = 0.5 * Math.max(look, proud); P.lookPitch = -0.15 * proud; P.tailLift = 0.4 * look;
+    return end < 0.6 && end > 0.15 ? Math.sin(((0.6 - end) / 0.45) * Math.PI) * 0.3 : 0;
+  }
+  if (kind === 'trumpet') {
+    // (December 2026, the Corythosaurus) a big breath (it puffs up) … head up high … toot, toot, TOOOT, each higher, music notes out
+    // of its helmet … a giggle … head down, a hop
+    const up = ramp(t, 0.3, 0.8) * ramp(end, 0.8, 1.2);
+    const blowing = TOOTS.some((c, i) => t > c && t < c + (i === 2 ? 0.75 : 0.4));
+    P.lookPitch = -0.55 * up; P.lidU = (blowing ? 0.45 : 0) * up;
+    P.jaw = (blowing ? 0.42 : t > 3.1 && t < 3.6 ? 0.3 * (0.6 + 0.4 * Math.sin(t * 25)) : 0.08) * up;
+    P.squash = t < 0.7 ? 0.05 * Math.sin((t / 0.7) * Math.PI) : blowing ? 0.03 : 0; P.tailWag = 1; P.tailLift = 0.5 * up;
+    return end < 0.6 && end > 0.15 ? Math.sin(((0.6 - end) / 0.45) * Math.PI) * 0.35 : 0;
   }
   if (kind === 'bow') {
     // standing tall ("ahem") … a deep bow: chest down, tail up high, eyes on the child … up again, a hop

@@ -283,6 +283,7 @@ export function fromNewer(raw) {
     if (!AREA_IDS.includes(id)) return true;
     if (Array.isArray(A?.pending?.sp) && A.pending.sp.some(sp)) return true;
   }
+  if (Array.isArray(raw.sights) && raw.sights.some((x) => typeof x === 'string' && !LATER_SIGHTS.includes(x))) return true; // (a later sight this copy does not know: it would drop it)
   return typeof raw.area === 'string' && !AREA_IDS.includes(raw.area);
 }
 
@@ -494,6 +495,7 @@ export const LINK_IDS = [
   'pentecostcrown', 'tie', 'bunting', 'fancyhat', 'petcake', 'lampion', 'mitre', 'shoe', 'crescentlantern', 'sweets', 'diyas',
   'jungle', // (the fifth place, 26 December 2026)
   'duckhat', 'sprinkler', 'rocket', 'mask', 'slide', 'balloon', 'crystals', 'hulahoop', 'umbrellahat', 'cactus', 'clownnose', // (the longer ladder, rungs 61–71, December 2026)
+  'allosaurus', 'styracosaurus', 'diplodocus', 'corythosaurus', 'bone', 'stump', 'leafpile', 'blossom', // (December 2026: four species and their favourite things)
   'microraptor', 'mosasaur', 'rhamphorhynchus', 'pachyrhinosaurus', 'dimetrodon', // (the second five later sights, December 2026)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };

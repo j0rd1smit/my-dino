@@ -376,6 +376,66 @@ export class Icons {
         for (const sd of [-1, 1]) g.drawImage(fxTexture('spark').image, s * (0.5 + sd * 0.36) - s * 0.08, s * 0.02, s * 0.16, s * 0.16); // a sparkle at each tip
         g.strokeStyle = '#fff'; g.lineWidth = s * 0.03; g.beginPath(); g.moveTo(s * 0.2, s * 0.92); g.lineTo(s * 0.8, s * 0.92); g.stroke(); // the ground
       }
+      if (name === 'clap') { // the Allosaurus' own trick (December 2026): two three-fingered hands meeting, clap lines round them, a sparkle
+        g.lineJoin = g.lineCap = 'round';
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.035;
+        for (const [a, r0, r1] of [[-2.2, 0.3, 0.42], [-1.57, 0.3, 0.44], [-0.94, 0.3, 0.42], [2.2, 0.3, 0.42], [0.94, 0.3, 0.42]]) { g.beginPath(); g.moveTo(s * (0.5 + Math.cos(a) * r0), s * (0.52 + Math.sin(a) * r0)); g.lineTo(s * (0.5 + Math.cos(a) * r1), s * (0.52 + Math.sin(a) * r1)); g.stroke(); } // (clap!)
+        g.fillStyle = '#5fb35a'; g.lineWidth = 7;
+        for (const sd of [-1, 1]) { // an arm up from below each side, and the hand standing up, palm to palm
+          g.save(); g.translate(s * (0.5 + sd * 0.062), s * 0.56); g.scale(sd, 1);
+          g.beginPath(); g.moveTo(s * 0.02, s * 0.06); g.quadraticCurveTo(s * 0.2, s * 0.12, s * 0.26, s * 0.4); g.lineTo(s * 0.14, s * 0.42); g.quadraticCurveTo(s * 0.1, s * 0.22, s * 0.0, s * 0.16); g.closePath(); g.stroke(); g.fill(); // the arm
+          g.fillStyle = '#fbf3dc';
+          for (const x of [-0.035, 0.01, 0.055]) { g.beginPath(); g.moveTo(s * (x - 0.012), s * -0.1); g.lineTo(s * (x - 0.02), s * -0.2); g.lineTo(s * (x + 0.025), s * -0.1); g.closePath(); g.stroke(); g.fill(); } // three claws, up
+          g.fillStyle = '#5fb35a';
+          g.beginPath(); g.ellipse(s * 0.01, 0, s * 0.065, s * 0.12, 0, 0, 7); g.stroke(); g.fill(); // the hand
+          g.restore();
+        }
+        g.drawImage(fxTexture('spark').image, s * 0.38, s * 0.14, s * 0.24, s * 0.24);
+      }
+      if (name === 'crown') { // the Styracosaurus' own trick (December 2026): its face from the front, the frill a fan of long glowing spikes
+        g.lineJoin = g.lineCap = 'round';
+        g.strokeStyle = '#fff'; g.lineWidth = 6;
+        for (let i = 0; i < 6; i++) { // the six spikes of the crown, glowing gold
+          const a = Math.PI * (1.12 + i * 0.152), x0 = s * 0.5 + Math.cos(a) * s * 0.28, y0 = s * 0.6 + Math.sin(a) * s * 0.28;
+          g.fillStyle = '#ffc53d'; g.beginPath(); g.moveTo(x0 + Math.cos(a + 1.57) * s * 0.05, y0 + Math.sin(a + 1.57) * s * 0.05);
+          g.lineTo(s * 0.5 + Math.cos(a) * s * 0.47, s * 0.6 + Math.sin(a) * s * 0.47); g.lineTo(x0 - Math.cos(a + 1.57) * s * 0.05, y0 - Math.sin(a + 1.57) * s * 0.05); g.closePath(); g.stroke(); g.fill();
+        }
+        g.fillStyle = '#5fb35a'; g.beginPath(); g.arc(s * 0.5, s * 0.6, s * 0.3, Math.PI, 0); g.closePath(); g.stroke(); g.fill(); // the frill
+        g.fillStyle = '#4a9a46'; g.beginPath(); g.ellipse(s * 0.5, s * 0.66, s * 0.16, s * 0.2, 0, 0, 7); g.stroke(); g.fill(); // the face
+        g.fillStyle = '#fbf3dc'; g.beginPath(); g.moveTo(s * 0.46, s * 0.62); g.lineTo(s * 0.5, s * 0.4); g.lineTo(s * 0.54, s * 0.62); g.closePath(); g.stroke(); g.fill(); // the big nose horn
+        g.fillStyle = '#fff'; for (const sd of [-1, 1]) { g.beginPath(); g.arc(s * (0.5 + sd * 0.085), s * 0.62, s * 0.03, 0, 7); g.fill(); } // eyes
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.02; g.beginPath(); g.arc(s * 0.5, s * 0.74, s * 0.06, 0.4, Math.PI - 0.4); g.stroke(); // a smile
+        for (const [x, y] of [[0.1, 0.18], [0.78, 0.1]]) g.drawImage(fxTexture('spark').image, s * x, s * y, s * 0.14, s * 0.14);
+      }
+      if (name === 'swish') { // the Diplodocus' own trick (December 2026): a long whip tail swung in an arc, soft whoosh lines behind it
+        g.lineJoin = g.lineCap = 'round';
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.035;
+        for (const [r, a0, a1] of [[0.34, 3.5, 4.5], [0.42, 3.4, 4.6], [0.5, 3.5, 4.4]]) { g.beginPath(); g.arc(s * 0.62, s * 0.78, s * r, a0, a1); g.stroke(); } // whoosh
+        g.fillStyle = '#5fb35a'; g.lineWidth = 7;
+        g.beginPath(); // the body on the right, the tail tapering out to the upper left in a curve
+        g.moveTo(s * 0.98, s * 0.7); g.quadraticCurveTo(s * 0.86, s * 0.52, s * 0.64, s * 0.6);
+        g.quadraticCurveTo(s * 0.36, s * 0.66, s * 0.12, s * 0.3); g.quadraticCurveTo(s * 0.34, s * 0.78, s * 0.66, s * 0.8);
+        g.lineTo(s * 0.98, s * 0.84); g.closePath(); g.stroke(); g.fill();
+        g.fillStyle = '#ff9a3d'; for (const [x, y] of [[0.84, 0.58], [0.74, 0.58], [0.64, 0.6], [0.54, 0.6], [0.44, 0.57]]) { g.beginPath(); g.moveTo(s * (x - 0.03), s * (y + 0.02)); g.lineTo(s * x, s * (y - 0.06)); g.lineTo(s * (x + 0.03), s * (y + 0.02)); g.closePath(); g.fill(); } // its little back spines
+        g.drawImage(fxTexture('spark').image, s * 0.02, s * 0.16, s * 0.2, s * 0.2);
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.03; g.beginPath(); g.moveTo(s * 0.5, s * 0.92); g.lineTo(s * 0.98, s * 0.92); g.stroke(); // the ground
+      }
+      if (name === 'trumpet') { // the Corythosaurus' own trick (December 2026): its head up, the round helmet crest, music notes out of it
+        g.lineJoin = g.lineCap = 'round';
+        g.fillStyle = '#5fb35a'; g.strokeStyle = '#fff'; g.lineWidth = 7;
+        g.beginPath(); // the neck up from the bottom, the head with a duck bill to the right
+        g.moveTo(s * 0.2, s * 0.98); g.quadraticCurveTo(s * 0.22, s * 0.62, s * 0.36, s * 0.5);
+        g.quadraticCurveTo(s * 0.5, s * 0.4, s * 0.66, s * 0.46); g.quadraticCurveTo(s * 0.8, s * 0.5, s * 0.86, s * 0.56);
+        g.quadraticCurveTo(s * 0.86, s * 0.64, s * 0.72, s * 0.64); g.quadraticCurveTo(s * 0.56, s * 0.64, s * 0.5, s * 0.7);
+        g.quadraticCurveTo(s * 0.44, s * 0.8, s * 0.46, s * 0.98); g.closePath(); g.stroke(); g.fill();
+        g.fillStyle = '#ff6a3d'; g.beginPath(); g.ellipse(s * 0.46, s * 0.47, s * 0.14, s * 0.2, 0, Math.PI * 1.02, Math.PI * 1.98); g.closePath(); g.stroke(); g.fill(); // the round helmet crest
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 0.56, s * 0.52, s * 0.028, 0, 7); g.fill(); // eye
+        g.fillStyle = '#ffd23f';
+        for (const [x, y, k] of [[0.6, 0.2, 0.8], [0.78, 0.1, 1], [0.32, 0.12, 0.7]]) { // the notes
+          g.beginPath(); g.ellipse(s * x, s * (y + 0.12 * k), s * 0.045 * k, s * 0.035 * k, -0.4, 0, 7); g.stroke(); g.fill();
+          g.lineWidth = 4; g.beginPath(); g.moveTo(s * (x + 0.04 * k), s * (y + 0.12 * k)); g.lineTo(s * (x + 0.04 * k), s * y); g.lineTo(s * (x + 0.09 * k), s * (y + 0.03 * k)); g.stroke(); g.lineWidth = 7;
+        }
+      }
       if (name === 'speak') { // the speak trick (#71): a wide-open mouth and sound waves coming out of it
         const mx = s * 0.33, my = s * 0.52;
         g.lineJoin = g.lineCap = 'round';

@@ -18,7 +18,7 @@
 import * as THREE from '../three.js';
 import { SPECIES } from './species.js';
 import { stageForXp } from './growth.js';
-import { DECOR_IDS, STARTER_DECOR, TREE_TIERS, SUNROCK_TOP, ROARROCK_TOP, LOG_R, LOG_LEN, BATH_Y, BATH_R, TENT, BONK_R, BONK_H, BONK_Y, CONE_R, makeCone, SLIDE, slideY } from '../world/decor.js';
+import { DECOR_IDS, STARTER_DECOR, TREE_TIERS, SUNROCK_TOP, ROARROCK_TOP, LOG_R, LOG_LEN, BATH_Y, BATH_R, TENT, BONK_R, BONK_H, BONK_Y, CONE_R, makeCone, SLIDE, slideY, BONE, STUMP_R, STUMP_H, BLOSSOM_Y, makeBone, LEAFPILE_COLS, BLOSSOM_COLS } from '../world/decor.js';
 import { makeItemMesh } from '../world/items.js';
 
 const V3 = THREE.Vector3;
@@ -29,6 +29,21 @@ const bump = (t, a, b) => (t < a || t > b ? 0 : Math.sin(((t - a) / (b - a)) * M
 
 /** A cone of its own for the Iguanodon's act (its geometry goes with it: drop()). */
 const makeConeMesh = () => { const c = makeCone(); c.userData.own = true; return c; };
+/** The Allosaurus' chew bone for its act (the decoration's own stays hidden meanwhile: `userData.held`). */
+const makeBoneMesh = () => { const b = makeBone(); b.userData.own = true; return b; };
+const BARK = [0x6b4a30, 0x8a6440, 0x4f3522];
+/**
+ * Stand side-on to a thing (the stump to rub on, the leaf pile behind the tail): beside it as standBeside finds a spot,
+ * then turned a quarter so the thing is at its flank, the way that faces the child most (+z). Returns the spot or null.
+ */
+function standSide(G, a, it, F, dist) {
+  const p = standBeside(G, a, it, F, dist);
+  if (!p) return null;
+  const f = F.face, l = f + Math.PI / 2, r = f - Math.PI / 2;
+  F.face = Math.cos(l) >= Math.cos(r) ? l : r;
+  F.side = F.face === l ? 1 : -1; // (+1: the thing is at its right)
+  return p;
+}
 
 /** Seconds between two visits of a dinosaur to its thing: something to watch, not a clockwork. */
 const EVERY = [55, 85];
@@ -515,6 +530,126 @@ const ACTS = {
     },
     end(M, F) { M.drop(F, 'cone'); },
   },
+
+  // ---- December 2026: the four species after the first ten ----
+
+  /** Allosaurus: picks up its giant chew bone, lies down and gnaws it like a dog, tail wagging; then puts it back. */
+  bone: {
+    spot: (M, a, it, F) => standBeside(M.game, a, it, F, 0.45 + a.reach * 0.75),
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t;
+      const mouth = a.mouthPos(M._v);
+      if (t < 0.8) { // nose down to the bone …
+        a.lookTarget = it.pos; a.lookTime = 0.3;
+        P.headDown = 0.9 * ramp(t, 0, 0.5); P.tailWag = 0.8;
+        return false;
+      }
+      if (!F.bone) { // … and up it comes (the bone on the ground goes: the one in its mouth is its own)
+        F.bone = makeBoneMesh(); F.k = [0.42, 0.55, 0.68][a.stage]; F.bone.scale.setScalar(F.k);
+        G.scene.add(F.bone); it.obj.userData.held = 1;
+        G.audio.sfx('boop', { gain: 0.6 }); a.say('happy', 0.1);
+      }
+      F.bone.position.copy(mouth); F.bone.position.y -= BONE.r0 * F.k * 0.6; F.bone.rotation.set(0, a.heading, 0.12 * Math.sin(t * 5));
+      if (t < 6.4) { // down it lies, the bone between its jaws, gnaw gnaw, and the tail goes thump thump
+        P.crouch = ramp(t, 0.9, 1.6); P.tailWag = 1; P.lidL = 0.55;
+        const u = (t - 1.8) / 0.55, n = Math.floor(u);
+        P.jaw = u < 0 ? 0.3 : 0.1 + 0.28 * Math.abs(Math.sin(u * Math.PI));
+        P.headTilt = u < 0 ? 0 : 0.22 * Math.sin(u * Math.PI * 0.5);
+        if (u >= 0 && n > (F.bites ?? -1) && n < 8) { F.bites = n; G.audio.sfx(n % 2 ? 'tap' : 'munch', { gain: 0.35 }); if (n % 3 === 0) G.fx.crumbs(mouth.clone(), 0xf6ecd2, 2); }
+        if (once(F, 'love', 3.4)) G.fx.hearts(a.bubbleAnchor(), 2);
+        if (once(F, 'purr', 4.6)) a.say('purr');
+        return false;
+      }
+      if (once(F, 'back', 6.4)) { M.drop(F, 'bone'); it.obj.userData.held = 0; it.wob = Math.max(it.wob, 0.4); G.audio.sfx('tap', { gain: 0.5 }); a.play('wake', true); } // put back, a good stretch
+      P.tailWag = 1; P.jaw = 0.25;
+      return t > 8.2;
+    },
+    end(M, F) { M.drop(F, 'bone'); if (F.it) F.it.obj.userData.held = 0; },
+  },
+
+  /** Styracosaurus: leans its side on the old stump and rubs, up and down, eyes shut, like a bear; bark flakes fly. Then a shake. */
+  stump: {
+    spot: (M, a, it, F) => standSide(M.game, a, it, F, STUMP_R + a.model.dims.bodyR * a.model.scale * 0.95), // (its flank against the bark: measured, its belly is a little wider than bodyR)
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t, side = F.side ?? 1;
+      F.home ??= a.pos.clone();
+      const into = ramp(t, 0.2, 0.8) * (1 - ramp(t, 4.6, 5.0));
+      if (t < 5.0) {
+        const fw = M._v.set(Math.sin(a.heading), 0, Math.cos(a.heading));
+        const rub = Math.sin((t - 0.8) * 5.2) * ramp(t, 0.8, 1.2);
+        a.pos.x = F.home.x + fw.x * 0.09 * rub * into; a.pos.z = F.home.z + fw.z * 0.09 * rub * into; F.spot.copy(a.pos); // (back and forth along it)
+        P.bodyRoll = -side * 0.13 * into; P.lidU = 0.85 * ramp(t, 1.0, 1.6) * into; P.lidL = 0.6; P.jaw = 0.25 * into; P.tailWag = 0.5;
+        P.lookPitch -= 0.25 * into; P.headTilt = -side * 0.2 * into;
+        if (t > 0.8 && Math.floor((t - 0.8) / 0.6) > (F.n ?? -1)) { // bark flakes at every rub
+          F.n = Math.floor((t - 0.8) / 0.6); it.wob = Math.max(it.wob, 0.18);
+          const c = M._w.set(it.pos.x + (F.home.x - it.pos.x) * 0.5, STUMP_H * it.pop * 0.6, it.pos.z + (F.home.z - it.pos.z) * 0.5);
+          G.fx.burst('crumb', c, 3, { speed: 0.7, up: 0.8, gravity: -5, life: 0.8, size: 0.08, spread: 0.2, colors: BARK });
+          G.audio.sfx('scrub', { gain: 0.25 });
+        }
+        if (once(F, 'purr1', 1.4) || once(F, 'purr2', 3.4)) a.say('purr');
+        if (once(F, 'love', 2.5)) G.fx.hearts(a.bubbleAnchor(), 2);
+        return false;
+      }
+      if (once(F, 'shake', 5.0)) { a.play('shiver', true); G.fx.burst('crumb', a.centre(M._w), 6, { speed: 1, up: 1.2, gravity: -5, life: 0.8, size: 0.07, spread: 0.4, colors: BARK }); }
+      return t > 6.6;
+    },
+  },
+
+  /** Diplodocus: turns its back on the leaf pile, looks over its shoulder … and swish, swish, its long tail sends the leaves flying. */
+  leafpile: {
+    spot(M, a, it, F) { // the pile behind it, a little to the side: the tail lies over it
+      const back = Math.max(0.9, a.model.dims.length * a.model.scale * 0.42);
+      const p = standBeside(M.game, a, it, F, back);
+      if (!p) return null;
+      F.face += Math.PI * 0.82; // (turned away from it: its tail points at the pile, its face half to the child)
+      if (Math.cos(F.face) < Math.cos(F.face + Math.PI * 0.36)) F.face += Math.PI * 0.36;
+      return p;
+    },
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t;
+      const pile = (F.pile ??= new V3(it.pos.x, 0.3 * it.pop, it.pos.z));
+      a.lookTarget = pile; a.lookTime = 0.3; P.tailLift = 0.5 * ramp(t, 0.2, 0.8);
+      const sw = [[1.0, 1], [2.0, -1], [3.0, 1]];
+      let k = 0;
+      for (const [at, dir] of sw) k += dir * bump(t, at - 0.35, at + 0.45);
+      P.swish = k;
+      sw.forEach(([at], i) => {
+        if (!once(F, 'sw' + i, at)) return;
+        it.wob = Math.max(it.wob, 0.5);
+        G.audio.sfx('whoosh', { gain: 0.45 }); G.audio.sfx('pop', { gain: 0.3, delay: 0.05 });
+        G.fx.burst('crumb', M._v.set(it.pos.x, 0.35 * it.pop, it.pos.z), 14, { speed: 1.2, up: 2.4, gravity: -2.2, life: 1.7, size: 0.14, spread: 0.5, colors: LEAFPILE_COLS });
+        if (i === 1) a.say('giggle', 0.3);
+      });
+      if (t < 3.6) { P.jaw = 0.3; P.tailWag = 0; return false; }
+      if (once(F, 'yay', 3.6)) { G.fx.stars(a.bubbleAnchor(), 3); a.play(Math.random() < 0.5 ? 'giggle' : 'hop', true); }
+      P.tailWag = 1;
+      return t > 4.6;
+    },
+  },
+
+  /** Corythosaurus: sniffs the flowers of its blossom tree, gives it a nudge, petals shower down on its nose … and a happy sneeze. */
+  blossom: {
+    spot: (M, a, it, F) => standBeside(M.game, a, it, F, 0.38 + a.reach * 0.95),
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t;
+      const top = (F.top ??= new V3(it.pos.x, BLOSSOM_Y * it.pop, it.pos.z));
+      a.lookTarget = t < 2.0 ? top : (F.ahead ??= a.bubbleAnchor(new V3()).addScaledVector(M._w.set(Math.sin(a.heading), 0, Math.cos(a.heading)), 1.5)); a.lookTime = 0.3;
+      P.tailWag = 0.6;
+      if (once(F, 'sniff', 0.3)) a.say('sniff');
+      if (t < 1.1) { P.lidU = 0.5 * ramp(t, 0.3, 0.8); return false; }
+      const shower = (n) => G.fx.burst('crumb', M._v.set(top.x, top.y + 0.2, top.z), n, { speed: 0.6, up: 0.4, gravity: -1.1, life: 2.6, size: 0.12, spread: 0.8, colors: BLOSSOM_COLS });
+      if (once(F, 'nudge', 1.1)) { it.obj.userData.shake = 1; it.wob = Math.max(it.wob, 0.3); G.audio.sfx('heart', { gain: 0.6 }); shower(16); }
+      if (once(F, 'more', 1.6)) shower(12);
+      if (once(F, 'nose', 2.1)) G.fx.burst('crumb', a.mouthPos(M._v).setY(a.mouthPos(M._v).y + 0.15), 4, { speed: 0.2, up: 0.2, gravity: -0.6, life: 1.4, size: 0.1, spread: 0.1, colors: BLOSSOM_COLS });
+      P.squash = t < 1.3 ? -0.05 : 0; // (a little push up to it)
+      if (t < 2.6) { P.lidU = 0.3 + 0.4 * ramp(t, 2.0, 2.5); P.jaw = 0.15 * ramp(t, 2.0, 2.5); return false; } // a tickle in its nose …
+      if (once(F, 'achoo', 2.6)) a.play('achoo', true); // … achoo!
+      if (once(F, 'puff', 3.0)) G.fx.burst('crumb', a.mouthPos(M._v), 8, { speed: 1.2, up: 0.8, gravity: -1.5, life: 1.6, size: 0.12, spread: 0.2, colors: BLOSSOM_COLS });
+      if (once(F, 'gig', 4.0)) { a.say('giggle'); G.fx.hearts(a.bubbleAnchor(), 2); }
+      P.tailWag = 1;
+      return t > 5.0;
+    },
+  },
 };
 
 /** The decorations that are somebody's favourite thing (they are earned by growing up, not found in gift boxes). */
@@ -733,7 +868,7 @@ export class Favourites {
     this.acts = []; // the visits going on: { actor, it, def, t, done, face, … }
     this.visits = 0; // acts played to the end (tests wait for this)
     this.nextAt = 0; // game time before which no forgotten favourite is handed out (one at a time, with a pause)
-    this._v = new V3();
+    this._v = new V3(); this._w = new V3();
   }
 
   /** Is this kind of decoration the favourite thing of somebody who lives here? */
