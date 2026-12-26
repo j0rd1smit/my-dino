@@ -40,7 +40,7 @@ let lastW = null;
 let blocked = false;
 const wOf = (txt) => { try { return JSON.parse(txt)?.w ?? null; } catch { return undefined; } };
 const keepAside = (key, txt) => { try { if (txt && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ at: Date.now(), save: txt })); } catch { /* full: carry on */ } };
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 /** The places, in the order they open; every one is an area with its own dinosaurs (the same ids as world.js THEMES: checked by tools/check.mjs). */
 export const AREA_IDS = ['valley', 'beach', 'snow', 'desert'];
 /** How many dinosaurs live in one area: the same on every screen, so a park moved to another device fits (owner, December 2026). */
@@ -134,6 +134,10 @@ export const MIGRATIONS = {
   // The old `tips` counters become `learn` where they counted his own doing (one that had reached its old limit,
   // where the hand had stopped, becomes learned); a counter of hands shown gives at most one. Then a floor from
   // what the park shows he can do (links never carried the tips). A new park (no wishes yet) gets every hand.
+  // v6 → v7 (26 December 2026): nothing changes in the save itself. The number goes up so that a copy of the game from
+  // before the longer ladder (an old tab, a phone's offline copy) stops writing: it would drop the new species'
+  // dinosaurs and the new places it does not know. From v7 on that guard is `fromNewer` below, without a new number.
+  6(s) { return s; },
   5(s) {
     const T = s.tips && typeof s.tips === 'object' ? s.tips : {}, n = (k) => Math.max(0, Math.floor(Number(T[k]) || 0));
     const L = {};
@@ -265,13 +269,29 @@ const keepUnknown = (to, from) => {
   }
 };
 
+/**
+ * Does this save hold a dinosaur, an egg or a place this copy of the game does not know? Then a newer game wrote it
+ * (new species and places are only ever added), and writing it back from here would lose them: loadSave plays it but
+ * does not write (26 December 2026; before that only the version number guarded, and adding species needed a new one).
+ */
+export function fromNewer(raw) {
+  if (!raw || typeof raw !== 'object') return false;
+  const sp = (x) => typeof x === 'string' && !SPECIES[x];
+  if (Array.isArray(raw.dinos) && raw.dinos.some((d) => d && sp(d.sp))) return true;
+  if (raw.areas && typeof raw.areas === 'object') for (const [id, A] of Object.entries(raw.areas)) {
+    if (!AREA_IDS.includes(id)) return true;
+    if (Array.isArray(A?.pending?.sp) && A.pending.sp.some(sp)) return true;
+  }
+  return typeof raw.area === 'string' && !AREA_IDS.includes(raw.area);
+}
+
 /** Make any object safe to use as a save: drop unknown species, fill defaults. */
 export function sanitize(raw) {
   const s = freshSave();
   if (!raw || typeof raw !== 'object') return s;
   s.stars = Math.max(0, Number(raw.stars) || 0);
   s.rewards = Math.max(0, Number(raw.rewards) || 0);
-  s.unlocked = Array.isArray(raw.unlocked) ? raw.unlocked.filter((x) => typeof x === 'string').slice(0, 200) : [];
+  s.unlocked = Array.isArray(raw.unlocked) ? raw.unlocked.filter((x) => typeof x === 'string').slice(0, 500) : [];
   if (raw.open && typeof raw.open === 'object') for (const k of OPEN_KEYS) if (raw.open[k]) s.open[k] = true;
   const num = (x, lo, hi) => (Number.isFinite(+x) ? Math.min(hi, Math.max(lo, +x)) : 0);
   const decor = (list) => (Array.isArray(list) ? list : []).filter((d) => d && typeof d === 'object' && typeof d.id === 'string').slice(0, 40)
@@ -307,6 +327,9 @@ export function sanitize(raw) {
   // before has none, and its clock starts now (sightAt = playT): the first comes a while into this visit, not at once
   s.sights = [...new Set((Array.isArray(raw.sights) ? raw.sights : []).filter((x) => LATER_SIGHTS.includes(x)))];
   s.sightAt = raw.sightAt != null && Number.isFinite(+raw.sightAt) ? Math.min(s.playT, Math.max(0, +raw.sightAt)) : s.playT;
+  // the playT when the last dinosaur hatched (optional, no version): from the eleventh egg on a nest also waits a while
+  // after it (Game._eggDue, EGG_GAP). A save without it waits for nothing: its first new egg comes as before.
+  if (raw.eggAt != null && Number.isFinite(+raw.eggAt)) s.eggAt = Math.min(s.playT, Math.max(0, +raw.eggAt));
   // how many of the first wishes have been asked; a park that already has its first buttons is past them
   s.intro = Number.isFinite(+raw.intro) ? Math.max(0, Math.min(9, +raw.intro)) : (s.open.food && s.open.toys && s.open.visit ? 9 : 0);
   s.dayT = Math.max(0, Math.min(1e5, Number(raw.dayT) || 0)); // how long the day has lasted (it goes on across visits)
@@ -364,8 +387,9 @@ export function loadSave() {
       // keep the untouched original in case a migration (or an older game opening a newer save) goes wrong
       try { localStorage.setItem(BACKUP, JSON.stringify({ at: Date.now(), from, to: SAVE_VERSION, save: txt })); } catch { /* storage full: carry on */ }
     }
-    // a newer game wrote it (an old copy still cached offline): play it, but never write it back as an older one
-    if (from > SAVE_VERSION) blocked = true;
+    // a newer game wrote it (an old copy still cached offline, or one file of this page still the old one): play it, but
+    // never write it back as an older one, which would drop what this copy does not know
+    if (from > SAVE_VERSION || fromNewer(raw)) blocked = true;
     return sanitize(migrate(raw));
   } catch (e) {
     console.warn('save could not be read', e);

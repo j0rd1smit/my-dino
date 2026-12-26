@@ -171,8 +171,9 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   back: `pending.id` is set). The sanitiser keeps a holiday box with any plain id (a thing of a later version: this copy empties it, no stars); `holT` is in `keepUnknown`'s
   SKIP (the sanitiser checks it). **Test pages have no holidays** (`today()` is null with `?seed`, `?fixed` or
   `navigator.webdriver`) unless `?date=YYYY-MM-DD` names a day (`?date=0`: off); `tools/smoke-holiday.mjs` tests it.
-- **Stars buy gift boxes only.** Meter full (`STAR_STEPS` in game.js: 3, 5, 7 … 20 stars,
-  indexed by `save.rewards`) → a gift box flies out of the meter into the park. Gift boxes
+- **Stars buy gift boxes only.** Meter full (`boxPrice` in ladder.js: `STAR_STEPS` 3, 5, 7 … 20 stars,
+  indexed by `save.rewards`, 20 up to box 60, then one more every 4 boxes up to 30, by the smaller of boxes opened and
+  ladder gifts owned) → a gift box flies out of the meter into the park. Gift boxes
   hand out `UNLOCK_ORDER` (outfits, places, decorations and toys – ids are unique across the
   catalogues; the favourite things are not in it; ordered by gameplay value, #143: `Game._nextUnlock()` gives the first id not in `unlocked`, but never a third toy in a row). When everything is unlocked no box comes (`Game._nextUnlock()` is null: `_checkMeter` keeps the stars, owner: never an empty box). A box that would be empty (an old save's `party` box, or one waiting in another area when the last thing was unlocked) never lands: `_emptyBox` drops it and gives its stars back (`rewards` one less), `_sweepEmptyBoxes` at start and after every gift.
 - At most one present stands in the park (`game.present`, `game.here.pending` = `save.areas[save.area].pending`); a nest that is
@@ -220,10 +221,10 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   `noTouchFor(sec)` asks the same for a shorter wait: the reward scene goes on by itself (an
   egg chosen after 14 s, a crack every 4 s) only while he touched in the last 20 s.
 
-## Save format (version 6, localStorage key `my-dino-save-v1`)
+## Save format (version 7, localStorage key `my-dino-save-v1`)
 
 ```js
-{ v: 6, area: 'valley',          // the area he is in (AREA_IDS: valley, beach, snow, desert)
+{ v: 7, area: 'valley',          // the area he is in (AREA_IDS: valley, beach, snow, desert)
   areas: { valley: { decor: [{ id: 'balloons', u, v }, …], pending: {kind, sp, id?} | null }, beach: {…}, … },
   nextId, stars, rewards, unlocked: ['cowboy', 'beach', …],
   open: { food: true, … },      // which buttons have arrived (see "Buttons that arrive one at a time")
@@ -742,7 +743,12 @@ Guards against losing a park (save review, December 2026, all in `save.js`):
   there); stored text that does not parse is kept in `my-dino-save-unreadable` (first one
   wins) before a new park is saved. Before: a new game wrote over it.
 - **A newer game wrote it** (`v` > `SAVE_VERSION`, an old copy still cached): it is played but
-  never written back as an older save; a newer link or file is refused.
+  never written back as an older save; a newer link or file is refused. **Also when it holds a species, an egg or a
+  place this copy does not know** (`fromNewer`, v7, 26 December 2026: new species and places are only ever added, so
+  that means a newer game, or one file of this page still the cached old one: the service worker races each file on its
+  own). Before v7 an old copy dropped such a dinosaur and wrote the save back without it; v7 itself (an identity step)
+  exists only so that the copies from before `fromNewer` stop writing. So **adding a species or a place needs no new
+  version** from v7 on. Unknown gifts, decorations and holiday ids travel as names (they were always kept).
 - **Replaced on purpose** (a link, a file, start over: `storeSave(s, { replace: true })`,
   `clearSave()`): the park that was there goes to `my-dino-save-replaced`, and the grown-ups'
   panel offers "Bring back the previous park" (swaps the two; photos are cleared, as on any import).

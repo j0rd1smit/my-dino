@@ -11,12 +11,12 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave, AREA_IDS, AREA_ROOM, areasOwned, LINK_IDS, LATER_SIGHTS, SKILL_IDS } = await import(resolve(root, 'src/engine/save.js'));
+const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave, AREA_IDS, AREA_ROOM, areasOwned, LINK_IDS, LATER_SIGHTS, SKILL_IDS, fromNewer } = await import(resolve(root, 'src/engine/save.js'));
 const { SKILLS } = await import(resolve(root, 'src/ui/coach.js'));
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
 const { knownTricks, tricksOf } = await import(resolve(root, 'src/dino/tricks.js'));
 const { SPECIES } = await import(resolve(root, 'src/dino/species.js'));
-const { UNLOCK_ORDER, FIRST_LADDER, expandLadder } = await import(resolve(root, 'src/ladder.js'));
+const { UNLOCK_ORDER, FIRST_LADDER, expandLadder, boxPrice, RAMP_TOP } = await import(resolve(root, 'src/ladder.js'));
 const { TOY_IDS } = await import(resolve(root, 'src/world/items.js'));
 const { OUTFITS } = await import(resolve(root, 'src/dino/outfits.js'));
 const { DECOR_IDS } = await import(resolve(root, 'src/world/decor.js'));
@@ -329,6 +329,31 @@ for (const file of files) {
   for (let k = 1; k < toys.length; k++) check(toys[k] - toys[k - 1] <= 12, `the gift ladder has ${toys[k] - toys[k - 1] - 1} rungs without a toy between ${at(toys[k - 1])} and ${at(toys[k])}: at most 11 (#143, toys spread out)`);
   for (let k = 2; k < toys.length; k++) check(!(toys[k] - toys[k - 2] === 2), `three toys in a row in the gift ladder at ${at(toys[k - 2])}: put something else between them (#143)`);
   check(FIRST_LADDER.length === 24 && FIRST_LADDER.every((u) => L.includes(u)), 'FIRST_LADDER (src/ladder.js) must stay the old 24 gifts, all still in the ladder: an old save without allDone is judged by it');
+}
+
+// the price of a gift box (ladder.js boxPrice, 26 December 2026): what a live park paid never goes up. Pinned: the first
+// steps, and 20 stars for every box up to 61 (the ladder of 60 before the longer one); after that slowly more, never
+// more than RAMP_TOP, never less than the box before
+{
+  const pin = [3, 5, 7, 9, 11, 13, 15, 16, 18, 20];
+  for (let r = 0; r <= 61; r++) check(boxPrice(r, r) === (pin[r] ?? 20), `box ${r + 1} must cost ${pin[r] ?? 20} stars (a live park already paid that), boxPrice says ${boxPrice(r, r)}`);
+  for (let r = 1; r < 400; r++) check(boxPrice(r, r) >= boxPrice(r - 1, r - 1) && boxPrice(r, r) <= RAMP_TOP, `the box price must rise slowly and stop at ${RAMP_TOP}: box ${r + 1} costs ${boxPrice(r, r)}`);
+  check(boxPrice(90, 60) === 20, 'an old park with many dance-party boxes in its count (rewards 90, 60 gifts) must not jump in price');
+  // the late park of format 6 (save-v6.json: everything of its day, 640 stars kept): it opens with new gifts to come
+  // and at the old price; Game.start then keeps at most one box's worth (checked in the browser, smoke)
+  const old = JSON.parse(readFileSync(resolve(root, 'tools/fixtures/save-v6.json'), 'utf8'));
+  const s = sanitize(migrate(JSON.parse(JSON.stringify(old))));
+  const owned = s.unlocked.filter((u) => UNLOCK_ORDER.includes(u)).length;
+  check(boxPrice(s.rewards, owned) === 20 && s.stars === 640, `save-v6.json: its next box must still cost 20 stars (got ${boxPrice(s.rewards, owned)}) and its stars be kept for Game.start (got ${s.stars})`);
+}
+
+// a save from a newer game (a species or a place this copy does not know): loadSave plays it but never writes it back
+{
+  check(!fromNewer(JSON.parse(readFileSync(resolve(root, 'tools/fixtures/save-v6.json'), 'utf8'))), 'save-v6.json counts as written by a newer game');
+  check(fromNewer({ dinos: [{ id: 1, sp: 'notyetasaurus', area: 'valley' }] }), 'a dinosaur of an unknown species does not mark a save as newer');
+  check(fromNewer({ dinos: [], areas: { moonbase: { decor: [] } } }), 'an unknown place does not mark a save as newer');
+  check(fromNewer({ dinos: [], areas: { valley: { pending: { kind: 'egg', sp: ['trex', 'notyetasaurus'] } } } }), 'an egg of an unknown species does not mark a save as newer');
+  check(!fromNewer({ dinos: [{ id: 1, sp: 'trex' }], unlocked: ['notyetahat'] }), 'an unknown gift alone marks a save as newer (gifts travel as names: no need)');
 }
 
 // nonsense in the save slot must never crash the game

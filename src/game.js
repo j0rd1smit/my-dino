@@ -9,7 +9,8 @@ import { Beds } from './world/beds.js';
 import { Actor, WATCH_OUT } from './dino/actor.js';
 import { stageForXp } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
-import { UNLOCK_ORDER, FIRST_LADDER } from './ladder.js';
+import { UNLOCK_ORDER, FIRST_LADDER, boxPrice } from './ladder.js';
+const LADDER_SET = new Set(UNLOCK_ORDER);
 import { OUTFITS, STARTER_OUTFITS, applyOutfit } from './dino/outfits.js';
 import { Squabble } from './dino/care.js';
 import { Together } from './dino/together.js';
@@ -47,7 +48,6 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
  * takes a little longer: a three-year-old should have time to get to know what he has
  * before the next new thing arrives (owner feedback, December 2026: "it goes too fast").
  */
-const STAR_STEPS = [3, 5, 7, 9, 11, 13, 15, 16, 18, 20];
 /**
  * How fast a BABY grows, by the order in which the dinosaurs hatched (owner, December 2026:
  * "the 2nd you get slightly faster, the 3rd slower, the 4th even slower – the interaction
@@ -67,6 +67,8 @@ const PAT_WINDOW = 1600;
 const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1; return 1 + (c + 1) * x * x * x + c * x * x; };
 /** From this many dinosaurs on, a nest comes only when the youngest is all grown up (not when it is a kid): #111. */
 export const LATE_EGG = 8;
+/** From the eleventh egg (EGG_GAP_FROM dinosaurs in the family) a nest also waits 45, 55, 65 … (at most 90) minutes of play after the last hatch (_eggDue). */
+export const EGG_GAP_FROM = 10;
 /** Bedtime (`sunReady`): the sun wakes the park SUN_AFTER s after the last first z z z, and at the latest SUN_LATEST s into the night. */
 const SUN_AFTER = 2.5, SUN_LATEST = 40;
 
@@ -399,6 +401,7 @@ export class Game {
   addDino(sp, seed, pos) {
     const data = { id: this.save.nextId++, sp, seed, xp: 0, area: this.save.area, outfit: { hat: null, eyes: null, neck: null }, needs: { food: 0.3, fun: 0.6, love: 0.8 } };
     this.save.dinos.push(data);
+    this.save.eggAt = this.save.playT; // (the late eggs wait a while after this: _eggDue)
     if (this.save.dinos.length >= 2) this.openUp('album'); // things that need two (the megaphone is gone: #52)
     const a = this._spawn(data, pos);
     a.bubbleT = 5;
@@ -629,7 +632,8 @@ export class Game {
   }
 
   // --------------------------------------------------------------- rewards
-  get starsNeeded() { return STAR_STEPS[Math.min(this.save.rewards, STAR_STEPS.length - 1)]; }
+  /** The next box's price (ladder.js `boxPrice`: the usual steps, then slowly more after the 60th gift). */
+  get starsNeeded() { return boxPrice(this.save.rewards, this.save.unlocked.filter((u) => LADDER_SET.has(u)).length); }
 
   /** Has this button arrived yet? (The bar grows with the child: notes/game-loop.md.) */
   opened(key) { return !!this.save.open[key]; }
@@ -802,6 +806,10 @@ export class Game {
     if (!this.save.dinos.length || Object.values(this.save?.areas ?? {}).some((A) => A?.pending?.kind === 'egg')) return false;
     const grown = this.save.dinos.length >= LATE_EGG ? 2 : 1; // (stage 1 kid · 2 grown-up)
     if (this.save.dinos.some((d) => stageForXp(d.xp ?? 0) < grown)) return false;
+    // from the eleventh egg on also a while after the last hatch (EGG_GAP minutes of play): the late species spread out
+    // over the long end of the game instead of coming one per growing-up (26 December 2026). Never needs his doing.
+    const n = this.save.dinos.length;
+    if (n >= EGG_GAP_FROM && this.save.eggAt != null && this.save.playT - this.save.eggAt < 60 * Math.min(90, 45 + 10 * (n - EGG_GAP_FROM))) return false;
     return SPECIES_IDS.some((s) => !this.save.dinos.some((d) => d.sp === s));
   }
 

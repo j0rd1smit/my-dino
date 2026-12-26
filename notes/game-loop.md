@@ -399,7 +399,7 @@ grows by adding, and none of it needs a save migration:
   `LINK_IDS` in `src/engine/save.js` (`npm run check` names any id that is missing there; that list is the link's
   number table and is never reordered). A gift in the middle is safe: a park gets the first id it has not got
   (`Game._nextUnlock`), and star prices go by the number of boxes opened, not by the rung. Every later gift costs the
-  last of `STAR_STEPS` (20 stars, about 5–10 minutes of keen play). A park that had everything (`allDone`) gets gift
+  last of `STAR_STEPS` (20 stars, about 5–10 minutes of keen play) up to box 60, then a little more (the ramp, below). A park that had everything (`allDone`) gets gift
   boxes again. `npm run check` checks the ladder's shape (below). `FIRST_LADDER` (the first ladder's 24, for a save
   from before `allDone`) never changes. The "everything" scenario unlocks the whole ladder with `"*"`; `PINNED` in
   save-compat.mjs may lag behind.
@@ -410,6 +410,27 @@ grows by adding, and none of it needs a save migration:
   45 minutes after the last.
 - Old saves keep what they have; unknown ids in a save or a link travel as plain names (`keepUnknown`, `toNum`).
 Then run `node tools/pace.mjs 600 1 keen` and add the numbers here and in the README.
+
+**The late price ramp** (owner, 26 December 2026: "at the end of the tree … increase the unlock windows slowly, making
+it take slowly a bit longer to unlock things. Not a grind, but he gets the game now so he will be more efficient at the
+end and we will want there to be a carrot to keep playing"). `boxPrice(rewards, owned)` in `src/ladder.js`: the usual
+steps (3, 5 … 20), 20 stars up to box 60 (the old ladder's end: no park alive then pays more than before), then one star
+more every 4 boxes, at most 30. Measured late-game rate (a pacing sub-agent, 25 minutes from the "everything" scenario):
+3.4 stars a minute for the keen child, 1.9 for the casual one, so a box every 5.9 → 8.8 minutes (keen) or 10.5 → 15.8
+(casual). Chance of a box in a 5-minute session at the top: 57 % / 32 % (before: 85 % / 48 %), so the ramp only ships
+together with new things that arrive by themselves (species, sights), never alone. It goes by the smaller of boxes
+opened and ladder gifts owned: an old park's `rewards` also counts the dance-party boxes of an early version. Never raise
+the price of a box number a live park has reached (`npm run check` pins boxes 1–62); a gentler ramp or a later top is fine.
+
+**The late eggs wait a while too** (same day). From the eleventh egg on a nest also waits 45, 55, 65 … (at most 90)
+minutes of play (`playT`) after the last hatch (`EGG_GAP_FROM`, `save.eggAt`, set by `addDino`; optional, no version). A
+save without it gets its first new egg at once. Not chosen: a stricter growing-up or trick rule (time stands still in the
+other places, and only a baby makes its window wiggle: the eggs could stall with nothing pointing at why).
+
+**A newer game's save** (#117, v7): from format 7 a save that holds a species, an egg or a place this copy does not know
+is played but not written (`fromNewer` in save.js; architecture.md, "Saves must outlive versions"), so adding species and places needs
+no new save version. Format 7 itself changes nothing in the save: it only stops the copies from before that guard,
+which would have dropped the new dinosaurs.
 
 **The gift ladder's order** (owner, 19 December 2026, #143: "ordered by when it is nice to unlock it for the gameplay";
 this replaced "toys come last", when the big ball, the sandpit and the seesaw were the last three gifts and no toy came
