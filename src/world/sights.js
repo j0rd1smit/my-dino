@@ -1701,13 +1701,13 @@ export class Sights {
         M.rotation.set(pitch, Ms.yaw, roll, 'YXZ');
         const reach = 4.2; // (where to aim: its head and shoulders)
         this.pos.mosasaur.set(Ms.pos.x + fx * reach * Math.cos(pitch), Math.max(wy + 0.4, y - Math.sin(pitch) * reach), Ms.pos.z + fz * reach * Math.cos(pitch));
-      } else if (Ms.splashT >= 0) this.pos.mosasaur.set(Ms.splash.x, wy + 1.2, Ms.splash.z);
+      } else if (on && Ms.splashT >= 0) this.pos.mosasaur.set(Ms.splash.x, wy + 1.2, Ms.splash.z);
       // the splash: drops thrown up and out, falling back; three rings
       const Sp = this.msSpray;
       if (Ms.splashT >= 0) Ms.splashT += dt;
       if (Ms.splashT > 4.5) Ms.splashT = -1;
       const st = Ms.splashT;
-      Sp.visible = st >= 0 && st < 2.3;
+      Sp.visible = on && st >= 0 && st < 2.3; // (on: not in the next place after a trip)
       if (Sp.visible) {
         const P = Sp.geometry.attributes.position;
         for (let i = 0; i < P.count; i++) {
@@ -1719,7 +1719,7 @@ export class Sights {
       }
       this.msFoam.forEach((f, j) => { // (a white cloud of foam where it fell)
         const age = st - j * 0.15;
-        f.visible = st >= 0 && age > 0 && age < 2.6;
+        f.visible = on && st >= 0 && age > 0 && age < 2.6;
         if (!f.visible) return;
         const side = (j - 1) * 1.6;
         f.position.set(Ms.splash.x + Math.cos(Ms.yaw) * side, wy + 0.8 + age * 0.9 - j * 0.2, Ms.splash.z - Math.sin(Ms.yaw) * side);
@@ -1728,7 +1728,7 @@ export class Sights {
       });
       this.msRings.forEach((r, j) => {
         const age = st - j * 0.45;
-        r.visible = st >= 0 && age > 0 && age < 3.8;
+        r.visible = on && st >= 0 && age > 0 && age < 3.8;
         if (!r.visible) return;
         r.position.set(Ms.splash.x, wy + 0.03, Ms.splash.z);
         r.scale.set(1.2 + age * 2.2, 1, (1.2 + age * 2.2) * 0.8);
@@ -1771,7 +1771,7 @@ export class Sights {
       }
       const rr = this.rhRing;
       if (Rh.ringT >= 0) Rh.ringT += dt;
-      rr.visible = Rh.ringT >= 0 && Rh.ringT < 2.5;
+      rr.visible = on && Rh.ringT >= 0 && Rh.ringT < 2.5;
       if (rr.visible) { rr.scale.setScalar(0.3 + Rh.ringT * 1.1); rr.material.opacity = 0.6 * (1 - Rh.ringT / 2.5); }
     }
 
