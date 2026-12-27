@@ -107,7 +107,20 @@ export async function species3Steps({ browser, base, check }) {
   // blossom and sneezes. Nothing is left behind.
   const fav = (sp, id) => state(`new Promise((ok) => {
     const a = window.__s3.${sp}, G = game, it = G.decor.list.find((o) => o.id === '${id}'), v0 = G.favourites.visits;
-    for (const o of G.actors) if (o !== a) { o.stop(); o.setState('idle'); o.idleFor = 1e4; o.cool.fav = 1e4; }
+    // (a statue near the thing or on the way blocked the walk now and then: the Allosaurus, left lying where it gnawed its
+    // bone, stood at the stump; #168. Each of the others stands still on the free spot farthest from the thing, the way
+    // there and each other)
+    const keep = [it.pos.clone(), it.pos.clone().setZ(it.pos.z + 1.25), it.pos.clone().setZ(it.pos.z + 2.5)];
+    for (const o of G.actors) if (o !== a) {
+      o.stop(); o.setState('idle'); o.idleFor = 1e4; o.cool.fav = 1e4;
+      let best = null, bd = -1;
+      for (let x = -8; x <= 8; x += 1) for (let z = -6; z <= 6; z += 1) {
+        const p = o.pos.clone().set(x, 0, z); G.world.clamp(p, o.radius + 0.4);
+        const d = Math.min(...keep.map((k) => Math.hypot(k.x - p.x, k.z - p.z)));
+        if (d > bd) { bd = d; best = p; }
+      }
+      o.pos.copy(best); keep.push(best.clone());
+    }
     // (it starts 2.5 m in front of its thing: this step is about the act, not the way there; a friend standing still as a
     // statue on the straight line made the walk give up after 16 s, as it is meant to, and the next try is a minute later)
     a.stop(); a.setState('idle'); a.pos.set(it.pos.x, 0, it.pos.z + 2.5); G.world.clamp(a.pos, a.radius + 0.2); a.favNow = true; a.cool.fav = 0;
