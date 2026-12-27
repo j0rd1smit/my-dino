@@ -446,7 +446,11 @@ export const GIFT_TOYS2 = {
     s.claimedBy = null; s.user = a;
     a.setState('pit'); a.target = null;
     const h = a.model.dims.height * a.model.scale, big = a.stage >= 2;
-    a.pitD = { t: 0, big, from: a.pos.clone(), mid: s.pos.clone(), sink: big ? h * 0.35 : h * 1.3 + 0.1, peek: h * 0.12, tickle: 0, done: {} };
+    // (a grown-up sits up to its tummy, but never lower than its head allows: a head carried low, the Stegosaurus', went
+    // under the balls with 35 % of its height, review 27 Dec 2026)
+    const headUp = a.model.B.head.getWorldPosition(_w).y - a.pos.y - a.hopY;
+    const sink = big ? clamp(Math.min(h * 0.35, headUp - (PIT_TOP + 0.25)), 0, h * 0.35) : h * 1.3 + 0.1;
+    a.pitD = { t: 0, big, from: a.pos.clone(), mid: s.pos.clone(), sink, peek: h * 0.12, tickle: 0, done: {} };
     a.facePoint(s.pos);
   },
 

@@ -1150,7 +1150,7 @@ export const SPECIES = {
     tailStiff: 0.3,
     gait: { f0: 1.0 },
     // the close-up's tricks: one long arm held out to the side, the big claws hanging down from the hand (offered, never raised), and it sits
-    paw: { arm: [1.15, 0.15, 1.15], rear: 0.15, lean: 0.2, other: 0.15 }, sit: { pitch: 0.66, arms: [0.3, 0.45] }, // (sitting up: the hands rest low on its tummy, the claws never up by its face; a little more lean back to show it sits, #83)
+    paw: { arm: [1.15, 0.15, 1.15], rear: 0.15, lean: 0.2, other: 0.15 }, sit: { pitch: 0.66, arms: [0.3, 0.45] }, seat: { arms: [-0.3, 0.2] } /* (in the seesaw's tub it leans far back: the hands lower still, so the claws stay down at its tummy, review 27 Dec 2026) */, // (sitting up: the hands rest low on its tummy, the claws never up by its face; a little more lean back to show it sits, #83)
     learns: ['tummy', 'flop'], // (its own trick first: the tummy scratch; then it flops on its side)
     voice: 'chuff',
   },

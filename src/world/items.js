@@ -1845,8 +1845,16 @@ export class Items {
    */
   _standing() {
     const R = { sandpit: SAND_W * 0.6, seesaw: 1.3, sprinkler: 0.35, hulahoop: HOOP_R, bowling: 0.6, ballpit: PIT_R };
-    return [...this.sandpits, ...this.seesaws, ...this.sprinklers, ...this.hoops, ...this.pinsets, ...this.pits]
+    const toys = [...this.sandpits, ...this.seesaws, ...this.sprinklers, ...this.hoops, ...this.pinsets, ...this.pits]
       .filter((t) => t && !t.gone && !t.held && t.pos).map((t) => ({ pos: t.pos, radius: R[t.type] ?? 0.5, ref: t }));
+    // a flat decoration in a row, the stepping stones: walked over, so not solid, but no toy lands on them (review 27 Dec 2026)
+    for (const it of this.game.decor?.list ?? []) {
+      const U = it.obj.userData;
+      if (it.far || !U.spots) continue;
+      const ry = it.obj.rotation.y, cs = Math.cos(ry), sn = Math.sin(ry), r = Math.max(0.3, (U.pickR ?? 0.5) - 0.1);
+      for (const [x, z] of U.spots) toys.push({ pos: new V3(it.pos.x + cs * x + sn * z, 0, it.pos.z - sn * x + cs * z), radius: r, ref: it });
+    }
+    return toys;
   }
 
   /** Put the trampoline down (there is only one: a second tap moves it). */
@@ -1855,7 +1863,7 @@ export class Items {
     const p = pos ? pos.clone() : new V3(rand(-w.bounds.rx * 0.4, w.bounds.rx * 0.4), 0, rand(-w.bounds.rz * 0.3, w.bounds.rz * 0.3));
     for (const t of this.tramps) t.remove();
     this.tramps = [];
-    this.clearSpot(p, 0.85, 1.1);
+    this.clearSpot(p, 0.85, 1.1, 'trampoline', true); // (a toy being put down: off the other toys and the stepping stones too)
     this.tramps = [new Trampoline(this, p)];
     this._wake(0.4, 1.4);
     this._out(this.tramps[0]);

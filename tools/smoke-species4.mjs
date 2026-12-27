@@ -147,7 +147,25 @@ export async function species4Steps({ browser, base, check }) {
     tap.picked === 'stones' && tap.notes.length === 1 && tap.lit.length === 1 && tap.notes[0] === tap.lit[0] && tap.pickedTree === 'fruittree' && tap.boing >= 1 && tap.swing > 0.05 && !errs.length,
     JSON.stringify({ tap, page: errs }));
 
-  // they eat (what they like, given by hand) and go to sleep at night
+  // (review 27 Dec 2026) the fruit tree turns its branch into the park wherever it stands (it pointed at the fence on the
+  // right half, and the Therizinosaurus munched thin air); a toy put down on the stepping stones lands off them
+  const turn = await state(`(() => {
+    const D = game.decor, it = D.list.find((x) => x.id === 'fruittree'), st = D.list.find((x) => x.id === 'stones'), B = game.world.bounds, V = game.camera.position.constructor, bad = [];
+    const keep = it.pos.clone();
+    for (const [u, v] of [[0.7, -0.2], [-0.7, -0.2], [0.5, 0.4], [-0.5, 0.4], [0, -0.7], [0.75, 0.1]]) {
+      it.pos.set(u * B.rx, 0, v * B.rz); D._turn(it);
+      const ry = it.obj.rotation.y, ax = new V(Math.cos(ry), 0, -Math.sin(ry)), inward = new V(-it.pos.x, 0, -it.pos.z).normalize();
+      if (ax.dot(inward) < 0.7) bad.push([u, v, +ax.dot(inward).toFixed(2)]);
+    }
+    it.pos.copy(keep); D._turn(it);
+    const ry = st.obj.rotation.y, cs = Math.cos(ry), sn = Math.sin(ry), mids = st.obj.userData.spots.map(([x, z]) => [st.pos.x + cs * x + sn * z, st.pos.z - sn * x + cs * z]);
+    const mid = mids[2], near = (p) => Math.min(...mids.map(([x, z]) => Math.hypot(p.x - x, p.z - z)));
+    game.items.spawnTrampoline(new V(mid[0], 0, mid[1])); const tr = near(game.items.tramps[0].pos); game.items.clear();
+    game.items.spawnHoop?.(new V(mid[0], 0, mid[1])); const ho = game.items.hoops?.[0] ? near(game.items.hoops[0].pos) : null; game.items.clear();
+    return { bad, tr: +tr.toFixed(2), ho: ho && +ho.toFixed(2) };
+  })()`);
+  check('…the fruit tree holds its branch out into the park wherever it stands; a toy put down on the stepping stones lands off them', !turn.bad.length && turn.tr > 0.9 && (turn.ho == null || turn.ho > 0.6), JSON.stringify(turn));
+
   const life = await state(`new Promise((ok) => {
     const G = game, A = Object.values(window.__s4), rec = { ate: [], slept: [] };
     for (const a of A) { a.stop(); a.setState('idle'); a.idleFor = 1e4; a.data.needs.food = 0.3; }

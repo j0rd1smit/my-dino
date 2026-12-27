@@ -2158,7 +2158,7 @@ const BUILD = {
     };
     g.userData.tipY = () => FRUIT.y + Math.sin(ang) * FRUIT.len; // (the fruit at the tip, how high now)
     g.userData.pickY = 1.3; g.userData.pickR = 1.0; // (the trunk and the crown)
-    g.userData.poke = 'fruittree';
+    g.userData.poke = 'fruittree'; g.userData.branchIn = true; // (Decor turns it so the branch points into the park)
     return g;
   },
 
@@ -2755,6 +2755,10 @@ export class Decor {
       if (tx < 0 || (Math.abs(tx) < 1e-6 && tz > 0)) { tx = -tx; tz = -tz; }
       if (Math.hypot(tx, tz) < 1e-9) { tx = 1; tz = 0; } // (in the very middle: across the picture)
       it.obj.rotation.y = Math.atan2(-tz, tx);
+      return;
+    }
+    if (it.obj.userData.branchIn && !it.far && Math.hypot(it.pos.x, it.pos.z) > 0.3) { // (the fruit tree: its branch, along its own x, held out into the park, where the Therizinosaurus can stand under it; turned a little towards the middle it pointed at the fence on the right half, review 27 Dec 2026)
+      it.obj.rotation.y = Math.atan2(it.pos.z, -it.pos.x);
       return;
     }
     it.obj.rotation.y = it.far ? 0 : Math.atan2(-it.pos.x, -it.pos.z + 0.01) * 0.5; // a little towards the middle

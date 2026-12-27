@@ -2215,3 +2215,15 @@ screen once asked: a step that checks "off while the finger is still down" waits
 - **A favourite thing's size is set by the biggest who uses it.** The first fruit tree (branch at 1.5 m) was below the
   grown-up Therizinosaurus' mouth: nothing to pull. At 2 m the grown-up gives it a tug (pull 0.18), a baby pulls it all
   the way; the act works out the pull from the mouth's height (`a.mouthPos()`).
+- **Review of the third wave (27 Dec 2026): combinations look wrong long before they break.** Nothing trapped the
+  child or lost progress; four looks were wrong, each from a rule written before the new thing existed:
+  - a pose solved for one shape (`seat` = the sit tipped back to 1.35) lifted the Therizinosaurus' forward-hanging claws
+    to its face on the seesaw: a species with a rule ("claws never up at you") needs it checked in every pose channel,
+    not only its own tricks (`seat: { arms }` in species.js);
+  - "every decoration turns a little to the middle" pointed the fruit tree's branch at the fence on the right half: a
+    decoration with a direction says so (`userData.branchIn`, `Decor._turn`);
+  - "a grown-up sinks 35 % of its height" put low heads (Stegosaurus, Ankylosaurus) under the balls: sink by the head;
+  - a flat decoration (the stepping stones) is not solid, so toys landed on it: `Items._standing` keeps toys off
+    `userData.spots`.
+  The reviewer's measuring scripts (hand height / head height over every pose channel; head height in the pit for all 16)
+  found these in minutes; screenshots alone had passed them.
