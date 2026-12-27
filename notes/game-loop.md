@@ -458,6 +458,13 @@ dinosaur 11 hatched at 418, 12 at 542, 13 at 711 (the 14th not within 780); late
 68 of 156 five-minute sessions without one, nearly all after the last gift. So the next things to add are more
 rungs past 72 (the ramp keeps each a little dearer), not slower eggs.
 
+With the second wave (84 gifts; one run, 27 December 2026, same command): gift box 60 at 344 min, the jungle at 377,
+box 72 at 423, box 84 and "every gift unlocked" at **565** (9½ hours). Boxes 73–84 came 10–17 minutes apart (the ramp:
+they cost 23–26 stars). Dinosaurs 12, 13 and 14 hatched at about 470, 603 and 683 ("every species hatched" at 683);
+later sights 10–13 at 570, 626, 697 and 760. Longest stretch without an event 63 min, 57 of 156 five-minute sessions
+without one, again nearly all after the last gift. One run is noisy (box 72 came 50 minutes earlier than the run
+before), but the shape holds: every gift twelve more boxes later is about 1½–2 more hours of play.
+
 **Standing toys keep out of each other** (review, 26 December 2026). A toy out of the pocket or put down by hand keeps
 off the sandpit, seesaw, sprinkler, hoop, pins and ball pit as well as the decorations (`Items._standing`, only when a
 toy itself is placed: dinosaurs still run into them). In a big park they never overlap now (40 tries, before 14–28); a
