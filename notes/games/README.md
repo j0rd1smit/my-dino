@@ -51,6 +51,30 @@ the child's own park can never show it, whatever a save or the address carries (
   Their "fix now" points are in; the rest is below.
 - `sim/`: the critic's simulations.
 
+## Release plan (owner, 28 Dec 2026, after the first play test of the lab)
+- **One game at a time, like the places:** the table arrives early on the unlock tree (a gift box around the third
+  dinosaur, about 10–15 minutes in) with one game; each later game is its own gift further up the tree.
+- **A tutorial for each step**, with the hint engine's hands and no words: the park button beckons the first time (a hand
+  on it, as for the binoculars); at the table a hand on the game picture; the first few games of each kind show how to
+  play (memory: the dinosaur turns two cards first, slowly, then a hand on a card; tic-tac-toe: a hand on a free square,
+  and on the third square of his two in a row the first times). Fades out after a few games of each kind.
+- **Stars: a short boost, capped.** After a finished game, care in the park earns stars faster for a few minutes; the extra
+  stars from boosts are capped, so playing many games never ends in a shower of presents (owner: "limit the number of
+  stars he can get from it").
+- **Not only two-player games** (owner: "we should not overfit on 2 player games"). Games he plays alone with the dinosaurs
+  watching, cheering or helping (a sniff at the right spot after a while: nothing to fail). Candidates, best first for a
+  three-year-old who knows every dinosaur's name:
+  - *Fossil dig*: brush sand away (smearing, like the sponge) to uncover a skeleton; the dinosaur it belongs to comes
+    running and says its name. Fits the theme best; no way to fail.
+  - *Spot the difference* (the owner's idea): the park twice, side by side, three to five changes (a hat, a missing tree,
+    another colour); tap them; the dinosaurs sniff at one when he is stuck.
+  - *Whose shadow?*: three silhouettes (the album's mystery cards exist), one dinosaur steps out; tap its shadow. Or "where
+    is the Stegosaurus?" said aloud, tap it among three.
+  - *Copy the song*: the stepping stones (they exist) sing a short tune lit up, he taps it back; the dinosaurs dance.
+  - *Jigsaw*: his own dinosaur's picture in 4 to 9 big pieces; done, it comes alive and roars.
+  - *Big to small*: line up three or four dinosaurs by size (he knows which is the biggest).
+  - *Hide and seek* stays a park game (#21), not a table game.
+
 ## Open, for the owner's play test
 - Where it comes on the unlock tree, when released: the owner wants it "relatively early, not after many hours".
 - Stars: games pay none now. The owner's idea of a short boost to star earning afterwards is open (a child cannot see
