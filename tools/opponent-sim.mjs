@@ -2,7 +2,8 @@
 // Memory: a child who remembers each card he has seen with chance q (re-rolled every turn), who taps a card nobody has
 // turned when he remembers nothing. Tic-tac-toe: a child who takes his own win with chance q, blocks with chance q,
 // else plays at random (a child who never sees a line is left out: he knows the game, owner). Each plays 30 adaptive games, 400 runs. Checks: the first three games are mostly his; his share
-// over games 11–30 lands near two in three (the design's target) for every child; s never leaves its bounds.
+// over games 11–30 (a draw counted half) lands near two in three for every child; s never leaves its bounds; memory: under
+// 3 % of his games are lost with no pair at all. Plain wins, draws and losses are printed too.
 import * as O from '../src/dino/opponent.js';
 
 function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -22,7 +23,7 @@ function memGame(m, q, R) {
     }
     if (!O.turnOver(g, who, a, b)) who = 1 - who;
   }
-  return { r: O.result(g), played: g.s };
+  return { r: O.result(g), played: g.s, mine: g.score[0] };
 }
 
 function tttGame(m, q, R) {
@@ -41,12 +42,14 @@ let bad = 0;
 const line = (name, kids, play, fresh) => {
   for (const q of kids) {
     const R = rng(1000 + Math.round(q * 100));
-    let first3 = 0, late = 0, lateN = 0, sMin = 9, sMax = -9, pairs = {};
+    let first3 = 0, late = 0, lateN = 0, sMin = 9, sMax = -9, pairs = {}, W = 0, Dr = 0, Ls = 0, zero = 0, all = 0;
     for (let run = 0; run < 400; run++) {
       const m = fresh();
       for (let k = 0; k < 30; k++) {
-        const { r, played } = play(m, q, R);
+        const { r, played, mine } = play(m, q, R);
         const pts = r > 0 ? 1 : r === 0 ? 0.5 : 0;
+        all++; if (r < 0 && mine === 0) zero++;
+        if (k >= 10) { if (r > 0) W++; else if (r < 0) Ls++; else Dr++; }
         if (k < 3) first3 += pts; else if (k >= 10) { late += pts; lateN++; }
         O.endGame(m, r, { played });
         sMin = Math.min(sMin, m.s); sMax = Math.max(sMax, m.s);
@@ -54,9 +57,10 @@ const line = (name, kids, play, fresh) => {
       pairs[m.pairs] = (pairs[m.pairs] ?? 0) + 1;
     }
     const f3 = first3 / 1200, lt = late / lateN;
-    const ok = f3 >= 0.6 && lt >= 0.55 && lt <= 0.85 && sMin >= O.MEM.lo && sMax <= O.MEM.hi;
+    const z = zero / all;
+    const ok = f3 >= 0.6 && lt >= 0.55 && lt <= 0.85 && sMin >= O.MEM.lo && sMax <= O.MEM.hi && (name !== 'memory' || z < 0.03);
     if (!ok) bad++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} child q=${q}: first 3 games ${(100 * f3).toFixed(0)} % his, games 11–30 ${(100 * lt).toFixed(0)} %${name === 'memory' ? `, pairs after 30: ${JSON.stringify(pairs)}` : ''}`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} child q=${q}: first 3 games ${(100 * f3).toFixed(0)} % his, games 11–30 ${(100 * lt).toFixed(0)} % (won ${(100 * W / lateN).toFixed(0)} · draw ${(100 * Dr / lateN).toFixed(0)} · lost ${(100 * Ls / lateN).toFixed(0)})${name === 'memory' ? `, lost with no pair ${(100 * z).toFixed(1)} %` : ''}${name === 'memory' ? `, pairs after 30: ${JSON.stringify(pairs)}` : ''}`);
   }
 };
 line('memory', [0, 0.3, 0.7], memGame, O.freshMem);

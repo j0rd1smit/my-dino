@@ -1529,7 +1529,7 @@ export class Game {
    * (a look, a cheer when the star of the show gets one). Nobody walks through the scene, and
    * they are still part of the family. Call after _closeUp (it uses where the camera goes).
    */
-  gatherAudience(star) {
+  gatherAudience(star, far = 0) { // (far: metres further out, the games table: its picture is wide)
     const F = this.world.camFocus;
     if (!F) return;
     const cam = this.camera.clone();
@@ -1541,7 +1541,7 @@ export class Game {
       // spots round the star: off the picture is best, else as far back in it as possible
       let best = null, bs = -Infinity;
       for (let i = 0; i < 24; i++) {
-        const ang = (i / 24) * Math.PI * 2, R = star.sepR + o.sepR + 1.4 + (i % 3) * 0.9;
+        const ang = (i / 24) * Math.PI * 2, R = star.sepR + o.sepR + 1.4 + far + (i % 3) * (0.9 + far * 0.4);
         const p = this.world.clamp(new V3(star.pos.x + Math.sin(ang) * R, 0, star.pos.z + Math.cos(ang) * R), o.radius * 0.6, WATCH_OUT); // (outside the fence is fine: #99)
         // (the edge of its body nearest the star must be out of the picture, not just its middle)
         v.set(star.pos.x - p.x, 0, star.pos.z - p.z).normalize().multiplyScalar(o.model.dims.length * o.model.scale * 0.55).add(p).setY(o.model.dims.height * o.model.scale * 0.5).project(cam);
@@ -1757,7 +1757,7 @@ export class Game {
     this._endCloseUp('table');
     this.setMode('play');
     this.audio.sfx('pop', { gain: 0.5 });
-    if (back && !back.removed && !back.asleep && !this.night) this.openVisit(back, 'tap'); // (from the close-up: back to it)
+    if (back && !back.removed && !back.asleep && !this.night && this.openVisit(back, 'tap')) this.hud.openPocket('play'); // (from the close-up: back to it, its play pocket open: again, or something else, is one tap away)
   }
 
   /** Fingers while the binoculars are up: one slides the view, two zoom. */
@@ -1962,7 +1962,8 @@ export class Game {
     this.audio.unlock();
     const ray = this._ray(e.clientX, e.clientY);
     if (this.rewards.active) { this.rewards.pointer(ray); return; }
-    if (this.mode === 'intro' || this.mode === 'table') return; // (the games table takes its own fingers: scenes/table.js)
+    if (this.mode === 'intro') return;
+    if (this.mode === 'table') { this.table.tapScene(this._pickActor(ray)); return; } // (the games table takes its own fingers: scenes/table.js; a tap on its dinosaur is a hello)
     // a thought bubble is drawn in front of everything: a tap on it is "show me" (#134): the pocket that helps opens with
     // the thing ringed (Wishes.showMe). With food in his hand, a tap on a hungry one's bubble gives it to that one.
     const bub = this.mode === 'play' && !(this.present && this._onPresent(ray)) ? this.fx.bubbleAt(e.clientX, e.clientY) : null;

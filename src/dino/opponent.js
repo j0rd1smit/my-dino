@@ -14,7 +14,7 @@ export const MEM = {
   start: 0.15, up: 0.05, down: 0.1, tie: 0, lo: 0.02, hi: 0.9, // (a tie moves nothing: tic-tac-toe draws often, and a draw nudging it up made it too strong for a weaker child)
   recall: 0.7, // p = recall · s
   pairsMin: 3, pairsMax: 6,
-  morePairsAt: 0.5, // a pair is added only after he beat a dinosaur this good (pairs are length, not difficulty)
+  morePairsAt: 0.7, // a pair is added only after he beat a dinosaur this good (pairs are length, not difficulty; at 0.5 a weak child reached 5–6 pairs: long games)
   easeAfter: 2, ease: 0.15, // two losses in a row: the next game is played this much easier (the saved s stays)
 };
 
@@ -54,9 +54,15 @@ export function deal(pairs, rnd, s) {
 const down = (g) => g.faces.map((_, i) => i).filter((i) => !g.gone[i]);
 const pick = (a, rnd) => a[Math.floor(rnd() * a.length)];
 
+/**
+ * The skill this turn: none at all while he has no pair yet and it has one (losing with nothing is the hardest result a
+ * toddler can get; game-design review 27 Dec 2026: 16–20 % of a weak child's games ended so, now about 1 %).
+ */
+const skillNow = (g) => (g.score[0] === 0 && g.score[1] >= 1 ? 0 : g.s);
+
 /** What it remembers this turn: a map from a seen face-down card to its face. */
 export function recall(g, rnd) {
-  let p = MEM.recall * g.s;
+  let p = MEM.recall * skillNow(g);
   const d = g.score[0] - g.score[1];
   if (d >= 2) p -= 0.15; // he is ahead: it forgets more (a close game is the exciting one)
   if (d <= -2) p += 0.1;
@@ -84,7 +90,7 @@ export function secondCard(g, know, a, rnd) {
   const rest = down(g).filter((i) => i !== a);
   const unseen = rest.filter((i) => !g.seen[i]);
   let pool = unseen.length ? unseen : rest;
-  if (rnd() > g.s) { const miss = pool.filter((i) => g.faces[i] !== g.faces[a]); if (miss.length) pool = miss; }
+  if (rnd() > skillNow(g)) { const miss = pool.filter((i) => g.faces[i] !== g.faces[a]); if (miss.length) pool = miss; }
   const b = pick(pool, rnd);
   return { b, silly: g.seen[b] };
 }

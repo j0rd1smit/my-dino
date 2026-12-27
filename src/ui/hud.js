@@ -630,7 +630,7 @@ export class Hud {
       if (newest && ids.includes(newest)) ids = [newest, ...ids.filter((x) => x !== newest)];
       if (want && ids.includes(want)) ids = [want, ...ids.filter((x) => x !== want)];
       // (the ball picture can be dragged well out over the close-up and let go: a throw into the park, #68; a short wobble is a tap)
-      if (G.labOn?.('games')) ids = ['games', ...ids]; // (#157, a lab: the games table, first in the pocket)
+      if (G.labOn?.('games')) ids = want && ids[0] === want ? [want, 'games', ...ids.slice(1)] : ['games', ...ids]; // (#157, a lab: the games table, first in the pocket, after what it wishes for)
       for (const id of ids) add(id, id === 'games' ? G.table.menuPic() : PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play', drag: id === 'catch', ...(TRICKS.includes(id) ? { fresh: id === a?.data.trickNew } : {}) });
     }
     if (cat === 'care') {

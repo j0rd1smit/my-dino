@@ -40,20 +40,25 @@ export async function gamesSteps({ browser, base, check }) {
   const T = (k) => `game.table.state.${k}`;
   await state(`(game.hud.gamesBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), game.hud.gamesBtn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), 1)`);
   await until(`game.mode === 'table' && ${T('phase')} === 'menu'`, 10000);
-  const pick = await state(`({ faces: document.querySelectorAll('.gface').length, games: document.querySelectorAll('.ggame').length, bar: getComputedStyle(game.hud.bar).visibility })`);
-  await tap('.gface[data-id="1"]');
+  const pick = await state(`({ faces: document.querySelectorAll('.gface').length, games: document.querySelectorAll('.ggame').length, bar: getComputedStyle(game.hud.bar).visibility, actor: game.table.state.actor })`);
+  if (pick.actor !== 1) await tap('.gface[data-id="1"]');
   await until(`${T('actor')} === 1 && game.world.camFocus?.owner === 'table'`, 10000);
   const seated = await state(`(() => { const a = game.actors.find((x) => x.data.id === 1), v = a.pos.clone().setY(a.model.dims.height * a.model.scale * 0.6).project(game.camera); return { games: document.querySelectorAll('.ggame').length, frozen: a.frozen, x: +v.x.toFixed(2), y: +v.y.toFixed(2) }; })()`);
-  check('games lab: the button beside the binoculars opens the table (the park\'s buttons go): the faces of who can play, no game yet; a tap on a face seats that one (in the top half of the picture) and the two games appear',
-    pick.faces === 3 && pick.games === 0 && pick.bar === 'hidden' && seated.games === 2 && seated.frozen && Math.abs(seated.x) < 0.5 && seated.y > 0, JSON.stringify({ pick, seated }));
+  check('games lab: the button beside the binoculars opens the table (the park\'s buttons go) with somebody seated at once and the two games; the faces swap who plays (it stands in the top half of the picture)',
+    pick.faces === 3 && pick.games === 2 && pick.actor != null && pick.bar === 'hidden' && seated.games === 2 && seated.frozen && Math.abs(seated.x) < 0.5 && seated.y > 0, JSON.stringify({ pick, seated }));
 
   // memory: his first turn misses (two different cards), then the dinosaur plays; after that he finds every pair he can
   await tap('.ggame[data-game="memory"]');
   await until(`${T('kind')} === 'memory' && ${T('turn')} === 0 && !${T('busy')}`, 10000);
   const mem = { dino: 0, taps: 0 };
+  await state(`(() => { const T = game.table, f = T._dinoCards.bind(T); window.__dino = 0; T._dinoCards = () => { window.__dino++; f(); }; })()`);
   const deal = await state(`game.table.state`);
   const miss = [0, deal.faces.findIndex((f) => f !== deal.faces[0])];
+  // (a finger resting on the table, put down a moment before, blocks nothing: UX review 27 Dec 2026)
+  await state(`document.querySelector('.gboard').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 31 }))`);
+  await tp.waitForTimeout(250);
   for (const i of miss) { await tap(`.gcard[data-i="${i}"]`); mem.taps++; }
+  mem.resting = await state(`document.querySelectorAll('.gcard.up').length`);
   for (let k = 0; k < 60; k++) {
     const s = await state(`game.table.state`);
     if (s.phase !== 'memory') break;
@@ -64,10 +69,11 @@ export async function gamesSteps({ browser, base, check }) {
     await until(`${T('phase')} !== 'memory' || ${T('busy')} || ${T('gone')}[${a}]`, 10000);
   }
   await until(`${T('phase')} === 'menu'`, 20000);
+  mem.dino = await state('window.__dino');
   const m1 = await state(`({ s: game.table.state, again: document.querySelector('.ggame')?.dataset.game, againCls: document.querySelector('.ggame')?.classList.contains('again'), piles: [...document.querySelectorAll('.gside .pile')].map((p) => p.childElementCount) })`);
   const rec = m1.s.games.memory;
-  check('games lab: memory is played to the end with real rules (his miss passes the turn, the dinosaur turns two cards, a pair is another go); the record moves by the result, and the game he played is first again at the table',
-    rec && mem.dino >= 1 && rec.won + rec.lost + rec.tied === 1 && m1.s.last?.game === 'memory' && Math.abs(rec.s - (0.15 + (m1.s.last.r > 0 ? 0.05 : m1.s.last.r < 0 ? -0.1 : 0))) < 1e-6 && m1.again === 'memory' && m1.againCls && !errs.length,
+  check('games lab: memory is played to the end with real rules (his miss passes the turn, the dinosaur turns two cards, a pair is another go; a finger resting on the table blocks nothing); the record moves by the result, and the game he played glows in its place at the table',
+    rec && mem.dino >= 1 && mem.resting === 2 && rec.won + rec.lost + rec.tied === 1 && m1.s.last?.game === 'memory' && Math.abs(rec.s - (0.15 + (m1.s.last.r > 0 ? 0.05 : m1.s.last.r < 0 ? -0.1 : 0))) < 1e-6 && m1.again === 'memory' && m1.againCls && !errs.length,
     JSON.stringify({ mem, rec, last: m1.s.last, again: m1.again, page: errs }));
 
   // tic-tac-toe: he takes his win when he has one, blocks the dinosaur's, else the first free square
