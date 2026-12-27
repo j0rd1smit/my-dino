@@ -157,6 +157,13 @@ export class Icons {
       g.fillStyle = hex(T.far[0]);
       g.beginPath(); g.moveTo(s * 0.05, s * 0.66); g.lineTo(s * 0.3, s * 0.3); g.lineTo(s * 0.36, s * 0.3); g.lineTo(s * 0.62, s * 0.66); g.closePath(); g.fill();
       if (id === 'snow') { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(s * 0.215, s * 0.42); g.lineTo(s * 0.3, s * 0.3); g.lineTo(s * 0.36, s * 0.3); g.lineTo(s * 0.45, s * 0.42); g.closePath(); g.fill(); }
+      if (T.volcanoAt) { // (the island: its own volcano, near and big, dark with glowing lava, rising behind the sea)
+        g.fillStyle = '#5a4c4a'; g.beginPath(); g.moveTo(s * 0.12, s * 0.68); g.lineTo(s * 0.36, s * 0.24); g.lineTo(s * 0.46, s * 0.24); g.lineTo(s * 0.74, s * 0.68); g.closePath(); g.fill();
+        g.strokeStyle = '#ff8a1c'; g.lineWidth = s * 0.03; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(s * 0.38, s * 0.25); g.quadraticCurveTo(s * 0.36, s * 0.36, s * 0.31, s * 0.45); g.stroke();
+        g.beginPath(); g.moveTo(s * 0.44, s * 0.25); g.quadraticCurveTo(s * 0.47, s * 0.34, s * 0.52, s * 0.42); g.stroke();
+        g.fillStyle = '#ffb02a'; g.fillRect(s * 0.36, s * 0.235, s * 0.1, s * 0.025);
+      }
       if (T.volcano) { g.fillStyle = 'rgba(255,255,255,0.8)'; for (const [x, y, r] of [[0.35, 0.24, 0.045], [0.4, 0.17, 0.055], [0.47, 0.12, 0.04]]) { g.beginPath(); g.arc(s * x, s * y, s * r, 0, 7); g.fill(); } }
       // hills + water + ground
       g.fillStyle = hex(T.hills[0]); g.beginPath(); g.ellipse(s * 0.75, s * 0.72, s * 0.4, s * 0.16, 0, 0, 7); g.fill();
@@ -179,6 +186,7 @@ export class Icons {
         g.fillStyle = hex(T.leafDark); g.beginPath(); g.ellipse(s * 0.4, s * 0.8, s * 0.09, s * 0.05, -0.5, 0, 7); g.fill();
         g.fillStyle = '#ff4a4a'; g.beginPath(); g.arc(s * 0.16, s * 0.82, s * 0.035, 0, 7); g.fill();
       } else {
+        if (id === 'island') { g.fillStyle = hex(T.rock[0]); g.beginPath(); g.ellipse(s * 0.4, s * 0.83, s * 0.08, s * 0.05, 0, 0, 7); g.fill(); g.fillStyle = '#ff4a3a'; g.beginPath(); g.arc(s * 0.15, s * 0.83, s * 0.03, 0, 7); g.fill(); } // (a black basalt rock and a red flower by the palm)
         g.strokeStyle = trunk; g.lineWidth = s * 0.03; g.lineCap = 'round';
         g.beginPath(); g.moveTo(s * 0.24, s * 0.84); g.quadraticCurveTo(s * 0.22, s * 0.64, s * 0.28, s * 0.5); g.stroke();
         g.strokeStyle = leaf; g.lineWidth = s * 0.035;

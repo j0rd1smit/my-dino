@@ -451,6 +451,13 @@ apart (after the hula hoop at 69), and again need nobody and cannot fail: the pi
 is free, the balls fly up anyway. Five decorations whose tap is a little show (rise, peek, spin, sweep, scoop), two of
 them with something at night (the lighthouse's beam, the fairy lights' twinkle).
 
+**Its third wave** (December 2026), rungs 85–90 after the digger: 85 **ski goggles**, 86 **the volcano island** (the
+sixth place), 87 **tutu**, 88 **treasure chest**, 89 **knight's helmet**, 90 **snow globe**. No toy: the ball pit (83)
+is still the last, so the next toy can come by rung 95 (the shape rule: at most 12 rungs between toys). Both
+decorations are a tap's little show (a lid that pops open on coins, snow that swirls and settles) and pay nothing. The
+island comes second so a park that already has five places and a family of twelve or more gets room soon; it is the
+first place with both the sea and the volcano, so it is also where the most sights can be found.
+
 Measured with all of it (`node tools/pace.mjs 780 1 keen`, one run, 26 December 2026: 72 gifts, 14 species, 5 places,
 14 later sights): gift box 60 at 355 min, the jungle (box 65) at 390, box 72 and "every gift unlocked" at **473**;
 dinosaur 11 hatched at 418, 12 at 542, 13 at 711 (the 14th not within 780); later sights 10–13 at 557, 611, 682 and

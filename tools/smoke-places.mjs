@@ -7,7 +7,9 @@
 // 2. a gift box waiting in the only place with room: the nest opens the next place instead (one present per area);
 // 3. every place full or with a box waiting: the nest waits (nobody is homeless), and comes once a box is opened;
 // 4. a park of the current format with five in one place (a link, a file): the next place opens, nobody is lost;
-// 5. (#143) the gift ladder's order: a new game gets it as written, an old park never three toys in a row.
+// 5. (#143) the gift ladder's order: a new game gets it as written, an old park never three toys in a row;
+// 6. six places on sideways phones (844×390, 667×375): two columns of windows, the park framed beside them; a tablet one;
+// 7. a newer game's decoration stays in the save; 8. the volcano island: the sea, a near volcano, its sights.
 // Every wait is on the game's own state, never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -81,9 +83,9 @@ export async function placesSteps({ browser, base, check }) {
   // 3. every place full or with a box waiting: no nest anywhere (nobody homeless); it comes once a box is opened
   const fav = Object.keys(SPECIES).map((sp) => SPECIES[sp].favourite).filter(Boolean);
   const sp9 = Object.keys(SPECIES).slice(0, 9), home = ['valley', 'valley', 'valley', 'valley', 'beach', 'beach', 'beach', 'beach', 'snow'];
-  await openPark({ v: 5, open: OPEN, unlocked: ['look', 'cowboy', 'flowerbed', 'trampoline', 'beach', 'snow', 'desert', 'jungle', ...fav], intro: 9, wishes: 60, stars: 0, rewards: 7,
+  await openPark({ v: 5, open: OPEN, unlocked: ['look', 'cowboy', 'flowerbed', 'trampoline', 'beach', 'snow', 'desert', 'jungle', 'island', ...fav], intro: 9, wishes: 60, stars: 0, rewards: 7,
     area: 'valley', settings: { ouch: false, poop: false },
-    areas: { valley: { decor: [], pending: null }, beach: { decor: [], pending: null }, snow: { decor: [], pending: { kind: 'gift', sp: [] } }, desert: { decor: [], pending: { kind: 'gift', sp: [] } }, jungle: { decor: [], pending: { kind: 'gift', sp: [] } } },
+    areas: { valley: { decor: [], pending: null }, beach: { decor: [], pending: null }, snow: { decor: [], pending: { kind: 'gift', sp: [] } }, desert: { decor: [], pending: { kind: 'gift', sp: [] } }, jungle: { decor: [], pending: { kind: 'gift', sp: [] } }, island: { decor: [], pending: { kind: 'gift', sp: [] } } },
     dinos: sp9.map((sp, i) => ({ id: i + 1, sp, seed: i + 3, xp: 150, area: home[i] })) });
   const pure = await state(`(() => { const as = (patch) => { const save = JSON.parse(JSON.stringify(game.save)); patch(save); return game._eggArea.call(Object.assign(Object.create(game), { save })); };
     return { due: game._eggDue(), none: as(() => {}), snowFree: as((s) => { s.areas.snow.pending = null; }), inSnow: as((s) => { s.area = 'snow'; }) }; })()`);
@@ -91,7 +93,7 @@ export async function placesSteps({ browser, base, check }) {
   await gameSeconds(4);
   const four = JSON.parse(await state(where));
   check('every place full or with a gift box waiting: the nest waits (no place is lost, nobody is homeless); a box opened, or he stands in its place, and it fits',
-    pure.due === true && pure.none === null && pure.snowFree === 'snow' && pure.inSnow === 'snow' && !Object.values(four.pending).includes('egg') && four.owned.length === 5 && await state(roomOk),
+    pure.due === true && pure.none === null && pure.snowFree === 'snow' && pure.inSnow === 'snow' && !Object.values(four.pending).includes('egg') && four.owned.length === 6 && await state(roomOk),
     JSON.stringify({ pure, four }));
   await tapWin('snow');
   await wait('game.save.area === "snow" && !game.travelling', 20000);
@@ -126,35 +128,55 @@ export async function placesSteps({ browser, base, check }) {
     order.fresh && order.early === 'sandpit' && order.streak === 'cape' && order.onlyToys === 'seesaw', JSON.stringify(order));
   await ctx.close();
 
-  // 6. (#114) five places on a phone held sideways: the windows need a second column, and the park is framed right of it
-  //    (hud.leftInset → world.js _layout): no window over the park's left rim; on a tablet one column, no inset
-  for (const [w, h, two] of [[844, 390, true], [1024, 768, false]]) {
+  // 6. (#114) six places (the volcano island, December 2026) on a phone held sideways (844×390, and a small one, 667×375):
+  //    the windows need a second column, every one at least 50 px, and the park is framed right of it (hud.leftInset →
+  //    world.js _layout): no window over the park's left rim; on a tablet one column, no inset
+  for (const [w, h, two] of [[844, 390, true], [667, 375, true], [1024, 768, false]]) {
     const pc = await browser.newContext({ viewport: { width: w, height: h } });
     const pp = await pc.newPage();
     pp.on('pageerror', (e) => errs.push(e.message));
     await pp.goto(base + '/?try=everything&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&lang=en', { waitUntil: 'load' });
     await gameWait(pp, 'window.game && game.started && game.mode === "play"', 60000, 100);
-    await pp.evaluate(() => { game.applyUnlock('jungle'); game.save.dinos[0].area = game.save.dinos[1].area = 'jungle'; game.goToArea('jungle'); });
-    await gameWait(pp, 'game.save.area === "jungle" && !game.travelling && game.actors.length === 2', 60000, 100).catch(() => {});
+    await pp.evaluate(() => { game.applyUnlock('island'); for (const d of game.save.dinos) if (d.area === 'island') d.area = 'valley'; game.save.dinos[0].area = game.save.dinos[1].area = 'island'; game.goToArea('island'); });
+    await gameWait(pp, 'game.save.area === "island" && !game.travelling && game.actors.length === 2', 60000, 100).catch(() => {});
     await gameWait(pp, 'game.world.view.left === game.hud.leftInset', 10000, 100).catch(() => {});
     const r = JSON.parse(await pp.evaluate(`(() => {
       const wins = [...document.querySelectorAll('.areas .win')].map((e) => e.getBoundingClientRect());
-      const right = Math.max(...wins.map((b) => b.right)), cols = new Set(wins.map((b) => Math.round(b.left))).size;
-      const W = game.world, b = W.bounds, c = W._cam, v = new (c.position.constructor)();
+      const right = Math.max(...wins.map((b) => b.right)), cols = new Set(wins.map((b) => Math.round(b.left))).size, bottom = Math.max(...wins.map((b) => b.bottom));
+      const W = game.world, b = W.bounds, c = W._cam, v = new (c.position.constructor)(), door = game.hud.door.getBoundingClientRect();
       let rim = Infinity; for (let i = 0; i <= 12; i++) { const a = Math.PI / 2 + (i / 12) * Math.PI; v.set(Math.cos(a) * b.rx, 0, Math.sin(a) * b.rz).project(c); rim = Math.min(rim, (v.x + 1) / 2 * innerWidth); }
-      return JSON.stringify({ n: wins.length, cols, right: Math.round(right), rim: Math.round(rim), left: W.view.left, size: Math.round(wins[0].width) });
+      return JSON.stringify({ n: wins.length, cols, right: Math.round(right), rim: Math.round(rim), left: W.view.left, size: Math.round(Math.min(...wins.map((b) => Math.min(b.width, b.height)))), bottom: Math.round(bottom), door: Math.round(door.height ? door.top : innerHeight) });
     })()`));
-    check(two ? '…five places on a phone held sideways: a second column of windows, and the park framed right of it (#114)' : '…five places on a tablet: one column, the park framed as before',
-      r.n === 5 && (two ? r.cols === 2 && r.left > 0 && r.rim >= r.right - 4 && r.size >= 50 : r.cols === 1 && r.left === 0), JSON.stringify(r));
+    check(two ? `…six places on a phone held sideways (${w}×${h}): a second column of windows, none under 50 px, the park framed right of it` : '…six places on a tablet: one column, the park framed as before',
+      r.n === 6 && r.bottom <= r.door && (two ? r.cols === 2 && r.left > 0 && r.rim >= r.right - 4 && r.size >= 50 : r.cols === 1 && r.left === 0), JSON.stringify(r));
     if (!two) { // 7. a decoration this copy cannot build (a newer game's) is kept in the save through a trip, never dropped (review 26 Dec 2026)
       await pp.evaluate(() => game.goToArea('valley'));
       await gameWait(pp, 'game.save.area === "valley" && !game.travelling', 60000, 100).catch(() => {});
-      await pp.evaluate(() => { game.save.areas.jungle.decor.push({ id: 'notyetadecor', u: 0.4, v: 0.5 }); game.goToArea('jungle'); });
-      await gameWait(pp, 'game.save.area === "jungle" && !game.travelling', 60000, 100).catch(() => {});
+      await pp.evaluate(() => { game.save.areas.island.decor.push({ id: 'notyetadecor', u: 0.4, v: 0.5 }); game.goToArea('island'); });
+      await gameWait(pp, 'game.save.area === "island" && !game.travelling', 60000, 100).catch(() => {});
       await pp.evaluate(() => game.goToArea('valley'));
       await gameWait(pp, 'game.save.area === "valley" && !game.travelling', 60000, 100).catch(() => {});
-      const kept = await pp.evaluate(() => game.save.areas.jungle.decor.filter((d) => d.id === 'notyetadecor').length);
+      const kept = await pp.evaluate(() => game.save.areas.island.decor.filter((d) => d.id === 'notyetadecor').length);
       check('…a decoration this copy does not know (a newer game\'s) stays in the save through two trips', kept === 1, String(kept));
+      // 8. the volcano island (the sixth place, December 2026): the sea and a volcano in one place, the volcano near and big
+      //    (the binoculars' volcano and its lava sit on it), dark volcanic sand, its own window painting and puddle; every
+      //    sight of the sea and of the volcano can be found there (the geyser cannot: not by the water)
+      await pp.evaluate(() => game.goToArea('island'));
+      await gameWait(pp, 'game.save.area === "island" && !game.travelling', 60000, 100).catch(() => {});
+      const isl = await pp.evaluate(async () => {
+        const { SIGHTS } = await import('./src/world/sights.js'), { makePuddle } = await import('./src/world/decor.js');
+        const W = game.world, T = W.theme, S = game.sights, V = W.volcanoTop;
+        while (S.arriveNext()); // (every later sight has come)
+        const fits = Object.keys(SIGHTS).filter((id) => S._fits(id, false));
+        const c = game.icons.theme('island'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) ink++;
+        let puddle = false; try { const p = makePuddle('island'); puddle = p.children.length > 0; } catch { /* (fails below) */ }
+        const g = T.ground[0], lum = ((g >> 16) & 255) * 0.3 + ((g >> 8) & 255) * 0.59 + (g & 255) * 0.11;
+        return { theme: W.themeId, water: !!W.water, volcano: !!V && V.z > -60 && V.y > 21, lava: !!S.lava, atVolcano: !!S.all().find((s) => s.id === 'volcano' && s.pos === V),
+          sea: ['plesiosaur', 'mosasaur', 'rhamphorhynchus', 'deinosuchus', 'turtle'].every((id) => fits.includes(id)), hot: ['volcano', 'lava'].every((id) => fits.includes(id)), geyser: fits.includes('geyser'), n: fits.length,
+          ink: ink / (c.width * c.height), puddle, lum: Math.round(lum) };
+      });
+      check('…the volcano island: the sea and a volcano near and big (the binoculars\' volcano and its lava on it), every sight of the sea and the volcano can be found there and not the geyser, dark sand that is not black, its own picture and puddle',
+        isl.theme === 'island' && isl.water && isl.volcano && isl.lava && isl.atVolcano && isl.sea && isl.hot && !isl.geyser && isl.n >= 8 && isl.ink > 0.3 && isl.puddle && isl.lum > 70 && isl.lum < 140 && !errs.length, JSON.stringify({ ...isl, errs }));
     }
     await pc.close();
   }

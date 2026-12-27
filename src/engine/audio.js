@@ -331,6 +331,10 @@ export class AudioSys {
       case 'burner': this._noise(t, 0.45, 380, 0.7, 0.22 * g); this._noise(t + 0.05, 0.35, 1200, 1, 0.05 * g, 'bandpass'); break; // the hot-air balloon's flame: a soft "fwoosh"
       case 'clatter': for (let i = 0; i < 5; i++) { const f = rand(700, 1100); this._tone(t + i * 0.055 + rand(0, 0.03), f, f * 0.7, 0.07, 0.13 * g, 'triangle'); } this._noise(t, 0.12, 900, 0.8, 0.12 * g); break; // the bowling pins go over: a soft wooden clatter
       case 'putt': for (let i = 0; i < 5; i++) this._tone(t + i * 0.1, 95, 70, 0.07, 0.16 * g, 'sawtooth'); break; // the toy digger's little engine: putt-putt-putt
+      // (the third wave)
+      case 'creak': this._tone(t, 160, 240, 0.22, 0.12 * g, 'sawtooth'); this._tone(t + 0.04, 210, 300, 0.16, 0.05 * g, 'triangle'); break; // the treasure chest's lid: a short, friendly creak
+      case 'coins': for (let i = 0; i < 7; i++) this._bell(t + i * 0.06 + rand(0, 0.03), rand(2200, 3300), 0.3, 0.07 * g); break; // gold coins: a bright little jingle
+      case 'twinkle': [1568, 1319, 1175, 1047, 1175, 1568].forEach((f, i) => this._bell(t + i * 0.16, f, 0.7, 0.08 * g)); break; // the snow globe: a music box, a second
       case 'dress': this._bell(t, 988, 0.3, 0.13 * g); this._bell(t + 0.08, 1319, 0.4, 0.13 * g); break;
       case 'shutter': this._noise(t, 0.025, 3200, 0.9, 0.3 * g, 'highpass'); this._tone(t, 2200, 1200, 0.025, 0.08 * g, 'square'); this._noise(t + 0.08, 0.035, 2400, 0.9, 0.22 * g, 'highpass'); break; // the camera (#19): click-clack, short and soft
       case 'rain': // a soft hiss and a pitter-patter (played over and over while it rains: world/weather.js)

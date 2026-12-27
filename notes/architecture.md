@@ -1987,7 +1987,9 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   `level` 1 easy (big or moving, in the open), 2 medium (smaller, further, in a tree, or it
   comes and goes), 3 hard (tiny and still, or only there now and then). `when: 'day' |
   'night'`; `needs` / `not` name a theme flag (`volcano`, `water`, `snowfall`, `canopy`: the jungle's, for the
-  Microraptor).
+  Microraptor). The volcano island has both `water` and `volcano`, and puts its volcano nearer and bigger
+  (`volcanoAt: [x, z]`, `volcanoSize` in its THEMES row; `world.volcanoTop` follows, and with it the volcano sight,
+  the lava and the smoke). `world.blocked` does not test `world.far`, so a far thing must keep clear of the ridge.
   `Sights.here(id)` answers "does it exist in this place, at this hour"; `Sights.all()`
   returns what can be found *right now* as `{ id, pos, r, level, sky }` (the mammal only
   while it is out of its hole, the plesiosaur while it is up, the long-necks while they are
