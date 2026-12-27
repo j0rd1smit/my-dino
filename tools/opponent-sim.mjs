@@ -42,11 +42,16 @@ let bad = 0;
 const line = (name, kids, play, fresh) => {
   for (const q of kids) {
     const R = rng(1000 + Math.round(q * 100));
-    let first3 = 0, late = 0, lateN = 0, sMin = 9, sMax = -9, pairs = {}, W = 0, Dr = 0, Ls = 0, zero = 0, all = 0;
+    let first3 = 0, late = 0, lateN = 0, sMin = 9, sMax = -9, pairs = {}, W = 0, Dr = 0, Ls = 0, zero = 0, all = 0, firstLoss = [], winRun = [], lossRun = [], firstPerson = 0;
     for (let run = 0; run < 400; run++) {
       const m = fresh();
+      let fl = 31, wr = 0, lr = 0, bw = 0, bl = 0;
       for (let k = 0; k < 30; k++) {
+        if (m.childFirst) firstPerson++;
         const { r, played, mine } = play(m, q, R);
+        if (r < 0 && fl > 30) fl = k + 1;
+        wr = r > 0 ? wr + 1 : 0; lr = r < 0 ? lr + 1 : 0;
+        if (k >= 3) bw = Math.max(bw, wr); bl = Math.max(bl, lr);
         const pts = r > 0 ? 1 : r === 0 ? 0.5 : 0;
         all++; if (r < 0 && mine === 0) zero++;
         if (k >= 10) { if (r > 0) W++; else if (r < 0) Ls++; else Dr++; }
@@ -55,12 +60,16 @@ const line = (name, kids, play, fresh) => {
         sMin = Math.min(sMin, m.s); sMax = Math.max(sMax, m.s);
       }
       pairs[m.pairs] = (pairs[m.pairs] ?? 0) + 1;
+      firstLoss.push(fl); winRun.push(bw); lossRun.push(bl);
     }
+    const pc = (a, p) => [...a].sort((x, y) => x - y)[Math.floor(a.length * p)];
     const f3 = first3 / 1200, lt = late / lateN;
     const z = zero / all;
-    const ok = f3 >= 0.6 && lt >= 0.55 && lt <= 0.85 && sMin >= O.MEM.lo && sMax <= O.MEM.hi && (name !== 'memory' || z < 0.03);
+    // (owner, play test 27 Dec 2026: not always winning before he loses sometimes, nor the other way round)
+    const runs = pc(firstLoss, 0.5) <= 8 && pc(winRun, 0.5) <= 6 && pc(lossRun, 0.9) <= 3;
+    const ok = f3 >= 0.6 && lt >= 0.55 && lt <= 0.85 && sMin >= O.MEM.lo && sMax <= O.MEM.hi && (name !== 'memory' || z < 0.03) && runs && Math.abs(firstPerson / all - 0.5) < 0.05;
     if (!ok) bad++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} child q=${q}: first 3 games ${(100 * f3).toFixed(0)} % his, games 11–30 ${(100 * lt).toFixed(0)} % (won ${(100 * W / lateN).toFixed(0)} · draw ${(100 * Dr / lateN).toFixed(0)} · lost ${(100 * Ls / lateN).toFixed(0)})${name === 'memory' ? `, lost with no pair ${(100 * z).toFixed(1)} %` : ''}${name === 'memory' ? `, pairs after 30: ${JSON.stringify(pairs)}` : ''}`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} child q=${q}: first 3 games ${(100 * f3).toFixed(0)} % his, games 11–30 ${(100 * lt).toFixed(0)} % (won ${(100 * W / lateN).toFixed(0)} · draw ${(100 * Dr / lateN).toFixed(0)} · lost ${(100 * Ls / lateN).toFixed(0)}), first loss in game ${pc(firstLoss, 0.5)} (median), longest wins in a row ${pc(winRun, 0.5)} (median) ${pc(winRun, 0.9)} (1 in 10), losses in a row ${pc(lossRun, 0.9)} (1 in 10), he starts ${(100 * firstPerson / all).toFixed(0)} %${name === 'memory' ? `, lost with no pair ${(100 * z).toFixed(1)} %` : ''}${name === 'memory' ? `, pairs after 30: ${JSON.stringify(pairs)}` : ''}`);
   }
 };
 line('memory', [0, 0.3, 0.7], memGame, O.freshMem);

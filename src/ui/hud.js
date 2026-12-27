@@ -630,8 +630,7 @@ export class Hud {
       if (newest && ids.includes(newest)) ids = [newest, ...ids.filter((x) => x !== newest)];
       if (want && ids.includes(want)) ids = [want, ...ids.filter((x) => x !== want)];
       // (the ball picture can be dragged well out over the close-up and let go: a throw into the park, #68; a short wobble is a tap)
-      if (G.labOn?.('games')) ids = want && ids[0] === want ? [want, 'games', ...ids.slice(1)] : ['games', ...ids]; // (#157, a lab: the games table, first in the pocket, after what it wishes for)
-      for (const id of ids) add(id, id === 'games' ? G.table.menuPic() : PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play', drag: id === 'catch', ...(TRICKS.includes(id) ? { fresh: id === a?.data.trickNew } : {}) });
+      for (const id of ids) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play', drag: id === 'catch', ...(TRICKS.includes(id) ? { fresh: id === a?.data.trickNew } : {}) });
     }
     if (cat === 'care') {
       // clean & heal: the sponge (once washing has come it stays, muddy or not: #72), the toothbrush, and the doctor's things for an ouch
@@ -892,7 +891,7 @@ export class Hud {
       case 'toys': G.useItem(id); break;
       case 'place': G.usePlace(id); break;
       case 'eat': V.feed(id); break;
-      case 'play': if (id === 'games') G.openTable(V.actor, 'visit'); else if (id === 'catch') V.toss(); else if (TRICKS.includes(id)) V.trick(id); break;
+      case 'play': if (id === 'catch') V.toss(); else if (TRICKS.includes(id)) V.trick(id); break;
       case 'care': if (id === 'sponge') V.sponge(); else if (id === 'brush') V.takeBrush(); else if (CARE_ITEMS.includes(id)) V.treat(id); break;
       case 'dress': G.wear(id); break;
       default: break;

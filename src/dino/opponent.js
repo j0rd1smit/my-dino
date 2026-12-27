@@ -2,26 +2,30 @@
 // Real rules: the same cards, dealt once, never moved; turns; a pair found means another go; the most pairs wins.
 // The dinosaur goes easy and finds his level (owner: "his opponents should go easy on him. And if he always wins they
 // can increasingly become slightly better until they find his level"). One number per game, `s` (0 … 1), its skill:
-//   - it remembers a card it has seen, this turn, with chance p = 0.7·s (re-rolled every turn, for every card);
+//   - it remembers a card it has seen, this turn, with chance p = s (re-rolled every turn, for every card);
 //   - guessing a new card, it misses the match on purpose with chance 1 − s (the game knows the faces, nothing moves:
 //     it just guesses badly, as a grown-up does);
 //   - a game kept close: two pairs behind him it remembers less, two ahead a little more.
-// After a game: his win s += 0.05, his loss s −= 0.10, a tie nothing. So s settles where he wins about two in three.
+// After a game: his win s += step/2, his loss s −= step, a tie nothing, so s settles where he wins about two in three.
+// The step finds his level fast (owner, play test 27 Dec 2026: "he should not get bored by always winning before he loses
+// sometimes, same the other way around; it should quickly optimize for a fun level"): it starts big, shrinks each time
+// the result turns (a win after a loss, a loss after a win), and grows again after three wins in a row (he got better).
 // Pure (no three.js, no DOM): tools/opponent-sim.mjs plays it against simulated children (npm run check).
 // Design and critique: notes/games/design.md, notes/games/critique.md.
 
 export const MEM = {
-  start: 0.15, up: 0.05, down: 0.1, tie: 0, lo: 0.02, hi: 0.9, // (a tie moves nothing: tic-tac-toe draws often, and a draw nudging it up made it too strong for a weaker child)
-  recall: 0.7, // p = recall · s
-  pairsMin: 3, pairsMax: 6,
-  morePairsAt: 0.7, // a pair is added only after he beat a dinosaur this good (pairs are length, not difficulty; at 0.5 a weak child reached 5–6 pairs: long games)
+  start: 0.2, lo: 0.02, hi: 1, // (a tie moves nothing: tic-tac-toe draws often, and a draw nudging it up made it too strong for a weaker child)
+  step0: 0.3, stepMin: 0.1, shrink: 0.6, regrow: 1.5, // the loss step (a win moves half of it)
+  recall: 1, // p = recall · s (0.7 left a strong child winning seven in a row at 15 pairs)
+  pairsMin: 5, pairsMax: 15, // (owner, play test 27 Dec 2026: 3–6 was "far too little to make it remotely interesting"; "5 or more", up to 15 when he is good)
+  morePairsAt: 0.5, // a pair is added after he beat a dinosaur at least this good
   easeAfter: 2, ease: 0.15, // two losses in a row: the next game is played this much easier (the saved s stays)
 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** A fresh record of one child against the dinosaurs at memory. */
-export function freshMem() { return { s: MEM.start, pairs: MEM.pairsMin, last: [], streak: 0, won: 0, lost: 0, tied: 0, left: 0, childFirst: true }; }
+export function freshMem() { return { s: MEM.start, step: MEM.step0, dir: 0, wins: 0, pairs: MEM.pairsMin, last: [], streak: 0, won: 0, lost: 0, tied: 0, left: 0, childFirst: true }; }
 
 /** Whatever is in a save, made safe (an old or a hand-edited save never breaks the game). */
 export function cleanMem(raw) {
@@ -30,6 +34,9 @@ export function cleanMem(raw) {
   const n = (v, d) => (Number.isFinite(+v) ? +v : d);
   m.s = clamp(n(raw.s, m.s), MEM.lo, MEM.hi);
   m.pairs = clamp(Math.round(n(raw.pairs, m.pairs)), MEM.pairsMin, MEM.pairsMax);
+  m.step = clamp(n(raw.step, m.step), MEM.stepMin, MEM.step0);
+  m.dir = [1, -1].includes(raw.dir) ? raw.dir : 0;
+  m.wins = clamp(Math.round(n(raw.wins, 0)), 0, 99);
   m.last = (Array.isArray(raw.last) ? raw.last : []).filter((x) => x === 1 || x === 0 || x === -1).slice(-4);
   m.streak = clamp(Math.round(n(raw.streak, 0)), 0, 99);
   for (const k of ['won', 'lost', 'tied', 'left']) m[k] = clamp(Math.round(n(raw[k], 0)), 0, 1e6);
@@ -113,10 +120,16 @@ export const result = (g) => Math.sign(g.score[0] - g.score[1]);
  * behind, as a loss: a child who drops the games he is losing would otherwise only ever report wins).
  */
 export function endGame(m, r, { left = false, played = m.s } = {}) {
+  m.childFirst = !m.childFirst; // turn and turn about (owner: "I should sometimes also be able to start"; the loser starting meant a child who wins never did)
   if (left) { m.left++; if (r >= 0) return m; }
-  if (r > 0) { m.s += MEM.up; m.won++; m.streak = 0; } else if (r < 0) { m.s -= MEM.down; m.lost++; m.streak++; } else { m.s += MEM.tie; m.tied++; m.streak = 0; }
+  if (r !== 0) {
+    if (m.dir && m.dir !== r) m.step = Math.max(MEM.stepMin, m.step * MEM.shrink); // the result turned: closer to his level
+    m.wins = r > 0 ? m.wins + 1 : 0;
+    if (m.wins >= 3) { m.step = Math.min(MEM.step0, m.step * MEM.regrow); m.wins = 0; } // three wins in a row: he got better, look again
+    m.dir = r;
+  }
+  if (r > 0) { m.s += m.step / 2; m.won++; m.streak = 0; } else if (r < 0) { m.s -= m.step; m.lost++; m.streak++; } else { m.tied++; m.streak = 0; }
   m.s = Math.round(clamp(m.s, MEM.lo, MEM.hi) * 1000) / 1000;
-  m.childFirst = r < 0; // the loser starts the next one (a tie: the dinosaur)
   m.last = [...m.last, r].slice(-4);
   if (!m.pairs) return m; // (tic-tac-toe: no pairs)
   if (r > 0 && !left && played >= MEM.morePairsAt && m.pairs < MEM.pairsMax) { m.pairs++; m.last = []; }
@@ -165,5 +178,5 @@ export function tttMove(b, s, rnd) {
 }
 
 /** A fresh tic-tac-toe record (no pairs: the fields are shared with memory's, `pairs` is unused). */
-export function freshTtt() { return { ...freshMem(), pairs: 0 }; }
+export function freshTtt() { return { ...freshMem(), s: 0.1, pairs: 0 }; } // (a weak child won barely 60 % of his first three games from 0.2)
 export function cleanTtt(raw) { return { ...cleanMem(raw), pairs: 0 }; }

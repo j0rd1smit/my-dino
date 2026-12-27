@@ -46,13 +46,13 @@ export async function gamesSteps({ browser, base, check }) {
   await state('window.__t0 = game.time');
   await until('game.time > __t0 + 2', 10000); // (it turns to face him first)
   const seated = await state(`(() => { const a = game.actors.find((x) => x.data.id === 1), v = a.model.boneWorld('head', a.pos.clone()).project(game.camera); return { games: document.querySelectorAll('.ggame').length, frozen: a.frozen, x: +v.x.toFixed(2), y: +v.y.toFixed(2) }; })()`);
-  check('games lab: the button beside the binoculars opens the table (the park\'s buttons go) with somebody seated at once and the two games; the faces swap who plays (its head in the top half of the picture)',
-    pick.faces === 3 && pick.games === 2 && pick.actor != null && pick.bar === 'hidden' && seated.games === 2 && seated.frozen && Math.abs(seated.x) < 0.5 && seated.y > 0, JSON.stringify({ pick, seated }));
+  check('games lab: the button beside the binoculars opens the table (the park\'s buttons go) with somebody seated at once and the two games; the faces swap who plays (its head high in its own column on the left: the table fills the rest)',
+    pick.faces === 3 && pick.games === 2 && pick.actor != null && pick.bar === 'hidden' && seated.games === 2 && seated.frozen && seated.x < -0.25 && seated.x > -0.95 && seated.y > 0.2, JSON.stringify({ pick, seated }));
 
   // memory: his first turn misses (two different cards), then the dinosaur plays; after that he finds every pair he can
   await tap('.ggame[data-game="memory"]');
   await until(`${T('kind')} === 'memory' && ${T('turn')} === 0 && !${T('busy')}`, 10000);
-  const mem = { dino: 0, taps: 0 };
+  const mem = { dino: 0, taps: 0, stars: await state('game.save.stars') };
   await state(`(() => { const T = game.table, f = T._dinoCards.bind(T); window.__dino = 0; T._dinoCards = () => { window.__dino++; f(); }; })()`);
   const deal = await state(`game.table.state`);
   const miss = [0, deal.faces.findIndex((f) => f !== deal.faces[0])];
@@ -72,26 +72,30 @@ export async function gamesSteps({ browser, base, check }) {
   }
   await until(`${T('phase')} === 'menu'`, 20000);
   mem.dino = await state('window.__dino');
+  mem.cards = deal.faces.length; mem.starsAfter = await state('game.save.stars');
   const m1 = await state(`({ s: game.table.state, again: document.querySelector('.ggame')?.dataset.game, againCls: document.querySelector('.ggame')?.classList.contains('again'), piles: [...document.querySelectorAll('.gside .pile')].map((p) => p.childElementCount) })`);
   const rec = m1.s.games.memory;
-  check('games lab: memory is played to the end with real rules (his miss passes the turn, the dinosaur turns two cards, a pair is another go; a finger resting on the table blocks nothing); the record moves by the result, and the game he played glows in its place at the table',
-    rec && mem.dino >= 1 && mem.resting === 2 && rec.won + rec.lost + rec.tied === 1 && m1.s.last?.game === 'memory' && Math.abs(rec.s - (0.15 + (m1.s.last.r > 0 ? 0.05 : m1.s.last.r < 0 ? -0.1 : 0))) < 1e-6 && m1.again === 'memory' && m1.againCls && !errs.length,
+  check('games lab: memory is played to the end with real rules (5 pairs to start; his miss passes the turn, the dinosaur turns two cards, a pair is another go; a finger resting on the table blocks nothing); no star for it; the record moves by the result (and the dinosaur starts the next), and the game he played glows in its place at the table',
+    rec && mem.dino >= 1 && mem.resting === 2 && mem.cards === 10 && mem.starsAfter === mem.stars && rec.won + rec.lost + rec.tied === 1 && m1.s.last?.game === 'memory' && Math.abs(rec.s - Math.max(0.02, 0.2 + (m1.s.last.r > 0 ? 0.15 : m1.s.last.r < 0 ? -0.3 : 0))) < 1e-6 && rec.childFirst === false && m1.again === 'memory' && m1.againCls && !errs.length,
     JSON.stringify({ mem, rec, last: m1.s.last, again: m1.again, page: errs }));
 
   // tic-tac-toe: he takes his win when he has one, blocks the dinosaur's, else the first free square
   await tap('.ggame[data-game="ttt"]');
   await until(`${T('kind')} === 'ttt'`, 10000);
+  let mark = null;
   for (let k = 0; k < 30; k++) {
     await until(`${T('phase')} !== 'ttt' || (${T('turn')} === 0 && !${T('busy')})`, 30000);
     const s = await state(`game.table.state`);
     if (s.phase !== 'ttt') break;
     const pickSq = await state(`(async () => { const O = await import('./src/dino/opponent.js'), b = game.table.g.b; const w = O.finishing(b, 0), k = O.finishing(b, 1); return w >= 0 ? w : k >= 0 ? k : b.findIndex((x) => x == null); })()`);
     await tap(`.gcell[data-i="${pickSq}"]`);
+    if (!mark) { await tap('.gside.me .who'); mark = await state(`({ mark: game.save.games.mark, cells: [...document.querySelectorAll('.gcell.me')].length })`); } // (his badge: the next mark, on the board too)
   }
   await until(`${T('phase')} === 'menu'`, 20000);
   const t1 = await state(`game.table.state`);
-  check('games lab: tic-tac-toe is played to the end (his apples, its footprints, turn about); the record moves', t1.games.ttt && t1.games.ttt.won + t1.games.ttt.lost + t1.games.ttt.tied === 1 && t1.last?.game === 'ttt' && !errs.length,
-    JSON.stringify({ ttt: t1.games.ttt, last: t1.last, page: errs }));
+  const marks = await state(`({ saved: game.save.games.mark, badge: !!document.querySelector('.gside.me .who canvas') })`);
+  check('games lab: tic-tac-toe is played to the end (his mark, its footprints, turn about); a tap on his badge changes his mark (an apple, then a heart, saved); the record moves', t1.games.ttt && t1.games.ttt.won + t1.games.ttt.lost + t1.games.ttt.tied === 1 && t1.last?.game === 'ttt' && mark?.mark === 'heart' && mark.cells >= 1 && marks.saved === 'heart' && !errs.length,
+    JSON.stringify({ ttt: t1.games.ttt, last: t1.last, mark, marks, page: errs }));
 
   // the red cross in the middle of a game: back to the park, the camera too; the dinosaur free again
   await tap('.ggame[data-game="memory"]');
@@ -102,18 +106,11 @@ export async function gamesSteps({ browser, base, check }) {
   check('games lab: the red cross leaves the table in the middle of a game: back in the park (the camera and the dinosaur let go), nothing left on the screen',
     !out.cam && !out.frozen && !out.el && out.left === 1, JSON.stringify(out));
 
-  // the other way in: the close-up's play pocket (that dinosaur plays: no faces at the table); the cross goes back to the close-up
+  // the close-up's play pocket has no games (that door was tried and dropped: owner, play test of 27 Dec 2026)
   await state(`game.openVisit(game.actors.find((a) => a.data.id === 2))`);
   await until(`game.mode === 'visit'`, 10000);
   const pocket = await state(`(game.hud.openPocket('play'), [...game.hud.pocket.querySelectorAll('.item')].map((b) => b.dataset.id))`);
-  await state(`game.hud._use('games')`);
-  await until(`game.mode === 'table' && ${T('phase')} === 'menu'`, 10000);
-  const fromVisit = await state(`({ actor: game.table.state.actor, via: game.table.state.via, faces: document.querySelectorAll('.gface').length, games: document.querySelectorAll('.ggame').length })`);
-  await state(`game.hud.xPress()`);
-  await until(`game.mode === 'visit'`, 10000);
-  const back = await state(`game.visit.actor?.data.id`);
-  check('games lab: the close-up\'s play pocket has the table\'s picture first; it opens the table with that dinosaur (no faces to pick); the red cross goes back to its close-up',
-    pocket[0] === 'games' && fromVisit.actor === 2 && fromVisit.via === 'visit' && fromVisit.faces === 0 && fromVisit.games === 2 && back === 2, JSON.stringify({ pocket, fromVisit, back }));
+  check('games lab: the close-up\'s play pocket has no games (the park button is the one way in)', pocket.length > 0 && !pocket.includes('games'), JSON.stringify({ pocket }));
 
   // night falls at the table: it closes; the table does not open at night
   await state(`game.closeVisit()`);

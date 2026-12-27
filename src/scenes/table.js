@@ -1,13 +1,15 @@
 // The games table (#157, a LAB: only in a test slot with save.labs ['games'], see Game.labOn). A scene of its own, like
-// the binoculars: the park's buttons go, the dinosaur he plays with stands behind the table at the top of the screen, the
-// table with the game fills the bottom. Two ways in, to try which fits (owner, 27 Dec 2026: "I'm still leaning toward a
-// complete separate scene since I'm afraid it getting crowded"): a picture in the close-up's play pocket (that dinosaur
-// plays), and a button in the park beside the binoculars (the last partner, or the nearest, sits down at once; the faces
-// on the table swap who plays). At the table: the games as pictures, always in the same order; a tap starts one. Two
-// games, real rules, a real winner; the dinosaur goes easy and finds his level (dino/opponent.js).
-//   - memory: his own dinosaurs on the cards, 3 to 6 pairs; a pair found is another go, and its name is said; the piles
-//     at the sides grow into columns, so the bigger pile is the taller one.
-//   - tic-tac-toe: his red apples, its own footprints.
+// the binoculars: the park's buttons go; the dinosaur he plays with stands big in a column on the left, chest up, leaning
+// towards the table; the wooden table with the game fills the rest of the screen, top to bottom (owner, play test of
+// 27 Dec 2026: a lot of the screen was sky, the dinosaur's head above the table). Its badge and pile are beside the board
+// on its side, his on the far side. The way in: a button in the park beside the binoculars (the last partner, or the
+// nearest, sits down at once; the faces on the table swap who plays). (A picture in the close-up's play pocket was tried
+// and dropped: "an odd fit alongside the tricks", the owner.) At the table: the games as pictures, always in the same
+// order; a tap starts one. Two games, real rules, a real winner; the dinosaur goes easy and finds his level, fast
+// (dino/opponent.js). Turn and turn about who starts.
+//   - memory: dinosaurs on the cards (his own first), 5 to 15 pairs as he gets good; a pair found is another go, and its
+//     name is said; the piles beside the board grow into columns, so the bigger pile is the taller one.
+//   - tic-tac-toe: his mark (an apple; a tap on his badge changes it: a heart, a star, a flower), its own footprints.
 // Whose turn shows on the board itself: his turn, the cards breathe; its turn, the board dims and the dinosaur leans over
 // to the card it picks. Every tap answers (a card that cannot be turned now wiggles; during its turn it holds up a paw).
 // The red ✕ leaves (back to the close-up, its play pocket open, or the park). Nothing to read; nothing asked of him in
@@ -16,6 +18,7 @@
 import * as THREE from '../three.js';
 import { t, dinoText } from '../engine/i18n.js';
 import * as O from '../dino/opponent.js';
+import { SPECIES_IDS } from '../dino/species.js';
 
 const V3 = THREE.Vector3;
 const GAMES = ['memory', 'ttt']; // (the order never changes: a child who cannot read finds things by where they are)
@@ -24,7 +27,8 @@ const NUDGE = 20, SWEEP = 45; // his turn untouched: a card wiggles; then the ga
 const SHOW_MISS = 1.6, SHOW_DINO_MISS = 2.0, SHOW_PAIR = 1.1; // seconds two turned cards stay up
 const PALM_MS = 150; // two fingers down this close together: a palm (neither counts); a finger resting longer blocks nothing
 const END_T = 4.6; // seconds the end of a game shows (the winner's side, his pile counted out loud) before the menu
-const TOP = { menu: 0.5, memory: 0.5, ttt: 0.4 }; // where the table starts (fraction of the height): tic-tac-toe needs a bigger board on a phone
+const DINO_W = 0.3; // the dinosaur's column (a fraction of the width); the table is the rest
+const MARKS = ['apple', 'heart', 'star', 'flower']; // his mark: a tap on his badge goes round them (owner, play test of 27 Dec 2026)
 /** Round feet (an elephant's print); everybody else walks on three toes. */
 const ROUND_FEET = new Set(['triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'styracosaurus', 'diplodocus']);
 
@@ -39,16 +43,31 @@ function footSvg(sp) {
     + '<path d="M32 60c-8 0-12-6-10-13l4-10h12l4 10c2 7-2 13-10 13z"/><path d="M27 39L10 12l6-3 17 26z"/><path d="M29 37V5h6v32z"/><path d="M37 39l17-27-6-3-17 26z"/></g></svg>';
 }
 
-/** His mark at tic-tac-toe: a big red apple. */
-function apple() {
+/** His mark: a red apple, a pink heart, a yellow star or a purple flower (white edged, like its footprint). */
+function markPic(k = 'apple') {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
-  g.fillStyle = '#e8352f'; g.strokeStyle = '#fff'; g.lineWidth = 6;
-  g.beginPath(); g.moveTo(64, 34); g.bezierCurveTo(92, 14, 122, 40, 112, 76); g.bezierCurveTo(104, 108, 80, 118, 64, 108);
-  g.bezierCurveTo(48, 118, 24, 108, 16, 76); g.bezierCurveTo(6, 40, 36, 14, 64, 34); g.closePath(); g.fill(); g.stroke();
-  g.fillStyle = '#ffffff66'; g.beginPath(); g.ellipse(42, 56, 9, 16, -0.4, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#7a4a22'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(64, 36); g.lineTo(68, 14); g.stroke();
-  g.fillStyle = '#4caf50'; g.beginPath(); g.ellipse(84, 18, 16, 8, -0.4, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineJoin = 'round';
+  const shine = (x, y) => { g.fillStyle = '#ffffff66'; g.beginPath(); g.ellipse(x, y, 9, 15, -0.4, 0, Math.PI * 2); g.fill(); };
+  if (k === 'heart') {
+    g.fillStyle = '#ff4f8b';
+    g.beginPath(); g.moveTo(64, 114); g.bezierCurveTo(10, 78, 6, 40, 30, 26); g.bezierCurveTo(46, 17, 60, 26, 64, 38);
+    g.bezierCurveTo(68, 26, 82, 17, 98, 26); g.bezierCurveTo(122, 40, 118, 78, 64, 114); g.closePath(); g.fill(); g.stroke(); shine(36, 52);
+  } else if (k === 'star') {
+    g.fillStyle = '#ffd23d'; g.beginPath();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 26 : 58, a = -Math.PI / 2 + (i * Math.PI) / 5; g.lineTo(64 + Math.cos(a) * r, 68 + Math.sin(a) * r); }
+    g.closePath(); g.fill(); g.stroke(); shine(52, 60);
+  } else if (k === 'flower') {
+    g.fillStyle = '#a66bff';
+    for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5; g.beginPath(); g.arc(64 + Math.cos(a) * 30, 66 + Math.sin(a) * 30, 24, 0, Math.PI * 2); g.fill(); g.stroke(); }
+    g.fillStyle = '#ffd23d'; g.beginPath(); g.arc(64, 66, 18, 0, Math.PI * 2); g.fill(); g.stroke();
+  } else {
+    g.fillStyle = '#e8352f';
+    g.beginPath(); g.moveTo(64, 34); g.bezierCurveTo(92, 14, 122, 40, 112, 76); g.bezierCurveTo(104, 108, 80, 118, 64, 108);
+    g.bezierCurveTo(48, 118, 24, 108, 16, 76); g.bezierCurveTo(6, 40, 36, 14, 64, 34); g.closePath(); g.fill(); g.stroke(); shine(42, 56);
+    g.strokeStyle = '#7a4a22'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(64, 36); g.lineTo(68, 14); g.stroke();
+    g.fillStyle = '#4caf50'; g.beginPath(); g.ellipse(84, 18, 16, 8, -0.4, 0, Math.PI * 2); g.fill();
+  }
   return c;
 }
 
@@ -63,7 +82,7 @@ export class Table {
   get active() { return !!this.root; }
 
   // ------------------------------------------------------------------ open, close
-  /** via: 'visit' (from the close-up, with its dinosaur) or 'park' (the button: the last partner or the nearest sits down). */
+  /** via: 'park' (the button: the last partner or the nearest sits down); 'visit' (with that dinosaur, no faces to swap: unused since the close-up door went). */
   open(actor, via) {
     const G = this.game;
     this.via = via; this.idle = 0;
@@ -76,6 +95,8 @@ export class Table {
     this.menu = el('div', 'gmenu');
     this.marker = el('div', 'gmark');
     this.root.append(this.mine, this.board, this.theirs, this.menu, this.marker);
+    const me = this.mine.querySelector('.who'); // his badge: a tap changes his mark
+    me.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this._palm()) this._nextMark(); });
     // a palm: two fingers that land together count for nothing; a finger resting on the table blocks nothing
     this.root.addEventListener('pointerdown', (e) => {
       const now = performance.now();
@@ -129,33 +150,34 @@ export class Table {
     this.root = null; this.actor = null; this.g = null; this.kind = null; this.waits = [];
   }
 
-  get top() { return TOP[this.kind ?? 'menu']; }
-
-  /** Point the camera: the dinosaur behind the table, chest up, its head below the top of the screen. */
+  /** Point the camera: the dinosaur big in the left column, chest up, its head near the top (the table hides the rest). */
   frame() {
     const a = this.actor, G = this.game, W = G.world;
     if (!a) return;
     const s = a.model.scale, h = a.model.dims.height * s, L = a.model.dims.length * s;
     const aspect = W.view ? W.view.width / W.view.height : G.camera.aspect;
-    const vf = Math.tan((W.baseFov * Math.PI) / 360), hf = vf * aspect;
+    const vf = Math.tan((W.baseFov * Math.PI) / 360);
     const hh = Math.min(h, L * 0.6 + 0.4); // (a long neck does not count in full, as in the close-up)
     const c = (this._cam ??= new THREE.PerspectiveCamera());
     c.fov = W.baseFov; c.aspect = aspect; c.updateProjectionMatrix();
     const hb = a.model.boneWorld?.('head', new V3()) ?? new V3(a.pos.x, h * 0.85, a.pos.z);
-    const head = new V3(a.pos.x, hb.y, a.pos.z), top = new V3(a.pos.x, Math.max(hb.y + h * 0.15, h * 0.6), a.pos.z), pos = new V3(), look = new V3();
-    const yOf = (p) => (1 - p.clone().project(c).y) / 2;
-    // the head in the middle of the picture above the table (a little higher: it leans down to the cards), its body
-    // behind the table's edge, about as big as the table is high (first version: the feet just above the table, the
-    // dinosaur small and far; then the feet behind it, and a low head went under the edge: reviews of 27 Dec 2026)
-    const headAt = this.top * 0.4;
-    let d = Math.max((L * 0.5) / hf, hh / (2.0 * this.top * vf), 2.6);
+    // where its head will be once it faces the camera (it may still be turning): the head's offset, turned with it
+    // (aimed at the middle of the body, a T. rex's head stood far out of its column: play test 27 Dec 2026)
+    const off = hb.clone().sub(a.pos).setY(0), fwd = Math.hypot(off.x, off.z) * Math.cos(Math.atan2(off.x, off.z) - (a.heading ?? 0));
+    const head = new V3(a.pos.x, hb.y, a.pos.z + Math.max(0, fwd)), top = head.clone().setY(Math.max(hb.y + h * 0.15, h * 0.6)), pos = new V3(), look = new V3();
+    const ndc = (p) => p.clone().project(c), yOf = (p) => (1 - ndc(p).y) / 2, xOf = (p) => (ndc(p).x + 1) / 2;
+    const xAt = DINO_W / 2, yAt = 0.3; // (its head: the middle of its column, near the top)
+    // (from its head: about its height fills the picture, and its head is at most two thirds of its column: a T. rex's
+    // head on a tablet stuck out of it)
+    let d = Math.max((hh * 0.55) / vf, (a.model.dims.headLen * s * 1.5) / (2 * DINO_W * vf * aspect), 2.2);
     for (let k = 0; k < 16; k++) {
-      let lo = -d, hi = h + d;
-      for (let i = 0; i < 24; i++) {
-        const y = (lo + hi) / 2;
-        look.set(a.pos.x, y, a.pos.z); pos.set(a.pos.x + d * 0.08, Math.max(0.9, hb.y * 0.9), a.pos.z + d);
-        c.position.copy(pos); c.lookAt(look); c.updateMatrixWorld();
-        if (yOf(head) > headAt) hi = y; else lo = y; // (looking higher moves the picture down)
+      let lx = 0, ly = hb.y;
+      const set = () => { look.set(head.x + lx, ly, head.z); pos.set(head.x + d * 0.04, Math.max(0.9, hb.y * 0.9), head.z + d); c.position.copy(pos); c.lookAt(look); c.updateMatrixWorld(); };
+      for (let round = 0; round < 3; round++) {
+        let lo = -d, hi = h + d;
+        for (let i = 0; i < 24; i++) { ly = (lo + hi) / 2; set(); if (yOf(head) > yAt) hi = ly; else lo = ly; } // (looking higher moves the picture down)
+        lo = -2 * d; hi = 2 * d;
+        for (let i = 0; i < 24; i++) { lx = (lo + hi) / 2; set(); if (xOf(head) < xAt) hi = lx; else lo = lx; } // (looking right moves the picture left)
       }
       if (yOf(top) > 0.03) break;
       d *= 1.08; // its head is cut off: a step back
@@ -173,10 +195,10 @@ export class Table {
     const a = this.actor, cam = this._camPos;
     if (!a || !cam || !elm) return;
     const r = elm.getBoundingClientRect(), W = this.root.clientWidth || innerWidth;
-    const side = (r.left + r.width / 2) / W - 0.5; // −0.5 … 0.5 across the screen
+    const side = (r.left + r.width / 2) / W - DINO_W / 2; // (how far right of its own head the card lies: 0 … 0.85)
     const fwd = new V3(cam.x - a.pos.x, 0, cam.z - a.pos.z).normalize(), right = new V3(fwd.z, 0, -fwd.x);
     const h = a.model.dims.height * a.model.scale;
-    a.lookTarget = a.pos.clone().addScaledVector(fwd, 1.2 + h * 0.3).addScaledVector(right, -side * 2.2).setY(h * 0.4); // (a look down at the table, not into it: the head stays above the edge)
+    a.lookTarget = a.pos.clone().addScaledVector(fwd, 1.2 + h * 0.3).addScaledVector(right, side * 0.8).setY(h * 0.4); // (a look down at the table, not into it: the head stays above the edge)
     a.lookTime = 1e9;
   }
 
@@ -188,7 +210,6 @@ export class Table {
     this.board.innerHTML = ''; this.root.dataset.phase = 'menu';
     this.marker.classList.remove('on');
     this._sides(null);
-    if (was && TOP[was] !== TOP.menu && this.actor) this.frame();
     this.menu.innerHTML = '';
     if (this.via === 'park') {
       const row = el('div', 'gfaces');
@@ -227,7 +248,7 @@ export class Table {
     g.fillStyle = '#ffffff77'; g.beginPath(); g.arc(0, 0, 20, 0, Math.PI * 2); g.fill(); g.restore();
     g.strokeStyle = '#fff'; g.lineWidth = 8; g.lineCap = 'round';
     for (const v of [0, 1]) { const x = 112 + 22 + v * 22; g.beginPath(); g.moveTo(x, 70); g.lineTo(x, 166); g.stroke(); const y = 70 + 32 + v * 32; g.beginPath(); g.moveTo(112, y); g.lineTo(180, y); g.stroke(); }
-    g.drawImage(apple(), 112, 70, 30, 30);
+    g.drawImage(markPic(), 112, 70, 30, 30);
     return c;
   }
 
@@ -246,7 +267,7 @@ export class Table {
     else {
       g.strokeStyle = '#fff'; g.lineWidth = 9; g.lineCap = 'round';
       for (const v of [70, 122]) { g.beginPath(); g.moveTo(v, 22); g.lineTo(v, 170); g.stroke(); g.beginPath(); g.moveTo(22, v); g.lineTo(170, v); g.stroke(); }
-      const ap = apple();
+      const ap = markPic(this.myMark);
       g.drawImage(ap, 20, 20, 48, 48); g.drawImage(ap, 124, 124, 48, 48);
       const img = new Image(), sp = this.actor.data.sp;
       img.onload = () => { g.drawImage(img, 72, 72, 48, 48); g.drawImage(img, 124, 20, 48, 48); };
@@ -254,6 +275,22 @@ export class Table {
     }
     return c;
   }
+
+  get myMark() { const k = this.game.save.games?.mark; return MARKS.includes(k) ? k : MARKS[0]; }
+
+  /** His badge, tapped: the next mark (on the board too). */
+  _nextMark() {
+    const G = this.game, S = G.save;
+    S.games = S.games && typeof S.games === 'object' ? S.games : {};
+    S.games.mark = MARKS[(MARKS.indexOf(this.myMark) + 1) % MARKS.length];
+    G.audio.sfx('pop');
+    this._showMark();
+    if (this.kind === 'ttt') for (const c of this.cells) if (c.classList.contains('me')) { c.innerHTML = ''; c.append(markPic(this.myMark)); }
+    const me = this.mine.querySelector('.who'); me.classList.remove('bump'); void me.offsetWidth; me.classList.add('bump');
+    G.persistSoon?.();
+  }
+
+  _showMark() { const me = this.mine.querySelector('.who'); me.innerHTML = ''; me.append(markPic(this.myMark)); }
 
   // ------------------------------------------------------------------ a game
   _rec(k) {
@@ -269,17 +306,14 @@ export class Table {
     this.menu.innerHTML = ''; this.board.innerHTML = '';
     this.root.dataset.phase = k;
     for (const p of this.root.querySelectorAll('.pile')) p.innerHTML = '';
-    const me = this.mine.querySelector('.who');
-    me.innerHTML = '';
-    if (k === 'ttt') { me.append(apple()); this.theirs.querySelector('.who').dataset.mark = '1'; } else delete this.theirs.querySelector('.who').dataset.mark;
-    if (TOP[k] !== TOP.menu) this.frame();
+    this._showMark(); // (his badge: his mark, in both games; a tap changes it)
     if (k === 'memory') {
       this.g = O.deal(m.pairs, this.rnd, s);
       this.seenAt = this.g.faces.map(() => -9);
       // the pictures: his own dinosaurs first (one of each kind, the one at the table first), then others
       const mine = [], seen = new Set();
       for (const d of [...G.save.dinos].sort((x, y) => (x.id === this.actor.data.id ? -1 : y.id === this.actor.data.id ? 1 : 0))) if (!seen.has(d.sp)) { seen.add(d.sp); mine.push([d.sp, d.seed, this.game.actors.find((a) => a.data === d)?.stage ?? 2]); }
-      for (const sp of ['trex', 'triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'parasaurolophus', 'velociraptor', 'spinosaurus']) if (!seen.has(sp)) { seen.add(sp); mine.push([sp, 1, 2]); }
+      for (const sp of SPECIES_IDS) if (!seen.has(sp)) { seen.add(sp); mine.push([sp, 1, 2]); } // (15 pairs need 15 kinds: there are 16)
       this.pics = mine.slice(0, m.pairs);
       this.cards = this.g.faces.map((f, i) => {
         const c = el('div', 'gcard');
@@ -423,7 +457,7 @@ export class Table {
     const G = this.game, b = this.g.b;
     b[i] = who;
     const c = this.cells[i];
-    if (who === 0) c.append(apple()); else c.innerHTML = footSvg(this.actor.data.sp);
+    if (who === 0) c.append(markPic(this.myMark)); else c.innerHTML = footSvg(this.actor.data.sp);
     c.classList.add('set', who === 0 ? 'me' : 'it');
     G.audio.sfx(who === 0 ? 'plop' : 'thump', { gain: 0.6 });
     if (who === 0) { this._lookAt(c); this._after(0.4, () => this.actor?.play('peek', true)); }
@@ -463,7 +497,7 @@ export class Table {
       const piled = [...this.mine.querySelectorAll('.pile .gcard')];
       for (let n = 1; n <= this.g.score[0]; n++) this._after(0.5 + n * 0.75, () => { G.speech.say(t('n' + (((n - 1) % 10) + 1)), { rate: 1 }); for (const c of piled.slice((n - 1) * 2, n * 2)) { c.classList.remove('count'); void c.offsetWidth; c.classList.add('count'); } });
     }
-    A.reward('game', 1, 60); // (free play: the star clock, a little growth; nothing extra for a win)
+    G.reward(A, 'game', 1, 0); // (a little growth, no star: stars piling up at the table showered him with presents on the way out, "unearned", owner 27 Dec 2026)
     G.persist?.();
     const T = k === 'memory' ? Math.max(END_T, 1.4 + this.g.score[0] * 0.75) : END_T - 1;
     this._after(T, () => { this.mine.classList.remove('won'); this.theirs.classList.remove('won'); delete this.root.dataset.result; this.showMenu(k); });
@@ -513,34 +547,47 @@ export class Table {
   }
 
   // ------------------------------------------------------------------ layout
+  /**
+   * [its column: the 3-D dinosaur] [the table: its badge and pile | the board | his badge and pile]. His side starts under
+   * the red ✕. Memory: the grid that gives the biggest cards (5 to 15 pairs; on a phone about 50 px wide at 15).
+   */
   layout() {
     if (!this.root) return;
     const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight;
-    const top = H * this.top, bh = H - top - Math.max(10, H * 0.03), side = Math.max(70, Math.min(W * 0.14, 150));
-    const bw = W - side * 2 - 24;
-    this.root.style.setProperty('--top', `${(this.top * 100).toFixed(1)}%`);
-    Object.assign(this.board.style, { left: `${side + 12}px`, top: `${top}px`, width: `${bw}px`, height: `${bh}px` });
-    for (const [s, x] of [[this.mine, 6], [this.theirs, W - side - 6]]) Object.assign(s.style, { left: `${x}px`, top: `${top}px`, width: `${side}px`, height: `${bh}px` });
-    this.root.style.setProperty('--side', `${side}px`);
+    const x0 = Math.round(W * DINO_W), pad = Math.max(8, H * 0.025), side = Math.max(62, Math.min(W * 0.1, 130)), xTop = Math.min(96, H * 0.2);
+    const bx = x0 + side + 12, bw = W - bx - side - 12, bh = H - pad * 2;
+    this.root.style.setProperty('--x0', `${x0}px`);
+    Object.assign(this.board.style, { left: `${bx}px`, top: `${pad}px`, width: `${bw}px`, height: `${bh}px` });
+    Object.assign(this.theirs.style, { left: `${x0 + 6}px`, top: `${pad}px`, width: `${side}px`, height: `${bh}px` });
+    Object.assign(this.mine.style, { left: `${W - side - 6}px`, top: `${xTop}px`, width: `${side}px`, height: `${H - xTop - pad}px` });
     if (this.kind === 'memory') {
-      const n = this.cards.length, cols = n / 2, gap = Math.max(8, bw * 0.02);
-      const cw = Math.min((bw - gap * (cols - 1)) / cols, ((bh - gap) / 2) / 1.3), ch = cw * 1.3;
-      const x0 = (bw - cols * cw - (cols - 1) * gap) / 2, y0 = (bh - 2 * ch - gap) / 2;
-      this.cards.forEach((c, i) => { if (c.parentNode !== this.board) return; Object.assign(c.style, { left: `${x0 + (i % cols) * (cw + gap)}px`, top: `${y0 + Math.floor(i / cols) * (ch + gap)}px`, width: `${cw}px`, height: `${ch}px` }); });
-      this.root.style.setProperty('--cw', `${cw}px`);
-      this._cw = cw;
+      const n = this.cards.length, gap = Math.max(6, Math.min(bw, bh) * 0.018);
+      let best = null;
+      for (let cols = 2; cols <= n; cols++) {
+        const rows = Math.ceil(n / cols), cw = Math.min((bw - gap * (cols - 1)) / cols, (bh - gap * (rows - 1)) / rows / 1.3);
+        if (!best || cw > best.cw) best = { cols, rows, cw };
+      }
+      const { cols, rows, cw } = best, ch = cw * 1.3, y0 = (bh - rows * ch - (rows - 1) * gap) / 2;
+      this.cards.forEach((c, i) => {
+        if (c.parentNode !== this.board) return;
+        const row = Math.floor(i / cols), inRow = row < rows - 1 ? cols : n - cols * (rows - 1); // (a short last row is centred)
+        const xr = (bw - inRow * cw - (inRow - 1) * gap) / 2;
+        Object.assign(c.style, { left: `${xr + (i % cols) * (cw + gap)}px`, top: `${y0 + row * (ch + gap)}px`, width: `${cw}px`, height: `${ch}px` });
+      });
+      this.root.style.setProperty('--cw', `${Math.max(cw, 56)}px`);
+      this._cw = Math.max(cw, 56);
     } else if (this.kind === 'ttt') {
-      const S = Math.min(bw, bh) * 0.98, c = S / 3, x0 = (bw - S) / 2, y0 = (bh - S) / 2;
-      this.cells.forEach((e, i) => Object.assign(e.style, { left: `${x0 + (i % 3) * c}px`, top: `${y0 + Math.floor(i / 3) * c}px`, width: `${c}px`, height: `${c}px` }));
+      const S = Math.min(bw, bh) * 0.98, c = S / 3, cx = (bw - S) / 2, cy = (bh - S) / 2;
+      this.cells.forEach((e, i) => Object.assign(e.style, { left: `${cx + (i % 3) * c}px`, top: `${cy + Math.floor(i / 3) * c}px`, width: `${c}px`, height: `${c}px` }));
     }
-    Object.assign(this.menu.style, { left: '0px', top: `${top}px`, width: `${W}px`, height: `${bh}px` });
+    Object.assign(this.menu.style, { left: `${x0}px`, top: `${pad}px`, width: `${W - x0}px`, height: `${bh}px` });
     this.layoutPiles();
   }
 
-  /** How far apart the cards of a pile lie: the pile grows into a column (12 cards at most fit under the badge). */
+  /** How far apart the cards of a pile lie: the pile grows into a column (all of a game's cards fit under the badge). */
   _pileStep() {
     const p = this.mine.querySelector('.pile'), h = p.getBoundingClientRect().height || 100, ch = (this._cw ?? 60) * 0.72;
-    return Math.max(4, Math.min(ch * 0.42, (h - ch) / 11));
+    return Math.max(3, Math.min(ch * 0.42, (h - ch) / Math.max(11, (this.cards?.length ?? 12) - 1)));
   }
 
   layoutPiles() {
