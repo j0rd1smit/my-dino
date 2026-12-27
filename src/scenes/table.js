@@ -498,6 +498,7 @@ export class Table {
       for (let n = 1; n <= this.g.score[0]; n++) this._after(0.5 + n * 0.75, () => { G.speech.say(t('n' + (((n - 1) % 10) + 1)), { rate: 1 }); for (const c of piled.slice((n - 1) * 2, n * 2)) { c.classList.remove('count'); void c.offsetWidth; c.classList.add('count'); } });
     }
     G.reward(A, 'game', 1, 0); // (a little growth, no star: stars piling up at the table showered him with presents on the way out, "unearned", owner 27 Dec 2026)
+    G.boostUntil = G.time + G.BOOST_T; // (…and care in the park afterwards earns stars a little faster for a while, capped: Game.boostStar)
     G.persist?.();
     const T = k === 'memory' ? Math.max(END_T, 1.4 + this.g.score[0] * 0.75) : END_T - 1;
     this._after(T, () => { this.mine.classList.remove('won'); this.theirs.classList.remove('won'); delete this.root.dataset.result; this.showMenu(k); });

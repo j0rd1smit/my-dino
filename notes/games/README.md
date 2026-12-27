@@ -40,7 +40,9 @@ the child's own park can never show it, whatever a save or the address carries (
   is 3–5 (median; 5–7 for one run in ten), losses in a row at most 2–3 for one run in ten; games 11–30: 57–64 % his
   (a draw counted half). Memory pairs after 30 games: a child who remembers nothing stays at 5; one who remembers 70 %
   reaches 15.
-- **Pays a little growth, no stars** (`G.reward(a, 'game', 1, 0)`). It used to pay like free play (a star per 30 s): the
+- **Pays a little growth, no stars** (`G.reward(a, 'game', 1, 0)`), **and a capped boost:** for 3 minutes after a finished
+  game, free play in the park pays a star after 15 s instead of 30 (`Game.boostStar`), at most 3 such extra stars a day
+  (`save.games.boost`). It used to pay like free play (a star per 30 s): the
   stars waited while he played and the presents came all at once when he left, "unearned" (owner).
 - **Saved:** `save.games = { memory, ttt, with, mark }` and `save.labs`, kept by sanitize's keepUnknown (no version
   change; the transfer link does not carry them).
@@ -77,8 +79,6 @@ the child's own park can never show it, whatever a save or the address carries (
 
 ## Open, for the owner's play test
 - Where it comes on the unlock tree, when released: the owner wants it "relatively early, not after many hours".
-- Stars: games pay none now. The owner's idea of a short boost to star earning afterwards is open (a child cannot see
-  a boost, so its worth is doubtful).
 - Tic-tac-toe: counted plainly he wins about 40–46 %, draws 27–43 %, loses 18–29 % (the sim counts a draw half).
 - Known: right after the table opens the camera glides for about three seconds, and the watching dinosaurs can still be
   walking out of the picture.
