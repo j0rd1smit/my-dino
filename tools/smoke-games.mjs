@@ -1,0 +1,133 @@
+// Smoke steps for the games table (#157, a LAB: memory and tic-tac-toe with a dinosaur, only in a test slot). Part of the
+// full suite (tools/smoke.mjs, section "games"), and it runs alone too:
+//   node tools/smoke-games.mjs            (BASE=http://localhost:8243 for another server)
+// It opens the "games" scenario (its test slot) and, in a fresh context, the child's own park with a save that lists the
+// lab (it must not show there). Every wait is on the game's own clock (game.time), never on the wall clock.
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+import { gameWait } from './smoke-lib.mjs';
+
+/** ctx: { browser, base, check }. */
+export async function gamesSteps({ browser, base, check }) {
+  // 1. the child's own park (no slot), with a save that lists the lab: nothing of it shows
+  const own = await browser.newContext({ viewport: { width: 1000, height: 640 } });
+  const op = await own.newPage();
+  const save = { v: 7, area: 'valley', intro: 9, open: Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call', 'wash'].map((k) => [k, true])),
+    unlocked: ['look'], stars: 0, rewards: 3, wishes: 12, playT: 900, settings: { ouch: false, poop: false }, labs: ['games'],
+    dinos: [{ id: 1, sp: 'trex', seed: 4, xp: 130, area: 'valley' }] };
+  await op.addInitScript((s) => { if (!localStorage.getItem('my-dino-save-v1')) localStorage.setItem('my-dino-save-v1', s); }, JSON.stringify(save));
+  await op.goto(base + '/?autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&labs=games', { waitUntil: 'load' });
+  await gameWait(op, 'window.game && game.started && game.mode === "play" && game.actors.length === 1', 60000, 100);
+  const real = await op.evaluate(`(() => { game.openVisit(game.actors[0]); game.hud.openPocket('play'); const ids = [...game.hud.pocket.querySelectorAll('.item')].map((b) => b.dataset.id);
+    return { lab: game.labOn('games'), btn: !game.hud.gamesBtn.hidden, pocket: ids.includes('games'), open: game.openTable(null, 'park'), kept: JSON.stringify(game.save.labs) }; })()`);
+  check('games lab: the child\'s own park never shows it (no button, nothing in the pocket, it does not open), even with a save and an address that ask for it; the save keeps the field',
+    !real.lab && !real.btn && !real.pocket && !real.open && real.kept === '["games"]', JSON.stringify(real));
+  await own.close();
+
+  // 2. the scenario: the button in the park, the table, who plays, a game
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 640 } });
+  const tp = await ctx.newPage();
+  if (+process.env.CPU > 1) await (await ctx.newCDPSession(tp)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
+  const errs = [];
+  tp.on('pageerror', (e) => errs.push(e.message));
+  tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
+  const state = (js) => tp.evaluate(js);
+  const until = (js, ms = 60000) => gameWait(tp, js, ms, 100);
+  const tap = (sel) => state(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })); e.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7 })); return true; })()`);
+  await tp.goto(base + '/?try=games&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
+  await until('window.game && game.started && game.mode === "play" && game.actors.length === 3');
+  await state(`(game._checkMeter = () => {}, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.together && (game.together.off = true), game.learning && (game.learning.nextAt = 1e9), 1)`);
+  const T = (k) => `game.table.state.${k}`;
+  await state(`(game.hud.gamesBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), game.hud.gamesBtn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), 1)`);
+  await until(`game.mode === 'table' && ${T('phase')} === 'menu'`, 10000);
+  const pick = await state(`({ faces: document.querySelectorAll('.gface').length, games: document.querySelectorAll('.ggame').length, bar: getComputedStyle(game.hud.bar).visibility })`);
+  await tap('.gface[data-id="1"]');
+  await until(`${T('actor')} === 1 && game.world.camFocus?.owner === 'table'`, 10000);
+  const seated = await state(`(() => { const a = game.actors.find((x) => x.data.id === 1), v = a.pos.clone().setY(a.model.dims.height * a.model.scale * 0.6).project(game.camera); return { games: document.querySelectorAll('.ggame').length, frozen: a.frozen, x: +v.x.toFixed(2), y: +v.y.toFixed(2) }; })()`);
+  check('games lab: the button beside the binoculars opens the table (the park\'s buttons go): the faces of who can play, no game yet; a tap on a face seats that one (in the top half of the picture) and the two games appear',
+    pick.faces === 3 && pick.games === 0 && pick.bar === 'hidden' && seated.games === 2 && seated.frozen && Math.abs(seated.x) < 0.5 && seated.y > 0, JSON.stringify({ pick, seated }));
+
+  // memory: his first turn misses (two different cards), then the dinosaur plays; after that he finds every pair he can
+  await tap('.ggame[data-game="memory"]');
+  await until(`${T('kind')} === 'memory' && ${T('turn')} === 0 && !${T('busy')}`, 10000);
+  const mem = { dino: 0, taps: 0 };
+  const deal = await state(`game.table.state`);
+  const miss = [0, deal.faces.findIndex((f) => f !== deal.faces[0])];
+  for (const i of miss) { await tap(`.gcard[data-i="${i}"]`); mem.taps++; }
+  for (let k = 0; k < 60; k++) {
+    const s = await state(`game.table.state`);
+    if (s.phase !== 'memory') break;
+    if (s.turn === 1 || s.busy) { if (s.turn === 1) mem.dino++; await until(`${T('phase')} !== 'memory' || (${T('turn')} === 0 && !${T('busy')})`, 30000); continue; }
+    const left = s.faces.map((f, i) => [f, i]).filter(([, i]) => !s.gone[i]);
+    const [f, a] = left[0], b = left.find(([g, j]) => g === f && j !== a)[1];
+    await tap(`.gcard[data-i="${a}"]`); await tap(`.gcard[data-i="${b}"]`); mem.taps += 2;
+    await until(`${T('phase')} !== 'memory' || ${T('busy')} || ${T('gone')}[${a}]`, 10000);
+  }
+  await until(`${T('phase')} === 'menu'`, 20000);
+  const m1 = await state(`({ s: game.table.state, again: document.querySelector('.ggame')?.dataset.game, againCls: document.querySelector('.ggame')?.classList.contains('again'), piles: [...document.querySelectorAll('.gside .pile')].map((p) => p.childElementCount) })`);
+  const rec = m1.s.games.memory;
+  check('games lab: memory is played to the end with real rules (his miss passes the turn, the dinosaur turns two cards, a pair is another go); the record moves by the result, and the game he played is first again at the table',
+    rec && mem.dino >= 1 && rec.won + rec.lost + rec.tied === 1 && m1.s.last?.game === 'memory' && Math.abs(rec.s - (0.15 + (m1.s.last.r > 0 ? 0.05 : m1.s.last.r < 0 ? -0.1 : 0))) < 1e-6 && m1.again === 'memory' && m1.againCls && !errs.length,
+    JSON.stringify({ mem, rec, last: m1.s.last, again: m1.again, page: errs }));
+
+  // tic-tac-toe: he takes his win when he has one, blocks the dinosaur's, else the first free square
+  await tap('.ggame[data-game="ttt"]');
+  await until(`${T('kind')} === 'ttt'`, 10000);
+  for (let k = 0; k < 30; k++) {
+    await until(`${T('phase')} !== 'ttt' || (${T('turn')} === 0 && !${T('busy')})`, 30000);
+    const s = await state(`game.table.state`);
+    if (s.phase !== 'ttt') break;
+    const pickSq = await state(`(async () => { const O = await import('./src/dino/opponent.js'), b = game.table.g.b; const w = O.finishing(b, 0), k = O.finishing(b, 1); return w >= 0 ? w : k >= 0 ? k : b.findIndex((x) => x == null); })()`);
+    await tap(`.gcell[data-i="${pickSq}"]`);
+  }
+  await until(`${T('phase')} === 'menu'`, 20000);
+  const t1 = await state(`game.table.state`);
+  check('games lab: tic-tac-toe is played to the end (his apples, its footprints, turn about); the record moves', t1.games.ttt && t1.games.ttt.won + t1.games.ttt.lost + t1.games.ttt.tied === 1 && t1.last?.game === 'ttt' && !errs.length,
+    JSON.stringify({ ttt: t1.games.ttt, last: t1.last, page: errs }));
+
+  // the red cross in the middle of a game: back to the park, the camera too; the dinosaur free again
+  await tap('.ggame[data-game="memory"]');
+  await until(`${T('kind')} === 'memory'`, 10000);
+  await state(`game.hud.xPress()`);
+  await until(`game.mode === 'play'`, 10000);
+  const out = await state(`({ cam: game.world.camFocus?.owner ?? null, frozen: game.actors.some((a) => a.frozen), el: !!document.querySelector('.gtable'), left: game.save.games.memory.left })`);
+  check('games lab: the red cross leaves the table in the middle of a game: back in the park (the camera and the dinosaur let go), nothing left on the screen',
+    !out.cam && !out.frozen && !out.el && out.left === 1, JSON.stringify(out));
+
+  // the other way in: the close-up's play pocket (that dinosaur plays: no faces at the table); the cross goes back to the close-up
+  await state(`game.openVisit(game.actors.find((a) => a.data.id === 2))`);
+  await until(`game.mode === 'visit'`, 10000);
+  const pocket = await state(`(game.hud.openPocket('play'), [...game.hud.pocket.querySelectorAll('.item')].map((b) => b.dataset.id))`);
+  await state(`game.hud._use('games')`);
+  await until(`game.mode === 'table' && ${T('phase')} === 'menu'`, 10000);
+  const fromVisit = await state(`({ actor: game.table.state.actor, via: game.table.state.via, faces: document.querySelectorAll('.gface').length, games: document.querySelectorAll('.ggame').length })`);
+  await state(`game.hud.xPress()`);
+  await until(`game.mode === 'visit'`, 10000);
+  const back = await state(`game.visit.actor?.data.id`);
+  check('games lab: the close-up\'s play pocket has the table\'s picture first; it opens the table with that dinosaur (no faces to pick); the red cross goes back to its close-up',
+    pocket[0] === 'games' && fromVisit.actor === 2 && fromVisit.via === 'visit' && fromVisit.faces === 0 && fromVisit.games === 2 && back === 2, JSON.stringify({ pocket, fromVisit, back }));
+
+  // night falls at the table: it closes; the table does not open at night
+  await state(`game.closeVisit()`);
+  await state(`game.openTable(null, 'park')`);
+  await until(`game.mode === 'table'`, 10000);
+  await state(`game.setNight(true)`);
+  await until(`game.mode === 'play'`, 10000);
+  const night = await state(`({ el: !!document.querySelector('.gtable'), again: game.openTable(null, 'park') })`);
+  check('games lab: night closes the table, and it does not open at night', !night.el && night.again === false && !errs.length, JSON.stringify({ night, page: errs }));
+  await ctx.close();
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const require = createRequire(import.meta.url);
+  const { chromium } = require('playwright');
+  const base = process.env.BASE || 'http://localhost:8123';
+  let failed = false;
+  const check = (name, ok, extra = '') => { console.log(`${ok ? '  ok ' : 'FAIL '} ${name} ${ok && !process.env.V ? '' : extra}`); if (!ok) failed = true; };
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  const T0 = Date.now();
+  await gamesSteps({ browser, base, check });
+  console.log(`games: ${((Date.now() - T0) / 1000).toFixed(0)} s`);
+  await browser.close();
+  process.exit(failed ? 1 : 0);
+}

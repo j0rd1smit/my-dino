@@ -1630,5 +1630,67 @@
     }
    ]
   }
+ },
+ {
+  "id": "games",
+  "title": "LAB: games with the dinosaurs (memory, tic-tac-toe)",
+  "test": "Not in the released game (#157). Two ways in, to compare: the purple button beside the binoculars opens the games table (pick who plays, then a game); or open a close-up, its play pocket has the same picture first (that dinosaur plays). Real rules; the dinosaur starts easy and gets a little better each time he wins. The red cross leaves. Reload with ?slot=try to keep what it learned; opening ?try=games again starts over.",
+  "save": {
+   "v": 7,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look"
+   ],
+   "stars": 0,
+   "rewards": 3,
+   "wishes": 12,
+   "playT": 900,
+   "settings": {
+    "ouch": false,
+    "poop": false
+   },
+   "labs": [
+    "games"
+   ],
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 4,
+     "xp": 130,
+     "area": "valley",
+     "tricks": [
+      "jump"
+     ]
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 7,
+     "xp": 60,
+     "area": "valley"
+    },
+    {
+     "id": 3,
+     "sp": "brachiosaurus",
+     "seed": 2,
+     "xp": 10,
+     "area": "valley"
+    }
+   ]
+  }
  }
 ]

@@ -1,0 +1,163 @@
+// The dinosaur across the table in a game of memory (#157, a lab: only in a test slot, see game.js `labOn`).
+// Real rules: the same cards, dealt once, never moved; turns; a pair found means another go; the most pairs wins.
+// The dinosaur goes easy and finds his level (owner: "his opponents should go easy on him. And if he always wins they
+// can increasingly become slightly better until they find his level"). One number per game, `s` (0 … 1), its skill:
+//   - it remembers a card it has seen, this turn, with chance p = 0.7·s (re-rolled every turn, for every card);
+//   - guessing a new card, it misses the match on purpose with chance 1 − s (the game knows the faces, nothing moves:
+//     it just guesses badly, as a grown-up does);
+//   - a game kept close: two pairs behind him it remembers less, two ahead a little more.
+// After a game: his win s += 0.05, his loss s −= 0.10, a tie nothing. So s settles where he wins about two in three.
+// Pure (no three.js, no DOM): tools/opponent-sim.mjs plays it against simulated children (npm run check).
+// Design and critique: notes/games/design.md, notes/games/critique.md.
+
+export const MEM = {
+  start: 0.15, up: 0.05, down: 0.1, tie: 0, lo: 0.02, hi: 0.9, // (a tie moves nothing: tic-tac-toe draws often, and a draw nudging it up made it too strong for a weaker child)
+  recall: 0.7, // p = recall · s
+  pairsMin: 3, pairsMax: 6,
+  morePairsAt: 0.5, // a pair is added only after he beat a dinosaur this good (pairs are length, not difficulty)
+  easeAfter: 2, ease: 0.15, // two losses in a row: the next game is played this much easier (the saved s stays)
+};
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/** A fresh record of one child against the dinosaurs at memory. */
+export function freshMem() { return { s: MEM.start, pairs: MEM.pairsMin, last: [], streak: 0, won: 0, lost: 0, tied: 0, left: 0, childFirst: true }; }
+
+/** Whatever is in a save, made safe (an old or a hand-edited save never breaks the game). */
+export function cleanMem(raw) {
+  const m = freshMem();
+  if (!raw || typeof raw !== 'object') return m;
+  const n = (v, d) => (Number.isFinite(+v) ? +v : d);
+  m.s = clamp(n(raw.s, m.s), MEM.lo, MEM.hi);
+  m.pairs = clamp(Math.round(n(raw.pairs, m.pairs)), MEM.pairsMin, MEM.pairsMax);
+  m.last = (Array.isArray(raw.last) ? raw.last : []).filter((x) => x === 1 || x === 0 || x === -1).slice(-4);
+  m.streak = clamp(Math.round(n(raw.streak, 0)), 0, 99);
+  for (const k of ['won', 'lost', 'tied', 'left']) m[k] = clamp(Math.round(n(raw[k], 0)), 0, 1e6);
+  m.childFirst = raw.childFirst !== false;
+  return m;
+}
+
+/** The skill this game is played at (after two losses in a row, an easier one). */
+export const playSkill = (m) => (m.streak >= MEM.easeAfter ? Math.max(MEM.lo, m.s - MEM.ease) : m.s);
+
+/**
+ * A game's state, as the opponent sees it: faces[i] (the pair's id), gone[i], seen[i] (turned up once, by anybody),
+ * score [his, its], s (the skill this game).
+ */
+export function deal(pairs, rnd, s) {
+  const faces = [];
+  for (let i = 0; i < pairs; i++) faces.push(i, i);
+  for (let i = faces.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [faces[i], faces[j]] = [faces[j], faces[i]]; }
+  return { faces, gone: faces.map(() => false), seen: faces.map(() => false), score: [0, 0], s };
+}
+
+const down = (g) => g.faces.map((_, i) => i).filter((i) => !g.gone[i]);
+const pick = (a, rnd) => a[Math.floor(rnd() * a.length)];
+
+/** What it remembers this turn: a map from a seen face-down card to its face. */
+export function recall(g, rnd) {
+  let p = MEM.recall * g.s;
+  const d = g.score[0] - g.score[1];
+  if (d >= 2) p -= 0.15; // he is ahead: it forgets more (a close game is the exciting one)
+  if (d <= -2) p += 0.1;
+  const know = new Map();
+  for (const i of down(g)) if (g.seen[i] && rnd() < p) know.set(i, g.faces[i]);
+  return know;
+}
+
+/** Its first card: one of a pair it remembers, else a card nobody has turned yet, else any. */
+export function firstCard(g, know, rnd) {
+  const by = {};
+  for (const [i, f] of know) (by[f] ??= []).push(i);
+  const pair = Object.values(by).find((x) => x.length === 2);
+  if (pair) return pair[0];
+  const unseen = down(g).filter((i) => !g.seen[i]);
+  return pick(unseen.length ? unseen : down(g), rnd);
+}
+
+/**
+ * Its second card, after the first (a) is face up: the match if it remembers where it is; else a guess, which at a low
+ * skill misses on purpose. `silly` says it turned a card it had seen before (it giggles at itself).
+ */
+export function secondCard(g, know, a, rnd) {
+  for (const [i, f] of know) if (i !== a && f === g.faces[a]) return { b: i, silly: false };
+  const rest = down(g).filter((i) => i !== a);
+  const unseen = rest.filter((i) => !g.seen[i]);
+  let pool = unseen.length ? unseen : rest;
+  if (rnd() > g.s) { const miss = pool.filter((i) => g.faces[i] !== g.faces[a]); if (miss.length) pool = miss; }
+  const b = pick(pool, rnd);
+  return { b, silly: g.seen[b] };
+}
+
+/** Both cards up: a pair goes to the finder (who goes again), else the turn passes. Returns true for a pair. */
+export function turnOver(g, who, a, b) {
+  g.seen[a] = g.seen[b] = true;
+  if (g.faces[a] !== g.faces[b]) return false;
+  g.gone[a] = g.gone[b] = true;
+  g.score[who]++;
+  return true;
+}
+
+export const over = (g) => g.gone.every(Boolean);
+/** 1 he won, −1 the dinosaur won, 0 a tie. */
+export const result = (g) => Math.sign(g.score[0] - g.score[1]);
+
+/**
+ * A game ended: the record moves. r = 1 | 0 | −1; left: he walked away before the end (it counts only when he was
+ * behind, as a loss: a child who drops the games he is losing would otherwise only ever report wins).
+ */
+export function endGame(m, r, { left = false, played = m.s } = {}) {
+  if (left) { m.left++; if (r >= 0) return m; }
+  if (r > 0) { m.s += MEM.up; m.won++; m.streak = 0; } else if (r < 0) { m.s -= MEM.down; m.lost++; m.streak++; } else { m.s += MEM.tie; m.tied++; m.streak = 0; }
+  m.s = Math.round(clamp(m.s, MEM.lo, MEM.hi) * 1000) / 1000;
+  m.childFirst = r < 0; // the loser starts the next one (a tie: the dinosaur)
+  m.last = [...m.last, r].slice(-4);
+  if (!m.pairs) return m; // (tic-tac-toe: no pairs)
+  if (r > 0 && !left && played >= MEM.morePairsAt && m.pairs < MEM.pairsMax) { m.pairs++; m.last = []; }
+  else if (m.last.filter((x) => x < 0).length >= 3 && m.pairs > MEM.pairsMin) { m.pairs--; m.last = []; }
+  return m;
+}
+
+// ------------------------------------------------------------------ tic-tac-toe
+// His apples against its footprints, on a 3 × 3 board. It never looks ahead: at its skill it takes a win (0.3 + 0.6·s),
+// blocks his three in a row (0.15 + 0.7·s), likes the middle (s), else a free square at random. The same record and
+// the same steps as memory (endGame), without the pairs.
+
+export const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+
+/** The square that completes a line for `who` (0 him, 1 it) on board b (null | 0 | 1 per square), or −1. */
+export function finishing(b, who) {
+  for (const L of LINES) {
+    const mine = L.filter((i) => b[i] === who).length, free = L.filter((i) => b[i] == null);
+    if (mine === 2 && free.length === 1) return free[0];
+  }
+  return -1;
+}
+
+/** The winner's line, or null. */
+export function lineOf(b) { return LINES.find((L) => b[L[0]] != null && b[L[0]] === b[L[1]] && b[L[1]] === b[L[2]]) ?? null; }
+export const tttOver = (b) => !!lineOf(b) || b.every((x) => x != null);
+/** 1 he won, −1 it won, 0 a draw (call when over). */
+export const tttResult = (b) => { const L = lineOf(b); return L ? (b[L[0]] === 0 ? 1 : -1) : 0; };
+
+/** Its square. */
+export function tttMove(b, s, rnd) {
+  const free = b.map((x, i) => (x == null ? i : -1)).filter((i) => i >= 0);
+  const win = finishing(b, 1);
+  if (win >= 0 && rnd() < 0.3 + 0.6 * s) return win;
+  const block = finishing(b, 0);
+  if (block >= 0 && rnd() < 0.15 + 0.7 * s) return block;
+  if (b[4] == null && rnd() < s) return 4;
+  // the easy lever (as memory's guess that misses on purpose): with chance 1 − s a square that builds nothing of its own,
+  // one on no line it could still finish (a grown-up playing with a toddler does the same)
+  if (rnd() > s) {
+    const open = (i) => LINES.some((L) => L.includes(i) && L.every((j) => b[j] !== 0) && L.some((j) => j !== i && b[j] === 1));
+    const tame = free.filter((i) => !open(i) && i !== win);
+    if (tame.length) return pick(tame, rnd);
+  }
+  return pick(free, rnd);
+}
+
+/** A fresh tic-tac-toe record (no pairs: the fields are shared with memory's, `pairs` is unused). */
+export function freshTtt() { return { ...freshMem(), pairs: 0 }; }
+export function cleanTtt(raw) { return { ...cleanMem(raw), pairs: 0 }; }

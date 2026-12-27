@@ -95,6 +95,10 @@ export class Hud {
     // binoculars: the view narrows to a pair of field glasses (scenes/lookout.js)
     this.lookBtn = el('button', 'round small look', svgIcon('binoculars'));
     onPress(this.lookBtn, () => game.toggleLook());
+    // the games table (#157, a lab: only in a test slot): a button beside the binoculars opens it; he picks who plays there
+    this.gamesBtn = el('button', 'round small games');
+    this.gamesBtn.hidden = true;
+    onPress(this.gamesBtn, () => game.openTable(null, 'park'));
     this.lookExit = el('button', 'round cat lookx', svgIcon('binoculars'));
     onPress(this.lookExit, () => game.closeLook()); // (a way out too; only the ✕ counts as knowing the ✕, which the hand shows)
     this.glass = el('div', 'glass');
@@ -115,7 +119,7 @@ export class Hud {
     this.xBtn = el('button', 'round xbtn', svgIcon('close'));
     this._bindX();
     const right = this.topRight = el('div', 'right');
-    right.append(this.camBtn, this.lookBtn, this.albumBtn, this.fullBtn, this.gearBtn, this.xBtn);
+    right.append(this.camBtn, this.gamesBtn, this.lookBtn, this.albumBtn, this.fullBtn, this.gearBtn, this.xBtn);
     this.top.append(this.meter, this.banner, right);
 
     // ------------------------------------------------------------- edges
@@ -278,6 +282,8 @@ export class Hud {
   /** Rebuild every picture that depends on the save (after unlocks, growth, language…). */
   refresh() {
     const G = this.game, I = G.icons;
+    this.gamesBtn.hidden = !G.labOn?.('games'); // (#157, a lab)
+    if (!this.gamesBtn.hidden && !this.gamesBtn.firstChild) this.gamesBtn.append(G.table.menuPic());
     const food = el('canvas'); food.width = food.height = 192;
     const g = food.getContext('2d');
     g.drawImage(I.item('fern'), 0, 4, 124, 124);
@@ -624,7 +630,8 @@ export class Hud {
       if (newest && ids.includes(newest)) ids = [newest, ...ids.filter((x) => x !== newest)];
       if (want && ids.includes(want)) ids = [want, ...ids.filter((x) => x !== want)];
       // (the ball picture can be dragged well out over the close-up and let go: a throw into the park, #68; a short wobble is a tap)
-      for (const id of ids) add(id, PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play', drag: id === 'catch', ...(TRICKS.includes(id) ? { fresh: id === a?.data.trickNew } : {}) });
+      if (G.labOn?.('games')) ids = ['games', ...ids]; // (#157, a lab: the games table, first in the pocket)
+      for (const id of ids) add(id, id === 'games' ? G.table.menuPic() : PLAY_ICON[id] ? I.item(PLAY_ICON[id]) : I.symbol(id), { want: id === want, cls: 'play', drag: id === 'catch', ...(TRICKS.includes(id) ? { fresh: id === a?.data.trickNew } : {}) });
     }
     if (cat === 'care') {
       // clean & heal: the sponge (once washing has come it stays, muddy or not: #72), the toothbrush, and the doctor's things for an ouch
@@ -885,7 +892,7 @@ export class Hud {
       case 'toys': G.useItem(id); break;
       case 'place': G.usePlace(id); break;
       case 'eat': V.feed(id); break;
-      case 'play': if (id === 'catch') V.toss(); else if (TRICKS.includes(id)) V.trick(id); break;
+      case 'play': if (id === 'games') G.openTable(V.actor, 'visit'); else if (id === 'catch') V.toss(); else if (TRICKS.includes(id)) V.trick(id); break;
       case 'care': if (id === 'sponge') V.sponge(); else if (id === 'brush') V.takeBrush(); else if (CARE_ITEMS.includes(id)) V.treat(id); break;
       case 'dress': G.wear(id); break;
       default: break;
@@ -1294,11 +1301,11 @@ export class Hud {
   /** The ✕ was pressed: back to the park. */
   xPress() {
     const G = this.game;
-    if (G.mode !== 'visit' && G.mode !== 'look') return;
+    if (G.mode !== 'visit' && G.mode !== 'look' && G.mode !== 'table') return;
     pop(this.xBtn);
     G.audio.sfx('pop', { gain: 0.6 });
     G.coach.done('close');
-    if (G.mode === 'visit') G.closeVisit(); else G.closeLook();
+    if (G.mode === 'visit') G.closeVisit(); else if (G.mode === 'table') G.closeTable(); else G.closeLook();
   }
 
   // the microphone's level ring sits round the door now that the megaphone is gone (#52)

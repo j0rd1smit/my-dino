@@ -41,6 +41,7 @@ export const STAGE = {
   travel: ['off', 'away', 'mode', 'night', 'scene', 'show', 'flying'], // going to another place
   look: ['off', 'away', 'mode', 'scene', 'show', 'flying'], // the binoculars
   visit: ['away', 'show', 'scene', 'present', 'flying'], // a close-up (also from the binoculars; a present shuts it, #66)
+  table: ['away', 'show', 'scene', 'present', 'flying', 'night'], // the games table (#157, a lab)
   moon: ['away', 'show', 'flying', 'scene'], // the moon button (the sun only checks 'away')
   game: ['off', 'mode', 'night', 'away', 'scene', 'show', 'present', 'flying', 'held'], // their games, the kite, the rope (#21)
   learn: ['mode', 'night', 'still', 'away', 'scene', 'show', 'flying', 'held'], // a trick shown after growing up (#108)

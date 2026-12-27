@@ -34,6 +34,8 @@ import { holidayDue, holidayBoxed, boxOf } from './holidays.js';
 import { Visit } from './scenes/visit.js';
 import { Learning } from './dino/learn.js';
 import { Lookout } from './scenes/lookout.js';
+import { Table } from './scenes/table.js';
+import { SLOT } from './engine/slot.js';
 import { Sights } from './world/sights.js';
 import { Visitors } from './world/visitors.js';
 
@@ -144,6 +146,7 @@ export class Game {
     this.held = null; // { id, t }: a food the child has taken from the tray and not given to anybody yet
     this.sights = new Sights(this); // far things to find with the binoculars
     this.lookout = new Lookout(this);
+    this.table = new Table(this); // the games table (#157): a lab, see labOn
     // squabbles and small ouches (dino/care.js): rare, never two at a time, and not in the first minutes
     this.squabble = null;
     this.careK = Math.max(1, Math.min(60, Number(this.params.get('care')) || 1)); // ?care=N: N times as often (for tests)
@@ -365,7 +368,7 @@ export class Game {
   _cameraOwner() {
     const F = this.world.camFocus;
     if (!F) return;
-    const live = F.owner === 'visit' ? this.mode === 'visit' : F.owner === 'grow' ? !!this.growShow : F.owner === 'reward' ? !!this.rewards.active
+    const live = F.owner === 'visit' ? this.mode === 'visit' : F.owner === 'table' ? this.mode === 'table' : F.owner === 'grow' ? !!this.growShow : F.owner === 'reward' ? !!this.rewards.active
       : this.mode === 'visit' || !!this.growShow || !!this.rewards.active; // (no owner named: any of them)
     if (!live) this._endCloseUp();
   }
@@ -1327,6 +1330,7 @@ export class Game {
     this.hud.closeTray();
     if (this.mode === 'visit') this.closeVisit();
     if (this.mode === 'look') this.closeLook();
+    if (this.mode === 'table') this.closeTable();
     this.world.resetZoom();
     // a gift box, a nest or a big present in the park (standing, or still dropping in) sleeps out of sight: a box that
     // stood there all night and did nothing at a tap looked broken (#128, owner). It stays in the save and lands from
@@ -1718,6 +1722,44 @@ export class Game {
 
   toggleLook() { if (this.mode === 'look') this.closeLook(); else this.openLook(); }
 
+  // ------------------------------------------------------------ labs
+  /**
+   * A lab (something being tried, not released): only in a test slot (engine/slot.js: ?try=<id> or ?slot=<name>), and
+   * only when the slot's save lists it (a scenario's "labs") or the address asks for it (?labs=games, with a slot). The
+   * child's own park has no slot, so a lab can never show there, whatever a save carries (#157, notes/games/).
+   */
+  labOn(name) {
+    if (!SLOT) return false;
+    const url = new URLSearchParams(location.search).get('labs')?.split(',') ?? [];
+    return url.includes(name) || (Array.isArray(this.save.labs) && this.save.labs.includes(name));
+  }
+
+  // ------------------------------------------------------------ the games table (#157, a lab)
+  /** a: who plays (from the close-up: that one); null: he picks at the table (the park's button). */
+  openTable(a = null, via = 'park') {
+    if (!this.labOn('games') || this.mode === 'table' || !this.director.free('table') || this.night) return false;
+    if (a && (a.asleep || a.removed)) a = null;
+    if (this.mode === 'visit') this.closeVisit();
+    if (this.mode === 'look') this.closeLook();
+    this.hud.closeTray();
+    this.world.resetZoom();
+    this.select(null);
+    this.setMode('table');
+    this.table.open(a, via);
+    this.audio.sfx('whoosh');
+    return true;
+  }
+
+  closeTable() {
+    if (this.mode !== 'table') return;
+    const back = this.table.via === 'visit' ? this.table.actor : null;
+    this.table.close();
+    this._endCloseUp('table');
+    this.setMode('play');
+    this.audio.sfx('pop', { gain: 0.5 });
+    if (back && !back.removed && !back.asleep && !this.night) this.openVisit(back, 'tap'); // (from the close-up: back to it)
+  }
+
   /** Fingers while the binoculars are up: one slides the view, two zoom. */
   _lookPointers() {
     const ps = [...this.pointers.values()].filter((P) => P.kind === 'look');
@@ -1920,7 +1962,7 @@ export class Game {
     this.audio.unlock();
     const ray = this._ray(e.clientX, e.clientY);
     if (this.rewards.active) { this.rewards.pointer(ray); return; }
-    if (this.mode === 'intro') return;
+    if (this.mode === 'intro' || this.mode === 'table') return; // (the games table takes its own fingers: scenes/table.js)
     // a thought bubble is drawn in front of everything: a tap on it is "show me" (#134): the pocket that helps opens with
     // the thing ringed (Wishes.showMe). With food in his hand, a tap on a hungry one's bubble gives it to that one.
     const bub = this.mode === 'play' && !(this.present && this._onPresent(ray)) ? this.fx.bubbleAt(e.clientX, e.clientY) : null;
@@ -2362,6 +2404,7 @@ export class Game {
     this.visit.update(dt);
     this.sights.update(dt);
     this.lookout.update(dt);
+    this.table.update(dt);
     this._careStep(dt);
     this.together.update(dt);
     this.wishes.update(dt);
