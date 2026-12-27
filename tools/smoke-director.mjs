@@ -19,6 +19,7 @@ const EXPECTED = {
   visit: 'away show scene present flying', moon: 'away show flying scene', game: 'off mode night away scene show present flying held',
   learn: 'mode night still away scene show flying held', visitor: 'off mode night still away scene show present flying', care: 'mode night still scene show',
   weather: 'off mode night scene show', garden: 'off mode night still scene show', coach: 'off scene show away flying', arrive: 'mode night scene show',
+  table: 'away show scene present flying night', // (#157, the games table: a lab)
   wish: 'off night scene show', whistle: 'mode night away present flying scene show',
 };
 

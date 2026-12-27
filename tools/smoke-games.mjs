@@ -43,8 +43,10 @@ export async function gamesSteps({ browser, base, check }) {
   const pick = await state(`({ faces: document.querySelectorAll('.gface').length, games: document.querySelectorAll('.ggame').length, bar: getComputedStyle(game.hud.bar).visibility, actor: game.table.state.actor })`);
   if (pick.actor !== 1) await tap('.gface[data-id="1"]');
   await until(`${T('actor')} === 1 && game.world.camFocus?.owner === 'table'`, 10000);
-  const seated = await state(`(() => { const a = game.actors.find((x) => x.data.id === 1), v = a.pos.clone().setY(a.model.dims.height * a.model.scale * 0.6).project(game.camera); return { games: document.querySelectorAll('.ggame').length, frozen: a.frozen, x: +v.x.toFixed(2), y: +v.y.toFixed(2) }; })()`);
-  check('games lab: the button beside the binoculars opens the table (the park\'s buttons go) with somebody seated at once and the two games; the faces swap who plays (it stands in the top half of the picture)',
+  await state('window.__t0 = game.time');
+  await until('game.time > __t0 + 2', 10000); // (it turns to face him first)
+  const seated = await state(`(() => { const a = game.actors.find((x) => x.data.id === 1), v = a.model.boneWorld('head', a.pos.clone()).project(game.camera); return { games: document.querySelectorAll('.ggame').length, frozen: a.frozen, x: +v.x.toFixed(2), y: +v.y.toFixed(2) }; })()`);
+  check('games lab: the button beside the binoculars opens the table (the park\'s buttons go) with somebody seated at once and the two games; the faces swap who plays (its head in the top half of the picture)',
     pick.faces === 3 && pick.games === 2 && pick.actor != null && pick.bar === 'hidden' && seated.games === 2 && seated.frozen && Math.abs(seated.x) < 0.5 && seated.y > 0, JSON.stringify({ pick, seated }));
 
   // memory: his first turn misses (two different cards), then the dinosaur plays; after that he finds every pair he can
