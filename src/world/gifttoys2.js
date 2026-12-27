@@ -9,8 +9,9 @@
 //
 // The ball pit: a round blow-up ring full of coloured balls. A tap: balls fly up with a pop, and a little one (a baby or
 // a kid) runs over, dives in, is gone under the balls … and pops its head out giggling, then climbs out. A wish brings
-// whoever wished (a grown-up only sits in it, up to its tummy). With nobody free the balls fly up anyway. Pays once for
-// what he did, like the kite.
+// whoever wished. With no little one free a grown-up comes (#162: late in the game a park may hold only grown-ups): it
+// sits in it up to its tummy, its head above the balls, and splashes them about for a few seconds, giggling, then climbs
+// out. With nobody free the balls fly up anyway. Pays once for what he did, like the kite.
 //
 // The Items methods are here (GIFT_TOYS2, mixed into Items.prototype by items.js); actor.js calls bowlStep and pitStep in
 // the states 'tobowl', 'bowl', 'topit' and 'pit'.
@@ -414,14 +415,16 @@ export const GIFT_TOYS2 = {
     return true;
   },
 
-  /** A little one comes to dive in (the one that wished for it first, whatever its size). null: nobody free. */
+  /** A little one comes to dive in (the one that wished for it first, whatever its size; no little one free: a grown-up
+   * comes to sit in it and splash, #162). null: nobody free. */
   _pitCall(s, fan = null) {
     const G = this.game;
     if (!s || s.gone || !s.landed || s.claimedBy || s.user || G.mode !== 'play' || G.night) return null;
     const free = G.actors.filter((a) => this._kiteFree(a));
     const wish = free.find((a) => { const w = G.wishes.of(a); return w?.kind === 'play' && w.item === 'ballpit'; });
     const small = free.filter((a) => a.stage < 2);
-    const a = fan && free.includes(fan) ? fan : wish ?? small.reduce((m, o) => (!m || o.distTo(s.pos) < m.distTo(s.pos) ? o : m), null);
+    const near = (l) => l.reduce((m, o) => (!m || o.distTo(s.pos) < m.distTo(s.pos) ? o : m), null);
+    const a = fan && free.includes(fan) ? fan : wish ?? near(small) ?? near(free);
     s.fan = null;
     if (!a) return null;
     s.claimedBy = a; a.stop(); a.toy = s;
@@ -443,7 +446,7 @@ export const GIFT_TOYS2 = {
     s.claimedBy = null; s.user = a;
     a.setState('pit'); a.target = null;
     const h = a.model.dims.height * a.model.scale, big = a.stage >= 2;
-    a.pitD = { t: 0, from: a.pos.clone(), mid: s.pos.clone(), sink: big ? h * 0.35 : h * 1.3 + 0.1, peek: h * 0.12, tickle: 0, done: {} };
+    a.pitD = { t: 0, big, from: a.pos.clone(), mid: s.pos.clone(), sink: big ? h * 0.35 : h * 1.3 + 0.1, peek: h * 0.12, tickle: 0, done: {} };
     a.facePoint(s.pos);
   },
 
@@ -473,14 +476,30 @@ export const GIFT_TOYS2 = {
       else if (s.byChild) { s.byChild = false; if (G.time - s.byAt < 30) { a.reward('play', 1, 36); s.paidAt = G.time; } } // (he brought it or tapped it: once)
       this.pitDives = (this.pitDives ?? 0) + 1; // (tests)
     }
-    if (!D.up && t < 1.6 && D.tickle <= 0) { a.hopY = -D.sink; return; } // under the balls: gone … (a tap brings it up at once)
-    if (!D.up) { D.up = t; s.toss(7, null, null, 3); a.faceCamera(); a.say('giggle'); G.audio.sfx('boing', { gain: 0.5 }); G.fx.stars(_v.set(a.pos.x, PIT_TOP + 0.6, a.pos.z), 3); }
-    const u = clamp((t - D.up) / 0.18, 0, 1);
-    a.hopY = -D.sink + (D.sink - D.peek) * ease(u) + 0.06 * Math.abs(Math.sin(t * 5));
-    P.jaw = 0.35; P.lidL = 0.5; P.headTilt = 0.25 * Math.sin(t * 3); P.wiggle = 1;
-    if (D.tickle > 0) { D.tickle -= dt; P.wiggle = 1; a.hopY += 0.12 * Math.sin(Math.PI * Math.max(0, D.tickle) / 0.5); }
-    if ((D.gig = (D.gig ?? 1) - dt) < 0) { D.gig = 1.1; a.say(Math.random() < 0.7 ? 'giggle' : 'happy'); }
-    const outAt = D.up + 2.4;
+    if (D.big) { // a grown-up sits in it, its head above the balls, and splashes them about (#162)
+      if (!D.up) { D.up = t; a.faceCamera(); a.say('giggle'); }
+      a.hopY = -D.sink + 0.05 * Math.abs(Math.sin(t * 4));
+      P.jaw = 0.35; P.lidL = 0.4; P.headTilt = 0.35 * Math.sin(t * 4); P.armWave = 1; P.tailLift = 0.5; P.wiggle = 1;
+      if ((D.spl = (D.spl ?? 0.2) - dt) <= 0) { // a splash this side, then that side
+        D.spl = 0.75; D.side = -(D.side ?? 1);
+        const c = G.camera.position, d = _w.set(c.z - s.pos.z, 0, s.pos.x - c.x).normalize();
+        s.toss(5, s.pos.x + d.x * 0.45 * D.side, s.pos.z + d.z * 0.45 * D.side, 3.4); G.audio.sfx('pop', { gain: 0.5 });
+        this.pitSplashes = (this.pitSplashes ?? 0) + 1; // (tests)
+      }
+      if (D.tickle > 0) { D.tickle -= dt; a.hopY += 0.12 * Math.sin(Math.PI * Math.max(0, D.tickle) / 0.5); }
+      if ((D.gig = (D.gig ?? 1) - dt) < 0) { D.gig = 1.1; a.say(Math.random() < 0.7 ? 'giggle' : 'happy'); }
+      if (t < D.up + 3.4) return;
+    }
+    if (!D.big && !D.up && t < 1.6 && D.tickle <= 0) { a.hopY = -D.sink; return; } // under the balls: gone … (a tap brings it up at once)
+    if (!D.big) { // a little one: up it pops, its head out, giggling
+      if (!D.up) { D.up = t; s.toss(7, null, null, 3); a.faceCamera(); a.say('giggle'); G.audio.sfx('boing', { gain: 0.5 }); G.fx.stars(_v.set(a.pos.x, PIT_TOP + 0.6, a.pos.z), 3); }
+      const u = clamp((t - D.up) / 0.18, 0, 1);
+      a.hopY = -D.sink + (D.sink - D.peek) * ease(u) + 0.06 * Math.abs(Math.sin(t * 5));
+      P.jaw = 0.35; P.lidL = 0.5; P.headTilt = 0.25 * Math.sin(t * 3); P.wiggle = 1;
+      if (D.tickle > 0) { D.tickle -= dt; P.wiggle = 1; a.hopY += 0.12 * Math.sin(Math.PI * Math.max(0, D.tickle) / 0.5); }
+      if ((D.gig = (D.gig ?? 1) - dt) < 0) { D.gig = 1.1; a.say(Math.random() < 0.7 ? 'giggle' : 'happy'); }
+    }
+    const outAt = D.up + (D.big ? 3.4 : 2.4);
     if (t < outAt) return;
     if (!D.out) { // out it climbs: a hop over the rim, towards him
       const c = G.camera.position, d = _w.set(c.x - s.pos.x, 0, c.z - s.pos.z).normalize();

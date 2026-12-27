@@ -254,6 +254,15 @@ export async function giftsSteps({ browser, base, check }) {
   const paidP = await wait('!game.wishes.of(__g.by("trex"))', 20000);
   const wstP = await state('({ stars: game.save.stars - __st, in: game.items.pits[0]?.user?.data.sp ?? null })');
   check('…the grown-up that wished for the ball pit gets in when he brings it, and the wish pays', wishP && paidP && wstP.stars >= 1, JSON.stringify({ wishP, paidP, ...wstP }));
+  // only grown-ups free (#162): the nearest comes, sits in it with its head above the balls, splashes them about (a star),
+  // and climbs out
+  await wait('game.actors.every((a) => !["topit", "pit"].includes(a.state))', 15000);
+  const bigs = await state(`(() => { __g.quiet(); const g = game.actors.filter((a) => a.stage >= 2).map((a) => a.data.sp); __g.only(...g); game.items.clear(); window.__st = game.save.stars; window.__sp0 = game.items.pitSplashes ?? 0; game.useItem('ballpit', null, null); window.__p = game.items.pits[0]; return g; })()`);
+  const sat = await wait('__p.user && __p.user.pitD?.up', 20000);
+  const head = await state('__p.user ? +(__p.user.hopY + __p.user.model.dims.height * __p.user.model.scale).toFixed(2) : null');
+  const outB = await wait('!__p.user && game.actors.every((a) => !["topit", "pit"].includes(a.state))', 15000);
+  const bp = await state('({ splashes: (game.items.pitSplashes ?? 0) - __sp0, stars: game.save.stars - __st })');
+  check('…with only grown-ups free one comes, sits in it with its head above the balls, splashes them about (a star) and climbs out', bigs.length > 0 && sat && head > 0.3 && bp.splashes >= 3 && bp.stars === 1 && outB, JSON.stringify({ bigs, sat, head, outB, ...bp }));
 
   // the toy cap counts them; the pins are carried like the drum (quietly: nobody comes, no star), the pit put away in the toy box
   await wait('game.actors.every((a) => !["topit", "pit"].includes(a.state))', 10000);
