@@ -42,7 +42,7 @@ const wOf = (txt) => { try { return JSON.parse(txt)?.w ?? null; } catch { return
 const keepAside = (key, txt) => { try { if (txt && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ at: Date.now(), save: txt })); } catch { /* full: carry on */ } };
 export const SAVE_VERSION = 7;
 /** The places, in the order they open; every one is an area with its own dinosaurs (the same ids as world.js THEMES: checked by tools/check.mjs). */
-export const AREA_IDS = ['valley', 'beach', 'snow', 'desert', 'jungle']; // (append only: links carry them by number, the scenery is seeded by it)
+export const AREA_IDS = ['valley', 'beach', 'snow', 'desert', 'jungle', 'island']; // (append only: links carry them by number, the scenery is seeded by it)
 /** How many dinosaurs live in one area: the same on every screen, so a park moved to another device fits (owner, December 2026). */
 export const AREA_ROOM = 4;
 /** The areas he has: the valley, and every place a gift box (or an egg that fitted nowhere else) opened. */
@@ -499,6 +499,7 @@ export const LINK_IDS = [
   'microraptor', 'mosasaur', 'rhamphorhynchus', 'pachyrhinosaurus', 'dimetrodon', // (the second five later sights, December 2026)
   'hotairballoon', 'backpack', 'conch', 'bowling', 'toadstool', 'carousel', 'moustache', 'lighthouse', 'fairylights', 'hardhat', 'ballpit', 'digger', // (the longer ladder's second wave, rungs 73–84, December 2026)
   'dilophosaurus', 'therizinosaurus', 'stones', 'fruittree', // (December 2026, the second wave of species and their favourite things)
+  'skigoggles', 'island', 'tutu', 'treasure', 'knight', 'snowglobe', // (the third wave, rungs 85–90, December 2026: the sixth place among them)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);

@@ -404,6 +404,48 @@ const HATS = {
     }
     return g;
   },
+  /**
+   * A shiny silver knight's helmet: a round dome with a ridge over the top, a band with rivets, its visor pushed up over
+   * the front (two dark eye slits on it: the dinosaur's own eyes stay free below) and a big red plume that sways as it
+   * walks. Bright silver with a dark rim, so it shows on a grey or white dinosaur too.
+   */
+  knight() {
+    const g = new THREE.Group();
+    const steel = M(0xd8dee6, { metalness: 0.35, roughness: 0.22 }), dark = M(0x6f7884, { metalness: 0.3, roughness: 0.35 }), slit = M(0x1c2028, { roughness: 0.6 });
+    const red = M(0xe0222e, { roughness: 0.7 }), gold = M(0xffc21f, { metalness: 0.5, roughness: 0.3 });
+    // the dome, a little pointed at the top
+    const dome = new THREE.SphereGeometry(0.4, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), dp = dome.attributes.position;
+    for (let i = 0; i < dp.count; i++) { const y = dp.getY(i) / 0.4; dp.setY(i, dp.getY(i) * (1 + 0.28 * y * y * y)); }
+    dome.computeVertexNormals();
+    g.add(mesh(dome, steel, [0, 0.02, 0], [0, 0, 0], [1, 1, 1.06]));
+    g.add(mesh(new THREE.CylinderGeometry(0.412, 0.42, 0.09, 30, 1, true), dark, [0, 0.05, 0], [0, 0, 0], [1, 1, 1.06])); // the band round its foot
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.add(mesh(new THREE.SphereGeometry(0.022, 6, 4), steel, [Math.cos(a) * 0.425, 0.05, Math.sin(a) * 0.45])); } // rivets
+    g.add(mesh(new THREE.TorusGeometry(0.405, 0.028, 6, 30, Math.PI), steel, [0, 0.02, 0], [0, Math.PI / 2, 0], [1, 1.28, 1.06])); // a ridge over the top, front to back
+    // the visor, pushed up: a curved plate hinged at the sides, lying up over the front of the dome, with its eye slits
+    const vis = new THREE.Group();
+    vis.position.set(0, 0.12, 0);
+    vis.rotation.x = -0.95;
+    const plate = new THREE.CylinderGeometry(0.44, 0.44, 0.2, 24, 1, true, -Math.PI * 0.42, Math.PI * 0.84);
+    vis.add(mesh(plate, M(0xc9d0d9, { metalness: 0.35, roughness: 0.25, side: THREE.DoubleSide }), [0, 0.02, 0], [0, 0, 0], [1, 1, 1.08]));
+    vis.add(mesh(new THREE.TorusGeometry(0.44, 0.016, 5, 24, Math.PI * 0.84), dark, [0, 0.12, 0], [Math.PI / 2, 0, Math.PI * 0.08], [1, 1.08, 1])); // its rim
+    for (const sd of [1, -1]) { const a = sd * 0.32; vis.add(mesh(new THREE.BoxGeometry(0.17, 0.035, 0.03), slit, [Math.sin(a) * 0.45, 0.04, Math.cos(a) * 0.47], [0, a, 0])); } // the eye slits
+    for (const sd of [1, -1]) vis.add(mesh(new THREE.SphereGeometry(0.035, 8, 6), gold, [sd * 0.41, 0.02, 0.17])); // its hinges
+    g.add(vis);
+    // the plume: a holder on top and a big tuft of red feathers curving back; it sways as it walks
+    g.add(mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.1, 10), gold, [0, 0.54, -0.02]));
+    const plume = new THREE.Group();
+    plume.position.set(0, 0.58, -0.02);
+    for (let k = 0; k < 7; k++) {
+      const a = -0.5 + (k / 6) * 1.0, f = new THREE.Group(); // fanned out side to side, each curving backwards
+      f.rotation.set(-0.35 - 0.25 * Math.abs(a), 0, a * 0.55);
+      const len = 0.68 - Math.abs(a) * 0.2;
+      f.add(mesh(new THREE.SphereGeometry(1, 10, 8), k % 2 ? red : M(0xff4a4a, { roughness: 0.7 }), [0, len * 0.5, -len * 0.2], [-0.4, 0, 0], [0.09, len * 0.5, 0.075]));
+      plume.add(f);
+    }
+    plume.userData.swing = { axis: 'x', rest: 0, k: 0.22, ph: 0.4 };
+    g.add(plume);
+    return g;
+  },
 
   // ---- holiday gifts (src/holidays.js): they come the week round a holiday, outside the ladder ----
   santahat() { // a floppy red Santa hat: a thick white furry cuff, the top flops over backwards and its white pompom swings as it walks
@@ -1008,6 +1050,64 @@ function capeSheet(model) {
   return sheet;
 }
 
+/**
+ * A pink frilly tutu round the hips: a satin waistband just in front of the hips and three tiers of pleated tulle that
+ * stand out from the body and back over the hips, deep pink inside to pale pink at the hem, the hem in scallops. Like
+ * the cape it is skinned to the dinosaur's own bones (it sways with the hips in every pose) and keeps clear of what
+ * grows on the back: a slit where plates, a sail, a feather mane or a row of spikes stand up, lifted over low armour
+ * and over side spikes.
+ */
+const TUTU_IN = 0xff5fae, TUTU_MID = 0xff9bcf, TUTU_HEM = 0xffd3ea, TUTU_BAND = 0xff3f9a;
+function tutuSheet(model) {
+  const A = model.built.anchors.body;
+  const sW = lerp(A.sHip, A.sChest, 0.2); // the waist
+  const bumps = backBumps(model), c = clearance(bumps, sW - 0.12, sW + 0.04);
+  let spikes = 0; // (side spikes at the hips: the frills go over them)
+  for (const b of bumps) if (b.tall && b.th0 >= 0.1 && b.hi >= sW - 0.12 && b.lo <= sW + 0.04) spikes = Math.max(spikes, b.h);
+  const ring = A.at(sW, 0).r, R = Math.min((ring.w + ring.ht) / 2, (ring.ht + ring.hb) * 0.55); // (not by the width alone: an Ankylosaurus is wide and low)
+  const lift0 = c.lift + R * 0.03;
+  const thIn = c.gap ? c.gap + 0.06 : 0;
+  const sheet = new Sheet();
+  const pt = (s, th, lift, hex) => { const S = A.at(s, th, lift); return sheet.v(S.p, hex, S.w); };
+  const N = c.gap ? 46 : 48; // (round the body: an even number, so the pleats go in and out)
+  const thAt = (j) => lerp(thIn, Math.PI * 2 - thIn, j / N);
+  const sideUp = (th) => { const k = THREE.MathUtils.smoothstep(Math.abs(Math.sin(th)), 0.5, 0.85); return spikes * 0.85 * k; }; // (smooth round the body: no tear where it starts)
+  // the tiers, the outermost first: each starts a little further back, stands out a little further and is a little paler
+  for (const [k, back, out, len] of [[2, 0.02, 0.82, 0.75], [1, 0.0, 0.66, 0.6], [0, -0.02, 0.48, 0.46]]) {
+    const span = (R * len) / A.L, s0 = sW - (R * back) / A.L, rows = [];
+    for (let i = 0; i <= 5; i++) {
+      const u = i / 5, row = [];
+      for (let j = 0; j <= N; j++) {
+        const th = thAt(j), pleat = (j % 2 ? 1 : -0.4) * R * 0.09 * u, scal = Math.abs(Math.sin(th * 7)) * 0.16 * u * u;
+        const s = s0 - span * u * (1 + scal), lift = lift0 + sideUp(th) + R * (out * Math.pow(u, 0.8) + k * 0.05) + pleat; // (over side spikes from the waist on)
+        const hex = i === 5 ? TUTU_HEM : u > 0.5 ? (k === 0 ? TUTU_MID : TUTU_HEM) : k === 2 ? TUTU_IN : TUTU_MID;
+        row.push(pt(s, th, lift, hex));
+      }
+      rows.push(row);
+    }
+    sheet.grid(rows);
+  }
+  // the satin waistband
+  const a = (R * 0.1) / A.L, band = [[], []];
+  for (let j = 0; j <= N; j++) { const th = thAt(j), up = sideUp(th); band[0].push(pt(sW + a, th, lift0 + up + R * 0.04, TUTU_BAND)); band[1].push(pt(sW - a, th, lift0 + up + R * 0.06, TUTU_BAND)); }
+  sheet.grid(band);
+  return sheet;
+}
+
+/** The tutu for the pocket picture: a flat frilly ring seen a little from above, the waistband in the middle. */
+function tutuFlat() {
+  const g = new THREE.Group();
+  for (const [k, r0, r1, y, hex] of [[2, 0.2, 0.62, 0, TUTU_HEM], [1, 0.2, 0.5, 0.03, TUTU_MID], [0, 0.2, 0.38, 0.06, TUTU_IN]]) {
+    const geo = new THREE.RingGeometry(r0, r1, 48, 2), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getY(i), a = Math.atan2(z, x), d = Math.hypot(x, z), f = (d - r0) / (r1 - r0), sc = 1 + 0.08 * f * Math.abs(Math.sin(a * 7)); p.setXYZ(i, Math.cos(a) * d * sc, y + f * 0.04 * Math.sin(a * 24 + k), Math.sin(a) * d * sc); }
+    geo.computeVertexNormals();
+    g.add(mesh(geo, M(hex, { roughness: 0.75, side: THREE.DoubleSide })));
+  }
+  g.add(mesh(new THREE.TorusGeometry(0.2, 0.045, 8, 32), M(TUTU_BAND, { roughness: 0.4 }), [0, 0.08, 0], [Math.PI / 2, 0, 0]));
+  g.rotation.x = 0.55;
+  return new THREE.Group().add(g);
+}
+
 /** The cape for the pocket picture: hanging from its collar, seen from behind, the sides curling away. */
 function capeHanging() {
   const sheet = new Sheet();
@@ -1157,6 +1257,14 @@ const BODY = {
     }
     return out;
   },
+  tutu(model) {
+    const m = new THREE.SkinnedMesh(tutuSheet(model).geometry(), sheetMat());
+    m.castShadow = true;
+    m.frustumCulled = false;
+    model.mesh.add(m);
+    m.bind(model.mesh.skeleton, model.mesh.bindMatrix); // (skinned like the cape: it sways with the hips)
+    return [m];
+  },
   cape(model) {
     const m = new THREE.SkinnedMesh(capeSheet(model).geometry(), sheetMat());
     m.castShadow = true;
@@ -1185,6 +1293,7 @@ const BODY = {
 /** Stand-ins for the pocket pictures. */
 const BODY_PREVIEW = {
   cape: capeHanging,
+  tutu: tutuFlat,
   backpack() { // standing up, its pocket to the front, the loop on top, two straps showing at its sides
     const g = new THREE.Group(), turn = new THREE.Group(), p = packMesh(0.62);
     p.rotation.x = Math.PI / 2; turn.rotation.z = Math.PI; turn.add(p); g.add(turn);
@@ -1256,6 +1365,10 @@ function eyeGroup(e, d) {
   grp.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(e.dir, new V3(), new V3(0, 1, 0)));
   return grp;
 }
+
+/** The ski goggles' mirrored lens: its colours are the vertices' (a gradient and a glint), a little glow keeps it bright in the shade. */
+let skiLens = null;
+const skiLensMat = () => (skiLens ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.15, emissive: 0x3a1400, side: THREE.DoubleSide }));
 
 const FACE = {
   /**
@@ -1344,6 +1457,68 @@ const FACE = {
       return mesh(fatTube(new THREE.CatmullRomCurve3(P), (t) => W * (0.1 + 0.14 * Math.exp(-(((t - 0.28) / 0.18) ** 2))), 56, 10), brown);
     };
     g.add(half(1), half(-1));
+    return g;
+  },
+
+  /**
+   * Big ski goggles (meant for the snow): over each eye a wide rounded lens, mirrored orange (yellow at the top, red at
+   * the bottom, a white glint across it) in a fat white frame, a white band over the snout between them as the glasses'
+   * bridge lies, and a black strap with a rainbow stripe from each lens back along the side of the head (never over the
+   * top: a band over the head reads as headphones, #129).
+   */
+  skigoggles(model) {
+    const g = new THREE.Group(), eyes = model.built.eyes, r0 = eyes[0].r;
+    const white = M(0xf6f8fa, { roughness: 0.4 }), strap = M(0x23252c, { roughness: 0.8 }), stripe = M(0xff5a2a, { roughness: 0.6 });
+    const lens = skiLensMat();
+    const bridge = glassesBridge(model.built), A = model.built.anchors;
+    const ends = [];
+    const outline = (hw, hh, n = 32) => { const pts = []; for (let i = 0; i <= n; i++) { const t = (i / n) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); pts.push([Math.sign(c) * Math.abs(c) ** 0.6 * hw, Math.sign(s) * Math.abs(s) ** 0.75 * hh]); } return pts; };
+    for (const e of eyes) {
+      const r = e.r, grp = eyeGroup(e, 0.75), HW = r * 1.85, HH = r * 1.22, F = r * 0.38; // (wide, not tall: a frame high over the skull would read as headphones, check-outfits)
+      const back = e.side >= 0 ? 1 : -1; // (as the mask: the group's x points backwards on the right eye, forwards on the left)
+      const inner = outline(HW, HH), outer = outline(HW + F, HH + F);
+      const sh = new THREE.Shape(), hole = new THREE.Path();
+      outer.forEach(([x, y], i) => sh[i ? 'lineTo' : 'moveTo'](x, y));
+      [...inner].reverse().forEach(([x, y], i) => hole[i ? 'lineTo' : 'moveTo'](x, y));
+      sh.holes.push(hole);
+      grp.add(mesh(new THREE.ExtrudeGeometry(sh, { depth: r * 0.34, bevelEnabled: true, bevelThickness: r * 0.08, bevelSize: r * 0.08, bevelSegments: 2, curveSegments: 4 }), white, [0, 0, -r * 0.22]));
+      const ls = new THREE.Shape(); inner.forEach(([x, y], i) => ls[i ? 'lineTo' : 'moveTo'](x, y));
+      const lg = new THREE.ShapeGeometry(ls, 4), lp = lg.attributes.position, lc = [];
+      const top = new THREE.Color(0xffd23f), mid = new THREE.Color(0xff7a1a), bot = new THREE.Color(0xe8264a), c = new THREE.Color();
+      for (let i = 0; i < lp.count; i++) { // the mirror: yellow at the top through orange to red, a bright glint across it
+        const y = lp.getY(i) / HH, x = lp.getX(i) / HW;
+        if (y > 0) c.copy(mid).lerp(top, y); else c.copy(mid).lerp(bot, -y);
+        const glint = Math.exp(-(((x * 0.7 + y - 0.35) / 0.16) ** 2)) * 0.7;
+        c.lerp(new THREE.Color(0xffffff), glint);
+        lc.push(c.r, c.g, c.b);
+      }
+      lg.setAttribute('color', new THREE.Float32BufferAttribute(lc, 3));
+      grp.add(mesh(lg, lens, [0, 0, r * 0.05]));
+      g.add(grp);
+      if (bridge) { const to = bridge.mid.clone().sub(grp.position), dn = e.dir; to.addScaledVector(dn, -to.dot(dn)).normalize(); ends.push(grp.position.clone().addScaledVector(to, HW + F * 0.6)); }
+      else ends.push(grp.position.clone().add(new V3(-e.side * (HW + F * 0.6), 0, 0)));
+      // the strap: from the lens's back edge back along the side of the head, lying a little off the skin
+      grp.updateMatrix();
+      const from = new V3(back * (HW + F * 0.5), 0, -r * 0.1).applyMatrix4(grp.matrix); // (in the head's frame, as the lens)
+      const pts = [from];
+      if (A?.hatAt && A.hat) {
+        const up = A.hat.up.clone().normalize(), fwd = A.hat.fwd.clone().normalize(), eyeT = A.hat.eyeT, len = A.hat.len;
+        const t0 = eyeT + from.clone().sub(e.pos).dot(fwd) / len;
+        const h0 = A.hatAt(Math.max(0.02, t0)), k = from.clone().sub(h0.pos.clone().addScaledVector(up, -h0.y)).dot(up); // (its height over the head's axis, kept)
+        for (let j = 1; j <= 5; j++) {
+          const t = Math.max(0.02, t0 - (j / 5) * Math.min(0.32, t0 - 0.02)), h = A.hatAt(t), axis = h.pos.clone().addScaledVector(up, -h.y);
+          pts.push(axis.addScaledVector(up, k).add(new V3(e.side * (h.w + r * 0.4), 0, 0))); // (outside the skull's widest: behind the eyes the cheeks bulge)
+        }
+      } else pts.push(from.clone().add(new V3(e.side * r * 0.3, 0, -r * 2.5)), from.clone().add(new V3(e.side * r * 0.5, 0, -r * 4)));
+      const path = new THREE.CatmullRomCurve3(pts);
+      g.add(mesh(new THREE.TubeGeometry(path, 24, r * 0.3, 8), strap));
+      g.add(mesh(new THREE.TubeGeometry(path, 24, r * 0.12, 6), stripe, [e.side * r * 0.22, 0, 0])); // a bright stripe along its outside
+    }
+    const tube = r0 * 0.45; // the band over the snout, as the glasses' bridge lies
+    const pts = bridge
+      ? [ends[0], bridge.skin(ends[0].clone().lerp(bridge.mid, 0.5)).addScaledVector(bridge.up, tube), bridge.mid.clone().addScaledVector(bridge.up, tube), bridge.skin(ends[1].clone().lerp(bridge.mid, 0.5)).addScaledVector(bridge.up, tube), ends[1]]
+      : [ends[0], ends[0].clone().lerp(ends[1], 0.5).add(new V3(0, r0 * 0.3, r0 * 0.2)), ends[1]];
+    g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, tube, 8), white));
     return g;
   },
 
@@ -1492,6 +1667,7 @@ export const OUTFITS = {
   fancyhat: { slot: 'hat', iconTilt: 0.6 }, mitre: { slot: 'hat' }, tie: { slot: 'neck' }, // (Dutch holidays)
   duckhat: { slot: 'hat' }, mask: { slot: 'eyes' }, balloon: { slot: 'neck' }, umbrellahat: { slot: 'hat' }, clownnose: { slot: 'eyes' }, // (the longer ladder, December 2026)
   backpack: { slot: 'neck' }, toadstool: { slot: 'hat' }, moustache: { slot: 'eyes' }, fairylights: { slot: 'neck' }, hardhat: { slot: 'hat' }, // (the longer ladder's second wave)
+  skigoggles: { slot: 'eyes' }, tutu: { slot: 'neck' }, knight: { slot: 'hat' }, // (the third wave, rungs 85–90)
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS);
 export const NECK_IDS = Object.keys(NECK); // (the ring-like neck pieces; the cape and the wings fit themselves to the body)

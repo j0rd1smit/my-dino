@@ -69,6 +69,19 @@ export const THEMES = {
     rock: [0x6f7466, 0x9aa08c], grass: [0x3f8a34, 0x7cc45a], flowers: [0xff4a4a, 0xff9a2a, 0xff4ab4, 0xffe066],
     plants: { treefern: 5, bigleaf: 4, fern: 4, palm: 2, bush: 2, rock: 1 },
   },
+  // the sixth place (rungs 85–90, December 2026): a volcano island. The beach and a volcano in one place: dark grey-brown
+  // volcanic sand (not black: a charcoal Allosaurus still shows on it), black basalt rocks, palms, red and orange
+  // flowers, a golden sky, and the volcano near and big, rising out of the sea (`volcanoAt` [x, z] and `volcanoSize`, a
+  // scale of the far one; its smoke, its lava and the binoculars' volcano go with it). The sea's sights and the
+  // volcano's both live here (the geyser does not: `not: 'water'`). It stands right of the far ridge's end (x 8), so the
+  // long-necks and the Gallimimus walking along the ridge never disappear into it.
+  island: {
+    sky: [0x5a9ed8, 0xffd68a], fog: 0xf4dcb0, ground: [0x6b625c, 0x57504b, 0x837a72], dirt: 0x4e4641,
+    hills: [0x4f6a44, 0x7f9a5c], far: [0x8f8c9a, 0xc9bcae], water: true, volcano: true, volcanoAt: [38, -54], volcanoSize: 1.3,
+    leaf: 0x4fa848, leafDark: 0x2a6e34, pine: 0x3d7f4a, pineDark: 0x245238, bark: 0x6a4a34, barkLight: 0x8f6c4c,
+    rock: [0x3a3735, 0x5e5853], grass: [0x6f9a46, 0xa9c96e], flowers: [0xff4a3a, 0xffb02a, 0xff6fb4, 0xffffff],
+    plants: { palm: 4, rock: 5, fern: 2, bush: 2 },
+  },
 };
 export const THEME_IDS = Object.keys(THEMES);
 
@@ -346,9 +359,11 @@ export class World {
     const fl = col(T.far[0]), fh = col(T.far[1]);
     for (let i = 0; i < 8; i++) hill(far, new V3(-84 + i * 24 + rnd() * 8, -1, -78 - rnd() * 10), 20 + rnd() * 12, 12 + rnd() * 12, rnd, fl, fh, this.themeId === 'snow' || rnd() < 0.4 ? col(0xffffff) : null);
     if (T.volcano) {
-      const at = new V3(26, -1, -70);
-      hill(far, at, 22, 26, rnd, col(0x6d5a58).lerp(fl, 0.4), col(0x4f4040).lerp(fl, 0.3), null, 0.2);
-      this.volcanoTop = new V3(at.x, 20.5, at.z);
+      // far behind on the right; a place may bring it nearer and make it bigger (the island): then it is less hazy
+      const [vx, vz] = T.volcanoAt ?? [26, -70], k = T.volcanoSize ?? 1, near = T.volcanoAt ? 0.45 : 1;
+      const at = new V3(vx, -1, vz);
+      hill(far, at, 22 * k, 26 * k, rnd, col(0x6d5a58).lerp(fl, 0.4 * near), col(0x4f4040).lerp(fl, 0.3 * near), null, 0.2);
+      this.volcanoTop = new V3(at.x, k === 1 ? 20.5 : at.y + 26 * k * 0.83, at.z); // (the crater's rim; 20.5 as it always was for the far one)
       const puff = softCircleTexture(0.1);
       for (let i = 0; i < 6; i++) {
         const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, color: 0xf3ece6, transparent: true, opacity: 0.6, depthWrite: false, fog: false }));

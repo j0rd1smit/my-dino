@@ -1673,6 +1673,130 @@ const BUILD = {
     return g;
   },
 
+  // ---- the longer ladder's third wave (rungs 85–90, December 2026) ----
+
+  /**
+   * A pirate's treasure chest (goes with the pirate hat): brown planks with gold bands, a big gold lock and a round lid,
+   * a few gold coins and a red jewel in the sand in front of it. A tap: the lid pops open with a creak, gold coins sparkle
+   * up out of it (it is full of them), and after a couple of seconds it shuts again with a soft clunk.
+   */
+  treasure() {
+    const g = new THREE.Group(), w = new THREE.Group(); w.scale.setScalar(1.15); g.add(w);
+    const wood = col(0x9a5a2e), woodD = col(0x6e3c1c), woodL = col(0xb87440), gold = col(0xffc21f), goldD = col(0xd8960e), sand = col(0xf0d8a0), sandD = col(0xdcc086), red = col(0xe8233c), black = col(0x2a2026);
+    const W = 0.62, D = 0.4, H = 0.3; // the box
+    soup(w, (b) => {
+      mound(b, [[0.6, 0], [0.54, 0.025], [0.38, 0.04]], 14, (i, j) => (j % 2 ? sand : sandD), (a, i) => 0.07 * Math.sin(a * 3 + i), 0.85); // a patch of sand
+      for (let k = 0; k < 4; k++) b.add(BOX, M4([0, 0.04 + H * (k + 0.5) / 4, 0], [W, H / 4 - 0.006, D]), () => (k % 2 ? wood : woodL)); // planks
+      for (const x of [-W * 0.36, W * 0.36]) b.add(BOX, M4([x, 0.04 + H / 2, 0], [0.06, H + 0.012, D + 0.016]), () => goldD); // gold bands round it
+      b.add(BOX, M4([0, 0.04 + H - 0.01, 0], [W + 0.014, 0.025, D + 0.014]), () => woodD); // its rim
+      // coins and a jewel lying in the sand in front
+      for (const [x, z, r, tl] of [[0.3, 0.32, 0.055, 0.2], [0.4, 0.2, 0.05, -0.4], [-0.34, 0.3, 0.05, 0.5], [0.18, 0.42, 0.045, 0.9], [-0.42, 0.12, 0.045, -0.2]]) b.add(new THREE.CylinderGeometry(1, 1, 1, 12), M4([x, 0.045, z], [r, 0.012, r], [tl * 0.3, 0, tl * 0.2]), (v) => (v.y > 0.4 ? gold : goldD));
+      b.add(ICO0, M4([-0.2, 0.06, 0.38], [0.05, 0.04, 0.05]), () => red);
+    });
+    // the coins inside: a heap that shows when the lid is up
+    const heap = new THREE.Group(); heap.position.y = 0.04 + H - 0.03; w.add(heap);
+    soup(heap, (b) => {
+      b.add(new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M4([0, -0.02, 0], [W * 0.46, 0.09, D * 0.44]), () => goldD);
+      for (let i = 0; i < 16; i++) { const a = i * 2.4, rr = 0.05 + (i % 5) * 0.045; b.add(new THREE.CylinderGeometry(1, 1, 1, 10), M4([Math.cos(a) * rr * 1.3, 0.04 + 0.03 * Math.cos(rr * 9), Math.sin(a) * rr * 0.75], [0.045, 0.01, 0.045], [Math.sin(i) * 0.5, 0, Math.cos(i) * 0.5]), (v) => (v.y > 0.4 ? gold : goldD)); }
+      for (const [x, z, c] of [[0.12, 0.02, red], [-0.14, -0.05, col(0x3fa0ff)], [0.02, -0.08, col(0x5fe05a)]]) b.add(ICO0, M4([x, 0.08, z], [0.035, 0.03, 0.035]), () => c); // jewels on top
+    });
+    // the lid: a half-round top, hinged at the back edge
+    const lid = new THREE.Group(); lid.position.set(0, 0.04 + H, -D / 2); w.add(lid);
+    soup(lid, (b) => {
+      b.add(new THREE.CylinderGeometry(D / 2, D / 2, W, 16, 1, false, 0, Math.PI), M4([0, 0, D / 2], [0.75, 1, 1], [0, 0, Math.PI / 2]), (v, i) => (Math.floor(i / 6) % 2 ? wood : woodL));
+      for (const x of [-W * 0.36, W * 0.36]) b.add(new THREE.CylinderGeometry(D / 2 + 0.01, D / 2 + 0.01, 0.065, 16, 1, true, 0, Math.PI), M4([x, 0, D / 2], [0.75, 1, 1], [0, 0, Math.PI / 2]), () => goldD);
+      b.add(BOX, M4([0, -0.005, D / 2], [W + 0.014, 0.025, D + 0.014]), () => woodD);
+      // the big gold lock in front, with its keyhole
+      b.add(BOX, M4([0, -0.03, D + 0.012], [0.13, 0.15, 0.03]), () => gold);
+      b.add(new THREE.CylinderGeometry(0.018, 0.018, 0.01, 8), M4([0, -0.015, D + 0.03], [1, 1, 1], [Math.PI / 2, 0, 0]), () => black);
+      b.add(BOX, M4([0, -0.05, D + 0.03], [0.012, 0.03, 0.01]), () => black);
+    });
+    let T = 9, open = 0;
+    g.userData.opens = 0; // (tests)
+    g.userData.lid = () => open;
+    g.userData.tick = (o, t, dt = 0.016) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) { o.userData.kick = 0; if (T > 0.8) { T = 0; o.userData.opens++; } }
+      const was = T < 2.6;
+      T += dt;
+      const want = T < 2.6 ? 1 : 0;
+      open += (want - open) * Math.min(1, dt * (want ? 9 : 4));
+      lid.rotation.x = -1.9 * open + (T < 2.6 ? 0.04 * Math.sin(T * 30) * Math.max(0, 1 - T * 2) : 0); // (it pops: a little rattle as it flies up)
+      heap.visible = open > 0.08;
+      if (was && T >= 2.6) o.userData.sfx = 'tap'; // (shut: a soft clunk)
+    };
+    g.userData.poke = 'treasure';
+    g.userData.pickY = 0.3;
+    return g;
+  },
+
+  /**
+   * A big snow globe on a red wooden base with a gold band: inside, a snowy hill with a little pine tree and a tiny green
+   * dinosaur looking out. A tap: a soft music-box twinkle, the snow swirls up round the little dinosaur and slowly
+   * settles again.
+   */
+  snowglobe() {
+    const g = new THREE.Group(), w = new THREE.Group(); w.scale.setScalar(1.1); g.add(w);
+    const red = col(0xd8283a), redD = col(0xa81e2c), gold = col(0xffc21f), snow = col(0xffffff), snowS = col(0xe2eef8), pine = col(0x2f7a4a), pineD = col(0x1f5a36), bark = col(0x6b4a30);
+    const R = 0.42, C = 0.2 + R * 0.86; // the glass ball's radius and middle
+    soup(w, (b) => {
+      b.add(new THREE.CylinderGeometry(0.36, 0.42, 0.16, 24), M4([0, 0.08, 0], [1, 1, 1]), (v) => (v.y > 0.45 ? red : redD)); // the base
+      b.add(new THREE.CylinderGeometry(0.37, 0.37, 0.04, 24, 1, true), M4([0, 0.12, 0], [1, 1, 1]), () => gold);
+      b.add(new THREE.CylinderGeometry(0.3, 0.36, 0.05, 24), M4([0, 0.185, 0], [1, 1, 1]), () => redD);
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; b.add(ICO, M4([Math.cos(a) * 0.4, 0.05, Math.sin(a) * 0.4], [0.025, 0.025, 0.025]), () => gold); } // gold studs round its foot
+      // inside: a snowy hill, a little pine tree and a tiny dinosaur
+      b.add(new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), M4([0, C - R * 0.5, 0], [R * 0.86, 0.12, R * 0.86]), (v) => (v.y > 0.5 ? snow : snowS));
+      stick(b, new V3(-0.15, C - R * 0.45, -0.1), new V3(-0.15, C - R * 0.3, -0.1), 0.02, bark);
+      for (let k = 0; k < 3; k++) b.add(new THREE.ConeGeometry(0.11 - k * 0.025, 0.12, 8), M4([-0.15, C - R * 0.28 + k * 0.07, -0.1], [1, 1, 1]), (v) => (v.y > 0.3 ? snow : k % 2 ? pine : pineD));
+      const A = col(0x6fd06a), B = col(0x4fae4a), eye = col(0x222026);
+      const at = (x, y, z) => [0.06 + x, C - R * 0.36 + y, 0.06 + z];
+      b.add(ICO, M4(at(0, 0.07, 0), [0.07, 0.065, 0.1], [0, 0.5, 0]), (v) => (v.y > 0.2 ? A : B)); // body
+      b.add(ICO, M4(at(0.05, 0.15, 0.07), [0.05, 0.05, 0.06], [0, 0.5, 0]), () => A); // head, looking out
+      b.add(new THREE.ConeGeometry(1, 1, 6), M4(at(-0.07, 0.05, -0.1), [0.03, 0.12, 0.03], [-1.2, 0.5, 0]), () => B); // tail
+      for (const s of [-1, 1]) b.add(ICO0, M4(at(0.05 + s * 0.03, 0.18, 0.12), [0.012, 0.012, 0.012]), () => eye);
+      for (const [x, z] of [[-0.04, -0.03], [0.05, 0.03], [-0.01, 0.07], [0.08, -0.03]]) b.add(new THREE.CylinderGeometry(1, 1, 1, 5), M4(at(x, 0.0, z), [0.016, 0.05, 0.016]), () => B); // legs
+    });
+    // the snow: little flakes that lie on the hill, swirl up when it is tapped and settle again
+    const N = 42, flake = new THREE.InstancedMesh(ICO0, new THREE.MeshBasicMaterial({ color: 0xffffff }), N);
+    flake.frustumCulled = false; w.add(flake);
+    const F = Array.from({ length: N }, (_, i) => ({ a: i * 2.39996, r: 0.06 + ((i * 37) % 23) / 23 * (R * 0.7), y: 0, vy: 0, s: 0.012 + (i % 4) * 0.003 }));
+    const floor = (r) => C - R * 0.5 + 0.12 * Math.sqrt(Math.max(0, 1 - (r / (R * 0.86)) ** 2)) + 0.01;
+    for (const f of F) f.y = floor(f.r);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3(), ps = new V3();
+    const lay = () => { F.forEach((f, i) => { ps.set(Math.cos(f.a) * f.r, f.y, Math.sin(f.a) * f.r); sc.setScalar(f.s); flake.setMatrixAt(i, m4.compose(ps, q, sc)); }); flake.instanceMatrix.needsUpdate = true; };
+    lay();
+    // the glass, drawn after what is inside it, with a white glint
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0xe6f6ff, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0, depthWrite: false });
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(R, 28, 18), glassMat); glass.position.y = C; glass.renderOrder = 3; w.add(glass);
+    const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false });
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), glintMat); glint.position.set(-R * 0.45, C + R * 0.5, R * 0.6); glint.scale.set(1, 1.6, 0.3); glint.rotation.z = -0.5; glint.renderOrder = 4; w.add(glint);
+    let swirl = 0;
+    g.userData.swirls = 0; // (tests)
+    g.userData.up = () => F.reduce((n, f) => n + (f.y > floor(f.r) + 0.06 ? 1 : 0), 0) / N; // (how much of the snow is in the air)
+    g.userData.tick = (o, t, dt = 0.016) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) {
+        o.userData.kick = 0; o.userData.swirls++; swirl = 1;
+        for (const f of F) f.vy = 0.5 + Math.random() * 0.7;
+      }
+      if (swirl <= 0 && F.every((f) => f.vy === 0)) return;
+      swirl = Math.max(0, swirl - dt * 0.35);
+      for (const f of F) {
+        f.a += dt * swirl * (3 + 2 * (f.r / R));
+        f.vy = f.vy > 0 ? f.vy - dt * 1.6 : Math.max(-0.12 - 0.05 * (f.s * 60 - 0.7), f.vy - dt * 0.5); // up it goes, then drifts down slowly
+        f.y += f.vy * dt;
+        const top = C + Math.sqrt(Math.max(0, R * R * 0.8 - (f.r * f.r))) - 0.03;
+        if (f.y > top) { f.y = top; f.vy = Math.min(0, f.vy); }
+        if (f.y <= floor(f.r)) { f.y = floor(f.r); f.vy = 0; }
+      }
+      lay();
+    };
+    g.userData.dispose = () => { glassMat.dispose(); glintMat.dispose(); flake.material.dispose(); flake.dispose(); glass.geometry.dispose(); glint.geometry.dispose(); };
+    g.userData.poke = 'snowglobe';
+    g.userData.pickY = 0.55; g.userData.pickR = 0.55;
+    return g;
+  },
+
   // ---- the favourite things (dino/favourites.js): each is what one species loves and uses ----
 
   /** Brachiosaurus: a tall tree with leaves at three heights, so the baby, the kid and the grown-up each reach a helping. */
@@ -2509,7 +2633,7 @@ export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
 export const MAX_COPIES = 3, MAX_DECOR = 16;
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
-const SOLID = { xmastree: 0.7, pumpkin: 0.45, oliebollen: 0.5, kingstar: 0.25, palmstick: 0.3, dutchflag: 0.3, tulips: 0.4, picnic: 0.7, pentecostcrown: 0.3, bunting: 0.3, petcake: 0.45, lampion: 0.3, shoe: 0.5, crescentlantern: 0.35, sweets: 0.45, diyas: 0.6, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55, rocket: 0.45, slide: 0.9, crystals: 0.5, cactus: 0.42, hotairballoon: 0.45, conch: 0.5, carousel: 0.78, lighthouse: 0.45, digger: 0.55, bone: 0.55, stump: 0.42, leafpile: 0.62, blossom: 0.35, fruittree: 0.36 };
+const SOLID = { xmastree: 0.7, pumpkin: 0.45, oliebollen: 0.5, kingstar: 0.25, palmstick: 0.3, dutchflag: 0.3, tulips: 0.4, picnic: 0.7, pentecostcrown: 0.3, bunting: 0.3, petcake: 0.45, lampion: 0.3, shoe: 0.5, crescentlantern: 0.35, sweets: 0.45, diyas: 0.6, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55, rocket: 0.45, slide: 0.9, crystals: 0.5, cactus: 0.42, hotairballoon: 0.45, conch: 0.5, carousel: 0.78, lighthouse: 0.45, digger: 0.55, treasure: 0.5, snowglobe: 0.48, bone: 0.55, stump: 0.42, leafpile: 0.62, blossom: 0.35, fruittree: 0.36 };
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened
@@ -2532,6 +2656,7 @@ const PUDDLE = {
   snow: { rim: 0xc6d4df, mud: 0x6a5a4c, wet: 0x7d8796, shine: 0xc4dcef, splash: 0xffffff, bank: 0xf4f8fb },
   desert: { rim: 0x9a5a34, mud: 0xa4603a, wet: 0xbf7a4c, shine: 0xe0a874, splash: 0xa4603a },
   jungle: { rim: 0x4a3020, mud: 0x5a3a24, wet: 0x6e4a30, shine: 0x9a7452, splash: 0x5a3a24 },
+  island: { rim: 0x45403c, mud: 0x3a3430, wet: 0x55585e, shine: 0x9aa8b4, splash: 0x5e5650, bank: 0x7d746c }, // (dark wet volcanic sand)
 };
 export function makePuddle(theme = 'valley') {
   const P = PUDDLE[theme] ?? PUDDLE.valley, g = new THREE.Group();
@@ -2914,6 +3039,8 @@ export class Decor {
     else if (kind === 'conch') { G.audio.sfx('sea'); G.fx.burst('crumb', it.pos.clone().setY(0.3), 6, { speed: 0.6, up: 1.2, gravity: -2, life: 1, size: 0.08, spread: 0.3, colors: [0x9fdcff, 0xffffff] }); } // (the sea's whoosh; the crab peeks out: its tick)
     else if (kind === 'carousel') { G.audio.sfx('tune'); G.fx.stars(top.setY(1.6), 4); } // (round it goes: its tick)
     else if (kind === 'lighthouse') { G.audio.sfx('horn'); G.fx.sparkle(top.setY(1.45), 8, 0.35); } // (the lamp sweeps round: its tick)
+    else if (kind === 'treasure') { G.audio.sfx('creak'); G.audio.sfx('coins', { delay: 0.15 }); G.fx.burst('crumb', it.pos.clone().setY(0.55), 12, { speed: 0.9, up: 2.6, gravity: -5, life: 1.1, size: 0.1, spread: 0.25, colors: [0xffd23f, 0xffc21f, 0xffe98a] }); G.fx.sparkle(top.setY(0.9), 10, 0.4); } // (the lid pops open, coins fly up: its tick)
+    else if (kind === 'snowglobe') { G.audio.sfx('twinkle'); G.fx.sparkle(top.setY(1.2), 6, 0.35); } // (the snow swirls inside: its tick)
     else if (kind === 'digger') { G.audio.sfx('putt'); G.fx.puff(it.pos.clone().setY(0.6), 2, 0xf4f4f4, 0.4); } // (it scoops and tips out the sand: its tick)
     else if (kind === 'slide') G.favourites?.slideTap?.(it); // somebody small rides it, a grown-up nudges the ball, or the ball rolls down by itself (favourites.js)
     else if (kind === 'tent') { // the flaps fly open and somebody giggles: the baby in it, if there is one (then out it comes: favourites.js)

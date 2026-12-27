@@ -43,6 +43,9 @@ export const UNLOCK_ORDER = [
   'duckhat', 'sprinkler', 'rocket', 'mask', 'jungle', 'slide', 'balloon', 'crystals', 'hulahoop', 'umbrellahat', 'cactus', 'clownnose',
   // the longer ladder's second wave (rungs 73–84, December 2026)
   'hotairballoon', 'backpack', 'conch', 'bowling', 'toadstool', 'carousel', 'moustache', 'lighthouse', 'fairylights', 'hardhat', 'ballpit', 'digger',
+  // the third wave (rungs 85–90, December 2026): the volcano island (the sixth place) second, after the ski goggles; no toy
+  // (the ball pit at 83 is the last: the next toy may come by rung 95)
+  'skigoggles', 'island', 'tutu', 'treasure', 'knight', 'snowglobe',
 ];
 
 /**

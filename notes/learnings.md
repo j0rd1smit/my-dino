@@ -2138,6 +2138,33 @@ screen once asked: a step that checks "off while the finger is still down" waits
   that tap a toy should tap only when nobody is on the way or in it, and the step code must not drop back to an
   earlier phase once a later one began (`!D.up && …`).
 
+## The third wave and the volcano island (27 Dec 2026)
+
+- **A skirt round the hips is a skinned sheet, not a ring**: the tutu is built like the cape (`anchors.body.at(s, th,
+  lift)` rows, skinned to the body's own bones), so it bends with the hips and opens where `clearance` says (the slit for
+  plates or a sail, the lift over low armour). Two things went wrong first: the side spikes of an Ankylosaurus lifted
+  the sides by a step, which tore the skirt into a hoop (make the extra lift smooth across the sides,
+  `smoothstep(|sin th|, 0.5, 0.85)`), and a radius from the body's width made it a giant ring on the wide ones (use the
+  smaller of half the width-plus-height and the height: `min((w + ht) / 2, (ht + hb) * 0.55)`). On the Triceratops,
+  Styracosaurus and Ankylosaurus it still stands up like a ruff more than it hangs: their hips are wide and low.
+- **Big goggles hit the eye-rise limit on the Velociraptor first** (`check-outfits`: glasses rise at most 1.1 eye radii
+  over the skull): its eyes sit right under a flat skull. Make the lens a little lower (1.22 eye radii tall, not 1.4) and
+  the frame thinner; the T. rex and the long-necks still read them as goggles. A strap round the head disappears into the
+  cheeks (the skin bulges out past `hatAt`'s width there): only a short stub behind each lens shows, at
+  `h.w + 0.4 r` out from the head axis, starting at the lens's back edge taken through the group's own matrix
+  (`grp.updateMatrix()` first, or `applyMatrix4` gives the old place).
+- **The volcano is seen through the binoculars and in the window, not in the overview**: the tablet camera looks 18° down
+  and the phone's 36°, so the horizon is never in frame and a volcano 50 m off shows only its foot top right. A place
+  that is "about" a far thing must also show it in its window painting (`icons.theme`, `T.volcanoAt` draws the big one).
+- **A nearer far thing can swallow the sights that walk the far ridge**: `world.blocked` tests only the near scenery,
+  not `world.far`, so the binoculars count a long-neck behind the volcano as found. The ridge runs x −58…8 at z −55; a
+  volcano at x 20 (foot 28 m wide) covered its end. The island's volcano stands at x 38 now (its foot, 28 m round, clear of where the Gallimimus run); anything new put far away
+  must keep clear of the ridge (`RIDGE` in sights.js) and the sea's sights.
+- **Tests**: the third wave has its own full-suite section, `gifts3` (`tools/smoke-gifts3.mjs`: the three outfits on
+  every species and stage, the tutu skinned and staying round the hips, both decorations' taps, the ladder's order); the
+  island and six windows on 844×390 and 667×375 phones are steps 6–8 of `places`. A loop of taps inside one `evaluate`
+  must `await game.advanceUntil(…)` (it is async): without the await no game time passes between the taps.
+
 ## Review of the longer ladder (26 Dec 2026)
 
 - **A guard has to sit on every way in.** `fromNewer` guarded the stored save only; a transfer link or a file from a
