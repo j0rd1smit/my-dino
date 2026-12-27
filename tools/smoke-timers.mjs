@@ -69,6 +69,19 @@ export async function timerSteps({ browser, base, check }) {
   const closed = JSON.parse(await state('JSON.stringify({ mode: game.mode, cam: game.world.camFocus?.owner ?? null, frozen: game.actors.filter((a) => a.frozen).length })'));
   check('…a close-up lends the camera to "visit" and gives it back when it closes', opened && closed.mode === 'play' && closed.cam === null && closed.frozen === 0, JSON.stringify({ opened, closed }));
 
+  // 3. a picture whose render silently does nothing is not kept (it left the plaster behind as the toothbrush, in the
+  // care tile and its pocket, for the rest of a session: play test of 27 Dec 2026); the next ask draws it right
+  const pic = JSON.parse(await state(`(() => {
+    const I = game.icons, ink = (c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) n += d[i] > 0; return n; };
+    I.item('plaster'); I.cache.delete('item:toothbrush');
+    const real = I.renderer.render; I.renderer.render = () => {};
+    const bad = I.item('toothbrush'), kept = I.cache.has('item:toothbrush');
+    I.renderer.render = real;
+    const good = I.item('toothbrush');
+    return JSON.stringify({ kept, badInk: ink(bad), goodInk: ink(good), keptNow: I.cache.get('item:toothbrush') === good, plaster: ink(I.item('plaster')) });
+  })()`));
+  check('…a picture that failed to draw is not kept (no plaster left behind as the toothbrush); the next ask draws it', !pic.kept && pic.badInk === 0 && pic.goodInk > 500 && pic.keptNow && pic.goodInk !== pic.plaster, JSON.stringify(pic));
+
   check('…no page errors in the timer and camera steps', !errs.length, errs.slice(0, 3).join(' | '));
   await ctx.close();
 }

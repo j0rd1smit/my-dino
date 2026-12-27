@@ -2227,3 +2227,13 @@ screen once asked: a step that checks "off while the finger is still down" waits
     `userData.spots`.
   The reviewer's measuring scripts (hand height / head height over every pose channel; head height in the pit for all 16)
   found these in minutes; screenshots alone had passed them.
+
+## Pictures drawn on one hidden canvas can come out stale (#169, 27 Dec 2026)
+All item, outfit, decor and dinosaur pictures are rendered one after another on a single offscreen WebGL canvas
+(`src/ui/icons.js`, `preserveDrawingBuffer`) and copied out, then cached for the session. On a tablet a render once
+silently did nothing, so the copy took the previous picture (the plaster became the toothbrush, in the care tile and
+its pocket, for the rest of the session). Rules now: clear before every render, treat a lost context as a failure (a new
+renderer next time), and never cache a picture that is empty or has the same pixels as the last different picture
+(`look` in `_cached` names what a drawing shows, so a portrait and its silhouette are not mistaken for a stale copy).
+A failure is drawn blank (better nothing than the wrong thing) and tried again on the next ask. Checked in the full
+suite (section `timers`) and by rendering all 194 pictures without a false alarm.

@@ -27,6 +27,7 @@ export class Icons {
     r.setSize(this.size, this.size, false);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.setClearColor(0x000000, 0);
+    r.domElement.addEventListener('webglcontextlost', () => { if (this.renderer === r) this.renderer = null; }); // (a new one next time)
     this.renderer = r;
     this.scene = new THREE.Scene();
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x9a9fa8, 2.0));
@@ -70,19 +71,40 @@ export class Icons {
       const ox = (cx0 + cx1) / 2, oy = (cy0 + cy1) / 2;
       cam.left = ox - half; cam.right = ox + half; cam.top = oy + half; cam.bottom = oy - half;
       cam.updateProjectionMatrix();
-      this.renderer.render(this.scene, cam);
-      out.getContext('2d').drawImage(this.renderer.domElement, 0, 0, size, size);
+      const r = this.renderer, gl = r.getContext();
+      if (gl.isContextLost()) throw new Error('context lost');
+      r.setRenderTarget(null); r.clear(); // (a render that silently does nothing must not leave the last picture to copy)
+      r.render(this.scene, cam);
+      if (gl.isContextLost()) throw new Error('context lost');
+      const g = out.getContext('2d');
+      g.drawImage(r.domElement, 0, 0, size, size);
+      // the same pixels as the last, different picture: a stale copy (a tablet showed the plaster for the toothbrush,
+      // in its tile and its pocket, for the rest of the session: play test of 27 Dec 2026)
+      const d = g.getImageData(0, 0, size, size).data; let h = size, n = 0;
+      for (let i = 3; i < d.length; i += 4 * 7) { h = (Math.imul(h, 31) + d[i] + d[i - 1] * 3 + d[i - 3] * 7) | 0; n += d[i] > 0; }
+      if (!n || (h === this._lastSig && this._key && this._key !== this._lastKey)) throw new Error(n ? 'stale picture' : 'empty picture');
+      if (this._key) { this._lastSig = h; this._lastKey = this._key; }
     } catch (e) {
       console.warn('icon render failed', e);
+      this.failed = true; // (not kept: _cached draws it again next time)
+      out.getContext('2d').clearRect(0, 0, size, size); // (better nothing than the wrong thing)
+      if (this.renderer?.getContext().isContextLost()) this.renderer = null;
     } finally {
       this.holder.remove(obj);
     }
     return out;
   }
 
-  _cached(key, make) {
-    if (!this.cache.has(key)) this.cache.set(key, make());
-    return this.cache.get(key);
+  /** `look` names what the drawing shows when two keys draw the same render (a portrait and its silhouette). */
+  _cached(key, make, look = key) {
+    if (this.cache.has(key)) return this.cache.get(key);
+    let pic;
+    for (let k = 0; k < 2; k++) { // (one more go at a failed drawing, then the next ask tries again)
+      this.failed = false; this._key = look;
+      try { pic = make(); } finally { this._key = null; }
+      if (!this.failed) { this.cache.set(key, pic); break; }
+    }
+    return pic;
   }
 
   /** Food and toys: 'fern' | 'fruit' | 'meat' | 'fish' | 'ball'. */
@@ -134,7 +156,7 @@ export class Icons {
         g.globalCompositeOperation = 'source-over';
       }
       return cv;
-    });
+    }, `dino:${sp}:${seed}:${stage}`);
   }
 
   forget(prefix) { for (const k of [...this.cache.keys()]) if (k.startsWith(prefix)) this.cache.delete(k); }
