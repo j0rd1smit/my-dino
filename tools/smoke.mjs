@@ -1505,7 +1505,7 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await advance(240);
   const s1 = await state(snap), moved = await state(`game.actors.some((a, i) => Math.hypot(a.pos.x - ${JSON.stringify(p0)}[i][0], a.pos.z - ${JSON.stringify(p0)}[i][1]) > 0.5)`);
   check('…four minutes later nothing grew, hatched, arrived or was wished for, nobody got hungrier', s0 === s1 && await state('game.still'), `(${s0} → ${s1})`);
-  check('…and the park kept living: they wandered about', moved);
+  check('…and the park kept living: they wandered about', moved, moved ? '' : JSON.stringify(await state('game.actors.map((a) => [a.data.sp, a.state, a.stateT | 0, a.asleep, a.frozen, a.script && 1, a.outside, +a.pos.x.toFixed(2), +a.pos.z.toFixed(2), a.idleFor && +a.idleFor.toFixed(1)])')));
   // one real touch, on the lawn
   const lawn = await state('(() => { for (const [x, y] of [[512, 430], [400, 470], [620, 470], [512, 520]]) { const r = game._ray(x, y); if (!game._pickActor(r) && !game.items.pick(r) && !game.decor.pick(r) && game._ground(r)) return [x, y]; } return [512, 430]; })()');
   await page.mouse.click(...lawn);
