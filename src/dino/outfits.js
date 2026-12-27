@@ -896,6 +896,7 @@ function backBumps(model) {
       if (ex.spiky) Object.assign(bump, { th0: Math.min(...angs) - 0.3, th1: Math.max(...angs) + 0.3, h: ex.size * (ex.spikeLen ?? 2.2) });
       else Object.assign(bump, { th1: Math.max(...angs) + 0.3, tall: false, h: ex.size * (ex.height ?? 0.5) * 1.2 });
     } else { const th = Math.abs(ex.th ?? 0); Object.assign(bump, { th0: Math.max(0, th - 0.25), th1: th + 0.25, h: ex.len * (ex.out ?? 0.5) }); }
+    if (ex.low) bump.tall = false; // (short fluff, the Therizinosaurus': the cape lies over it, as over low armour)
     out.push(bump);
   }
   return out;

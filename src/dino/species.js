@@ -1002,6 +1002,158 @@ export const SPECIES = {
     learns: ['trumpet', 'flop', 'roll'], // (its own trick first: it trumpets through its helmet)
     voice: 'toot',
   },
+
+  // ---- December 2026, the second wave: two more after the first fourteen (appended: the live park gets them as its next eggs) ----
+
+  dilophosaurus: { // (from the Allosaurus, slimmer, no feathers: a long low head with TWO thin crests. No neck frill and no
+    // spitting: those are a film's, not the animal's, and would copy a film character)
+    id: 'dilophosaurus',
+    diet: meat,
+    likes: ['fish', 'meat'], // (it may well have fished: the fish first, so it is the meat-eater that wishes for fish)
+    favourite: 'stones', // singing stepping stones: it hops along them, each one chimes a higher note (favourites.js)
+    scale: 1.3, // about 7 m: longer than the raptor, slimmer and smaller than the Allosaurus
+    sq: 2.25,
+    spine: [
+      [-2.15, 0.98, 0.01, 0.014],
+      [-1.7, 1.0, 0.035, 0.045],
+      [-1.24, 1.03, 0.07, 0.09, 0.095],
+      [-0.8, 1.05, 0.12, 0.15, 0.16],
+      [-0.4, 1.07, 0.19, 0.22, 0.24],
+      [0.0, 1.07, 0.25, 0.25, 0.3],
+      [0.32, 1.05, 0.28, 0.25, 0.34],
+      [0.6, 1.08, 0.24, 0.23, 0.3],
+      [0.8, 1.2, 0.15, 0.15, 0.17],
+      [0.93, 1.36, 0.115, 0.115, 0.12],
+      [1.02, 1.52, 0.1, 0.1, 0.1],
+      [1.12, 1.63, 0.095, 0.092, 0.092],
+    ],
+    hip: 5, chest: 7,
+    bones: { tail: 6, spine: 2, neck: 3 },
+    head: {
+      len: 0.62, pitch: 10, sq: 2.4,
+      st: [ // long, low and narrow, with the little kink in the upper jaw behind the nose
+        [0.0, 0.095, 0.1, 0.1],
+        [0.14, 0.115, 0.125, 0.125],
+        [0.3, 0.11, 0.12, 0.125],
+        [0.48, 0.085, 0.092, 0.1],
+        [0.66, 0.068, 0.072, 0.085],
+        [0.75, 0.062, 0.062, 0.08],
+        [0.85, 0.066, 0.068, 0.078],
+        [0.95, 0.056, 0.056, 0.064],
+        [1.0, 0.03, 0.028, 0.038],
+      ],
+      mouth: { hinge: 0.22, y0: -0.03, y1: -0.024, corner: 0.1, smile: 0.045, narrow: 0.9 },
+      eye: { t: 0.3, y: 0.5, r: 0.064, fwd: 24 },
+      teeth: { n: 4, len: 0.03, t0: 0.5 }, // (few and small: a friendly smile)
+      nostril: { t: 0.9, v: 0.8 },
+      hatT: 0.08, // (behind its crests: the fit slides a wide hat back further, or lets it touch them a little)
+    },
+    hind: {
+      at: 5, x: 0.6, y: -0.08,
+      segs: [[0.42, 38], [0.5, -34], [0.3, 24]],
+      r: [0.27, 0.13, 0.065, 0.058], flat: 0.6, bulge: [0.06, 0.3, 0],
+      footX: 0.86,
+      foot: { type: 'toes', n: 3, len: 0.24, claw: 0.055, h: 0.05, spread: 26 },
+    },
+    fore: {
+      at: 7.3, x: 0.78, y: -0.42, ground: false,
+      segs: [[0.24, -36], [0.24, 45]],
+      r: [0.068, 0.052, 0.038], bend: -1, bulge: [0.08, 0.04],
+      foot: { type: 'hand', n: 3, claw: 0.06, clawR: 0.45 },
+    },
+    extras: [
+      // its signature: two thin crests side by side along the top of the head, from the nose to behind the eyes, tallest at
+      // the back; red with a white rim (big on a baby too: `grow`)
+      { type: 'fins', list: [{ t: 0.6, x: 0.034, y: 0.096, y1: 0.05, len: 0.43, h: 0.2, lean: 0.22, color: 0xff4a32, base: 0xe0362a, rim: 0xfff6e8, rimW: 0.2,
+        outline: [[-0.5, 0], [-0.47, 0.62], [-0.36, 0.95], [-0.2, 1.0], [0.02, 0.8], [0.26, 0.48], [0.5, 0.04]], name: 'plate', grow: 0.7 }] },
+    ],
+    // signature colour: chartreuse with dark stripes, a cream belly
+    skin: {
+      palettes: [{ base: 0xb3c832, back: 0x6f8a1c, belly: 0xfbf6d6, mark: 0x2f3a12 }],
+      pattern: 'stripes', gap: 24, stripeW: 7, depth: 0.45,
+    },
+    glow: 0xffd84a, // (the crest dance: its crests flash, model.js `glow`)
+    // the close-up's tricks: it gives a paw (its arm held out) and sits up
+    paw: { arm: [2.3, 0.25, 1.25], rear: 0.4, lean: 0.25 }, sit: { pitch: 1.0 },
+    learns: ['crests', 'flop'], // (its own trick first: the crest dance; then it flops on its side)
+    voice: 'trill',
+  },
+
+  therizinosaurus: { // (a new body plan on the biped rig: upright, a round pot belly, a long neck, a small beaked head, long arms
+    // with three giant dark claws for pulling down branches, never shown as a threat; a coat of soft fluff)
+    id: 'therizinosaurus',
+    diet: plants,
+    likes: ['fruit', 'fern'],
+    favourite: 'fruittree', // a springy fruit tree: it hooks a branch down with a claw, munches, lets go … boing (favourites.js)
+    scale: 1.36, // about 9 m, and tall
+    sq: 2.2,
+    spine: [ // a short tail; the body tipped up from the hips; the belly hangs forward (halfHeightDown) like a pot
+      [-1.5, 0.66, 0.012, 0.02],
+      [-1.18, 0.75, 0.045, 0.07],
+      [-0.86, 0.84, 0.09, 0.12],
+      [-0.52, 0.93, 0.16, 0.2, 0.2],
+      [-0.22, 1.01, 0.27, 0.28, 0.32],
+      [0.04, 1.08, 0.36, 0.33, 0.44],
+      [0.24, 1.25, 0.4, 0.3, 0.52],
+      [0.38, 1.47, 0.32, 0.26, 0.38],
+      [0.47, 1.68, 0.2, 0.19, 0.22],
+      [0.56, 1.88, 0.15, 0.145, 0.15],
+      [0.65, 2.06, 0.125, 0.12, 0.125],
+      [0.76, 2.2, 0.112, 0.108, 0.11],
+    ],
+    hip: 5, chest: 7,
+    bones: { tail: 5, spine: 2, neck: 3 },
+    head: {
+      len: 0.46, pitch: 12, sq: 2.3,
+      st: [ // small and rounded, ending in a toothless beak
+        [0.0, 0.088, 0.095, 0.095],
+        [0.18, 0.104, 0.118, 0.11],
+        [0.38, 0.096, 0.106, 0.104],
+        [0.6, 0.074, 0.078, 0.084],
+        [0.8, 0.058, 0.058, 0.066],
+        [0.94, 0.042, 0.04, 0.048],
+        [1.0, 0.022, 0.02, 0.028],
+      ],
+      mouth: { hinge: 0.45, y0: -0.03, y1: -0.022, corner: 0.08, smile: 0.04, narrow: 0.9 },
+      eye: { t: 0.32, y: 0.42, r: 0.062, fwd: 18 },
+      beak: { t: 0.84, color: 0xa89078 }, // (light horn: a dark round tip read as a dog's nose from the front)
+      nostril: { t: 0.8, v: 0.74 },
+      hatT: 0.26,
+    },
+    hind: {
+      at: 5, x: 0.62, y: -0.1,
+      segs: [[0.42, 28], [0.44, -26], [0.24, 16]],
+      r: [0.33, 0.17, 0.09, 0.082], flat: 0.62, bulge: [0.05, 0.26, 0],
+      footX: 0.88,
+      foot: { type: 'toes', n: 3, len: 0.2, claw: 0.045, h: 0.055, spread: 24 },
+    },
+    fore: { // long arms hanging in front of the belly; three giant claws, dark, gently curved, resting down
+      at: 7.0, x: 0.8, y: -0.22, ground: false,
+      segs: [[0.42, 8], [0.42, 34]],
+      r: [0.1, 0.075, 0.055], bend: -1, bulge: [0.1, 0.05],
+      foot: { type: 'hand', n: 3, claw: 0.4, clawR: 0.58, clawBaby: 1.1 }, // (its signature: as big on a baby, for its size)
+      fold: [0.4, -0.2],
+    },
+    extras: [
+      // a shaggy coat: soft pointed tufts of fluff down the neck and back and along the top of the tail
+      { type: 'feathers', low: true, n: 22, f0: 10.2, f1: 1.6, th: 0, plane: 'up', len: 0.15, len0: 0.9, len1: 0.6, wid: 0.13, back: 1.4, out: 0.3, tip: 0.15, cols: [0xb98a52, 0xd2aa6e, 0xe8cf9a] },
+      { type: 'feathers', low: true, n: 12, f0: 9.8, f1: 4.0, th: 1.0, sym: true, len: 0.13, wid: 0.12, back: 1.3, out: 0.4, tip: 0.15, cols: [0xc49a60, 0xdcbc84, 0xefdcb0] },
+      // russet feathers on its head and down the back of its neck: a shaggy russet crown
+      { type: 'feathers', n: 8, f0: 11.0, f1: 9.3, th: 0, plane: 'up', len: 0.17, len0: 1.0, len1: 0.7, wid: 0.13, back: 1.2, out: 0.5, tip: 0.15, cols: [0x8e3a1e, 0xb04a26, 0xcc6634] },
+      { type: 'plume', n: 11, t: 0.36, dt: 0.32, y: 0.084, len: 0.19, wid: 0.07, a0: 10, a1: 40, splay: 0.45, cols: [0x8e3a1e, 0xb5502a, 0xdc7a40] },
+    ],
+    // signature colour: soft cream-ochre, a cream belly, russet on the head
+    skin: {
+      palettes: [{ base: 0xd8b070, back: 0xa87840, belly: 0xf6e4c0, mark: 0x9a6a36 }],
+      pattern: 'spots', count: 26, depth: 0.3, spotR: 6, bellyStart: 0.62, bellyEnd: 0.88,
+    },
+    tailStiff: 0.3,
+    gait: { f0: 1.0 },
+    // the close-up's tricks: one long arm held out to the side, the big claws hanging down from the hand (offered, never raised), and it sits
+    paw: { arm: [1.15, 0.15, 1.15], rear: 0.15, lean: 0.2, other: 0.15 }, sit: { pitch: 0.55 },
+    learns: ['tummy', 'flop'], // (its own trick first: the tummy scratch; then it flops on its side)
+    voice: 'chuff',
+  },
 };
 
 for (const s of Object.values(SPECIES)) s._maxW = Math.max(...s.spine.map((r) => r[2]));
@@ -1045,7 +1197,7 @@ export function applyAge(spec, age) {
   for (const limb of [s.hind, s.fore]) {
     if (!limb) continue;
     limb.r = limb.r.map((r) => r * lerp(1, 1.22, k));
-    if (limb.foot.claw) limb.foot.claw *= lerp(1, 0.8, k);
+    if (limb.foot.claw) limb.foot.claw *= lerp(1, limb.foot.clawBaby ?? 0.8, k); // (clawBaby: the Therizinosaurus' giant claws stay its signature)
     if (limb.foot.sickle) limb.foot.sickle *= lerp(1, 0.75, k);
     if (limb.ground === false) limb.segs = limb.segs.map(([l, ang]) => [l * lerp(1, 1.1, k), ang]);
     if (limb.wing) { limb.wing.len *= lerp(1, 0.7, k); limb.wing.wid *= lerp(1, 1.15, k); } // downy stubs
@@ -1068,7 +1220,7 @@ export function applyAge(spec, age) {
       o.path = o.path.map(([z, y], i) => (i === 0 ? [z * hk * snout, y * hk] : [lerp(o.path[0][0] * snout, z, g) * hk, lerp(o.path[0][1], y, g) * hk]));
       o.r0 *= hk * lerp(1, 0.9, k); o.r1 *= hk * lerp(1, 1.1, k);
     }
-    if (o.type === 'fins') o.list.forEach((f) => { f.h *= ek * hk; f.len *= hk * snout; f.x *= hk; f.y *= hk; });
+    if (o.type === 'fins') o.list.forEach((f) => { f.h *= lerp(1, f.grow ?? 0.45, k) * hk; f.len *= hk * snout; f.x *= hk; f.y *= hk; if (f.y1 != null) f.y1 *= hk; }); // (grow: how tall a baby's are; the Dilophosaurus' twin crests stay clear)
     if (o.type === 'quills') o.len *= lerp(1, 0.7, k);
     if (o.type === 'feathers') { o.len *= lerp(1, 0.75, k); o.wid *= lerp(1, 1.2, k); }
     if (o.type === 'fan') o.wid *= lerp(1, 0.8, k);

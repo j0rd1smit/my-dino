@@ -498,6 +498,7 @@ export const LINK_IDS = [
   'allosaurus', 'styracosaurus', 'diplodocus', 'corythosaurus', 'bone', 'stump', 'leafpile', 'blossom', // (December 2026: four species and their favourite things)
   'microraptor', 'mosasaur', 'rhamphorhynchus', 'pachyrhinosaurus', 'dimetrodon', // (the second five later sights, December 2026)
   'hotairballoon', 'backpack', 'conch', 'bowling', 'toadstool', 'carousel', 'moustache', 'lighthouse', 'fairylights', 'hardhat', 'ballpit', 'digger', // (the longer ladder's second wave, rungs 73–84, December 2026)
+  'dilophosaurus', 'therizinosaurus', 'stones', 'fruittree', // (December 2026, the second wave of species and their favourite things)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);

@@ -43,10 +43,12 @@ const PRONOUNCE = {
   en: [
     ['Packy-seffalo-sawrus', 'Pachycephalosaurus'], // (the real name: espeak's sounds are right, and it flows; the respelling stresses every bit)
     ['Deinosuchus', 'Dyenosookus'], // (as written: "DAY-nuh-such-us"; it is "die-no-SOO-kus")
+    ['Therizinosaurus', 'Therry-zeenosaurus'], // (as written espeak starts it like "the": "thuh-RIZ-in-uh-sawrus"; this is "THER-i-zee-nuh-SOR-us", December 2026)
   ],
   nl: [ // (from the Dutch voice audition, December 2026: checked on Piper's phonemes, the same for every Dutch voice)
     ['Reuzenlibel', 'Reuzen-libel'], // (in one word it is stressed like "laster", slander)
     ['Iguanodon', 'Iegwanodon'],
+    ['Dilophosaurus', 'Dilofosaurus'], // (as written espeak says the "ph" as p-h: "dil-op-ho"; December 2026)
   ],
 };
 

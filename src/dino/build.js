@@ -1049,19 +1049,35 @@ const EXTRAS = {
     mb.fan(end, rows[N], group);
   },
 
-  /** Flat bony crests in pairs (Dilophosaurus) or a single midline fin. */
+  /**
+   * Flat bony crests in pairs (the Dilophosaurus, December 2026) or a single midline fin.
+   * list = [{ t (its middle along the head), x (off the midline), y (its foot, head-local), y1 (the foot at its front end:
+   *   it follows the skull down to the snout; default y), len, h, lean (outwards), color (top), base (foot),
+   *   outline: [[a (−0.5 back … 0.5 front), height share]], rim (a pale edge round it), rimW (its width, a share of h),
+   *   name (the mesh part: 'plate' keeps hats out of it, fit.js) }]
+   */
   fins(c, cfg) {
     for (const f of cfg.list) {
+      const outline = f.outline ?? [[-0.5, 0], [-0.45, 0.6], [-0.1, 1], [0.3, 0.75], [0.5, 0]];
+      const y1 = f.y1 ?? f.y;
       for (const sd of f.sym === false ? [0] : [1, -1]) {
-        const base = c.hl((sd || 0) * f.x, f.y, f.t * c.H.len);
-        const part = c.mb.newPart();
-        const along = c.hf, upV = c.hu.clone().addScaledVector(c.X, (sd || 0) * (f.lean ?? 0.2)).normalize();
-        const col = c.lin(f.color ?? 0xff8a5c), colB = c.lin(f.base ?? 0xffffff);
-        const outline = [[-0.5, 0], [-0.45, 0.6], [-0.1, 1], [0.3, 0.75], [0.5, 0]];
-        const ring = outline.map(([a, h]) => c.mb.v(base.clone().addScaledVector(along, a * f.len).addScaledVector(upV, h * f.h), [0.5, 0.5], [a, h], mixc(colB, col, h), c.headSkin, part));
+        const foot = (a) => c.hl((sd || 0) * f.x, lerp(f.y, y1, a + 0.5), (f.t + a * f.len / c.H.len) * c.H.len);
+        const part = c.mb.newPart(f.name ?? 'fin');
+        const upV = c.hu.clone().addScaledVector(c.X, (sd || 0) * (f.lean ?? 0.2)).normalize();
+        const col = c.lin(f.color ?? 0xff8a5c), colB = c.lin(f.base ?? 0xffffff), rim = f.rim != null ? c.lin(f.rim) : null;
+        const at = (a, h) => foot(a).addScaledVector(upV, h * f.h);
+        const ac = outline.reduce((s, [a]) => s + a, 0) / outline.length, hc = 0.4; // (the middle the inner ring shrinks towards)
+        const k = 1 - (f.rimW ?? 0.16);
+        const ring = outline.map(([a, h]) => c.mb.v(at(a, h), [0.5, 0.5], [a, h], rim ?? mixc(colB, col, h), c.headSkin, part));
         for (const q of [1, -1]) {
-          const cen = c.mb.v(base.clone().addScaledVector(upV, f.h * 0.4).addScaledVector(c.X, q * f.h * 0.08), [0.5, 0.5], [0, 0.4], mixc(colB, col, 0.4), c.headSkin, part);
-          c.mb.fan(cen, ring, HARD, q > 0);
+          const cen = c.mb.v(at(ac, hc).addScaledVector(c.X, q * f.h * 0.08), [0.5, 0.5], [0, 0.4], mixc(colB, col, 0.4), c.headSkin, part);
+          if (!rim) { c.mb.fan(cen, ring, HARD, q > 0); continue; }
+          // the coloured middle, a little thick, and the pale rim from it out to the thin edge (a hard line: the rim's own vertices)
+          const off = c.X.clone().multiplyScalar(q * f.h * 0.04);
+          const mid = outline.map(([a, h]) => { const ai = ac + (a - ac) * k, hi = hc + (h - hc) * k; return c.mb.v(at(ai, hi).add(off), [0.5, 0.5], [ai, hi], mixc(colB, col, hi), c.headSkin, part); });
+          const edge = outline.map(([a, h]) => { const ai = ac + (a - ac) * (k + 0.01), hi = hc + (h - hc) * (k + 0.01); return c.mb.v(at(ai, hi).add(off), [0.5, 0.5], [ai, hi], rim, c.headSkin, part); });
+          c.mb.fan(cen, mid, HARD, q > 0);
+          c.mb.grid([edge, ring], HARD, q < 0);
         }
       }
     }

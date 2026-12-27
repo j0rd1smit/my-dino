@@ -517,6 +517,13 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
    child most (the stump; `F.side` says which flank); the leaf pile turns `F.face` away so the tail lies over it.
    A prop the act holds (the Allosaurus' bone, `makeBone()`) is the act's own copy (`userData.own`, `M.drop`
    in `end`); the decoration hides its own while `userData.held` is set, and `end` clears it too.
+   The second wave (December 2026): the stepping stones hop the dinosaur along five spots of one decoration
+   (`stoneAt(it, i)` from `stoneXZ` in decor.js; each landing `F.spot.copy(a.pos)`, or `behave` pulls it back to
+   the spot it started from), and the fruit tree's act drives the decoration (`userData.pull` 0 … 1 bends the
+   branch down; `null` lets it spring back, so `end` clears it). A decoration of several parts in a row can list
+   `userData.spots` ([x, z] in its own space): `Decor.pick` tests a ball round each instead of one round the middle
+   (one big ball for the row stole taps meant for its neighbours), and keeps where the finger met the ground in
+   `it.tapAt`, so the stones' poke sings the stone under the finger.
    `end` to remove props. Emotes that set `hopY` (hop, cheer, giggle) must not be played while
    it stands on something: use `leap()` and write `hopY` in the act.
 4. Sizes: write everything from `a.reach`, `a.radius`, `a.hopHeight`, `a.mouthPos()` – never

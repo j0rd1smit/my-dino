@@ -112,6 +112,15 @@ the last two. `dev/review.html` draws the full sheets for a review (see `model-r
    `up` towards the sky, named `spike` (so check-outfits keeps hats out of it). A **crest** takes
    `grow` (how big it is on a baby, default 0.26): the Corythosaurus' helmet stays at 0.62, so the
    baby already has its round crest.
+   December 2026 (the second wave): **fins** (until then unused) is a thin pair of upright plates on
+   the head: `{ t, x, y, y1, len, h, lean, color, base, rim, rimW, outline, name, grow }`, `outline` a
+   list of [along, up] points (−0.5 … 0.5, 0 … 1) for the shape, `y1` the foot's height at the front end
+   (so it follows the snout down), `rim`/`rimW` a coloured edge (the Dilophosaurus' white rims) and
+   `grow` the size on a baby (default 0.45; its crests 0.7, so a baby has them). Named `plate` so
+   check-outfits keeps hats out of them. A hand's `clawBaby` is how long its claws are on a baby
+   (default 0.8): the Therizinosaurus' stay 1.1, so even a baby has its long claws. A `feathers` row
+   with `low: true` is short fluff: the cape lies over it (otherwise the cape gets a slit for it, and
+   its side rows left only two thin strips of cape, out of sight).
 5. **Derived data** returned for the rig: `dims` (length, height, hipY, chin, bodyR, front, …),
    `legs`, `eyes`, `chains`, `rest` (profiles the pose solvers need), and `anchors` for
    outfits (`hat`, `glasses`, `neck`, `back`). `spec.scarfAt` moves the neck anchor
@@ -145,6 +154,8 @@ what tells them apart, so do not add a second palette that drifts towards a neig
 | Styracosaurus | raspberry red | dark spots, gold-rimmed frill with six cream spikes tipped gold |
 | Diplodocus | warm grey | bands, a row of little orange spines down its back |
 | Corythosaurus | turquoise | dark stripes, a helmet crest from turquoise to red-orange |
+| Dilophosaurus | bright chartreuse | dark stripes, cream belly, two thin red crests with white rims (no frill: that is a film's) |
+| Therizinosaurus | cream-ochre | fluff, russet head and neck feathers, a pale beak, dark claws |
 
 A 512×256 canvas per individual: back → flank → belly gradient from the palette (shifted
 only a little by the individual's `seed`, so every individual keeps the species colour),
@@ -270,6 +281,8 @@ for a T. rex is its bow), so a wish, a chest tap or a test can never ask for the
 | Styracosaurus | **paw** as the Triceratops | dog's sit | built from the Triceratops |
 | Diplodocus | **paw** as the Brachiosaurus | rump down (0.7) | built from the Brachiosaurus |
 | Corythosaurus | **paw** as the Parasaurolophus | on its haunches | built from the Parasaurolophus |
+| Dilophosaurus | **paw**: its small arm held out (`arm [2.3, 0.25, 1.25], rear 0.4, lean 0.25`) | sits up (1.0) | a slim theropod |
+| Therizinosaurus | **paw**: its long arm out to the side, low (`arm [1.15, 0.15, 1.15]`, `other 0.15`) | sits (0.55) | held high the claws read as a threat or a wave |
 
 **The Iguanodon's thumb** (#111). A spike that points along the arm (down when the arm hangs) can
 never point up with the arm raised high: lifted beside the head it pointed down past the mouth
@@ -335,6 +348,8 @@ grown-up's stomp: front up), `flop` (lying on its side), `wink` (the camera-side
 | Styracosaurus | jump | stomp (0.35) | **crown**, flop (pancake) | roll: the spikes would go into the ground |
 | Diplodocus | jump | stomp (0.25) | **swish**, flop (pancake) | roll: the neck goes into the ground |
 | Corythosaurus | jump | jump | **trumpet**, flop, roll | |
+| Dilophosaurus | jump | jump | **crests**, flop | roll: the crests would go into the ground |
+| Therizinosaurus | jump | jump | **tummy**, flop | roll: the long claws and the pot belly |
 
 **Own tricks** (#111): the two species after the first eight each learn a trick of their own first.
 - **bonk** (Pachycephalosaurus, `trickPose` 'bonk', 4.6 s): a ball pops up on the grass in front of
@@ -366,13 +381,25 @@ grown-up's stomp: front up), `flop` (lying on its side), `wink` (the camera-side
     brief, a whip crack would startle.
   - **trumpet** (Corythosaurus, 4.4 s): head up, three notes out of the crest at `TOOTS` (its own
     voice, pitch 0.9 → 1.06 → 1.26, the last long), music notes from the hat anchor (the crest top).
+- December 2026, the second wave (the two after the first fourteen):
+  - **crests** (Dilophosaurus, the `shuffle` and `glow` channels, 4.6 s): a side-to-side head bob
+    (`lookYaw` and `headTilt` follow a sine), a two-step shuffle (`shuffle` −1 … 1 rolls the hips and lifts the
+    other foot), and its crests flash on each of `DANCE` (0.9 … 3.1 s): `glow` pulses, a soft tap, a sparkle at
+    the hat anchor and a `note` going up the scale; a proud hop. The glow tints every hard part, so its little
+    claws flash too (accepted: they are tiny; the crests are what you see).
+  - **tummy** (Therizinosaurus, the `scratch`, `rub` and `thump` channels plus `sitUp`, 5 s): it sits up, both
+    arms come in so the long claws lie on its own lower tummy (`SCRATCH` in model.js: raise −0.45, elbow 0.9, in
+    0.55) and rub in turn; its camera-side foot thumps at `THUMPS` like a happy dog's, a puff of dust; blissful
+    lids, a giggle. Tuning history: arms raised with the claws up read as monster claws (a threat); arms stuck
+    straight out read as a zombie. Low on the tummy is the only pose that reads as a scratch; smoke-species4
+    checks the hands stay well under the head (under three quarters of its height) at every age.
 - Their ball play: `spec.ballBonk` turns the Pachycephalosaurus' kick into a bonk (ballplay.js: head
   down, a wiggle, two little steps, the kick with a boing, a hop).
 
 `spec.learns` lists what a grown-up learns, in order (default `['flop', 'roll']`, minus its own
 tricks, at most three). A species' own big trick (the realism notes' "headbutt", "show off the
 crest" …) was meant as a third: none of the first eight has a cheap one yet, so each learns one or two
-(the Pachycephalosaurus and the Iguanodon do: bonk and thumbs, above; so do the four after the first ten).
+(the Pachycephalosaurus and the Iguanodon do: bonk and thumbs, above; so do the four after the first ten and the two after them).
 Sheets: `dev/lab.html?grid=1&trick=flop&t=2.6&game=1`, `&trick=jump&t=1.0` (`&stage=1` for kids),
 `&pose=stomp&stage=2`; the full smoke test checks a jump leaves the ground, a stomp keeps the hind
 feet down, a flop lies on its side (or belly down) with one eye open, a roll is onto its back.

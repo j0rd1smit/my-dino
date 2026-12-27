@@ -35,7 +35,7 @@ export async function species3Steps({ browser, base, check }) {
   // all four built at every stage: in the triangle budget, dressed, their own trick first in what they learn, a voice each
   const built = await state(`(async () => {
     const { DinoModel } = await import('./src/dino/model.js'), { SPECIES, SPECIES_IDS } = await import('./src/dino/species.js'), { applyOutfit } = await import('./src/dino/outfits.js');
-    const out = { order: SPECIES_IDS.slice(10), bad: [], tris: {} };
+    const out = { order: SPECIES_IDS.slice(10, 14), bad: [], tris: {} }; // (the four right after the first ten: two more follow them, smoke-species4)
     for (const sp of ${JSON.stringify(SPECIES3)}) for (const st of [0, 1, 2]) {
       const m = new DinoModel(sp, { seed: 5 }, st);
       for (let i = 0; i < 3; i++) m.update(1 / 30);
@@ -168,16 +168,17 @@ export async function species3Steps({ browser, base, check }) {
   await op.addInitScript((s) => { if (!localStorage.getItem('my-dino-save-v1')) localStorage.setItem('my-dino-save-v1', s); }, JSON.stringify(save));
   await op.goto(base + '/?autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
   await gameWait(op, 'window.game && game.started && game.actors.length', 60000, 100);
-  const opened = await op.evaluate(() => {
+  const opened = await op.evaluate(async () => {
+    const later = (await import('./src/dino/species.js')).SPECIES_IDS.slice(10); // (these four and the two after them, smoke-species4)
     game.wishes.off = true; game._checkMeter = () => {};
-    const choices = new Set(); for (let i = 0; i < 30; i++) game._eggChoices().forEach((s) => choices.add(s));
-    const r = { dinos: game.save.dinos.map((d) => d.sp).join(), due: game._eggDue(), choices: [...choices].sort().join() };
+    const choices = new Set(); for (let i = 0; i < 40; i++) game._eggChoices().forEach((s) => choices.add(s));
+    const r = { dinos: game.save.dinos.map((d) => d.sp).join(), due: game._eggDue(), choices: [...choices].sort().join(), later: later.slice().sort().join() };
     const a = game.addDino('diplodocus', 11); // (as if hatched from that nest)
     r.baby = !!a && a.stage === 0 && game.actors.includes(a);
     return r;
   });
-  check('…an old save with the first ten grown up opens with nobody lost; a nest is due again, with only the four new ones to hatch (a baby Diplodocus hatches)',
-    opened.dinos === ten.join() && opened.due && opened.choices === [...SPECIES3].sort().join() && opened.baby && !oerrs.length, JSON.stringify({ ...opened, page: oerrs }));
+  check('…an old save with the first ten grown up opens with nobody lost; a nest is due again, with only the later species to hatch, these four among them (a baby Diplodocus hatches)',
+    opened.dinos === ten.join() && opened.due && opened.choices === opened.later && SPECIES3.every((sp) => opened.later.includes(sp)) && opened.baby && !oerrs.length, JSON.stringify({ ...opened, page: oerrs }));
   await old.close();
 }
 

@@ -1953,6 +1953,91 @@ const BUILD = {
     return g;
   },
 
+  // ---- December 2026, the second wave: the Dilophosaurus' and the Therizinosaurus' favourite things ----
+
+  /**
+   * Dilophosaurus: five flat round stepping stones in a row, red, orange, yellow, green and blue. It hops along them and each
+   * one lights up and sings a note, one step higher each (favourites.js). A tap sings the stone under the finger (Decor.pick
+   * keeps where on the ground the tap was: `it.tapAt`). Each stone has its own glow material: `userData.chime(i)`.
+   */
+  stones() {
+    const g = new THREE.Group(), grass = col(0x6fae4f), mats = [], tops = [], light = new Float32Array(STONES.n);
+    const cols = [0xff5a4e, 0xffa23a, 0xffd84a, 0x6fd06a, 0x5ab0ff].map(col), white = col(0xffffff);
+    for (let i = 0; i < STONES.n; i++) {
+      const st = new THREE.Group(), [x, z] = stoneXZ(i), c = cols[i], cd = mixc(c, col(0x3a3a3a), 0.25), cl = mixc(c, white, 0.35), R = STONES.r * (1 + 0.06 * Math.sin(i * 2.3)), H = STONES.h;
+      st.position.set(x, 0, z); g.add(st);
+      const mat = glowMat(); mats.push(mat); tops.push(st);
+      soup(st, (b) => mound(b, [[R * 1.04, 0], [R, H * 0.6], [R * 0.86, H], [R * 0.5, H * 1.06]], 14, (r) => (r === 0 ? cd : r < 3 ? c : cl), (a) => 0.05 * Math.sin(a * 3 + i)), mat);
+    }
+    soup(g, (b) => { // a few tufts of grass between them
+      for (let i = 0; i < STONES.n - 1; i++) { const [x0, z0] = stoneXZ(i), [x1, z1] = stoneXZ(i + 1), a = i * 2.1; frond(b, new V3((x0 + x1) / 2, 0, (z0 + z1) / 2 + (i % 2 ? 0.2 : -0.2)), new V3(Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3).normalize(), new V3(0, 0, 1), 0.16, 0.03, 0.4, grass, grass, 3); }
+    });
+    const wait = new Float32Array(STONES.n).fill(-1);
+    g.userData.chime = (i, delay = 0) => { if (i >= 0 && i < STONES.n) { if (delay > 0) wait[i] = delay; else light[i] = 1; } }; // (delay: seconds, a run up the row)
+    g.userData.lit = (i) => light[i];
+    g.userData.tick = (o, t, dt) => {
+      for (let i = 0; i < STONES.n; i++) {
+        if (wait[i] >= 0) { wait[i] -= dt || 0.016; if (wait[i] < 0) light[i] = 1; }
+        light[i] = Math.max(0, light[i] - (dt || 0.016) * 1.4);
+        const k = light[i];
+        mats[i].emissiveIntensity = 0.08 + 0.85 * k * k;
+        tops[i].position.y = 0.035 * Math.sin(Math.min(1, (1 - k) * 4) * Math.PI) * (k > 0 ? 1 : 0);
+        tops[i].scale.set(1 + 0.12 * k, 1 + 0.5 * k, 1 + 0.12 * k);
+      }
+    };
+    g.userData.flat = true; g.userData.pickY = 0.05; g.userData.pickR = STONES.r + 0.12; g.userData.spots = Array.from({ length: STONES.n }, (_, i) => stoneXZ(i)); // (a finger on any stone)
+    g.userData.dispose = () => mats.forEach((m) => m.dispose());
+    g.userData.poke = 'stones';
+    return g;
+  },
+
+  /**
+   * Therizinosaurus: a little fruit tree with one long springy branch held out to the side (its own x), red fruit at the end.
+   * It hooks the branch down with a claw (`userData.pull` 0 … 1, favourites.js), munches, lets go, and the branch boings back,
+   * the leaves shiver. A tap: the branch boings by itself (`userData.pluck`).
+   */
+  fruittree() {
+    const g = new THREE.Group();
+    const bark = col(0x6b4a3a), barkL = col(0x8e6a55), leaf = col(0x4f9a3c), leafL = col(0x7cc556), leafD = col(0x3a7a2e), red = col(0xe8402e), redL = col(0xff7a5a), grass = col(0x6fae4f);
+    const crown = new THREE.Group(); crown.position.y = FRUIT.top; g.add(crown);
+    const branch = new THREE.Group(); branch.position.set(FRUIT.x0, FRUIT.y, 0); g.add(branch);
+    soup(g, (b) => {
+      trunk(b, new V3(0, 0, 0), FRUIT.top, 0.17, 0.09, new V3(-0.05, 0, 0), bark, barkL, 6, 7);
+      for (const [x, z, a] of [[0.25, 0.2, 0.3], [-0.22, 0.25, 2.2], [0.05, -0.28, 4.1]]) frond(b, new V3(x, 0, z), new V3(Math.cos(a) * 0.3, 1, Math.sin(a) * 0.3).normalize(), new V3(0, 0, 1), 0.2, 0.03, 0.4, grass, grass, 3);
+    });
+    soup(crown, (b) => {
+      for (const [x, y, z, r] of [[0, 0.2, 0, 0.6], [-0.45, 0.05, 0.14, 0.42], [0.36, 0.1, -0.18, 0.42], [0.02, 0.6, 0.05, 0.38]]) b.add(LEAFY, M4([x, y, z], [r, r * 0.85, r]), (v) => (v.y > 0.5 ? leafL : v.y < -0.3 ? leafD : leaf));
+      for (const [x, y, z] of [[0.36, 0.34, 0.4], [-0.42, 0.24, 0.45], [0.12, 0.05, 0.58], [-0.1, 0.55, 0.42]]) b.add(ICO, M4([x, y, z], [0.08, 0.08, 0.08]), (v) => (v.y > 0.4 ? redL : red)); // a few fruit in the crown
+    });
+    soup(branch, (b) => { // the branch, curving a little up to its tip, a tuft of leaves and three fruit hanging there
+      stick(b, new V3(0, 0, 0), new V3(FRUIT.len * 0.55, 0.06, 0), 0.045, bark, barkL);
+      stick(b, new V3(FRUIT.len * 0.55, 0.06, 0), new V3(FRUIT.len, 0.1, 0), 0.032, barkL, barkL);
+      for (const [x, y, z, r] of [[FRUIT.len * 0.92, 0.17, 0, 0.17], [FRUIT.len * 0.7, 0.14, 0.08, 0.12]]) b.add(LEAFY, M4([x, y, z], [r, r * 0.7, r]), (v) => (v.y > 0.3 ? leafL : leaf));
+      for (const [dx, dz] of [[0, 0.08], [0.08, -0.05], [-0.07, -0.04]]) {
+        stick(b, new V3(FRUIT.len * 0.92 + dx, 0.08, dz), new V3(FRUIT.len * 0.92 + dx, -0.04, dz), 0.008, barkL, barkL);
+        b.add(ICO, M4([FRUIT.len * 0.92 + dx, -0.1, dz], [0.075, 0.08, 0.075]), (v) => (v.y > 0.4 ? redL : red));
+      }
+    });
+    let ang = 0, vel = 0, shiver = 0;
+    g.userData.tick = (o, t, dt) => {
+      const d = Math.min(0.05, dt || 0.016), pull = o.userData.pull;
+      if (o.userData.pluck) { vel -= 3.2; o.userData.pluck = 0; shiver = 1; } // (a tap: down … and boing)
+      if (pull != null) { ang += (-FRUIT.bend * pull - ang) * Math.min(1, d * 8); vel = 0; o.userData.held = true; }
+      else {
+        if (o.userData.held) { o.userData.held = false; shiver = 1; } // (let go: boing!)
+        vel += (-70 * ang - 3.2 * vel) * d; ang += vel * d;
+      }
+      shiver = Math.max(0, shiver - d * 0.7);
+      branch.rotation.z = ang + Math.sin(t * 1.1) * 0.01;
+      crown.rotation.z = Math.sin(t * 0.8) * 0.012 + shiver * 0.06 * Math.sin(t * 21);
+      crown.rotation.x = shiver * 0.04 * Math.sin(t * 17 + 1);
+    };
+    g.userData.tipY = () => FRUIT.y + Math.sin(ang) * FRUIT.len; // (the fruit at the tip, how high now)
+    g.userData.pickY = 1.3; g.userData.pickR = 1.0; // (the trunk and the crown)
+    g.userData.poke = 'fruittree';
+    return g;
+  },
+
   // ---- holiday gifts (src/holidays.js): they come the week round a holiday, outside the ladder ----
   /** A little Christmas tree: three green tiers, red, gold and blue baubles that twinkle (and glow at night), a gold star on top. */
   xmastree() {
@@ -2392,6 +2477,13 @@ export const BONK_R = 0.46, BONK_H = 0.38, BONK_Y = 0.33, CONE_R = 0.14; // (BON
 
 /** The four favourite things of December 2026: the bone's knobs and shaft, the stump, the blossom tree's crown height. */
 export const BONE = { len: 1.0, r0: 0.075, r1: 0.12 }, STUMP_R = 0.34, STUMP_H = 0.72, BLOSSOM_Y = 1.5;
+/**
+ * The second wave (December 2026): the stepping stones (how many, how far apart along the row's own x, their radius and height),
+ * and the fruit tree (its crown's height; the springy branch: where on the trunk, how high, how long, how far it bends down).
+ */
+export const STONES = { n: 5, gap: 0.7, r: 0.31, h: 0.08 }, FRUIT = { top: 2.35, x0: 0.07, y: 2.0, len: 1.2, bend: 0.85 };
+/** Where stone i of the row lies, in the decoration's own space ([x, z]). */
+export const stoneXZ = (i) => [(i - (STONES.n - 1) / 2) * STONES.gap, i % 2 ? 0.06 : -0.06];
 
 /**
  * A giant cartoon chew bone (the Allosaurus'): a round shaft and two double knobs at each end, ivory, lying along x, its middle at the
@@ -2417,7 +2509,7 @@ export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
 export const MAX_COPIES = 3, MAX_DECOR = 16;
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
-const SOLID = { xmastree: 0.7, pumpkin: 0.45, oliebollen: 0.5, kingstar: 0.25, palmstick: 0.3, dutchflag: 0.3, tulips: 0.4, picnic: 0.7, pentecostcrown: 0.3, bunting: 0.3, petcake: 0.45, lampion: 0.3, shoe: 0.5, crescentlantern: 0.35, sweets: 0.45, diyas: 0.6, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55, rocket: 0.45, slide: 0.9, crystals: 0.5, cactus: 0.42, hotairballoon: 0.45, conch: 0.5, carousel: 0.78, lighthouse: 0.45, digger: 0.55, bone: 0.55, stump: 0.42, leafpile: 0.62, blossom: 0.35 };
+const SOLID = { xmastree: 0.7, pumpkin: 0.45, oliebollen: 0.5, kingstar: 0.25, palmstick: 0.3, dutchflag: 0.3, tulips: 0.4, picnic: 0.7, pentecostcrown: 0.3, bunting: 0.3, petcake: 0.45, lampion: 0.3, shoe: 0.5, crescentlantern: 0.35, sweets: 0.45, diyas: 0.6, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55, rocket: 0.45, slide: 0.9, crystals: 0.5, cactus: 0.42, hotairballoon: 0.45, conch: 0.5, carousel: 0.78, lighthouse: 0.45, digger: 0.55, bone: 0.55, stump: 0.42, leafpile: 0.62, blossom: 0.35, fruittree: 0.36 };
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened
@@ -2426,7 +2518,7 @@ const FRONT = 0.9; // but not in front of it, where presents are opened
  * inside the paddock, where the dinosaurs can walk: never out on the rim.
  */
 const INSIDE = 0.76;
-const INSIDE_IDS = new Set(['pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'birdbath', 'tent', 'bonkstone', 'cones', 'slide', 'bone', 'stump', 'leafpile', 'blossom']); // (and the bird bath, the tent and the slide: a dinosaur drinks there, a baby crawls in, a kid slides down; and the favourite things a dinosaur walks into)
+const INSIDE_IDS = new Set(['pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'birdbath', 'tent', 'bonkstone', 'cones', 'slide', 'bone', 'stump', 'leafpile', 'blossom', 'stones', 'fruittree']); // (and the bird bath, the tent and the slide: a dinosaur drinks there, a baby crawls in, a kid slides down; and the favourite things a dinosaur walks into)
 
 /**
  * A rain puddle (world/weather.js, #74): the mud puddle's shape (a low wet mound with splashes
@@ -2756,13 +2848,17 @@ export class Decor {
     let best = null, bt = 1e9;
     for (const it of this.list) {
       if (it.far) continue;
-      const c = _v.copy(it.pos).setY(it.low ? 0.1 : it.obj.userData.pickY ?? 0.7);
-      const r = it.low ? 0.9 : it.obj.userData.pickR ?? 0.75;
-      _w.subVectors(c, ray.origin);
-      const t = _w.dot(ray.direction);
-      if (t < 0) continue;
-      if (_w.lengthSq() - t * t < r * r && t < bt) { bt = t; best = it; }
+      const U = it.obj.userData, r = it.low ? 0.9 : U.pickR ?? 0.75, ry = it.obj.rotation.y, cs = Math.cos(ry), sn = Math.sin(ry);
+      for (const [x, z] of U.spots ?? [[0, 0]]) { // (a thing of several parts in a row, the stepping stones: a ball round each)
+        const c = _v.set(it.pos.x + cs * x + sn * z, it.low ? 0.1 : U.pickY ?? 0.7, it.pos.z - sn * x + cs * z);
+        _w.subVectors(c, ray.origin);
+        const t = _w.dot(ray.direction);
+        if (t < 0) continue;
+        if (_w.lengthSq() - t * t < r * r && t < bt) { bt = t; best = it; }
+      }
     }
+    // where on the ground the finger came down (the stepping stones sing the stone under it: poke)
+    if (best && ray.direction.y < -1e-3) best.tapAt = ray.origin.clone().addScaledVector(ray.direction, (0.05 - ray.origin.y) / ray.direction.y);
     return best;
   }
 
@@ -2801,6 +2897,15 @@ export class Decor {
     else if (kind === 'squeak') { G.audio.sfx('boop'); G.audio.sfx('boop', { delay: 0.16, gain: 0.7 }); G.fx.stars(top.setY(0.5), 3); } // (December 2026: the chew bone squeaks like a dog's toy)
     else if (kind === 'leafpile') { G.audio.sfx('pop', { gain: 0.45 }); G.audio.sfx('whoosh', { gain: 0.35 }); G.fx.burst('crumb', top.setY(0.4), 14, { speed: 1.1, up: 2.2, gravity: -2.2, life: 1.6, size: 0.14, spread: 0.5, colors: LEAFPILE_COLS }); }
     else if (kind === 'blossom') { it.obj.userData.shake = 1; G.audio.sfx('heart', { gain: 0.7 }); G.fx.burst('crumb', top.setY(BLOSSOM_Y + 0.1), 14, { speed: 0.6, up: 0.4, gravity: -1.1, life: 2.4, size: 0.12, spread: 0.8, colors: BLOSSOM_COLS }); }
+    else if (kind === 'stones') { // (the second wave) the stone under the finger lights up and sings its note; a nose's poke: the whole row, up the scale
+      const S = it.obj.userData, at = it.tapAt; it.tapAt = null; it.wob = 0;
+      let best = -1;
+      if (at) { const r = it.obj.rotation.y, dx = at.x - it.pos.x, dz = at.z - it.pos.z, lx = Math.cos(r) * dx - Math.sin(r) * dz, lz = Math.sin(r) * dx + Math.cos(r) * dz; let bd = 1e9; for (let i = 0; i < STONES.n; i++) { const [x, z] = stoneXZ(i), d = Math.hypot(lx - x, lz - z); if (d < bd) { bd = d; best = i; } } }
+      const list = best >= 0 ? [best] : [0, 1, 2, 3, 4];
+      list.forEach((i, k) => { G.audio.sfx('note', { n: i, delay: k * 0.16 }); S.chime?.(i, k * 0.16); });
+      G.fx.sparkle(top.setY(0.3), 6, 0.3);
+    }
+    else if (kind === 'fruittree') { it.obj.userData.pluck = 1; G.audio.sfx('boing'); G.fx.burst('crumb', top.setY(FRUIT.top + 0.2), 10, { speed: 0.7, up: 0.8, gravity: -2.5, life: 1.4, size: 0.12, spread: 0.7, colors: [0x4f9a3c, 0x7cc556, 0x3a7a2e] }); }
     else if (kind === 'volcano') { G.audio.sfx('pfft'); G.fx.sparkle(top.setY(0.9), 8, 0.35); } // (a big puff: its tick)
     else if (kind === 'rocket') { G.audio.sfx('whoosh'); G.audio.sfx('pfft', { gain: 0.7 }); G.fx.sparkle(top.setY(1.0 + (it.obj.userData.height?.() ?? 0)), 6, 0.35); } // (up it goes, or a wiggle under its parachute: its tick)
     else if (kind === 'chime') { G.audio.sfx('chime'); G.fx.sparkle(top.setY(0.9), 12, 0.45); } // (they light up: its tick)

@@ -175,6 +175,8 @@ can reach it.
 | Styracosaurus (December 2026) | scratching stump | its flank against the bark, rubs back and forth like a bear, eyes shut, bark flakes; a shake |
 | Diplodocus (December 2026) | leaf pile | back to the pile, a look over its shoulder, three swishes of its tail: the leaves fly; a giggle, a hop |
 | Corythosaurus (December 2026) | blossom tree | sniffs the flowers, a nudge, petals shower down, a tickle … a happy sneeze, a giggle |
+| Dilophosaurus (December 2026, the second wave) | singing stepping stones | a wiggle at one end, then it hops from stone to stone; each lights up and sings a note, one higher each; the whole row once more and a trill (a tap sings one stone) |
+| Therizinosaurus (December 2026, the second wave) | springy fruit tree | a long arm up, a claw hooks the branch down to its mouth, munch munch (a little less hungry), it lets go: boing, the leaves shiver; hearts |
 
 - **Any size uses it.** The thing is earned by the first grown-up of a species, but a baby
   of that species (there is one dinosaur per species, so: the same animal in an old park,

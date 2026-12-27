@@ -64,6 +64,16 @@ export function trickFx(G, a, kind, what) {
     const H = m.built.anchors.hat;
     G.fx.notes(H ? m.B.head.localToWorld(_w.copy(H.pos)) : a.bubbleAnchor(_w), n === 2 ? 3 : 2);
   }
+  // the second wave (December 2026): the crest dance's beats (a step, its crests flash, a note going up), the tummy scratch
+  if (kind === 'crests' && /^beat\d$/.test(what)) {
+    const n = +what[4], H = m.built.anchors.hat;
+    G.fx.sparkle(H ? m.B.head.localToWorld(_w.copy(H.pos)) : a.bubbleAnchor(_w), 4, 0.12 + 0.12 * s);
+    G.audio.sfx('tap', { gain: 0.5 }); G.audio.sfx('note', { n: [0, 2, 1, 3, 4][n] ?? 0, gain: 0.5 });
+  }
+  if (kind === 'crests' && what === 'proud') a.say('happy');
+  if (kind === 'tummy' && what === 'scratch') { G.audio.sfx('scrub', { gain: 0.3 }); a.say('purr', 0.2); }
+  if (kind === 'tummy' && what === 'thump') { G.audio.sfx('thump', { gain: 0.45 }); G.fx.burst('puff', foot, 2, { speed: 0.5, up: 0.2, life: 0.5, size: 0.15 + 0.2 * s, color: 0xe9dcc0, grow: 1.2, spread: a.radius * 0.3 }); }
+  if (kind === 'tummy' && what === 'giggle') a.say('giggle');
 }
 
 /**

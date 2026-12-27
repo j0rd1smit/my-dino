@@ -108,7 +108,7 @@ const STR = {
     hello: 'Hello, {name}!',
     new_dino: 'It is a {name}!',
     brush: 'Brush, brush!', // brushing teeth in the close-up (#44)
-    trick_paw: 'Give a paw!', trick_sit: 'Sit!', trick_spin: 'Spin around!', trick_speak: 'Speak!', trick_bow: 'Take a bow!', trick_roll: 'Roll over!', trick_jump: 'Jump!', trick_flop: 'Flop!', trick_bonk: 'Bonk!', trick_thumbs: 'Thumbs up!', trick_clap: 'Clap your hands!', trick_crown: 'Show your crown!', trick_swish: 'Swish your tail!', trick_trumpet: 'Toot your trumpet!', // tricks (#46, #71, #83, #108, #111, December 2026)
+    trick_paw: 'Give a paw!', trick_sit: 'Sit!', trick_spin: 'Spin around!', trick_speak: 'Speak!', trick_bow: 'Take a bow!', trick_roll: 'Roll over!', trick_jump: 'Jump!', trick_flop: 'Flop!', trick_bonk: 'Bonk!', trick_thumbs: 'Thumbs up!', trick_clap: 'Clap your hands!', trick_crown: 'Show your crown!', trick_swish: 'Swish your tail!', trick_trumpet: 'Toot your trumpet!', trick_crests: 'Do the crest dance!', trick_tummy: 'Scratch your tummy!', // tricks (#46, #71, #83, #108, #111, December 2026)
     // areas (notes/game-loop.md): the whistle calls one over from another place
     come_here: '{name}, come here!',
     cheese: 'Cheese!',
@@ -235,7 +235,7 @@ const STR = {
     hello: 'Hallo, {name}!',
     new_dino: 'Het is een {name}!',
     brush: 'Poets, poets!', // tandenpoetsen in de close-up (#44)
-    trick_paw: 'Geef een pootje!', trick_sit: 'Zit!', trick_spin: 'Rondje draaien!', trick_speak: 'Laat je horen!', trick_bow: 'Maak een buiging!', trick_roll: 'Rol om!', trick_jump: 'Spring!', trick_flop: 'Plof!', trick_bonk: 'Bonk!', trick_thumbs: 'Duimen omhoog!', trick_clap: 'Klap in je handen!', trick_crown: 'Laat je kroon zien!', trick_swish: 'Zwiep met je staart!', trick_trumpet: 'Toeter maar!', // kunstjes (#46, #71, #83, #108, #111, december 2026)
+    trick_paw: 'Geef een pootje!', trick_sit: 'Zit!', trick_spin: 'Rondje draaien!', trick_speak: 'Laat je horen!', trick_bow: 'Maak een buiging!', trick_roll: 'Rol om!', trick_jump: 'Spring!', trick_flop: 'Plof!', trick_bonk: 'Bonk!', trick_thumbs: 'Duimen omhoog!', trick_clap: 'Klap in je handen!', trick_crown: 'Laat je kroon zien!', trick_swish: 'Zwiep met je staart!', trick_trumpet: 'Toeter maar!', trick_crests: 'Doe de kammendans!', trick_tummy: 'Krab op je buik!', // kunstjes (#46, #71, #83, #108, #111, december 2026)
     // gebieden (notes/game-loop.md): het fluitje roept er een uit een andere plek hierheen
     come_here: '{name}, kom maar hier!',
     cheese: 'Zeg eens kaas!',
@@ -280,6 +280,8 @@ const DINO = {
     styracosaurus: { name: 'Styracosaurus', say: 'Styracosaurus', facts: ['Styracosaurus had long spikes all round its frill, like a crown.', 'Styracosaurus had one big horn on its nose.', "Its name means 'spiked lizard'."] },
     diplodocus: { name: 'Diplodocus', say: 'Diplodocus', facts: ['Diplodocus was as long as two buses.', 'Diplodocus had a very long tail, like a whip.', 'Diplodocus had little spikes all along its back.'] },
     corythosaurus: { name: 'Corythosaurus', say: 'Corythosaurus', facts: ['Corythosaurus had a round crest on its head, like a helmet.', 'Its crest was hollow, so it could honk very loudly.', 'Corythosaurus had a beak like a duck.'] },
+    dilophosaurus: { name: 'Dilophosaurus', say: 'Dilophosaurus', facts: ['Dilophosaurus had two thin crests on its head.', "Its name means 'two-crested lizard'.", 'Dilophosaurus was one of the first big meat-eating dinosaurs.'] },
+    therizinosaurus: { name: 'Therizinosaurus', say: 'Therizinosaurus', facts: ['Therizinosaurus had the longest claws of any dinosaur.', 'Therizinosaurus ate plants, and pulled branches down with its claws.', 'Therizinosaurus had a big round tummy.'] },
   },
   nl: {
     trex: { name: 'Tyrannosaurus rex', say: 'Tyrannosaurus rex', facts: ['T. rex had tanden zo groot als bananen.', 'T. rex had heel kleine armpjes met twee vingers.', 'T. rex kon eten van heel ver ruiken.'] },
@@ -296,6 +298,8 @@ const DINO = {
     styracosaurus: { name: 'Styracosaurus', say: 'Styracosaurus', facts: ['Styracosaurus had lange punten rond zijn nekschild, net als een kroon.', 'Styracosaurus had één grote hoorn op zijn neus.', "Zijn naam betekent 'stekelhagedis'."] },
     diplodocus: { name: 'Diplodocus', say: 'Diplodocus', facts: ['Diplodocus was zo lang als twee bussen.', 'Diplodocus had een heel lange staart, net als een zweep.', 'Diplodocus had kleine stekels over zijn hele rug.'] },
     corythosaurus: { name: 'Corythosaurus', say: 'Corythosaurus', facts: ['Corythosaurus had een ronde kam op zijn kop, net als een helm.', 'Zijn kam was hol, zo kon hij heel hard toeteren.', 'Corythosaurus had een snavel, net als een eend.'] },
+    dilophosaurus: { name: 'Dilophosaurus', say: 'Dilophosaurus', facts: ['Dilophosaurus had twee dunne kammen op zijn kop.', "Zijn naam betekent 'hagedis met twee kammen'.", 'Dilophosaurus was een van de eerste grote vleeseters.'] },
+    therizinosaurus: { name: 'Therizinosaurus', say: 'Therizinosaurus', facts: ['Therizinosaurus had de langste klauwen van alle dinosaurussen.', 'Therizinosaurus at planten en trok takken omlaag met zijn klauwen.', 'Therizinosaurus had een grote ronde buik.'] },
   },
 };
 

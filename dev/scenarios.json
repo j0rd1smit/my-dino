@@ -807,7 +807,9 @@
     "bone",
     "stump",
     "leafpile",
-    "blossom"
+    "blossom",
+    "stones",
+    "fruittree"
    ],
    "stars": 19,
    "rewards": 30,
@@ -864,6 +866,21 @@
       {
        "id": "sunrock",
        "u": 0.0,
+       "v": -1.1
+      }
+     ],
+     "pending": null
+    },
+    "jungle": {
+     "decor": [
+      {
+       "id": "stones",
+       "u": -0.3,
+       "v": -0.9
+      },
+      {
+       "id": "fruittree",
+       "u": 0.65,
        "v": -1.1
       }
      ],
@@ -968,6 +985,20 @@
      "seed": 83,
      "xp": 150,
      "area": "desert"
+    },
+    {
+     "id": 15,
+     "sp": "dilophosaurus",
+     "seed": 90,
+     "xp": 150,
+     "area": "jungle"
+    },
+    {
+     "id": 16,
+     "sp": "therizinosaurus",
+     "seed": 96,
+     "xp": 150,
+     "area": "jungle"
     }
    ],
    "found": [
@@ -1449,6 +1480,86 @@
      "tricks": [
       "jump",
       "trumpet",
+      "flop"
+     ],
+     "learn": 0
+    }
+   ]
+  }
+ },
+ {
+  "id": "two-more",
+  "title": "Two more: Dilophosaurus and Therizinosaurus",
+  "test": "December 2026, the second wave: the Dilophosaurus and the Therizinosaurus, grown up, in the jungle with their favourite things (the singing stepping stones, the springy fruit tree). Watch them go to their things: the Dilophosaurus hops along the stones and each one lights up and sings a higher note; the Therizinosaurus hooks the branch down with a claw, munches, lets go and the branch boings back. Tap a stone: it sings; tap the tree: the branch boings. Open each in the close-up for its own trick: the crest dance (head bob, a two-step, its crests flash), the tummy scratch (it sits, scratches its round tummy, a happy foot thump). Check that its outfits sit right.",
+  "save": {
+   "v": 5,
+   "area": "jungle",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "jungle",
+    "stones",
+    "fruittree"
+   ],
+   "stars": 0,
+   "rewards": 3,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "jungle": {
+     "decor": [
+      {
+       "id": "stones",
+       "u": -0.45,
+       "v": -0.55
+      },
+      {
+       "id": "fruittree",
+       "u": 0.55,
+       "v": -0.95
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "dilophosaurus",
+     "seed": 12,
+     "xp": 120,
+     "area": "jungle",
+     "tricks": [
+      "jump",
+      "crests",
+      "flop"
+     ],
+     "learn": 0
+    },
+    {
+     "id": 2,
+     "sp": "therizinosaurus",
+     "seed": 19,
+     "xp": 120,
+     "area": "jungle",
+     "tricks": [
+      "jump",
+      "tummy",
       "flop"
      ],
      "learn": 0

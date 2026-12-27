@@ -22,6 +22,10 @@ const TAU = Math.PI * 2;
 
 /** The clap (December 2026): how far both free arms come up, the forearm bends, and swing out (apart) and in (hands together). */
 const CLAP = { raise: 1.65, elbow: 0.85, open: 0.32, shut: 1.1 }; // (shut 0.6 left the wrists 60 % of their resting gap apart: no clap)
+/** The tummy scratch (the second wave): how far the arms come forward, the forearms bend in to the tummy, the arms swing in, and the rub. */
+const SCRATCH = { raise: -0.45, elbow: 0.9, in: 0.55, rub: 0.22 };
+/** The Therizinosaurus at its fruit tree (December 2026): one arm (its right) reaches up in front, the forearm bent down, a claw hooked over the branch; the other comes up a little. */
+const HOOK = { raise: 2.35, elbow: 0.7, other: 0.3 };
 const BROW_TILT = 0.62; // radians of lid slant at brow = ±1
 const LID_OPEN = -1.0, LID_SHUT = 0.22; // upper lid rot.x: tucked back … rim across the lower half of the eye
 const hiMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -44,6 +48,11 @@ const RATE = {
   clapIn: 30, // … and the hands together (fast: each clap is a target of 1 for a moment, tricks.js)
   glow: 4, // the Styracosaurus' crown show: the hard parts (its spikes and horn) light up in spec.glow
   swish: 7, // the Diplodocus' tail swish: −1 … 1 sweeps the whole tail to one side and the other
+  shuffle: 10, // the Dilophosaurus' crest dance (the second wave): −1 … 1 leans onto one foot and lifts the other, a two-step
+  scratch: 5, // the Therizinosaurus' tummy scratch: both long arms in, the claws on its own round tummy …
+  rub: 25, // … rubbing up and down (−1 … 1, the two arms in turn) …
+  thump: 30, // … and its camera-side hind foot thumps the ground, like a happy dog's
+  hook: 6, // the Therizinosaurus at its fruit tree: one long arm up in front, a claw hooked over the branch (favourites.js)
   seat: 4, // sitting in a seat (the seesaw): the seat body (seatUp), hind legs dangling over the seat's front rim (model.seatAt)
 };
 
@@ -591,7 +600,7 @@ export class DinoModel {
     const swayRoll = G.roll * amp * Math.sin(TAU * ph) * stand;
     const swayYaw = G.yaw * amp * Math.sin(TAU * ph + Math.PI / 2) * stand;
     const wig = C.wiggle * Math.sin(t * 7.5) * 0.14;
-    hips.rotation.set(pit[0], swayYaw + wig, swayRoll + C.bodyRoll + pw * PW.lean * PW.side - clamp(C.turn, -2, 2) * 0.05 * amp + C.sideLie * 0, 'YXZ');
+    hips.rotation.set(pit[0], swayYaw + wig, swayRoll + C.bodyRoll - C.shuffle * 0.07 + pw * PW.lean * PW.side - clamp(C.turn, -2, 2) * 0.05 * amp + C.sideLie * 0, 'YXZ');
 
     const lookY = clamp(C.lookYaw, -1.5, 1.5) * (1 - lie * 0.7);
     const shake = C.shake * Math.sin(t * 13) * 0.4;
@@ -658,6 +667,18 @@ export class DinoModel {
         L.bones[0].rotation.x = -wave * 0.8 - paw * (mine ? PW.arm[0] : 1.1) - beg * SU.arms[0] + Math.sin(t * 1.7 + L.side) * 0.05 * stand + amp * 0.12 * Math.sin(TAU * ph + (L.side > 0 ? 0 : Math.PI)) + fold * L.fold[0];
         L.bones[0].rotation.z = mine ? L.side * paw * PW.arm[2] : 0; // (out sideways: z swings the hanging limb before x does, so side × z is always outwards)
         if (L.bones[1]) L.bones[1].rotation.x = -wave * 0.5 - paw * (mine ? PW.arm[1] : 0.5) - beg * SU.arms[1] - C.jaw * 0.15 * stand + fold * L.fold[1];
+        if (C.scratch > 0.001) { // the tummy scratch: both arms forward and in, the forearms bent so the claws lie on its own tummy, rubbing in turn
+          const k = C.scratch * (1 - fold);
+          L.bones[0].rotation.x = lerp(L.bones[0].rotation.x, -SCRATCH.raise + SCRATCH.rub * C.rub * L.side, k);
+          L.bones[0].rotation.z = lerp(L.bones[0].rotation.z, -L.side * SCRATCH.in, k);
+          if (L.bones[1]) L.bones[1].rotation.x = lerp(L.bones[1].rotation.x, -SCRATCH.elbow, k);
+        }
+        if (C.hook > 0.001) { // hooking a branch down: one arm up in front, the claw curled over it (the other a little up)
+          const k = C.hook * (1 - fold) * (L.side > 0 ? 1 : HOOK.other);
+          L.bones[0].rotation.x = lerp(L.bones[0].rotation.x, -HOOK.raise, k);
+          L.bones[0].rotation.z = lerp(L.bones[0].rotation.z, -L.side * 0.15, k);
+          if (L.bones[1]) L.bones[1].rotation.x = lerp(L.bones[1].rotation.x, HOOK.elbow, k);
+        }
         if (C.clap > 0.001) { // clapping: both arms up in front of the chest, apart … and the hands together (clapIn)
           const k = C.clap * (1 - fold), ci = C.clapIn;
           L.bones[0].rotation.x = lerp(L.bones[0].rotation.x, -CLAP.raise, k);
@@ -731,6 +752,9 @@ export class DinoModel {
         const len = L.L[0] + L.L[1], q = t * 9 + L.offset * TAU;
         fy += C.roll * len * (0.18 + 0.16 * Math.sin(q));
         fz += C.roll * len * 0.22 * Math.cos(q);
+      }
+      if (L.kind === 'hind' && (C.shuffle || C.thump)) { // the crest dance's two-step (the foot it leans away from comes up); the happy thump (the camera-side foot)
+        fy += (Math.max(0, -L.side * C.shuffle) * 0.13 + (L.side < 0 ? C.thump * 0.16 : 0)) * this.restHipY;
       }
       // lying: tuck the feet under the body; sitting: hind feet slide forward
       fz += lie * (L.kind === 'hind' ? (this.spec.lieHindZ ?? 0.12) : (this.spec.lieForeZ ?? 0.25)) * this.restHipY;
@@ -835,6 +859,8 @@ export class DinoModel {
     if (pose === 'clap') { P.clap = 1; P.clapIn = 1; P.bodyPitch = 0.28; P.jaw = 0.3; P.lidL = 0.55; P.lookPitch = 0.12; P.tailWag = 1; } // (December 2026: the own tricks at their peak)
     if (pose === 'crown') { P.bodyPitch = -0.3; P.lookPitch = 0.06; P.glow = 1; P.tailLift = 1; P.lidL = 0.55; P.jaw = 0.2; }
     if (pose === 'swish') { P.swish = 1; P.lookYaw = 0.8; P.jaw = 0.3; P.lidL = 0.5; }
+    if (pose === 'crests') { P.shuffle = 1; P.lookYaw = 0.42; P.headTilt = -0.3; P.glow = 1; P.jaw = 0.25; P.lidL = 0.55; P.tailWag = 1; } // (the second wave)
+    if (pose === 'tummy') { P.sitUp = 1; P.scratch = 1; P.thump = 1; P.lidU = 0.8; P.lidL = 0.6; P.jaw = 0.22; P.lookPitch = -0.25; P.tailWag = 1; }
     if (pose === 'trumpet') { P.lookPitch = -0.6; P.jaw = 0.45; P.lidU = 0.4; P.tailWag = 1; }
     if (pose === 'thumbs') { P.thumbs = 1; P.jaw = 0.3; P.lidL = 0.55; P.lookPitch = -0.15; P.tailWag = 1; } // (#111: two thumbs up)
     this.update(dt);

@@ -2163,3 +2163,28 @@ screen once asked: a step that checks "off while the finger is still down" waits
   every 1.5 s (tried first) did not help and made the carried pins fall over: removed.
 - **A test tap goes where the finger goes.** The sprinkler's second spray "failed" because a dinosaur standing in front of
   it took the tap, as it would for a child. The step now moves that one aside, still in reach.
+
+## Two more species: the second wave (27 Dec 2026)
+
+- **A dinosaur with big claws must never hold them up at you.** The Therizinosaurus' first tummy scratch raised its arms
+  with the claws pointing up: monster claws. Arms held straight out read as a zombie; its first paw (arm high) read as
+  a threat or a wave. Only low poses work: the claws resting on its own lower tummy, the paw out to the side at hip
+  height, and at its fruit tree one arm up beside its face (side-on, its claw at the fruit). smoke-species4 measures
+  the hands below three quarters of the head's height in the tummy scratch, at every age.
+- **What breaks "not the Velociraptor": a pot belly, an upright stance and fluff.** Rectangular back plates read as a
+  stegosaur; wing feathers on the arms read as white bandages; a dark beak read as a dog's nose; a head plume standing
+  up read as llama ears. A row of small pointed tufts, a pale beak and the plume laid back fixed each one.
+- **A row of tufts gives the cape a slit.** The cape keeps clear of feathers on the back (`backBumps`), so the
+  Therizinosaurus' fluff left it two thin strips, out of sight; check-outfits passed (it checks hats and neck rings,
+  not the cape). `low: true` on a feathers row now lets the cape lie over it. Look at the cape, backpack and balloon
+  on every new body in the lab (`dev/lab.html?s=<id>&stage=2&outfit=party,glasses,cape`), not only check-outfits.
+- **One pick ball for a row steals taps.** A decoration as long as the stepping stones (2.8 m) with one ball round its
+  middle would take taps meant for its neighbours. `userData.spots` gives each part its own ball, and `Decor.pick`
+  keeps where the finger met the ground (`it.tapAt`) so a poke can tell which part was touched.
+- **Respell for the voice by looking at Piper's phonemes, not by ear.** `PiperVoice.phonemize()` in the voice venv
+  (`~/.cache/my-dino-voice/venv`) shows that espeak reads "Therizinosaurus" as "the-rizinosaurus" (ð) and the Dutch
+  "Dilophosaurus" with a p-h; "Therry-zeenosaurus" and "Dilofosaurus" give the right sounds. English Whisper then heard
+  10 of its 11 lines exactly (before, it misheard nearly every one as "The Risinosaurus"); the Dutch scores stay low because Whisper spells "Dilo fo saurus" its own way.
+- **A favourite thing's size is set by the biggest who uses it.** The first fruit tree (branch at 1.5 m) was below the
+  grown-up Therizinosaurus' mouth: nothing to pull. At 2 m the grown-up gives it a tug (pull 0.18), a baby pulls it all
+  the way; the act works out the pull from the mouth's height (`a.mouthPos()`).

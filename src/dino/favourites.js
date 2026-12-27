@@ -18,7 +18,7 @@
 import * as THREE from '../three.js';
 import { SPECIES } from './species.js';
 import { stageForXp } from './growth.js';
-import { DECOR_IDS, STARTER_DECOR, TREE_TIERS, SUNROCK_TOP, ROARROCK_TOP, LOG_R, LOG_LEN, BATH_Y, BATH_R, TENT, BONK_R, BONK_H, BONK_Y, CONE_R, makeCone, SLIDE, slideY, BONE, STUMP_R, STUMP_H, BLOSSOM_Y, makeBone, LEAFPILE_COLS, BLOSSOM_COLS } from '../world/decor.js';
+import { DECOR_IDS, STARTER_DECOR, TREE_TIERS, SUNROCK_TOP, ROARROCK_TOP, LOG_R, LOG_LEN, BATH_Y, BATH_R, TENT, BONK_R, BONK_H, BONK_Y, CONE_R, makeCone, SLIDE, slideY, BONE, STUMP_R, STUMP_H, BLOSSOM_Y, makeBone, LEAFPILE_COLS, BLOSSOM_COLS, STONES, stoneXZ, FRUIT } from '../world/decor.js';
 import { makeItemMesh } from '../world/items.js';
 
 const V3 = THREE.Vector3;
@@ -117,6 +117,8 @@ function standBeside(G, a, it, F, dist) {
 
 /** The long side of a thing (its local x) on the ground: decorations stand turned a little towards the middle. */
 const axisOf = (it) => new V3(Math.cos(it.obj.rotation.y), 0, -Math.sin(it.obj.rotation.y));
+/** Stone i of a row of stepping stones (the Dilophosaurus'), on the ground in the park. */
+const stoneAt = (it, i, out = new V3()) => { const [x, z] = stoneXZ(i), r = it.obj.rotation.y, c = Math.cos(r), sn = Math.sin(r); return out.set(it.pos.x + c * x + sn * z, 0, it.pos.z - sn * x + c * z); };
 
 /** Like standOn, but lying along the thing's long side (a slab, a log). */
 function standAlong(a, it, F) {
@@ -649,6 +651,102 @@ const ACTS = {
       P.tailWag = 1;
       return t > 5.0;
     },
+  },
+
+  /**
+   * Dilophosaurus (the second wave): it stands at one end of the row of stepping stones, wiggles … and hops from stone to stone;
+   * each one lights up and sings a note, one step higher each, and at the end the whole row sings once more and it trills. Off it hops.
+   */
+  stones: {
+    spot(M, a, it, F) { // just before the end of the row nearer to it, looking along the row
+      const ax = axisOf(it), G = M.game, back = STONES.gap + a.radius * 0.4;
+      const ends = [-1, 1].map((sd) => { const p = stoneAt(it, sd < 0 ? 0 : STONES.n - 1).addScaledVector(ax, sd * back); const q = G.world.clamp(p.clone(), a.radius * 0.6); return { sd, p, q, d: a.distTo(p), out: q.distanceTo(p) }; });
+      ends.sort((x, y) => (x.out > 0.15) - (y.out > 0.15) || x.d - y.d);
+      const e = ends[0];
+      F.dir = -e.sd; // (+1: it hops along the row's own x)
+      F.face = Math.atan2(ax.x * F.dir, ax.z * F.dir);
+      return e.q;
+    },
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t, H = STONES.h * it.pop, S = it.obj.userData;
+      const order = F.dir > 0 ? [0, 1, 2, 3, 4] : [4, 3, 2, 1, 0], T0 = 0.7, STEP = 0.78, AIR = 0.42;
+      F.home ??= a.pos.clone();
+      P.tailWag = 0.8; P.lidL = 0.4;
+      if (t < T0) { a.lookTarget = stoneAt(it, order[0]); a.lookTime = 0.3; P.wiggle = 0.6; P.squash = 0.05 * Math.sin(t * 9); return false; } // ready … steady …
+      const n = Math.min(order.length - 1, Math.floor((t - T0) / STEP)), u = t - T0 - n * STEP;
+      if (t < T0 + order.length * STEP) {
+        const from = n === 0 ? F.home : stoneAt(it, order[n - 1]), to = stoneAt(it, order[n]);
+        const k = ramp(u, 0, AIR);
+        leap(a, from, to, k, n === 0 ? 0 : H, H, a.hopHeight * 0.5);
+        F.spot.copy(a.pos);
+        a.lookTarget = stoneAt(it, order[Math.min(order.length - 1, n + 1)]); a.lookTime = 0.3;
+        P.tailLift = 0.5; P.jaw = 0.25; P.armWave = k < 1 ? 0.4 : 0;
+        if (k >= 1 && once(F, 'land' + n, 0)) { // it lands: this stone sings
+          S.chime?.(order[n]);
+          G.audio.sfx('note', { n: order[n] });
+          G.fx.sparkle(stoneAt(it, order[n]).setY(0.15), 5, 0.22);
+        }
+        P.squash = k >= 1 && u < AIR + 0.15 ? -0.07 : 0;
+        return false;
+      }
+      const tEnd = T0 + order.length * STEP;
+      if (once(F, 'song', tEnd)) { // the whole row once more, up the scale, and a happy trill
+        order.forEach((i, k) => { S.chime?.(i, 0.1 + k * 0.12); G.audio.sfx('note', { n: i, delay: 0.1 + k * 0.12, gain: 0.7 }); });
+        G.audio.sfx('note', { n: 5, delay: 0.1 + order.length * 0.12 });
+        a.say('happy', 0.3); G.fx.stars(a.bubbleAnchor(), 3);
+      }
+      if (t < tEnd + 0.9) { P.jaw = 0.35; P.lidL = 0.6; P.tailWag = 1; return false; }
+      if (once(F, 'off', tEnd + 0.9)) { F.from = a.pos.clone(); F.to = G.world.clamp(a.pos.clone().addScaledVector(axisOf(it), F.dir * (STONES.gap + a.radius)), a.radius * 0.6); }
+      const k = ramp(t, tEnd + 0.9, tEnd + 1.35);
+      leap(a, F.from, F.to, k, H, 0, a.hopHeight * 0.5);
+      F.spot.copy(a.pos);
+      return k >= 1;
+    },
+  },
+
+  /**
+   * Therizinosaurus (the second wave): it stands under the springy branch of its fruit tree, reaches up with a long arm,
+   * hooks the branch down to its mouth with a claw, munches the fruit … lets go: boing! The branch springs back, the leaves shiver.
+   */
+  fruittree: {
+    spot(M, a, it, F) { // under the end of the branch, facing the tree, the fruit in front of its mouth; else beside the tree
+      const ax = axisOf(it), G = M.game, p = it.pos.clone().addScaledVector(ax, FRUIT.x0 + FRUIT.len * 0.92 + a.reach * 0.85);
+      const q = G.world.clamp(p.clone(), a.radius * 0.6);
+      if (q.distanceTo(p) < 0.15 && passingOf(G, a, p)) { F.face = Math.atan2(-ax.x, -ax.z); F.under = true; return p; }
+      return standBeside(G, a, it, F, 0.4 + a.reach * 0.95);
+    },
+    act(M, a, F, dt, P) {
+      const G = M.game, it = F.it, t = F.t, S = it.obj.userData, ax = axisOf(it);
+      const tip = (out = M._w) => out.copy(it.pos).addScaledVector(ax, FRUIT.x0 + FRUIT.len * 0.92).setY(S.tipY ? S.tipY() * it.pop : FRUIT.y);
+      if (F.pull == null) { // how far to pull: the fruit down to its mouth (a grown-up's mouth may be up there already: a little tug)
+        const my = a.mouthPos(M._v).y, d = Math.max(0, FRUIT.y * it.pop - 0.08 - my);
+        F.pull = Math.min(1, Math.max(0.18, Math.asin(Math.min(1, d / FRUIT.len)) / FRUIT.bend));
+      }
+      a.lookTarget = tip(new V3()); a.lookTime = 0.3;
+      P.tailWag = 0.5;
+      const hook = ramp(t, 0.4, 1.1) * (1 - ramp(t, 4.15, 4.45));
+      P.hook = hook; P.lookPitch -= 0.3 * ramp(t, 0.4, 1.1) * (1 - ramp(t, 1.8, 2.4)); // (a long arm up, the claw hooked over the branch, held there while it munches)
+      if (once(F, 'hook', 1.2)) { G.audio.sfx('wobble'); it.wob = Math.max(it.wob, 0.2); }
+      if (t > 1.2 && t < 4.2) S.pull = F.pull * ramp(t, 1.2, 1.9);
+      if (t < 1.9) return false;
+      if (t < 4.2) { // munch munch munch
+        const u = (t - 2.0) / 0.7, n = Math.floor(u);
+        P.jaw = u < 0 ? 0.5 : 0.1 + 0.35 * Math.abs(Math.sin(u * Math.PI));
+        P.lidL = 0.55; P.tailWag = 0.9;
+        if (u >= 0 && n > (F.bites ?? -1) && n < 3) { F.bites = n; G.audio.sfx('munch'); G.fx.crumbs(a.mouthPos(M._v).clone(), 0xe8402e, 4); }
+        return false;
+      }
+      if (once(F, 'boing', 4.2)) { // let go: boing!
+        S.pull = null;
+        G.audio.sfx('bigboing'); G.audio.sfx('boing', { delay: 0.25, gain: 0.6 });
+        G.fx.burst('crumb', M._v.set(it.pos.x, FRUIT.top * it.pop + 0.2, it.pos.z), 12, { speed: 0.8, up: 0.9, gravity: -2.5, life: 1.5, size: 0.12, spread: 0.7, colors: LEAVES });
+        a.data.needs.food = Math.min(1, a.data.needs.food + 0.15);
+      }
+      if (once(F, 'yum', 4.6)) { G.fx.hearts(a.bubbleAnchor(), 2); a.play(Math.random() < 0.5 ? 'giggle' : 'burp', true); }
+      P.jaw = 0.25; P.lidL = 0.6; P.tailWag = 1;
+      return t > 5.6;
+    },
+    end(M, F) { if (F.it) F.it.obj.userData.pull = null; },
   },
 };
 

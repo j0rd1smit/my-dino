@@ -27,6 +27,10 @@ const VOICES = {
   // trumpet toot for the Corythosaurus (its helmet is hollow: softer and lower than the Parasaurolophus' honk)
   growl: { f: 96, wave: 'sawtooth', noise: 0.4, rough: 52, formants: [[480, 4, 1], [1200, 5, 0.45], [2500, 6, 0.15]], dur: 0.9, drive: 2.0, glide: [[0, 0.85], [0.25, 1.15], [0.65, 1.05], [1, 0.7]] },
   toot: { f: 118, wave: 'triangle', noise: 0.05, rough: 0, vibrato: [5, 0.04], formants: [[420, 5, 1], [840, 7, 0.55], [1260, 8, 0.2]], dur: 1.0, drive: 1.5, glide: [[0, 0.88], [0.15, 1.0], [0.8, 1.06], [1, 0.86]] },
+  // December 2026, the second wave: a warbling trill for the Dilophosaurus (a bird's courtship coo, quick vibrato), a soft low
+  // chuff for the Therizinosaurus (a big gentle plant-eater: breathy, round, never a growl)
+  trill: { f: 230, wave: 'triangle', noise: 0.12, rough: 8, vibrato: [16, 0.09], formants: [[760, 5, 1], [1600, 6, 0.45]], dur: 0.75, drive: 1.5, glide: [[0, 0.85], [0.3, 1.15], [0.7, 1.05], [1, 0.9]] },
+  chuff: { f: 104, wave: 'triangle', noise: 0.22, rough: 12, formants: [[360, 4, 1], [880, 5, 0.4], [1800, 6, 0.1]], dur: 0.8, drive: 1.5, glide: [[0, 0.9], [0.3, 1.08], [1, 0.82]] },
 };
 const STAGE_PITCH = [2.6, 1.6, 1];
 const STAGE_DUR = [0.5, 0.75, 1];
@@ -318,6 +322,7 @@ export class AudioSys {
       }
       case 'pfft': this._noise(t, 0.16, 260, 0.9, 0.3 * g); this._tone(t, 150, 85, 0.18, 0.16 * g, 'sawtooth'); break; // a small, comical one
       case 'chime': [1568, 1976, 2349, 3136].forEach((f, i) => this._bell(t + i * 0.07, f, 0.9, 0.09 * g)); break; // the crystals: a glassy little run up
+      case 'note': { const f = [523, 587, 659, 784, 880, 1047][Math.max(0, Math.min(5, o.n ?? 0))]; this._bell(t, f, 0.8, 0.15 * g); this._bell(t, f * 2, 0.4, 0.04 * g); break; } // a singing stepping stone (December 2026): o.n 0 … 5, a pentatonic step up each
       // (the longer ladder's second wave)
       case 'sea': { // the conch: the soft "whoosh" of the sea, a slow swell up and away
         const c = this.ctx, n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;

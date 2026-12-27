@@ -436,6 +436,46 @@ export class Icons {
           g.lineWidth = 4; g.beginPath(); g.moveTo(s * (x + 0.04 * k), s * (y + 0.12 * k)); g.lineTo(s * (x + 0.04 * k), s * y); g.lineTo(s * (x + 0.09 * k), s * (y + 0.03 * k)); g.stroke(); g.lineWidth = 7;
         }
       }
+      if (name === 'crests') { // the Dilophosaurus' own trick (the second wave): its head with the two red crests, bobbing side to side, a note
+        g.lineJoin = g.lineCap = 'round';
+        g.strokeStyle = '#fff'; g.lineWidth = s * 0.035;
+        for (const sd of [-1, 1]) for (const r of [0.36, 0.44]) { g.beginPath(); g.arc(s * 0.5, s * 0.55, s * r, sd > 0 ? -0.5 : Math.PI - 0.3, sd > 0 ? 0.3 : Math.PI + 0.5); g.stroke(); } // (side to side!)
+        g.lineWidth = 7;
+        g.lineWidth = 5;
+        for (const [x, h] of [[0.36, 0.32], [0.48, 0.26]]) { // the two thin crests, red with a white rim, tallest at the back
+          g.fillStyle = '#ff4a32'; g.beginPath(); g.moveTo(s * (x - 0.06), s * 0.52); g.quadraticCurveTo(s * (x - 0.07), s * (0.52 - h), s * (x + 0.01), s * (0.52 - h)); g.quadraticCurveTo(s * (x + 0.08), s * (0.52 - h * 0.6), s * (x + 0.16), s * 0.52); g.closePath(); g.stroke(); g.fill();
+        }
+        g.lineWidth = 7;
+        g.fillStyle = '#b3c832'; g.beginPath(); // the head: a long low snout to the right, the neck down from it
+        g.moveTo(s * 0.3, s * 0.98); g.quadraticCurveTo(s * 0.26, s * 0.62, s * 0.38, s * 0.52);
+        g.quadraticCurveTo(s * 0.5, s * 0.44, s * 0.68, s * 0.5); g.quadraticCurveTo(s * 0.82, s * 0.54, s * 0.84, s * 0.6);
+        g.quadraticCurveTo(s * 0.8, s * 0.66, s * 0.64, s * 0.66); g.quadraticCurveTo(s * 0.54, s * 0.68, s * 0.52, s * 0.76);
+        g.quadraticCurveTo(s * 0.5, s * 0.86, s * 0.54, s * 0.98); g.closePath(); g.stroke(); g.fill();
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(s * 0.46, s * 0.55, s * 0.03, 0, 7); g.fill(); // eye
+        g.drawImage(fxTexture('spark').image, s * 0.62, s * 0.08, s * 0.2, s * 0.2);
+      }
+      if (name === 'tummy') { // the Therizinosaurus' own trick (the second wave): sitting, its big round tummy, a long-clawed hand scratching it, a happy heart
+        g.lineJoin = g.lineCap = 'round';
+        g.strokeStyle = '#fff'; g.lineWidth = 7; g.fillStyle = '#dcb878';
+        for (const x of [0.36, 0.62]) { g.beginPath(); g.ellipse(s * x, s * 0.92, s * 0.1, s * 0.05, 0, 0, 7); g.stroke(); g.fill(); } // its feet
+        g.beginPath(); // the long neck up to the small head (to the left), the round body
+        g.moveTo(s * 0.4, s * 0.5); g.quadraticCurveTo(s * 0.3, s * 0.3, s * 0.3, s * 0.18); g.quadraticCurveTo(s * 0.3, s * 0.08, s * 0.2, s * 0.1);
+        g.quadraticCurveTo(s * 0.08, s * 0.12, s * 0.08, s * 0.18); g.quadraticCurveTo(s * 0.12, s * 0.22, s * 0.2, s * 0.22); g.quadraticCurveTo(s * 0.22, s * 0.36, s * 0.3, s * 0.5);
+        g.closePath(); g.stroke(); g.fill();
+        g.beginPath(); g.ellipse(s * 0.5, s * 0.66, s * 0.28, s * 0.27, 0, 0, 7); g.stroke(); g.fill();
+        g.fillStyle = '#b04a26'; g.beginPath(); g.ellipse(s * 0.27, s * 0.11, s * 0.05, s * 0.025, -0.6, 0, 7); g.fill(); // russet head feathers
+        g.fillStyle = '#3a332d'; g.beginPath(); g.arc(s * 0.19, s * 0.15, s * 0.022, 0, 7); g.fill(); // a happy shut eye
+        g.fillStyle = '#fbf0d8'; g.beginPath(); g.ellipse(s * 0.5, s * 0.7, s * 0.19, s * 0.2, 0, 0, 7); g.fill(); // the pale round tummy
+        g.strokeStyle = '#d8b880'; g.lineWidth = s * 0.025;
+        for (const x of [0.42, 0.5, 0.58]) { g.beginPath(); g.moveTo(s * x, s * 0.6); g.lineTo(s * (x - 0.03), s * 0.78); g.stroke(); } // scratch scratch
+        g.strokeStyle = '#fff'; g.lineWidth = 6; g.fillStyle = '#dcb878';
+        g.beginPath(); g.ellipse(s * 0.74, s * 0.58, s * 0.07, s * 0.06, 0, 0, 7); g.stroke(); g.fill(); // the hand …
+        g.fillStyle = '#3a332d';
+        for (const [dx, dy] of [[-0.03, -0.02], [0, 0.02], [0.02, 0.06]]) { // … and its three long dark claws, curled onto the tummy
+          g.beginPath(); g.moveTo(s * (0.72 + dx), s * (0.56 + dy)); g.quadraticCurveTo(s * (0.66 + dx), s * (0.72 + dy), s * (0.55 + dx), s * (0.72 + dy)); g.quadraticCurveTo(s * (0.66 + dx), s * (0.64 + dy), s * (0.76 + dx), s * (0.55 + dy)); g.closePath(); g.fill();
+        }
+        g.drawImage(fxTexture('heart').image, s * 0.68, s * 0.06, s * 0.26, s * 0.26);
+      }
       if (name === 'speak') { // the speak trick (#71): a wide-open mouth and sound waves coming out of it
         const mx = s * 0.33, my = s * 0.52;
         g.lineJoin = g.lineCap = 'round';
