@@ -472,6 +472,11 @@ later sights 10–13 at 570, 626, 697 and 760. Longest stretch without an event 
 without one, again nearly all after the last gift. One run is noisy (box 72 came 50 minutes earlier than the run
 before), but the shape holds: every gift twelve more boxes later is about 1½–2 more hours of play.
 
+With the third wave (90 gifts, 6 places; one run, 27 December 2026, same command): box 60 at 370 min, box 72 at 462,
+box 84 at 561, the island (box 86) at 581, box 90 and "every gift unlocked" at **628** (10½ hours, about an hour after box 84). Dinosaurs 12, 13
+and 14 hatched at 478, 573 and 652; later sights 10–13 at 565, 618, 683 and 748. Longest stretch without an event
+46 min (was 63), 48 of 156 five-minute sessions without one (was 57).
+
 **Standing toys keep out of each other** (review, 26 December 2026). A toy out of the pocket or put down by hand keeps
 off the sandpit, seesaw, sprinkler, hoop, pins and ball pit as well as the decorations (`Items._standing`, only when a
 toy itself is placed: dinosaurs still run into them). In a big park they never overlap now (40 tries, before 14–28); a
