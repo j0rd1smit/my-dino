@@ -130,6 +130,8 @@ export async function species4Steps({ browser, base, check }) {
     const G = game, st = G.decor.list.find((o) => o.id === 'stones'), tr = G.decor.list.find((o) => o.id === 'fruittree'), V = G.camera.position.constructor;
     for (const a of G.actors) { a.stop(); a.setState('idle'); a.idleFor = 1e4; }
     const sfx = G.audio.sfx, rec = { notes: [], boing: 0, lit: [], swing: 0 };
+    const tick = tr.obj.userData.tick; // (the swing's peak from every frame of the tree itself: a 30 ms wall-clock sample missed it on a slow CPU, full suite 27 Dec 2026)
+    tr.obj.userData.tick = (o, ...r) => { tick(o, ...r); if (rec.tree) rec.swing = Math.max(rec.swing, Math.abs(o.children[1]?.rotation.z ?? 0)); };
     G.audio.sfx = function (n, o, ...r) { if (n === 'note') rec.notes.push(o?.n); if (n === 'boing' || n === 'bigboing') rec.boing++; return sfx.call(this, n, o, ...r); };
     const scr = (p) => { const c = p.clone().project(G.camera); return [(c.x * 0.5 + 0.5) * innerWidth, (-c.y * 0.5 + 0.5) * innerHeight]; };
     const r = st.obj.rotation.y, [lx, lz] = stoneXZ(STONES.n - 1), s4 = new V(st.pos.x + Math.cos(r) * lx + Math.sin(r) * lz, 0.06, st.pos.z - Math.sin(r) * lx + Math.cos(r) * lz); // (the last stone of the row)
@@ -139,8 +141,7 @@ export async function species4Steps({ browser, base, check }) {
     const t0 = G.time, i = setInterval(() => {
       for (let k = 0; k < 5; k++) if (st.obj.userData.lit(k) > 0.3 && !rec.lit.includes(k)) rec.lit.push(k);
       if (G.time > t0 + 0.6 && !rec.tree) { rec.tree = true; const [tx, ty] = scr(tr.pos.clone().setY(1.3)), h = G.decor.pick(G._ray(tx, ty)); rec.pickedTree = h?.id ?? null; if (h) G.decor.poke(h); }
-      if (rec.tree) rec.swing = Math.max(rec.swing, Math.abs(tr.obj.children[1]?.rotation.z ?? 0));
-      if (G.time > t0 + 2) { clearInterval(i); G.audio.sfx = sfx; rec.swing = +rec.swing.toFixed(2); ok(rec); }
+      if (G.time > t0 + 2) { clearInterval(i); G.audio.sfx = sfx; tr.obj.userData.tick = tick; rec.swing = +rec.swing.toFixed(2); ok(rec); }
     }, 30);
   })`);
   check('…a tap on a stepping stone sings that one stone (it lights up), a tap on the fruit tree makes its branch boing',
