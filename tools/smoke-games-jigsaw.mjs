@@ -5,7 +5,7 @@
 const dragJs = (i, to, { dx = 0, dy = 0, id = 7, up = true } = {}) => `(() => {
   const e = document.querySelector('.jpiece[data-i="${i}"]'), s = document.querySelector('.jslot[data-i="${to}"]');
   const r = e.getBoundingClientRect(), t = s.getBoundingClientRect(), o = (x, y) => ({ bubbles: true, pointerId: ${id}, clientX: x, clientY: y });
-  const x = t.left + t.width * (0.5 + ${dx}), y = t.top + t.height * (0.5 + ${dy});
+  const p = game.table.state.lab.p, x = t.left + t.width / 2 + p * ${dx}, y = t.top + t.height / 2 + p * ${dy};
   e.dispatchEvent(new PointerEvent('pointerdown', o(r.left + r.width / 2, r.top + r.height / 2)));
   e.dispatchEvent(new PointerEvent('pointermove', o((r.left + r.width / 2 + x) / 2, (r.top + r.height / 2 + y) / 2)));
   e.dispatchEvent(new PointerEvent('pointermove', o(x, y)));
@@ -13,21 +13,58 @@ const dragJs = (i, to, { dx = 0, dy = 0, id = 7, up = true } = {}) => `(() => {
   return { x: x - document.querySelector('.gboard').getBoundingClientRect().left, y: y - document.querySelector('.gboard').getBoundingClientRect().top };
 })()`;
 
+/** Piece i dragged so that its middle lands at (bx, by) on the board. */
+const dragTo = (i, bx, by) => `(() => {
+  const e = document.querySelector('.jpiece[data-i="${i}"]'), r = e.getBoundingClientRect(), B = document.querySelector('.gboard').getBoundingClientRect();
+  const o = (x, y) => ({ bubbles: true, pointerId: 7, clientX: x, clientY: y }), x0 = r.left + r.width / 2, y0 = r.top + r.height / 2, x = B.left + ${bx}, y = B.top + ${by};
+  e.dispatchEvent(new PointerEvent('pointerdown', o(x0, y0))); e.dispatchEvent(new PointerEvent('pointermove', o((x0 + x) / 2, (y0 + y) / 2)));
+  e.dispatchEvent(new PointerEvent('pointermove', o(x, y))); e.dispatchEvent(new PointerEvent('pointerup', o(x, y))); return 1;
+})()`;
+
+/** The drawn shapes: for each side of each piece, the alpha just outside and just inside the middle of its edge. */
+const shapeJs = (idx) => `(() => { const l = game.table.state.lab, out = [];
+  for (const i of ${JSON.stringify(idx)}) {
+    const cv = document.querySelector('.jpiece[data-i="' + i + '"]'), g = cv.getContext('2d'), s = cv.width / parseFloat(cv.style.width), p = l.p, k = l.kn * p;
+    const a = (x, y) => g.getImageData(Math.round(x * s), Math.round(y * s), 1, 1).data[3], m = k + p / 2, d = k * 0.5;
+    const at = [[[m, k - d], [m, k + d]], [[k + p + d, m], [k + p - d, m]], [[m, k + p + d], [m, k + p - d]], [[k - d, m], [k + d, m]]]; // top, right, bottom, left
+    out.push({ i, sides: l.sides[i], px: at.map(([o, n]) => [a(...o), a(...n)]) });
+  }
+  return out; })()`;
+/** A knob: drawn outside its edge; a hole: nothing inside it; flat: nothing outside, the picture inside. */
+const shapesOk = (list) => list.every((q) => q.sides.every((s, k) => { const [o, n] = q.px[k]; return s > 0 ? o > 0 && n > 0 : s < 0 ? o === 0 && n === 0 : o === 0 && n > 0; }));
+
+/** The loose pieces' outlines: none overlapping another, all on the board, none on the frame. */
+const layoutJs = `(() => { const l = game.table.state.lab, [w, h] = l.board, [fx, fy, F] = l.frame, L = l.loose, bad = [];
+  const ov = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  for (let a = 0; a < L.length; a++) { for (let b = a + 1; b < L.length; b++) if (ov(L[a], L[b]) > 0.5) bad.push(['overlap', L[a].i, L[b].i]);
+    if (L[a].x0 < 0 || L[a].y0 < 0 || L[a].x1 > w || L[a].y1 > h) bad.push(['off', L[a].i]);
+    if (ov(L[a], { x0: fx, y0: fy, x1: fx + F, y1: fy + F }) > 0) bad.push(['frame', L[a].i]); }
+  return { side: l.side, want: l.want, n: l.n, loose: L.length, p: l.p, cells: l.cells, board: l.board.map(Math.round), frame: l.frame, bad }; })()`;
+
 /** ctx: { browser, base, check, labPage }. */
 export async function steps({ browser, base, check, labPage }) {
   const { ctx, state, until, errs } = await labPage({ browser, base, game: 'jigsaw' });
   const L = 'game.table.state.lab';
   const palmOff = () => state('(game.table.palmUntil = 0, 1)'); // (a second finger arms the palm guard for 400 ms of wall time)
+  const wait = async (s) => { const t = await state('game.time'); await until(`game.time > ${t + s}`, 30000); };
 
-  // 4 pieces to start, big; a piece dropped a whole piece away from its place stays where it was dropped
+  // 4 pieces to start, big, with a picture of its own; real jigsaw pieces: a knob or a hole on every inner side, the border flat
   const s0 = await state(`({ menu: game.table.state.all, lab: ${L}, ghost: !!document.querySelector('.jghost') })`);
-  const far = await state(dragJs(0, 3));
-  const miss = await state(`({ placed: ${L}.placed, left: parseFloat(document.querySelector('.jpiece[data-i="0"]').style.left), top: parseFloat(document.querySelector('.jpiece[data-i="0"]').style.top), p: ${L}.p })`);
-  check('games lab · jigsaw: in the menu; it starts at 4 big pieces with a faint picture in the frame; a piece dropped away from its place stays where it was dropped',
-    s0.menu.includes('jigsaw') && s0.lab.n === 4 && s0.lab.side === 2 && s0.lab.p >= 44 && s0.ghost && !miss.placed[0] && Math.abs(miss.left + miss.p / 2 - far.x) < 2 && Math.abs(miss.top + miss.p / 2 - far.y) < 2 && !errs.length,
-    JSON.stringify({ s0, far, miss, page: errs }));
+  const sh0 = await state(shapeJs([0, 1, 2, 3]));
+  check('games lab · jigsaw: in the menu; it starts at 4 big pieces with a picture of its own and its faint copy in the frame; real jigsaw pieces (a knob or a hole drawn on every inner side, the border flat)',
+    s0.menu.includes('jigsaw') && s0.lab.n === 4 && s0.lab.side === 2 && s0.lab.p >= 44 && s0.ghost && typeof s0.lab.pic === 'string' && s0.lab.cast.length >= 1
+    && s0.lab.sides.every((q) => q.filter((v) => v === 0).length === 2 && q.filter((v) => v !== 0).length === 2) && shapesOk(sh0) && !errs.length,
+    JSON.stringify({ s0: { ...s0, lab: { ...s0.lab, free: undefined } }, sh0, page: errs }));
+
+  // a piece dropped on the frame away from its place slides off to a free cell (it never covers the picture)
+  await state(dragJs(0, 3));
+  await wait(0.8);
+  const fr = await state(layoutJs), m0 = await state(`({ placed: ${L}.placed, miss: ${L}.sig.miss })`);
+  check('games lab · jigsaw: a piece dropped on the frame, not on its place, slides off to a free cell (none on the frame, none overlapping); the mistake is counted',
+    !m0.placed[0] && fr.bad.length === 0 && fr.loose === 4 && m0.miss === 1 && !errs.length, JSON.stringify({ fr, m0 }));
 
   // a whole hand: a second finger on another piece is ignored, the first finger's piece snaps in (dropped 30 % off: generous)
+  await palmOff();
   await state(dragJs(1, 1, { dx: 0.3, dy: -0.1, id: 7, up: false }));
   const before2 = await state(`document.querySelector('.jpiece[data-i="2"]').style.left`);
   await state(dragJs(2, 2, { id: 8, up: true }));
@@ -37,18 +74,21 @@ export async function steps({ browser, base, check, labPage }) {
   check('games lab · jigsaw: a second finger (a whole hand) is ignored while one piece is dragged; dropped near its place (30 % off) the piece snaps in',
     second.drag === 1 && !second.placed[2] && second.left2 === before2 && hand.placed[1] && hand.drag === null, JSON.stringify({ before2, second, hand }));
 
-  // left alone: the frame's spot of a loose piece glows and that piece wiggles
+  // left alone: the frame's spot of a loose piece glows and that piece wiggles (the first hint)
   await palmOff();
   await until(`game.table._nudged === true`, 40000);
-  const hint = await state(`({ slot: [...document.querySelectorAll('.jslot.hint')].map((e) => +e.dataset.i), wiggle: [...document.querySelectorAll('.jpiece.wiggle')].map((e) => +e.dataset.i), placed: ${L}.placed })`);
-  check('games lab · jigsaw: left alone, the frame\'s spot of a loose piece glows and that piece wiggles', hint.slot.length === 1 && JSON.stringify(hint.wiggle) === JSON.stringify(hint.slot) && !hint.placed[hint.slot[0]], JSON.stringify(hint));
+  const hint = await state(`({ slot: [...document.querySelectorAll('.jslot.hint')].map((e) => +e.dataset.i), wiggle: [...document.querySelectorAll('.jpiece.wiggle')].map((e) => +e.dataset.i), placed: ${L}.placed, lab: ${L} })`);
+  check('games lab · jigsaw: left alone, the frame\'s spot of a loose piece glows and that piece wiggles (a hint, counted)', hint.slot.length === 1 && JSON.stringify(hint.wiggle) === JSON.stringify(hint.slot) && !hint.placed[hint.slot[0]] && hint.lab.hint === 1 && hint.lab.sig.hints === 1,
+    JSON.stringify({ ...hint, lab: { hint: hint.lab.hint, sig: hint.lab.sig } }));
 
-  // the rest: done is a party, the picture glows, his level goes one step up (9 pieces next)
+  // the rest: done is a party, the picture glows, his level goes one step up (9 pieces next); the game's signals are logged
   for (const i of [0, 2, 3]) { await palmOff(); await state(dragJs(i, i, { dx: -0.2, dy: 0.25 })); }
   await until(`game.table.state.phase === 'end'`, 20000);
   const end = await state(`({ last: game.table.state.last, rec: game.save.games.jigsaw, result: game.table.root.dataset.result, glow: document.querySelector('.jframe').classList.contains('done') })`);
-  check('games lab · jigsaw: all pieces in: the party for both, the picture glows; the next puzzle is one step bigger (2 × 2 → 3 × 3)',
-    end.last?.game === 'jigsaw' && end.last.r === 1 && end.result === 'together' && end.glow && end.rec.level === 3 && end.rec.done === 1 && !errs.length, JSON.stringify({ end, page: errs }));
+  const log0 = end.rec.log?.at(-1);
+  check('games lab · jigsaw: all pieces in: the party for both, the picture glows; the next puzzle is one step bigger (2 × 2 → 3 × 3); the game\'s signals are in the record (time, pieces, hints, mistakes)',
+    end.last?.game === 'jigsaw' && end.last.r === 1 && end.result === 'together' && end.glow && end.rec.level === 3 && end.rec.done === 1
+    && log0?.done === true && log0.left === false && log0.n === 4 && log0.placed === 4 && log0.hints === 1 && log0.miss === 1 && log0.drops >= 5 && log0.t > 0 && !('_sig' in end.rec) && !errs.length, JSON.stringify({ end, page: errs }));
 
   // left in the middle twice at a size: one step down
   await until(`game.table.state.phase === 'menu'`, 20000);
@@ -59,14 +99,80 @@ export async function steps({ browser, base, check, labPage }) {
     await state(`(game.table._leaveGame(), game.table.showMenu(), 1)`);
     leave.push(JSON.parse(JSON.stringify(await state('game.save.games.jigsaw'))));
   }
-  check('games lab · jigsaw: left in the middle twice at a size (9 pieces), the next puzzle is one step smaller',
-    leave[0] === 9 && leave[1].level === 3 && leave[1].left === 1 && leave[2] === 9 && leave[3].level === 2 && leave[3].left === 0 && !errs.length, JSON.stringify({ leave, page: errs }));
+  check('games lab · jigsaw: left in the middle twice at a size (9 pieces), the next puzzle is one step smaller; a game left counts as left in the log',
+    leave[0] === 9 && leave[1].level === 3 && leave[1].left === 1 && leave[2] === 9 && leave[3].level === 2 && leave[3].left === 0 && leave[3].log.at(-1).left === true && !errs.length, JSON.stringify({ leave: leave.map((x) => x?.log ? { ...x, log: x.log.at(-1) } : x), page: errs }));
+
+  // a different picture every game: ten games, no picture twice; many kinds and places
+  const pics = [];
+  for (let k = 0; k < 10; k++) {
+    await state(`(game.table.palmUntil = 0, game.table.start('jigsaw'), 1)`);
+    pics.push(await state(`${L}.pic`));
+    await state(`(game.table._leaveGame(), game.table.showMenu(), 1)`);
+  }
+  const kept = await state('game.save.games.jigsaw.pics');
+  const kinds = new Set(pics.map((p) => p.split(':')[0])), places = new Set(pics.map((p) => p.split(':')[2]));
+  check('games lab · jigsaw: a different picture every game (ten in a row, none twice, the record remembers the last ten); many kinds of dinosaur and places',
+    new Set(pics).size === 10 && JSON.stringify(kept) === JSON.stringify(pics) && kinds.size >= 5 && places.size >= 3 && !errs.length, JSON.stringify({ pics, kinds: [...kinds], places: [...places], page: errs }));
+
+  // stuck while busy (moving about, no piece placed): after 45 s of game time a piece wiggles and its place glows; 25 s later it is walked most of the way
+  await state(`(game.save.games.jigsaw.level = 3, game.table.palmUntil = 0, game.table.start('jigsaw'), 1)`);
+  const busy = `document.querySelector('.gboard').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, buttons: 1, pointerId: 9 }))`;
+  const stuck = async (lvl) => { for (let k = 0; k < 40; k++) { await state(busy); const t = await state('game.time'); await until(`${L}.hint >= ${lvl} || game.time > ${t + 3}`, 30000); if (await state(`${L}.hint >= ${lvl}`)) return; } };
+  await stuck(1);
+  const h1 = await state(`({ lab: ${L}, nudged: game.table._nudged, slot: [...document.querySelectorAll('.jslot.hint')].map((e) => +e.dataset.i), wiggle: [...document.querySelectorAll('.jpiece.wiggle')].map((e) => +e.dataset.i) })`);
+  const at = (q) => `(() => { const l = ${L}, x = document.querySelector('.jpiece[data-i="${q}"]'), B = document.querySelector('.gboard').getBoundingClientRect(), r = x.getBoundingClientRect(), [fx, fy] = l.frame, i = ${q}, s = l.side;
+    return Math.hypot(r.left - B.left + r.width / 2 - (fx + (i % s + 0.5) * l.p), r.top - B.top + r.height / 2 - (fy + (Math.floor(i / s) + 0.5) * l.p)) / l.p; })()`;
+  const d1 = await state(at(h1.lab.hintPiece));
+  await stuck(2);
+  await wait(0.7);
+  const feet = await state(`document.querySelectorAll('.jfoot').length`);
+  await wait(1.2);
+  const h2 = await state(`({ lab: ${L} })`), d2 = await state(at(h1.lab.hintPiece));
+  check('games lab · jigsaw: stuck while moving about (no piece placed): after 45 s of game time a piece that fits wiggles and its place glows; 25 s later the friend\'s footprints walk it most of the way (not in: he does the last bit)',
+    h1.lab.hint === 1 && h1.lab.since >= 45 && h1.lab.since < 49 && !h1.nudged && h1.slot.length === 1 && h1.slot[0] === h1.lab.hintPiece && h1.wiggle.includes(h1.lab.hintPiece)
+    && h2.lab.hint === 2 && h2.lab.since >= 70 && h2.lab.since < 75 && feet > 0 && d2 < d1 && d2 >= 0.45 && !h2.lab.placed[h1.lab.hintPiece] && h2.lab.sig.hints === 2 && !errs.length,
+    JSON.stringify({ h1: { hint: h1.lab.hint, since: h1.lab.since, piece: h1.lab.hintPiece, nudged: h1.nudged, slot: h1.slot, wiggle: h1.wiggle }, d1, d2, feet, h2: { hint: h2.lab.hint, since: h2.lab.since, sig: h2.lab.sig }, page: errs }));
+  await state(`(game.table._leaveGame(), game.table.showMenu(), 1)`);
+
+  // a bigger board (the table for games he plays alone): the same rule gives more and bigger pieces
+  const wide = await state(`(async () => { const M = (await import('/src/scenes/games/jigsaw.js')).default;
+    return [[578, 371, 5], [776, 779, 6], [755, 814, 6], [398, 371, 6]].map(([w, h, s]) => { const l = M._choose(w, h, s); return { w, h, side: l.side, p: l.p, cells: l.free.length, F: l.F }; }); })()`);
+  check('games lab · jigsaw: on the bigger boards of the table for games he plays alone, 5 × 5 fits a phone and 6 × 6 a tablet, pieces at least 44 px; today\'s phone board plays 4 × 4',
+    wide[0].side === 5 && wide[1].side === 6 && wide[2].side === 6 && wide[3].side === 4 && wide.every((x) => x.p >= 44 && x.cells >= x.side * x.side), JSON.stringify(wide));
   await ctx.close();
 
-  // a phone in landscape: the biggest puzzle is cut smaller, so that no piece is under 44 px
-  const ph = await labPage({ browser, base, w: 844, h: 390 });
-  await ph.state(`(game.save.games.jigsaw = { level: 6 }, game.table.palmUntil = 0, game.table.start('jigsaw'), 1)`);
-  const phone = await ph.state(`({ lab: ${L}, rect: (() => { const r = document.querySelector('.jpiece').getBoundingClientRect(); return [r.width, r.height]; })() })`);
-  check('games lab · jigsaw: on a phone the 6 × 6 puzzle is cut 5 × 5 (pieces at least 44 px)', phone.lab.want === 6 && phone.lab.side === 5 && phone.lab.p >= 44 && !ph.errs.length, JSON.stringify({ phone, page: ph.errs }));
-  await ph.ctx.close();
+  // every screen, 16 and 36 pieces: no loose piece on another, all on the board, none on the frame, none under 44 px
+  const screens = [];
+  for (const [w, h, name] of [[844, 390, 'phone'], [1180, 820, 'tablet'], [820, 1180, 'upright']]) {
+    const pg = await labPage({ browser, base, w, h });
+    for (const lv of [4, 6]) {
+      await pg.state(`(game.save.games.jigsaw = { level: ${lv} }, game.table.palmUntil = 0, game.table.start('jigsaw'), 1)`);
+      const s = await pg.state(layoutJs);
+      screens.push({ name, lv, ...s });
+      if (name === 'tablet' && lv === 6) {
+        // 36 pieces: knobs and holes both, the border flat; drawn so; on the bare table a piece stays, on another piece it slides off
+        const lab = await pg.state(L), all = lab.sides.flat();
+        const sh = await pg.state(shapeJs([0, 7, 14, 21, 28, 35]));
+        const border = lab.sides.every((q, i) => { const r = Math.floor(i / 6), c = i % 6; return (q[0] === 0) === (r === 0) && (q[2] === 0) === (r === 5) && (q[3] === 0) === (c === 0) && (q[1] === 0) === (c === 5); });
+        const spare = await pg.state(`(() => { const l = ${L}, ov = (a, b) => Math.min(a.x1, b.x1) > Math.max(a.x0, b.x0) && Math.min(a.y1, b.y1) > Math.max(a.y0, b.y0);
+          for (const c of l.free) { const b = { x0: c.x, y0: c.y, x1: c.x + l.cell, y1: c.y + l.cell }; if (!l.loose.some((q) => ov(q, b))) return { x: c.x + l.cell / 2, y: c.y + l.cell / 2 }; } return null; })()`);
+        const mover = lab.loose[0].i, other = lab.loose[1];
+        await pg.state(dragTo(mover, spare.x, spare.y));
+        const stay = await pg.state(`(() => { const q = ${L}.loose.find((x) => x.i === ${mover}), p = ${L}.p; return { placed: ${L}.placed[${mover}], at: [(q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2], p }; })()`);
+        await pg.state('(game.table.palmUntil = 0, 1)');
+        await pg.state(dragTo(mover, (other.x0 + other.x1) / 2, (other.y0 + other.y1) / 2));
+        await pg.until(`game.time > ${await pg.state('game.time')} + 0.8`, 20000);
+        const off = await pg.state(layoutJs);
+        check('games lab · jigsaw: 36 pieces have knobs and holes (both kinds, drawn so), the border flat; a piece put on the bare table stays there, one dropped on another piece slides off to a free cell',
+          all.includes(1) && all.includes(-1) && border && shapesOk(sh) && spare && !stay.placed && Math.abs(stay.at[0] - spare.x) < stay.p * 0.25 + 2 && Math.abs(stay.at[1] - spare.y) < stay.p * 0.25 + 2 && off.bad.length === 0 && !pg.errs.length,
+          JSON.stringify({ border, sh, spare, stay, off, page: pg.errs }));
+      }
+      await pg.state(`(game.table._leaveGame(), game.table.showMenu(), 1)`);
+    }
+    if (name === 'phone') check('games lab · jigsaw: on a phone the 6 × 6 puzzle is cut smaller (pieces at least 44 px)', screens.at(-1).want === 6 && screens.at(-1).side < 6 && screens.at(-1).p >= 44 && !pg.errs.length, JSON.stringify({ s: screens.at(-1), page: pg.errs }));
+    await pg.ctx.close();
+  }
+  check('games lab · jigsaw: on a phone, a tablet and an upright tablet, at 16 and 36 pieces, every loose piece starts on the board, off the frame and on none of the others, none under 44 px',
+    screens.length === 6 && screens.every((s) => s.bad.length === 0 && s.loose === s.n && s.p >= 44 && s.side <= s.lv) && screens.filter((s) => s.name !== 'phone').every((s) => s.side === s.lv),
+    JSON.stringify(screens));
 }
