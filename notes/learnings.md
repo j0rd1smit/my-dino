@@ -2331,3 +2331,17 @@ file. Two adversarial reviews (structure, break) then found what the per-game te
   children of any element with the class `right` while the table is open; don't name a game's element `right`.
 - **Tune an opponent against a random child, not only a sensible one.** Connect four at its easiest still took a win
   30 % of the time: a child tapping at random lost 70 % of games. Its easiest now takes a win 5 % of the time.
+
+## The table for games alone and the full-screen button under the ✕ (play test 2, 28 Dec 2026)
+- **A button hidden with `visibility: hidden` still has a box.** The table's first "keep clear of the ✕ and the
+  full-screen button" read the full-screen button's rectangle while it was still invisible in the old top row, and the
+  phone's board lost 100 px to a gutter for nothing. Measure only what shows (`_btnRect`: not `hidden`, computed
+  visibility not `hidden`); the same in hide.js's `xRect`.
+- **Hidden top-row buttons hold their flex slots.** Putting the full-screen button under the ✕ (`column-reverse`) needs
+  the other buttons `display: none`, not just invisible, or the gear sits invisibly between them (the brainstorm's mock
+  had the button one slot too low for this reason).
+- **A game module's own css comes after style.css** (games/index.js appends it when the lab loads), so a rule in
+  style.css that must beat a module's rule of the same specificity needs one more selector part
+  (`#hud:is(…) .top .right > .full` beats `#hud[data-mode="hide"] .right > :not(.xbtn)`).
+- **Re-aiming the camera when a column changes width**: `frame()` records the box it framed for (`_framed`); `_reframe()`
+  does the frame + cut + flash + audience only when the box differs, so `seat()` → `showMenu()` costs nothing extra.

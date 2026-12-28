@@ -876,7 +876,7 @@ export class Table {
       this.root.style.setProperty('--cw', `${pc}px`);
       this._cw = pc;
     } else if (this.plugin) {
-      this.plugin.layout(this, bw, bhh);
+      if (this.g) this.plugin.layout(this, bw, bhh); // (T.progress may lay the table out from inside a game's start, before T.g is set)
     } else if (this.kind === 'ttt') {
       const S = Math.min(bw, bh, MAX_TTT) * 0.98, c = S / 3, cx = (bw - S) / 2, cy = (bh - S) / 2;
       this.cells.forEach((e, i) => Object.assign(e.style, { left: `${cx + (i % 3) * c}px`, top: `${cy + Math.floor(i / 3) * c}px`, width: `${c}px`, height: `${c}px` }));

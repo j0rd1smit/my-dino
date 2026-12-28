@@ -63,10 +63,11 @@ export async function steps({ browser, base, check, labPage }) {
     leave[0] === 9 && leave[1].level === 3 && leave[1].left === 1 && leave[2] === 9 && leave[3].level === 2 && leave[3].left === 0 && !errs.length, JSON.stringify({ leave, page: errs }));
   await ctx.close();
 
-  // a phone in landscape: the biggest puzzle is cut smaller, so that no piece is under 44 px
-  const ph = await labPage({ browser, base, w: 844, h: 390 });
+  // a small phone in landscape (with the browser's bars): the biggest puzzle is cut smaller, so that no piece is under 44 px
+  // (844 × 390 now fits 6 × 6 at 49 px: a game alone gets the whole table, play test 2)
+  const ph = await labPage({ browser, base, w: 740, h: 320 });
   await ph.state(`(game.save.games.jigsaw = { level: 6 }, game.table.palmUntil = 0, game.table.start('jigsaw'), 1)`);
   const phone = await ph.state(`({ lab: ${L}, rect: (() => { const r = document.querySelector('.jpiece').getBoundingClientRect(); return [r.width, r.height]; })() })`);
-  check('games lab · jigsaw: on a phone the 6 × 6 puzzle is cut 5 × 5 (pieces at least 44 px)', phone.lab.want === 6 && phone.lab.side === 5 && phone.lab.p >= 44 && !ph.errs.length, JSON.stringify({ phone, page: ph.errs }));
+  check('games lab · jigsaw: on a small phone the 6 × 6 puzzle is cut smaller (pieces at least 44 px)', phone.lab.want === 6 && phone.lab.side < 6 && phone.lab.side >= 4 && phone.lab.p >= 44 && !ph.errs.length, JSON.stringify({ phone, page: ph.errs }));
   await ph.ctx.close();
 }
