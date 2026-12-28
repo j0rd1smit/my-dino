@@ -85,8 +85,8 @@ function sidesOf(E, r, c) {
 /** How far it reaches past its body on each side (px): [top, right, bottom, left]. */
 const reach = (x, p) => x.sides.map((s) => (s > 0 ? KN * p : 0));
 
-/** Draw a piece: the picture clipped to its shape with a soft outline (or, `fill`, just its shape: the glow of its place). */
-function paint(cv, E, x, L, pic, fill = null) {
+/** Draw a piece: the picture clipped to its shape with a soft outline (`plain`: none, the finished picture; `fill`: just its shape, the glow of its place). */
+function paint(cv, E, x, L, pic, fill = null, plain = false) {
   const p = L.p, B = box(p), dpr = Math.min(2, globalThis.devicePixelRatio || 1);
   cv.width = cv.height = Math.round(B * dpr); cv.style.width = cv.style.height = `${B}px`;
   const g = cv.getContext('2d'), k = KN * p;
@@ -95,6 +95,7 @@ function paint(cv, E, x, L, pic, fill = null) {
   if (fill) { g.fillStyle = fill; g.fill(); return; }
   g.save(); g.clip();
   if (pic) g.drawImage(pic, k - x.c * p, k - x.r * p, L.F, L.F);
+  if (plain) { g.restore(); return; }
   g.lineWidth = Math.max(2, p * 0.05); g.strokeStyle = 'rgba(255,255,255,0.75)'; g.stroke(); // (half of it shows, inside the clip)
   g.lineWidth = 1.2; g.strokeStyle = 'rgba(60,40,20,0.35)'; g.stroke();
   g.restore();
@@ -418,7 +419,7 @@ export default {
   end(T) {
     const g = T.g, a = T.actor, star = g.rec?.cast[0]?.sp ?? a?.data.sp;
     g.frame.classList.add('done');
-    for (const x of g.pieces) x.el.classList.add('done');
+    for (const x of g.pieces) { x.el.classList.add('done'); paint(x.el, g.E, x, g.lay, g.pic, null, true); } // (one picture again: no seams)
     T.after(0.4, () => { T.game.audio.sfx('chime'); if (star) T.game.speech.say(dinoText(star).say); });
     T.after(2.4, () => a?.play('roar', true));
     return 1.8;

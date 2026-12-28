@@ -41,7 +41,7 @@ of the plan in `README.md`).
   friend peeks at it. **25 s later** the friend's footprints walk from the piece towards its place and the piece slides
   most of the way (to 0.6 of a piece from its place, never in: he does the last bit); again every 25 s. The table's own
   idle nudge (20 s untouched) gives the first hint early; the table's sweep (45 s untouched) still puts the game away.
-- **Done:** the frame turns gold and pulses, the pieces shine, a chime, the name of the picture's star dinosaur is said,
+- **Done:** the frame turns gold and pulses, the pieces lose their outlines (one picture again) and shine, a chime, the name of the picture's star dinosaur is said,
   the table's party (confetti from both sides, the dinosaur cheers and hops), then the dinosaur at the table roars.
 
 ## The pictures (`jigsaw-pic.js`)
