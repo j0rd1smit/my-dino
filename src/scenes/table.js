@@ -330,18 +330,25 @@ export class Table {
 
   get myMark() { const k = this.game.save.games?.mark; return MARKS.includes(k) ? k : MARKS[0]; }
 
-  /** His badge, tapped: the next mark (on the board too). */
+  /**
+   * His badge, tapped: the next mark (on the board too). Once his first piece is on the board of a game against the
+   * dinosaur, the mark is locked: a tap only bounces the badge (every tap answers), until the menu (owner's play test 2:
+   * a mix of marks on the board; his pieces changing picture halfway also breaks "these are mine": table-ux.md 6).
+   */
   _nextMark() {
     const G = this.game, S = G.save;
+    if (this.kind && this.locked) { this._bump(); G.audio.sfx('boop', { gain: 0.35 }); return; }
     S.games = S.games && typeof S.games === 'object' ? S.games : {};
     S.games.mark = MARKS[(MARKS.indexOf(this.myMark) + 1) % MARKS.length];
     G.audio.sfx('pop');
     this._showMark();
     if (this.kind === 'ttt') for (const c of this.cells) if (c.classList.contains('me')) { c.innerHTML = ''; c.append(markPic(this.myMark)); }
     if (this.plugin && this.g) this.plugin.markChanged?.(this); // (his counters already on the board take the new mark too: owner, 28 Dec 2026)
-    const me = this.mine.querySelector('.who'); me.classList.remove('bump'); void me.offsetWidth; me.classList.add('bump');
+    this._bump();
     G.persistSoon?.();
   }
+
+  _bump() { const me = this.mine.querySelector('.who'); me.classList.remove('bump'); void me.offsetWidth; me.classList.add('bump'); }
 
   _showMark() { const me = this.mine.querySelector('.who'); me.innerHTML = ''; me.append(markPic(this.myMark)); }
 
@@ -364,8 +371,10 @@ export class Table {
   nope(elm) { this._nope(elm); }
   /** A tap of his on the board: the idle clock starts again. False while a palm rests on the table (the tap does nothing). */
   touched() { if (this._palm()) return false; this.idle = 0; this._nudged = false; return true; } // (another 20 s untouched: another nudge)
-  /** The other's turn. */
-  pass() { this.turn = 1 - this.turn; this._next(); }
+  /** The other's turn (his turn ending: his first piece is down, his mark locks). */
+  pass() { if (this.turn === 0) this.locked = true; this.turn = 1 - this.turn; this._next(); }
+  /** His piece is on the board (a game may say so at once; pass() says it anyway): his mark locks until the menu. */
+  placed() { this.locked = true; }
   /** The game is over (the plugin's result says how): the feelings, the star, then the menu. */
   finish() { if (this.root?.dataset.phase !== 'end') { this.busy = true; this._end(); } }
   myMarkPic() { return markPic(this.myMark); }
@@ -386,7 +395,7 @@ export class Table {
     if (PLUGINS[k]?.park) { const a = this.actor, rec = this._rec(k), G = this.game; G.closeTable(); PLUGINS[k].play(G, a, rec); return; } // (a game played in the park: the table closes, games/hide.js)
     const G = this.game, m = this._rec(k), s = O.playSkill(m);
     this.rec = m; // (cleaned once here: the end and leaving move this same object, never a fresh copy)
-    this.kind = k; this.idle = 0; this.waits = []; this.busy = false; this.turnNo = 0; this.hisRun = 0;
+    this.kind = k; this.idle = 0; this.waits = []; this.busy = false; this.turnNo = 0; this.hisRun = 0; this.locked = false;
     this.menu.innerHTML = ''; this.board.innerHTML = '';
     this.root.dataset.phase = k;
     for (const p of this.root.querySelectorAll('.pile')) p.innerHTML = '';
@@ -477,7 +486,7 @@ export class Table {
     const G = this.game, g = this.g;
     if (this.kind !== 'memory' || this._palm()) return;
     if (this.busy || this.turn !== 0 || g.gone[i] || this.up.includes(i)) { if (!g.gone[i]) this._nope(this.cards[i]); return; }
-    this.idle = 0;
+    this.idle = 0; this.locked = true;
     this._flip(i, true);
     this.up.push(i);
     this.actor && this._lookAt(this.cards[i]); // (it watches the card he turns)
@@ -564,6 +573,7 @@ export class Table {
   _mark(i, who) {
     const G = this.game, b = this.g.b;
     b[i] = who;
+    if (who === 0) this.locked = true;
     const c = this.cells[i];
     if (who === 0) c.append(markPic(this.myMark)); else c.innerHTML = footSvg(this.actor.data.sp);
     c.classList.add('set', who === 0 ? 'me' : 'it');

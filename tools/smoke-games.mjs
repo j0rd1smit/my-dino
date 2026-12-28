@@ -111,14 +111,20 @@ export async function gamesSteps({ browser, base, check }) {
     const s = await state(`game.table.state`);
     if (s.phase !== 'ttt') break;
     const pickSq = await state(`(async () => { const O = await import('./src/dino/opponent.js'), b = game.table.g.b; const w = O.finishing(b, 0), k = O.finishing(b, 1); return w >= 0 ? w : k >= 0 ? k : b.findIndex((x) => x == null); })()`);
+    // his badge before his first piece: the next mark; after it the mark is locked (a tap only bounces the badge)
+    if (!mark) { await tap('.gside.me .who'); mark = await state(`({ mark: game.save.games.mark, cells: [...document.querySelectorAll('.gcell.me')].length })`); }
     await tap(`.gcell[data-i="${pickSq}"]`);
-    if (!mark) { await tap('.gside.me .who'); mark = await state(`({ mark: game.save.games.mark, cells: [...document.querySelectorAll('.gcell.me')].length })`); } // (his badge: the next mark, on the board too)
+    if (!mark.locked) { await tap('.gside.me .who'); mark.locked = await state(`({ mark: game.save.games.mark, bump: document.querySelector('.gside.me .who').classList.contains('bump'), cells: [...document.querySelectorAll('.gcell.me')].length })`); }
   }
   await until(`${T('phase')} === 'menu'`, 20000);
   const t1 = await state(`game.table.state`);
   const marks = await state(`({ saved: game.save.games.mark, badge: !!document.querySelector('.gside.me .who canvas') })`);
-  check('games lab: tic-tac-toe is played to the end (his mark, its footprints, turn about); a tap on his badge changes his mark (binoculars first, then an apple, saved); the record moves', t1.games.ttt && t1.games.ttt.won + t1.games.ttt.lost + t1.games.ttt.tied === 1 && t1.last?.game === 'ttt' && mark?.mark === 'apple' && mark.cells >= 1 && marks.saved === 'apple' && !errs.length,
-    JSON.stringify({ ttt: t1.games.ttt, last: t1.last, mark, marks, page: errs }));
+  await state(`(game.table.palmUntil = 0, game.table._nextMark(), 1)`); // (at the menu it is free again)
+  const free = await state(`game.save.games.mark`);
+  check('games lab: tic-tac-toe is played to the end (his mark, its footprints, turn about); a tap on his badge changes his mark (binoculars first, then an apple, saved) until his first piece is on the board, then it only bounces (free again at the menu); the record moves',
+    t1.games.ttt && t1.games.ttt.won + t1.games.ttt.lost + t1.games.ttt.tied === 1 && t1.last?.game === 'ttt' && mark?.mark === 'apple' && mark.cells === 0 && mark.locked?.mark === 'apple' && mark.locked.bump && mark.locked.cells >= 1 && marks.saved === 'apple' && free === 'heart' && !errs.length,
+    JSON.stringify({ ttt: t1.games.ttt, last: t1.last, mark, marks, free, page: errs }));
+  await state(`(game.save.games.mark = 'apple', 1)`);
 
   // the red cross in the middle of a game: back to the park, the camera too; the dinosaur free again
   await tap('.ggame[data-game="memory"]');

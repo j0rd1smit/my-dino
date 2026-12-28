@@ -44,7 +44,9 @@ the child's own park can never show it, whatever a save or the address carries (
   its name is said; the piles grow into columns; at the end his pairs are counted out loud.
 - **Tic-tac-toe:** his mark against its own footprints (three toes; round for the six round-footed species).
 - **His mark:** a tap on his badge goes round binoculars (the default, owner 28 Dec), an apple, a heart, a star and a flower (saved, `save.games.mark`; on the
-  board too). It shows in both games.
+  board too). It shows in both games. **It locks once his first piece is on the board** (play test 2: connect four's mix
+  of marks; `T.locked`, set by his first card or square, by `pass()` at the end of his turn, or by a game's
+  `T.placed()`): a tap then only bounces the badge, until the menu.
 - **Turn and turn about** who starts (owner: "I should sometimes also be able to start"; it used to be the loser).
 - **The dinosaur plays:** it looks at the card it picks ("hmm", its own voice), its footprint comes onto the card's
   corner, it watches the card he turns, giggles only at a card it just saw. His turn the cards breathe; its turn the board
