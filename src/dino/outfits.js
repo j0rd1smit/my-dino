@@ -749,14 +749,15 @@ const NECK = {
   balloon(a) { // a red balloon (the balloons decoration's, world/decor.js) on a string tied round the neck, floating up over it and bobbing
     const s = pieceSize(a), th = s * 0.06, head = a.head ?? 1;
     const g = ringAroundNeck(a, th, 0xffffff, 1.03);
+    const pre = a.head == null; // (the pocket's picture, with no neck to fit: a short string and a big balloon, so it reads at that size)
+    const L = pre ? 0.6 : head * 1.25 + s * 2.2, R = pre ? 0.34 : Math.max(head * 0.3, s * 1.3);
     const sx = a.w * 1.03, sy = ((a.ht + a.hb) / 2) * 1.03, ang = a.bib ? -Math.PI / 2 + BIB_ARC / 2 - 0.1 : 0.35; // (the knot on its side, a little up; a bib: at the end of its arc)
     const knot = new THREE.Group();
     knot.position.set(Math.cos(ang) * sx, Math.sin(ang) * sy, 0);
+    knot.userData.knot = { L, R }; // (applyOutfit leans the string back where it would go up through the head or a hat: balloonLean)
     knot.add(mesh(new THREE.SphereGeometry(th * 2.2, 8, 6), M(0xffffff)));
     const up = new THREE.Group(); // (it floats straight up whichever way the neck points: model.js turns it, userData.float)
-    up.userData.float = { k: 0.12, ph: 0.7 };
-    const pre = a.head == null; // (the pocket's picture, with no neck to fit: a short string and a big balloon, so it reads at that size)
-    const L = pre ? 0.6 : head * 1.25 + s * 2.2, R = pre ? 0.34 : Math.max(head * 0.3, s * 1.3);
+    up.userData.float = { k: 0.12, ph: 0.7, back: 0, out: 0, sign: 1 }; // (back, out: the lean, applyOutfit: balloonLean)
     const balloon = balloonMesh(0xff3346, R);
     balloon.position.y = L;
     up.add(balloon);
@@ -1058,13 +1059,15 @@ function capeSheet(model) {
  * and over side spikes.
  */
 const TUTU_IN = 0xff5fae, TUTU_MID = 0xff9bcf, TUTU_HEM = 0xffd3ea, TUTU_BAND = 0xff3f9a;
+const TUTU_MAX = 0.12, TUTU_TOP_FLAT = 0.5, TUTU_TOP_LONG = 0.35, TUTU_BELLY = 0.4; // (the frills' depth at most this × the body's length; over the top of the hips they stand out half as far and reach a third further back; under the belly 40 % shorter)
 function tutuSheet(model) {
   const A = model.built.anchors.body;
   const sW = lerp(A.sHip, A.sChest, 0.2); // the waist
   const bumps = backBumps(model), c = clearance(bumps, sW - 0.12, sW + 0.04);
   let spikes = 0; // (side spikes at the hips: the frills go over them)
   for (const b of bumps) if (b.tall && b.th0 >= 0.1 && b.hi >= sW - 0.12 && b.lo <= sW + 0.04) spikes = Math.max(spikes, b.h);
-  const ring = A.at(sW, 0).r, R = Math.min((ring.w + ring.ht) / 2, (ring.ht + ring.hb) * 0.55); // (not by the width alone: an Ankylosaurus is wide and low)
+  const ring = A.at(sW, 0).r, R0 = Math.min((ring.w + ring.ht) / 2, (ring.ht + ring.hb) * 0.55); // (not by the width alone: an Ankylosaurus is wide and low)
+  const R = Math.min(R0, A.L * TUTU_MAX); // (the frills no deeper than suits the body's length: on a stout Triceratops or a baby it was a ruff, #166)
   const lift0 = c.lift + R * 0.03;
   const thIn = c.gap ? c.gap + 0.06 : 0;
   const sheet = new Sheet();
@@ -1072,6 +1075,10 @@ function tutuSheet(model) {
   const N = c.gap ? 46 : 48; // (round the body: an even number, so the pleats go in and out)
   const thAt = (j) => lerp(thIn, Math.PI * 2 - thIn, j / N);
   const sideUp = (th) => { const k = THREE.MathUtils.smoothstep(Math.abs(Math.sin(th)), 0.5, 0.85); return spikes * 0.85 * k; }; // (smooth round the body: no tear where it starts)
+  // over the top of the hips the tulle lies back along the body, as a skirt lies over a rump; at the sides and below it
+  // stands out (#166: standing out all round, the top stood up behind the hips like a ruff)
+  // (under the belly, between the legs, it is shorter too: on a low Ankylosaurus it reached the grass)
+  const topOf = (th) => THREE.MathUtils.smoothstep(Math.cos(th), 0.2, 1), belly = (th) => THREE.MathUtils.smoothstep(-Math.cos(th), 0.3, 1);
   // the tiers, the outermost first: each starts a little further back, stands out a little further and is a little paler
   for (const [k, back, out, len] of [[2, 0.02, 0.82, 0.75], [1, 0.0, 0.66, 0.6], [0, -0.02, 0.48, 0.46]]) {
     const span = (R * len) / A.L, s0 = sW - (R * back) / A.L, rows = [];
@@ -1079,7 +1086,7 @@ function tutuSheet(model) {
       const u = i / 5, row = [];
       for (let j = 0; j <= N; j++) {
         const th = thAt(j), pleat = (j % 2 ? 1 : -0.4) * R * 0.09 * u, scal = Math.abs(Math.sin(th * 7)) * 0.16 * u * u;
-        const s = s0 - span * u * (1 + scal), lift = lift0 + sideUp(th) + R * (out * Math.pow(u, 0.8) + k * 0.05) + pleat; // (over side spikes from the waist on)
+        const top = topOf(th), s = s0 - span * u * (1 + scal) * (1 + TUTU_TOP_LONG * top), lift = lift0 + sideUp(th) + R * (out * (1 - TUTU_TOP_FLAT * top - TUTU_BELLY * belly(th)) * Math.pow(u, 0.8) + k * 0.05) + pleat; // (over side spikes from the waist on)
         const hex = i === 5 ? TUTU_HEM : u > 0.5 ? (k === 0 ? TUTU_MID : TUTU_HEM) : k === 2 ? TUTU_IN : TUTU_MID;
         row.push(pt(s, th, lift, hex));
       }
@@ -1665,7 +1672,7 @@ export const OUTFITS = {
   santahat: { slot: 'hat' }, chickhat: { slot: 'hat' }, // (holiday gifts, src/holidays.js)
   newyearhat: { slot: 'hat' }, jesterhat: { slot: 'hat' }, heartboppers: { slot: 'hat' }, orangecrown: { slot: 'hat' }, panhat: { slot: 'hat' },
   fancyhat: { slot: 'hat', iconTilt: 0.6 }, mitre: { slot: 'hat' }, tie: { slot: 'neck' }, // (Dutch holidays)
-  duckhat: { slot: 'hat' }, mask: { slot: 'eyes' }, balloon: { slot: 'neck' }, umbrellahat: { slot: 'hat' }, clownnose: { slot: 'eyes' }, // (the longer ladder, December 2026)
+  duckhat: { slot: 'hat' }, mask: { slot: 'eyes' }, balloon: { slot: 'neck' }, umbrellahat: { slot: 'hat', min: 0.085 }, clownnose: { slot: 'eyes' }, // (the longer ladder, December 2026)
   backpack: { slot: 'neck' }, toadstool: { slot: 'hat' }, moustache: { slot: 'eyes' }, fairylights: { slot: 'neck' }, hardhat: { slot: 'hat' }, // (the longer ladder's second wave)
   skigoggles: { slot: 'eyes' }, tutu: { slot: 'neck' }, knight: { slot: 'hat' }, // (the third wave, rungs 85–90)
 };
@@ -1910,6 +1917,54 @@ function neckPlace(built, a, piece) {
   return { local, o: local.clone().add(built.bones[a.bone].pos), right, up, tan };
 }
 
+/**
+ * Which way the balloon's string leans (#159: on a Brachiosaurus the head sits right over the knot, and seen from the
+ * front the string went straight up through the head and the hat on it). Rest pose, model space: K is the knot, L the
+ * string, R the balloon; `hatPts` the worn hat's points. Returns { back, out } (radians: towards the tail, and outwards
+ * to the knot's side), the least lean (0 … LEAN_MAX each) at which the string keeps a gap from every point of the head
+ * (the parts that are not the body or a limb: skull, cheeks, eyes, crests, horns, frill) and of the hat at the same
+ * height, and the balloon its radius more. Where the head sits over the knot (its chin no lower than 0.15 head lengths
+ * under it: the Brachiosaurus, the upright Therizinosaurus, a grown Velociraptor or Dilophosaurus) it must also clear
+ * them seen from the front, where behind the head reads as through it: there leaning out is what helps. Where no lean is clear, it stays straight up (a frill
+ * beside the knot is not cleared by leaning). `over` and `clear` say which (tools/check-outfits.mjs: a head over the
+ * knot must be cleared). model.js turns the string that way (userData.float).
+ */
+const LEAN_MAX = 0.8, LEAN_STEP = 0.1, NOT_HEAD = new Set(['none', 'body', 'limb', 'toe', 'claw', 'plate', 'sail', 'scute']);
+const _lq = new THREE.Quaternion(), _le = new THREE.Euler();
+export function balloonDir(lean, sign, v = new V3()) { return v.set(0, 1, 0).applyQuaternion(_lq.setFromEuler(_le.set(-lean.back, 0, -sign * lean.out))); }
+export function balloonLean(built, K, L, R, hatPts = []) {
+  const mb = built.geometry.userData.mb, P = mb.pos, head = built.anchors.neck.head, gap = head * 0.12, low = K.y + head * 0.25, pts = [];
+  let bot = Infinity;
+  for (let i = 0; i < P.length / 3; i++) {
+    const name = mb.partNames[mb.part[i]];
+    if (name === 'head') bot = Math.min(bot, P[i * 3 + 1]);
+    if (NOT_HEAD.has(name) || P[i * 3 + 1] < low) continue; // (not what is round the knot: the string starts there)
+    pts.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+  }
+  for (const p of hatPts) if (p.y >= low) pts.push(p.x, p.y, p.z);
+  const over = bot > K.y - head * 0.15, sign = K.x < 0 ? -1 : 1, d = new V3(), tries = [];
+  for (let b = 0; b <= LEAN_MAX + 1e-6; b += LEAN_STEP) for (let o = 0; o <= LEAN_MAX + 1e-6; o += LEAN_STEP) tries.push({ back: +b.toFixed(2), out: +o.toFixed(2) });
+  tries.sort((p, q) => p.back + p.out - (q.back + q.out) || p.out - q.out);
+  let best = null;
+  for (const lean of tries) {
+    balloonDir(lean, sign, d);
+    const top = L * d.y, cx = K.x + L * d.x, cy = K.y + top, cz = K.z + L * d.z;
+    let room = Infinity;
+    for (let j = 0; j < pts.length && room > (best?.room ?? -Infinity); j += 3) {
+      const x = pts[j], y = pts[j + 1], z = pts[j + 2], h = y - K.y;
+      if (h <= top) { // (the string at that height; from the front: behind the head, it seems to go through it)
+        const sx = K.x + (d.x * h) / d.y, sz = K.z + (d.z * h) / d.y;
+        room = Math.min(room, Math.hypot(x - sx, z - sz) - gap);
+        if (over && z >= sz) room = Math.min(room, Math.abs(x - sx) - gap);
+      }
+      room = Math.min(room, Math.hypot(x - cx, y - cy, over ? 0 : z - cz) - R - gap * 0.5); // (the balloon)
+    }
+    if (room >= 0) return { ...lean, over, clear: true };
+    if (!best || room > best.room) best = { lean, room };
+  }
+  return over ? { ...best.lean, over, clear: false } : { back: 0, out: 0, over, clear: false }; // (over: the most room it found)
+}
+
 /** Attach the given outfit ({hat, eyes, neck}) to a model, replacing what it wore. */
 export function applyOutfit(model, outfit) {
   for (const o of model.attachments ?? []) { o.parent?.remove(o); o.traverse((c) => c.geometry?.dispose()); } // (materials are shared)
@@ -1921,7 +1976,7 @@ export function applyOutfit(model, outfit) {
   model.jingle = false;
   model.blower = null;
   if (!outfit) return;
-  const A = model.built.anchors;
+  const A = model.built.anchors, hatPts = [];
   if (outfit.hat && HATS[outfit.hat]) {
     const { a, k, lift, up, fwd, want } = fitHat(model.built, outfit.hat);
     const h = HATS[outfit.hat](headFit(model.built, a, k));
@@ -1929,6 +1984,11 @@ export function applyOutfit(model, outfit) {
     const right = new V3().crossVectors(up, fwd).normalize();
     h.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, fwd));
     h.scale.setScalar(k);
+    if (outfit.neck === 'balloon') { // (where the hat is, for the balloon's string: balloonLean)
+      h.updateMatrixWorld(true);
+      const o = model.built.bones[a.bone].pos;
+      h.traverse((m) => { if (!m.isMesh) return; const p = m.geometry.attributes.position, st = Math.max(1, Math.floor(p.count / 60)); for (let i = 0; i < p.count; i += st) hatPts.push(new V3().fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).add(o)); });
+    }
     model.bones[a.bone].add(h);
     model.attachments.push(h);
   }
@@ -1944,6 +2004,12 @@ export function applyOutfit(model, outfit) {
     const { local, right, up, tan } = neckPlace(model.built, a, n);
     n.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, tan));
     n.position.copy(local);
+    n.traverse((c) => { // the balloon's string leans back where it would go up through the head or the hat (#159)
+      const kn = c.userData.knot;
+      if (!kn) return;
+      const p = neckPlace(model.built, a, n), K = p.o.clone().addScaledVector(p.right, c.position.x).addScaledVector(p.up, c.position.y);
+      for (const f of c.children) if (f.userData.float) Object.assign(f.userData.float, balloonLean(model.built, K, kn.L, kn.R, hatPts), { sign: K.x < 0 ? -1 : 1 });
+    });
     model.bones[a.bone].add(n);
     model.attachments.push(n);
   } else if (outfit.neck && BODY[outfit.neck]) model.attachments.push(...BODY[outfit.neck](model));

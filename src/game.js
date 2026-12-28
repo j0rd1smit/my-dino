@@ -2057,7 +2057,7 @@ export class Game {
     const vis = this.visitors.pick(ray); // a visitor on the perch or in the pond: a flap, a peekaboo (it pays nothing, like any scenery)
     if (vis) { P.kind = 'visitor'; this.visitors.tap(vis); return; }
     const dc = this.decor.pick(ray);
-    if (dc) { P.kind = 'decor'; P.decor = dc; this.decor.poke(dc); return; }
+    if (dc) { P.kind = 'decor'; P.decor = dc; this.decor.poke(dc, ray); return; } // (the ray: the stepping stones sing the stone under the finger)
     const g = this._ground(ray);
     if (g) {
       P.kind = 'ground'; P.point = g;

@@ -372,7 +372,7 @@ grown-up's stomp: front up), `flop` (lying on its side), `wink` (the camera-side
     much (it looks level now).
   - **crown** (Styracosaurus, 4.6 s): a shallow bow (bodyPitch −0.3, nose only a little down: the
     Pachycephalosaurus' deep bow hid this face), so the spiked frill faces the child; the `glow` channel
-    tints the hard parts towards `spec.glow` (a warm orange, `hardMat.color`) and lights them
+    tints the hard parts (not the claws, teeth or mouth: `dullMat`) towards `spec.glow` (a warm orange, `hardMat.color`) and lights them
     (`hardMat.emissive`), with a chime, a happy shake; then it goes out. Emissive alone washed the cream
     spikes out to white: nobody saw a glow.
   - **swish** (Diplodocus, the `swish` channel, 4.4 s): a look over the shoulder, then the tail
@@ -385,8 +385,9 @@ grown-up's stomp: front up), `flop` (lying on its side), `wink` (the camera-side
   - **crests** (Dilophosaurus, the `shuffle` and `glow` channels, 4.6 s): a side-to-side head bob
     (`lookYaw` and `headTilt` follow a sine), a two-step shuffle (`shuffle` −1 … 1 rolls the hips and lifts the
     other foot), and its crests flash on each of `DANCE` (0.9 … 3.1 s): `glow` pulses, a soft tap, a sparkle at
-    the hat anchor and a `note` going up the scale; a proud hop. The glow tints every hard part, so its little
-    claws flash too (accepted: they are tiny; the crests are what you see).
+    the hat anchor and a `note` going up the scale; a proud hop. The glow tints only the hard parts that may light
+    up (`hardMat`: horns, spikes, crests, plates, a sail); claws, teeth and the mouth are a group of their own
+    (meshbuilder.js `DULL`, model.js `dullMat`) and stay as they are (#166: they flashed too).
   - **tummy** (Therizinosaurus, the `scratch`, `rub` and `thump` channels plus `sitUp`, 5 s): it sits up, both
     arms come in so the long claws lie on its own lower tummy (`SCRATCH` in model.js: raise −0.45, elbow 0.9, in
     0.55) and rub in turn; its camera-side foot thumps at `THUMPS` like a happy dog's, a puff of dust; blissful
@@ -438,7 +439,11 @@ dangles: it sways a little standing and swings once a step walking (the bell, th
 floppy tip: put the part that moves in its own pivot group, its origin where it hangs from). A hat builder gets the
 head it sits on (`headFit` in outfits.js, in the hat's own units: half-width, the heights of the axis, top and chin,
 where the eye is, and `crownY(z)`, the top of the skull or a crest further along), for pieces that reach down the
-sides (the headphones: the cups go behind the eye, the band over a crest). Neck pieces that must hang down or face
+sides (the headphones: the cups go behind the eye, the band over a crest). The balloon (`userData.float`) is turned to the world's up every
+frame (model.js), leaning `back`/`out` by what `balloonLean` found when it was put on (#159): the least lean at which
+its string and balloon clear the head and the worn hat (rest pose, a gap of 0.12 head lengths), and where the head sits
+over the knot (its chin no lower than 0.15 head under it) also seen from the front, where a string behind the head reads
+as going through it; check-outfits fails if such a head is not cleared with the widest hats. Neck pieces that must hang down or face
 the front whatever the neck does use `neckFrame(a)`: the standing dinosaur's down and forward in the neck's frame
 (the bell hangs straight down from a Brachiosaurus's upright neck; the bow tie faces the front, swept back a little
 so the side view shows a face, not an edge). `dev/pocket.html?px=96&ids=…` shows pocket pictures

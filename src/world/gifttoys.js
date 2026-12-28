@@ -196,7 +196,12 @@ function longNeck(built) {
   return built.bones[n.bone].pos.y + n.pos.y > hip * 1.5;
 }
 
-/** Where a dinosaur wears the hoop, in the bone's space: { bone, rel, tan, r (its half thickness there), neck }. Cached per model. */
+/**
+ * Where a dinosaur wears the hoop, in the bone's space: { bone, rel, tan, r (its half thickness there), neck, upright }.
+ * Cached per model. `upright`: the body rises steeply there (the Therizinosaurus, #167): the hoop goes round level, as
+ * round a child's middle, not tipped with the body.
+ */
+const UPRIGHT = 0.45; // (the body's way along, up more than this: about 27°)
 function hoopSpot(model) {
   if (model._hoopSpot) return model._hoopSpot;
   const built = model.built, A = built.anchors;
@@ -208,7 +213,8 @@ function hoopSpot(model) {
     const s = A.body.sHip + (A.body.sChest - A.body.sHip) * 0.3, S = A.body.at(s, 0);
     const c = new V3(0, S.r.y, S.r.z); // (the body's middle there)
     const [bone] = S.w.reduce((a, b) => (b[1] > a[1] ? b : a));
-    out = { bone, rel: c.sub(built.bones[bone].pos), tan: S.tan.clone().normalize(), r: Math.max(S.r.w, (S.r.ht + S.r.hb) / 2), neck: false };
+    const tan = S.tan.clone().normalize();
+    out = { bone, rel: c.sub(built.bones[bone].pos), tan, r: Math.max(S.r.w, (S.r.ht + S.r.hb) / 2), neck: false, upright: tan.y > UPRIGHT };
   }
   return (model._hoopSpot = out);
 }
@@ -393,7 +399,10 @@ export const GIFT_TOYS = {
     a.target = null;
     a.model.group.updateMatrixWorld(true);
     const C = bone.localToWorld(_v.copy(S.rel)), T = bone.localToWorld(_w.copy(S.rel).add(S.tan)).sub(C).normalize();
-    const rb = S.r * a.model.scale, R = rb * 1.6 + 0.05, k = R / HOOP_R;
+    // (upright: level round it; cut level, a body leaning back is longer front to back, so the hoop is that much wider)
+    const lean = S.upright ? Math.max(UPRIGHT, T.y) : 1;
+    if (S.upright) T.copy(_Y);
+    const rb = (S.r * a.model.scale) / lean, R = rb * 1.6 + 0.05, k = R / HOOP_R;
     a.hoopFast = Math.max(0, (a.hoopFast ?? 0) - dt);
     a.hoopTh = (a.hoopTh ?? 0) + dt * (9 + 6 * Math.min(1, a.hoopFast));
     const e1 = new V3().crossVectors(T, Math.abs(T.y) > 0.9 ? new V3(1, 0, 0) : _Y).normalize(), e2 = new V3().crossVectors(e1, T);

@@ -95,7 +95,8 @@ export class DinoModel {
     this.skinMat = new THREE.MeshStandardMaterial({
       map: tex, bumpMap: getScaleBump(), bumpScale: 1.4, roughness: 0.82, metalness: 0, vertexColors: true,
     });
-    this.hardMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0, vertexColors: true });
+    this.hardMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0, vertexColors: true }); // (horns, crests, plates: they light up in a show)
+    this.dullMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0, vertexColors: true }); // (claws, teeth, the mouth: they never do, #166)
 
     this.bones = built.bones.map((b) => { const o = new THREE.Bone(); o.name = b.name; o.rotation.order = 'YXZ'; return o; });
     built.bones.forEach((b, i) => {
@@ -106,7 +107,7 @@ export class DinoModel {
     this.B = {};
     for (const [name, i] of Object.entries(built.B)) this.B[name] = this.bones[i];
 
-    this.mesh = new THREE.SkinnedMesh(built.geometry, [this.skinMat, this.hardMat]);
+    this.mesh = new THREE.SkinnedMesh(built.geometry, [this.skinMat, this.dullMat, this.hardMat]);
     this.mesh.add(this.bones[0]);
     this.bones[0].updateMatrixWorld(true);
     this.mesh.bind(new THREE.Skeleton(this.bones));
@@ -536,12 +537,18 @@ export class DinoModel {
     this.phase = (this.phase + f * dt * (veff > 0.01 ? 1 : 0)) % 1;
     const ph = this.phase;
     // outfit pieces that dangle (outfits.js, userData.swing): a slow sway standing, a swing with every step walking
-    // a balloon on its string (outfits.js, userData.float): straight up whatever the neck does, swaying a little, a step bobs it
-    if (this.floaters) for (const o of this.floaters) {
-      const w = o.userData.float;
-      o.parent.getWorldQuaternion(_fq).invert();
-      _fe.set(w.k * Math.sin(t * 1.3 + w.ph) + amp * 0.08 * Math.sin(TAU * ph * 2), 0, w.k * Math.cos(t * 1.1 + w.ph));
-      o.quaternion.copy(_fq).multiply(_fq2.setFromEuler(_fe));
+    // a balloon on its string (outfits.js, userData.float): straight up whatever the neck does, swaying a little, a step bobs it;
+    // leaning back and out (`back`, `out`) where straight up would go through the head (a long-neck's, #159)
+    if (this.floaters?.length) {
+      this.group.getWorldQuaternion(_fq3);
+      _fv.set(0, 0, 1).applyQuaternion(_fq3);
+      _fq3.setFromAxisAngle(_fy, Math.atan2(_fv.x, _fv.z)); // (only which way it faces: the lean goes to its back)
+      for (const o of this.floaters) {
+        const w = o.userData.float;
+        o.parent.getWorldQuaternion(_fq).invert();
+        _fe.set(w.k * Math.sin(t * 1.3 + w.ph) + amp * 0.08 * Math.sin(TAU * ph * 2) - (w.back ?? 0), 0, w.k * Math.cos(t * 1.1 + w.ph) - (w.sign ?? 1) * (w.out ?? 0));
+        o.quaternion.copy(_fq).multiply(_fq3).multiply(_fq2.setFromEuler(_fe));
+      }
     }
     if (this.swingers) for (const o of this.swingers) { const w = o.userData.swing; o.rotation[w.axis] = w.rest + w.k * (0.25 * Math.sin(t * 2.2 + w.ph) + amp * Math.sin(TAU * ph * 2 + w.ph)); }
     const FP = this.flopPose, JP = this.jumpPose, flat = C.flop * FP.flat, fs = C.flop - flat; // (flat: belly down, a lying pose; fs: on its side)
@@ -617,7 +624,7 @@ export class DinoModel {
     const cs = 1 + br * (0.012 + lie * 0.022);
     this.B.chest.scale.set(cs, cs, 1);
 
-    // ---- glow (the crown show): the hard parts light up ----
+    // ---- glow (the crown show, the crest dance): the horns, spikes, crests light up (not the claws, teeth or mouth) ----
     if (C.glow > 0.002 || this.hardMat.emissiveIntensity) {
       if (!this._glowSet) { this.hardMat.emissive.setHex(this.spec.glow ?? 0xffa040); this._glowCol = new THREE.Color(this.spec.glow ?? 0xffa040); this._glowSet = true; }
       const g = C.glow > 0.002 ? C.glow : 0;
@@ -872,6 +879,7 @@ export class DinoModel {
     this.skinMat.map.dispose();
     this.skinMat.dispose();
     this.hardMat.dispose();
+    this.dullMat.dispose();
     for (const m of this.eyeMats) m.dispose();
     for (const e of this.eyes) e.ball.geometry.dispose();
     for (const g of this.lidGeos) g.dispose();
@@ -881,5 +889,5 @@ export class DinoModel {
 const _v = new V3();
 const _m = new THREE.Matrix4();
 const _low = { y: 0, z: 0 };
-const _fq = new THREE.Quaternion(), _fq2 = new THREE.Quaternion(), _fe = new THREE.Euler(); // (the balloon: model.update)
+const _fq = new THREE.Quaternion(), _fq2 = new THREE.Quaternion(), _fq3 = new THREE.Quaternion(), _fv = new THREE.Vector3(), _fy = new THREE.Vector3(0, 1, 0), _fe = new THREE.Euler(); // (the balloon: model.update)
 const DEG = Math.PI / 180;

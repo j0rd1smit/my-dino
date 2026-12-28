@@ -2206,8 +2206,9 @@ screen once asked: a step that checks "off while the finger is still down" waits
   not the cape). `low: true` on a feathers row now lets the cape lie over it. Look at the cape, backpack and balloon
   on every new body in the lab (`dev/lab.html?s=<id>&stage=2&outfit=party,glasses,cape`), not only check-outfits.
 - **One pick ball for a row steals taps.** A decoration as long as the stepping stones (2.8 m) with one ball round its
-  middle would take taps meant for its neighbours. `userData.spots` gives each part its own ball, and `Decor.pick`
-  keeps where the finger met the ground (`it.tapAt`) so a poke can tell which part was touched.
+  middle would take taps meant for its neighbours. `userData.spots` gives each part its own ball, and the tap hands its
+  ray to `Decor.poke` so a poke can tell which part was touched (a spot kept by `pick` itself went stale, #167: see
+  "Cosmetic leftovers" below).
 - **Respell for the voice by looking at Piper's phonemes, not by ear.** `PiperVoice.phonemize()` in the voice venv
   (`~/.cache/my-dino-voice/venv`) shows that espeak reads "Therizinosaurus" as "the-rizinosaurus" (ð) and the Dutch
   "Dilophosaurus" with a p-h; "Therry-zeenosaurus" and "Dilofosaurus" give the right sounds. English Whisper then heard
@@ -2237,3 +2238,24 @@ renderer next time), and never cache a picture that is empty or has the same pix
 (`look` in `_cached` names what a drawing shows, so a portrait and its silhouette are not mistaken for a stale copy).
 A failure is drawn blank (better nothing than the wrong thing) and tried again on the next ask. Checked in the full
 suite (section `timers`) and by rendering all 194 pictures without a false alarm.
+
+## Cosmetic leftovers: the balloon, the tutu, the hoop, the volcano (#159, #165–#167, 28 Dec 2026)
+
+- **Behind the head, seen from the front, reads as through it** (#159). The balloon's string on a Brachiosaurus was
+  never inside the head (0.17 m behind its back), but from the front it disappeared behind the head and came out of
+  the top of the umbrella hat. Leaning the string *back* does not help there (from the front, or from the park's camera
+  that looks down, it still rises out of the head); leaning it *out* to the side does. A 3D clearance check passed the
+  case the owner saw: the check now also looks from the front, for species whose head sits over the knot.
+- **State a query leaves behind is a side effect** (#167). `Decor.pick(ray)` was a question ("what is under this
+  ray?") that also wrote the answer's ground spot onto the decoration; drags and the garden asked it too, and a nose
+  that poked the stones later sang the one stone of an old drag. Pass what an action needs to the action (`poke(it, ray)`).
+- **A hard-part flash lights the claws and teeth too** (#166): the dinosaur's mesh had one material for every hard part,
+  so the crest dance tinted the claws, the teeth and the inside of the mouth. The hard parts are now two groups
+  (meshbuilder.js `DULL`: mouth, teeth, claws, toes, the Iguanodon's thumb, round knobs; model.js `dullMat`), and only
+  `hardMat` (horns, spikes, crests, plates, a sail) glows.
+- **A skirt on a horizontal body stands up like a ruff** (#166): tiers that flare out along the surface normal stand
+  straight up on the back. Lying back along the body on top (half as far out, a third further back) and capping the
+  frills' depth at 0.12 × the body's length (a baby's or a Triceratops's hips are big for their length) made it a skirt.
+- **A small thing far off needs contrast more than size** (#165): the island's little volcano's first smoke used the far
+  volcano's soft sprites; even at full opacity they were a faint haze against the light far mountain behind it. Lit,
+  flat-shaded white puffs (round meshes) read at once.

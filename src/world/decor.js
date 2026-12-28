@@ -2081,8 +2081,8 @@ const BUILD = {
 
   /**
    * Dilophosaurus: five flat round stepping stones in a row, red, orange, yellow, green and blue. It hops along them and each
-   * one lights up and sings a note, one step higher each (favourites.js). A tap sings the stone under the finger (Decor.pick
-   * keeps where on the ground the tap was: `it.tapAt`). Each stone has its own glow material: `userData.chime(i)`.
+   * one lights up and sings a note, one step higher each (favourites.js). A tap sings the stone under the finger (Decor.poke
+   * gets the finger's ray from the tap). Each stone has its own glow material: `userData.chime(i)`.
    */
   stones() {
     const g = new THREE.Group(), grass = col(0x6fae4f), mats = [], tops = [], light = new Float32Array(STONES.n);
@@ -2773,13 +2773,15 @@ export class Decor {
    * one, counts less: _unseen).
    */
   _freeSpot(inside = false, mid = 0.05, room = Infinity, it = null) {
-    const b = this.game.world.bounds, view = it && this._view();
+    const b = this.game.world.bounds, view = it && this._view(), rIt = it ? this._size(it).r : 0;
     let best = [0, -1.2], bd = -Infinity;
     for (let k = 0; k < 26; k++) { // (26 spots along the rim, every 6.5°: a park holds 16, and with 13 two could stand on one spot, review 26 Dec 2026)
       const i = k / 2, th = ((12 + i * 13) * Math.PI) / 180;
       const u = Math.cos(th) * (inside ? INSIDE : 1 + 0.95 / b.rx), v = -Math.sin(th) * (inside ? INSIDE : 1 + 0.95 / b.rz);
       let d = 1e9;
-      for (const o of this.list) if (!o.far && o !== it) d = Math.min(d, Math.hypot((u - o.u) * b.rx, (v - o.v) * b.rz));
+      // (the room between their edges, not their middles: the stepping stones' 2.8 m row, the tent or the slide overlapped
+      // their neighbours in a full park, #167)
+      for (const o of this.list) if (!o.far && o !== it) d = Math.min(d, Math.hypot((u - o.u) * b.rx, (v - o.v) * b.rz) - rIt - this._size(o).r);
       d = Math.min(d, room) - Math.abs(i - 6) * mid; // all else equal: nearer the middle
       if (view) d -= this._unseen(view, it, u * b.rx, v * b.rz);
       if (d > bd) { bd = d; best = [u, v]; }
@@ -2986,8 +2988,6 @@ export class Decor {
         if (_w.lengthSq() - t * t < r * r && t < bt) { bt = t; best = it; }
       }
     }
-    // where on the ground the finger came down (the stepping stones sing the stone under it: poke)
-    if (best && ray.direction.y < -1e-3) best.tapAt = ray.origin.clone().addScaledVector(ray.direction, (0.05 - ray.origin.y) / ray.direction.y);
     return best;
   }
 
@@ -2997,8 +2997,12 @@ export class Decor {
     return c.length ? c[Math.floor(Math.random() * c.length)] : null;
   }
 
-  /** A finger (or a curious nose) touched a decoration. */
-  poke(it) {
+  /**
+   * A finger (or a curious nose) touched a decoration. `ray`: the finger's (Game's tap): where it came down matters to the
+   * stepping stones, which sing the stone under it. A nose's poke has none: the whole row sings (#167: pick() kept the
+   * spot of every pick, drags included, and a later nose-poke sang that one old stone).
+   */
+  poke(it, ray = null) {
     if (!it || !this.list.includes(it)) return;
     const G = this.game, kind = it.obj.userData.poke;
     const top = it.pos.clone().setY(1.2);
@@ -3027,7 +3031,7 @@ export class Decor {
     else if (kind === 'leafpile') { G.audio.sfx('pop', { gain: 0.45 }); G.audio.sfx('whoosh', { gain: 0.35 }); G.fx.burst('crumb', top.setY(0.4), 14, { speed: 1.1, up: 2.2, gravity: -2.2, life: 1.6, size: 0.14, spread: 0.5, colors: LEAFPILE_COLS }); }
     else if (kind === 'blossom') { it.obj.userData.shake = 1; G.audio.sfx('heart', { gain: 0.7 }); G.fx.burst('crumb', top.setY(BLOSSOM_Y + 0.1), 14, { speed: 0.6, up: 0.4, gravity: -1.1, life: 2.4, size: 0.12, spread: 0.8, colors: BLOSSOM_COLS }); }
     else if (kind === 'stones') { // (the second wave) the stone under the finger lights up and sings its note; a nose's poke: the whole row, up the scale
-      const S = it.obj.userData, at = it.tapAt; it.tapAt = null; it.wob = 0;
+      const S = it.obj.userData, at = ray && ray.direction.y < -1e-3 ? ray.origin.clone().addScaledVector(ray.direction, (0.05 - ray.origin.y) / ray.direction.y) : null; it.wob = 0;
       let best = -1;
       if (at) { const r = it.obj.rotation.y, dx = at.x - it.pos.x, dz = at.z - it.pos.z, lx = Math.cos(r) * dx - Math.sin(r) * dz, lz = Math.sin(r) * dx + Math.cos(r) * dz; let bd = 1e9; for (let i = 0; i < STONES.n; i++) { const [x, z] = stoneXZ(i), d = Math.hypot(lx - x, lz - z); if (d < bd) { bd = d; best = i; } } }
       const list = best >= 0 ? [best] : [0, 1, 2, 3, 4];
