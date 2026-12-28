@@ -2249,3 +2249,8 @@ suite (section `timers`) and by rendering all 194 pictures without a false alarm
   press) takes the glow, the race was gone (14 of 15; the 15th repeat in that one page failed differently: its gift box
   got no hand at all, never seen in the section itself). Rule: a game duration uses `G.after`; a timer that ends a state checks that the
   state is still the one it was set for.
+- **Quiet the park and start the game in one evaluate (#153).** Between two `page.evaluate`s the page plays on at its
+  frame pace (`?fast=8`: up to 0.4 game s a frame, several frames on a loaded runner). The join step quieted the park in
+  one and started tag in the next; the game did not start (`beat: "none"` is the step's own "not started" stand-in), and
+  both join steps then waited for a runner that never ran. Every quiet-then-start in smoke-together.mjs is one breath now,
+  as the takers' loop already was (23 Dec 2026, "not started: alone").

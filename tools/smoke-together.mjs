@@ -25,6 +25,10 @@ export async function togetherSteps({ page, state, until, check, alone = false }
   await state(`(() => {
     const G = game, T = G.together;
     window.__tg = {
+      // (a game is started in the same evaluate as quiet(): between two evaluates the page's frames play on, at ?fast=8 up to
+      // 0.4 game s each and several of them on a loaded runner, and a cheer still due from a moment ago, an emote or a
+      // walk can take a player. Tag then did not start at all, "beat: none", and the join steps waited a minute for a
+      // runner that never ran (#153); the same was seen with "not started: alone" on 23 Dec 2026)
       quiet() {
         G._visitDue = null; T.end('test'); T.off = true; if (G.learning) G.learning.nextAt = 1e9; // (no trick is learned meanwhile (#108): one learning would be frozen, and frozen ones do not play)
          G.wishes.off = true; G.squabble?.cancel(); G.items.clear(); G._clearHeld?.();
@@ -93,8 +97,7 @@ export async function togetherSteps({ page, state, until, check, alone = false }
   check('…and with nothing in the way one starts by itself', self, await dump());
 
   // 2. tag plays through: both are "it" once, they stay in the park, and nobody is paid for watching
-  await state('__tg.quiet()');
-  await state(`(() => { const [a, b] = __tg.pair(); window.__norm = 0; window.__ni = game.every(() => { const B = game.world.bounds; for (const x of [a, b]) window.__norm = Math.max(window.__norm, (x.pos.x / B.rx) ** 2 + (x.pos.z / B.rz) ** 2); }); return __tg.start('tag', [a, b], { rounds: 2 }); })()`);
+  await state(`(() => { __tg.quiet(); const [a, b] = __tg.pair(); window.__norm = 0; window.__ni = game.every(() => { const B = game.world.bounds; for (const x of [a, b]) window.__norm = Math.max(window.__norm, (x.pos.x / B.rx) ** 2 + (x.pos.z / B.rz) ** 2); }); return __tg.start('tag', [a, b], { rounds: 2 }); })()`);
   const tagOk = await wait('!window.__g || window.__g.done', 90000);
   const tag = await state(`(() => { game.unwatch(window.__ni); const g = window.__g, L = g?.log ?? [];
     const order = ['invite', 'boop', 'ready', 'chase', 'caught', 'ready', 'chase', 'caught', 'end', 'end:done']; let i = 0; for (const s of L) if (s === order[i]) i++;
@@ -103,8 +106,7 @@ export async function togetherSteps({ page, state, until, check, alone = false }
   check('…they stayed in the park, let go of each other, and watching paid nothing', tag.norm <= 1.05 && tag.clear && tag.paid === 0, JSON.stringify(tag));
 
   // 3. joining: a tap on the runner tags it (it is "it" now), paid exactly as a tap
-  await state('__tg.quiet()');
-  await state(`(() => { const [a, b] = __tg.pair(); for (const x of [a, b]) x.cool.tap = 0; game.freeStarT = 0; return __tg.start('tag', [a, b], { rounds: 3 }); })()`);
+  await state(`(() => { __tg.quiet(); const [a, b] = __tg.pair(); for (const x of [a, b]) x.cool.tap = 0; game.freeStarT = 0; return __tg.start('tag', [a, b], { rounds: 3 }); })()`);
   // (the runner can be hidden behind the one chasing it for a moment: the tap waits, frame by frame, for a chase
   // in which a finger reaches it, as a child would)
   const join = await state(`new Promise((done) => { const t0 = performance.now(); const look = () => {
@@ -125,16 +127,14 @@ export async function togetherSteps({ page, state, until, check, alone = false }
   check('…a tap on the one chasing is a burst of speed, and on it goes', chaserTap.ok && chaserTap.on, JSON.stringify(chaserTap));
 
   // 4. a stroke lets go: that one is stroked as always, the other is free
-  await state('__tg.quiet()');
-  await state(`(() => { const [a, b] = __tg.pair(); window.__pa = a; window.__pb = b; return __tg.start('tag', [a, b]); })()`);
+  await state(`(() => { __tg.quiet(); const [a, b] = __tg.pair(); window.__pa = a; window.__pb = b; return __tg.start('tag', [a, b]); })()`);
   await wait('window.__g && (window.__g.done || ["ready", "chase"].includes(window.__g.beat))', 60000);
   const pet = await state(`(() => { const b = window.__pb; b.pet(0.05); b.pet(0.05); const g = window.__g, a = window.__pa;
     return { st: b.state, done: g.done, end: g.log.at(-1), free: !a.script && a.state !== 'game', clear: __tg.clear() }; })()`);
   check('a stroke on a player ends the game kindly: it is stroked, the other trots off', pet.st === 'pet' && pet.done && pet.end === 'end:pet' && pet.free && pet.clear, JSON.stringify(pet));
 
   // 5. follow the leader: a younger one walks behind a bigger one, and copies every move it makes; a tap on the leader is a move now
-  await state('__tg.quiet()');
-  const fol = await state(`(() => { const [L, f] = __tg.lead(); if (!f) return false;
+  const fol = await state(`(() => { __tg.quiet(); const [L, f] = __tg.lead(); if (!f) return false;
     window.__moves = []; window.__ahead = 0; window.__far = 0; window.__n = 0;
     for (const x of [L, f]) { x.__play0 = x.play; x.play = function (n, force) { window.__moves.push([x === L ? 'L' : 'f', n, window.__g?.beat]); return x.__play0.call(this, n, force); }; }
     window.__fi = game.every(() => { const g = window.__g; if (!g || g.done || g.beat !== 'walk' || g.bt < 1.5) return; window.__n++;
@@ -179,8 +179,6 @@ export async function togetherSteps({ page, state, until, check, alone = false }
   };
   const taken = {};
   for (const [name, js] of Object.entries(takers)) {
-    // (quiet and start in one breath: a cheer the close-up's audience still had to give can start between two evaluates,
-    // and a cheering dinosaur is busy – seen 23 Dec 2026, "not started: alone")
     await state(`(() => { __tg.quiet(); const [a, b] = __tg.pair(); window.__pa = a; window.__pb = b; return __tg.start('tag', [a, b]); })()`);
     await wait('window.__g && (window.__g.done || ["ready", "chase"].includes(window.__g.beat))', 60000);
     await state(js);
@@ -196,8 +194,7 @@ export async function togetherSteps({ page, state, until, check, alone = false }
   }
   check('a game lets go of its players for the night, a close-up, the whistle, food he gives, a finger on the ground, a toy, growing up', Object.values(taken).every((v) => v.startsWith('end:') && !['end:present', 'end:cap', 'end:done'].includes(v)), JSON.stringify(taken));
   // a ball he throws: somebody always runs after it, one that is not playing if there is one; a player that runs for it leaves the game
-  await state('__tg.quiet()');
-  await state(`(() => { const [a, b] = __tg.pair(); return __tg.start('tag', [a, b]); })()`);
+  await state(`(() => { __tg.quiet(); const [a, b] = __tg.pair(); return __tg.start('tag', [a, b]); })()`);
   await wait('window.__g && (window.__g.done || ["ready", "chase"].includes(window.__g.beat))', 60000);
   // (who runs is known the moment it flies: a friend close by can have it back and be done before a later look)
   await state('(game.items.spawnBall(), game.items.throwBall(0, -1, 4, 3), window.__fb = game.items.balls[0]?.claimedBy ?? null, window.__t0 = game.time, 1)');
@@ -209,8 +206,7 @@ export async function togetherSteps({ page, state, until, check, alone = false }
   await wait('game.actors.every((a) => a.state !== "game" && !a.asleep && a.state !== "tobed" && a.state !== "drowsy")', 60000);
 
   // 7. a present on its way: the game finishes with its happy end beat, and no new one starts while it waits
-  await state('__tg.quiet()');
-  await state(`(() => { const [a, b] = __tg.pair(); return __tg.start('tag', [a, b]); })()`);
+  await state(`(() => { __tg.quiet(); const [a, b] = __tg.pair(); return __tg.start('tag', [a, b]); })()`);
   await wait('window.__g && (window.__g.done || ["ready", "chase"].includes(window.__g.beat))', 60000);
   await state('(game.presentFlying = true, window.__t0 = game.time, 1)');
   const pres = await wait('window.__g.done || game.time - window.__t0 > 8', 60000) && await state('({ end: window.__g.log.at(-1), beat: window.__g.log.includes("end"), why: game.together.canStart(), t: +(game.time - window.__t0).toFixed(1) })');
@@ -218,8 +214,7 @@ export async function togetherSteps({ page, state, until, check, alone = false }
   check('a present flying in: the game ends with its happy end, and none starts while it waits', pres && pres.end === 'end:present' && pres.beat && pres.why === 'present' && pres.t <= 6, JSON.stringify(pres));
 
   // 8. nothing of a game is saved: a save in the middle of one has the same fields as before
-  await state('__tg.quiet()');
-  const saved = await state(`(() => { game.persist(); const k0 = JSON.stringify(Object.keys(game.save)), d0 = JSON.stringify(game.save.dinos.map((d) => Object.keys(d)));
+  const saved = await state(`(() => { __tg.quiet(); game.persist(); const k0 = JSON.stringify(Object.keys(game.save)), d0 = JSON.stringify(game.save.dinos.map((d) => Object.keys(d)));
     const [a, b] = __tg.pair(); __tg.start('tag', [a, b]); game.persist();
     const same = JSON.stringify(Object.keys(game.save)) === k0 && JSON.stringify(game.save.dinos.map((d) => Object.keys(d))) === d0;
     game.together.end('test'); return same; })()`);
@@ -238,8 +233,7 @@ export async function togetherSteps({ page, state, until, check, alone = false }
   check('wishes and games take turns: no wish starts during a game, no game during a fresh wish, and both come', turns.wishes >= 1 && turns.games >= 1 && turns.wishInGame === 0 && turns.gameOnWish === 0, JSON.stringify(turns));
 
   // 10. a toddler mashing a game: taps, smears and whole hands on the players; it always ends, and everybody is free again
-  await state('__tg.quiet()');
-  await state(`(() => { const [a, b] = __tg.pair(); return __tg.start('tag', [a, b]); })()`);
+  await state(`(() => { __tg.quiet(); const [a, b] = __tg.pair(); return __tg.start('tag', [a, b]); })()`);
   await wait('window.__g && (window.__g.done || ["ready", "chase"].includes(window.__g.beat))', 60000);
   await state(`new Promise((ok) => { const G = game, [a, b] = __tg.pair(); let i = 0;
     const pt = (x) => { const c = x.centre().project(G.camera); return [(c.x + 1) / 2 * innerWidth, (1 - c.y) / 2 * innerHeight]; };
@@ -266,8 +260,7 @@ export async function togetherSteps({ page, state, until, check, alone = false }
 /** Steps that change the park for good: only in a park of its own (node tools/smoke-together.mjs). */
 async function aloneSteps({ page, state, check, wait, dump }) {
   // growing up in the middle of a game: the game makes way at once, and the show is the baby's
-  await state('(__tg.quiet(), game._checkMeter = () => {}, 1)');
-  await state(`(() => { const [a, b] = __tg.pair(); window.__pa = a; a.data.xp = 19.5; return __tg.start('tag', [a, b]); })()`);
+  await state(`(() => { __tg.quiet(); game._checkMeter = () => {}; const [a, b] = __tg.pair(); window.__pa = a; a.data.xp = 19.5; return __tg.start('tag', [a, b]); })()`);
   await wait('window.__g && (window.__g.done || ["ready", "chase"].includes(window.__g.beat))', 60000);
   await state('(window.__t0 = game.time, game.reward(window.__pa, "test", 5, 0), 1)');
   const grew = await wait('(window.__g.done && game.growShow?.actor === window.__pa) || game.time - window.__t0 > 6', 60000) && await state('({ end: window.__g.log.at(-1), show: game.growShow?.actor === window.__pa, t: +(game.time - window.__t0).toFixed(1) })');
@@ -275,8 +268,7 @@ async function aloneSteps({ page, state, check, wait, dump }) {
   await wait('!game.growShow && game.mode === "play"', 60000);
 
   // a reload in the middle of a game: nothing is left of it, and the first new one is a minute or so away
-  await state('__tg.quiet()');
-  await state(`(() => { const [L, f] = __tg.lead(); __tg.start('follow', [L, f]); game.persist(); return 1; })()`);
+  await state(`(() => { __tg.quiet(); const [L, f] = __tg.lead(); __tg.start('follow', [L, f]); game.persist(); return 1; })()`);
   await page.reload({ waitUntil: 'load' });
   await wait('window.game && game.started && game.actors.length > 1', 30000);
   const re = await state('({ game: game.together.game, inGame: game.actors.filter((a) => a.state === "game" || a.script).length, next: game.together.nextT })');
