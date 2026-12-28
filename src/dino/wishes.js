@@ -331,6 +331,7 @@ export class Wishes {
     const G = this.game;
     this.done++;
     G.save.wishes = (G.save.wishes ?? 0) + 1;
+    if (G.save.games && typeof G.save.games === 'object') G.save.games.stars = null; // (taking care of a dinosaur: games pay stars again, scenes/table.js GAME_STARS)
     G.fx.stars(a.centre(), 7);
     if (kind === 'sleepy') G.fx.hearts(a.bubbleAnchor(), 3); // (good morning!)
     G.audio.sfx('heart');

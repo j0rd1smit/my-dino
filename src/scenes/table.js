@@ -9,7 +9,7 @@
 // (dino/opponent.js). Turn and turn about who starts.
 //   - memory: dinosaurs on the cards (his own first), 5 to 15 pairs as he gets good; a pair found is another go, and its
 //     name is said; the piles beside the board grow into columns, so the bigger pile is the taller one.
-//   - tic-tac-toe: his mark (an apple; a tap on his badge changes it: a heart, a star, a flower), its own footprints.
+//   - tic-tac-toe: his mark (binoculars; a tap on his badge changes it: an apple, a heart, a star, a flower), its own footprints.
 // Whose turn shows on the board itself: his turn, the cards breathe; its turn, the board dims and the dinosaur leans over
 // to the card it picks. Every tap answers (a card that cannot be turned now wiggles; during its turn it holds up a paw).
 // The red ✕ leaves (back to the close-up, its play pocket open, or the park). Nothing to read; nothing asked of him in
@@ -27,8 +27,9 @@ const NUDGE = 20, SWEEP = 45; // his turn untouched: a card wiggles; then the ga
 const SHOW_MISS = 1.6, SHOW_DINO_MISS = 2.0, SHOW_PAIR = 1.1; // seconds two turned cards stay up
 const PALM_MS = 150; // two fingers down this close together: a palm (neither counts); a finger resting longer blocks nothing
 const END_T = 4.6; // seconds the end of a game shows (the winner's side, his pile counted out loud) before the menu
+const GAME_STARS = 3; // stars games can pay before he takes care of a dinosaur again
 const DINO_W = 0.3; // the dinosaur's column (a fraction of the width); the table is the rest
-const MARKS = ['apple', 'heart', 'star', 'flower']; // his mark: a tap on his badge goes round them (owner, play test of 27 Dec 2026)
+const MARKS = ['binoc', 'apple', 'heart', 'star', 'flower']; // his mark: a tap on his badge goes round them; binoculars first (owner, play tests of 27 and 28 Dec 2026)
 /** Round feet (an elephant's print); everybody else walks on three toes. */
 const ROUND_FEET = new Set(['triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'styracosaurus', 'diplodocus']);
 
@@ -43,13 +44,18 @@ function footSvg(sp) {
     + '<path d="M32 60c-8 0-12-6-10-13l4-10h12l4 10c2 7-2 13-10 13z"/><path d="M27 39L10 12l6-3 17 26z"/><path d="M29 37V5h6v32z"/><path d="M37 39l17-27-6-3-17 26z"/></g></svg>';
 }
 
-/** His mark: a red apple, a pink heart, a yellow star or a purple flower (white edged, like its footprint). */
+/** His mark: binoculars, a red apple, a pink heart, a yellow star or a purple flower (white edged, like its footprint). */
 function markPic(k = 'apple') {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
   g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineJoin = 'round';
   const shine = (x, y) => { g.fillStyle = '#ffffff66'; g.beginPath(); g.ellipse(x, y, 9, 15, -0.4, 0, Math.PI * 2); g.fill(); };
-  if (k === 'heart') {
+  if (k === 'binoc') { // two dark-blue barrels with light lenses and a bridge (his binoculars in the park are blue too)
+    g.fillStyle = '#2f5d9e';
+    g.beginPath(); g.roundRect(52, 44, 24, 22, 6); g.fill(); g.stroke();
+    for (const x of [36, 92]) { g.beginPath(); g.roundRect(x - 24, 30, 48, 78, 16); g.fill(); g.stroke(); }
+    for (const x of [36, 92]) { g.fillStyle = '#9fe3ff'; g.beginPath(); g.arc(x, 88, 17, 0, Math.PI * 2); g.fill(); g.stroke(); g.fillStyle = '#ffffffaa'; g.beginPath(); g.arc(x - 6, 82, 5, 0, Math.PI * 2); g.fill(); g.fillStyle = '#2f5d9e'; }
+  } else if (k === 'heart') {
     g.fillStyle = '#ff4f8b';
     g.beginPath(); g.moveTo(64, 114); g.bezierCurveTo(10, 78, 6, 40, 30, 26); g.bezierCurveTo(46, 17, 60, 26, 64, 38);
     g.bezierCurveTo(68, 26, 82, 17, 98, 26); g.bezierCurveTo(122, 40, 118, 78, 64, 114); g.closePath(); g.fill(); g.stroke(); shine(36, 52);
@@ -497,8 +503,12 @@ export class Table {
       const piled = [...this.mine.querySelectorAll('.pile .gcard')];
       for (let n = 1; n <= this.g.score[0]; n++) this._after(0.5 + n * 0.75, () => { G.speech.say(t('n' + (((n - 1) % 10) + 1)), { rate: 1 }); for (const c of piled.slice((n - 1) * 2, n * 2)) { c.classList.remove('count'); void c.offsetWidth; c.classList.add('count'); } });
     }
-    G.reward(A, 'game', 1, 0); // (a little growth, no star: stars piling up at the table showered him with presents on the way out, "unearned", owner 27 Dec 2026)
-    G.boostUntil = G.time + G.BOOST_T; // (…and care in the park afterwards earns stars a little faster for a while, capped: Game.boostStar)
+    // a star for a finished game, win or lose, but only GAME_STARS of them until he takes care of a dinosaur again (a wish
+    // done: wishes.js _pay). Stars without a cap piled up at the table into a shower of presents on the way out, "unearned";
+    // a boost to the park's stars afterwards was tried and dropped (owner, 27 and 28 Dec 2026)
+    const S = G.save.games, left = Number.isFinite(S.stars) ? S.stars : GAME_STARS;
+    G.reward(A, 'game', 1, left > 0 ? 1 : 0);
+    S.stars = Math.max(0, left - 1);
     G.persist?.();
     const T = k === 'memory' ? Math.max(END_T, 1.4 + this.g.score[0] * 0.75) : END_T - 1;
     this._after(T, () => { this.mine.classList.remove('won'); this.theirs.classList.remove('won'); delete this.root.dataset.result; this.showMenu(k); });

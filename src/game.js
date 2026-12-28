@@ -6,7 +6,7 @@ import { Fx } from './world/fx.js';
 import { Items, FOOD_IDS, TOY_IDS, STARTER_TOYS, THROWN_FRICTION, BALL_R, FOOD_SCALE, CARRY_TOYS, TIDY_TOYS } from './world/items.js';
 import { Decor, DECOR_IDS, STARTER_DECOR } from './world/decor.js';
 import { Beds } from './world/beds.js';
-import { Actor, WATCH_OUT, FREE_STAR } from './dino/actor.js';
+import { Actor, WATCH_OUT } from './dino/actor.js';
 import { stageForXp } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
 import { UNLOCK_ORDER, FIRST_LADDER, boxPrice } from './ladder.js';
@@ -58,7 +58,6 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
  * nest of eggs arrives within the first session or two. After babyhood everybody grows alike.
  */
 const BABY_RATE = [1.5, 0.8, 0.6, 0.5];
-const BOOST_T = 180, BOOST_MAX = 3; // after a game at the table: free play pays a star twice as often for 3 minutes, 3 such stars a day at most (#157, boostStar)
 /**
  * Seconds without a touch after which time stands still (#64, owner: "if I walk away the game
  * keeps moving: I suddenly have a grown dino and a new egg while I was not there"). The clocks
@@ -677,23 +676,6 @@ export class Game {
     for (const o of this.actors) if (o.watching === actor && o.state === 'sit' && !o.emote && Math.random() < 0.7) this.after(rand(0.2, 0.8), () => { if (o.watching === actor) o.play(Math.random() < 0.5 ? 'cheer' : 'hop'); }, o);
     this.persistSoon();
     void kind;
-  }
-
-  /**
-   * After a finished game at the table (#157, a lab): for BOOST_T seconds free play in the park earns a star twice as
-   * often, and at most BOOST_MAX such extra stars a day (owner, 28 Dec 2026: games pay no stars themselves, "but limit the
-   * number of stars he can get from it so as not to overload with gifts after playing games for a while").
-   */
-  get BOOST_T() { return BOOST_T; }
-
-  boostStar() {
-    if (!(this.time < (this.boostUntil ?? 0)) || this.freeStarT > FREE_STAR / 2) return false;
-    const S = this.save, day = new Date().toDateString();
-    S.games = S.games && typeof S.games === 'object' ? S.games : {};
-    const b = S.games.boost?.day === day ? S.games.boost : { day, n: 0 };
-    if (!(b.n < BOOST_MAX)) return false;
-    b.n++; S.games.boost = b; this.freeStarT = FREE_STAR;
-    return true;
   }
 
   /**

@@ -75,21 +75,19 @@ export async function gamesSteps({ browser, base, check }) {
   mem.cards = deal.faces.length; mem.starsAfter = await state('game.save.stars');
   const m1 = await state(`({ s: game.table.state, again: document.querySelector('.ggame')?.dataset.game, againCls: document.querySelector('.ggame')?.classList.contains('again'), piles: [...document.querySelectorAll('.gside .pile')].map((p) => p.childElementCount) })`);
   const rec = m1.s.games.memory;
-  check('games lab: memory is played to the end with real rules (5 pairs to start; his miss passes the turn, the dinosaur turns two cards, a pair is another go; a finger resting on the table blocks nothing); no star for it; the record moves by the result (and the dinosaur starts the next), and the game he played glows in its place at the table',
-    rec && mem.dino >= 1 && mem.resting === 2 && mem.cards === 10 && mem.starsAfter === mem.stars && rec.won + rec.lost + rec.tied === 1 && m1.s.last?.game === 'memory' && Math.abs(rec.s - Math.max(0.02, 0.2 + (m1.s.last.r > 0 ? 0.15 : m1.s.last.r < 0 ? -0.3 : 0))) < 1e-6 && rec.childFirst === false && m1.again === 'memory' && m1.againCls && !errs.length,
+  check('games lab: memory is played to the end with real rules (5 pairs to start; his miss passes the turn, the dinosaur turns two cards, a pair is another go; a finger resting on the table blocks nothing); one star for it; the record moves by the result (and the dinosaur starts the next), and the game he played glows in its place at the table',
+    rec && mem.dino >= 1 && mem.resting === 2 && mem.cards === 10 && mem.starsAfter === mem.stars + 1 && rec.won + rec.lost + rec.tied === 1 && m1.s.last?.game === 'memory' && Math.abs(rec.s - Math.max(0.02, 0.2 + (m1.s.last.r > 0 ? 0.15 : m1.s.last.r < 0 ? -0.3 : 0))) < 1e-6 && rec.childFirst === false && m1.again === 'memory' && m1.againCls && !errs.length,
     JSON.stringify({ mem, rec, last: m1.s.last, again: m1.again, page: errs }));
 
-  // the boost after a game: free play pays a star after 15 s instead of 30 for a while, three extra stars a day at most
-  const boost = JSON.parse(await state(`(() => {
-    const a = game.actors.find((x) => x.data.id === 1), got = [];
-    for (let k = 0; k < 5; k++) { const s0 = game.save.stars; game.freeStarT = 10; a.cool.pat = 0; a.reward('pat', 0.1, 1); got.push(game.save.stars - s0); }
-    const s0 = game.save.stars; game.freeStarT = 20; a.cool.pat = 0; a.reward('pat', 0.1, 1); const tooSoon = game.save.stars - s0;
-    const until = game.boostUntil - game.time; game.save.games.boost.n = 0; const keep = game.boostUntil; game.boostUntil = game.time - 1;
-    const s1 = game.save.stars; game.freeStarT = 10; a.cool.pat = 0; a.reward('pat', 0.1, 1); const after = game.save.stars - s1; game.boostUntil = keep;
-    return JSON.stringify({ got, tooSoon, until: Math.round(until), after, n: game.save.games.boost.n });
+  // stars: a finished game pays one, three at most until he takes care of a dinosaur (a wish done)
+  const cap = JSON.parse(await state(`(() => {
+    const T = game.table, got = [], S = game.save.games; S.stars = null; // (the memory game above used one)
+    for (let k = 0; k < 4; k++) { const s0 = game.save.stars; T.kind = 'memory'; T.g = { score: [1, 0], faces: [], gone: [], s: 0.2 }; T.root.dataset.phase = 'memory'; T._end(); got.push(game.save.stars - s0); }
+    const left = S.stars; game.wishes._pay(game.table.actor, 'love');
+    return JSON.stringify({ got, left, after: S.stars });
   })()`));
-  check('games lab: after a game, care earns a star twice as often for 3 minutes, at most 3 such stars a day; then as before', JSON.stringify(boost.got) === '[1,1,1,0,0]' && boost.tooSoon === 0 && boost.until > 150 && boost.until <= 180 && boost.after === 0,
-    JSON.stringify(boost));
+  await until(`${T('phase')} === 'menu'`, 20000);
+  check('games lab: a finished game pays a star, three at most until he takes care of a dinosaur again (a wish done)', JSON.stringify(cap.got) === '[1,1,1,0]' && cap.left === 0 && cap.after == null, JSON.stringify(cap));
 
   // tic-tac-toe: he takes his win when he has one, blocks the dinosaur's, else the first free square
   await tap('.ggame[data-game="ttt"]');
@@ -106,7 +104,7 @@ export async function gamesSteps({ browser, base, check }) {
   await until(`${T('phase')} === 'menu'`, 20000);
   const t1 = await state(`game.table.state`);
   const marks = await state(`({ saved: game.save.games.mark, badge: !!document.querySelector('.gside.me .who canvas') })`);
-  check('games lab: tic-tac-toe is played to the end (his mark, its footprints, turn about); a tap on his badge changes his mark (an apple, then a heart, saved); the record moves', t1.games.ttt && t1.games.ttt.won + t1.games.ttt.lost + t1.games.ttt.tied === 1 && t1.last?.game === 'ttt' && mark?.mark === 'heart' && mark.cells >= 1 && marks.saved === 'heart' && !errs.length,
+  check('games lab: tic-tac-toe is played to the end (his mark, its footprints, turn about); a tap on his badge changes his mark (binoculars first, then an apple, saved); the record moves', t1.games.ttt && t1.games.ttt.won + t1.games.ttt.lost + t1.games.ttt.tied === 1 && t1.last?.game === 'ttt' && mark?.mark === 'apple' && mark.cells >= 1 && marks.saved === 'apple' && !errs.length,
     JSON.stringify({ ttt: t1.games.ttt, last: t1.last, mark, marks, page: errs }));
 
   // the red cross in the middle of a game: back to the park, the camera too; the dinosaur free again

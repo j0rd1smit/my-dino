@@ -232,7 +232,7 @@ export class Actor {
     // out what a dinosaur wants stays the quick way to presents (notes/game-loop.md).
     const G = this.game;
     let stars = 1;
-    if (coolTime > 0) { if (G.freeStarT > 0) stars = G.boostStar?.() ? 1 : 0; else G.freeStarT = FREE_STAR; } // (a boost after a game at the table: Game.boostStar)
+    if (coolTime > 0) { if (G.freeStarT > 0) stars = 0; else G.freeStarT = FREE_STAR; }
     G.reward(this, kind, xp, stars);
     return true;
   }

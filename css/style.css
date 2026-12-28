@@ -583,6 +583,7 @@ svg { width: 100%; height: 100%; display: block; }
 .games > canvas { width: 78%; height: 78%; pointer-events: none; }
 #hud[data-mode="visit"] .games, #hud[data-mode="table"] .games { display: none; }
 #hud[data-mode="table"] .xbtn { display: grid; }
+#hud[data-mode="table"] .top { z-index: 3; } /* (the ✕ above the table: the side layout's table covered it, play test 28 Dec 2026) */
 #hud[data-mode="table"] .gear, #hud[data-mode="table"] .full, #hud[data-mode="table"] .bar, #hud[data-mode="table"] .right > :not(.xbtn),
 #hud[data-mode="table"] .pocket, #hud[data-mode="table"] .faces, #hud[data-mode="table"] .areas, #hud[data-mode="table"] .meter, #hud[data-mode="table"] .banner { opacity: 0; pointer-events: none; visibility: hidden; }
 .gtable { --x0: 30%; position: absolute; inset: 0; pointer-events: none; z-index: 2; }

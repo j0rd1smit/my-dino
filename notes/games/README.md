@@ -19,7 +19,7 @@ the child's own park can never show it, whatever a save or the address carries (
   The grid is the one that gives the biggest cards (15 pairs on a phone: cards about 50 px wide). A pair is another go and
   its name is said; the piles grow into columns; at the end his pairs are counted out loud.
 - **Tic-tac-toe:** his mark against its own footprints (three toes; round for the six round-footed species).
-- **His mark:** a tap on his badge goes round an apple, a heart, a star and a flower (saved, `save.games.mark`; on the
+- **His mark:** a tap on his badge goes round binoculars (the default, owner 28 Dec), an apple, a heart, a star and a flower (saved, `save.games.mark`; on the
   board too). It shows in both games.
 - **Turn and turn about** who starts (owner: "I should sometimes also be able to start"; it used to be the loser).
 - **The dinosaur plays:** it looks at the card it picks ("hmm", its own voice), its footprint comes onto the card's
@@ -40,11 +40,11 @@ the child's own park can never show it, whatever a save or the address carries (
   is 3–5 (median; 5–7 for one run in ten), losses in a row at most 2–3 for one run in ten; games 11–30: 57–64 % his
   (a draw counted half). Memory pairs after 30 games: a child who remembers nothing stays at 5; one who remembers 70 %
   reaches 15.
-- **Pays a little growth, no stars** (`G.reward(a, 'game', 1, 0)`), **and a capped boost:** for 3 minutes after a finished
-  game, free play in the park pays a star after 15 s instead of 30 (`Game.boostStar`), at most 3 such extra stars a day
-  (`save.games.boost`). It used to pay like free play (a star per 30 s): the
-  stars waited while he played and the presents came all at once when he left, "unearned" (owner).
-- **Saved:** `save.games = { memory, ttt, with, mark }` and `save.labs`, kept by sanitize's keepUnknown (no version
+- **Stars, capped:** a finished game, win or lose, pays a star and a little growth, but only 3 stars until he takes care of
+  a dinosaur again (a wish done resets it: `save.games.stars`, wishes.js `_pay`). Before: a star per 30 s like free play
+  (the stars waited while he played and came as a shower of presents on the way out, "unearned"), then none plus a short
+  boost to the park's stars afterwards; the owner dropped the boost (28 Dec 2026).
+- **Saved:** `save.games = { memory, ttt, with, mark, stars }` and `save.labs`, kept by sanitize's keepUnknown (no version
   change; the transfer link does not carry them).
 
 ## Documents
