@@ -85,19 +85,19 @@ initial version such that I can play test them in dev and give feedback on how t
 
 | Game | Issue | State |
 | --- | --- | --- |
-| Whose shadow | #172 | built (`shadow.js`): one dinosaur in colour, 3–4 shadows; a wrong one turns round and says its name. "Where is …?" cut. Notes: `shadow.md` |
-| Fossil dig | #170 | built (`fossil.js`): smear the sand away (a whole hand works), a 2-D skeleton of every species, the living one hops in. Notes: `fossil.md` |
+| Who is it? | #172, #170 | built (`whois.js`, play test 2): **replaces whose shadow and the fossil dig.** One mystery clue (side on: a shadow, behind a bush, peeking out, a baby, a close-up; never the choices' picture) and 3–4 colour pictures that come only after looking; 3 rounds, the dig last (the pictures pop in once enough bone shows); a wrong pick shakes its head, says its name and dims; the friend calls, acts the mystery out and digs along; levels 0–6. Notes: `whois.md` |
 | Jigsaw | #174 | built (`jigsaw.js`): his dinosaur, 4/9/16/25/36 square pieces, generous snap; a phone caps it where pieces would be under 44 px. Notes: `jigsaw.md` |
 | Copy the song | #173 | built (`song.js`): four singing stones, a tune of 2–5 notes; a wrong note replays it slower. Notes: `song.md` |
 | Spot the difference | #171 | built (`spotdiff.js`): two drawn parks (not the 3-D park), 3–5 differences. Notes: `spotdiff.md` |
 | Connect four | #177 | built (`connect4.js`): 7 × 6, the whole column is the button, its moves in `src/dino/connect4.js` (tic-tac-toe's record and steps, starting at its easiest; from s 0.4 it looks one move ahead). Not in opponent-sim yet: by hand, a child tapping at random wins about half at s 0, a third at 0.1, a fifth at 0.3 |
 | Hide and seek | #176 | built (`hide.js`, played in the park: mode 'hide', `game.parkGame`): dark, they hide behind scenery and props that grow for the game, a bit sticking out; the spike's measurements in `hide.md` (`tools/hide-spike.mjs`) |
 
-Menu order: roughly the easiest first (shadow, fossil, jigsaw, song, spot the difference, connect four, hide and seek), after
-memory and tic-tac-toe. Reviews of 28 Dec 2026 (structure and break): fixed (memory hid `T.pics`, the
+Menu order: roughly the easiest first (who is it, jigsaw, song, spot the difference, connect four, hide and seek), after
+memory and tic-tac-toe (whose shadow and the fossil dig were the first two until play test 2 merged them). Reviews of 28 Dec 2026 (structure and break): fixed (memory hid `T.pics`, the
 jigsaw's window listeners, the lab loaded in every child's game, records swapped mid-game, the nudge once per game, a tap
 during the shadow party, hide and seek alone in a place); left for later: memory and tic-tac-toe as plugins, splitting
-`fossil.js`/`hide.js`, small shared helpers, connect four in opponent-sim, and the owner's question below.
+`hide.js` (fossil.js was split: the drawing is `fossil-draw.js`, the game became who is it), small shared helpers, connect
+four in opponent-sim, and the owner's question below.
 
 ## Documents
 - [design.md](design.md): the first design (fit, games ranked, the opponent, the flag). [critique.md](critique.md): its critique.
