@@ -2249,6 +2249,16 @@ suite (section `timers`) and by rendering all 194 pictures without a false alarm
   press) takes the glow, the race was gone (14 of 15; the 15th repeat in that one page failed differently: its gift box
   got no hand at all, never seen in the section itself). Rule: a game duration uses `G.after`; a timer that ends a state checks that the
   state is still the one it was set for.
+- **A real-time thing is waited for on the wall clock, and is not what the check is about (#160).** The voice steps
+  waited for a clip (fetch and decode) with `gameWait`, which steps the game in runs of up to 256 steps between frames:
+  the page's thread was busy, the clip missed its 2.5 s (`speech.js` LATE), the device voice took the line, `played`
+  never went up, and the 40 game seconds of the wait closed the album by itself (20 s untouched) before its card was read.
+  Now `loaded()` (a plain `waitForFunction`) waits for clips and manifests, and the album's pictures (16, one per frame,
+  each a WebGL render of its own: about a second each in software WebGL under load) are all drawn before a card is
+  tapped. That was not enough with four suites on the machine (load 10–20 on 4 cores, and CPU=4): a first fetch of a
+  6 KB clip still took over 2.5 s now and then, in any of the steps. The checks are about which clip plays and how, so
+  the page first fetches every clip of the language (`fetchAll`), as the published game has them soon after it starts
+  (`speech.warm`, with its service worker); the late-clip fallback has its own step, which stubs the fetch.
 - **Quiet the park and start the game in one evaluate (#153).** Between two `page.evaluate`s the page plays on at its
   frame pace (`?fast=8`: up to 0.4 game s a frame, several frames on a loaded runner). The join step quieted the park in
   one and started tag in the next; the game did not start (`beat: "none"` is the step's own "not started" stand-in), and
