@@ -195,6 +195,8 @@ export default {
   /** His level (the table's shared rule, src/dino/skill.js; skill.md 3.1 and 2.4): rungs of LADDER, 3 tunes a game. */
   skill: {
     ignore: ['early', 'fast'], // (tapping along while it sings, and a quick first note, are a keen child here: review 1 D)
+    // but taps all over its tune, many more than his own notes, are a mash: two signs at once (the smoke's mash: 70+ taps, 3 notes)
+    signs: (T, s) => { const over = s?.taps.filter((x) => !x.ready).length ?? 0; return over >= 12 && over >= 3 * ((s?.right ?? 0) + (s?.wrong ?? 0) + 1) ? ['early', 'mash'] : []; },
     top: LADDER.length - 1,
     T: (r) => { const [n, L] = LADDER[r] ?? LADDER[0]; let t = 0; for (let k = 0; k < TUNES; k++) t += 1.5 + PER_NOTE[n] * (L + k); return t; },
     E: () => 3, // (a mistake is a replay: none → up, one → a little up, two → a little down, three → down)

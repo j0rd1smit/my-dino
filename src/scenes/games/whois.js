@@ -266,7 +266,8 @@ function build(T, c, d, w, h) {
   d.sandC.getContext('2d').drawImage(paintSand(W, H, 0, rnd), 0, 0);
   // the skeleton: tilted (more at higher levels), on its back or a bone or two gone at the top; the size stays (25–40 s)
   const up = !!ob.upside, bw = W * 0.84, bh = H * (up ? 0.74 : 0.8);
-  const sk = drawSkeleton(sp, W, H, [(W - bw) / 2, (H - bh) / 2, bw, bh], { tilt: (ob.tilt ?? 0) * Math.PI / 180, upside: up, crop: W < H * 1.3,
+  const sk = drawSkeleton(sp, W, H, [(W - bw) / 2, (H - bh) / 2, bw, bh], { tilt: (ob.tilt ?? 0) * Math.PI / 180, upside: up, crop: W < H * 1.3 && R.key !== 'tail', // (never crop the tail when it is the telling part: the Ankylosaurus' club, review 2)
+   
     drop: ob.missing ?? 0, key: R.key, keepKey: ob.keepKey ?? 0, rnd });
   d.boneC.getContext('2d').drawImage(sk.canvas, 0, 0);
   d.head = sk.head; d.parts = sk.parts;

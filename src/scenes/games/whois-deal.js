@@ -80,8 +80,8 @@ export function deal(level, own, rnd, prev = []) {
   for (let i = 0; i < L.rounds; i++) {
     const wantOwn = ownSp.length && (i === 0 ? rnd() < 0.6 : rnd() < 0.5);
     const from = (wantOwn ? ownSp : rest).filter((s) => !targets.includes(s) && !(i === 0 && prev.includes(s)));
-    const alt = [...ownSp, ...rest].filter((s) => !targets.includes(s));
-    targets.push((from.length ? from : alt)[0]);
+    const any = [...ownSp, ...rest].filter((s) => !targets.includes(s)), alt = any.filter((s) => !(i === 0 && prev.includes(s))); // (the last game's first ones not first again, even when all his own were in it: review 2)
+    targets.push((from.length ? from : alt.length ? alt : any)[0]);
   }
   let last = null;
   return targets.map((sp, i) => {

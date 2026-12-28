@@ -2480,3 +2480,24 @@ Merging whose shadow and the fossil dig into one game (`notes/games/whois.md`) t
 - **A rung the screen cannot play is scored as the one it played.** The jigsaw sets `T.rung` again at its first layout
   (a phone asked for 36 plays 25 with the faint ghost: rung 6), or a phone would score every capped game as a slow game
   of the rung above.
+
+## The review before the push of play test 2's games (28 Dec 2026)
+
+The first run of the new rule (CLAUDE.md: an adversarial review before every push that changes the game). Three fresh
+reviewers on the merged diff (the table and level rule; the games alone; hide and seek with the released game and
+saves) found 10 bugs that 94 green smoke steps had missed. Fixed: the save, the cap, the idle sweep, the song, the end
+tap, connect four, the hide ✕, the finale ✕, the blur, the deal and the lost lift. The rest are #182 (`needs-owner`)
+and #183. What it taught:
+- **A record kept by `keepUnknown` has a size limit.** It drops any unknown key over 4000 characters without a word. A
+  record that grows (pictures seen, logs) needs its own cleaner in `sanitize` and a long case in `save-compat`.
+- **A rule that ends something "after N days away" must count from when it was set, not from the last gap.** A child who
+  plays every day never has a gap, so the "tired" cap stayed for ever.
+- **The same tap means different things in different games.** Tapping along while the song plays is a keen child, but it
+  was a random-tapping sign. Ignoring the sign entirely let a real mash through, and the song's own smoke step caught
+  that. A game can now drop a shared sign (`skill.ignore`) and add its own (`skill.signs(T, sig)`).
+- **The ✕ during a finale is a finished game.** Every game that waits a few seconds after the last find needs it: the
+  table counts a ✕ at progress 1 as done, and hide and seek counts a ✕ during its last party.
+- **Tests of "a random tapper is caught" need a twin: "a real child is let through".** Every random-tap step only proved
+  that a mash is caught, so the false positives went unnoticed.
+- **`icons.snapshot(…, { size })` sizes the canvas, not the renderer.** Resize the renderer around it (as `whois-pics.js`
+  does), or the 192 px icon is stretched.

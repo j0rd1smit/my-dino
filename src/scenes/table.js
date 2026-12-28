@@ -862,11 +862,13 @@ export class Table {
     if (!s || s.k !== this.kind) return null;
     this._sig = null;
     const rnd = SK.randomTapping({ taps: s.taps, right: s.right, wrong: s.wrong, reacts: s.reacts, chance: P?.skill?.chance?.(this.rung) ?? null });
-    const own = P?.skill?.signs?.(this) ?? []; // (a game's own signs count as more of the "two of": who is it's rushed picks)
-    if (own.length) rnd.why.push(...own);
     const ign = P?.skill?.ignore ?? []; // (signs that mean something else in this game: the song's tapping along, its quick first note; review 1 D)
-    rnd.why = rnd.why.filter((w) => !ign.includes(w)); rnd.random = rnd.why.length >= 2;
-    const sig = { game: s.k, rung: this.rung, explore: this.explore, done: why === 'finished', t: +s.active.toFixed(1), err: s.wrong, right: s.right, hints: s.hints, acts: s.right + s.wrong,
+    rnd.why = rnd.why.filter((w) => !ign.includes(w));
+    const own = P?.skill?.signs?.(this, s) ?? []; // (a game's own signs count as more of the "two of": who is it's rushed picks)
+    rnd.why.push(...own); rnd.random = rnd.why.length >= 2;
+    const prog = s.frac ?? (s.total ? s.done / s.total : 0);
+    // (the ✕ during its finale, everything found or placed, is a finished game, not "left tired": review 2)
+    const sig = { game: s.k, rung: this.rung, explore: this.explore, done: why === 'finished' || (why === 'x' && prog >= 1), t: +s.active.toFixed(1), err: s.wrong, right: s.right, hints: s.hints, acts: s.right + s.wrong,
       progress: s.frac ?? (s.total ? s.done / s.total : 0), left: why, struggle: SK.struggling(s.ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length };
     this.lastSig = sig;
     if (!P?.skill || P.turns) return null;

@@ -368,7 +368,8 @@ function render(icons, d, outfits, grow) {
   });
   const pts = [];
   for (const m of models) { const b = new THREE.Box3().setFromObject(m.group); for (let i = 0; i < 8; i++) pts.push(new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)); }
-  const cvs = models.map((m) => { const c = icons.snapshot(m.group, { dir: [0.2, 0.18, 1], margin: 1.02, size: 360, pts }); m.dispose(); return c; });
+  icons._init(); const R = icons.renderer, n0 = icons.size; R.setSize(360, 360, false); // (drawn at the size asked, not the icons' 192 px stretched: review 2)
+  let cvs; try { cvs = models.map((m) => { const c = icons.snapshot(m.group, { dir: [0.2, 0.18, 1], margin: 1.02, size: 360, pts }); m.dispose(); return c; }); } finally { R.setSize(n0, n0, false); }
   return crop(cvs);
 }
 /** How much of the picture's box b differs from a (a share; a thin long neck's box is mostly empty, so its hat must be bigger). */

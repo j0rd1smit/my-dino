@@ -79,7 +79,9 @@ function sprite(icons, d) {
     m.blinkT = 99; // (never caught mid-blink)
     m.group.rotation.y = d.pose === 'walk' ? 1.35 : 1.0; // (head to the right; a walk more from the side)
     for (let i = 0; i < 90; i++) m.labUpdate(d.pose, i / 60, 1 / 60);
-    const cv = icons.snapshot(m.group, { dir: [0.2, 0.18, 1], margin: 1.02, size: 400 });
+    // (the renderer drawn at 400 px for it, as whois-pics does: the icons' own 192 px stretched looked blurry, review 2)
+    icons._init(); const R = icons.renderer, n0 = icons.size; R.setSize(400, 400, false);
+    let cv; try { cv = icons.snapshot(m.group, { dir: [0.2, 0.18, 1], margin: 1.02, size: 400 }); } finally { R.setSize(n0, n0, false); }
     m.dispose();
     out = trim(cv);
   } catch (e) { console.warn('jigsaw: a dinosaur not drawn', e); }

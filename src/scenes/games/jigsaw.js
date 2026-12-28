@@ -187,10 +187,13 @@ function grab(T, x, e) {
   const g = T.g;
   e.preventDefault();
   if (g.drag && g.drag.id === e.pointerId) release(g); // (its finger came down again: the last lift was lost)
+  // (a drag with no word from its finger for a second: its lift was lost (an app switch); this new finger may play: review 2)
+  // (a finger held still on its piece keeps it: only a drag whose capture is gone, and quiet a second, is let go)
+  if (g.drag && performance.now() - (g.drag.at ?? 0) > 1000 && !g.drag.x.el.hasPointerCapture?.(g.drag.id)) drop(T, { type: 'pointercancel' });
   if (g.drag || x.placed || g.done || x.sliding) return; // (a second finger)
   if (!T.touched()) return;
   const B = T.board.getBoundingClientRect();
-  g.drag = { x, id: e.pointerId, dx: e.clientX - B.left - x.x, dy: e.clientY - B.top - x.y };
+  g.drag = { x, id: e.pointerId, at: performance.now(), dx: e.clientX - B.left - x.x, dy: e.clientY - B.top - x.y };
   try { x.el.setPointerCapture(e.pointerId); } catch { /* (a pointer the browser does not know: the window still hears it) */ }
   x.el.classList.add('drag'); x.el.classList.remove('wiggle'); x.el.style.zIndex = String(++g.z);
   x.el.style.transition = 'none';
@@ -205,7 +208,7 @@ function grab(T, x, e) {
 
 function move(T, e) {
   const g = T.g, d = g.drag, x = d.x, L = g.lay, B = T.board.getBoundingClientRect();
-  T.idle = 0;
+  T.idle = 0; d.at = performance.now();
   x.x = Math.max(-L.p * 0.3, Math.min(B.width - L.p * 0.7, e.clientX - B.left - d.dx));
   x.y = Math.max(-L.p * 0.3, Math.min(B.height - L.p * 0.7, e.clientY - B.top - d.dy));
   put(x, L);

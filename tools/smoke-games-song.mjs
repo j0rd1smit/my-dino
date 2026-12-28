@@ -105,6 +105,24 @@ export async function steps({ browser, base, check, labPage }) {
   await state(`(game.unwatch(__mash), 1)`);
   const mash = await state(`({ sig: game.table.state.lastSig, lv: game.save.games.lv.song.lv, stars: game.save.stars, how: ${L}?.how, result: game.table.root.dataset.result })`);
   check('games lab · copy the song: random fast taps through a game: the party still plays, but no star and no level up (taps while the tune plays count as not his turn)',
-    mash.sig?.random && mash.sig.why.includes('early') && mash.result === 'together' && mash.stars === r0.stars && mash.lv <= r0.lv && !errs.length, JSON.stringify({ r0, mash, page: errs }));
+    mash.sig?.random && mash.result === 'together' && mash.stars === r0.stars && mash.lv <= r0.lv && !errs.length, JSON.stringify({ r0, mash, page: errs }));
+
+  // 8. a keen child: taps along while it sings (two taps each tune), then copies every tune quickly and rightly: not
+  //    random, a star, his level up and the dance (review 1 D: tapping along used to count as random play)
+  await toMenu();
+  await startAt(1);
+  const k0 = await state(`({ stars: game.save.stars, lv: game.save.games.lv.song.lv })`);
+  for (let n = 0; n < 3; n++) {
+    await until(`game.table.state.phase === 'end' || (${L}?.phase === 'tune' && game.table.state.busy)`, 20000);
+    if (await state(`game.table.state.phase === 'end'`)) break;
+    await tap('.sstone[data-i="0"]'); await tap('.sstone[data-i="1"]');
+    await his();
+    if (await state(`game.table.state.phase === 'end'`)) break;
+    await playTune();
+  }
+  await until(`game.table.state.phase === 'end'`, 40000);
+  const keen = await state(`({ sig: game.table.state.lastSig, lv: game.save.games.lv.song.lv, stars: game.save.stars, how: ${L}?.how })`);
+  check('games lab · copy the song: a keen child who taps along while it sings and copies every tune quickly is not random play: a star, his level up',
+    keen.sig && !keen.sig.random && keen.sig.done && keen.sig.err === 0 && keen.stars > k0.stars && keen.lv > k0.lv && !errs.length, JSON.stringify({ k0, keen, page: errs }));
   await ctx.close();
 }
