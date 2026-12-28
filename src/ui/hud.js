@@ -401,9 +401,12 @@ export class Hud {
     if (key === 'dress') this.cats.dress.classList.add('fresh');
     if (!b || b.hidden) return;
     popIn(b); b.classList.add('fresh');
-    const calm = () => b.classList.remove('fresh');
+    // the glow goes at his press, or after a minute of play: the coach's own clock for its hand (ui/coach.js CUES), and only
+    // this arrival's (#158: a wall-clock minute ran out early when frames were slow, and the minute of an earlier arrival of
+    // the same button took the glow of the next one; the coach then dropped its hand and gave the turn to the next new thing)
+    const own = b._arrival = {}, calm = () => { if (b._arrival === own) b.classList.remove('fresh'); };
     b.addEventListener('pointerdown', calm, { once: true });
-    setTimeout(calm, 60000);
+    G.after(60, calm);
     // the hand shows it while it glows (ui/coach.js: once the pop is over, again now and then, a minute at most)
     if (!G.quietArrivals?.delete(key)) this.fresh.set(key, { b, skill: ARRIVE_SKILL[key] ?? key });
   }

@@ -2237,3 +2237,15 @@ renderer next time), and never cache a picture that is empty or has the same pix
 (`look` in `_cached` names what a drawing shows, so a portrait and its silhouette are not mistaken for a stale copy).
 A failure is drawn blank (better nothing than the wrong thing) and tried again on the next ask. Checked in the full
 suite (section `timers`) and by rendering all 194 pictures without a false alarm.
+
+## Four flaky steps, and the clocks behind them (#152, #153, #158, #160; 28 Dec 2026)
+
+- **A minute in the game is a minute of game time, and an undo belongs to what it undoes (#158).** A new button's glow
+  went with `setTimeout(calm, 60000)` (the wall clock), while the coach's hand for it lasts 60 s of its own clock (game
+  time) and needs the glow to be there. The coach section makes the place tile arrive twice in one page; the first
+  arrival's wall-clock minute ran out in the middle of the second one's lesson whenever the section was slow (CPU=4 with
+  other suites running), the glow went, the coach dropped the button's hand and the food's came first. A loop of that
+  step in one page failed 7 of 17 times; with `G.after(60, calm)` and a token so that only this arrival's minute (or his
+  press) takes the glow, the race was gone (14 of 15; the 15th repeat in that one page failed differently: its gift box
+  got no hand at all, never seen in the section itself). Rule: a game duration uses `G.after`; a timer that ends a state checks that the
+  state is still the one it was set for.
