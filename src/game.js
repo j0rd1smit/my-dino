@@ -1529,7 +1529,7 @@ export class Game {
    * (a look, a cheer when the star of the show gets one). Nobody walks through the scene, and
    * they are still part of the family. Call after _closeUp (it uses where the camera goes).
    */
-  gatherAudience(star, far = 0) { // (far: metres further out, the games table: its picture is wide)
+  gatherAudience(star, far = 0, seen = null) { // (far: metres further out; seen: the part of the picture not covered, in NDC: the games table)
     const F = this.world.camFocus;
     if (!F) return;
     const cam = this.camera.clone();
@@ -1545,7 +1545,7 @@ export class Game {
         const p = this.world.clamp(new V3(star.pos.x + Math.sin(ang) * R, 0, star.pos.z + Math.cos(ang) * R), o.radius * 0.6, WATCH_OUT); // (outside the fence is fine: #99)
         // (the edge of its body nearest the star must be out of the picture, not just its middle)
         v.set(star.pos.x - p.x, 0, star.pos.z - p.z).normalize().multiplyScalar(o.model.dims.length * o.model.scale * 0.55).add(p).setY(o.model.dims.height * o.model.scale * 0.5).project(cam);
-        const off = Math.max(Math.abs(v.x) - 1, v.y - 1, -1 - v.y, v.z > 1 ? 1 : 0);
+        const off = Math.max(-1 - v.x, v.x - (seen?.xMax ?? 1), v.y - 1, (seen?.yMin ?? -1) - v.y, v.z > 1 ? 1 : 0);
         const crowd = taken.reduce((m, q) => Math.min(m, q.distanceTo(p)), 9);
         // (and never across the strip between the camera and the star: that strip is kept clear, so it would get stuck on the way, #99)
         const score = (off > 0.08 ? 10 + Math.min(off, 1) : (star.pos.z - p.z) * 0.3) + Math.min(crowd, 2) - o.distTo(p) * 0.05 - (crosses(o.pos, p, star.pos, F.pos) ? 4 : 0);

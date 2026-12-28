@@ -588,14 +588,19 @@ svg { width: 100%; height: 100%; display: block; }
 #hud[data-mode="table"] .pocket, #hud[data-mode="table"] .faces, #hud[data-mode="table"] .areas, #hud[data-mode="table"] .meter, #hud[data-mode="table"] .banner { opacity: 0; pointer-events: none; visibility: hidden; }
 .gtable { --x0: 30%; position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 /* the table: everything right of the dinosaur's column, top to bottom (it stands beside it, leaning in) */
-.gtable::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: var(--x0); background: linear-gradient(90deg, #b07a46, #8f5d33); border-left: 6px solid #d9a066; box-shadow: -6px 0 18px #0004; }
+.gtable::before { content: ''; position: absolute; top: var(--y0, 0px); right: 0; bottom: 0; left: var(--x0); background: linear-gradient(90deg, #b07a46, #8f5d33); border-left: 6px solid #d9a066; box-shadow: -6px 0 18px #0004; }
+.gtable[data-stack="1"]::before { border-left: 0; border-top: 6px solid #d9a066; box-shadow: 0 -6px 18px #0004; } /* a tablet held upright: the table below the dinosaur's band */
+.gfade { position: absolute; background: #fff; opacity: 0; pointer-events: none; }
+.gfade.on { animation: gfade .5s ease-out; } /* switching who plays: the camera jumps behind this */
+@keyframes gfade { 0% { opacity: 1; } 100% { opacity: 0; } }
+.gline { position: absolute; background: #fffc; border-radius: 99px; pointer-events: none; }
 .gboard, .gside, .gmenu { position: absolute; pointer-events: auto; }
 .gmenu { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4%; pointer-events: none; }
 .gmenu > div { display: flex; gap: 3vmin; pointer-events: auto; }
 .gface, .ggame { border: 0; padding: 0; background: #fff3; border-radius: 22%; box-shadow: 0 0 0 4px #fff8; cursor: pointer; touch-action: none; }
-.gface { width: min(16vmin, 110px); height: min(16vmin, 110px); }
+.gface { width: min(16vmin, 150px); height: min(16vmin, 150px); }
 .gface.cur { box-shadow: 0 0 0 5px #ffd53d; }
-.ggame { width: min(26vmin, 170px); height: min(26vmin, 170px); background: #3d6b8f; }
+.ggame { width: min(28vmin, 240px); height: min(28vmin, 240px); background: #3d6b8f; }
 .ggame.again { box-shadow: 0 0 0 5px #ffd53d, 0 0 18px 4px #ffe27a; }
 .gface canvas, .ggame canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
 .gtable[data-phase="menu"] .gside { opacity: 0; }
@@ -631,9 +636,7 @@ svg { width: 100%; height: 100%; display: block; }
 .gtable[data-turn="1"] .gcard, .gtable[data-turn="1"] .gcell { cursor: default; }
 .gcard.wiggle, .gcell.wiggle { animation: gnope .45s ease-in-out; }
 @keyframes gnope { 20% { transform: rotate(-6deg); } 50% { transform: rotate(5deg); } 80% { transform: rotate(-3deg); } }
-.gcell { position: absolute; display: grid; place-items: center; touch-action: none; cursor: pointer; border: 5px solid #fffc; margin: -2.5px; background: #ffffff1a; }
-.gcell:nth-child(-n+3) { border-top-color: transparent; } .gcell:nth-child(n+7) { border-bottom-color: transparent; }
-.gcell:nth-child(3n+1) { border-left-color: transparent; } .gcell:nth-child(3n) { border-right-color: transparent; }
+.gcell { position: absolute; display: grid; place-items: center; touch-action: none; cursor: pointer; background: #ffffff10; border-radius: 12%; } /* (the lines are .gline) */
 .gcell > canvas, .gcell > svg { width: 74%; height: 74%; animation: pop .3s ease-out; pointer-events: none; }
 .gcell.line { background: #ffe27a88; }
 .gmark { position: absolute; left: 0; top: 0; width: 60px; height: 60px; margin: -30px 0 0 -30px; opacity: 0; transition: transform .55s ease-in-out, opacity .2s; pointer-events: none; z-index: 4; filter: drop-shadow(0 2px 4px #0008); }

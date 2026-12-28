@@ -10,6 +10,13 @@ the child's own park can never show it, whatever a save or the address carries (
   aims at where its head will be once it faces the camera); the wooden table fills the rest, top to bottom: its badge and
   pile beside the board on its side, his under the ✕. (First version: the dinosaur at the top, the table at the bottom;
   the owner's play test: "a lot of space is used by the sky".)
+  - Screens review (28 Dec 2026, every phone, tablet and desktop size): on a 4:3 tablet the column is 34 % (less empty
+    grass); held upright, a tablet stacks it: the dinosaur in a band across the top third, the table below (phones are
+    landscape only). Cards stop at 140 px and the tic-tac-toe board at 640 px (a desktop). His badge starts 16 px under the
+    ✕'s real bottom edge. The head is framed from its standing height at 38 % of the box with 12 % room above (it peeks,
+    cheers, hops). Picking another dinosaur jumps straight to it behind a short white flash, already facing him (a glide
+    across the park left the column empty for 7–8 s). The others watch from outside its column (behind the table is fine):
+    `gatherAudience(star, far, seen)`; until now they forgot their spots at once at the table (actor.js think).
 - **One way in: the park.** A purple button beside the binoculars; the last partner (else the selected one, else the
   nearest) sits down at once; the faces on the table swap who plays. (A picture in the close-up's play pocket was tried
   and dropped by the owner: "an odd menu fit alongside the tricks; park to menu is good enough".)

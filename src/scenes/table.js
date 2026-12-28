@@ -29,6 +29,8 @@ const PALM_MS = 150; // two fingers down this close together: a palm (neither co
 const END_T = 4.6; // seconds the end of a game shows (the winner's side, his pile counted out loud) before the menu
 const GAME_STARS = 3; // stars games can pay before he takes care of a dinosaur again
 const DINO_W = 0.3; // the dinosaur's column (a fraction of the width); the table is the rest
+const PORTRAIT_BAND = 0.34; // a tablet held upright: the dinosaur in a band across the top, the table below
+const MAX_CARD = 140, MAX_TTT = 640; // px: a desktop does not get a blown-up phone
 const MARKS = ['binoc', 'apple', 'heart', 'star', 'flower']; // his mark: a tap on his badge goes round them; binoculars first (owner, play tests of 27 and 28 Dec 2026)
 /** Round feet (an elephant's print); everybody else walks on three toes. */
 const ROUND_FEET = new Set(['triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'styracosaurus', 'diplodocus']);
@@ -100,7 +102,8 @@ export class Table {
     this.theirs.append(el('div', 'who'), el('div', 'pile'));
     this.menu = el('div', 'gmenu');
     this.marker = el('div', 'gmark');
-    this.root.append(this.mine, this.board, this.theirs, this.menu, this.marker);
+    this.fade = el('div', 'gfade');
+    this.root.append(this.fade, this.mine, this.board, this.theirs, this.menu, this.marker);
     const me = this.mine.querySelector('.who'); // his badge: a tap changes his mark
     me.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this._palm()) this._nextMark(); });
     // a palm: two fingers that land together count for nothing; a finger resting on the table blocks nothing
@@ -135,7 +138,14 @@ export class Table {
     a.frozen = true;
     G.select(a, true); G.ringT = 0;
     this.frame();
-    G.dismissAudience(); G.gatherAudience(a, 3.5); // (the others watch from well out of the picture: the table must not get crowded)
+    // straight to it behind a short fade, already facing him (gliding across the park left its column empty for 7–8 s, and
+    // turning round took seconds more: screens review, 28 Dec 2026)
+    if (a.faceTo != null) { a.heading = a.faceTo; a.faceTo = null; this.frame(); }
+    G.world.cut();
+    this.fade.classList.remove('on'); void this.fade.offsetWidth; this.fade.classList.add('on');
+    // (the others watch from out of its part of the picture: behind the table is fine; the table must not get crowded)
+    const B = this._box();
+    G.dismissAudience(); G.gatherAudience(a, 3.5, { xMax: B.stack ? 1 : 2 * B.x1 - 1 - 0.1, yMin: B.stack ? 1 - 2 * B.y1 + 0.1 : -1 });
     this._lookAtHim();
     a.play('wave', true);
     const who = this.theirs.querySelector('.who');
@@ -167,15 +177,23 @@ export class Table {
     const c = (this._cam ??= new THREE.PerspectiveCamera());
     c.fov = W.baseFov; c.aspect = aspect; c.updateProjectionMatrix();
     const hb = a.model.boneWorld?.('head', new V3()) ?? new V3(a.pos.x, h * 0.85, a.pos.z);
+    // its head's height when it stands, not where it happens to be (seated mid-sniff, the camera aimed low and its head
+    // stood over the top of the picture for the rest of the game: screens review, 28 Dec 2026)
+    const rest = a.model.built?.bones?.[a.model.built.B?.head]?.pos;
+    if (rest) hb.y = rest.y * s;
     // where its head will be once it faces the camera (it may still be turning): the head's offset, turned with it
     // (aimed at the middle of the body, a T. rex's head stood far out of its column: play test 27 Dec 2026)
     const off = hb.clone().sub(a.pos).setY(0), fwd = Math.hypot(off.x, off.z) * Math.cos(Math.atan2(off.x, off.z) - (a.heading ?? 0));
     const head = new V3(a.pos.x, hb.y, a.pos.z + Math.max(0, fwd)), top = head.clone().setY(Math.max(hb.y + h * 0.15, h * 0.6)), pos = new V3(), look = new V3();
     const ndc = (p) => p.clone().project(c), yOf = (p) => (1 - ndc(p).y) / 2, xOf = (p) => (ndc(p).x + 1) / 2;
-    const xAt = DINO_W / 2, yAt = 0.3; // (its head: the middle of its column, near the top)
-    // (from its head: about its height fills the picture, and its head is at most two thirds of its column: a T. rex's
+    // its box: the column on the left (landscape) or a band across the top (a tablet held upright)
+    const B = this._box(), bw = B.x1 - B.x0, bh = B.y1 - B.y0;
+    // its head in the middle of its box, a little above the middle of its height, with room above: it peeks, cheers and
+    // hops (yAt 0.3 and a 3 % margin put the head over the top edge at every reaction: screens review, 28 Dec 2026)
+    const xAt = (B.x0 + B.x1) / 2, yAt = B.y0 + bh * 0.38, room = B.y0 + bh * 0.12;
+    // (from its head: about its height fills its box, and its head is at most two thirds of the box's width: a T. rex's
     // head on a tablet stuck out of it)
-    let d = Math.max((hh * 0.55) / vf, (a.model.dims.headLen * s * 1.5) / (2 * DINO_W * vf * aspect), 2.2);
+    let d = Math.max((hh * 0.55) / (vf * bh), (a.model.dims.headLen * s * 1.5) / (2 * bw * vf * aspect), 2.2);
     for (let k = 0; k < 16; k++) {
       let lx = 0, ly = hb.y;
       const set = () => { look.set(head.x + lx, ly, head.z); pos.set(head.x + d * 0.04, Math.max(0.9, hb.y * 0.9), head.z + d); c.position.copy(pos); c.lookAt(look); c.updateMatrixWorld(); };
@@ -185,10 +203,10 @@ export class Table {
         lo = -2 * d; hi = 2 * d;
         for (let i = 0; i < 24; i++) { lx = (lo + hi) / 2; set(); if (xOf(head) < xAt) hi = lx; else lo = lx; } // (looking right moves the picture left)
       }
-      if (yOf(top) > 0.03) break;
+      if (yOf(top) > room) break;
       d *= 1.08; // its head is cut off: a step back
     }
-    W.focus(pos.clone(), look.clone(), () => { if (this.actor === a && !a.removed) this.frame(); }, 'table');
+    W.focus(pos.clone(), look.clone(), () => { if (this.actor === a && !a.removed) { this.frame(); W.cut(); } }, 'table');
     a.faceTo = Math.atan2(pos.x - a.pos.x, pos.z - a.pos.z);
     G.zone = { owner: a, a: a.pos, b: new V3(pos.x, 0, pos.z), r: 0.9 + a.sepR };
     this._camPos = pos.clone();
@@ -201,7 +219,7 @@ export class Table {
     const a = this.actor, cam = this._camPos;
     if (!a || !cam || !elm) return;
     const r = elm.getBoundingClientRect(), W = this.root.clientWidth || innerWidth;
-    const side = (r.left + r.width / 2) / W - DINO_W / 2; // (how far right of its own head the card lies: 0 … 0.85)
+    const B = this._box(), side = (r.left + r.width / 2) / W - (B.x0 + B.x1) / 2; // (how far right of its own head the card lies)
     const fwd = new V3(cam.x - a.pos.x, 0, cam.z - a.pos.z).normalize(), right = new V3(fwd.z, 0, -fwd.x);
     const h = a.model.dims.height * a.model.scale;
     a.lookTarget = a.pos.clone().addScaledVector(fwd, 1.2 + h * 0.3).addScaledVector(right, side * 0.8).setY(h * 0.4); // (a look down at the table, not into it: the head stays above the edge)
@@ -335,6 +353,7 @@ export class Table {
       this.up = [];
     } else {
       this.g = { b: Array(9).fill(null), s };
+      this.lines = [0, 1, 2, 3].map(() => { const l = el('div', 'gline'); this.board.append(l); return l; });
       this.cells = this.g.b.map((_, i) => {
         const c = el('div', 'gcell'); c.dataset.i = i;
         c.addEventListener('pointerdown', (e) => { e.preventDefault(); this._tapCell(i); });
@@ -426,7 +445,7 @@ export class Table {
     const tx = pr.left + pr.width / 2 - (cr.left + cr.width / 2), ty = pr.top + this._pileStep() * n + cr.height * 0.36 - (cr.top + cr.height / 2);
     c.classList.add('gone');
     c.style.transform = `translate(${tx}px, ${ty}px) scale(0.55) rotate(${(n % 2 ? 6 : -5)}deg)`;
-    setTimeout(() => { if (!this.root) return; c.style.transform = ''; c.classList.remove('gone'); c.classList.add('piled'); pile.append(c); this.layoutPiles(); }, 420);
+    setTimeout(() => { if (!this.root) return; c.style.transform = ''; c.style.width = c.style.height = ''; c.classList.remove('gone'); c.classList.add('piled'); pile.append(c); this.layoutPiles(); }, 420); // (the board's size cleared: the pile's own small size applies)
   }
 
   _dinoCards() {
@@ -562,42 +581,62 @@ export class Table {
    * [its column: the 3-D dinosaur] [the table: its badge and pile | the board | his badge and pile]. His side starts under
    * the red ✕. Memory: the grid that gives the biggest cards (5 to 15 pairs; on a phone about 50 px wide at 15).
    */
+  /** The dinosaur's part of the screen, as fractions: a column on the left, or a band across the top when held upright. */
+  _box() {
+    const W = this.root?.clientWidth || innerWidth, H = this.root?.clientHeight || innerHeight;
+    if (H > W) return { x0: 0, x1: 1, y0: 0, y1: PORTRAIT_BAND, stack: true };
+    return { x0: 0, x1: W / H < 1.45 ? 0.34 : DINO_W, y0: 0, y1: 1, stack: false }; // (4:3: a wider column, less empty grass under it)
+  }
+
   layout() {
     if (!this.root) return;
-    const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight;
-    const x0 = Math.round(W * DINO_W), pad = Math.max(8, H * 0.025), side = Math.max(62, Math.min(W * 0.1, 130)), xTop = Math.min(96, H * 0.2);
-    const bx = x0 + side + 12, bw = W - bx - side - 12, bh = H - pad * 2;
-    this.root.style.setProperty('--x0', `${x0}px`);
-    Object.assign(this.board.style, { left: `${bx}px`, top: `${pad}px`, width: `${bw}px`, height: `${bh}px` });
-    Object.assign(this.theirs.style, { left: `${x0 + 6}px`, top: `${pad}px`, width: `${side}px`, height: `${bh}px` });
+    const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight, B = this._box();
+    const x0 = Math.round(W * B.x1 * !B.stack), y0 = Math.round(H * B.y1 * B.stack);
+    const pad = Math.max(8, H * 0.025), side = Math.max(62, Math.min(W * 0.1, 130));
+    // his side starts under the red ✕ (its real bottom edge: on tablets the ✕ touched his badge), unless the ✕ is over the dinosaur
+    const xr = this.game.hud?.xBtn?.getBoundingClientRect(), xTop = B.stack ? y0 + pad : Math.max(pad, (xr?.bottom || Math.min(96, H * 0.2)) + Math.max(16, H * 0.025));
+    const bx = x0 + side + 12, bw = W - bx - side - 12, by = y0 + pad, bh = H - y0 - pad * 2;
+    this.root.style.setProperty('--x0', `${x0}px`); this.root.style.setProperty('--y0', `${y0}px`);
+    this.root.dataset.stack = B.stack ? '1' : '';
+    Object.assign(this.board.style, { left: `${bx}px`, top: `${by}px`, width: `${bw}px`, height: `${bh}px` });
+    Object.assign(this.theirs.style, { left: `${x0 + 6}px`, top: `${by}px`, width: `${side}px`, height: `${bh}px` });
     Object.assign(this.mine.style, { left: `${W - side - 6}px`, top: `${xTop}px`, width: `${side}px`, height: `${H - xTop - pad}px` });
+    Object.assign(this.fade.style, { left: '0px', top: '0px', width: `${B.stack ? W : x0}px`, height: `${B.stack ? y0 : H}px` });
     if (this.kind === 'memory') {
       const n = this.cards.length, gap = Math.max(6, Math.min(bw, bh) * 0.018);
       let best = null;
       for (let cols = 2; cols <= n; cols++) {
-        const rows = Math.ceil(n / cols), cw = Math.min((bw - gap * (cols - 1)) / cols, (bh - gap * (rows - 1)) / rows / 1.3);
-        if (!best || cw > best.cw) best = { cols, rows, cw };
+        const rows = Math.ceil(n / cols), cw = Math.min((bw - gap * (cols - 1)) / cols, (bh - gap * (rows - 1)) / rows / 1.3, MAX_CARD);
+        if (!best || cw > best.cw + 0.5) best = { cols, rows, cw };
       }
-      const { cols, rows, cw } = best, ch = cw * 1.3, y0 = (bh - rows * ch - (rows - 1) * gap) / 2;
+      const { cols, rows, cw } = best, ch = cw * 1.3, y0c = (bh - rows * ch - (rows - 1) * gap) / 2;
       this.cards.forEach((c, i) => {
         if (c.parentNode !== this.board) return;
         const row = Math.floor(i / cols), inRow = row < rows - 1 ? cols : n - cols * (rows - 1); // (a short last row is centred)
-        const xr = (bw - inRow * cw - (inRow - 1) * gap) / 2;
-        Object.assign(c.style, { left: `${xr + (i % cols) * (cw + gap)}px`, top: `${y0 + row * (ch + gap)}px`, width: `${cw}px`, height: `${ch}px` });
+        const xrow = (bw - inRow * cw - (inRow - 1) * gap) / 2;
+        Object.assign(c.style, { left: `${xrow + (i % cols) * (cw + gap)}px`, top: `${y0c + row * (ch + gap)}px`, width: `${cw}px`, height: `${ch}px` });
       });
-      this.root.style.setProperty('--cw', `${Math.max(cw, 56)}px`);
-      this._cw = Math.max(cw, 56);
+      // (the piles' cards: small enough that a whole game's worth fits the side's width)
+      const pc = Math.min(Math.max(cw, 56), side / 0.62);
+      this.root.style.setProperty('--cw', `${pc}px`);
+      this._cw = pc;
     } else if (this.kind === 'ttt') {
-      const S = Math.min(bw, bh) * 0.98, c = S / 3, cx = (bw - S) / 2, cy = (bh - S) / 2;
+      const S = Math.min(bw, bh, MAX_TTT) * 0.98, c = S / 3, cx = (bw - S) / 2, cy = (bh - S) / 2;
       this.cells.forEach((e, i) => Object.assign(e.style, { left: `${cx + (i % 3) * c}px`, top: `${cy + Math.floor(i / 3) * c}px`, width: `${c}px`, height: `${c}px` }));
+      // the grid's four lines, with round ends (the cells' borders ended in diamond points: screens review)
+      (this.lines ?? []).forEach((ln, k) => {
+        const v = k < 2, at = (k % 2) + 1, w = Math.max(6, S * 0.03);
+        Object.assign(ln.style, v ? { left: `${cx + at * c - w / 2}px`, top: `${cy + S * 0.03}px`, width: `${w}px`, height: `${S * 0.94}px` }
+          : { left: `${cx + S * 0.03}px`, top: `${cy + at * c - w / 2}px`, width: `${S * 0.94}px`, height: `${w}px` });
+      });
     }
-    Object.assign(this.menu.style, { left: `${x0}px`, top: `${pad}px`, width: `${W - x0}px`, height: `${bh}px` });
+    Object.assign(this.menu.style, { left: `${x0}px`, top: `${by}px`, width: `${W - x0}px`, height: `${bh}px` });
     this.layoutPiles();
   }
 
   /** How far apart the cards of a pile lie: the pile grows into a column (all of a game's cards fit under the badge). */
   _pileStep() {
-    const p = this.mine.querySelector('.pile'), h = p.getBoundingClientRect().height || 100, ch = (this._cw ?? 60) * 0.72;
+    const p = this.mine.querySelector('.pile'), h = p.getBoundingClientRect().height || 100, ch = (this._cw ?? 60) * 0.72; // (a piled card: .55 × 1.3 of --cw)
     return Math.max(3, Math.min(ch * 0.42, (h - ch) / Math.max(11, (this.cards?.length ?? 12) - 1)));
   }
 

@@ -461,7 +461,7 @@ export class Actor {
     if (G.night) { this.sleep(); return; }
     const star = this.watching; // somebody else has a close-up: sit and watch (Game.gatherAudience)
     if (star) {
-      if (!star.removed && G.visit.actor === star) {
+      if (!star.removed && (G.visit.actor === star || (G.mode === 'table' && G.table?.actor === star))) { // (the games table too: its watchers forgot their spots at once, screens review 28 Dec 2026)
         const spot = this.watchSpot;
         if (spot && this.distTo(spot) > 0.7) {
           this.lookTarget = star.pos; this.lookTime = 3;
