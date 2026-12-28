@@ -117,7 +117,7 @@ initial version such that I can play test them in dev and give feedback on how t
 | Fossil dig | #170 | built (`fossil.js`): smear the sand away (a whole hand works), a 2-D skeleton of every species, the living one hops in. Notes: `fossil.md` |
 | Jigsaw | #174 | built (`jigsaw.js`, pictures `jigsaw-pic.js`): a different scene every game (1–3 dinosaurs of any kind posed, a place, time of day, weather, props; the last ten never again), 4/9/16/25/36 real jigsaw pieces (knobs and holes), the frame in a corner and one piece per cell round it, a hint after 45 s without a piece placed; a phone caps it where pieces would be under 44 px. Notes: `jigsaw.md` |
 | Copy the song | #173 | built (`song.js`): four singing stones, a tune of 2–5 notes; a wrong note replays it slower. Notes: `song.md` |
-| Spot the difference | #171 | built (`spotdiff.js`): two drawn parks (not the 3-D park), 3–5 differences. Notes: `spotdiff.md` |
+| Spot the difference | #171 | built (`spotdiff.js`, paintings `spotdiff-pic.js`): a different painting every game (six places, four times of day, weather, 29 kinds of thing, 2–4 posed dinosaurs, his own in their outfits; the last ten never again), 3–6 differences of eight kinds (missing, colour, another thing, a hat, facing the other way, big/small, a number, moved), never overlapping nor covered, on the shared level rule (7 rungs). Notes: `spotdiff.md` |
 | Connect four | #177 | built (`connect4.js`): 7 × 6, the whole column is the button, its moves in `src/dino/connect4.js` (tic-tac-toe's record and steps, starting at its easiest; from s 0.4 it looks one move ahead). Not in opponent-sim yet: by hand, a child tapping at random wins about half at s 0, a third at 0.1, a fifth at 0.3 |
 | Hide and seek | #176 | built (`hide.js`, played in the park: mode 'hide', `game.parkGame`): dark, they hide behind scenery and props that grow for the game, a bit sticking out; the spike's measurements in `hide.md` (`tools/hide-spike.mjs`) |
 
@@ -232,7 +232,7 @@ simulator: `adapt-sketch.mjs`, `adapt-sim-sketch.mjs`).
   pieces with knobs and holes, the frame in a corner and the pieces laid out round it without overlap, and a hint
   after 45 s without a piece placed (the friend's footprints walk to a piece's place, the place glows). **Built** (wave 1 (d), 28 Dec 2026; the walk is the second hint, 25 s after the first: `jigsaw.md`).
 - **Spot the difference**: far more varied paintings (more scenes, things and kinds of difference) and the tight rings
-  (done, 71ef0c4).
+  (done, 71ef0c4). **Built** (wave 2, 28 Dec 2026: `spotdiff.md`; on the shared level rule, its own level and row of stars gone).
 - **Hide and seek**: everybody hides, 3 rounds, the pop-up fallback, never under the ✕ (done, d44a1c9); next the hint
   ladder (its bush rustles → a giggle and the tail → it peeks and ducks back → a longer peek with a wave → it pops up).
 
