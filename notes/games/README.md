@@ -21,7 +21,7 @@ the child's own park can never show it, whatever a save or the address carries (
   nearest) sits down at once; the faces on the table swap who plays. (A picture in the close-up's play pocket was tried
   and dropped by the owner: "an odd menu fit alongside the tricks; park to menu is good enough".)
 - **Choosing a game:** big pictures, always in the same order (memory, tic-tac-toe, then the lab's own games below; three or four in a row get smaller, more wrap); the one just played glows in place.
-- **Memory:** dinosaurs on the cards (his own first, then the other species), **5 to 15 pairs**: one more after he beats
+- **Memory:** dinosaurs on the cards (his own first, **in the outfits he gave them**: owner, 28 Dec 2026; the kinds he has not hatched are plain; `icons.dino(…, outfit)`, then the other species), **5 to 15 pairs**: one more after he beats
   a dinosaur at s ≥ 0.5, one fewer after 3 losses in 4 (owner: 3–6 was "far too little to make it remotely interesting").
   The grid is the one that gives the biggest cards (15 pairs on a phone: cards about 50 px wide). A pair is another go and
   its name is said; the piles grow into columns; at the end his pairs are counted out loud.

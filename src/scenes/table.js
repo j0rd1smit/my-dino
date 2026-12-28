@@ -361,8 +361,9 @@ export class Table {
   /** n pictures of dinosaurs [sp, seed, stage]: his own first (the one at the table first), then the other kinds. */
   pics(n) {
     const G = this.game, out = [], seen = new Set();
-    for (const d of [...G.save.dinos].sort((x, y) => (x.id === this.actor?.data.id ? -1 : y.id === this.actor?.data.id ? 1 : 0))) if (!seen.has(d.sp)) { seen.add(d.sp); out.push([d.sp, d.seed, G.actors.find((a) => a.data === d)?.stage ?? 2]); }
-    for (const sp of SPECIES_IDS) if (!seen.has(sp)) { seen.add(sp); out.push([sp, 1, 2]); }
+    // ([sp, seed, stage, outfit]: his own wear what he gave them; the kinds he has not hatched yet are plain)
+    for (const d of [...G.save.dinos].sort((x, y) => (x.id === this.actor?.data.id ? -1 : y.id === this.actor?.data.id ? 1 : 0))) if (!seen.has(d.sp)) { seen.add(d.sp); out.push([d.sp, d.seed, G.actors.find((a) => a.data === d)?.stage ?? 2, d.outfit ?? null]); }
+    for (const sp of SPECIES_IDS) if (!seen.has(sp)) { seen.add(sp); out.push([sp, 1, 2, null]); }
     return out.slice(0, n);
   }
   /** A dinosaur's picture (a canvas copy, safe to put in the page). */
@@ -402,8 +403,8 @@ export class Table {
         const c = el('div', 'gcard');
         c.dataset.i = i;
         const inner = el('div', 'in'), back = el('div', 'back'), front = el('div', 'front');
-        const [sp, seed, st] = this.cardPics[f];
-        front.append(copy(G.icons.dino(sp, seed, st)));
+        const [sp, seed, st, wear] = this.cardPics[f];
+        front.append(copy(G.icons.dino(sp, seed, st, false, wear))); // (in what he dressed it in: owner, 28 Dec 2026)
         inner.append(back, front); c.append(inner);
         c.addEventListener('pointerdown', (e) => { e.preventDefault(); this._tapCard(i); });
         this.board.append(c);

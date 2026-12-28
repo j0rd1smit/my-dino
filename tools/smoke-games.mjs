@@ -150,7 +150,13 @@ export async function gamesSteps({ browser, base, check }) {
     await un2(`game.table.state.all.length > 2`, 20000);
     const ids = await st2(`game.table.state.all.filter((k) => !['memory', 'ttt'].includes(k))`);
     const got = {};
-    await st2(`(game.table.palmUntil = 0, game.table.start('memory'), 1)`);
+    // his dinosaur's card wears what he gave it; a kind he has not hatched is plain (owner, 28 Dec 2026)
+    const dressed = await st2(`(() => { const T = game.table, a = T.actor; a.data.outfit = { ...(a.data.outfit ?? {}), hat: 'party' }; T.palmUntil = 0; T.start('memory');
+      const k = T.cardPics.findIndex((p) => p[0] === a.data.sp), j = T.cardPics.findIndex((p) => !game.save.dinos.some((d) => d.sp === p[0]));
+      const card = (f) => document.querySelector('.gcard[data-i="' + T.g.faces.indexOf(f) + '"] .front canvas').toDataURL();
+      const plain = (p) => { const c = game.icons.dino(p[0], p[1], p[2]), d = document.createElement('canvas'); d.width = c.width; d.height = c.height; d.getContext('2d').drawImage(c, 0, 0); return d.toDataURL(); };
+      return { mine: k >= 0 && card(k) !== plain(T.cardPics[k]), wear: T.cardPics[k]?.[3]?.hat ?? null, other: j < 0 || (card(j) === plain(T.cardPics[j]) && !T.cardPics[j][3]) }; })()`);
+    check('games lab · memory: his own dinosaur\'s card wears its outfit (a party hat); a kind he has not hatched yet is plain', dressed.mine && dressed.wear === 'party' && dressed.other, JSON.stringify(dressed));
     for (const id of ids) {
       if (await st2(`!!game.table.constructor && game.mode !== 'table'`)) break; // (a park game closed the table: the last one)
       await st2(`(game.table.showMenu(), game.table.palmUntil = 0, game.table.start(${JSON.stringify(id)}), 1)`);

@@ -4,7 +4,7 @@
 // what will appear. Symbols (moon, megaphone…) are small inline SVGs.
 import * as THREE from '../three.js';
 import { makeItemMesh } from '../world/items.js';
-import { outfitPreview } from '../dino/outfits.js';
+import { outfitPreview, applyOutfit } from '../dino/outfits.js';
 import { makeDecor } from '../world/decor.js';
 import { DinoModel } from '../dino/model.js';
 import { THEMES } from '../world/world.js';
@@ -130,9 +130,13 @@ export class Icons {
    * The tail leaves the picture, and so do the feet of a very tall one.
    * silhouette = mystery card for the album.
    */
-  dino(sp, seed, stage = 2, silhouette = false) {
-    return this._cached(`dino:${sp}:${seed}:${stage}:${silhouette ? 1 : 0}`, () => {
+  dino(sp, seed, stage = 2, silhouette = false, outfit = null) {
+    // outfit: what it wears (a save record's outfit: { hat, eyes, neck, … }); the picture wears it too (memory's cards: owner, 28 Dec 2026)
+    const worn = outfit ? Object.entries(outfit).filter(([, v]) => v).sort().map(([k, v]) => `${k}=${v}`).join(',') : '';
+    const look = `dino:${sp}:${seed}:${stage}${worn ? ':' + worn : ''}`;
+    return this._cached(`dino:${sp}:${seed}:${stage}:${silhouette ? 1 : 0}${worn ? ':' + worn : ''}`, () => {
       const m = new DinoModel(sp, { seed }, stage);
+      if (worn) applyOutfit(m, outfit);
       m.group.rotation.y = 0.95; // head to the right of the picture
       m.update(0.016); m.snap(); m.update(0.016);
       // the part to fit: from one body radius behind the hips to the snout, in the model's own axes
@@ -140,6 +144,11 @@ export class Icons {
       const d = m.dims, z0 = Math.max(d.back, m.built.bones[m.built.B.hips].pos.z - d.bodyR);
       const pts = [];
       for (let i = 0; i < 8; i++) pts.push(new V3((i & 1 ? 0.5 : -0.5) * d.width, i & 2 ? d.height : 0, i & 4 ? d.front : z0).applyMatrix4(m.inner.matrixWorld));
+      if (worn) { // (a hat on top, a cape behind: in the picture, not cut off)
+        const top = new THREE.Box3();
+        for (const o of m.attachments ?? []) top.expandByObject(o);
+        if (!top.isEmpty()) for (let i = 0; i < 8; i++) pts.push(new V3(i & 1 ? top.max.x : top.min.x, i & 2 ? top.max.y : top.min.y, i & 4 ? top.max.z : top.min.z));
+      }
       // …and never much longer than high (cut at the tail side) or much higher than long (cut at the feet)
       const trim = (x0, x1, y0, y1) => {
         const w = x1 - x0, h = y1 - y0;
@@ -156,7 +165,7 @@ export class Icons {
         g.globalCompositeOperation = 'source-over';
       }
       return cv;
-    }, `dino:${sp}:${seed}:${stage}`);
+    }, look);
   }
 
   forget(prefix) { for (const k of [...this.cache.keys()]) if (k.startsWith(prefix)) this.cache.delete(k); }
