@@ -22,6 +22,11 @@ the child's own park can never show it, whatever a save or the address carries (
     4:3; the upright band 26 %), the camera re-aimed behind the same white flash (`_reframe`), the audience gathered again.
     A plugin keeps the wide column with `wideFriend: true` (the song's dance, later). The end: confetti from the board and
     from the friend's column edge (`_endTogether`). `T.solo` says which layout is on.
+  - **The full-screen button under the ✕** (owner's play test 2: "I miss the full screen enter and exit button in these
+    sub views"), at the table and in hide and seek: the park's own button (a tap enters, a hold leaves; hidden where
+    `canFullscreen()` is false). CSS only (`#hud:is([data-mode=table],[data-mode=hide]) .top .right`: a column, ✕ first);
+    the table's layout reads both buttons (`_btnRect`: the board and his badge start clear of them), and hide.js's
+    `xRect` (the hiders' keep-out corner) reaches down to the button's bottom too.
 - **One way in: the park.** A purple button beside the binoculars; the last partner (else the selected one, else the
   nearest) sits down at once. **No choosing step** (owner's play test 2: "why do we have to pick a dino?"): the friend is
   whoever is at the table; the faces of the others sit in a small strip at the bottom of the friend's own column (an

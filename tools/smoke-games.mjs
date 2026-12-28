@@ -207,11 +207,16 @@ async function tableUxSteps({ browser, base, check }) {
     const lay = async (k) => { await state(`(game.table.showMenu(), game.table.palmUntil = 0, game.table.start(${JSON.stringify(k)}), 1)`); await until(`game.table.state.kind === ${JSON.stringify(k)}`, 10000);
       await state('window.__t0 = game.time'); await until('game.time > __t0 + 1.5', 10000);
       return state(`(() => { const box = ${BOX}, T = game.table, a = T.actor, v = a.model.boneWorld('head', a.pos.clone()).project(game.camera);
-        return { board: box(T.board), it: box(T.theirs), me: box(T.mine), piles: [...document.querySelectorAll('.gside .pile')].filter((p) => box(p)).length, x: box(game.hud.xBtn), col: T._box().x1, head: +v.x.toFixed(2), faces: !!box(document.querySelector('.gfaces')) }; })()`); };
+        return { board: box(T.board), it: box(T.theirs), me: box(T.mine), full: box(game.hud.fullBtn), piles: [...document.querySelectorAll('.gside .pile')].filter((p) => box(p)).length, x: box(game.hud.xBtn), col: T._box().x1, head: +v.x.toFixed(2), faces: !!box(document.querySelector('.gfaces')) }; })()`); };
     const two = await lay('ttt'), one = await lay(solo);
     const wider = one.board && two.board && (one.board[2] - one.board[0]) > (two.board[2] - two.board[0]) * 1.3;
     check(`games lab · the table (${dev}): a game he plays alone (${solo}) shows no badges and no piles; its board is wider than a two-player game's and runs from the friend's narrower column to the ✕; the camera keeps the friend in its column`,
       !one.it && !one.me && !one.piles && two.it && two.me && wider && one.board[0] < w * one.col + 40 && one.board[2] <= one.x[0] && one.col < two.col && one.head < 2 * one.col - 1 && one.head > -0.98 && !one.faces && !errs.length, JSON.stringify({ two, one, page: errs }));
+    // the full-screen button: under the ✕, at the menu and in both kinds of game, clear of the board and of his badge
+    const fs = await state(`(() => { const box = ${BOX}; return { x: box(game.hud.xBtn), full: box(game.hud.fullBtn), op: +getComputedStyle(game.hud.fullBtn).opacity }; })()`);
+    const under = (f, x) => f && x && f[1] >= x[3] - 1 && Math.abs((f[0] + f[2]) / 2 - (x[0] + x[2]) / 2) < 4 && f[3] - f[1] >= 40;
+    check(`games lab · the table (${dev}): the full-screen button shows under the ✕ (as in the park: a tap enters, a hold leaves), clear of the board (alone) and of his badge (against it)`,
+      under(fs.full, fs.x) && fs.op > 0.5 && one.board[2] <= fs.full[0] && two.me[1] >= fs.full[3] && JSON.stringify(two.full) === JSON.stringify(fs.full), JSON.stringify({ fs, one: one.board, me: two.me }));
     // the together end: confetti from the board and the friend, no badge lights up
     await state(`(game.table.finish(), 1)`);
     const end = await state(`({ phase: game.table.state.phase, won: document.querySelectorAll('.gside.won').length, conf: document.querySelectorAll('.gconf').length })`);
@@ -219,6 +224,18 @@ async function tableUxSteps({ browser, base, check }) {
     await until(`game.table.state.phase === 'menu'`, 20000);
     const back = await state(`(() => { const T = game.table, a = T.actor, v = a.model.boneWorld('head', a.pos.clone()).project(game.camera); return { col: T._box().x1, head: +v.x.toFixed(2) }; })()`);
     check(`games lab · the table (${dev}): back at the menu the friend's column is wide again`, back.col === two.col && back.head > -0.95 && back.head < 2 * back.col - 1, JSON.stringify(back));
+    if (dev === 'phone') { // hide and seek in the park: the same button under the ✕; no hider lies under either
+      await state(`(game.table.palmUntil = 0, game.table.start('hide'), 1)`);
+      await until(`game.mode === 'hide' && game.parkGame?.phase === 'seek'`, 40000);
+      const hs = await state(`(async () => { const box = ${BOX}, P = game.parkGame, f = box(game.hud.fullBtn), x = box(game.hud.xBtn), THREE = await import('./src/three.js'), r = game.canvas.getBoundingClientRect();
+        const on = (a, q) => { const B = new THREE.Box3().setFromObject(a.model.group), m = 8; let hit = false; // (any corner of its box on the screen inside the button, with a margin)
+          const pts = []; for (let i = 0; i < 8; i++) { const v = new THREE.Vector3(i & 1 ? B.max.x : B.min.x, i & 2 ? B.max.y : B.min.y, i & 4 ? B.max.z : B.min.z).project(game.camera); pts.push([r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]); }
+          const x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0])), y0 = Math.min(...pts.map((p) => p[1])), y1 = Math.max(...pts.map((p) => p[1]));
+          hit = q && x1 > q[0] - m && x0 < q[2] + m && y1 > q[1] - m && y0 < q[3] + m; return hit; };
+        return { x, full: f, op: +getComputedStyle(game.hud.fullBtn).opacity, hiders: P.hiders.map((h) => ({ id: h.a.data.id, underFull: on(h.a, f), underX: on(h.a, x) })), covered: P.state().hiders.some((h) => h.covered) }; })()`);
+      check('games lab · hide and seek: the full-screen button shows under the ✕ in the park too, and no hider lies under the ✕ or the button',
+        under(hs.full, hs.x) && hs.op > 0.5 && hs.hiders.length >= 2 && hs.hiders.every((h) => !h.underFull && !h.underX) && !hs.covered && !errs.length, JSON.stringify({ ...hs, page: errs }));
+    }
     await ctx.close();
   }
 }

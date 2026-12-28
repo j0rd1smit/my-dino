@@ -584,8 +584,15 @@ svg { width: 100%; height: 100%; display: block; }
 #hud[data-mode="visit"] .games, #hud[data-mode="table"] .games { display: none; }
 #hud[data-mode="table"] .xbtn { display: grid; }
 #hud[data-mode="table"] .top { z-index: 3; } /* (the ✕ above the table: the side layout's table covered it, play test 28 Dec 2026) */
-#hud[data-mode="table"] .gear, #hud[data-mode="table"] .full, #hud[data-mode="table"] .bar, #hud[data-mode="table"] .right > :not(.xbtn),
+#hud[data-mode="table"] .gear, #hud[data-mode="table"] .bar, #hud[data-mode="table"] .right > :not(.xbtn),
 #hud[data-mode="table"] .pocket, #hud[data-mode="table"] .faces, #hud[data-mode="table"] .areas, #hud[data-mode="table"] .meter, #hud[data-mode="table"] .banner { opacity: 0; pointer-events: none; visibility: hidden; }
+/* the full-screen button under the ✕ at the table and in hide and seek (owner's play test 2: "I miss the full screen
+   button in these sub views"): the same button as in the park (a tap goes full screen, leaving needs the hold); the
+   other buttons of the top row make way (display: none: they held slots). table.js and hide.js keep clear of it. */
+#hud:is([data-mode="table"], [data-mode="hide"]) .top .right { flex-direction: column-reverse; align-items: center; }
+#hud:is([data-mode="table"], [data-mode="hide"]) .top .right > :not(.xbtn):not(.full) { display: none; }
+#hud:is([data-mode="table"], [data-mode="hide"]) .top .right > .full { opacity: .7; visibility: visible; pointer-events: auto; }
+#hud:is([data-mode="table"], [data-mode="hide"]) .top .right > .full.holding { opacity: 1; }
 .gtable { --x0: 30%; position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 /* the table: everything right of the dinosaur's column, top to bottom (it stands beside it, leaning in) */
 .gtable::before { content: ''; position: absolute; top: var(--y0, 0px); right: 0; bottom: 0; left: var(--x0); background: linear-gradient(90deg, #b07a46, #8f5d33); border-left: 6px solid #d9a066; box-shadow: -6px 0 18px #0004; }
