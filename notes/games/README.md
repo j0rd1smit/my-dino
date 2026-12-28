@@ -77,7 +77,8 @@ the child's own park can never show it, whatever a save or the address carries (
   - *Copy the song*: the stepping stones (they exist) sing a short tune lit up, he taps it back; the dinosaurs dance.
   - *Jigsaw*: his own dinosaur's picture in 4, 9, 16, 25, then 36 pieces (owner); done, it comes alive and roars.
   - *Big to small*: line up three or four dinosaurs by size (he knows which is the biggest).
-  - *Hide and seek* stays a park game (#21), not a table game: a proposal on #176.
+  - *Hide and seek* stays a park game (#21), not a table game: a proposal on #176. He only seeks (owner): the screen goes
+    dark, he hears them hide, they are gone. First a spike on how the hiding looks and how many spots each place has.
   - Issues: #170 fossil dig, #171 spot the difference, #172 whose shadow, #173 copy the song, #174 jigsaw, #175 big to
     small, #176 hide and seek, #177 connect four, #178 the level finder (the owner's bandit question). Owner, 28 Dec: likes
     copy the song, whose shadow, spot the difference and connect four; the fossil dig to be judged when seen.
