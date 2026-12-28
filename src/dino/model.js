@@ -95,7 +95,8 @@ export class DinoModel {
     this.skinMat = new THREE.MeshStandardMaterial({
       map: tex, bumpMap: getScaleBump(), bumpScale: 1.4, roughness: 0.82, metalness: 0, vertexColors: true,
     });
-    this.hardMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0, vertexColors: true });
+    this.hardMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0, vertexColors: true }); // (horns, crests, plates: they light up in a show)
+    this.dullMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0, vertexColors: true }); // (claws, teeth, the mouth: they never do, #166)
 
     this.bones = built.bones.map((b) => { const o = new THREE.Bone(); o.name = b.name; o.rotation.order = 'YXZ'; return o; });
     built.bones.forEach((b, i) => {
@@ -106,7 +107,7 @@ export class DinoModel {
     this.B = {};
     for (const [name, i] of Object.entries(built.B)) this.B[name] = this.bones[i];
 
-    this.mesh = new THREE.SkinnedMesh(built.geometry, [this.skinMat, this.hardMat]);
+    this.mesh = new THREE.SkinnedMesh(built.geometry, [this.skinMat, this.dullMat, this.hardMat]);
     this.mesh.add(this.bones[0]);
     this.bones[0].updateMatrixWorld(true);
     this.mesh.bind(new THREE.Skeleton(this.bones));
@@ -623,7 +624,7 @@ export class DinoModel {
     const cs = 1 + br * (0.012 + lie * 0.022);
     this.B.chest.scale.set(cs, cs, 1);
 
-    // ---- glow (the crown show): the hard parts light up ----
+    // ---- glow (the crown show, the crest dance): the horns, spikes, crests light up (not the claws, teeth or mouth) ----
     if (C.glow > 0.002 || this.hardMat.emissiveIntensity) {
       if (!this._glowSet) { this.hardMat.emissive.setHex(this.spec.glow ?? 0xffa040); this._glowCol = new THREE.Color(this.spec.glow ?? 0xffa040); this._glowSet = true; }
       const g = C.glow > 0.002 ? C.glow : 0;
@@ -878,6 +879,7 @@ export class DinoModel {
     this.skinMat.map.dispose();
     this.skinMat.dispose();
     this.hardMat.dispose();
+    this.dullMat.dispose();
     for (const m of this.eyeMats) m.dispose();
     for (const e of this.eyes) e.ball.geometry.dispose();
     for (const g of this.lidGeos) g.dispose();

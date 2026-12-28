@@ -2245,3 +2245,10 @@ suite (section `timers`) and by rendering all 194 pictures without a false alarm
   the top of the umbrella hat. Leaning the string *back* does not help there (from the front, or from the park's camera
   that looks down, it still rises out of the head); leaning it *out* to the side does. A 3D clearance check passed the
   case the owner saw: the check now also looks from the front, for species whose head sits over the knot.
+- **A hard-part flash lights the claws and teeth too** (#166): the dinosaur's mesh had one material for every hard part,
+  so the crest dance tinted the claws, the teeth and the inside of the mouth. The hard parts are now two groups
+  (meshbuilder.js `DULL`: mouth, teeth, claws, toes, the Iguanodon's thumb, round knobs; model.js `dullMat`), and only
+  `hardMat` (horns, spikes, crests, plates, a sail) glows.
+- **A skirt on a horizontal body stands up like a ruff** (#166): tiers that flare out along the surface normal stand
+  straight up on the back. Lying back along the body on top (half as far out, a third further back) and capping the
+  frills' depth at 0.12 × the body's length (a baby's or a Triceratops's hips are big for their length) made it a skirt.

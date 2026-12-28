@@ -64,7 +64,7 @@ export async function species2Steps({ browser, base, check }) {
       for (let i = 0; i < Math.round(t * 60); i++) { const P = m.pose; for (const k in P) P[k] = 0; if (pose !== 'stand') trickPose(P, pose, i / 60, {}); m.update(1 / 60); }
       m.group.updateMatrixWorld(true);
       const g = m.mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, V = m.group.position.constructor, hard = new Set();
-      for (const gr of g.groups) if (gr.materialIndex === 1) for (let i = gr.start; i < gr.start + gr.count; i++) hard.add(g.index.getX(i));
+      for (const gr of g.groups) if (gr.materialIndex >= 1) for (let i = gr.start; i < gr.start + gr.count; i++) hard.add(g.index.getX(i));
       const at = (i) => m.group.worldToLocal(m.mesh.localToWorld(m.mesh.getVertexPosition(i, new V())));
       const spikes = m.legs.filter((L) => L.kind === 'fore').map((L) => {
         const bi = m.bones.indexOf(L.bones[L.bones.length - 1]), vs = [...hard].filter((i) => si.getX(i) === bi && sw.getX(i) > 0.99);

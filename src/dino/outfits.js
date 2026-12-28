@@ -1059,13 +1059,15 @@ function capeSheet(model) {
  * and over side spikes.
  */
 const TUTU_IN = 0xff5fae, TUTU_MID = 0xff9bcf, TUTU_HEM = 0xffd3ea, TUTU_BAND = 0xff3f9a;
+const TUTU_MAX = 0.12, TUTU_TOP_FLAT = 0.5, TUTU_TOP_LONG = 0.35, TUTU_BELLY = 0.4; // (the frills' depth at most this × the body's length; over the top of the hips they stand out half as far and reach a third further back; under the belly 40 % shorter)
 function tutuSheet(model) {
   const A = model.built.anchors.body;
   const sW = lerp(A.sHip, A.sChest, 0.2); // the waist
   const bumps = backBumps(model), c = clearance(bumps, sW - 0.12, sW + 0.04);
   let spikes = 0; // (side spikes at the hips: the frills go over them)
   for (const b of bumps) if (b.tall && b.th0 >= 0.1 && b.hi >= sW - 0.12 && b.lo <= sW + 0.04) spikes = Math.max(spikes, b.h);
-  const ring = A.at(sW, 0).r, R = Math.min((ring.w + ring.ht) / 2, (ring.ht + ring.hb) * 0.55); // (not by the width alone: an Ankylosaurus is wide and low)
+  const ring = A.at(sW, 0).r, R0 = Math.min((ring.w + ring.ht) / 2, (ring.ht + ring.hb) * 0.55); // (not by the width alone: an Ankylosaurus is wide and low)
+  const R = Math.min(R0, A.L * TUTU_MAX); // (the frills no deeper than suits the body's length: on a stout Triceratops or a baby it was a ruff, #166)
   const lift0 = c.lift + R * 0.03;
   const thIn = c.gap ? c.gap + 0.06 : 0;
   const sheet = new Sheet();
@@ -1073,6 +1075,10 @@ function tutuSheet(model) {
   const N = c.gap ? 46 : 48; // (round the body: an even number, so the pleats go in and out)
   const thAt = (j) => lerp(thIn, Math.PI * 2 - thIn, j / N);
   const sideUp = (th) => { const k = THREE.MathUtils.smoothstep(Math.abs(Math.sin(th)), 0.5, 0.85); return spikes * 0.85 * k; }; // (smooth round the body: no tear where it starts)
+  // over the top of the hips the tulle lies back along the body, as a skirt lies over a rump; at the sides and below it
+  // stands out (#166: standing out all round, the top stood up behind the hips like a ruff)
+  // (under the belly, between the legs, it is shorter too: on a low Ankylosaurus it reached the grass)
+  const topOf = (th) => THREE.MathUtils.smoothstep(Math.cos(th), 0.2, 1), belly = (th) => THREE.MathUtils.smoothstep(-Math.cos(th), 0.3, 1);
   // the tiers, the outermost first: each starts a little further back, stands out a little further and is a little paler
   for (const [k, back, out, len] of [[2, 0.02, 0.82, 0.75], [1, 0.0, 0.66, 0.6], [0, -0.02, 0.48, 0.46]]) {
     const span = (R * len) / A.L, s0 = sW - (R * back) / A.L, rows = [];
@@ -1080,7 +1086,7 @@ function tutuSheet(model) {
       const u = i / 5, row = [];
       for (let j = 0; j <= N; j++) {
         const th = thAt(j), pleat = (j % 2 ? 1 : -0.4) * R * 0.09 * u, scal = Math.abs(Math.sin(th * 7)) * 0.16 * u * u;
-        const s = s0 - span * u * (1 + scal), lift = lift0 + sideUp(th) + R * (out * Math.pow(u, 0.8) + k * 0.05) + pleat; // (over side spikes from the waist on)
+        const top = topOf(th), s = s0 - span * u * (1 + scal) * (1 + TUTU_TOP_LONG * top), lift = lift0 + sideUp(th) + R * (out * (1 - TUTU_TOP_FLAT * top - TUTU_BELLY * belly(th)) * Math.pow(u, 0.8) + k * 0.05) + pleat; // (over side spikes from the waist on)
         const hex = i === 5 ? TUTU_HEM : u > 0.5 ? (k === 0 ? TUTU_MID : TUTU_HEM) : k === 2 ? TUTU_IN : TUTU_MID;
         row.push(pt(s, th, lift, hex));
       }

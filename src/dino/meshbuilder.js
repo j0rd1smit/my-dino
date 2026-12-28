@@ -1,7 +1,8 @@
 // MeshBuilder: accumulates skinned vertices + triangles for one dinosaur and
-// turns them into a single BufferGeometry with two material groups:
+// turns them into a single BufferGeometry with three material groups:
 //   group 0 = skin (patterned texture + scale bump)
-//   group 1 = "hard parts" (horns, claws, teeth, mouth interior; vertex colours only)
+//   group 1 = dull "hard parts" (claws, teeth, mouth interior; vertex colours only)
+//   group 2 = the other hard parts (horns, spikes, crests, plates, sail: they light up in a show, model.js glow)
 //
 // Normals are computed by us (not three) so that vertices that share a position
 // *and* a part id get one smooth normal. That lets us duplicate vertices along
@@ -10,6 +11,8 @@ import * as THREE from '../three.js';
 
 export const SKIN = 0;
 export const HARD = 1;
+/** Hard parts that never light up (the geometry's material group 1; the other hard parts are group 2). */
+const DULL = new Set(['palate', 'mouthfloor', 'throat', 'cheekIn', 'ellipsoid', 'tooth', 'claw', 'toe', 'thumb']);
 
 export class MeshBuilder {
   constructor() {
@@ -116,7 +119,11 @@ export class MeshBuilder {
     const acc = new Float32Array(welded * 3);
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
     const ab = new THREE.Vector3(), ac = new THREE.Vector3();
-    const all = this.idx[0].concat(this.idx[1]);
+    // the hard parts in two groups: the dull ones (mouth, teeth, claws, toes, round knobs) and those that may light up in a
+    // show (horns, spikes, crests, plates, a sail: model.js `glow`; #166: the Dilophosaurus's claws flashed with its crests)
+    const dull = [], shiny = [];
+    for (let t = 0; t < this.idx[1].length; t += 3) (DULL.has(this.partNames[this.part[this.idx[1][t]]]) ? dull : shiny).push(this.idx[1][t], this.idx[1][t + 1], this.idx[1][t + 2]);
+    const all = this.idx[0].concat(dull, shiny);
     for (let t = 0; t < all.length; t += 3) {
       const i0 = all[t], i1 = all[t + 1], i2 = all[t + 2];
       a.fromArray(pos, i0 * 3); b.fromArray(pos, i1 * 3); c.fromArray(pos, i2 * 3);
@@ -143,7 +150,8 @@ export class MeshBuilder {
     g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(this.skinW), 4));
     g.setIndex(all);
     g.addGroup(0, this.idx[0].length, 0);
-    g.addGroup(this.idx[0].length, this.idx[1].length, 1);
+    g.addGroup(this.idx[0].length, dull.length, 1);
+    g.addGroup(this.idx[0].length + dull.length, shiny.length, 2);
     g.computeBoundingSphere();
     g.computeBoundingBox();
     return g;

@@ -372,7 +372,7 @@ grown-up's stomp: front up), `flop` (lying on its side), `wink` (the camera-side
     much (it looks level now).
   - **crown** (Styracosaurus, 4.6 s): a shallow bow (bodyPitch −0.3, nose only a little down: the
     Pachycephalosaurus' deep bow hid this face), so the spiked frill faces the child; the `glow` channel
-    tints the hard parts towards `spec.glow` (a warm orange, `hardMat.color`) and lights them
+    tints the hard parts (not the claws, teeth or mouth: `dullMat`) towards `spec.glow` (a warm orange, `hardMat.color`) and lights them
     (`hardMat.emissive`), with a chime, a happy shake; then it goes out. Emissive alone washed the cream
     spikes out to white: nobody saw a glow.
   - **swish** (Diplodocus, the `swish` channel, 4.4 s): a look over the shoulder, then the tail
@@ -385,8 +385,9 @@ grown-up's stomp: front up), `flop` (lying on its side), `wink` (the camera-side
   - **crests** (Dilophosaurus, the `shuffle` and `glow` channels, 4.6 s): a side-to-side head bob
     (`lookYaw` and `headTilt` follow a sine), a two-step shuffle (`shuffle` −1 … 1 rolls the hips and lifts the
     other foot), and its crests flash on each of `DANCE` (0.9 … 3.1 s): `glow` pulses, a soft tap, a sparkle at
-    the hat anchor and a `note` going up the scale; a proud hop. The glow tints every hard part, so its little
-    claws flash too (accepted: they are tiny; the crests are what you see).
+    the hat anchor and a `note` going up the scale; a proud hop. The glow tints only the hard parts that may light
+    up (`hardMat`: horns, spikes, crests, plates, a sail); claws, teeth and the mouth are a group of their own
+    (meshbuilder.js `DULL`, model.js `dullMat`) and stay as they are (#166: they flashed too).
   - **tummy** (Therizinosaurus, the `scratch`, `rub` and `thump` channels plus `sitUp`, 5 s): it sits up, both
     arms come in so the long claws lie on its own lower tummy (`SCRATCH` in model.js: raise −0.45, elbow 0.9, in
     0.55) and rub in turn; its camera-side foot thumps at `THUMPS` like a happy dog's, a puff of dust; blissful
