@@ -55,7 +55,7 @@ function place(T, d, fall) {
 export default {
   id: 'connect4',
   turns: true,
-  clean: (raw) => O.cleanTtt(raw),
+  clean: (raw) => (raw && typeof raw === 'object' ? O.cleanTtt(raw) : { ...O.cleanTtt(raw), s: 0 }), // (it starts at its easiest: about even with a child tapping at random)
   endGame: (m, r, o) => O.endGame(m, r, o),
 
   pic(T) {

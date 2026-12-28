@@ -333,6 +333,7 @@ export class HideSeek {
     if (!this.counter) { this.leave(); return; }
     const L = Math.min(LEVELS - 1, this.rec.level ?? 0);
     const others = here.filter((a) => a !== this.counter);
+    if (!others.length) { this.leave(); return; } // (nobody to hide: alone in the place, it waves and the game ends kindly; break review)
     const n = Math.min(others.length, 1 + Math.floor((L + 1) / 2)); // level 0: 1, 1–2: 2, 3: 3
     const hiders = others.sort(() => Math.random() - 0.5).slice(0, n);
     this.round++; this.found = 0; this.findT = 0; this.hintT = 0; this.hintN = 0;

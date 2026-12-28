@@ -117,7 +117,7 @@ export class Table {
       this.downs = this.downs.filter((d) => now - d.t < PALM_MS);
       if (this.downs.some((d) => d.id !== e.pointerId)) this.palmUntil = now + 400;
       this.downs.push({ id: e.pointerId, t: now });
-      this.idle = 0; G.idle = 0;
+      this.idle = 0; G.idle = 0; this._nudged = false;
     }, true);
     // (a finger moving on the table is play too: digging, dragging a piece; the games need not touch the idle clocks)
     this.root.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { this.idle = 0; G.idle = 0; } }, true);
@@ -350,7 +350,7 @@ export class Table {
   lookAtHim() { this._lookAtHim(); }
   nope(elm) { this._nope(elm); }
   /** A tap of his on the board: the idle clock starts again. False while a palm rests on the table (the tap does nothing). */
-  touched() { if (this._palm()) return false; this.idle = 0; return true; }
+  touched() { if (this._palm()) return false; this.idle = 0; this._nudged = false; return true; } // (another 20 s untouched: another nudge)
   /** The other's turn. */
   pass() { this.turn = 1 - this.turn; this._next(); }
   /** The game is over (the plugin's result says how): the feelings, the star, then the menu. */

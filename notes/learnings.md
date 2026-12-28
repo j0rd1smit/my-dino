@@ -2309,3 +2309,25 @@ suite (section `timers`) and by rendering all 194 pictures without a false alarm
   load, before any dump) it got no sand. A retry after a miss (2727b8c) only hid that. The step now taps once, at a body
   point where `elementFromPoint` is the canvas and `_pickActor` is the bather (`__t2.reachActor`, as `__tg.at` in the
   together steps), and the dump says what a finger on its middle would have got (`mid`) and what hid it meanwhile.
+
+## Seven games built in parallel against one plugin interface (28 Dec 2026)
+
+Four helpers built seven lab games at once (`src/scenes/games/`), each against `games/index.js`, each with its own smoke
+file. Two adversarial reviews (structure, break) then found what the per-game tests could not:
+
+- **A fresh page per test hides cross-game state.** Memory stored its card pictures in `this.pics`, which hid the table's
+  `pics()` method: after one game of memory three lab games could not start. Every game's own test passed, because each
+  opened a new page. A host of plugins needs one test that plays its games one after another in the same page.
+- **Anything a game puts outside its board needs an owner.** The jigsaw's drag listeners on `window` outlived a game
+  that ended mid-drag (the ✕, night, the idle sweep) and threw on every later finger move. The table now calls
+  `stop(T)` whenever a game is put away; handlers also check the game is still theirs (`T.g === g`).
+- **Lab code must not load in the child's game.** The table imported the lab statically, so every boot loaded about
+  150 KB of lab modules and styles, and a top-level error in any of them would have stopped his park. The lab's games
+  now load (dynamic `import()`) when the table first opens, which only happens in a test slot.
+- **A record cleaned twice is a record swapped.** `_end` re-cleaned `save.games[k]` into a new object while the game
+  held the old one; it worked by mutation order only. Clean once at the start, move that same object.
+- **An idle nudge armed by `busy` never re-arms in a together-game** (no turns, so `busy` never flips): one hint per
+  game. A tap now re-arms it. A CSS trap from the same work: `#hud[data-mode="table"] .right > :not(.xbtn)` hides the
+  children of any element with the class `right` while the table is open; don't name a game's element `right`.
+- **Tune an opponent against a random child, not only a sensible one.** Connect four at its easiest still took a win
+  30 % of the time: a child tapping at random lost 70 % of games. Its easiest now takes a win 5 % of the time.

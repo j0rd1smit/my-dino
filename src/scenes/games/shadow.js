@@ -80,8 +80,9 @@ function turn(b, on) {
 }
 
 function tap(T, i) {
-  const g = T.g, b = g.choices[i], R = g.rounds[g.at], sp = R.shadows[i][0], G = T.game;
-  if (!b || g.done || T.busy || b.classList.contains('show')) { if (b) T.nope(b); return; }
+  const g = T.g, b = g.choices[i], R = g.rounds[g.at], G = T.game;
+  if (!b || !R || g.done || T.busy || b.classList.contains('show')) { if (b) T.nope(b); return; } // (!R: the last round is over, the party is on)
+  const sp = R.shadows[i][0];
   if (sp === R.target[0]) { // his: it fills in, a chime, its name, a cheer; a little picture goes into the rings
     g.done = true; T.busy = true; g.found++;
     b.classList.add('found', 'show'); // (it fills in with colour: no turn. Not 'right': the hud hides the children of any .right in table mode)
