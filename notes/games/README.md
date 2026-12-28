@@ -17,10 +17,22 @@ the child's own park can never show it, whatever a save or the address carries (
     cheers, hops). Picking another dinosaur jumps straight to it behind a short white flash, already facing him (a glide
     across the park left the column empty for 7–8 s). The others watch from outside its column (behind the table is fine):
     `gatherAudience(star, far, seen)`; until now they forgot their spots at once at the table (actor.js think).
+  - **Games he plays alone** (`turns: false`; play test 2, `pt2/table-ux.md`): no opponent on the screen: no badges, no
+    piles, no "won" glow; the board runs from the friend's column to the ✕; the friend's column narrows to 22 % (26 % on
+    4:3; the upright band 26 %), the camera re-aimed behind the same white flash (`_reframe`), the audience gathered again.
+    A plugin keeps the wide column with `wideFriend: true` (the song's dance, later). The end: confetti from the board and
+    from the friend's column edge (`_endTogether`). `T.solo` says which layout is on.
 - **One way in: the park.** A purple button beside the binoculars; the last partner (else the selected one, else the
-  nearest) sits down at once; the faces on the table swap who plays. (A picture in the close-up's play pocket was tried
+  nearest) sits down at once. **No choosing step** (owner's play test 2: "why do we have to pick a dino?"): the friend is
+  whoever is at the table; the faces of the others sit in a small strip at the bottom of the friend's own column (an
+  upright band's bottom-left corner), on the menu only, at most two rows (the current one always among them); a tap
+  swaps who stands there. The current face has a white ring: the one yellow glow on the menu is the "again" game. (A picture in the close-up's play pocket was tried
   and dropped by the owner: "an odd menu fit alongside the tricks; park to menu is good enough".)
-- **Choosing a game:** big pictures, always in the same order (memory, tic-tac-toe, then the lab's own games below; three or four in a row get smaller, more wrap); the one just played glows in place.
+- **Choosing a game:** a grid of big pictures that fills the table (`_layoutMenu`: the column count that gives the
+  biggest squares, 240 px at most; 9 games: about 107 px on a phone, 186 px on a tablet; never a scroll, checked ≥ 72 px on
+  a phone), always in the same order: the games against the dinosaur first (memory, tic-tac-toe, then the lab's
+  `turns: true` games), then the ones he plays alone, then the park's (hide and seek), each kind in `games/index.js`
+  order (`kindOf`; nothing is hard-coded, a new game joins its kind). The one just played glows in place.
 - **Memory:** dinosaurs on the cards (his own first, **in the outfits he gave them**: owner, 28 Dec 2026; the kinds he has not hatched are plain; `icons.dino(…, outfit)`, then the other species), **5 to 15 pairs**: one more after he beats
   a dinosaur at s ≥ 0.5, one fewer after 3 losses in 4 (owner: 3–6 was "far too little to make it remotely interesting").
   The grid is the one that gives the biggest cards (15 pairs on a phone: cards about 50 px wide). A pair is another go and

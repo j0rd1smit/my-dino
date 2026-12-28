@@ -166,6 +166,7 @@ export async function gamesSteps({ browser, base, check }) {
     check('games lab: after a game of memory every lab game still starts in the same page (none stuck, no page errors)', ids.length >= 1 && Object.values(got).every(Boolean) && !e2.length, JSON.stringify({ got, page: e2 }));
     await c2.close();
   }
+  await tableUxSteps({ browser, base, check });
   // the lab's own games (src/scenes/games/): each has its steps in tools/smoke-games-<id>.mjs
   const src = readFileSync(new URL('../src/scenes/games/index.js', import.meta.url), 'utf8');
   const ids = [...src.match(/const GAMES = \[([^\]]*)\]/)[1].matchAll(/([A-Za-z0-9_]+)/g)].map((m) => src.match(new RegExp(`import ${m[1]} from '\\./([a-z0-9]+)\\.js'`))?.[1] ?? m[1]);
@@ -173,6 +174,52 @@ export async function gamesSteps({ browser, base, check }) {
     const f = new URL(`./smoke-games-${id}.mjs`, import.meta.url);
     if (!existsSync(f)) { check(`games lab: ${id} has its smoke steps (tools/smoke-games-${id}.mjs)`, false); continue; }
     await (await import(f.href)).steps({ browser, base, check, labPage });
+  }
+}
+
+/**
+ * The table for games he plays alone, the menu grid and the faces strip (play test 2: notes/games/pt2/table-ux.md), on a
+ * phone and on a tablet.
+ */
+async function tableUxSteps({ browser, base, check }) {
+  // (a page-free look at a box: [left, top, right, bottom] or null when it does not show)
+  const BOX = `((e) => { if (!e || !e.isConnected) return null; const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || e.closest('[hidden]')) return null; const r = e.getBoundingClientRect(); return r.width ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null; })`;
+  for (const [w, h, dev] of [[844, 390, 'phone'], [1180, 820, 'tablet']]) {
+    const { ctx, state, until, tap, errs } = await labPage({ browser, base, w, h });
+    // the menu: a grid of big pictures in a fixed order (the games against it first, the park's last), no scroll, one glow
+    await state(`(game.table.showMenu('memory'), 1)`);
+    const menu = await state(`(() => { const box = ${BOX}, T = game.table, g = [...document.querySelectorAll('.ggame')].map((b) => ({ id: b.dataset.game, b: box(b) })), m = document.querySelector('.gmenu'), x = box(game.hud.xBtn), f = [...document.querySelectorAll('.gface')].map(box).filter(Boolean);
+      const P = (id) => T.state.kinds[id];
+      return { n: g.length, all: T.state.all, kinds: T.state.all.map(P), min: Math.min(...g.map((e) => Math.min(e.b[2] - e.b[0], e.b[3] - e.b[1]))), out: g.filter((e) => e.b[0] < 0 || e.b[1] < 0 || e.b[3] > innerHeight + 1 || e.b[2] > (x ? x[0] : innerWidth)).map((e) => e.id),
+        onFaces: g.filter((e) => f.some((q) => q[0] < e.b[2] && q[2] > e.b[0] && q[1] < e.b[3] && q[3] > e.b[1])).map((e) => e.id), scroll: m.scrollHeight > m.clientHeight + 1 || document.scrollingElement.scrollTop > 0,
+        glow: document.querySelectorAll('.ggame.again').length, curYellow: /255, 213, 61/.test(getComputedStyle(document.querySelector('.gface.cur')).boxShadow), faces: f.length, facesRight: Math.max(...f.map((q) => q[2])), col: innerWidth * T._box().x1 }; })()`);
+    const order = menu.kinds.every((k, i) => i === 0 || k >= menu.kinds[i - 1]);
+    check(`games lab · the table (${dev}): the menu is a grid of big pictures (each ≥ 72 px), the games against it first and the park's last, no scroll, nothing under the ✕ or the faces, one glow only (the again game)`,
+      menu.n >= 9 && menu.min >= 72 && !menu.out.length && !menu.onFaces.length && !menu.scroll && order && menu.kinds[0] === 0 && menu.glow === 1 && !menu.curYellow && !errs.length, JSON.stringify({ ...menu, page: errs }));
+    // the faces: a small strip at the bottom of the friend's own column; a tap swaps who stands there; gone during a game
+    const sw = await state(`(() => { const b = document.querySelector('.gface:not(.cur)'); return b ? +b.dataset.id : null; })()`);
+    await tap(`.gface[data-id="${sw}"]`);
+    await until(`game.table.state.actor === ${sw}`, 10000);
+    check(`games lab · the table (${dev}): the faces sit in a strip at the bottom of the friend's own column (no choosing step); a tap on one swaps the friend`,
+      menu.faces === 3 && menu.facesRight <= menu.col + 1 && sw != null, JSON.stringify({ faces: menu.faces, right: menu.facesRight, col: menu.col, sw }));
+    // a game he plays alone: no badges, no piles; the board takes the table, the friend's column narrower (the camera follows)
+    const solo = menu.all.find((id) => menu.kinds[menu.all.indexOf(id)] === 1 && id !== 'jigsaw') ?? menu.all.find((id) => menu.kinds[menu.all.indexOf(id)] === 1);
+    const lay = async (k) => { await state(`(game.table.showMenu(), game.table.palmUntil = 0, game.table.start(${JSON.stringify(k)}), 1)`); await until(`game.table.state.kind === ${JSON.stringify(k)}`, 10000);
+      await state('window.__t0 = game.time'); await until('game.time > __t0 + 1.5', 10000);
+      return state(`(() => { const box = ${BOX}, T = game.table, a = T.actor, v = a.model.boneWorld('head', a.pos.clone()).project(game.camera);
+        return { board: box(T.board), it: box(T.theirs), me: box(T.mine), piles: [...document.querySelectorAll('.gside .pile')].filter((p) => box(p)).length, x: box(game.hud.xBtn), col: T._box().x1, head: +v.x.toFixed(2), faces: !!box(document.querySelector('.gfaces')) }; })()`); };
+    const two = await lay('ttt'), one = await lay(solo);
+    const wider = one.board && two.board && (one.board[2] - one.board[0]) > (two.board[2] - two.board[0]) * 1.3;
+    check(`games lab · the table (${dev}): a game he plays alone (${solo}) shows no badges and no piles; its board is wider than a two-player game's and runs from the friend's narrower column to the ✕; the camera keeps the friend in its column`,
+      !one.it && !one.me && !one.piles && two.it && two.me && wider && one.board[0] < w * one.col + 40 && one.board[2] <= one.x[0] && one.col < two.col && one.head < 2 * one.col - 1 && one.head > -0.98 && !one.faces && !errs.length, JSON.stringify({ two, one, page: errs }));
+    // the together end: confetti from the board and the friend, no badge lights up
+    await state(`(game.table.finish(), 1)`);
+    const end = await state(`({ phase: game.table.state.phase, won: document.querySelectorAll('.gside.won').length, conf: document.querySelectorAll('.gconf').length })`);
+    check(`games lab · the table (${dev}): the end of a game alone is a party from the board and the friend (confetti), no badge glows as if somebody won`, end.phase === 'end' && end.won === 0 && end.conf >= 40, JSON.stringify(end));
+    await until(`game.table.state.phase === 'menu'`, 20000);
+    const back = await state(`(() => { const T = game.table, a = T.actor, v = a.model.boneWorld('head', a.pos.clone()).project(game.camera); return { col: T._box().x1, head: +v.x.toFixed(2) }; })()`);
+    check(`games lab · the table (${dev}): back at the menu the friend's column is wide again`, back.col === two.col && back.head > -0.95 && back.head < 2 * back.col - 1, JSON.stringify(back));
+    await ctx.close();
   }
 }
 

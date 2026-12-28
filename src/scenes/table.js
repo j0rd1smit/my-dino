@@ -26,7 +26,12 @@ const loadLab = () => (labLoad ??= import('./games/index.js').then((m) => { LAB_
 
 const V3 = THREE.Vector3;
 const GAMES = ['memory', 'ttt']; // (the order never changes: a child who cannot read finds things by where they are); then the lab's own games (games/index.js)
-const allGames = () => [...GAMES, ...LAB_GAMES.filter((id) => PLUGINS[id])];
+// The menu's order: the games against the dinosaur first (memory, tic-tac-toe, then the lab's turns: true games), then
+// the ones he plays alone, then the ones that leave the table for the park (hide and seek), each kind in games/index.js's
+// order (table-ux.md 3: he finds a game by its place; a new game never moves the others of another kind)
+const kindOf = (id) => (!PLUGINS[id] || PLUGINS[id].turns ? 0 : PLUGINS[id].park ? 2 : 1);
+const allGames = () => [...GAMES, ...LAB_GAMES.filter((id) => PLUGINS[id])].map((id, i) => [id, kindOf(id) * 1000 + i]).sort((a, b) => a[1] - b[1]).map(([id]) => id);
+const MENU_MAX = 240, MENU_MIN = 72; // px: a menu picture (the grid gives the biggest that fit, never a scroll)
 const MENU_IDLE = 30; // seconds untouched at the table's menu: back to where he came from
 const NUDGE = 20, SWEEP = 45; // his turn untouched: a card wiggles; then the game is put away (no result)
 const SHOW_MISS = 1.6, SHOW_DINO_MISS = 2.0, SHOW_PAIR = 1.1; // seconds two turned cards stay up
@@ -35,6 +40,10 @@ const END_T = 4.6; // seconds the end of a game shows (the winner's side, his pi
 const GAME_STARS = 3; // stars games can pay before he takes care of a dinosaur again
 const DINO_W = 0.3; // the dinosaur's column (a fraction of the width); the table is the rest
 const PORTRAIT_BAND = 0.34; // a tablet held upright: the dinosaur in a band across the top, the table below
+// a game he plays alone (turns: false): no opponent on the screen, so the friend's column is narrower and the board takes
+// the room (owner's play test 2: "it looks like we have an opponent dino"; notes/games/pt2/table-ux.md). A game may keep
+// the wide column (wideFriend: true, e.g. while the friend dances)
+const SOLO_W = 0.22, SOLO_W43 = 0.26, SOLO_BAND = 0.26;
 const MAX_CARD = 140, MAX_TTT = 640; // px: a desktop does not get a blown-up phone
 const MARKS = ['binoc', 'apple', 'heart', 'star', 'flower']; // his mark: a tap on his badge goes round them; binoculars first (owner, play tests of 27 and 28 Dec 2026)
 /** Round feet (an elephant's print); everybody else walks on three toes. */
@@ -106,9 +115,10 @@ export class Table {
     this.mine.append(el('div', 'who'), el('div', 'pile'));
     this.theirs.append(el('div', 'who'), el('div', 'pile'));
     this.menu = el('div', 'gmenu');
+    this.faces = el('div', 'gfaces'); // (who plays: a small strip at the bottom of the friend's own column, on the menu only)
     this.marker = el('div', 'gmark');
     this.fade = el('div', 'gfade');
-    this.root.append(this.fade, this.mine, this.board, this.theirs, this.menu, this.marker);
+    this.root.append(this.fade, this.mine, this.board, this.theirs, this.menu, this.faces, this.marker);
     const me = this.mine.querySelector('.who'); // his badge: a tap changes his mark
     me.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this._palm()) this._nextMark(); });
     // a palm: two fingers that land together count for nothing; a finger resting on the table blocks nothing
@@ -151,9 +161,7 @@ export class Table {
     if (a.faceTo != null) { a.heading = a.faceTo; a.faceTo = null; this.frame(); }
     G.world.cut();
     this.fade.classList.remove('on'); void this.fade.offsetWidth; this.fade.classList.add('on');
-    // (the others watch from out of its part of the picture: behind the table is fine; the table must not get crowded)
-    const B = this._box();
-    G.dismissAudience(); G.gatherAudience(a, 3.5, { xMax: B.stack ? 1 : 2 * B.x1 - 1 - 0.1, yMin: B.stack ? 1 - 2 * B.y1 + 0.1 : -1 });
+    this._audience();
     this._lookAtHim();
     a.play('wave', true);
     const who = this.theirs.querySelector('.who');
@@ -197,6 +205,7 @@ export class Table {
     const ndc = (p) => p.clone().project(c), yOf = (p) => (1 - ndc(p).y) / 2, xOf = (p) => (ndc(p).x + 1) / 2;
     // its box: the column on the left (landscape) or a band across the top (a tablet held upright)
     const B = this._box(), bw = B.x1 - B.x0, bh = B.y1 - B.y0;
+    this._framed = `${B.x1}:${B.y1}`;
     // its head in the middle of its box, a little above the middle of its height, with room above: it peeks, cheers and
     // hops (yAt 0.3 and a 3 % margin put the head over the top edge at every reaction: screens review, 28 Dec 2026)
     const xAt = (B.x0 + B.x1) / 2, yAt = B.y0 + bh * 0.38, room = B.y0 + bh * 0.12;
@@ -239,25 +248,27 @@ export class Table {
   }
 
   // ------------------------------------------------------------------ the menu
-  /** The table between games: who plays (from the park button), and a picture of each game, always in the same order. */
+  /**
+   * The table between games: a grid of big pictures, one per game, always in the same order (no choosing step: the friend
+   * is whoever is at the table; owner's play test 2: "why do we have to pick a dino?"). From the park button, the faces of
+   * the others in a small strip at the bottom of the friend's own column swap who stands there (table-ux.md 2).
+   */
   showMenu(last = null) {
-    const G = this.game, was = this.kind;
+    const G = this.game;
     this._stopPlugin();
-    this.kind = null; this.g = null; this.idle = 0; this.busy = false;
+    this.kind = null; this.g = null; this.idle = 0; this.busy = false; this.locked = false;
     this.board.innerHTML = ''; this.root.dataset.phase = 'menu';
     this.marker.classList.remove('on');
     this._sides(null);
-    this.menu.innerHTML = '';
+    this.menu.innerHTML = ''; this.faces.innerHTML = '';
     if (this.via === 'park') {
-      const row = el('div', 'gfaces');
       for (const a of G.actors.filter((x) => !x.removed && !x.asleep && x.data.area === G.save.area)) {
         const f = el('button', `gface${a === this.actor ? ' cur' : ''}`);
         f.dataset.id = a.data.id;
         f.append(copy(G.icons.dino(a.data.sp, a.data.seed, a.stage)));
         f.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this._palm()) return; if (a === this.actor) { a.play('wave', true); return; } G.audio.sfx('pop'); this.seat(a); });
-        row.append(f);
+        this.faces.append(f);
       }
-      this.menu.append(row);
     }
     if (this.actor) {
       const row = el('div', 'ggames');
@@ -274,6 +285,7 @@ export class Table {
       if (last) { this._lookAtHim(); this.actor.play('hop', true); } // ("again?": from the friend, not only from a glowing picture)
     }
     this.layout();
+    this._reframe(); // (back from a game alone: the wide column again)
   }
 
   _palm() { return performance.now() < this.palmUntil; }
@@ -383,12 +395,14 @@ export class Table {
     if (P) {
       this.root.dataset.lab = k;
       this.board.className = `gboard g-${k}`;
+      this.root.classList.toggle('solo', this.solo);
       this.g = P.start(this, m) ?? {};
       // turn and turn about who starts: a record with childFirst (the staircase of opponent.js flips it in endGame), else the table flips its own
       const cf = typeof m.childFirst === 'boolean';
       this.turn = !P.turns ? 0 : (cf ? m.childFirst : (m._first ?? 0) === 0) ? 0 : 1;
       if (P.turns && !cf) m._first = 1 - (m._first ?? 0);
       this.layout();
+      this._reframe(); // (alone: the friend's column narrows, the camera re-aims behind the flash)
       G.audio.sfx('whoosh');
       this._next();
       return;
@@ -605,18 +619,22 @@ export class Table {
     this._after(T, () => { this.mine.classList.remove('won'); this.theirs.classList.remove('won'); delete this.root.dataset.result; this.showMenu(k); });
   }
 
-  /** A game he plays with the dinosaur, not against it: done is a party for both, confetti from both sides, no loser. */
+  /**
+   * A game he plays with the dinosaur, not against it: done is a party for both, no loser, no badge glowing (that looked
+   * like two players finishing a match: owner's play test 2): confetti from the board and from the friend's column.
+   */
   _endTogether(P, r) {
     const G = this.game, A = this.actor, k = this.kind;
     this._sides(null);
     this.root.dataset.phase = 'end'; this.root.dataset.result = 'together';
     this._lookAtHim();
-    this.mine.classList.add('won'); this.theirs.classList.add('won');
-    this._confetti(this.mine); this._confetti(this.theirs);
+    const R = this.root.getBoundingClientRect(), b = this.board.getBoundingClientRect(), B = this._box();
+    this._confetti({ x: b.left - R.left + b.width / 2, y: b.top - R.top + Math.min(b.height * 0.3, 120) });
+    this._confetti(B.stack ? { x: R.width * 0.3, y: R.height * B.y1 } : { x: R.width * B.x1, y: R.height * 0.42 });
     G.audio.sfx('twinkle'); A.play('cheer', true); this._after(1.3, () => A.play('hop', true));
     const extra = P.end?.(this, r) ?? 0;
     this._payStar();
-    this._after(Math.max(END_T - 1, 2.6 + extra), () => { this.mine.classList.remove('won'); this.theirs.classList.remove('won'); delete this.root.dataset.result; this.showMenu(k); });
+    this._after(Math.max(END_T - 1, 2.6 + extra), () => { delete this.root.dataset.result; this.showMenu(k); });
   }
 
   _payStar() {
@@ -626,12 +644,14 @@ export class Table {
     G.persist?.();
   }
 
+  /** Confetti from a side's badge (an element) or from a point on the table ({ x, y }, in the table's pixels). */
   _confetti(side) {
-    const r = side.getBoundingClientRect(), R = this.root.getBoundingClientRect();
+    const R = this.root.getBoundingClientRect(), r = side instanceof Element ? side.getBoundingClientRect() : null;
+    const at = r ? { x: r.left - R.left + r.width / 2, y: r.top - R.top + r.width * 0.3 } : side;
     const cols = ['#ffd53d', '#ff6f91', '#4fc3f7', '#8bd65a', '#ffffff', '#ff9f43'];
     for (let i = 0; i < 26; i++) {
       const p = el('i', 'gconf');
-      p.style.left = `${r.left - R.left + r.width / 2}px`; p.style.top = `${r.top - R.top + r.width * 0.3}px`;
+      p.style.left = `${at.x}px`; p.style.top = `${at.y}px`;
       p.style.background = cols[i % cols.length];
       p.style.setProperty('--dx', `${(this.rnd() - 0.5) * 260}px`); p.style.setProperty('--dy', `${-60 - this.rnd() * 160}px`); p.style.setProperty('--r', `${(this.rnd() - 0.5) * 720}deg`);
       this.root.append(p);
@@ -680,19 +700,52 @@ export class Table {
    */
   /** The dinosaur's part of the screen, as fractions: a column on the left, or a band across the top when held upright. */
   _box() {
-    const W = this.root?.clientWidth || innerWidth, H = this.root?.clientHeight || innerHeight;
-    if (H > W) return { x0: 0, x1: 1, y0: 0, y1: PORTRAIT_BAND, stack: true };
-    return { x0: 0, x1: W / H < 1.45 ? 0.34 : DINO_W, y0: 0, y1: 1, stack: false }; // (4:3: a wider column, less empty grass under it)
+    const W = this.root?.clientWidth || innerWidth, H = this.root?.clientHeight || innerHeight, narrow = this.solo && !this.plugin.wideFriend;
+    if (H > W) return { x0: 0, x1: 1, y0: 0, y1: narrow ? SOLO_BAND : PORTRAIT_BAND, stack: true };
+    return { x0: 0, x1: W / H < 1.45 ? (narrow ? SOLO_W43 : 0.34) : (narrow ? SOLO_W : DINO_W), y0: 0, y1: 1, stack: false }; // (4:3: a wider column, less empty grass under it)
+  }
+
+  /** A game he plays alone (turns: false): no opponent on the screen (no badges, no piles), the board takes the table. */
+  get solo() { return !!(this.kind && this.plugin && !this.plugin.turns); }
+
+  /** The ✕ and the full-screen button under it (where it shows): one rectangle, in page pixels, or null. */
+  _btnRect() {
+    const H = this.game.hud, rs = [H?.xBtn, H?.fullBtn].filter((b) => b && !b.hidden && getComputedStyle(b).visibility !== 'hidden').map((b) => b.getBoundingClientRect()).filter((r) => r.width > 0);
+    if (!rs.length) return null;
+    return { left: Math.min(...rs.map((r) => r.left)), right: Math.max(...rs.map((r) => r.right)), top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom)) };
+  }
+
+  /** The friend's column changed width (a game alone starts or ends): the camera re-aims behind the short white flash. */
+  _reframe() {
+    const B = this._box(), key = `${B.x1}:${B.y1}`;
+    if (!this.actor || key === this._framed) return;
+    this.frame();
+    this.game.world.cut();
+    this.fade.classList.remove('on'); void this.fade.offsetWidth; this.fade.classList.add('on');
+    this._audience();
+  }
+
+  /** The others watch from out of its part of the picture (behind the table is fine; the table must not get crowded). */
+  _audience() {
+    const G = this.game, B = this._box();
+    G.dismissAudience(); G.gatherAudience(this.actor, 3.5, { xMax: B.stack ? 1 : 2 * B.x1 - 1 - 0.1, yMin: B.stack ? 1 - 2 * B.y1 + 0.1 : -1 });
   }
 
   layout() {
     if (!this.root) return;
     const W = this.root.clientWidth || innerWidth, H = this.root.clientHeight || innerHeight, B = this._box();
     const x0 = Math.round(W * B.x1 * !B.stack), y0 = Math.round(H * B.y1 * B.stack);
-    const pad = Math.max(8, H * 0.025), side = Math.max(62, Math.min(W * 0.1, 130));
-    // his side starts under the red ✕ (its real bottom edge: on tablets the ✕ touched his badge), unless the ✕ is over the dinosaur
-    const xr = this.game.hud?.xBtn?.getBoundingClientRect(), xTop = B.stack ? y0 + pad : Math.max(pad, (xr?.bottom || Math.min(96, H * 0.2)) + Math.max(16, H * 0.025));
-    const bx = x0 + side + 12, bw = W - bx - side - 12, by = y0 + pad, bh = H - y0 - pad * 2;
+    const pad = Math.max(8, H * 0.025), side = Math.max(62, Math.min(W * 0.1, 130)), solo = this.solo;
+    // his side starts under the red ✕ and the full-screen button (their real bottom edge: on tablets the ✕ touched his
+    // badge), unless they are over the dinosaur
+    const xr = this._btnRect(), xTop = B.stack ? y0 + pad : Math.max(pad, (xr?.bottom || Math.min(96, H * 0.2)) + Math.max(16, H * 0.025));
+    let bx = x0 + side + 12, bw = W - bx - side - 12;
+    const by = y0 + pad, bh = H - y0 - pad * 2;
+    if (solo) { // alone: no badges, no piles; the board from the friend's column to the ✕ (or the edge, where the ✕ is over the dinosaur)
+      bx = x0 + pad + (B.stack ? 0 : 6);
+      bw = (xr && xr.bottom + pad > by ? xr.left - pad : W - pad) - bx;
+    }
+    this.root.classList.toggle('solo', solo);
     this.root.style.setProperty('--x0', `${x0}px`); this.root.style.setProperty('--y0', `${y0}px`);
     this.root.dataset.stack = B.stack ? '1' : '';
     Object.assign(this.board.style, { left: `${bx}px`, top: `${by}px`, width: `${bw}px`, height: `${bh}px` });
@@ -729,8 +782,39 @@ export class Table {
           : { left: `${cx + S * 0.03}px`, top: `${cy + at * c - w / 2}px`, width: `${S * 0.94}px`, height: `${w}px` });
       });
     }
-    Object.assign(this.menu.style, { left: `${x0}px`, top: `${by}px`, width: `${W - x0}px`, height: `${bh}px` });
+    if (!this.kind) this._layoutMenu(W, H, B, x0, y0, pad, xr);
     this.layoutPiles();
+  }
+
+  /**
+   * The menu: the games as a grid that fills the table (the biggest pictures that fit, MENU_MAX at most, never a scroll),
+   * the friend's column keeps the faces strip at its bottom (a band's bottom-left corner when held upright).
+   */
+  _layoutMenu(W, H, B, x0, y0, pad, xr) {
+    // the faces: as many as fit in two rows (the current one always among them)
+    const fs = Math.round(Math.max(52, Math.min(84, B.stack ? y0 * 0.18 : x0 / 3.6))), gap = 8;
+    const fw = B.stack ? W * 0.55 : x0 - 2 * pad, per = Math.max(1, Math.floor((fw + gap) / (fs + gap)));
+    const fl = [...this.faces.children];
+    const keep = new Set(fl.length <= per * 2 ? fl : [fl.find((f) => f.classList.contains('cur')), ...fl.filter((f) => !f.classList.contains('cur'))].filter(Boolean).slice(0, per * 2));
+    for (const f of fl) f.hidden = !keep.has(f);
+    Object.assign(this.faces.style, { left: `${pad}px`, width: `${fw}px`, top: 'auto', bottom: `${B.stack ? H - y0 + pad + 6 : pad}px`, gap: `${gap}px`, justifyContent: B.stack ? 'flex-start' : 'center' });
+    this.faces.style.setProperty('--fs', `${fs}px`);
+    // the games: the grid with the biggest square pictures in the free part of the table
+    const right = xr && xr.bottom + pad > y0 + pad ? xr.left - pad : W - pad, left = x0 + pad + (B.stack ? 0 : 6);
+    const mw = right - left, mh = H - y0 - 2 * pad, row = this.menu.querySelector('.ggames');
+    Object.assign(this.menu.style, { left: `${left}px`, top: `${y0 + pad}px`, width: `${mw}px`, height: `${mh}px` });
+    if (!row) return;
+    const n = row.children.length, gg = Math.round(Math.max(8, Math.min(20, Math.min(mw, mh) * 0.035)));
+    let best = { s: 0, c: 1 };
+    for (let c = 1; c <= n; c++) {
+      const r = Math.ceil(n / c), s = Math.min((mw - gg * (c - 1)) / c, (mh - gg * (r - 1)) / r, MENU_MAX);
+      if (s > best.s + 0.5) best = { s, c };
+    }
+    const s = Math.floor(best.s * 0.94); // (room for the glow round the "again" picture)
+    row.style.gridTemplateColumns = `repeat(${best.c}, ${Math.floor(best.s)}px)`;
+    row.style.gap = `${gg}px`;
+    row.style.setProperty('--gs', `${Math.max(s, Math.min(MENU_MIN, best.s))}px`);
+    this._menuGrid = { cols: best.c, size: s, n };
   }
 
   /** How far apart the cards of a pile lie: the pile grows into a column (all of a game's cards fit under the badge). */
@@ -750,6 +834,6 @@ export class Table {
     return { via: this.via, kind: this.kind, actor: this.actor?.data.id ?? null, turn: this.turn, busy: !!this.busy, phase: this.root?.dataset.phase,
       faces: this.kind === 'memory' ? [...this.g.faces] : null, gone: this.kind === 'memory' ? [...this.g.gone] : null, board: this.kind === 'ttt' ? [...this.g.b] : null,
       score: this.kind === 'memory' ? [...this.g.score] : null, last: this.last ?? null, games: this.game.save.games ?? null,
-      lab: this.plugin && this.g ? this.plugin.state(this) : null, all: allGames() };
+      lab: this.plugin && this.g ? this.plugin.state(this) : null, all: allGames(), kinds: Object.fromEntries(allGames().map((id) => [id, kindOf(id)])) };
   }
 }
