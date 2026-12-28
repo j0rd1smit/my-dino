@@ -493,7 +493,8 @@ pose, before the emotes), `fx.sweat()` (fx.js, its own `sweat` picture), the voi
   suite); the gulp's and foiled's sound twice a game, then silent; the same gulp, foiled or envy within 6 s silent; a
   silent one is the same pose without its voice (`a.hush` before `play`, a one-shot that `play` turns into
   `emoteHush`; the emotes' sounds go through `voice()`).
-- **For wave 2, not wired yet:** `headshake` (3 swings, 1.2 s) and `headshake2` (2 swings, 0.8 s), keyed on `lookYaw` as
+- **For wave 2** (the song wired `wahwah`, `headshake`, `headshake2`, `listen`, `ready` and `groove`, and added a 0.4 s
+  `yes` nod for a right note: `../song.md`)**:** `headshake` (3 swings, 1.2 s) and `headshake2` (2 swings, 0.8 s), keyed on `lookYaw` as
   a square wave (the pose's smoothing at RATE 7 turns a 1.0 target into about ±0.6 rad); `listen` (0.8 s: up straight,
   eyes wide, a paw up or a nod, `sfx('ready')` itself; the game moves the look: him, then the first stone); `groove`
   (4.4 s, a bounce and a lean on every note: the game sets `a._beatT = 0`, `a._beatSide = ±1`); the existing `dance`
