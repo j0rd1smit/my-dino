@@ -33,9 +33,10 @@
 
 import connect4 from './connect4.js';
 import song from './song.js';
+import jigsaw from './jigsaw.js';
 
 // (one import per game, in the order of the pictures at the table)
-const GAMES = [connect4, song];
+const GAMES = [connect4, song, jigsaw];
 
 export const LAB_GAMES = GAMES.map((m) => m.id);
 export const PLUGINS = Object.fromEntries(GAMES.map((m) => [m.id, m]));
