@@ -1,0 +1,413 @@
+# His level in every game: signals, one shared level finder, the ladders (play test 2, section H)
+
+Specialist brainstorm, 28 Dec 2026. A design proposal: no project file was changed. Sources: notes/games/README.md,
+notes/games/playtest-2.md (H, plus the level parts of C, E and G), issues #178 (the bandit question and the rating
+proposal) and #180 (random tapping), `src/dino/opponent.js`, `tools/opponent-sim.mjs`, the level code in every lab game,
+`src/scenes/table.js` (idle nudge and sweep, `_leaveGame`, `_payStar`), the break review
+(`scratchpad/games-lab/review-break.md`: B4, R1, R3).
+
+A working sketch of the model and its simulator, both run:
+- `notes/games/pt2/adapt-sketch.mjs` (65 lines, pure)
+- `notes/games/pt2/adapt-sim-sketch.mjs` (`node adapt-sim.mjs`, about 1 s)
+- (its output was in the brainstorm's scratchpad; run it again)
+
+---
+
+## 0. The verdict, first
+
+**Do it, but small, and only for the games he plays alone.** One pure module (`src/dino/adapt.js`, ~70 lines) with one
+record shape and two functions (`pick` before a game, `adapt` after), plus one shared signal collector in the table. No
+bandit, no Glicko, no fitted difficulty model: each game keeps a hand-ordered **ladder of rungs** (a rung is a full set
+of knobs: stones and tune length, pieces and ghost picture, …), and the model only decides which rung.
+
+Why now and not "just fix the seven rules":
+- Every one of the six together-games is being reworked in this round anyway (song gets 4/6/8/9 stones, jigsaw gets real
+  pieces and more pictures, hide and seek gets 3 rounds, shadow and fossil may merge, spot the difference gets new
+  paintings). Their level code will be rewritten either way.
+- The expensive part is **not** the model: it is collecting the signals (active time, hints, misses, why he left, random
+  tapping). Fixing the per-game rules needs that same collector. Once it exists, the shared model costs ~70 lines and one
+  simulator; six hand rules cost six simulators (only memory and tic-tac-toe have one today).
+- Today's rules are each broken in a different way (table below). The same three bugs keep coming back: levels that only
+  go up, a random tapper who levels up, and leaving that means nothing or the wrong thing.
+
+What it does **not** replace: the opponent staircase (`opponent.js`) for memory, tic-tac-toe and connect four. That
+tunes the opponent's skill `s` to a win rate (two in three), is measured in `opponent-sim.mjs`, and works. Those games
+only get the shared signals that matter to them: random tapping (no step up), leaving (what counts as a loss), and
+connect four's floor (R1).
+
+| Game | Today's rule | What is wrong |
+| --- | --- | --- |
+| shadow | ≤ 1 wrong: up; > rounds wrong: down | a random tapper at 3 shadows has ≤ 1 wrong in 11–15 % of games and goes up; time and hints ignored; up after a single good game |
+| fossil | level = digs / 2 | only ever up; exposure, not skill |
+| jigsaw | finished: up one; left twice: down | one 4-piece finish = 9 pieces; time ignored; a tired leave near the end counts like a give-up |
+| song | all three tunes: up; none: down | three wrong notes end it with the full party and a star (R3); leaving changes nothing (N1) |
+| spotdiff | no hint and misses ≤ 2n: up; ≥ 2 hints: down | the down rule is unreachable (B4: one nudge per game), so it only ratchets; random taps cover 29–47 % of the picture |
+| hide | every round found: up; a minute idle: down | random taps find everyone; up every round (level 3 after 4 rounds) |
+| connect4 | the staircase | at s = 0 it still takes a win 30 % of the time: a random-column child loses 73 % (R1) |
+
+---
+
+## 1. The shared model
+
+### 1.1 The record (per game, inside `save.games[id]`, kept by keepUnknown, no save version change)
+
+```js
+a: {
+  lv: 0,      // his level, in rungs, a float (0 … top + 0.49). The rung played is round(lv).
+  sd: 1.2,    // how unsure we are, in rungs (1.2 new … 0.5 settled). Big sd = big steps.
+  day: null,  // the local day number of his last game (for the decay)
+  last: null, // the rung he played last (the next game is never more than one rung away)
+  ys: [],     // the last 5 game scores y (−1 … +1), for the exploration rule and the dev panel
+  ex: false,  // the last game was an exploration (never two in a row)
+  cap: null,  // a "too long" cap: he left tired at this rung; no longer games for 3 days
+  n: 0,       // games counted
+}
+```
+`clean()` migrates an old record: `lv = <old level mapped onto the new ladder>`, `sd = 0.8` (we already know something).
+
+### 1.2 The functions
+
+```js
+pick(a, spec, today, rnd) → { rung, explore }   // before a game
+adapt(a, sig, spec)        → { y, rated, star }  // after it (finished, left or swept)
+```
+`spec` per game: `{ top, T(rung), E(rung) }`: the last rung, the expected **active** seconds at a rung, and the mistakes
+allowed at a rung (the "allowance"). `sig`: the signals of section 2.
+
+**One game's score y** (+ too easy, − too hard, 0 just right):
+```
+finished:  speed = clamp(log2(T(rung) / t), −1, 1)       // twice as fast as expected: +1, twice as slow: −1
+           acc   = clamp(1 − 2·err / E(rung), −1, 1)      // no mistakes +1, half the allowance 0, the allowance −1
+           y     = 0.3·speed + 0.5·acc − 0.35·hints       // (accuracy counts more than speed for a three-year-old)
+           a game with a hint never scores above 0
+left:      nothing played yet (< 2 real actions) or night:  no information (weight 0)
+           left while struggling (section 2.1):            y = −0.7
+           left at ≥ 60 % progress, not struggling:          y = −0.15, and cap = this rung ("tired": too long, not too hard)
+           otherwise:                                      y = −0.35
+random:    y = min(y, 0), weight ½ (never up; a little down: maybe he does not get it); no star (section 2.3)
+```
+
+**The move** (a one-number Kalman filter: "his level is a running average of the level each game says he is at; the
+average listens a lot at first and less later"):
+```
+e  = rung + 2.5·y                        // the level this game says he is at
+k  = sd² / (sd² + 0.7²) · weight         // new: k ≈ 0.75 (fast); settled: k ≈ 0.34 (slow)
+   × 0.9 when e > lv                     // up a touch slower than down (too hard costs a toddler more than too easy)
+   × 0.5 for an exploration that went badly
+lv += k·(e − lv);   sd = max(0.5, sd·√(1 − k))
+```
+
+**The rung to play:** `round(lv)`, never more than one rung from the last game, never above a tired-cap.
+**Exploration (the bandit part of #178, kept small):** when sure (sd ≤ 0.8) and the last two scores were both ≥ 0.15, one
+game in five is played one rung up; never two in a row. A good result there moves him up (it is evidence like any other);
+a bad one costs half.
+
+**Decay over days:** at the first game of a new day, `sd = min(1.2, √(sd² + 0.04·days))` (a child who got better is
+found again quickly) and `lv −= min(1, 0.1·days)` (a warm-up after a break: two weeks away starts one rung lower and
+climbs back in two or three games). A tired-cap is forgotten after 3 days.
+
+Every number above is in the sketch (`adapt.mjs`, `DEF`), and the simulator below is what chose them.
+
+### 1.3 What the table adds (needed whatever model is chosen)
+
+A **signal collector** the table owns and resets per game (also used by hide and seek in the park). Games report three
+things; the table measures the rest:
+- `T.hit()` a right step (a piece placed, a right note, a difference found, a right shadow, a hider found);
+- `T.miss(x, y)` a wrong step (a wrong stone, a puff on nothing, a wrong shadow, a piece dropped in a wrong place);
+- `T.progress(f)` how far the game is (0 … 1).
+The table measures: **active time** (his turn, not busy; any gap without a touch counts at most 15 s), every tap's time
+and place (palm filtered), the hints given, the time since the last `hit` (**the progress clock**), why he left
+(`x` the red ✕, `sweep` the idle sweep, `night`, `menu` he picked another game), and whether he started the same game again
+within 15 s of the end screen.
+
+Fix with it: `_nudged` is cleared on every touch (B4), so a second hint can come. Hints come from the **progress clock**
+as well as the idle clock: a child who keeps dragging pieces around without placing one is stuck, not idle (the owner's
+"45 s and no action" for the jigsaw). Long games (jigsaw ≥ 16, hide and seek) get a longer sweep (90 s instead of 45 s),
+or the sweep puts a 25-piece puzzle away before its first hint.
+
+**A dev panel** (`?dev=level`, lab slot only): after each game, the rung, lv ± sd, y and the signals in a corner, and a
+log in localStorage the owner can copy. That is how T(rung) and E(rung) get calibrated from his real play: they are the
+one thing the simulator cannot know.
+
+---
+
+## 2. The signals and what each means
+
+### 2.1 For every game
+
+| Signal | How it is measured | What it means | What it does |
+| --- | --- | --- | --- |
+| finished, fast | active time < ½ T(rung) | too easy | speed +1 (y up to +0.3 from speed alone) |
+| finished, slow | active time > 2 T(rung) | hard, or dawdling | speed −1 (weighted low: 0.3) |
+| mistakes | misses vs E(rung) | about right at ½ E | acc +1 … −1 |
+| a hint needed | the idle nudge or the progress-clock nudge fired | stuck | −0.35 each (max 2), and the game cannot score above 0 |
+| a mistake right after a hint | a miss within 5 s of a hint | the hint did not help: really too hard | counts as two misses |
+| the same wrong answer twice | same wrong target in a round | confusion (look-alikes) | a normal miss; logged (the merged game may want it) |
+| **left early, nothing done** | < 2 hits, or < 10 s active | not interested now (or picked by mistake) | **no information**: nothing moves |
+| **left while struggling** | a hint, ≥ 3 misses, or no hit for 30 s, all within the last 30 s | too hard | y = −0.7 |
+| **left late, not struggling** | progress ≥ 60 % | tired: the game is too long for him | y = −0.15 and a 3-day cap on this rung (no longer game) |
+| left in the middle | anything else | probably too hard, maybe bored | y = −0.35 |
+| the idle sweep | 45 s (90 s for long games) untouched | walked away | as "left" above (struggle decides) |
+| night ends it | the day ends | bedtime | no information |
+| played again at once | the same picture within 15 s of the end | fun | no move; allows an exploration next |
+| picked another game | at the end screen | nothing | no move |
+| slow first action | > 15 s before the first tap | does not know what to do | the tutorial hand, no level change |
+| off-task taps | taps on the dinosaur or his badge mid-game | distracted | logged only (too ambiguous to act on) |
+| days away | `today − day` | maybe better, maybe rusty | sd grows; lv −0.1 a day (≤ 1) |
+| **random tapping** | 2.2 | not playing the game | never up, no star (2.3) |
+
+Why "early" is not "too hard": a three-year-old who taps a picture and leaves after 5 s has not met the difficulty yet.
+Counting that as "too hard" (the owner's first guess) would push a child who simply prefers another game to the bottom.
+It is the **struggle in the last 30 s** that says "too hard", whenever he leaves.
+
+### 2.2 Random tapping (#180)
+
+A game is flagged **random** when at least two of these hold (each game supplies its own chance and thresholds, 2.4):
+1. **Rate:** more than 3 taps a second over any 3 s of his turn (a toddler who is choosing taps about once a second).
+2. **Precision at chance:** hits ÷ (hits + misses) ≤ chance + 0.15, over at least 6 taps (chance: what a blind tap
+   would hit: 1/n shadows, 1/stones, the share of the picture the circles cover, …).
+3. **Taps while it is not his turn:** ≥ 4 taps on stones while the tune plays, on shadows during the found animation,
+   on the board during the dinosaur's move.
+4. **Too fast to look:** the median time from "his turn" to his tap < 0.6 s.
+A palm is filtered already and does not count as taps. A full hand smearing in the fossil dig is the game, never random.
+
+### 2.3 What random does
+
+- **No level up** (y ≤ 0), and only a half step down (he may not get the game: an easier rung has fewer choices).
+- **The party stays, shorter, and pays no star and no growth.** Nothing fails, nothing is taken away, nothing scolds; the
+  star simply does not fly. (This is #180's options b + d. Option c, capping growth with the stars, I also recommend: a
+  game pays growth only while the star cap allows. **Owner decision**, label `needs-owner`.)
+- **The dinosaur models slowing down** (no words): song: it taps the first stone slowly with its paw, looks at him, waits;
+  shadow: it looks from the dinosaur to each shadow in turn; spot the difference: it looks from one picture to the other.
+  A mash during the tune (song) makes it cover its ears for a second, a giggle, and the tune starts again.
+- Two random games in a row at a rung: the next game one rung lower (fewer stones, fewer shadows: easier to "get").
+
+In the simulator a random tapper stays at rung 0 in every run (today's rules: the top rung, median 8 of 8) and gets no
+star in 90 % of games (the detector is assumed to catch 90 %; 3 % of real games falsely flagged).
+
+### 2.4 Per game: the signals and their starting values
+
+T(rung) is the expected active seconds for a child at that rung, E(rung) the mistakes allowed. These are **starting
+values**, to be calibrated from the dev log of the owner's play tests.
+
+**Copy the song** (rungs in 3.1)
+- Active time = his turns only (the tunes playing are not his). T = Σ over the 3 tunes of (1.5 + p·length) s, p = 0.9 s
+  a note at 4 stones, 1.1 at 6, 1.3 at 8, 1.4 at 9.
+- Mistakes = replays (a wrong note replays the tune). E = 3 per game: 0 replays → acc +1; 1 → +0.33; 2 → −0.33; 3 → −1.
+- Ended kindly before the first tune was copied: y = −1 (as today's "down", but now through the model).
+- Random: chance = 1/stones; rate > 3/s; ≥ 4 taps while the tune plays; first-note right ≤ 1/stones + 0.15 over the game.
+- Left: struggling = a replay in the last 30 s. Leaving during the third tune after two copied = tired (progress 0.67).
+- The dance reward (owner G) plays for a finished, not random game.
+
+**Jigsaw** (rungs in 3.2)
+- T = n·(3 + 0.12·n) s, ×1.15 when the ghost picture is faint: 4 → 14 s, 9 → 37 s, 16 → 79 s, 25 → 150 s, 36 → 264 s.
+- Mistakes = a piece dropped on the frame, not in its place (a drop on the table is just putting it down). E = 1 + n/2.
+- Hint: no piece placed for 45 s (the progress clock, the owner's number), even while he moves pieces. Sweep: 90 s idle.
+- Left late (≥ 60 % placed): tired, the 3-day cap. This matters most here: a child who finishes every 16 in 90 s and leaves
+  every 25 at 70 % is not lacking skill but attention; the cap keeps him at 16 for a few days instead of dropping to 9.
+- Random: drops on the frame > 3·n, or > 1 drop a second over 5 s. (It cannot be finished at random: the snap needs a
+  piece near its home.)
+- The pieces are cut once at the first layout: the rung played is what the screen allowed (a phone caps it at 5 × 5);
+  the score is for the rung really played (today's `_played`).
+
+**Spot the difference** (rungs in 3.4)
+- T = per difference 6 s (big) or 10 s (small), + 4 s.
+- Mistakes = puffs on nothing (a tap on a found one is not a miss). E = 1.5·n.
+- Hints: the nudge (now able to come twice: the B4 fix).
+- Random: precision ≤ coverage + 0.15, where coverage is the share of the picture the hit circles cover (the game knows
+  it; 29–47 % today), over ≥ 6 taps; or > 2.5 taps a second over 3 s.
+
+**Hide and seek** (3 rounds, rungs in 3.3)
+- The level moves once per game (3 rounds), never per round.
+- T per hider = 10 + 4·rung s (round 1 warm-up: ×0.8). Mistakes = wrong spots tapped. E per hider = 2 + rung/2.
+- Hints: each step of the hint ladder (sniff, peek, giggle, step out) counts as a hint; a hider found only when it stepped
+  out counts two. A round that ends by the graceful exit is "helped": the game cannot score above 0.
+- Random: > 60 % of taps on grass (no spot) at > 2 taps a second.
+- **Elimination is allowed, but not rewarded:** a hider found after tapping ≥ 70 % of the spots one by one is real play
+  (a three-year-old searching systematically) but tells nothing about seeing a tail: that hider counts y = 0 (no up).
+- Left: the ✕ or a minute idle with someone hidden after a hint = struggling.
+
+**Whose shadow / fossil dig / the merged game (slot)**
+The other specialist designs the merged game; it plugs in with its own `spec` and these signals:
+- **first-choice right** per round vs chance 1/choices (the main skill signal: mistakes = wrong first choices);
+- **time to choose** from the moment the round is ready; T per round = 3 + 1.5·choices s (+ the cleaning time if a
+  minimal cleaning is required before a guess: the owner's safeguard, measured separately as dig time);
+- **minimal cleaning** before a guess counts: a guess before it is not possible (no signal needed), so random guessing
+  is blocked by the design; random = first choices at chance + fast choices (< 0.6 s after the choices appear);
+- **hints**: the nudge wiggles the right one (counts as a hint), the sniff over buried bones (counts as half);
+- rungs: `spec.top`, `T(rung)`, `E(rung)` from its own ladder (rotations, translations, obscured parts, missing bones,
+  look-alikes). Rule for that ladder: one knob a rung, the knob that a three-year-old notices least first.
+If they stay apart: **shadow** rungs = today's LEVELS plus "slightly obscured" rungs; E = 1 per game at 3 shadows, 2 at 4;
+**fossil** has nothing to fail and nothing random; it uses time and the sniff hint only (T = 25 + 8·rung s of digging),
+and the score just picks the sand depth (low priority: today's exposure rule is harmless).
+
+**Memory, tic-tac-toe, connect four** (the staircase stays)
+- Random: memory: he turns a card he has seen while its match is known to be open ("missed a known pair") ≥ 3 times, with
+  fast taps; tic-tac-toe and connect four: he did not take his own win in one ≥ 2 times in a game, and the median move time
+  < 0.8 s. A random game: his win does **not** raise `s` (a loss still lowers it), no star.
+- Left: as today a leave while behind counts as a loss, **but only after ≥ 4 of his moves** (early is no information).
+- Connect four: the take-a-win chance goes to ~0 at s = 0 (R1), and connect four into `opponent-sim.mjs` with a
+  random-column child (bound: wins ≥ 45 % of games 11–30).
+- The opponent's "nervous" face (another specialist) uses the same check: it can lose in one move.
+
+---
+
+## 3. The ladders
+
+The rule for every ladder: **one knob changes per rung**; when a new kind of difficulty arrives (more stones, more
+pieces) the other knob steps back, so a rung is never two things harder at once.
+
+### 3.1 Copy the song: stones 4 → 6 → 8 → 9 with the tune length
+
+A game is 3 tunes; each tune is the last one plus a note (as today). The first tune's length goes down a step whenever
+the stones go up.
+
+| rung | stones | the 3 tunes | layout (fixed per count, never shuffled) |
+| --- | --- | --- | --- |
+| 0 | 4 | 2, 3, 4 | 2 × 2 (or a row of 4) |
+| 1 | 4 | 3, 4, 5 | |
+| 2 | 6 | 2, 3, 4 | 2 × 3 |
+| 3 | 6 | 3, 4, 5 | |
+| 4 | 8 | 3, 4, 5 | 2 × 4, or a ring |
+| 5 | 8 | 4, 5, 6 | |
+| 6 | 9 | 4, 5, 6 | 3 × 3 |
+| 7 | 9 | 5, 6, 7 | |
+
+- Notes: a pentatonic scale over two octaves (C D E G A c d e g), so any tune sounds like a tune; low on the left/bottom,
+  high on the right/top; colours in rainbow order with pitch (the colour and the pitch both help).
+- Span: three-year-olds copy about 2–3 in a row, four-year-olds 3–4. Rungs 0–3 are where he will live for months; 6–7
+  are for an older child. Do not drop the tune length below 2 or raise the first tune above 5.
+- The progress pips (owner G) show the tune's length and his place; replays slow the tune by 35 % (as today).
+- Phone (844 × 390): 9 stones at 3 × 3 in the board's height are about 95 px: fine. 8 at 2 × 4 about 110 px.
+
+### 3.2 Jigsaw: 4 / 9 / 16 / 25 / 36 with real pieces
+
+| rung | pieces | ghost picture in the frame | snap (pieces) |
+| --- | --- | --- | --- |
+| 0 | 4 (2 × 2) | 0.35 | 0.45 |
+| 1 | 9 | 0.35 | 0.4 |
+| 2 | 9 | 0.15 | 0.4 |
+| 3 | 16 | 0.3 | 0.4 |
+| 4 | 16 | 0.12 | 0.35 |
+| 5 | 25 | 0.25 | 0.35 |
+| 6 | 25 | 0.1 | 0.35 |
+| 7 | 36 (tablet and desktop only) | 0.2 | 0.35 |
+
+- Knobs and holes at every rung (they make look-alike pieces easier to tell apart: an aid, not a difficulty). The cut is
+  random per game but every piece has at least one knob, and a knob is ≥ 44 px of finger room on a phone.
+- The picture changes every game (another specialist): busy pictures (many small things) are a hidden difficulty; keep
+  plain backgrounds at rungs 0–2.
+- 36 pieces is about 4–5 minutes of active time for a strong four-year-old: longer than "a game of a minute or two". Keep
+  it as the top rung, reached rarely; the tired-cap stops him being pushed there.
+- If 4 → 9 proves a big jump (likely at three), a 6-piece (3 × 2) rung between 0 and 1 is the cheapest fix.
+
+### 3.3 Hide and seek: 3 rounds
+
+- **A game is 3 rounds**, then a big ending (everyone comes out, a party, the star once): the owner's "limited rounds".
+- **All the dinosaurs in the place hide** (the owner) except the counter, at most 4 (more takes too long and crowds the
+  spots); the number of hiders is the park's, not a knob.
+- Rounds inside a game: round 1 one rung easier (a warm-up), rounds 2 and 3 at the rung.
+
+| rung | share that shows | peeks out by itself every | first sniff hint after | spots (decoy props) |
+| --- | --- | --- | --- | --- |
+| 0 | 0.22 | 8 s | 12 s | 3 |
+| 1 | 0.18 | 12 s | 15 s | 4 |
+| 2 | 0.14 | 16 s | 20 s | 5 |
+| 3 | 0.11 | 22 s | 25 s | 6 |
+| 4 | 0.09 | only as a hint | 30 s | 6 |
+
+- **The hint ladder and the graceful exit** (owner C): sniff (at the table's value), the hider peeks out (+10 s), giggles and
+  wags (+20 s), steps out and waves (+35 s): then it counts as found, helped. A whole game is never longer than about
+  4 minutes; a minute without a tap ends it kindly (as today).
+- Check (owner): no hider within the ✕'s or the HUD's box, or within 8 % of a screen edge after the camera's crop.
+
+### 3.4 Spot the difference
+
+| rung | differences | small ones | hit circle (× today's) |
+| --- | --- | --- | --- |
+| 0 | 3 | 0 | 1.0 |
+| 1 | 4 | 0 | 1.0 |
+| 2 | 4 | 1 | 0.9 |
+| 3 | 5 | 2 | 0.85 |
+| 4 | 5 | 3 | 0.8 |
+| 5 | 6 | 3 | 0.75 (never under the 32 px floor) |
+
+Smaller circles at higher rungs also lower the random tapper's coverage (R3). The variety of paintings is another
+specialist's.
+
+### 3.5 Merged shadow / skeleton game
+
+**Slot.** `spec = { top, T(rung), E(rung), chance(rung) }` from its designer; signals as in 2.4. The model needs nothing
+else from it.
+
+---
+
+## 4. How to check it: `tools/adapt-sim.mjs`
+
+In the style of `opponent-sim.mjs`: pure, seeded, part of `npm run check` (about 1 s). The sketch runs today:
+`node notes/games/pt2/adapt-sim-sketch.mjs`.
+
+**The simulated child** has an ability θ in rungs. At rung L (d = L − θ): active time = T(L)·e^(0.35 d)·noise, mistakes
+~ Poisson(E(L)/2 · e^(0.6 d)), a hint with chance logistic(1.6 (d − 0.8)), a second with logistic(1.6 (d − 1.8)), leaving
+with chance logistic(2 (d − 1.6))·0.5 (plus 3 % for no reason), struggling when he leaves at d > 0.5. 300 runs per child,
+30–45 games over 10–15 days (3 a day). Children:
+
+| child | ability | measured with the sketch (median) | naive rule (like today's) |
+| --- | --- | --- | --- |
+| keen | 4 | at his level (±1) by game 5 (7 for one in ten); games 6+: 96 % within ±1, 0 % too hard; mean 0.54 rungs below him | 66 % within ±1, 34 % too hard |
+| weak | 0.5 | 100 % within ±1 | 31 %, 13 % too hard |
+| random tapper | — | rung 0 in every run; no star in 90 % of games | climbs to the top rung (8) |
+| a third of games random | 2 | 98 % within ±1 | 20 % within, 80 % too hard |
+| improver | 0.5 → 5 in 15 days | follows 1.1 rungs behind | 1.1 rungs above him (too hard) |
+| quits when frustrated | 2 | leaves 16 % of games | leaves 50 % |
+| slow and careful (×1.6 slower, ½ the mistakes) | 3 | 97 % within ±1, 0.5 below | 65 %, 35 % too hard |
+| fast and sloppy (×0.6, 2× mistakes) | 3 | 93 % within ±1, 0.7 below | 65 % |
+| comeback after 14 days | 3 | first game back 1.2 rungs lower, at his level again in 2–3 games | 1.3 rungs above |
+
+Never more than one rung between two games; exploration 1–3 % of games (the "two good games in a row" gate is strict:
+loosen it if the owner finds it slow to climb).
+
+**Pass criteria** (the sim fails `npm run check` outside them):
+1. Every steady child is within ±1 rung of his ability by game 6 (median) and 10 (one run in ten).
+2. Games 6+: ≥ 85 % within ±1 rung; ≤ 10 % "too hard" (rung > ability + 1.5); the mean between 0.8 below and 0 (a touch
+   easy is the aim: at the rung he plays, a hint in about one game in ten).
+3. Random tapper: the median run never leaves rung 0, no run above rung 1; ≤ 15 % of his games pay a star.
+4. Improver: on average ≤ 1.5 rungs behind from day 4.
+5. Quitter: leaves ≤ 25 % of games after game 5; never 3 leaves in a row in more than one run in ten.
+6. Never more than one rung between two games; exploration ≤ 25 % of games; never two in a row.
+7. Robustness: slow-careful and fast-sloppy children (T and E off by ×1.6 and ×2) stay within criterion 2. This is the
+   stand-in for "the starting values of T and E are wrong", which they will be.
+8. Each game's real ladder once: `spec.top`, `T`, `E` per game plugged in (song, jigsaw, spotdiff, hide, the merged
+   game), the keen and the random child per game.
+
+**Honest limit:** the simulated child is built from the same ideas as the score (slower and more mistakes when it is too
+hard), so the sim proves the model is stable, fast and hard to game, not that the thresholds fit a real child. That part
+is the dev log of the owner's play tests (1.3), and a second calibration pass after a week of real play.
+
+---
+
+## 5. Effort and order
+
+| # | What | Size |
+| --- | --- | --- |
+| 0 | Owner: #180 (no star and no growth for a random game; growth capped with the stars) and whether "no level up" is enough | a question |
+| 1 | The table's signal collector (`hit`/`miss`/`progress`, active time, why he left, replay at once), `_nudged` cleared on every touch (B4), progress-clock hints, per-game sweep time | ½ day |
+| 2 | `src/dino/adapt.js` + `tools/adapt-sim.mjs` into `npm run check` (from the sketch) + the dev panel and log | ½ day |
+| 3 | Copy the song on the ladder (3.1: 4/6/8/9 stones, the scale, the layouts), its spec and random check | ½ day (the ladder) + the stones' layouts |
+| 4 | Hide and seek: 3 rounds, all hide, the hint ladder and exit, its spec; elimination counted as 0 | ½–1 day |
+| 5 | Jigsaw on the ladder (3.2), tired-cap, 45 s progress hint, 90 s sweep | ¼ day (the shapes are another task) |
+| 6 | Spot the difference on the ladder (3.4) | ¼ day |
+| 7 | Opponent games: random flag (no step up), "left after ≥ 4 moves", connect four's floor (R1) and connect four in opponent-sim | ½ day |
+| 8 | The merged shadow/skeleton game plugs in its spec | with that game |
+| 9 | After a week of play: calibrate T and E from the log; loosen exploration if he climbs too slowly | ¼ day |
+
+About 3½–4 days of work in all. 1 and 2 first (every later step needs them, and the dev log should be in the owner's next
+play test); then the games in the order they are reworked, the song first (the owner asked for its stones by name).
+If only one thing can be done now: step 1 plus "random never levels up" in song, spot the difference and hide and seek.
+
+## 6. Questions for the owner
+1. #180: a random-tapped game gives the party but no star and no growth: yes? And growth capped with the stars?
+2. Leaving after 5 seconds counts for nothing (not "too hard"): agreed?
+3. A child who leaves a long puzzle near the end is kept at that size for 3 days rather than dropped: agreed?
+4. Song: rungs 6–7 (9 stones, tunes up to 7) are likely beyond a three-year-old for a long while; keep them anyway?
+5. Jigsaw: a 6-piece rung between 4 and 9?

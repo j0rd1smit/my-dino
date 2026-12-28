@@ -142,3 +142,52 @@ during the shadow party, hide and seek alone in a place); left for later: memory
   walking out of the picture.
 - Before a third game: split table.js into one object per game (deal, tap, dino move, over, result, layout, picture).
   Hide and seek is not a table game (it belongs in the park, like the games they play themselves, #21).
+
+## Play test 2: the plan (28 Dec 2026)
+The owner's feedback: `notes/games/playtest-2.md`. Four specialists brainstormed it (their proposals, kept:
+`notes/games/pt2/`): **who-is-it.md** (the shadow and fossil games), **table-ux.md** (the table for games he plays
+alone), **emotions.md** (the dinosaur's feelings), **skill.md** (his level from what he does, with a working sketch and
+simulator: `adapt-sketch.mjs`, `adapt-sim-sketch.mjs`).
+
+**Decisions taken for the lab** (all lab only, easy to undo after his next play test):
+- **Whose shadow and the fossil dig become one game, "Who is it?"** (who-is-it.md option A): one mystery clue and 3–4
+  colour pictures to choose from (never the same picture as the clue, which is why the shadow game was "far too easy").
+  Three rounds: two quick clues (a shadow, a shadow behind a bush, peeking out, a baby's shadow, a close-up), then the
+  dig as the finale. The choices appear only after looking (the dig: enough bone uncovered). A wrong pick: that dinosaur
+  shakes its head, its name is said, it dims; never a buzzer. The friend at the table acts the mystery out as a hint
+  (roar, stamp, a long neck, a tail swish). Levels 0–6 add one difficulty at a time: look-alikes, a cover, mirrored, a
+  baby, a whole family to choose from, 4 choices, close pairs; the dig: turned, a boulder, bones missing. The round kinds
+  are data, so two games (option B) stay a menu entry away.
+- **Games he plays alone have no opponent on screen** (table-ux.md): no badges, no piles, no "won" glow; the board takes
+  the room; the friend stays in a narrower column and helps. No choosing a dinosaur for them; the faces move into a
+  small strip under the friend, on the menu only (to choose who to play against). The menu becomes a grid of big
+  pictures. **The full-screen button shows under the ✕** at the table and in hide and seek. His mark locks once his
+  first piece is down (the connect-four bug can no longer happen).
+- **Feelings** (emotions.md): a longer, clearer sad when he wins (6 s: droop, "aww", a slow "no, no", a sigh, then a good
+  sport) and no "again?" hop right after it; in tic-tac-toe and connect four it gets **nervous** (a sweat drop, eyes
+  darting) when he can win next move and **eager** when it can; small reactions (a gulp at its mistake, "foiled" when
+  he blocks it, "phew" when he misses his win); never more than one a move.
+- **His level** (skill.md): one small shared rule for the games he plays alone (a level that moves after each game from
+  how fast, how many mistakes, how many hints; big steps at first, small later; a little lower after days away; leaving
+  only means "too hard" when he was struggling just before). **Random tapping never moves his level up** and, in the
+  lab, pays no star and no growth (the party still plays; #180 stays open for the real game). The opponent games keep
+  their staircase.
+- **Copy the song**: 4, then 6, 8, 9 stones on higher levels; a row of dots shows the tune's length and how far he is;
+  a wrong note: a soft comic "wah-wah", a big head shake, then "listen!" (a look and a paw at the first stone) before the
+  replay; done: the dinosaur dances to his tune.
+- **Jigsaw**: a different picture every game (any species, pose, stage, outfit, place, time of day; many), real jigsaw
+  pieces with knobs and holes, the frame in a corner and the pieces laid out round it without overlap, and a hint
+  after 45 s without a piece placed (the friend's footprints walk to a piece's place, the place glows).
+- **Spot the difference**: far more varied paintings (more scenes, things and kinds of difference) and the tight rings
+  (done, 71ef0c4).
+- **Hide and seek**: everybody hides, 3 rounds, the pop-up fallback, never under the ✕ (done, d44a1c9); next the hint
+  ladder (its bush rustles → a giggle and the tail → it peeks and ducks back → a longer peek with a wave → it pops up).
+
+**Order** (builders in their own worktrees, at most four at a time; each with its own smoke steps; then a fresh
+adversarial review of the lot before the owner plays again):
+1. Wave 1, side by side: (a) the table for games alone + the full-screen button + the mark lock + the shared signals
+   and level rule (table.js, css, a new `src/dino/skill.js`); (b) feelings (emotes.js, fx, audio, connect four, the
+   table's end); (c) "Who is it?" (a new game replacing shadow.js and fossil.js); (d) the jigsaw.
+2. Wave 2, on top: copy the song; spot the difference's paintings; the hide-and-seek hint ladder; each game on the
+   shared level rule.
+3. Review, the full suite, push; the owner plays.
