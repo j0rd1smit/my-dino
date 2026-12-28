@@ -157,7 +157,8 @@ export class Table {
   /** The dinosaur he plays with comes to the table. */
   seat(a) {
     const G = this.game;
-    if (this.actor && this.actor !== a) { this._release(this.actor); this.itLost = 0; } // (its losses in a row are this friend's: review 1 I)
+    if (this.actor && this.actor !== a) this._release(this.actor);
+    if (this.itLostBy !== a.data.id) { this.itLost = 0; this.itLostBy = a.data.id; } // (its losses in a row are this friend's, a closed table between or not: review 1 I)
     this.actor = a;
     a.stop(); a.setState('idle'); a.idleFor = 1.5;
     if (a.emote) { a.emote.end?.(a); a.emote = null; }

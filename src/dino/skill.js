@@ -51,7 +51,7 @@ export function decay(a, day) {
   }
   // a "too long" cap is forgotten three days after it was set, played in between or not (review 1 B: a child playing
   // every day kept it for ever); a cap from before capDay existed goes at the first new day
-  if (a.cap != null && (a.capDay == null ? a.day != null && day > a.day : day - a.capDay >= 3)) { a.cap = null; a.capDay = null; }
+  if (a.cap != null && (a.capDay == null ? a.day != null && day > a.day : day - a.capDay >= 3 || day < a.capDay)) { a.cap = null; a.capDay = null; } // (day < capDay: a clock put back)
   a.day = day;
   return a;
 }
