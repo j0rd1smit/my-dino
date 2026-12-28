@@ -574,7 +574,7 @@ export class HideSeek {
   tap(ray, x, y) {
     const G = this.game, S = this.sig;
     this.idle = 0; this.taps++;
-    S.taps.push({ t: G.time, ready: this.phase === 'seek' });
+    if (this.phase === 'seek') S.taps.push({ t: G.time, ready: true }); // (taps while they count, hide or cheer are a keen child, not random play: review 3, 4)
     if (this.phase !== 'seek') { if (this.phase === 'cheer' || this.phase === 'home') return; G.audio.sfx('boop', { gain: 0.25 }); return; }
     if (this.readyAt != null) { S.reacts.push(G.time - this.readyAt); this.readyAt = null; } // (how soon after the light came back)
     const open = this.hiders.filter((h) => !h.found);
@@ -752,7 +752,9 @@ export class HideSeek {
   _end(why) {
     if (this.ended || !this.lv) return null;
     this.ended = true;
-    const G = this.game, S = this.sig, done = why === 'done';
+    const G = this.game, S = this.sig;
+    // (a ✕ or night during the last round's party, or on the way home to it, ends a finished game: review 3, 1)
+    const done = why === 'done' || (this.round >= ROUNDS && (this.phase === 'cheer' || (this.phase === 'home' && this.hiders.every((h) => h.found))));
     const left = done ? 'finished' : why === 'idle' ? 'sweep' : why === 'night' ? 'night' : why === 'long' ? 'long' : 'x';
     const round = this.hiders.length ? this.hiders.filter((h) => h.found).length / this.hiders.length : 0;
     const progress = done ? 1 : Math.max(0, Math.min(1, (Math.max(0, this.round - 1) + (this.phase === 'seek' || this.phase === 'home' || this.phase === 'cheer' ? round : 0)) / ROUNDS));

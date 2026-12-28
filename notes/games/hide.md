@@ -11,7 +11,7 @@
 - The camera jumps to the park's own overview at once (no glide from the table's close-up: the spots are chosen for this view).
 - The hide-and-seek props grow out of the ground (a little bounce). Everybody comes to the front; the one he played with
   stands in the middle facing him, covers its eyes (eyes shut, head down, a paw up) and counts out loud, one … five (the
-  number clips), nodding at each. Dinosaurs not hiding this round sit beside it and cover their eyes too.
+  number clips), nodding at each. Everybody else hides (play test 2: all of them, every round).
 - **The dark** (owner: "the hiding is heard, not seen"): the screen fades to 94 % dark for about 3 s; he hears feet
   running off (soft thumps), then a rustle and a flutter per hider, and a giggle. Behind the dark each hider finds its
   spot (the measuring below, one hider a frame) and lies down there.
@@ -116,7 +116,7 @@ placement has a little chance in it, so a round may get one more or one fewer.) 
    share crosses the aim. So a tail, a head, horns or a sail sticks out; a long neck over a bush is a feature.
 5. **Never fewer pixels than 0.05 % of the screen** (about 22 × 22 px on a tablet): a baby far away shows a bigger share
    (up to 0.6) rather than a few pixels. A spot that cannot get between 0.04 and 0.45 (or that larger share) is not used
-   for that dinosaur; the game tries the 4 spots that suit its size best (a little one prefers near ones) and takes the
+   for that dinosaur; the game tries the 6 spots that suit its size best (a little one prefers near ones) and takes the
    one closest to the aim.
 - **Measured**: the dinosaur drawn white, everything else black (then everything else away) into a 256-px-wide target,
   pixels counted (`measure()`): share = visible / visible-when-alone. About 7 ms a draw in software WebGL; a hider costs

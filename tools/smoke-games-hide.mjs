@@ -129,6 +129,29 @@ export async function steps({ browser, base, check, labPage }) {
   const up = await state('game.table.lastSig'), recUp = await lvRec();
   check('games lab · hide and seek: a clean, fast game moves his level up (once)', up?.done && up.err === 0 && up.hints === 0 && up.pops === 0 && !up.random && up.y > 0.3 && recUp.lv > 1.3 && recUp.n === 6 && !errs.length, JSON.stringify({ up, recUp, page: errs }));
 
+  // 6b. a keen child who taps while they count, then finds every hider cleanly and presses the ✕ during the last party:
+  // a finished game (not "left tired"), not random, his level up and no cap (review 3: it was rated "too long")
+  await state('window.__t0 = game.time');
+  await until(`game.time - __t0 > 6 && ${inside}`, 30000);
+  await state(setRung(1));
+  await state(`(game.mode === 'table' || game.openTable(game.actors.find((a) => a.data.id === 1), 'park'), 1)`);
+  await until(`game.mode === 'table' && game.table.state.phase === 'menu'`, 20000);
+  await state(`(game.table.palmUntil = 0, game.table.start('hide'), 1)`);
+  await until(`game.mode === 'hide' && ['count', 'dark'].includes(${H}?.phase)`, 30000);
+  for (let k = 0; k < 5; k++) { await tapAt(`({ x: innerWidth * 0.5, y: innerHeight * 0.6 })`); await wait(0.3); }
+  for (let r = 1; r <= 3; r++) {
+    await until(`${H}?.round === ${r} && ${H}.phase === 'seek'`, 40000);
+    await wait(1);
+    await findAll();
+  }
+  await until(`${H}?.phase === 'cheer'`, 20000);
+  await wait(1.2);
+  await tap('#hud .xbtn');
+  await until(`game.mode === 'play' && !game.parkGame`, 15000);
+  const kx = await state('game.table.lastSig'), recKx = await lvRec();
+  check('games lab · hide and seek: taps while they count are a keen child, not random; the ✕ during the last party ends a finished game: his level goes up and no "too long" cap',
+    kx?.done && kx.left === 'finished' && !kx.random && !kx.why.includes('early') && kx.y > 0.3 && recKx.lv > 1 && recKx.cap == null && !errs.length, JSON.stringify({ kx, recKx, page: errs }));
+
   // 7. taps on every spot at once, every round (a toddler mashing them all): the game finishes, but his level never goes up
   await state('window.__t0 = game.time');
   await until(`game.time - __t0 > 6 && ${inside}`, 30000);
