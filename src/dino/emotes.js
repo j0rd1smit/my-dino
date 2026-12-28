@@ -277,6 +277,68 @@ export const EMOTES = {
     },
   },
 
+  // ---- the games table (#157): a playmate's feelings, short, and every one ends warm and facing him (owner, 28 Dec 2026:
+  // "they should not always be happy for him if he wins … sad for a few seconds makes sense"). Only its head and chest are
+  // in the picture there, so the feeling is in the brows, lids, head and jaw; the head dips 0.25 at most (a Triceratops'
+  // frill hides its eyes further down). No tears and no buzzer: tears mean it is hurt.
+  lose: { // he won: a look at his pile … a droop and a soft "aww" and a sigh … a shrug … and a nod for him, a paw up, hearts
+    dur: 4.4,
+    start(a) { a._ph = 0; },
+    tick(a, u) {
+      const P = a.model.pose;
+      const droop = ramp(u, 0.08, 0.2) * (1 - ramp(u, 0.56, 0.64)), glad = ramp(u, 0.68, 0.76) * (1 - ramp(u, 0.95, 1));
+      if (a._ph === 0 && u > 0.1) { a._ph = 1; a.say('aww'); }
+      if (a._ph === 1 && u > 0.36) { a._ph = 2; a.game.fx.puff(a.mouthPos(), 2, 0xdfe6ee, 0.3); } // (a sigh)
+      if (a._ph === 2 && u > 0.6) { a._ph = 3; a.say('giggle'); }
+      if (a._ph === 3 && u > 0.74) { a._ph = 4; a.game.fx.hearts(a.bubbleAnchor(), 2); a.say('happy', 0.15); }
+      P.brow = -1 * droop; P.lidU = 0.35 * droop; P.lookPitch = 0.22 * droop - 0.08 * bump(u, 0.6, 0.7); P.crouch = 0.18 * droop;
+      P.jaw = 0.1 * droop + 0.3 * glad; P.tailLift = -0.5 * droop + 0.5 * glad;
+      P.shake = bump(u, 0.18, 0.4) * 0.18; // (one slow shake of the head)
+      P.squash = bump(u, 0.6, 0.7) * 0.06; // (the shrug: "oh well")
+      // (a paw up only with a free arm: a front foot up made a four-legged one rear, and its head left the picture)
+      P.lidL = 0.7 * glad; P.nod = glad; P.paw = a.model.pawPose?.leg === 'arm' ? 0.8 * glad : 0; P.tailWag = glad;
+    },
+  },
+
+  huff: { // a draw: a funny cross stamp and a double shake of the head ("nobody!") (the table: then a giggle, then a cheer)
+    dur: 1.1,
+    start(a) { a.say('hmpf'); },
+    tick(a, u) {
+      const P = a.model.pose;
+      P.brow = 0.7; P.lidL = 0.25; P.jaw = 0.12; P.tailLift = 0.7;
+      a.hopY = Math.max(0, Math.sin(u * TAU * 2)) * a.hopHeight * 0.14; // stamping
+      P.shake = bump(u, 0.3, 0.9) * 0.4;
+    },
+  },
+
+  ooh: { // his pair: surprised … impressed, two nods and a chirp
+    dur: 1.2,
+    start(a) { a._ph = 0; },
+    tick(a, u) {
+      const P = a.model.pose;
+      const wow = bump(u, 0, 0.35), nods = ramp(u, 0.3, 0.4);
+      if (a._ph === 0 && u > 0.3) { a._ph = 1; a.say('chirp'); }
+      P.lidU = 0; P.lidL = 0.7 * nods; P.jaw = 0.4 * wow + 0.15 * nods; P.squash = -0.04 * wow; P.lookPitch = -0.1 * wow;
+      P.brow = -0.3 * wow; P.nod = nods * (1 - ramp(u, 0.9, 1)); P.tailWag = 0.6;
+    },
+  },
+
+  envy: { // he scores again and again: a short "aww" face, before the ooh (the table plays it)
+    dur: 0.6,
+    tick(a, u) { const P = a.model.pose; const on = bump(u, 0, 1); P.brow = -1 * on; P.lookPitch = 0.2 * on; P.lidU = 0.3 * on; P.jaw = 0.08; },
+  },
+
+  oops: { // its own miss: "uh-oh!" … shrugged off
+    dur: 1.0,
+    start(a) { a.say('uhoh'); },
+    tick(a, u) {
+      const P = a.model.pose;
+      const oh = bump(u, 0, 0.5);
+      P.brow = -0.8 * (1 - ramp(u, 0.7, 1)); P.lidU = 0; P.jaw = 0.35 * oh; P.lookPitch = -0.12 * oh;
+      P.shake = bump(u, 0.4, 0.85) * 0.3; P.lidL = 0.6 * ramp(u, 0.75, 0.95);
+    },
+  },
+
   bonk: { // a gentle head bump: lean in, bump, bounce back (squabble.js plays the sound and stars)
     dur: 0.9,
     tick(a, u) {

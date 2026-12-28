@@ -1231,7 +1231,7 @@ export class Actor {
     P.lookPitch += clamp(pitch, -0.6, 0.7);
     this.model.eyeLook.set(clamp(yaw, -1, 1) * 0.3, clamp(-pitch, -1, 1) * 0.3);
     // if the thing is behind us, turn the body too
-    if (Math.abs(yaw) > 1.1 && !this.target && this.faceTo == null && this.state === 'idle') this.faceTo = this.heading + yaw;
+    if (Math.abs(yaw) > 1.1 && !this.target && this.faceTo == null && this.state === 'idle' && !this.frozen) this.faceTo = this.heading + yaw; // (frozen: seated at the games table, it keeps facing him)
   }
 
   /** Grow up to the next stage with a little celebration. */

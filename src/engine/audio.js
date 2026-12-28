@@ -194,6 +194,13 @@ export class AudioSys {
       case 'hmpf':
         this._vocal({ ...base, f: base.f * 0.9, dur: 0.2, gain: 0.26, rough: 18, noise: 0.5, glide: [[0, 1.25], [1, 0.8]] }, t);
         break;
+      case 'aww': // (the games table, he won) a soft falling whine in its own voice: disappointed, never crying
+        this._vocal({ ...base, dur: 0.55 * durK + 0.1, gain: 0.22, rough: 0, noise: v.noise * 0.3, vibrato: [6, 0.04], glide: [[0, 1.5], [0.4, 1.6], [1, 1.0]] }, t);
+        break;
+      case 'uhoh': // (the games table, its own miss) two quick notes, down: "uh-oh"
+        this._vocal({ ...base, dur: 0.14, gain: 0.22, rough: 0, noise: v.noise * 0.3, glide: [[0, 1.6], [1, 1.7]] }, t);
+        this._vocal({ ...base, dur: 0.24, gain: 0.22, rough: 0, noise: v.noise * 0.3, glide: [[0, 1.35], [1, 1.1]] }, t + 0.2);
+        break;
       case 'ow': // a small whimper, never a scream
         this._vocal({ ...base, dur: 0.36, gain: 0.22, rough: 0, noise: v.noise * 0.3, vibrato: [9, 0.05], glide: [[0, 2.0], [0.35, 2.35], [1, 1.5]] }, t);
         break;

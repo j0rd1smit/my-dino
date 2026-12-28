@@ -43,7 +43,8 @@ is real, and section 1 says how to tell.
   - **The dinosaur wins (a kind winner):** one small happy hop. No roar at him and no gloating. Then
     it turns to him at once, nuzzles, and holds up the same paw. The watchers cheer for both.
   - **A tie:** both cheer, as at the end of tug of war.
-  - Never a buzzer, a red colour, a sad sound or a tear. A loss is short (2 s) and ends in "together".
+  - Never a buzzer, a red colour or a tear (tears mean it is hurt). The dinosaur may be sad for a moment when it loses (a
+    soft "aww", a droop, owner 28 Dec 2026), but it always ends warm, facing him (README, "Its feelings").
 - **Again?** The dinosaur pushes the cards back into a little heap and looks at him. A tap on the heap
   deals a new game. Nothing happens for 8 s: the cards are put away and it is the normal close-up
   again. Nobody asks twice. There is no voice line.

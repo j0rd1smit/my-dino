@@ -89,6 +89,18 @@ export async function gamesSteps({ browser, base, check }) {
   await until(`${T('phase')} === 'menu'`, 20000);
   check('games lab: a finished game pays a star, three at most until he takes care of a dinosaur again (a wish done)', JSON.stringify(cap.got) === '[1,1,1,0]' && cap.left === 0 && cap.after == null, JSON.stringify(cap));
 
+  // its feelings at the end: he won → disappointed for a moment, then a good sport (a 4.4 s emote, all of it before the
+  // menu); a draw → a huff; it won → glad (a hop)
+  const feel = {};
+  for (const [name, score] of [['won', [3, 1]], ['draw', [2, 2]], ['lost', [1, 3]]]) {
+    feel[name] = JSON.parse(await state(`(() => { const T = game.table; T.kind = 'memory'; T.g = { score: ${JSON.stringify(score)}, faces: [], gone: [], s: 0.2 }; T.root.dataset.phase = 'memory'; T._end(); return JSON.stringify({ emote: T.actor.emoteName, t0: game.time }); })()`));
+    if (name === 'won') await until(`game.time - ${feel.won.t0} > 4.5`, 20000), feel.won.at45 = await state(`game.table.actor.emote ? game.table.actor.emoteName : null`), feel.won.phase45 = await state(T('phase'));
+    await until(`${T('phase')} === 'menu'`, 20000);
+    feel[name].menuAfter = +(await state(`game.time - ${feel[name].t0}`)).toFixed(1);
+  }
+  check('games lab: its feelings at the end: when he wins it is sad for a moment and then a good sport (all before the menu comes back); a draw is a funny huff; when it wins it hops',
+    feel.won.emote === 'lose' && feel.won.at45 !== 'lose' && feel.won.phase45 === 'end' && feel.won.menuAfter >= 4.8 && feel.won.menuAfter < 6.5 && feel.draw.emote === 'huff' && feel.lost.emote === 'hop', JSON.stringify(feel));
+
   // tic-tac-toe: he takes his win when he has one, blocks the dinosaur's, else the first free square
   await tap('.ggame[data-game="ttt"]');
   await until(`${T('kind')} === 'ttt'`, 10000);

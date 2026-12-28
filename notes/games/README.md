@@ -30,8 +30,21 @@ the child's own park can never show it, whatever a save or the address carries (
   board too). It shows in both games.
 - **Turn and turn about** who starts (owner: "I should sometimes also be able to start"; it used to be the loser).
 - **The dinosaur plays:** it looks at the card it picks ("hmm", its own voice), its footprint comes onto the card's
-  corner, it watches the card he turns, giggles only at a card it just saw, cheers his pair, a kind winner (hop, nuzzle)
-  and a happy loser (claps). His turn the cards breathe; its turn the board dims.
+  corner, it watches the card he turns, giggles only at a card it just saw. His turn the cards breathe; its turn the board
+  dims.
+- **Its feelings** (owner, 28 Dec 2026: "they should not always be happy for him if he wins … sad for a few seconds makes
+  sense"; emotions review the same day). The table celebrates him (confetti, twinkle, his pile counted); the dinosaur
+  shows its own feeling, short, always ending warm and facing him, never sadder over several losses, never a reaction
+  when it blocks him:
+  - he wins: `lose` (4.4 s): a look at his pile, a droop with a soft "aww" (`aww` voice) and a sigh puff, a shrug, then a
+    nod, a paw up and two hearts for him; the end screen lasts at least 5 s so all of it shows;
+  - a draw: `huff` (a funny stamp, a double head shake), a giggle, a cheer;
+  - his pair: `ooh` (surprise, then nods), with a short `envy` face first when he scores twice in a row or leads by two
+    (it used to cheer every pair, five in a row as it lost);
+  - its miss: `oops` ("uh-oh", `uhoh` voice), a grunt or a giggle in turn; its pair: it looks at him, a hop;
+  - it wins: glad, not gloating (a hop, a nuzzle).
+  Still open (nice to have): a thinking face on its turn, "foiled" when he blocks its line, a goodbye wave, a comic flop
+  after three losses in a row instead of another droop, nods while his pile is counted.
 - **Every tap answers:** a card or square that cannot be used now wiggles; during its turn it holds up a paw; a tap on the
   dinosaur is a hello. A palm (two fingers within 150 ms) does nothing; a finger resting on the table blocks nothing.
 - **The opponent** (`src/dino/opponent.js`, pure): one skill `s` per game. His loss: `s −= step`; his win: `s += step/2`

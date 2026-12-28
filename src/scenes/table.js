@@ -191,9 +191,9 @@ export class Table {
     // its head in the middle of its box, a little above the middle of its height, with room above: it peeks, cheers and
     // hops (yAt 0.3 and a 3 % margin put the head over the top edge at every reaction: screens review, 28 Dec 2026)
     const xAt = (B.x0 + B.x1) / 2, yAt = B.y0 + bh * 0.38, room = B.y0 + bh * 0.12;
-    // (from its head: about its height fills its box, and its head is at most two thirds of the box's width: a T. rex's
+    // (from its head: about its height fills its box, and its head is at most about half the box's width: a T. rex's
     // head on a tablet stuck out of it)
-    let d = Math.max((hh * 0.55) / (vf * bh), (a.model.dims.headLen * s * 1.5) / (2 * bw * vf * aspect), 2.2);
+    let d = Math.max((hh * 0.55) / (vf * bh), (a.model.dims.headLen * s * 1.8) / (2 * bw * vf * aspect), 2.2);
     for (let k = 0; k < 16; k++) {
       let lx = 0, ly = hb.y;
       const set = () => { look.set(head.x + lx, ly, head.z); pos.set(head.x + d * 0.04, Math.max(0.9, hb.y * 0.9), head.z + d); c.position.copy(pos); c.lookAt(look); c.updateMatrixWorld(); };
@@ -222,7 +222,10 @@ export class Table {
     const B = this._box(), side = (r.left + r.width / 2) / W - (B.x0 + B.x1) / 2; // (how far right of its own head the card lies)
     const fwd = new V3(cam.x - a.pos.x, 0, cam.z - a.pos.z).normalize(), right = new V3(fwd.z, 0, -fwd.x);
     const h = a.model.dims.height * a.model.scale;
-    a.lookTarget = a.pos.clone().addScaledVector(fwd, 1.2 + h * 0.3).addScaledVector(right, side * 0.8).setY(h * 0.4); // (a look down at the table, not into it: the head stays above the edge)
+    // (from its head, not its middle: for a long head a point measured from the middle lay behind the head, and it turned
+    // round to look: emotions check, 28 Dec 2026)
+    const head = a.model.boneWorld?.('head', new V3()) ?? a.pos.clone();
+    a.lookTarget = head.setY(0).addScaledVector(fwd, 1.0 + h * 0.2).addScaledVector(right, side * 0.8).setY(h * 0.4); // (a look down at the table, not into it: the head stays above the edge)
     a.lookTime = 1e9;
   }
 
@@ -326,7 +329,7 @@ export class Table {
   start(k) {
     if (!this.actor) return;
     const G = this.game, m = this._rec(k), s = O.playSkill(m);
-    this.kind = k; this.idle = 0; this.waits = []; this.busy = false; this.turnNo = 0;
+    this.kind = k; this.idle = 0; this.waits = []; this.busy = false; this.turnNo = 0; this.hisRun = 0;
     this.menu.innerHTML = ''; this.board.innerHTML = '';
     this.root.dataset.phase = k;
     for (const p of this.root.querySelectorAll('.pile')) p.innerHTML = '';
@@ -419,7 +422,15 @@ export class Table {
     this.turnNo++;
     if (pair) {
       const [sp] = this.pics[this.g.faces[a]];
-      this._after(SHOW_PAIR * 0.3, () => { G.audio.sfx('chime'); G.speech.say(dinoText(sp).say); if (who === 0) { this._lookAtHim(); A?.play('cheer', true); } else A?.play('hop', true); });
+      this._after(SHOW_PAIR * 0.3, () => {
+        G.audio.sfx('chime'); G.speech.say(dinoText(sp).say);
+        this._lookAtHim(); // (its pair too: "did you see?")
+        if (who === 1) { A?.play('hop', true); return; }
+        // his pair: impressed, not a full cheer for every pair (it cheered five times in a row as it lost: emotions review);
+        // a short "aww" face first when he scores again and again or leads by two
+        this.hisRun = (this.hisRun ?? 0) + 1;
+        if (this.hisRun >= 2 || this.g.score[0] - this.g.score[1] >= 2) { A?.play('envy', true); this._after(0.6, () => A?.play('ooh', true)); } else A?.play('ooh', true);
+      });
       this._after(SHOW_PAIR, () => {
         this._toPile(who, a); this._toPile(who, b); this.up = [];
         if (O.over(this.g)) { this._after(0.8, () => this._end()); return; }
@@ -428,8 +439,9 @@ export class Table {
         else { this._sides(0); this._lookAtHim(); }
       });
     } else {
-      if (who === 1) this._after(0.5, () => { if (silly) A?.play('giggle', true); else A?.say('hmpf'); });
-      else this._after(0.4, () => A?.play('peek', true)); // (his miss: "ooh")
+      // its miss: "uh-oh", a grunt or a giggle in turn (the same grunt every time, nothing to see: emotions review)
+      if (who === 1) this._after(0.5, () => { const n = (this.missN = (this.missN ?? 0) + 1) % 3; if (silly || n === 2) A?.play('giggle', true); else if (n === 1) A?.play('oops', true); else A?.say('hmpf'); });
+      else { this.hisRun = 0; this._after(0.4, () => A?.play('peek', true)); } // (his miss: "ooh")
       this._after(who === 1 ? SHOW_DINO_MISS : SHOW_MISS, () => {
         this._flip(a, false); this._flip(b, false); this.up = [];
         G.audio.sfx('pop', { gain: 0.4 });
@@ -515,9 +527,12 @@ export class Table {
     this._lookAtHim();
     if (r >= 0) { this.mine.classList.add('won'); this._confetti(this.mine); }
     if (r <= 0) this.theirs.classList.add('won');
-    if (r > 0) { G.audio.sfx('twinkle'); A.play('cheer', true); this._after(1.4, () => A.play('wave', true)); }
+    // he won: the table celebrates him; the dinosaur is disappointed for a moment (a look at his pile, a droop, "aww"), then a
+    // good sport: a shrug, a nod and a paw for him (owner, 28 Dec 2026). It won: glad, never gloating (a hop, a nuzzle).
+    // A draw: a funny huff, a giggle, a cheer.
+    if (r > 0) { G.audio.sfx('twinkle'); this._lookAt(this.mine); A.play('lose', true); this._after(2.9, () => this._lookAtHim()); }
     else if (r < 0) { G.audio.sfx('chime', { gain: 0.6 }); A.play('hop', true); this._after(1.2, () => A.play('nuzzle', true)); }
-    else { G.audio.sfx('twinkle'); A.play('cheer', true); this._confetti(this.theirs); }
+    else { G.audio.sfx('twinkle'); A.play('huff', true); this._after(1.2, () => A.play('giggle', true)); this._after(2.6, () => A.play('cheer', true)); this._confetti(this.theirs); }
     if (k === 'memory') { // his pairs, one by one, out loud (the clips of the catch game)
       const piled = [...this.mine.querySelectorAll('.pile .gcard')];
       for (let n = 1; n <= this.g.score[0]; n++) this._after(0.5 + n * 0.75, () => { G.speech.say(t('n' + (((n - 1) % 10) + 1)), { rate: 1 }); for (const c of piled.slice((n - 1) * 2, n * 2)) { c.classList.remove('count'); void c.offsetWidth; c.classList.add('count'); } });
@@ -529,7 +544,8 @@ export class Table {
     G.reward(A, 'game', 1, left > 0 ? 1 : 0);
     S.stars = Math.max(0, left - 1);
     G.persist?.();
-    const T = k === 'memory' ? Math.max(END_T, 1.4 + this.g.score[0] * 0.75) : END_T - 1;
+    // (long enough for its whole feeling: the menu cuts what is still waiting)
+    const T = Math.max(k === 'memory' ? Math.max(END_T, 1.4 + this.g.score[0] * 0.75) : END_T - 1, r > 0 ? 5.0 : r === 0 ? 4.2 : 0);
     this._after(T, () => { this.mine.classList.remove('won'); this.theirs.classList.remove('won'); delete this.root.dataset.result; this.showMenu(k); });
   }
 
