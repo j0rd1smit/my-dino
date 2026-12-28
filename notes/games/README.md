@@ -54,8 +54,10 @@ the child's own park can never show it, whatever a save or the address carries (
 - `sim/`: the critic's simulations.
 
 ## Release plan (owner, 28 Dec 2026, after the first play test of the lab)
-- **One game at a time, like the places:** the table arrives early on the unlock tree (a gift box around the third
-  dinosaur, about 10–15 minutes in) with one game; each later game is its own gift further up the tree.
+- **Nothing goes into the real game until the owner has tried it in the lab** (owner, 28 Dec 2026), each game on its own.
+- **One game at a time, like the places:** the table arrives with its first game around the start of the third dinosaur;
+  the later games are spread through the unlock tree, a little on the early side, the easy ones first and the hard ones
+  later (owner, 28 Dec 2026).
 - **A tutorial for each step**, with the hint engine's hands and no words: the park button beckons the first time (a hand
   on it, as for the binoculars); at the table a hand on the game picture; the first few games of each kind show how to
   play (memory: the dinosaur turns two cards first, slowly, then a hand on a card; tic-tac-toe: a hand on a free square,
@@ -73,9 +75,12 @@ the child's own park can never show it, whatever a save or the address carries (
   - *Whose shadow?*: three silhouettes (the album's mystery cards exist), one dinosaur steps out; tap its shadow. Or "where
     is the Stegosaurus?" said aloud, tap it among three.
   - *Copy the song*: the stepping stones (they exist) sing a short tune lit up, he taps it back; the dinosaurs dance.
-  - *Jigsaw*: his own dinosaur's picture in 4 to 9 big pieces; done, it comes alive and roars.
+  - *Jigsaw*: his own dinosaur's picture in 4, 9, 16, 25, then 36 pieces (owner); done, it comes alive and roars.
   - *Big to small*: line up three or four dinosaurs by size (he knows which is the biggest).
-  - *Hide and seek* stays a park game (#21), not a table game.
+  - *Hide and seek* stays a park game (#21), not a table game: a proposal on #176.
+  - Issues: #170 fossil dig, #171 spot the difference, #172 whose shadow, #173 copy the song, #174 jigsaw, #175 big to
+    small, #176 hide and seek, #177 connect four, #178 the level finder (the owner's bandit question). Owner, 28 Dec: likes
+    copy the song, whose shadow, spot the difference and connect four; the fossil dig to be judged when seen.
 
 ## Open, for the owner's play test
 - Where it comes on the unlock tree, when released: the owner wants it "relatively early, not after many hours".
