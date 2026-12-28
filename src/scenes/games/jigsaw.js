@@ -107,6 +107,7 @@ const box = (p) => Math.round(p * (1 + 2 * KN));
  * The frame in the board's top-left corner and a grid of cells in the L-shaped rest (right of it, and below it), one loose
  * piece per cell. The biggest frame (≤ MAX_FRAME) that leaves at least side² cells; null if none does (a tiny board).
  */
+const SPARE = 2; // free cells beyond one per piece (merge of wave 1: on the bigger board 36 pieces used every cell)
 function plan(w, h, side) {
   const n = side * side;
   for (let F = Math.min(w, h, MAX_FRAME + 2 * MARGIN) - 2 * MARGIN; F >= side * 16; F -= 2) {
@@ -119,7 +120,7 @@ function plan(w, h, side) {
     };
     grid(fx + Fp + MARGIN, 0, w, h); // right of the frame, top to bottom
     grid(0, fy + Fp + MARGIN, fx + Fp + MARGIN, h); // below it
-    if (free.length >= n) return { F: Fp, p, c, fx, fy, free, side, w, h };
+    if (free.length >= n + SPARE) return { F: Fp, p, c, fx, fy, free, side, w, h }; // (a cell per piece and a couple spare: room to put one down)
   }
   return null;
 }
