@@ -1,6 +1,9 @@
 # The dinosaur's feelings in the games: a proposal (brainstorm, play test 2, sections B, C, G)
 
-Author: character animation and emotion design. Nothing here is built. It is written against the code as of 28 Dec 2026
+**Built, wave 1 (28 Dec 2026):** priorities 1, 2, 6 and 7, and the pieces wave 2 needs for 3–5 (see "What was built"
+at the end: where the build differs from the sketches below, and why).
+
+Author: character animation and emotion design. Written against the code as of 28 Dec 2026
 (`src/dino/emotes.js`, `src/scenes/table.js`, `src/scenes/games/{connect4,song,hide}.js`, `src/dino/{opponent,connect4}.js`,
 `src/engine/audio.js`, `src/world/fx.js`, `src/dino/actor.js`).
 
@@ -450,3 +453,54 @@ Things to check when building:
 a wrong note plays `headshake` and then `listen` before the replay; the song's end plays `dance`; hide and seek with
 nobody tapping reaches rung 3 (a peek: the hider's `crouch` goes below 0.6) before it pops up. Also an "emotes per
 minute" recorder for the caps.
+
+## What was built (wave 1, 28 Dec 2026)
+
+In the code: `src/dino/emotes.js` (the emotes and `MOODS`), `actor.setMood()` (actor.js ticks the mood after the scene's
+pose, before the emotes), `fx.sweat()` (fx.js, its own `sweat` picture), the voices `hmm`, `gulp`, `sigh` and the sounds
+`wahwah`, `ready` (audio.js), and the table's `feel(kind, elm, delay)` (table.js), which every game calls.
+
+- **The end.** `sad` (6.6 s) replaces `lose`: 0.5 s "oh…" at his pile, the droop and "aww", a slow "no, no" (two sweeps on
+  `lookYaw`), a sigh with a small puff, still sad as its eyes come up, then it shakes it off (4.5–5.0 s) and is a good
+  sport from 5.0 s (smile, nods, a paw, hearts). So the sad lasts **5 s before anything happy** (the brief asked for that;
+  the sketch had 3.9 s). The end waits 7.0 s (`SAD_END`). The menu after his win plays `peek` (a hopeful tilt), never
+  `hop`. The **3rd loss in a row** (and the 6th …: `itLost % 3`, at this table) is `swoon` and then the sad from 4.4 s
+  (its shake-off and good sport), 4.6 s in all. It won: `glad` (a look at his pile at 0.3 s, at him at 1.4 s).
+- **Differences from the sketch, found in screenshots** (phone 844×390 and tablet 1180×820, T. rex):
+  - *Straight at him with the head down, the sad face was all snout* (the eyes went out of view). The sad now looks at
+    his pile for 1 s and then at him, with its head **turned 0.4 rad and dipped 0.14**: a three-quarter face shows the
+    sad lids best.
+  - *The sigh's puff (3 × 0.35) hid its eyes*: 2 × 0.2.
+  - *A drop flicked off the top of the head left the picture*: at the table the head fills its column on a phone, and a
+    drop beside it flies under the table's panel or off the screen. `fx.sweat` puts it **over the eye on one side, in
+    front of the head**, sized by the eye (so it is the same on every kind and stage); it pops out, rises a little and
+    slides away outwards. It reads as the comic sweat drop at the temple, never as a tear.
+- **Moods** (`nervous`, `eager`) are held while he thinks, silent, and end the moment he moves (tic-tac-toe `_mark`,
+  connect four's `drop`, memory's first card). Nervous: worried brows, wide eyes, a small fast fidget and tremble, a
+  sweat drop at 1.6 s and then every 2.5 s (3 at most, the gulp's own drop first); the table darts its look between the
+  danger (every square or column of a fork) and him every 0.8 s while the opponent's skill is under 0.6 (`TELL_S`; at
+  0.6 and up the face alone). Eager: one flick of its eyes to its own winning square.
+- **Reactions**, all through `feel()`: `gulp` (+ nervous; two drops for a fork), `foiled`, `phew`, `aha` (memory, it
+  remembered: then the partner briskly; a guess waits 0.25 s longer), memory's `gave` (its miss showed him a pair whose
+  partner was face up in the last 3 turns: the gulp and nervous on the card it showed; his miss then is `phew`), the
+  close-finish `eager` in memory (≤ 2 pairs left, the score within one: on his turn), and memory's existing ones (`ooh`,
+  `envy`, `oops`, `giggle`, `hmpf`, `hop`, and `tilt`, a 1.2 s `peek` for his miss). `think` plays at the start of its
+  turn ("hmm" every other turn), with a glance at another square or card first (tic-tac-toe, memory); it takes no slot
+  and is skipped while another emote plays. After his tic-tac-toe move without a reaction there is none (the old `peek`
+  went: the thinking face follows at once).
+- **The caps, in `feel()`**: one reaction a move (`moveNo` counts every hand-over, `_next`, and every memory turn; a
+  delayed reaction takes its slot when it is called, not when it plays); every reaction 1.5 s at most (checked in the
+  suite); the gulp's and foiled's sound twice a game, then silent; the same gulp, foiled or envy within 6 s silent; a
+  silent one is the same pose without its voice (`a.hush` before `play`, a one-shot that `play` turns into
+  `emoteHush`; the emotes' sounds go through `voice()`).
+- **For wave 2, not wired yet:** `headshake` (3 swings, 1.2 s) and `headshake2` (2 swings, 0.8 s), keyed on `lookYaw` as
+  a square wave (the pose's smoothing at RATE 7 turns a 1.0 target into about ±0.6 rad); `listen` (0.8 s: up straight,
+  eyes wide, a paw up or a nod, `sfx('ready')` itself; the game moves the look: him, then the first stone); `groove`
+  (4.4 s, a bounce and a lean on every note: the game sets `a._beatT = 0`, `a._beatSide = ±1`); the existing `dance`
+  fits a tune at 0.5 s a note (two bounces a second, checked in its code); `peekout` (1.8 s) and `peekwave` (3 s, a wave
+  or a head bob and a sparkle) for hide and seek's hiders: the emote lifts `crouch` from 1 to 0.45 over the scene's own
+  pose, looks at the camera, chirps and ducks back with a giggle; `sfx('wahwah')`, `sfx('ready')`, voices `hmm`,
+  `gulp`, `sigh` (synthesised in each one's own voice: no clips).
+- **Not built** (priority 8–9 and small bits): micro-life on his turn, the 60 s `stretch`, `flabber`, nods while his
+  pile is counted, the 0.4 s "ooh" before its winning move, candidate glances in connect four, stereo pan.
+

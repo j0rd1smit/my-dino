@@ -29,22 +29,31 @@ the child's own park can never show it, whatever a save or the address carries (
 - **His mark:** a tap on his badge goes round binoculars (the default, owner 28 Dec), an apple, a heart, a star and a flower (saved, `save.games.mark`; on the
   board too). It shows in both games.
 - **Turn and turn about** who starts (owner: "I should sometimes also be able to start"; it used to be the loser).
-- **The dinosaur plays:** it looks at the card it picks ("hmm", its own voice), its footprint comes onto the card's
+- **The dinosaur plays:** it thinks (a tilted head, "hmm" in its own voice every other turn), looks at the card it picks, its footprint comes onto the card's
   corner, it watches the card he turns, giggles only at a card it just saw. His turn the cards breathe; its turn the board
   dims.
 - **Its feelings** (owner, 28 Dec 2026: "they should not always be happy for him if he wins … sad for a few seconds makes
   sense"; emotions review the same day). The table celebrates him (confetti, twinkle, his pile counted); the dinosaur
   shows its own feeling, short, always ending warm and facing him, never sadder over several losses, never a reaction
   when it blocks him:
-  - he wins: `lose` (4.4 s): a look at his pile, a droop with a soft "aww" (`aww` voice) and a sigh puff, a shrug, then a
-    nod, a paw up and two hearts for him; the end screen lasts at least 5 s so all of it shows;
+  - he wins: `sad` (6.6 s, play test 2: "the sad on losing is cut short"): a look at his pile, a droop with "aww", a slow
+    "no, no", a sigh, still sad as its eyes come up to him (a three-quarter face: straight on, the snout hid the sad lids),
+    then it shakes it off and is a good sport (a nod, a paw up, two hearts) after 5 s; the end waits 7 s, and the menu
+    after it tilts its head hopefully instead of hopping. The 3rd loss in a row: a comic `swoon` ("you got me!") and the
+    good sport (never sadder);
   - a draw: `huff` (a funny stamp, a double head shake), a giggle, a cheer;
-  - his pair: `ooh` (surprise, then nods), with a short `envy` face first when he scores twice in a row or leads by two
-    (it used to cheer every pair, five in a row as it lost);
-  - its miss: `oops` ("uh-oh", `uhoh` voice), a grunt or a giggle in turn; its pair: it looks at him, a hop;
-  - it wins: glad, not gloating (a hop, a nuzzle).
-  Still open (nice to have): a thinking face on its turn, "foiled" when he blocks its line, a goodbye wave, a comic flop
-  after three losses in a row instead of another droop, nods while his pile is counted.
+  - it wins: `glad` (a small yay, an impressed nod at his pile, hearts for him), never a gloat;
+  - **during the game** (play test 2: "they should show more throughout the game … sweat and be nervous"), through one
+    table call, `feel(kind, elm)`, which holds the caps (one reaction a move, 1.5 s at most, the gulp's sound twice a
+    game, moods silent): in tic-tac-toe and connect four its move that leaves him a win → `gulp` and the **nervous**
+    mood (worried eyes, a fidget, a sweat drop at its temple now and then, its eyes darting between that square or column
+    and him while its skill is under 0.6); it can win next → **eager** (smiling, a little bounce, one look at its
+    square); he blocks its line → `foiled` ("oh!", a hmpf, a nod for him); he misses his win → `phew` (a deflated sigh,
+    never a smile). Its turn: `think` ("hmm" every other turn, a glance at another square first). Memory: `aha` when it
+    remembers a card, a gulp and nervous when its miss showed him a pair he just saw, eager in a close finish; his pair:
+    `ooh` (with a short `envy` first on a streak); its miss: `oops`, a grunt or a giggle in turn; its pair: a hop.
+    Moods end the moment he moves. All of it: `pt2/emotions.md` ("What was built").
+  Still open (nice to have): small life while he thinks, a goodbye wave, nods while his pile is counted.
 - **Every tap answers:** a card or square that cannot be used now wiggles; during its turn it holds up a paw; a tap on the
   dinosaur is a hello. A palm (two fingers within 150 ms) does nothing; a finger resting on the table blocks nothing.
 - **The opponent** (`src/dino/opponent.js`, pure): one skill `s` per game. His loss: `s −= step`; his win: `s += step/2`
@@ -163,7 +172,7 @@ simulator: `adapt-sketch.mjs`, `adapt-sim-sketch.mjs`).
   small strip under the friend, on the menu only (to choose who to play against). The menu becomes a grid of big
   pictures. **The full-screen button shows under the ✕** at the table and in hide and seek. His mark locks once his
   first piece is down (the connect-four bug can no longer happen).
-- **Feelings** (emotions.md): a longer, clearer sad when he wins (6 s: droop, "aww", a slow "no, no", a sigh, then a good
+- **Feelings** (emotions.md; wave 1 built, 28 Dec 2026, see "What is built" above): a longer, clearer sad when he wins (6 s: droop, "aww", a slow "no, no", a sigh, then a good
   sport) and no "again?" hop right after it; in tic-tac-toe and connect four it gets **nervous** (a sweat drop, eyes
   darting) when he can win next move and **eager** when it can; small reactions (a gulp at its mistake, "foiled" when
   he blocks it, "phew" when he misses his win); never more than one a move.

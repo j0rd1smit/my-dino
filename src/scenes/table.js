@@ -36,6 +36,12 @@ const GAME_STARS = 3; // stars games can pay before he takes care of a dinosaur 
 const DINO_W = 0.3; // the dinosaur's column (a fraction of the width); the table is the rest
 const PORTRAIT_BAND = 0.34; // a tablet held upright: the dinosaur in a band across the top, the table below
 const MAX_CARD = 140, MAX_TTT = 640; // px: a desktop does not get a blown-up phone
+// its feelings during a game (play test 2, notes/games/pt2/emotions.md): feel() plays them, one a move, and holds the caps
+const SAD_END = 7.0, SWOON_END = 4.6; // seconds the end waits when he won: the whole sad (6.6 s), or the 3rd loss in a row's comic swoon and good sport
+const SOUND_CAP = { gulp: 2, foiled: 2 }; // its sound at most this often a game; then the pose alone
+const SAME_GAP = 6; // the same reaction again within this many seconds: silent
+const DART = 0.8; // nervous: its look goes between the danger and him every so often (a tell: only below TELL_S)
+const TELL_S = 0.6;
 const MARKS = ['binoc', 'apple', 'heart', 'star', 'flower']; // his mark: a tap on his badge goes round them; binoculars first (owner, play tests of 27 and 28 Dec 2026)
 /** Round feet (an elephant's print); everybody else walks on three toes. */
 const ROUND_FEET = new Set(['triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'styracosaurus', 'diplodocus']);
@@ -163,7 +169,7 @@ export class Table {
     this.showMenu();
   }
 
-  _release(a) { a.frozen = false; a.lookTime = 1; a.setState('idle'); a.idleFor = 1.2; a.askT = Math.max(a.askT ?? 0, 4); }
+  _release(a) { a.setMood?.(null); a.hush = false; a.frozen = false; a.lookTime = 1; a.setState('idle'); a.idleFor = 1.2; a.askT = Math.max(a.askT ?? 0, 4); }
 
   close() {
     if (!this.root) return;
@@ -243,6 +249,7 @@ export class Table {
   showMenu(last = null) {
     const G = this.game, was = this.kind;
     this._stopPlugin();
+    this._mood(null);
     this.kind = null; this.g = null; this.idle = 0; this.busy = false;
     this.board.innerHTML = ''; this.root.dataset.phase = 'menu';
     this.marker.classList.remove('on');
@@ -271,7 +278,7 @@ export class Table {
         row.append(b);
       }
       this.menu.append(row);
-      if (last) { this._lookAtHim(); this.actor.play('hop', true); } // ("again?": from the friend, not only from a glowing picture)
+      if (last) { this._lookAtHim(); this.actor.play(this.last?.r > 0 ? 'peek' : 'hop', true); } // ("again?": from the friend, not only from a glowing picture; after its loss a hopeful head tilt, never a hop right after the sad: play test 2)
     }
     this.layout();
   }
@@ -352,6 +359,62 @@ export class Table {
   nope(elm) { this._nope(elm); }
   /** A tap of his on the board: the idle clock starts again. False while a palm rests on the table (the tap does nothing). */
   touched() { if (this._palm()) return false; this.idle = 0; this._nudged = false; return true; } // (another 20 s untouched: another nudge)
+  /**
+   * Its feelings during a game, from the table and the games (play test 2, notes/games/pt2/emotions.md). One place for
+   * the caps: one reaction a move (the first one wins), each 1.5 s at most (the end is the only long feeling), the gulp's and the foiled's sound at
+   * most twice a game, the same one again within SAME_GAP seconds silent, moods silent after they start. Any call but a
+   * mood or `think` ends the mood (his move ends it).
+   *   moods (held while he thinks): 'nervous' (he can win next move: a gulp, a sweat drop, eyes darting between elm and
+   *     him; elm may be a list, a fork), 'eager' (it can win next move: an eye flick to elm), 'calm' (no mood, nothing);
+   *   'gave' (memory: its miss showed him a pair: the gulp, then nervous at elm);
+   *   reactions: 'gulp', 'foiled' (he blocked its line), 'phew' (he missed his win), 'aha' (memory: it remembers), 'ooh',
+   *     'envy' (then ooh), 'oops', 'giggle', 'hmpf', 'hop', 'tilt' (a curious look);
+   *   'think' (its turn: no slot; "hmm" every other turn; skipped while another emote plays).
+   * delay: play it that much later (the slot is taken now). Returns true when it plays.
+   */
+  feel(kind, elm = null, delay = 0) {
+    const G = this.game, A = this.actor;
+    if (!A || !this.kind || this.root?.dataset.phase === 'end') return false;
+    const els = (Array.isArray(elm) ? elm : [elm]).filter(Boolean), F = this.felt;
+    if (kind === 'think') {
+      if (A.emote) return false;
+      A.hush = (F.think = (F.think ?? 0) + 1) % 2 === 0; // ("hmm" every other turn; the others silent)
+      A.play('think', true);
+      return true;
+    }
+    if (kind !== 'eager' || A.mood !== 'eager') this._mood(null);
+    if (kind === 'calm') return true;
+    if (kind === 'eager') { this._mood('eager', els); F.log.push({ kind, move: this.moveNo, t: G.time }); return true; }
+    if (F.slot === this.moveNo) { if (kind === 'nervous' || kind === 'gave') this._mood('nervous', els); return false; } // (one reaction a move; a mood still comes, silently)
+    F.slot = this.moveNo;
+    const emote = kind === 'nervous' || kind === 'gave' ? 'gulp' : kind;
+    let hush = G.time - (F.at[emote] ?? -99) < SAME_GAP && ['gulp', 'foiled', 'envy'].includes(emote);
+    if ((F.n[emote] ?? 0) >= (SOUND_CAP[emote] ?? 1e9)) hush = true;
+    if (!hush) F.n[emote] = (F.n[emote] ?? 0) + 1;
+    F.at[emote] = G.time;
+    F.log.push({ kind, emote, move: this.moveNo, t: G.time, hush });
+    const run = () => {
+      if (!this.actor || this.actor !== A || this.root?.dataset.phase === 'end') return;
+      if (emote === 'hmpf') { if (!hush) A.say('hmpf'); return; }
+      A._drops = els.length >= 2 ? 2 : 1; // (a fork: two drops)
+      A.hush = hush;
+      if (emote === 'envy') { A.play('envy', true); this._after(0.3, () => this.actor === A && A.play('ooh', true)); } // (0.3 + 1.2 s: the cap)
+      else A.play(emote, true);
+      if (kind === 'nervous' || kind === 'gave') this._mood('nervous', els);
+    };
+    if (delay > 0) this._after(delay, run); else run();
+    return true;
+  }
+
+  /** A held feeling (emotes.js MOODS) with its look: nervous darts between the danger and him; eager flicks once to its square. Below TELL_S only. */
+  _mood(name, els = []) {
+    const A = this.actor;
+    if (!A) return;
+    A.setMood?.(name);
+    const tell = (this.g?.s ?? 0) < TELL_S && els.length > 0;
+    this.dart = name ? { els, k: 0, t: 0.5, flicks: tell ? (name === 'nervous' ? 1e9 : 1) : 0 } : null;
+  }
+
   /** The other's turn. */
   pass() { this.turn = 1 - this.turn; this._next(); }
   /** The game is over (the plugin's result says how): the feelings, the star, then the menu. */
@@ -375,6 +438,7 @@ export class Table {
     const G = this.game, m = this._rec(k), s = O.playSkill(m);
     this.rec = m; // (cleaned once here: the end and leaving move this same object, never a fresh copy)
     this.kind = k; this.idle = 0; this.waits = []; this.busy = false; this.turnNo = 0; this.hisRun = 0;
+    this.moveNo = 0; this.felt = { n: {}, at: {}, log: [], slot: -1 }; this._danger = null; this._mood(null); // (its feelings: feel())
     this.menu.innerHTML = ''; this.board.innerHTML = '';
     this.root.dataset.phase = k;
     for (const p of this.root.querySelectorAll('.pile')) p.innerHTML = '';
@@ -431,8 +495,17 @@ export class Table {
   _next() {
     this._sides(this.turn);
     this.busy = this.turn === 1;
-    if (this.turn === 1) this._after(0.7, () => (this.plugin ? this.plugin.dinoTurn(this) : this.kind === 'memory' ? this._dinoCards() : this._dinoCell()));
-    else this._lookAtHim();
+    this.moveNo = (this.moveNo ?? 0) + 1; // (a new move: room for one reaction)
+    if (this.turn === 1) {
+      this.feel('think'); // (its turn: a thinking face, "hmm" every other turn)
+      const free = this.kind === 'ttt' ? this.cells.filter((_, i) => this.g.b[i] == null) : this.kind === 'memory' ? this.cards.filter((_, i) => !this.g.gone[i]) : [];
+      if (free.length > 1) this._after(0.25, () => this.turn === 1 && this._lookAt(free[Math.floor(this.rnd() * free.length)])); // (a glance at another square first: it weighs it up)
+      this._after(0.7, () => (this.plugin ? this.plugin.dinoTurn(this) : this.kind === 'memory' ? this._dinoCards() : this._dinoCell()));
+    } else {
+      this._lookAtHim();
+      // memory, a close finish (two pairs or fewer left, the score within one): eager, both of them on the edge of their seats
+      if (this.kind === 'memory' && !this.actor?.mood && this.g.gone.filter((x) => !x).length <= 4 && Math.abs(this.g.score[0] - this.g.score[1]) <= 1) this.feel('eager');
+    }
   }
 
   _sides(turn) {
@@ -464,6 +537,7 @@ export class Table {
     if (this.kind !== 'memory' || this._palm()) return;
     if (this.busy || this.turn !== 0 || g.gone[i] || this.up.includes(i)) { if (!g.gone[i]) this._nope(this.cards[i]); return; }
     this.idle = 0;
+    if (this.up.length === 0 && this.actor?.mood) this._mood(null); // (his move: the mood ends)
     this._flip(i, true);
     this.up.push(i);
     this.actor && this._lookAt(this.cards[i]); // (it watches the card he turns)
@@ -477,16 +551,18 @@ export class Table {
   _settle(who, silly = false) {
     const G = this.game, [a, b] = this.up, pair = O.turnOver(this.g, who, a, b), A = this.actor;
     this.turnNo++;
+    this.moveNo++; // (a pair is another go: each turn of two cards is a move)
+    const danger = this._danger; this._danger = null;
     if (pair) {
       const [sp] = this.cardPics[this.g.faces[a]];
       this._after(SHOW_PAIR * 0.3, () => {
         G.audio.sfx('chime'); G.speech.say(dinoText(sp).say);
         this._lookAtHim(); // (its pair too: "did you see?")
-        if (who === 1) { A?.play('hop', true); return; }
+        if (who === 1) { this.feel('hop'); return; }
         // his pair: impressed, not a full cheer for every pair (it cheered five times in a row as it lost: emotions review);
         // a short "aww" face first when he scores again and again or leads by two
         this.hisRun = (this.hisRun ?? 0) + 1;
-        if (this.hisRun >= 2 || this.g.score[0] - this.g.score[1] >= 2) { A?.play('envy', true); this._after(0.6, () => A?.play('ooh', true)); } else A?.play('ooh', true);
+        this.feel(this.hisRun >= 2 || this.g.score[0] - this.g.score[1] >= 2 ? 'envy' : 'ooh');
       });
       this._after(SHOW_PAIR, () => {
         this._toPile(who, a); this._toPile(who, b); this.up = [];
@@ -497,8 +573,13 @@ export class Table {
       });
     } else {
       // its miss: "uh-oh", a grunt or a giggle in turn (the same grunt every time, nothing to see: emotions review)
-      if (who === 1) this._after(0.5, () => { const n = (this.missN = (this.missN ?? 0) + 1) % 3; if (silly || n === 2) A?.play('giggle', true); else if (n === 1) A?.play('oops', true); else A?.say('hmpf'); });
-      else { this.hisRun = 0; this._after(0.4, () => A?.play('peek', true)); } // (his miss: "ooh")
+      if (who === 1) {
+        // its miss showed him a pair he saw a moment ago (the partner face up in the last 3 turns: a toddler remembers that
+        // much): a gulp, and nervous on his turn, its eyes on the card it just showed; else "uh-oh", a grunt or a giggle in turn
+        const x = [a, b].find((c) => { const p = this.g.faces.findIndex((f, j) => f === this.g.faces[c] && j !== c && j !== a && j !== b && !this.g.gone[j]); return p >= 0 && this.seenAt[p] >= this.turnNo - 3; });
+        if (x != null) { this._danger = { card: x }; this.feel('gave', this.cards[x], 0.5); }
+        else { const n = (this.missN = (this.missN ?? 0) + 1) % 3; this.feel(silly || n === 2 ? 'giggle' : n === 1 ? 'oops' : 'hmpf', null, 0.5); }
+      } else { this.hisRun = 0; this.feel(danger ? 'phew' : 'tilt', null, 0.4); } // (his miss: a curious look; the pair it gave away and he missed: phew)
       this._after(who === 1 ? SHOW_DINO_MISS : SHOW_MISS, () => {
         this._flip(a, false); this._flip(b, false); this.up = [];
         G.audio.sfx('pop', { gain: 0.4 });
@@ -521,13 +602,14 @@ export class Table {
     if (!this.root || this.kind !== 'memory' || !this.actor) return;
     const g = this.g, A = this.actor;
     const know = O.recall(g, this.rnd), a = O.firstCard(g, know, this.rnd);
-    A.say('sniff'); // ("hmm …")
-    this._lookAt(this.cards[a]);
+    this._lookAt(this.cards[a]); // (its "hmm" is the thinking face's, at the start of its turn)
     this._point(a, () => {
       this._flip(a, true); this.game.audio.sfx('tap', { gain: 0.5 }); g.seen[a] = true;
       const { b } = O.secondCard(g, know, a, this.rnd);
       const silly = this.seenAt[b] >= this.turnNo - 2; // (it giggles at itself only when it just saw that card: late in a game every card has been seen once)
-      this._after(0.75, () => { this._lookAt(this.cards[b]); this._point(b, () => { this._flip(b, true); this.game.audio.sfx('tap', { gain: 0.5 }); this.up = [a, b]; this._settle(1, silly); }); });
+      const knew = know.has(b) && g.faces[b] === g.faces[a];
+      if (knew) this.feel('aha'); // ("aha, I remember!": then it turns the partner briskly; a guess takes a moment longer)
+      this._after(knew ? 0.75 : 1.0, () => { this._lookAt(this.cards[b]); this._point(b, () => { this._flip(b, true); this.game.audio.sfx('tap', { gain: 0.5 }); this.up = [a, b]; this._settle(1, silly); }); });
     });
   }
 
@@ -549,22 +631,31 @@ export class Table {
 
   _mark(i, who) {
     const G = this.game, b = this.g.b;
+    const hisWin = O.finishing(b, 0), itsWin = O.finishing(b, 1); // (before the move: whose line was open)
     b[i] = who;
     const c = this.cells[i];
     if (who === 0) c.append(markPic(this.myMark)); else c.innerHTML = footSvg(this.actor.data.sp);
     c.classList.add('set', who === 0 ? 'me' : 'it');
     G.audio.sfx(who === 0 ? 'plop' : 'thump', { gain: 0.6 });
-    if (who === 0) { this._lookAt(c); this._after(0.4, () => this.actor?.play('peek', true)); }
-    if (O.tttOver(b)) { this.busy = true; const L = O.lineOf(b); if (L) for (const j of L) this.cells[j].classList.add('line'); this._after(1.0, () => this._end()); return; }
+    if (who === 0) this._lookAt(c);
+    if (O.tttOver(b)) { this.busy = true; this._mood(null); const L = O.lineOf(b); if (L) for (const j of L) this.cells[j].classList.add('line'); this._after(1.0, () => this._end()); return; }
+    if (who === 0) { // his move (the mood ends): he blocked its line → foiled; he missed his win → phew
+      if (itsWin >= 0 && i === itsWin) this.feel('foiled', null, 0.3); else if (hisWin >= 0 && i !== hisWin) this.feel('phew', null, 0.3); else this.feel('calm'); // (else its thinking face follows)
+    } else { // its move: he can win next move → nervous (a fork: both squares); it can → eager. Its own block: nothing
+      const his = this._open(0);
+      if (his.length) this.feel('nervous', his.map((j) => this.cells[j])); else { const k = O.finishing(b, 1); if (k >= 0) this.feel('eager', this.cells[k]); }
+    }
     this.turn = 1 - who;
     this._next();
   }
 
+  /** Tic-tac-toe: every square where `who` would finish a line now. */
+  _open(who) { const b = this.g.b; return b.map((x, i) => i).filter((i) => b[i] == null && O.LINES.some((L) => L.includes(i) && L.every((j) => j === i || b[j] === who))); }
+
   _dinoCell() {
     if (!this.root || this.kind !== 'ttt' || !this.actor) return;
     const i = O.tttMove(this.g.b, this.g.s, this.rnd);
-    this.actor.say('sniff');
-    this._lookAt(this.cells[i]);
+    this._lookAt(this.cells[i]); // (its "hmm" is the thinking face's)
     this._point(i, () => this._mark(i, 1));
   }
 
@@ -581,15 +672,24 @@ export class Table {
     this.last = { game: k, r, s: m.s };
     if (P && !P.turns) return this._endTogether(P, r);
     this._sides(null);
+    this._mood(null);
     this.root.dataset.phase = 'end'; this.root.dataset.result = r > 0 ? 'me' : r < 0 ? 'it' : 'tie';
     this._lookAtHim();
     if (r >= 0) { this.mine.classList.add('won'); this._confetti(this.mine); }
     if (r <= 0) this.theirs.classList.add('won');
-    // he won: the table celebrates him; the dinosaur is disappointed for a moment (a look at his pile, a droop, "aww"), then a
-    // good sport: a shrug, a nod and a paw for him (owner, 28 Dec 2026). It won: glad, never gloating (a hop, a nuzzle).
+    // he won: the table celebrates him; the dinosaur is sad, long enough to see (owner, play test 2: "the sad on losing is cut
+    // short"): a look at his pile, a droop and "aww", a slow "no, no", a sigh, still sad as its eyes come up to him; then it
+    // shakes it off and is a good sport (a nod, a paw, hearts) after 5 s. The 3rd loss in a row is a comic swoon instead
+    // ("you got me!"), never sadder. It won: glad, never gloating (a small yay, an impressed nod at his pile, hearts for him).
     // A draw: a funny huff, a giggle, a cheer.
-    if (r > 0) { G.audio.sfx('twinkle'); this._lookAt(this.mine); A.play('lose', true); this._after(2.9, () => this._lookAtHim()); }
-    else if (r < 0) { G.audio.sfx('chime', { gain: 0.6 }); A.play('hop', true); this._after(1.2, () => A.play('nuzzle', true)); }
+    let swoon = false;
+    this.itLost = r > 0 ? (this.itLost ?? 0) + 1 : r < 0 ? 0 : this.itLost ?? 0; // (its losses in a row at this table)
+    if (r > 0) {
+      G.audio.sfx('twinkle'); this._lookAt(this.mine);
+      swoon = this.itLost % 3 === 0;
+      if (swoon) { A.play('swoon', true); this._after(1.6, () => { if (this.actor !== A) return; A.play('sad', true); A.emoteT = 4.4; A._ph = 3; }); this._after(1.2, () => this._lookAtHim()); } // (then the sad's own shake-off and good sport)
+      else { A.play('sad', true); this._after(1.0, () => this._lookAtHim()); } // (a look at his pile, then its sad face to him: turned to the pile it was a profile)
+    } else if (r < 0) { G.audio.sfx('chime', { gain: 0.6 }); A.play('glad', true); this._after(0.3, () => this._lookAt(this.mine)); this._after(1.4, () => this._lookAtHim()); }
     else { G.audio.sfx('twinkle'); A.play('huff', true); this._after(1.2, () => A.play('giggle', true)); this._after(2.6, () => A.play('cheer', true)); this._confetti(this.theirs); }
     if (k === 'memory') { // his pairs, one by one, out loud (the clips of the catch game)
       const piled = [...this.mine.querySelectorAll('.pile .gcard')];
@@ -601,7 +701,7 @@ export class Table {
     this._payStar();
     const extra = P?.end?.(this, r) ?? 0;
     // (long enough for its whole feeling: the menu cuts what is still waiting)
-    const T = extra + Math.max(k === 'memory' ? Math.max(END_T, 1.4 + this.g.score[0] * 0.75) : END_T - 1, r > 0 ? 5.0 : r === 0 ? 4.2 : 0);
+    const T = extra + Math.max(k === 'memory' ? Math.max(END_T, 1.4 + this.g.score[0] * 0.75) : END_T - 1, r > 0 ? (swoon ? SWOON_END : SAD_END) : r === 0 ? 4.2 : 0);
     this._after(T, () => { this.mine.classList.remove('won'); this.theirs.classList.remove('won'); delete this.root.dataset.result; this.showMenu(k); });
   }
 
@@ -655,6 +755,11 @@ export class Table {
     const G = this.game;
     for (const w of this.waits.splice(0)) { w.t -= dt; if (w.t > 0) this.waits.push(w); else if (w.kind === this.kind || w.kind == null || this.root.dataset.phase === 'end') w.fn(); }
     this.idle += dt;
+    const D = this.dart; // a mood's look: nervous between the danger and him, eager one flick to its square (his turn only)
+    if (D && this.turn === 0 && this.actor?.mood && (D.t -= dt) <= 0) {
+      D.k++; D.t = DART;
+      if (D.k % 2 && D.flicks > 0) { D.flicks--; this._lookAt(D.els[((D.k - 1) / 2) % D.els.length]); } else this._lookAtHim();
+    }
     if (this.plugin && this.root.dataset.phase !== 'end') this.plugin.tick?.(this, dt);
     if (this.kind && this.turn === 0 && !this.busy) {
       if (this.idle > NUDGE && !this._nudged) { this._nudged = true; this._nudge(); }
@@ -750,6 +855,7 @@ export class Table {
     return { via: this.via, kind: this.kind, actor: this.actor?.data.id ?? null, turn: this.turn, busy: !!this.busy, phase: this.root?.dataset.phase,
       faces: this.kind === 'memory' ? [...this.g.faces] : null, gone: this.kind === 'memory' ? [...this.g.gone] : null, board: this.kind === 'ttt' ? [...this.g.b] : null,
       score: this.kind === 'memory' ? [...this.g.score] : null, last: this.last ?? null, games: this.game.save.games ?? null,
-      lab: this.plugin && this.g ? this.plugin.state(this) : null, all: allGames() };
+      lab: this.plugin && this.g ? this.plugin.state(this) : null, all: allGames(),
+      mood: this.actor?.mood ?? null, felt: this.felt?.log ?? [], moveNo: this.moveNo ?? 0, itLost: this.itLost ?? 0 };
   }
 }

@@ -74,6 +74,8 @@ export async function gamesSteps({ browser, base, check }) {
   await until(`${T('phase')} === 'menu'`, 20000);
   mem.dino = await state('window.__dino');
   mem.cards = deal.faces.length; mem.starsAfter = await state('game.save.stars');
+  const felt = await state(`game.table.state.felt`), memSlots = felt.filter((f) => f.kind !== 'eager').map((f) => f.move);
+  check('games lab · memory: its reactions go through the table\'s feel() (its turn thinks; a miss, a pair: one reaction a move at most)', felt.length >= 2 && new Set(memSlots).size === memSlots.length, JSON.stringify(felt));
   const m1 = await state(`({ s: game.table.state, again: document.querySelector('.ggame')?.dataset.game, againCls: document.querySelector('.ggame')?.classList.contains('again'), piles: [...document.querySelectorAll('.gside .pile')].map((p) => p.childElementCount) })`);
   const rec = m1.s.games.memory;
   check('games lab: memory is played to the end with real rules (5 pairs to start; his miss passes the turn, the dinosaur turns two cards, a pair is another go; a finger resting on the table blocks nothing); one star for it; the record moves by the result (and the dinosaur starts the next), and the game he played glows in its place at the table',
@@ -83,24 +85,48 @@ export async function gamesSteps({ browser, base, check }) {
   // stars: a finished game pays one, three at most until he takes care of a dinosaur (a wish done)
   const cap = JSON.parse(await state(`(() => {
     const T = game.table, got = [], S = game.save.games; S.stars = null; // (the memory game above used one)
-    for (let k = 0; k < 4; k++) { const s0 = game.save.stars; T.kind = 'memory'; T.g = { score: [1, 0], faces: [], gone: [], s: 0.2 }; T.root.dataset.phase = 'memory'; T._end(); got.push(game.save.stars - s0); }
+    for (let k = 0; k < 4; k++) { const s0 = game.save.stars; T.itLost = 0; T.kind = 'memory'; T.g = { score: [1, 0], faces: [], gone: [], s: 0.2 }; T.root.dataset.phase = 'memory'; T._end(); got.push(game.save.stars - s0); }
     const left = S.stars; game.wishes._pay(game.table.actor, 'love');
     return JSON.stringify({ got, left, after: S.stars });
   })()`));
   await until(`${T('phase')} === 'menu'`, 20000);
   check('games lab: a finished game pays a star, three at most until he takes care of a dinosaur again (a wish done)', JSON.stringify(cap.got) === '[1,1,1,0]' && cap.left === 0 && cap.after == null, JSON.stringify(cap));
 
-  // its feelings at the end: he won → disappointed for a moment, then a good sport (a 4.4 s emote, all of it before the
-  // menu); a draw → a huff; it won → glad (a hop)
+  // its feelings at the end (play test 2: "the sad on losing is cut short"; "too happy even if they lose"): he won → sad,
+  // at least 5 s before anything happy (its smile), all of it before the menu, and the menu after it has no hop (a hopeful
+  // head tilt); a draw → a huff; it won → glad (never a gloat); the 3rd loss in a row → a comic swoon, then the good sport
   const feel = {};
+  await until(`game.table.waits.length === 0`, 20000); // (the star steps above ended four games at once: all their menus have come)
+  await state(`(game.table.itLost = 0, 1)`);
   for (const [name, score] of [['won', [3, 1]], ['draw', [2, 2]], ['lost', [1, 3]]]) {
-    feel[name] = JSON.parse(await state(`(() => { const T = game.table; T.kind = 'memory'; T.g = { score: ${JSON.stringify(score)}, faces: [], gone: [], s: 0.2 }; T.root.dataset.phase = 'memory'; T._end(); return JSON.stringify({ emote: T.actor.emoteName, t0: game.time }); })()`));
-    if (name === 'won') await until(`game.time - ${feel.won.t0} > 4.5`, 20000), feel.won.at45 = await state(`game.table.actor.emote ? game.table.actor.emoteName : null`), feel.won.phase45 = await state(T('phase'));
+    feel[name] = JSON.parse(await state(`(() => { const T = game.table, A = T.actor; T.kind = 'memory'; T.g = { score: ${JSON.stringify(score)}, faces: [], gone: [], s: 0.2 }; T.root.dataset.phase = 'memory';
+      const t0 = game.time; window.__smile = null; window.__sadTo = 0; window.__menuEmote = null;
+      window.__fw = game.every(() => { const d = game.time - t0; if (__smile == null && A.model.pose.lidL > 0.3) __smile = d; if (A.emote && A.emoteName === 'sad') __sadTo = d; if (__menuEmote == null && T.root.dataset.phase === 'menu') __menuEmote = A.emoteName; });
+      T._end(); return JSON.stringify({ emote: A.emoteName, t0 }); })()`));
     await until(`${T('phase')} === 'menu'`, 20000);
-    feel[name].menuAfter = +(await state(`game.time - ${feel[name].t0}`)).toFixed(1);
+    Object.assign(feel[name], await state(`(game.unwatch(__fw), { menuAfter: +(game.time - ${feel[name].t0}).toFixed(1), smile: __smile == null ? null : +__smile.toFixed(2), sadTo: +__sadTo.toFixed(1), menuEmote: __menuEmote })`));
   }
-  check('games lab: its feelings at the end: when he wins it is sad for a moment and then a good sport (all before the menu comes back); a draw is a funny huff; when it wins it hops',
-    feel.won.emote === 'lose' && feel.won.at45 !== 'lose' && feel.won.phase45 === 'end' && feel.won.menuAfter >= 4.8 && feel.won.menuAfter < 6.5 && feel.draw.emote === 'huff' && feel.lost.emote === 'hop', JSON.stringify(feel));
+  check('games lab: its feelings at the end: when he wins it is sad (a droop, a slow "no, no", a sigh) for at least 5 s before anything happy, then a good sport, all before the menu, and the menu after it does not hop (a hopeful tilt); a draw is a funny huff; when it wins it is glad (and the menu hops "again?")',
+    feel.won.emote === 'sad' && feel.won.smile >= 5 && feel.won.sadTo >= 6 && feel.won.menuAfter >= 6.6 && feel.won.menuAfter < 8.5 && feel.won.menuEmote === 'peek'
+      && feel.draw.emote === 'huff' && feel.lost.emote === 'glad' && feel.lost.menuEmote === 'hop', JSON.stringify(feel));
+  const swoon = JSON.parse(await state(`(() => { const T = game.table, A = T.actor; T.itLost = 2; T.kind = 'memory'; T.g = { score: [3, 1], faces: [], gone: [], s: 0.2 }; T.root.dataset.phase = 'memory'; T._end(); return JSON.stringify({ emote: A.emoteName, t0: game.time, run: T.itLost }); })()`));
+  await until(`game.time > ${swoon.t0} + 1.9`, 10000);
+  swoon.then = await state(`game.table.actor.emoteName`);
+  await until(`${T('phase')} === 'menu'`, 20000);
+  swoon.menuAfter = +(await state(`game.time - ${swoon.t0}`)).toFixed(1);
+  check('games lab: the 3rd loss in a row is a comic swoon ("you got me!"), never sadder, then the good sport', swoon.emote === 'swoon' && swoon.run === 3 && swoon.then === 'sad' && swoon.menuAfter >= 4 && swoon.menuAfter < 6, JSON.stringify(swoon));
+  const { EMOTES } = await import('../src/dino/emotes.js');
+  const long = ['think', 'aha', 'gulp', 'phew', 'foiled', 'ooh', 'oops', 'giggle', 'hop', 'tilt', 'headshake', 'headshake2', 'listen'].filter((k) => !EMOTES[k] || EMOTES[k].dur > 1.5);
+  check('games lab: its reactions in the middle of a game are 1.5 s at most (the end is the only long feeling)', !long.length && EMOTES.envy.dur <= 0.6, JSON.stringify(long));
+  // the pieces for wave 2 (copy the song, hide and seek) play without an error: each emote for a moment, the new sounds and voices
+  const w2 = [];
+  for (const k of ['headshake', 'headshake2', 'listen', 'groove', 'dance', 'peekout', 'peekwave']) {
+    await state(`(() => { const A = game.table.actor; A.play(${JSON.stringify(k)}, true); A._beatT = 0; A._beatSide = -1; game.audio.sfx('wahwah'); game.audio.sfx('ready'); for (const v of ['hmm', 'gulp', 'sigh']) A.say(v); })()`);
+    await state(`game.time`).then((t) => until(`game.time > ${t} + 0.6`, 5000));
+    w2.push(await state(`game.table.actor.emoteName`));
+  }
+  check('games lab: the feelings for wave 2 play (headshake, listen, groove, dance, a hider\'s peek; the wah-wah, ding-ding, hmm, gulp and sigh)', w2.join() === 'headshake,headshake2,listen,groove,dance,peekout,peekwave' && !errs.length, JSON.stringify({ w2, page: errs }));
+  await until(`!game.table.actor.emote`, 10000);
 
   // tic-tac-toe: he takes his win when he has one, blocks the dinosaur's, else the first free square
   await tap('.ggame[data-game="ttt"]');
@@ -119,6 +145,35 @@ export async function gamesSteps({ browser, base, check }) {
   const marks = await state(`({ saved: game.save.games.mark, badge: !!document.querySelector('.gside.me .who canvas') })`);
   check('games lab: tic-tac-toe is played to the end (his mark, its footprints, turn about); a tap on his badge changes his mark (binoculars first, then an apple, saved); the record moves', t1.games.ttt && t1.games.ttt.won + t1.games.ttt.lost + t1.games.ttt.tied === 1 && t1.last?.game === 'ttt' && mark?.mark === 'apple' && mark.cells >= 1 && marks.saved === 'apple' && !errs.length,
     JSON.stringify({ ttt: t1.games.ttt, last: t1.last, mark, marks, page: errs }));
+
+  // its feelings during tic-tac-toe (play test 2): its move leaves his win open → a gulp, a sweat drop and the nervous
+  // mood, its eyes darting between that square and him; his move ends it (he misses: phew); one reaction a move at most.
+  // (He starts; it plays its easiest with a fixed die: 0 → it 8, 1 → it 4, and his win at 2 stays open.)
+  await state(`(() => { const T = game.table; game.save.games.ttt.childFirst = true; T.rnd = () => 0.99; T.palmUntil = 0; T.start('ttt'); T.g.s = 0.1; })()`);
+  const nerv = { sweat0: await state('game.fx.sweats ?? 0'), looks: [] };
+  const hisTurn = `${T('phase')} !== 'ttt' || (${T('turn')} === 0 && !${T('busy')})`;
+  for (const i of [0, 1]) { await until(hisTurn, 30000); await tap(`.gcell[data-i="${i}"]`); await until(`${T('turn')} === 1 || ${T('phase')} !== 'ttt'`, 10000); }
+  await until(hisTurn, 30000);
+  nerv.board = await state(T('board')); nerv.mood = await state(T('mood'));
+  await state(`(() => { const T = game.table, A = T.actor, c = T.cells[2]; window.__lk = { dart: 0, him: 0 }; window.__lw = game.every(() => { const t = A.lookTarget; if (!t) return; if (t === game.camera.position) __lk.him++; else __lk.dart++; }); })()`);
+  await until(`game.fx.sweats > ${nerv.sweat0}`, 6000).catch(() => {});
+  await state(`game.time`).then((t) => until(`game.time > ${t} + 2`, 6000));
+  nerv.sweats = await state(`game.fx.sweats - ${nerv.sweat0}`); nerv.look = await state(`(game.unwatch(__lw), __lk)`);
+  await tap('.gcell[data-i="5"]'); // (he misses his win)
+  nerv.after = await state(T('mood'));
+  await until(`${T('turn')} === 1 || ${T('phase')} !== 'ttt'`, 10000);
+  await until(hisTurn, 30000);
+  nerv.again = await state(T('mood'));
+  await tap('.gcell[data-i="2"]'); // (now he takes it)
+  await until(`${T('phase')} === 'end'`, 10000);
+  nerv.felt = await state(T('felt')); nerv.end = await state(`game.table.actor.emoteName`);
+  await state(`(game.table.rnd = Math.random, 1)`);
+  const slots = nerv.felt.filter((f) => f.kind !== 'eager').map((f) => f.move);
+  check('games lab · tic-tac-toe: its move leaves his win open → nervous (a gulp, a sweat drop, its eyes darting between that square and him); his move ends it (a miss: phew); one reaction a move at most; his win: sad',
+    JSON.stringify(nerv.board) === '[0,0,null,null,1,null,null,null,1]' && nerv.mood === 'nervous' && nerv.sweats >= 1 && nerv.look.dart > 0 && nerv.look.him > 0 && nerv.after === null
+      && nerv.again === 'nervous' && nerv.felt.some((f) => f.kind === 'phew') && nerv.felt.filter((f) => f.kind === 'nervous').length === 2 && new Set(slots).size === slots.length && nerv.end === 'sad' && !errs.length,
+    JSON.stringify({ ...nerv, page: errs }));
+  await until(`${T('phase')} === 'menu'`, 20000);
 
   // the red cross in the middle of a game: back to the park, the camera too; the dinosaur free again
   await tap('.ggame[data-game="memory"]');

@@ -2331,3 +2331,25 @@ file. Two adversarial reviews (structure, break) then found what the per-game te
   children of any element with the class `right` while the table is open; don't name a game's element `right`.
 - **Tune an opponent against a random child, not only a sensible one.** Connect four at its easiest still took a win
   30 % of the time: a child tapping at random lost 70 % of games. Its easiest now takes a win 5 % of the time.
+
+## The dinosaur's feelings at the games table (play test 2, wave 1, 28 Dec 2026)
+
+- **Look at a feeling in screenshots before you tune numbers.** Three of the sketch's choices failed on the first phone
+  shots (844×390): (1) the sad with its head down *straight at him* showed a T. rex's snout and hid its eyes; a
+  three-quarter face (`lookYaw` 0.4, a small dip) shows the sad lids best. (2) The sigh's puff (3 × 0.35) covered the
+  eyes. (3) A sweat drop flicked off the top of the head left the picture: on a phone the head fills its column, and
+  anything beside it flies under the table's panel or off the screen. Place particles for the table **from the eye**
+  (`model.eyes[].socket`), a little in front of the head, sized by the eye radius: it then reads the same on every kind
+  and stage. A screenshot sequence at fixed game times: `game.fast = 0`, then `game.advanceUntil(() => game.time >= t)`
+  and `page.screenshot` (the loop still draws, but no longer steps).
+- **The pose's smoothing eats fast swings.** `lookYaw` follows its target at RATE 7 (a first-order lag): a 2.5 Hz sine of
+  0.6 rad comes out at about 0.25. For a big "no-no-no" key a square wave instead (its peak is A·tanh(RATE·h/2) for a
+  half-period h: a 1.0 target with h 0.2 s gives about ±0.6). Slow sweeps (the sad's 1.4 Hz "no, no") lose less (×0.6).
+- **A "silent this time" flag must belong to one emote.** A sticky `actor.hush` raced: a reaction's voice comes up to
+  0.5 s into its emote, and the next feeling (its thinking face) had already flipped the flag. `hush` is now a one-shot
+  that `play()` turns into `emoteHush` for the emote it starts; the emotes' sounds go through `voice()`.
+- **A delayed reaction takes its slot when it is asked for, not when it plays.** "One reaction a move" with a 0.3 s delay
+  counted the reaction to his move against the dinosaur's next move (the turn had passed meanwhile) and refused its gulp.
+- **A smoke step that calls `_end()` several times in a row leaves a menu behind for each one**, at each call's own end
+  time. With different end times (a swoon is shorter than the sad) the later menus fell into the next step: wait for
+  `game.table.waits.length === 0` before measuring an end.

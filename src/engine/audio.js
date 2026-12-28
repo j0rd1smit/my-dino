@@ -141,7 +141,7 @@ export class AudioSys {
    * Dinosaur voice.
    * @param {string} type  key of VOICES
    * @param {number} stage 0 baby … 2 adult
-   * @param {string} kind  roar | happy | chirp | giggle | purr | yawn | no | sniff | burp | snore | hungry | grr | hmpf | ow | achoo | call
+   * @param {string} kind  roar | happy | chirp | giggle | purr | yawn | no | sniff | burp | snore | hungry | grr | hmpf | aww | uhoh | hmm | gulp | sigh | ow | achoo | call
    */
   voice(type, stage, kind, delay = 0, seed = 0) {
     if (!this.ready) return;
@@ -200,6 +200,18 @@ export class AudioSys {
       case 'uhoh': // (the games table, its own miss) two quick notes, down: "uh-oh"
         this._vocal({ ...base, dur: 0.14, gain: 0.22, rough: 0, noise: v.noise * 0.3, glide: [[0, 1.6], [1, 1.7]] }, t);
         this._vocal({ ...base, dur: 0.24, gain: 0.22, rough: 0, noise: v.noise * 0.3, glide: [[0, 1.35], [1, 1.1]] }, t + 0.2);
+        break;
+      // (the games table's feelings, play test 2: soft, in its own voice, never crying)
+      case 'hmm': // thinking, mouth shut: a little hum that goes up and settles
+        this._vocal({ ...base, f: base.f * 0.9, dur: 0.45, gain: 0.14, rough: 0, noise: 0.05, wave: 'triangle', glide: [[0, 1], [0.5, 1.08], [1, 0.98]], formants: [[Math.min(base.formants[0][0], 420), 3, 1]] }, t); // (one low formant: a mouth shut, in its own pitch)
+        break;
+      case 'gulp': // a swallow: a short squeezed note down, and a little click in the throat
+        this._vocal({ ...base, dur: 0.12, gain: 0.2, rough: 0, noise: 0.1, glide: [[0, 1.4], [1, 0.8]] }, t);
+        this._noise(t + 0.13, 0.03, 1200, 2, 0.08, 'bandpass');
+        break;
+      case 'sigh': // a breath in … and a long, breathy one out, falling
+        this._noise(t, 0.14, 900, 0.8, 0.05);
+        this._vocal({ ...base, dur: 0.7, gain: 0.12, rough: 0, noise: 0.7, noiseLP: 1400, glide: [[0, 1.15], [1, 0.75]] }, t + 0.14);
         break;
       case 'ow': // a small whimper, never a scream
         this._vocal({ ...base, dur: 0.36, gain: 0.22, rough: 0, noise: v.noise * 0.3, vibrato: [9, 0.05], glide: [[0, 2.0], [0.35, 2.35], [1, 1.5]] }, t);
@@ -346,6 +358,8 @@ export class AudioSys {
       // (the third wave)
       case 'creak': this._tone(t, 160, 240, 0.22, 0.12 * g, 'sawtooth'); this._tone(t + 0.04, 210, 300, 0.16, 0.05 * g, 'triangle'); break; // the treasure chest's lid: a short, friendly creak
       case 'coins': for (let i = 0; i < 7; i++) this._bell(t + i * 0.06 + rand(0, 0.03), rand(2200, 3300), 0.3, 0.07 * g); break; // gold coins: a bright little jingle
+      case 'wahwah': this._tone(t, 520, 390, 0.22, 0.16 * g, 'triangle'); this._tone(t + 0.24, 440, 260, 0.34, 0.16 * g, 'triangle'); break; // a soft comic "oops" (copy the song, a wrong note): two falling notes, never a buzzer
+      case 'ready': this._bell(t, 1047, 0.4, 0.13 * g); this._bell(t + 0.14, 1397, 0.5, 0.13 * g); break; // a bright "ding-ding": listen, here it comes again
       case 'twinkle': [1568, 1319, 1175, 1047, 1175, 1568].forEach((f, i) => this._bell(t + i * 0.16, f, 0.7, 0.08 * g)); break; // the snow globe: a music box, a second
       case 'dress': this._bell(t, 988, 0.3, 0.13 * g); this._bell(t + 0.08, 1319, 0.4, 0.13 * g); break;
       case 'shutter': this._noise(t, 0.025, 3200, 0.9, 0.3 * g, 'highpass'); this._tone(t, 2200, 1200, 0.025, 0.08 * g, 'square'); this._noise(t + 0.08, 0.035, 2400, 0.9, 0.22 * g, 'highpass'); break; // the camera (#19): click-clack, short and soft

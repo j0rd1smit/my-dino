@@ -35,6 +35,11 @@ export function winning(b, who) {
   return -1;
 }
 
+/** Every column where `who` wins at once (two or more: a fork). */
+export function winningAll(b, who) {
+  return open(b).filter((c) => { const r = landing(b, c); b[r * COLS + c] = who; const w = !!lineOf(b); b[r * COLS + c] = null; return w; });
+}
+
 /** The dinosaur's column at skill s (0 … 1). */
 export function move(b, s, rnd) {
   const cols = open(b);

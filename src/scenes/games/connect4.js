@@ -20,6 +20,10 @@ function counter(T, who) {
 function drop(T, c, who) {
   const g = T.g, r = C.landing(g.b, c);
   if (r < 0) return false;
+  if (who === 0) { // his move ends its mood: he blocked its four → foiled; he missed his own → phew (play test 2: its feelings during the game)
+    const his = C.winning(g.b, 0), its = C.winning(g.b, 1);
+    if (its >= 0 && c === its && c !== his) T.feel?.('foiled', null, 0.3); else if (his >= 0 && c !== his) T.feel?.('phew', null, 0.3); else T.feel?.('calm');
+  }
   g.b[r * C.COLS + c] = who;
   g.moves++;
   const d = counter(T, who);
@@ -34,6 +38,10 @@ function drop(T, c, who) {
     const L = C.lineOf(g.b);
     if (L) for (const p of g.pieces) if (L.includes(+p.dataset.r * C.COLS + +p.dataset.c)) p.classList.add('win');
     if (C.over(g.b)) { T.after(L ? 0.6 : 0.2, () => T.finish()); return; }
+    if (who === 1) { // its move: he can win next move → nervous, its eyes on the column(s); it can → eager. Its own block: nothing
+      const his = C.winningAll(g.b, 0), its = C.winning(g.b, 1);
+      if (his.length) T.feel?.('nervous', his.map((k) => g.cols[k])); else if (its >= 0) T.feel?.('eager', g.cols[its]);
+    }
     T.busy = false;
     T.pass();
   });

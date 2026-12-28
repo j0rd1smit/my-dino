@@ -3,6 +3,7 @@
 import * as THREE from '../three.js';
 
 const V3 = THREE.Vector3;
+const _r = new V3(), _h = new V3(), _c = new V3();
 
 function draw(size, fn) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
@@ -90,6 +91,14 @@ function textures() {
     g.beginPath(); g.moveTo(s * 0.5, s * 0.08); g.bezierCurveTo(s * 0.5, s * 0.3, s * 0.82, s * 0.5, s * 0.82, s * 0.66); g.arc(s * 0.5, s * 0.66, s * 0.32, 0, Math.PI); g.bezierCurveTo(s * 0.18, s * 0.5, s * 0.5, s * 0.3, s * 0.5, s * 0.08); g.closePath(); g.stroke(); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.ellipse(s * 0.4, s * 0.62, s * 0.06, s * 0.1, 0.4, 0, 7); g.fill();
   });
+  // a nervous sweat drop (the games table, emotions of play test 2): paler and rounder than a tear, with a big shine and a
+  // little white flick line, so it reads as "phew, hot!" and never as crying (it flies off the top of the head, outwards)
+  TEX.sweat = draw(64, (g, s) => {
+    g.fillStyle = '#bfefff'; g.strokeStyle = '#fff'; g.lineWidth = 5; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(s * 0.5, s * 0.06); g.bezierCurveTo(s * 0.52, s * 0.3, s * 0.84, s * 0.46, s * 0.84, s * 0.64); g.arc(s * 0.5, s * 0.64, s * 0.34, 0, Math.PI); g.bezierCurveTo(s * 0.16, s * 0.46, s * 0.48, s * 0.3, s * 0.5, s * 0.06); g.closePath(); g.stroke(); g.fill();
+    g.strokeStyle = '#4fb6e8'; g.lineWidth = 3; g.beginPath(); g.arc(s * 0.5, s * 0.64, s * 0.24, 0.2, Math.PI - 0.2); g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.ellipse(s * 0.38, s * 0.56, s * 0.09, s * 0.15, 0.45, 0, 7); g.fill();
+  });
   // a raindrop: a short soft streak (world/weather.js draws the rain as points with this picture)
   TEX.drop = draw(32, (g, s) => {
     const gr = g.createLinearGradient(0, 0, 0, s);
@@ -165,6 +174,7 @@ export class Fx {
       if (o.colors) s.material.color.set(o.colors[Math.floor(Math.random() * o.colors.length)]);
       else if (o.color != null) s.material.color.set(o.color);
       if (o.additive) s.material.blending = THREE.AdditiveBlending;
+      if (o.rot != null) s.material.rotation = o.rot;
       this.live.push({
         s, size, age: -(o.stagger ?? 0) * i, life: (o.life ?? 1.2) * (0.8 + Math.random() * 0.4),
         vx: Math.cos(a) * sp * (o.flat ?? 1), vy: (o.up ?? 1.6) * (0.7 + Math.random() * 0.6), vz: Math.sin(a) * sp * (o.flat ?? 1) * (o.dir ? 1 : 0.6),
@@ -204,6 +214,27 @@ export class Fx {
   foam(pos, n = 4, size = 0.22) { this.burst('bubble', pos, n, { speed: 0.5, up: 0.7, life: 0.9, size, spread: size, grow: 0.3 }); this.burst('puff', pos, 2, { speed: 0.3, up: 0.3, life: 0.6, size: size * 2.2, grow: 0.8 }); }
   /** Water: little drops that fall and bounce (from the watering can, or a splash). */
   drops(pos, n = 5, o = {}) { this.burst('crumb', pos, n, { speed: 0.6, up: 0.4, gravity: -9, life: 0.7, size: 0.09, color: 0x9fdcff, spread: 0.12, ...o }); }
+
+  /**
+   * A nervous sweat drop (the games table): flicked off the top of the head, outwards to one side and a little up, then
+   * it falls away. Never down the cheek: that would read as a tear. side: +1 to the camera's right, -1 left (else turn about).
+   */
+  sweat(actor, n = 1, side = 0) {
+    const cam = this.camera, right = _r.setFromMatrixColumn(cam.matrixWorld, 0).setY(0).normalize(), m = actor.model;
+    const head = m.boneWorld('head', _h), toCam = _c.copy(cam.position).sub(head).normalize();
+    this.sweats = (this.sweats ?? 0) + n; // (for the tests)
+    for (let i = 0; i < n; i++) {
+      const sd = side || ((this._swSide = -(this._swSide || 1)));
+      // over the eye on that side of the picture, a little out and in front of the head (at the table the head fills its
+      // column: there is no room beside it): it pops out there, rises a little, then slides off outwards and away. Sized
+      // by the eye, so it reads the same on a baby and a Brachiosaurus.
+      const eyes = (m.eyes ?? []).map((e) => ({ e, p: e.socket.getWorldPosition(new V3()) }));
+      const eye = eyes.sort((a, b) => sd * (b.p.clone().sub(head).dot(right) - a.p.clone().sub(head).dot(right)))[0];
+      const r = (eye?.e.r ?? m.dims.headLen * 0.12) * m.scale, p = eye ? eye.p : head.clone();
+      p.addScaledVector(right, sd * r * 0.7).addScaledVector(toCam, r * 1.6); p.y += r * 1.7;
+      this.burst('sweat', p, 1, { dir: { x: right.x * sd, z: right.z * sd }, cone: 0.1, speed: r * 0.9, up: r * 1.6, gravity: -r * 6, life: 1.1, size: r * 2.4, spread: 0.005, rot: -sd * 0.5, flat: 1 });
+    }
+  }
 
   tears(pos, n = 1) { this.burst('tear', pos, n, { speed: 0.25, up: 0.2, gravity: -3.2, life: 0.9, size: 0.2, spread: 0.1 }); }
 

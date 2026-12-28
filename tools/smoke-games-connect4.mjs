@@ -45,5 +45,31 @@ export async function steps({ browser, base, check, labPage }) {
   const after = await pix(), badge = await state(`document.querySelector('.gside.me .who canvas').toDataURL().slice(-40)`);
   check('games lab · connect four: his mark changed mid-game: all his counters on the board take the new mark (no mix)',
     before.length >= 2 && after.length === before.length && new Set(after).size === 1 && after[0] !== before[0] && after[0].endsWith(badge) && !errs.length, JSON.stringify({ before: before.length, after: new Set(after).size, page: errs }));
+  // its feelings during the game (play test 2): its move leaves his four open → a gulp, a sweat drop, nervous, its eyes
+  // darting between that column and him; he blocks its own four → foiled (and the mood ends with his move); one reaction a
+  // move at most. (He starts; it plays its easiest with a fixed die, always the last free column: his three on the bottom
+  // row at 0 1 2, its three up column 6.)
+  await state(`(() => { const T = game.table; game.save.games.connect4.childFirst = true; T.rnd = () => 0.99; T.palmUntil = 0; T.start('connect4'); T.g.s = 0; })()`);
+  const hisTurn = `game.table.state.phase === 'end' || (game.table.state.turn === 0 && !game.table.state.busy)`;
+  const drop = async (c) => { await until(hisTurn, 30000); const n0 = await state(`${L}.moves`); await tap(`.c4col[data-c="${c}"]`); await until(`${L}.moves > ${n0} || game.table.state.phase === 'end'`, 10000); };
+  const f = { sweat0: await state('game.fx.sweats ?? 0') };
+  for (const c of [0, 1, 2]) await drop(c);
+  await until(hisTurn, 30000);
+  f.mood = await state(`game.table.state.mood`);
+  await state(`(() => { const A = game.table.actor; window.__lk = { dart: 0, him: 0 }; window.__lw = game.every(() => { const t = A.lookTarget; if (t) t === game.camera.position ? __lk.him++ : __lk.dart++; }); })()`);
+  await state(`game.time`).then((t) => until(`game.time > ${t} + 2`, 6000));
+  f.sweats = await state(`game.fx.sweats - ${f.sweat0}`); f.look = await state(`(game.unwatch(__lw), __lk)`);
+  await drop(6); // (he blocks its four: foiled; his own four at 3 is still open)
+  f.afterBlock = await state(`game.table.state.mood`);
+  await until(hisTurn, 30000);
+  f.again = await state(`game.table.state.mood`);
+  await drop(3); // (and takes it)
+  await until(`game.table.state.phase === 'end'`, 10000);
+  f.felt = await state(`game.table.state.felt`); f.end = await state(`game.table.actor.emoteName`); f.r = await state(`game.table.state.last?.r`);
+  await state(`(game.table.rnd = Math.random, 1)`);
+  const slots = f.felt.filter((x) => x.kind !== 'eager').map((x) => x.move);
+  check('games lab · connect four: its move leaves his four open → nervous (a gulp, a sweat drop, its eyes darting between the column and him); he blocks its four → foiled and the mood ends with his move; one reaction a move at most; his win: sad',
+    f.mood === 'nervous' && f.sweats >= 1 && f.look.dart > 0 && f.look.him > 0 && f.afterBlock === null && f.again === 'nervous' && f.felt.some((x) => x.kind === 'foiled')
+      && f.felt.filter((x) => x.kind === 'nervous').length === 2 && new Set(slots).size === slots.length && f.r === 1 && f.end === 'sad' && !errs.length, JSON.stringify({ ...f, page: errs }));
   await ctx.close();
 }

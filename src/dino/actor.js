@@ -9,7 +9,7 @@
 import * as THREE from '../three.js';
 import { DinoModel } from './model.js';
 import { SPECIES } from './species.js';
-import { EMOTES, TAP_REACTIONS } from './emotes.js';
+import { EMOTES, MOODS, TAP_REACTIONS } from './emotes.js';
 import { applyOutfit } from './outfits.js';
 import { t, dinoText } from '../engine/i18n.js';
 import { CARE, PLASTER_TIME, applyCare, sorePos } from './care.js';
@@ -69,6 +69,7 @@ export class Actor {
     this.emote = null;
     this.emoteT = 0;
     this.emoteQueue = [];
+    this.mood = null; this.moodT = 0; // a held feeling at the games table (emotes.js MOODS)
     this.tapIndex = Math.floor(Math.random() * TAP_REACTIONS.length);
     this.cool = {}; // reward cooldown timers
     this.bubbleT = rand(6, 14);
@@ -217,7 +218,16 @@ export class Actor {
     if (this.emote && !force) { if (this.emoteQueue.length < 2) this.emoteQueue.push(name); return; }
     if (this.emote?.end) this.emote.end(this);
     this.emote = EMOTES[name]; this.emoteName = name; this.emoteT = 0;
+    this.emoteHush = !!this.hush; this.hush = false; // (a one-shot: the games table's caps play this one without its sound, emotes.js voice())
     this.emote.start?.(this);
+  }
+
+  /** A held feeling (emotes.js MOODS: 'nervous', 'eager'), or null for none. */
+  setMood(name) {
+    const m = name && MOODS[name] ? name : null;
+    if (m === this.mood) return;
+    this.mood = m; this.moodT = 0;
+    if (m) MOODS[m].start?.(this);
   }
 
   faceCamera() { this.faceTo = Math.atan2(this.game.camera.position.x - this.pos.x, this.game.camera.position.z - this.pos.z); }
@@ -829,6 +839,7 @@ export class Actor {
       P.brow = -1; P.lidU = Math.max(P.lidU, 0.22); P.tailLift = -0.5; P.tailWag = 0; P.lookPitch += 0.1;
       if (this.speed > 0.05) P.bodyRoll += 0.05 * Math.sin(G.time * 7); // a small limp
     }
+    if (this.mood && !this.asleep && MOODS[this.mood]) { this.moodT += dt; MOODS[this.mood].tick(this, P, G.time, dt); } // a held feeling (the games table: nervous, eager)
     if (this.feelT > 0) { // a finger came down on it: the happy squint and a little lean into the hand, at once (#131)
       this.feelT -= dt;
       const k = Math.min(1, this.feelT / 0.2);
