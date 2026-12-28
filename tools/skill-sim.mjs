@@ -1,0 +1,116 @@
+// The shared level rule of the games he plays alone (src/dino/skill.js) against simulated children (notes/games/pt2/skill.md
+// section 4). Pure and seeded, about a second; part of `npm run check`: it exits non-zero when a pass criterion fails.
+//   node tools/skill-sim.mjs        (V=1: every child's numbers)
+// Honest limit: the simulated child is built from the same ideas as the score (slower and more mistakes when it is too
+// hard), so this proves the rule is stable, fast and hard to game, not that a game's T and E fit a real child: those come
+// from the owner's play tests.
+import * as S from '../src/dino/skill.js';
+
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const R = rng(7);
+const gauss = () => Math.sqrt(-2 * Math.log(R() + 1e-12)) * Math.cos(2 * Math.PI * R());
+const poisson = (l) => { let k = 0, p = Math.exp(-l), s = p; const u = R(); while (u > s && k < 50) { k++; p *= l / k; s += p; } return k; };
+const lg = (x) => 1 / (1 + Math.exp(-x));
+const pc = (a, p) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))];
+const mean = (a) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
+
+let failed = 0;
+const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(`${ok ? '  ok ' : 'FAIL '} ${name} ${extra}`); if (!ok) failed++; };
+
+// ---------------------------------------------------------------- 1. the pieces, one by one
+{
+  const a = S.fresh();
+  check('a new record starts at rung 0, unsure', a.lv === 0 && a.sd === S.DEF.sd0 && a.last == null);
+  const c = S.clean({ lv: 3.2, sd: 'x', ys: [0.2, 'a', 0.4], cap: 2 });
+  check('clean() keeps a known level (a little unsure) and drops junk', c.lv === 3.2 && c.sd === 0.8 && c.ys.length === 2 && c.cap === 2, JSON.stringify(c));
+  check('clean() of nothing or junk is a fresh record', S.clean(null).lv === 0 && S.clean('x').sd === S.DEF.sd0);
+  const d = S.clean({ lv: 3, sd: 0.5, day: 100, cap: 3 }); S.decay(d, 114);
+  check('two weeks away: one rung lower, less sure, the tired cap forgotten', Math.abs(d.lv - 2) < 1e-9 && d.sd > 0.5 && d.cap == null && d.day === 114, JSON.stringify(d));
+  const spec = { top: 6, T: () => 30, E: () => 3 };
+  check('nothing played and left: no information', S.score({ done: false, acts: 1 }, spec).w === 0 && S.score({ done: false, acts: 9, left: 'night' }, spec).w === 0);
+  check('left while struggling: too hard; left late: tired', S.score({ done: false, acts: 9, struggle: true }, spec).y === -0.7 && S.score({ done: false, acts: 9, progress: 0.8 }, spec).tired);
+  const fast = S.score({ done: true, rung: 2, t: 10, err: 0, hints: 0 }, spec), helped = S.score({ done: true, rung: 2, t: 10, err: 0, hints: 1 }, spec);
+  check('fast and clean scores up; a game with a hint never above 0', fast.y > 0.6 && helped.y <= 0, JSON.stringify({ fast, helped }));
+  const r = S.clean({ lv: 2, sd: 0.6, last: 2 }), before = r.lv, res = S.adapt(r, { done: true, rung: 2, t: 10, err: 0, hints: 0, random: true }, spec);
+  check('a random game never moves him up and pays no star', r.lv <= before && !res.star && !res.rated, JSON.stringify({ lv: r.lv, res }));
+  const taps = Array.from({ length: 14 }, (_, i) => ({ t: i * 0.2, ready: true })).concat([{ t: 5, ready: false }, { t: 5.1, ready: false }, { t: 5.2, ready: false }, { t: 5.3, ready: false }]);
+  const mash = S.randomTapping({ taps, right: 2, wrong: 10, chance: 0.25, reacts: [0.2, 0.3, 0.25] });
+  const calm = S.randomTapping({ taps: Array.from({ length: 12 }, (_, i) => ({ t: i * 1.5, ready: true })), right: 10, wrong: 2, chance: 0.25, reacts: [1.2, 0.9, 1.6] });
+  const one = S.randomTapping({ taps: Array.from({ length: 14 }, (_, i) => ({ t: i * 0.2, ready: true })), right: 10, wrong: 2, chance: 0.25 });
+  check('random tapping: a mash (fast, at chance, while it was not his turn) is flagged; a child who looks is not; one sign alone is not enough', mash.random && !calm.random && !one.random, JSON.stringify({ mash, calm, one }));
+  check('struggling: a hint or three wrong in the last 30 s, or no right for 30 s',
+    S.struggling([{ t: 50, k: 'hint' }], 60) && S.struggling([{ t: 55, k: 'wrong' }, { t: 56, k: 'wrong' }, { t: 57, k: 'wrong' }], 60) && S.struggling([{ t: 10, k: 'right' }, { t: 41, k: 'wrong' }], 45) && !S.struggling([{ t: 50, k: 'right' }, { t: 55, k: 'wrong' }], 60));
+  const day = S.today(Date.UTC(2026, 11, 28, 12));
+  check('today() is a whole local day number', Number.isInteger(day) && day > 20000 && S.today(Date.UTC(2026, 11, 29, 12)) === day + 1);
+}
+
+// ---------------------------------------------------------------- 2. simulated children (a song-like ladder of 9 rungs)
+const SPEC = { top: 8, T: (L) => 20 + 8 * L, E: (L) => 2 + 0.5 * L };
+
+/** One game of a child of ability th (rungs) at rung L. */
+function play(kid, L, explore, th) {
+  const d = L - th;
+  if (kid.random || (kid.mixed && R() < 0.33)) return { rung: L, explore, done: true, t: SPEC.T(L) * 0.4, err: SPEC.E(L) * 3, hints: 0, acts: 20, random: R() < 0.9, progress: 1 };
+  const slow = kid.slow ?? 1, care = kid.care ?? 1;
+  const hints = (R() < lg(1.6 * (d - 0.8)) ? 1 : 0) + (R() < lg(1.6 * (d - 1.8)) ? 1 : 0);
+  const quitP = kid.quitter ? lg(2.2 * (d - 0.3)) * 0.8 : lg(2 * (d - 1.6)) * 0.5;
+  if (R() < quitP || R() < 0.03) { const struggle = hints > 0 || d > 0.5; return { rung: L, explore, done: false, acts: 6, progress: 0.2 + 0.7 * R(), struggle, random: R() < 0.03 }; }
+  return { rung: L, explore, done: true, t: SPEC.T(L) * slow * Math.exp(0.35 * d + 0.3 * gauss()), err: poisson((SPEC.E(L) / 2) * care * Math.exp(0.6 * d)), hints, acts: 10, random: R() < 0.03, progress: 1 };
+}
+
+const KIDS = [
+  { id: 'keen (ability 4)', th: () => 4, days: 10, perDay: 3, steady: true },
+  { id: 'weak (ability 0.5)', th: () => 0.5, days: 10, perDay: 3, steady: true },
+  { id: 'random tapper', th: () => 0, random: true, days: 10, perDay: 3 },
+  { id: 'a third of games random (ability 2)', th: () => 2, mixed: true, days: 10, perDay: 3, steady: true },
+  { id: 'improver (0.5 → 5 over 15 days)', th: (day) => Math.min(5, 0.5 + 0.3 * day), days: 15, perDay: 3, improver: true },
+  { id: 'quits when frustrated (ability 2)', th: () => 2, quitter: true, days: 10, perDay: 3, steady: true },
+  { id: 'slow and careful (ability 3)', th: () => 3, slow: 1.6, care: 0.5, days: 10, perDay: 3, steady: true },
+  { id: 'fast and sloppy (ability 3)', th: () => 3, slow: 0.6, care: 2, days: 10, perDay: 3, steady: true },
+  { id: 'comeback (ability 3, 14 days away)', th: () => 3, days: 10, perDay: 3, gapAt: 7, gap: 14, steady: true },
+];
+
+const RUNS = 300;
+for (const kid of KIDS) {
+  const o = { reach: [], within: 0, wN: 0, hard: 0, bias: 0, quitLate: 0, gamesLate: 0, games: 0, ex: 0, ex2: 0, jump: 0, tops: [], stars: 0, lag: [], back: [], leave3: 0 };
+  for (let run = 0; run < RUNS; run++) {
+    const a = S.fresh();
+    let reach = 99, prev = null, g = 0, top = 0, prevEx = false, inRow = 0, had3 = false;
+    for (let dd = 0; dd < kid.days; dd++) {
+      const day = 1000 + dd + (kid.gapAt != null && dd >= kid.gapAt ? kid.gap : 0), th = kid.th(dd);
+      for (let k = 0; k < kid.perDay; k++, g++) {
+        const { rung: L, explore: ex } = S.pick(a, SPEC, day, R);
+        const s = play(kid, L, ex, th), r = S.adapt(a, s, SPEC);
+        if (r.star) o.stars++;
+        if (ex) { o.ex++; if (prevEx) o.ex2++; } prevEx = ex;
+        if (prev != null) o.jump = Math.max(o.jump, Math.abs(L - prev)); prev = L; top = Math.max(top, L);
+        if (!kid.random && reach > 90 && Math.abs(L - th) <= 1) reach = g + 1;
+        if (!kid.random && g >= 5) { o.wN++; if (Math.abs(L - th) <= 1) o.within++; if (L - th > 1.5) o.hard++; o.bias += L - th; }
+        if (g >= 5) { o.gamesLate++; if (!s.done) o.quitLate++; }
+        inRow = s.done ? 0 : inRow + 1; if (inRow >= 3) had3 = true;
+        o.games++;
+        if (kid.improver && dd >= 3) o.lag.push(th - L);
+        if (kid.gapAt != null && dd === kid.gapAt && k === 0) o.back.push(L - th);
+      }
+    }
+    o.reach.push(reach); o.tops.push(top); if (had3) o.leave3++;
+  }
+  const within = o.within / Math.max(1, o.wN), hard = o.hard / Math.max(1, o.wN), bias = o.bias / Math.max(1, o.wN);
+  const info = JSON.stringify({ reach: [pc(o.reach, 0.5), pc(o.reach, 0.9)], within: +within.toFixed(2), hard: +hard.toFixed(2), bias: +bias.toFixed(2), top: [pc(o.tops, 0.5), Math.max(...o.tops)],
+    stars: +(o.stars / o.games).toFixed(2), explore: +(o.ex / o.games).toFixed(3), jump: o.jump, quit: +(o.quitLate / o.gamesLate).toFixed(2), lag: o.lag.length ? +mean(o.lag).toFixed(2) : null, back: o.back.length ? +mean(o.back).toFixed(2) : null });
+  if (kid.random) {
+    check(`${kid.id}: the median run never leaves rung 0, no run above rung 1; at most 15 % of his games pay a star (3)`, pc(o.tops, 0.5) === 0 && Math.max(...o.tops) <= 1 && o.stars / o.games <= 0.15, info);
+  } else {
+    if (kid.steady) {
+      check(`${kid.id}: within ±1 rung of him by game 6 (median) and 10 (one run in ten) (1)`, pc(o.reach, 0.5) <= 6 && pc(o.reach, 0.9) <= 10, info);
+      check(`${kid.id}: games 6+: ≥ 85 % within ±1, ≤ 10 % too hard, on average between 0.8 below him and at him (2, 7)`, within >= 0.85 && hard <= 0.1 && bias <= 0 && bias >= -0.8, info);
+    }
+    if (kid.improver) check(`${kid.id}: from day 4 on average at most 1.5 rungs behind him (4)`, mean(o.lag) <= 1.5, info);
+    if (kid.quitter) check(`${kid.id}: leaves at most 25 % of games after game 5; three leaves in a row in at most one run in ten (5)`, o.quitLate / o.gamesLate <= 0.25 && o.leave3 / RUNS <= 0.1, info);
+    if (kid.gapAt != null) check(`${kid.id}: the first game back is easier, by at most 1.5 rungs`, mean(o.back) < 0 && mean(o.back) >= -1.5, info);
+  }
+  check(`${kid.id}: never more than one rung between two games; exploring at most 25 % of games, never two in a row (6)`, o.jump <= 1 && o.ex / o.games <= 0.25 && o.ex2 === 0, info);
+}
+
+console.log(failed ? `skill-sim: ${failed} check(s) FAILED` : 'skill-sim: ok – the level rule finds every simulated child\'s level, a random tapper stays at the bottom without stars');
+process.exit(failed ? 1 : 0);

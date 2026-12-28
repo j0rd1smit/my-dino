@@ -31,7 +31,8 @@ export async function steps({ browser, base, check, labPage }) {
   await until(`game.table.state.phase === 'menu'`, 20000);
   const again = await state(`({ glow: !!document.querySelector('.ggame.again[data-game="connect4"]'), first: game.save.games.connect4.childFirst })`);
   check('games lab · connect four: back at the menu its picture glows (again?), and the other one starts next time', again.glow && again.first === false, JSON.stringify(again));
-  // his mark changed in the middle of a game: every counter of his takes the new one (owner's play test: a mix of marks)
+  // his mark is locked once his first counter is down (owner's play test: a mix of marks; play test 2: the lock): a tap
+  // on his badge then only bounces it, and every counter of his keeps the one mark
   await state(`(game.table.palmUntil = 0, game.table.start('connect4'), 1)`);
   for (let k = 0; k < 2; k++) {
     await until(`game.table.state.turn === 0 && !game.table.state.busy`, 30000);
@@ -40,11 +41,11 @@ export async function steps({ browser, base, check, labPage }) {
     await until(`${L}.moves > ${n0}`, 10000);
   }
   const pix = () => state(`[...document.querySelectorAll('.c4c.me canvas')].map((c) => c.toDataURL().length + ':' + c.toDataURL().slice(-40))`);
-  const before = await pix();
+  const before = await pix(), m0 = await state(`game.save.games.mark`);
   await state(`(game.table.palmUntil = 0, game.table._nextMark(), 1)`);
-  const after = await pix(), badge = await state(`document.querySelector('.gside.me .who canvas').toDataURL().slice(-40)`);
-  check('games lab · connect four: his mark changed mid-game: all his counters on the board take the new mark (no mix)',
-    before.length >= 2 && after.length === before.length && new Set(after).size === 1 && after[0] !== before[0] && after[0].endsWith(badge) && !errs.length, JSON.stringify({ before: before.length, after: new Set(after).size, page: errs }));
+  const after = await pix(), lock = await state(`({ mark: game.save.games.mark, bump: document.querySelector('.gside.me .who').classList.contains('bump'), badge: document.querySelector('.gside.me .who canvas').toDataURL().slice(-40) })`);
+  check('games lab · connect four: once his first counter is down his mark is locked: a tap on his badge only bounces it; his counters keep one mark (no mix)',
+    before.length >= 2 && JSON.stringify(after) === JSON.stringify(before) && new Set(after).size === 1 && lock.mark === m0 && lock.bump && after[0].endsWith(lock.badge) && !errs.length, JSON.stringify({ before: before.length, after: new Set(after).size, lock: { ...lock, badge: undefined }, m0, page: errs }));
   // its feelings during the game (play test 2): its move leaves his four open → a gulp, a sweat drop, nervous, its eyes
   // darting between that column and him; he blocks its own four → foiled (and the mood ends with his move); one reaction a
   // move at most. (He starts; it plays its easiest with a fixed die, always the last free column: his three on the bottom

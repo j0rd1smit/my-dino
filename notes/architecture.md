@@ -1014,7 +1014,8 @@ close-up dinosaur's wish starts or ends. `_use(id)` dispatches by the open pocke
   owner, after the areas). Enter or space on a keyboard acts at once. `toggleFullscreen()`
   exits when in full screen, otherwise `goSideways()`. `Hud.fullBtn` uses it
   (`.round.tiny.full`, before the gear, hidden in a close-up like the gear and where
-  `canFullscreen()` is false). `#start .full` from `main.js` is a plain tap (#91), acting on
+  `canFullscreen()` is false; at the games table and in hide and seek it shows **under the ✕**, the rest of the top row
+  `display: none` there: owner's play test 2 of the games lab; the table's layout and hide.js's `xRect` keep clear of it). `#start .full` from `main.js` is a plain tap (#91), acting on
   pointerup and stopping the event so the start screen's own tap does not start the game. Both
   swap the `full` / `unfull` icon on `fullscreenchange`.
 - **Four lines for "a phone", on purpose (#82).** Each answers another question, so they are not one rule:

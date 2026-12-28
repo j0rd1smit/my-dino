@@ -6,10 +6,16 @@
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { gameWait } from './smoke-lib.mjs';
 
 /** ctx: { browser, base, check }. */
 export async function gamesSteps({ browser, base, check }) {
+  // 0. the shared level rule of the games he plays alone (dino/skill.js), page-free: its unit checks and simulated children
+  const sim = spawnSync(process.execPath, [fileURLToPath(new URL('./skill-sim.mjs', import.meta.url))], { encoding: 'utf8' });
+  check('games lab: the shared level rule (dino/skill.js) passes its unit checks and finds every simulated child\'s level; a random tapper stays at the bottom without stars (tools/skill-sim.mjs)',
+    sim.status === 0, (sim.stdout + sim.stderr).split('\n').filter((l) => /FAIL|Error/.test(l)).join(' | '));
   // 1. the child's own park (no slot), with a save that lists the lab: nothing of it shows
   const own = await browser.newContext({ viewport: { width: 1000, height: 640 } });
   const op = await own.newPage();
@@ -137,14 +143,20 @@ export async function gamesSteps({ browser, base, check }) {
     const s = await state(`game.table.state`);
     if (s.phase !== 'ttt') break;
     const pickSq = await state(`(async () => { const O = await import('./src/dino/opponent.js'), b = game.table.g.b; const w = O.finishing(b, 0), k = O.finishing(b, 1); return w >= 0 ? w : k >= 0 ? k : b.findIndex((x) => x == null); })()`);
+    // his badge before his first piece: the next mark; after it the mark is locked (a tap only bounces the badge)
+    if (!mark) { await tap('.gside.me .who'); mark = await state(`({ mark: game.save.games.mark, cells: [...document.querySelectorAll('.gcell.me')].length })`); }
     await tap(`.gcell[data-i="${pickSq}"]`);
-    if (!mark) { await tap('.gside.me .who'); mark = await state(`({ mark: game.save.games.mark, cells: [...document.querySelectorAll('.gcell.me')].length })`); } // (his badge: the next mark, on the board too)
+    if (!mark.locked) { await tap('.gside.me .who'); mark.locked = await state(`({ mark: game.save.games.mark, bump: document.querySelector('.gside.me .who').classList.contains('bump'), cells: [...document.querySelectorAll('.gcell.me')].length })`); }
   }
   await until(`${T('phase')} === 'menu'`, 20000);
   const t1 = await state(`game.table.state`);
   const marks = await state(`({ saved: game.save.games.mark, badge: !!document.querySelector('.gside.me .who canvas') })`);
-  check('games lab: tic-tac-toe is played to the end (his mark, its footprints, turn about); a tap on his badge changes his mark (binoculars first, then an apple, saved); the record moves', t1.games.ttt && t1.games.ttt.won + t1.games.ttt.lost + t1.games.ttt.tied === 1 && t1.last?.game === 'ttt' && mark?.mark === 'apple' && mark.cells >= 1 && marks.saved === 'apple' && !errs.length,
-    JSON.stringify({ ttt: t1.games.ttt, last: t1.last, mark, marks, page: errs }));
+  await state(`(game.table.palmUntil = 0, game.table._nextMark(), 1)`); // (at the menu it is free again)
+  const free = await state(`game.save.games.mark`);
+  check('games lab: tic-tac-toe is played to the end (his mark, its footprints, turn about); a tap on his badge changes his mark (binoculars first, then an apple, saved) until his first piece is on the board, then it only bounces (free again at the menu); the record moves',
+    t1.games.ttt && t1.games.ttt.won + t1.games.ttt.lost + t1.games.ttt.tied === 1 && t1.last?.game === 'ttt' && mark?.mark === 'apple' && mark.cells === 0 && mark.locked?.mark === 'apple' && mark.locked.bump && mark.locked.cells >= 1 && marks.saved === 'apple' && free === 'heart' && !errs.length,
+    JSON.stringify({ ttt: t1.games.ttt, last: t1.last, mark, marks, free, page: errs }));
+  await state(`(game.save.games.mark = 'apple', 1)`);
 
   // its feelings during tic-tac-toe (play test 2): its move leaves his win open → a gulp, a sweat drop and the nervous
   // mood, its eyes darting between that square and him; his move ends it (he misses: phew); one reaction a move at most.
@@ -221,6 +233,7 @@ export async function gamesSteps({ browser, base, check }) {
     check('games lab: after a game of memory every lab game still starts in the same page (none stuck, no page errors)', ids.length >= 1 && Object.values(got).every(Boolean) && !e2.length, JSON.stringify({ got, page: e2 }));
     await c2.close();
   }
+  await tableUxSteps({ browser, base, check });
   // the lab's own games (src/scenes/games/): each has its steps in tools/smoke-games-<id>.mjs
   const src = readFileSync(new URL('../src/scenes/games/index.js', import.meta.url), 'utf8');
   const ids = [...src.match(/const GAMES = \[([^\]]*)\]/)[1].matchAll(/([A-Za-z0-9_]+)/g)].map((m) => src.match(new RegExp(`import ${m[1]} from '\\./([a-z0-9]+)\\.js'`))?.[1] ?? m[1]);
@@ -228,6 +241,108 @@ export async function gamesSteps({ browser, base, check }) {
     const f = new URL(`./smoke-games-${id}.mjs`, import.meta.url);
     if (!existsSync(f)) { check(`games lab: ${id} has its smoke steps (tools/smoke-games-${id}.mjs)`, false); continue; }
     await (await import(f.href)).steps({ browser, base, check, labPage });
+  }
+}
+
+/**
+ * The table for games he plays alone, the menu grid and the faces strip (play test 2: notes/games/pt2/table-ux.md), on a
+ * phone and on a tablet.
+ */
+async function tableUxSteps({ browser, base, check }) {
+  // (a page-free look at a box: [left, top, right, bottom] or null when it does not show)
+  const BOX = `((e) => { if (!e || !e.isConnected) return null; const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || e.closest('[hidden]')) return null; const r = e.getBoundingClientRect(); return r.width ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null; })`;
+  for (const [w, h, dev] of [[844, 390, 'phone'], [1180, 820, 'tablet']]) {
+    const { ctx, state, until, tap, errs } = await labPage({ browser, base, w, h });
+    // the menu: a grid of big pictures in a fixed order (the games against it first, the park's last), no scroll, one glow
+    await state(`(game.table.showMenu('memory'), 1)`);
+    const menu = await state(`(() => { const box = ${BOX}, T = game.table, g = [...document.querySelectorAll('.ggame')].map((b) => ({ id: b.dataset.game, b: box(b) })), m = document.querySelector('.gmenu'), x = box(game.hud.xBtn), f = [...document.querySelectorAll('.gface')].map(box).filter(Boolean);
+      const P = (id) => T.state.kinds[id];
+      return { n: g.length, all: T.state.all, kinds: T.state.all.map(P), min: Math.min(...g.map((e) => Math.min(e.b[2] - e.b[0], e.b[3] - e.b[1]))), out: g.filter((e) => e.b[0] < 0 || e.b[1] < 0 || e.b[3] > innerHeight + 1 || e.b[2] > (x ? x[0] : innerWidth)).map((e) => e.id),
+        onFaces: g.filter((e) => f.some((q) => q[0] < e.b[2] && q[2] > e.b[0] && q[1] < e.b[3] && q[3] > e.b[1])).map((e) => e.id), scroll: m.scrollHeight > m.clientHeight + 1 || document.scrollingElement.scrollTop > 0,
+        glow: document.querySelectorAll('.ggame.again').length, curYellow: /255, 213, 61/.test(getComputedStyle(document.querySelector('.gface.cur')).boxShadow), faces: f.length, facesRight: Math.max(...f.map((q) => q[2])), col: innerWidth * T._box().x1 }; })()`);
+    const order = menu.kinds.every((k, i) => i === 0 || k >= menu.kinds[i - 1]);
+    check(`games lab · the table (${dev}): the menu is a grid of big pictures (each ≥ 72 px), the games against it first and the park's last, no scroll, nothing under the ✕ or the faces, one glow only (the again game)`,
+      menu.n >= 9 && menu.min >= 72 && !menu.out.length && !menu.onFaces.length && !menu.scroll && order && menu.kinds[0] === 0 && menu.glow === 1 && !menu.curYellow && !errs.length, JSON.stringify({ ...menu, page: errs }));
+    // the faces: a small strip at the bottom of the friend's own column; a tap swaps who stands there; gone during a game
+    const sw = await state(`(() => { const b = document.querySelector('.gface:not(.cur)'); return b ? +b.dataset.id : null; })()`);
+    await tap(`.gface[data-id="${sw}"]`);
+    await until(`game.table.state.actor === ${sw}`, 10000);
+    check(`games lab · the table (${dev}): the faces sit in a strip at the bottom of the friend's own column (no choosing step); a tap on one swaps the friend`,
+      menu.faces === 3 && menu.facesRight <= menu.col + 1 && sw != null, JSON.stringify({ faces: menu.faces, right: menu.facesRight, col: menu.col, sw }));
+    // a game he plays alone: no badges, no piles; the board takes the table, the friend's column narrower (the camera follows)
+    const solo = menu.all.find((id) => menu.kinds[menu.all.indexOf(id)] === 1 && id !== 'jigsaw') ?? menu.all.find((id) => menu.kinds[menu.all.indexOf(id)] === 1);
+    const lay = async (k) => { await state(`(game.table.showMenu(), game.table.palmUntil = 0, game.table.start(${JSON.stringify(k)}), 1)`); await until(`game.table.state.kind === ${JSON.stringify(k)}`, 10000);
+      await state('window.__t0 = game.time'); await until('game.time > __t0 + 1.5', 10000);
+      return state(`(() => { const box = ${BOX}, T = game.table, a = T.actor, v = a.model.boneWorld('head', a.pos.clone()).project(game.camera);
+        return { board: box(T.board), it: box(T.theirs), me: box(T.mine), full: box(game.hud.fullBtn), piles: [...document.querySelectorAll('.gside .pile')].filter((p) => box(p)).length, x: box(game.hud.xBtn), col: T._box().x1, head: +v.x.toFixed(2), faces: !!box(document.querySelector('.gfaces')) }; })()`); };
+    const two = await lay('ttt'), one = await lay(solo);
+    const wider = one.board && two.board && (one.board[2] - one.board[0]) > (two.board[2] - two.board[0]) * 1.3;
+    check(`games lab · the table (${dev}): a game he plays alone (${solo}) shows no badges and no piles; its board is wider than a two-player game's and runs from the friend's narrower column to the ✕; the camera keeps the friend in its column`,
+      !one.it && !one.me && !one.piles && two.it && two.me && wider && one.board[0] < w * one.col + 40 && one.board[2] <= one.x[0] && one.col < two.col && one.head < 2 * one.col - 1 && one.head > -0.98 && !one.faces && !errs.length, JSON.stringify({ two, one, page: errs }));
+    // the full-screen button: under the ✕, at the menu and in both kinds of game, clear of the board and of his badge
+    const fs = await state(`(() => { const box = ${BOX}; return { x: box(game.hud.xBtn), full: box(game.hud.fullBtn), op: +getComputedStyle(game.hud.fullBtn).opacity }; })()`);
+    const under = (f, x) => f && x && f[1] >= x[3] - 1 && Math.abs((f[0] + f[2]) / 2 - (x[0] + x[2]) / 2) < 4 && f[3] - f[1] >= 40;
+    check(`games lab · the table (${dev}): the full-screen button shows under the ✕ (as in the park: a tap enters, a hold leaves), clear of the board (alone) and of his badge (against it)`,
+      under(fs.full, fs.x) && fs.op > 0.5 && one.board[2] <= fs.full[0] && two.me[1] >= fs.full[3] && JSON.stringify(two.full) === JSON.stringify(fs.full), JSON.stringify({ fs, one: one.board, me: two.me }));
+    // the together end: confetti from the board and the friend, no badge lights up
+    await state(`(game.table.finish(), 1)`);
+    const end = await state(`({ phase: game.table.state.phase, won: document.querySelectorAll('.gside.won').length, conf: document.querySelectorAll('.gconf').length })`);
+    check(`games lab · the table (${dev}): the end of a game alone is a party from the board and the friend (confetti), no badge glows as if somebody won`, end.phase === 'end' && end.won === 0 && end.conf >= 40, JSON.stringify(end));
+    await until(`game.table.state.phase === 'menu'`, 20000);
+    const back = await state(`(() => { const T = game.table, a = T.actor, v = a.model.boneWorld('head', a.pos.clone()).project(game.camera); return { col: T._box().x1, head: +v.x.toFixed(2) }; })()`);
+    check(`games lab · the table (${dev}): back at the menu the friend's column is wide again`, back.col === two.col && back.head > -0.95 && back.head < 2 * back.col - 1, JSON.stringify(back));
+    if (dev === 'tablet') { // his signals and the shared level rule (dino/skill.js), through a stand-in skill spec on a game alone
+      const K = JSON.stringify(solo);
+      const begin = `(game.table.showMenu(), game.table.palmUntil = 0, game.table.start(${K}), 1)`;
+      // (the stand-in spec goes on the game's module for this page only: set while a game is on, it counts from the next start)
+      await state(`(game.table.showMenu(), game.table.palmUntil = 0, game.table.start(${K}), game.table.plugin.skill = { top: 4, T: () => 30, E: () => 3, chance: () => 0.25, stuck: 2 }, game.save.games.lv = {}, game.save.games.stars = null, 1)`);
+      await state(begin);
+      await until(`game.table.state.kind === ${K} && game.table.state.turn === 0 && !game.table.state.busy`, 10000);
+      const p0 = await state(`(() => { const T = game.table; const b0 = T.board.getBoundingClientRect().top; T.right(); T.wrong(); T.progress(1, 3);
+        const box = ${BOX}, rings = [...document.querySelectorAll('.gprog > i')]; return { rung: T.state.rung, rec: !!game.save.games.lv[${K}], rings: rings.length, on: rings.filter((r) => r.classList.contains('on')).length, row: box(document.querySelector('.gprog')), b0: Math.round(b0), b1: Math.round(T.board.getBoundingClientRect().top), sig: T.state.sig }; })()`);
+      await state('window.__t0 = game.time');
+      await until(`game.table.state.sig?.hints >= 1 || game.time > __t0 + 12`, 20000);
+      const stuck = await state(`game.table.state.sig`);
+      check('games lab · the table: a game alone reports right, wrong and progress (one shared row of rings at the top of the board, the board below it); a game with a skill spec gets its rung from the shared rule; no progress for a while gives a hint (the progress clock)',
+        p0.rung === 0 && p0.rec && p0.rings === 3 && p0.on === 1 && p0.row && p0.b1 >= p0.row[3] && p0.b1 > p0.b0 && p0.sig.right === 1 && p0.sig.wrong === 1 && stuck.hints >= 1 && !errs.length, JSON.stringify({ p0, stuck, page: errs }));
+      // finished calmly: his level moves, a star; then a mash (fast taps at chance): the party, but no star, never up
+      await state(begin);
+      await until(`game.table.state.kind === ${K}`, 10000);
+      const calm = await state(`(() => { const T = game.table, s0 = game.save.stars; for (let i = 0; i < 3; i++) T.right(); T.progress(3, 3); T.finish(); return { s0, stars: game.save.stars, sig: T.state.lastSig, lv: game.save.games.lv[${K}].lv }; })()`);
+      await until(`game.table.state.phase === 'menu'`, 20000);
+      await state(begin);
+      await until(`game.table.state.kind === ${K}`, 10000);
+      const mash = await state(`(() => { const T = game.table, s0 = game.save.stars, lv0 = game.save.games.lv[${K}].lv; T.busy = false; T.turn = 0;
+        for (let i = 0; i < 14; i++) T.board.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5 }));
+        T.right(); for (let i = 0; i < 8; i++) T.wrong(); T.finish(); return { s0, stars: game.save.stars, sig: T.state.lastSig, lv0, lv: game.save.games.lv[${K}].lv, phase: T.state.phase }; })()`);
+      check('games lab · the table: a game alone finished calmly moves his level and pays a star; tapped at random it still ends in the party but pays no star and never moves him up',
+        calm.sig?.done && calm.sig.left === 'finished' && !calm.sig.random && calm.stars === calm.s0 + 1 && calm.lv > 0 && mash.sig?.random && mash.phase === 'end' && mash.stars === mash.s0 && mash.lv <= mash.lv0, JSON.stringify({ calm, mash }));
+      await until(`game.table.state.phase === 'menu'`, 20000);
+      // why he left: the idle sweep, the ✕
+      await state(begin);
+      await until(`game.table.state.kind === ${K}`, 10000);
+      await state(`(game.table.idle = 999, 1)`);
+      await until(`game.table.state.phase === 'menu'`, 10000);
+      const sweep = await state(`game.table.state.lastSig?.left`);
+      await state(begin);
+      await until(`game.table.state.kind === ${K}`, 10000);
+      await state(`(game.table.right(), game.table.right(), game.hud.xPress(), 1)`);
+      const x = await state(`game.table.lastSig?.left`);
+      check('games lab · the table: why he left is measured: the idle sweep, the ✕', sweep === 'sweep' && x === 'x', JSON.stringify({ sweep, x }));
+    }
+    if (dev === 'phone') { // hide and seek in the park: the same button under the ✕; no hider lies under either
+      await state(`(game.table.palmUntil = 0, game.table.start('hide'), 1)`);
+      await until(`game.mode === 'hide' && game.parkGame?.phase === 'seek'`, 40000);
+      const hs = await state(`(async () => { const box = ${BOX}, P = game.parkGame, f = box(game.hud.fullBtn), x = box(game.hud.xBtn), THREE = await import('./src/three.js'), r = game.canvas.getBoundingClientRect();
+        const on = (a, q) => { const B = new THREE.Box3().setFromObject(a.model.group), m = 8; let hit = false; // (any corner of its box on the screen inside the button, with a margin)
+          const pts = []; for (let i = 0; i < 8; i++) { const v = new THREE.Vector3(i & 1 ? B.max.x : B.min.x, i & 2 ? B.max.y : B.min.y, i & 4 ? B.max.z : B.min.z).project(game.camera); pts.push([r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]); }
+          const x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0])), y0 = Math.min(...pts.map((p) => p[1])), y1 = Math.max(...pts.map((p) => p[1]));
+          hit = q && x1 > q[0] - m && x0 < q[2] + m && y1 > q[1] - m && y0 < q[3] + m; return hit; };
+        return { x, full: f, op: +getComputedStyle(game.hud.fullBtn).opacity, hiders: P.hiders.map((h) => ({ id: h.a.data.id, underFull: on(h.a, f), underX: on(h.a, x) })), covered: P.state().hiders.some((h) => h.covered) }; })()`);
+      check('games lab · hide and seek: the full-screen button shows under the ✕ in the park too, and no hider lies under the ✕ or the button',
+        under(hs.full, hs.x) && hs.op > 0.5 && hs.hiders.length >= 2 && hs.hiders.every((h) => !h.underFull && !h.underX) && !hs.covered && !errs.length, JSON.stringify({ ...hs, page: errs }));
+    }
+    await ctx.close();
   }
 }
 

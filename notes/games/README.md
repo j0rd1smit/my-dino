@@ -17,17 +17,36 @@ the child's own park can never show it, whatever a save or the address carries (
     cheers, hops). Picking another dinosaur jumps straight to it behind a short white flash, already facing him (a glide
     across the park left the column empty for 7–8 s). The others watch from outside its column (behind the table is fine):
     `gatherAudience(star, far, seen)`; until now they forgot their spots at once at the table (actor.js think).
+  - **Games he plays alone** (`turns: false`; play test 2, `pt2/table-ux.md`): no opponent on the screen: no badges, no
+    piles, no "won" glow; the board runs from the friend's column to the ✕; the friend's column narrows to 22 % (26 % on
+    4:3; the upright band 26 %), the camera re-aimed behind the same white flash (`_reframe`), the audience gathered again.
+    A plugin keeps the wide column with `wideFriend: true` (the song's dance, later). The end: confetti from the board and
+    from the friend's column edge (`_endTogether`). `T.solo` says which layout is on.
+  - **The full-screen button under the ✕** (owner's play test 2: "I miss the full screen enter and exit button in these
+    sub views"), at the table and in hide and seek: the park's own button (a tap enters, a hold leaves; hidden where
+    `canFullscreen()` is false). CSS only (`#hud:is([data-mode=table],[data-mode=hide]) .top .right`: a column, ✕ first);
+    the table's layout reads both buttons (`_btnRect`: the board and his badge start clear of them), and hide.js's
+    `xRect` (the hiders' keep-out corner) reaches down to the button's bottom too.
 - **One way in: the park.** A purple button beside the binoculars; the last partner (else the selected one, else the
-  nearest) sits down at once; the faces on the table swap who plays. (A picture in the close-up's play pocket was tried
+  nearest) sits down at once. **No choosing step** (owner's play test 2: "why do we have to pick a dino?"): the friend is
+  whoever is at the table; the faces of the others sit in a small strip at the bottom of the friend's own column (an
+  upright band's bottom-left corner), on the menu only, at most two rows (the current one always among them); a tap
+  swaps who stands there. The current face has a white ring: the one yellow glow on the menu is the "again" game. (A picture in the close-up's play pocket was tried
   and dropped by the owner: "an odd menu fit alongside the tricks; park to menu is good enough".)
-- **Choosing a game:** big pictures, always in the same order (memory, tic-tac-toe, then the lab's own games below; three or four in a row get smaller, more wrap); the one just played glows in place.
+- **Choosing a game:** a grid of big pictures that fills the table (`_layoutMenu`: the column count that gives the
+  biggest squares, 240 px at most; 9 games: about 107 px on a phone, 186 px on a tablet; never a scroll, checked ≥ 72 px on
+  a phone), always in the same order: the games against the dinosaur first (memory, tic-tac-toe, then the lab's
+  `turns: true` games), then the ones he plays alone, then the park's (hide and seek), each kind in `games/index.js`
+  order (`kindOf`; nothing is hard-coded, a new game joins its kind). The one just played glows in place.
 - **Memory:** dinosaurs on the cards (his own first, **in the outfits he gave them**: owner, 28 Dec 2026; the kinds he has not hatched are plain; `icons.dino(…, outfit)`, then the other species), **5 to 15 pairs**: one more after he beats
   a dinosaur at s ≥ 0.5, one fewer after 3 losses in 4 (owner: 3–6 was "far too little to make it remotely interesting").
   The grid is the one that gives the biggest cards (15 pairs on a phone: cards about 50 px wide). A pair is another go and
   its name is said; the piles grow into columns; at the end his pairs are counted out loud.
 - **Tic-tac-toe:** his mark against its own footprints (three toes; round for the six round-footed species).
 - **His mark:** a tap on his badge goes round binoculars (the default, owner 28 Dec), an apple, a heart, a star and a flower (saved, `save.games.mark`; on the
-  board too). It shows in both games.
+  board too). It shows in both games. **It locks once his first piece is on the board** (play test 2: connect four's mix
+  of marks; `T.locked`, set by his first card or square, by `pass()` at the end of his turn, or by a game's
+  `T.placed()`): a tap then only bounces the badge, until the menu.
 - **Turn and turn about** who starts (owner: "I should sometimes also be able to start"; it used to be the loser).
 - **The dinosaur plays:** it thinks (a tilted head, "hmm" in its own voice every other turn), looks at the card it picks, its footprint comes onto the card's
   corner, it watches the card he turns, giggles only at a card it just saw. His turn the cards breathe; its turn the board
@@ -107,6 +126,31 @@ memory and tic-tac-toe. Reviews of 28 Dec 2026 (structure and break): fixed (mem
 jigsaw's window listeners, the lab loaded in every child's game, records swapped mid-game, the nudge once per game, a tap
 during the shadow party, hide and seek alone in a place); left for later: memory and tic-tac-toe as plugins, splitting
 `fossil.js`/`hide.js`, small shared helpers, connect four in opponent-sim, and the owner's question below.
+
+## His level and signals in the games he plays alone (`src/dino/skill.js`, play test 2)
+The shared level rule of `pt2/skill.md` (from its sketch), for the `turns: false` games; the opponent games keep their
+staircase (`opponent.js`). Pure: `pick(rec, spec, today, rnd)` before a game, `adapt(rec, sig, spec)` after it,
+`randomTapping({ taps, right, wrong, chance, reacts })` (at least two of: > 3 taps a second over 3 s, right at chance + 0.15
+over ≥ 6 answers, ≥ 4 taps while it was not his turn, a median reaction under 0.6 s), `struggling(ev, now)` (a hint, three
+wrong, or no right for 30 s, in the last 30 s of active time), `clean`, `today`, `decay` (days away: less sure, a warm-up
+lower). `tools/skill-sim.mjs` (in `npm run check` and the games section, under a second) checks it piece by piece and
+against nine simulated children with the pass criteria of skill.md section 4; it exits non-zero on a failure.
+
+**How a game uses it** (wave 2 converts the games; none does yet):
+1. Report what only the game knows: `T.right()` (a piece placed, a right note, a difference found), `T.wrong()` (a wrong
+   stone, a puff on nothing: never shown as a failure, only counted), `T.progress(done, total)`, and `T.hint()` for a
+   hint of its own (hide and seek's ladder; the table's 20 s nudge counts itself). `T.progress` in a game alone draws the
+   **one shared row of rings** at the top of the board (`.gprog`: done ones filled, the next breathing; the board gets the
+   room below it): drop the game's own row when switching.
+2. Give the module a `skill` ladder: `{ top, T(rung), E(rung), chance?(rung), stuck?, sweep?, start? }` (the last rung, the
+   expected **active** seconds at a rung, the mistakes allowed, what a blind tap hits, seconds without a `T.right()` before
+   the table's hint — the jigsaw's 45 s —, seconds untouched before the sweep, the first rung). Read the rung in
+   `start(T, rec)` from `T.rung` (and `T.explore`) instead of a level of its own; drop its own `endGame` level moves.
+3. The table does the rest: active time (his turn, not busy; a gap counts at most 15 s), taps and reaction times, hints,
+   why he left (`'x'`, `'sweep'`, `'night'`, `'finished'`), the record in `save.games.lv[id]` (kept by keepUnknown),
+   and **a game tapped at random pays no star and no growth** (the party still plays; never a level up).
+   `T.state.lastSig` shows the last game's signals (for tests and the owner's calibration).
+Not built yet (skill.md): the dev panel and log, "played again at once", the opponent games' random flag.
 
 ## Documents
 - [design.md](design.md): the first design (fit, games ranked, the opponent, the flag). [critique.md](critique.md): its critique.

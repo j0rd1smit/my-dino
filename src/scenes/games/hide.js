@@ -63,12 +63,13 @@ function inView(G, s) {
   return ok(a) && ok(b);
 }
 
-/** The red ✕ with a finger's margin round it, in the picture's own units (-1 … 1), or null. */
+/** The red ✕ (and the full-screen button under it) with a finger's margin round it, in the picture's own units (-1 … 1), or null. */
 function xRect(G) {
   const r = G.hud?.xBtn?.getBoundingClientRect?.();
   if (!r || !r.width || !innerWidth) return null;
-  const m = 24;
-  return { x0: ((r.left - m) / innerWidth) * 2 - 1, y0: 1 - ((r.bottom + m) / innerHeight) * 2 };
+  const f = G.hud.fullBtn, fr = f && !f.hidden && getComputedStyle(f).visibility !== 'hidden' ? f.getBoundingClientRect() : null; // (table-ux.md 4)
+  const m = 24, left = fr?.width ? Math.min(r.left, fr.left) : r.left, bottom = fr?.width ? Math.max(r.bottom, fr.bottom) : r.bottom;
+  return { x0: ((left - m) / innerWidth) * 2 - 1, y0: 1 - ((bottom + m) / innerHeight) * 2 };
 }
 
 /** A hider lying where it is: does any of it sit under the ✕ (or is its middle off the picture)? (owner's play test 2) */
@@ -685,7 +686,7 @@ export default {
   css: `
 #hud[data-mode="hide"] .xbtn { display: grid; }
 #hud[data-mode="hide"] .top { z-index: 3; }
-#hud[data-mode="hide"] .gear, #hud[data-mode="hide"] .full, #hud[data-mode="hide"] .bar, #hud[data-mode="hide"] .right > :not(.xbtn),
+#hud[data-mode="hide"] .gear, #hud[data-mode="hide"] .bar, #hud[data-mode="hide"] .right > :not(.xbtn),
 #hud[data-mode="hide"] .pocket, #hud[data-mode="hide"] .faces, #hud[data-mode="hide"] .areas, #hud[data-mode="hide"] .meter,
 #hud[data-mode="hide"] .banner, #hud[data-mode="hide"] .games { opacity: 0; pointer-events: none; visibility: hidden; }
 .hidedark { position: absolute; inset: 0; background: #0b0f1e; opacity: 0; pointer-events: none; transition: opacity .6s ease; z-index: 2; }
