@@ -32,9 +32,10 @@
 // the dinosaur goes easy and finds his level; its feelings show (the table plays them at the end).
 
 import connect4 from './connect4.js';
+import shadow from './shadow.js';
 
 // (one import per game, in the order of the pictures at the table)
-const GAMES = [connect4];
+const GAMES = [connect4, shadow];
 
 export const LAB_GAMES = GAMES.map((m) => m.id);
 export const PLUGINS = Object.fromEntries(GAMES.map((m) => [m.id, m]));
