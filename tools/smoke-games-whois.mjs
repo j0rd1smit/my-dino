@@ -16,6 +16,11 @@ export async function steps({ browser, base, check, labPage }) {
   const pics = () => state(`(() => { const c = game.table.g.cur, u = (cv) => cv.toDataURL();
     const clue = [...c.clue.el.querySelectorAll('canvas')].map(u), cards = c.cards.map((b) => u(b.querySelector('.in canvas')));
     return { kind: c.R.kind, same: clue.some((x) => cards.includes(x)), clueSize: [c.clue.src.width, c.clue.src.height], n: cards.length }; })()`);
+  // (the first tap lands in the very step the pictures are all there: a watcher armed beforehand taps, so a slow machine
+  // cannot make it late; the dig's is armed before the digging)
+  const arm = (k) => state(`(() => { const f = () => { const g = game.table.g, c = g?.cur; if (!c || g.at !== ${k} || !c.on || c.done) return; game.unwatch(f);
+      const b = c.cards[c.R.choices.findIndex((p) => p[0] !== c.R.target[0])], r = b.getBoundingClientRect(), o = { bubbles: true, pointerId: 7, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+      b.dispatchEvent(new PointerEvent('pointerdown', o)); b.dispatchEvent(new PointerEvent('pointerup', o)); window.__rushed = ${k}; }; game.every(f); })()`);
   const s0 = await state(L), p0 = await pics();
   const menu = await state('game.table.state.all');
   check('games lab · who is it: in the menu instead of whose shadow and the fossil dig; level 0: 3 rounds, the dig last; 3 colour pictures; the clue is a side view, never one of the pictures',
@@ -36,6 +41,7 @@ export async function steps({ browser, base, check, labPage }) {
   await until(`game.table.state.lab.locked === 0`, 10000);
   await until(`window.__said.length > 0`, 10000);
   const said = await state('[...__said]');
+  await arm(1);
   await tap(`.wcard[data-i="${ri}"]`);
   const right = await state(`({ s: ${L}, found: document.querySelector('.wcard[data-i="${ri}"]').classList.contains('found'), rev: !!document.querySelector('.wclue.rev') })`);
   check('games lab · who is it: a wrong pick shakes its head, says its name and dims; a tap in the next 1.2 s only wiggles; then the right one finishes the round (and the clue shows who it was)',
@@ -45,11 +51,7 @@ export async function steps({ browser, base, check, labPage }) {
 
   // round 2: random fast taps (a wrong one the moment the pictures come): rushing is not scored, and the next look is longer,
   // the pictures then coming one by one with their names said
-  // (the first tap lands in the very step the pictures are all there: a watcher taps, so a slow machine cannot make it late)
   const rush = async (k) => {
-    await state(`(() => { const f = () => { const g = game.table.g, c = g?.cur; if (!c || g.at !== ${k} || !c.on || c.done) return; game.unwatch(f);
-      const b = c.cards[c.R.choices.findIndex((p) => p[0] !== c.R.target[0])], r = b.getBoundingClientRect(), o = { bubbles: true, pointerId: 7, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
-      b.dispatchEvent(new PointerEvent('pointerdown', o)); b.dispatchEvent(new PointerEvent('pointerup', o)); window.__rushed = ${k}; }; game.every(f); })()`);
     await until(`window.__rushed === ${k}`, 30000);
     const s = await state(L);
     for (let j = 0; j < 3; j++) await tap(`.wcard[data-i="${j}"]`); // (mashing: wiggles during the lock)
@@ -84,6 +86,7 @@ export async function steps({ browser, base, check, labPage }) {
     await until(`${L}.on`, 10000);
     return fr;
   };
+  await arm(2);
   const fr = await dig();
   const d1 = await state(L);
   const r3 = await rush(2);
