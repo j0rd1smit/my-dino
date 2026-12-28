@@ -4,6 +4,7 @@
 // plant mix, so switching place is instant.
 import * as THREE from '../three.js';
 import { GeoBuf, fern, palm, conifer, treefern, bigleaf, rock, bush, grassTuft, flower, hill, makeRng, col } from './props.js';
+import { makeDecor } from './decor.js';
 
 const V3 = THREE.Vector3;
 const lerp = THREE.MathUtils.lerp;
@@ -74,10 +75,14 @@ export const THEMES = {
   // flowers, a golden sky, and the volcano near and big, rising out of the sea (`volcanoAt` [x, z] and `volcanoSize`, a
   // scale of the far one; its smoke, its lava and the binoculars' volcano go with it). The sea's sights and the
   // volcano's both live here (the geyser does not: `not: 'water'`). It stands right of the far ridge's end (x 8), so the
-  // long-necks and the Gallimimus walking along the ridge never disappear into it.
+  // long-necks and the Gallimimus walking along the ridge never disappear into it. The park's camera looks down too
+  // steeply to see it (18° on a tablet, 36° on a phone: the horizon is never in the picture), so a little smoking
+  // volcano stands in the sea just behind the beach (`islet` [x, z, height]: right of the lane to the far hill, its
+  // crater in the picture on a tablet and an upright phone; on a phone held sideways only its foot, #165).
   island: {
     sky: [0x5a9ed8, 0xffd68a], fog: 0xf4dcb0, ground: [0x6b625c, 0x57504b, 0x837a72], dirt: 0x4e4641,
     hills: [0x4f6a44, 0x7f9a5c], far: [0x8f8c9a, 0xc9bcae], water: true, volcano: true, volcanoAt: [38, -54], volcanoSize: 1.3,
+    islet: [5, -14.5, 3.0], // (a little smoking volcano in the sea just behind the beach, where the park's camera sees it: #165)
     leaf: 0x4fa848, leafDark: 0x2a6e34, pine: 0x3d7f4a, pineDark: 0x245238, bark: 0x6a4a34, barkLight: 0x8f6c4c,
     rock: [0x3a3735, 0x5e5853], grass: [0x6f9a46, 0xa9c96e], flowers: [0xff4a3a, 0xffb02a, 0xff6fb4, 0xffffff],
     plants: { palm: 4, rock: 5, fern: 2, bush: 2 },
@@ -252,6 +257,10 @@ export class World {
     }
     for (const s of this.smoke) this.scene.remove(s);
     this.smoke = [];
+    if (this.islet) { this.scene.remove(this.islet); this.islet.traverse((c) => c.geometry?.dispose()); this.islet.userData.dispose?.(); }
+    for (const m of this.isletPuffs ?? []) { this.scene.remove(m); m.material.dispose(); }
+    this.isletPuffs?.[0]?.geometry.dispose();
+    this.isletTop = this.islet = this.isletPuffs = null;
 
     this.dayCol.top.set(T.sky[0]); this.dayCol.bottom.set(T.sky[1]); this.dayCol.fog.set(T.fog);
     this.dayCol.hemiSky.set(0xffffff).lerp(new THREE.Color(T.sky[1]), 0.35);
@@ -349,6 +358,25 @@ export class World {
       big('hill', () => hill(buf, new V3(x, -0.5, -30 - rnd() * 14), 10 + rnd() * 8, 4 + rnd() * 5, rnd, hl, hh));
     }
     for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) big('hill', () => hill(buf, new V3(sx * (30 + i * 12 + rnd() * 6), -0.5, -14 + i * 4 - rnd() * 8), 9 + rnd() * 6, 3 + rnd() * 4, rnd, hl, hh));
+    // a little smoking volcano in the sea, where the park's camera sees it (the island, #165); its own random numbers, so
+    // nothing else of the place moves. It is scenery: `blocked()` knows what it hides.
+    if (T.islet) {
+      const [ix, iz, ih] = T.islet, irnd = makeRng(4242), k = ih / 0.94; // (the park's little volcano is 0.94 m tall)
+      big('islet', () => {
+        hill(buf, new V3(ix, -0.6, iz), ih * 0.95, 1.0, irnd, col(T.rock[1]), col(T.rock[0])); // a low basalt island in the sea
+        hill(buf, new V3(ix, 0, iz), ih * 0.62, ih * 0.88, irnd, col(T.rock[0]), col(T.rock[0]), null, 0.2); // (inside the volcano: what it hides, for blocked())
+      });
+      const v = makeDecor('minivolcano'); // the park's own little volcano (decor.js), a size up: the same friendly look, its glow and puffs
+      v.scale.setScalar(k); v.position.set(ix, 0.3, iz); v.rotation.y = -0.6;
+      v.traverse((o) => { o.castShadow = false; });
+      this.scene.add(v); this.islet = v;
+      this.isletTop = new V3(ix, 0.3 + 0.75 * 1.25 * k, iz); // (its crater: the smoke rises from there)
+      // its smoke: round white cartoon puffs, lit (soft sprites, as the far volcano's, did not show against the far
+      // mountain behind it), one after another, growing as they rise and drift
+      const pm = new THREE.MeshStandardMaterial({ color: 0xf6f2ee, roughness: 1, transparent: true, flatShading: true }), pg = new THREE.IcosahedronGeometry(1, 1);
+      this.isletPuffs = Array.from({ length: 4 }, (_, i) => { const m = new THREE.Mesh(pg, pm.clone()); m.userData.t = i / 4; this.scene.add(m); return m; });
+      pm.dispose();
+    }
     this.scenery = new THREE.Mesh(buf.build(), this.sceneryMat);
     this.scenery.castShadow = true;
     this.scenery.receiveShadow = true;
@@ -746,6 +774,13 @@ export class World {
       this._applyLight();
     }
     for (const c of this.clouds) { c.position.x += c.userData.speed * dt; if (c.position.x > 110) c.position.x = -110; }
+    this.islet?.userData.tick?.(this.islet, this.time, dt, this.night); // (the island's little volcano: its glow and puffs)
+    if (this.isletPuffs) for (const m of this.isletPuffs) { // (its smoke: up, out to the right, bigger, gone)
+      const u = (m.userData.t = (m.userData.t + dt * 0.16) % 1), T = this.isletTop;
+      m.position.set(T.x + u * 1.1 + Math.sin(u * 7) * 0.12, T.y + 0.1 + u * 1.5, T.z);
+      m.scale.setScalar(0.2 + u * 0.55);
+      m.material.opacity = Math.min(1, u * 6) * (1 - u * u) * lerp(0.95, 0.5, this.night);
+    }
     if (this.smoke.length) {
       for (const s of this.smoke) {
         s.userData.t = (s.userData.t + dt * 0.07) % 1;

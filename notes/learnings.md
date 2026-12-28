@@ -2256,3 +2256,6 @@ suite (section `timers`) and by rendering all 194 pictures without a false alarm
 - **A skirt on a horizontal body stands up like a ruff** (#166): tiers that flare out along the surface normal stand
   straight up on the back. Lying back along the body on top (half as far out, a third further back) and capping the
   frills' depth at 0.12 × the body's length (a baby's or a Triceratops's hips are big for their length) made it a skirt.
+- **A small thing far off needs contrast more than size** (#165): the island's little volcano's first smoke used the far
+  volcano's soft sprites; even at full opacity they were a faint haze against the light far mountain behind it. Lit,
+  flat-shaded white puffs (round meshes) read at once.
