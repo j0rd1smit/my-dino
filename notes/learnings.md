@@ -2440,3 +2440,21 @@ Merging whose shadow and the fossil dig into one game (`notes/games/whois.md`) t
 - **A rounded remaining time in a test state is a race.** `locked: +(rest).toFixed(2)` reported 0 while 4 ms of the lock
   were left; a screenshot script tapped in that frame and the pick was ignored. A state that still holds reports ≥ 0.01.
 
+## Spot the difference's paintings (play test 2, wave 2, 28 Dec 2026)
+- **"Fits on a square" is not "fits on every shape".** Sizes go with the short side (U) and places with the width and
+  the height, so a thing's middle is `u·W + ox·U`: as soon as anything has an offset in U (a thing's middle above its
+  base, a moved thing's step) two middles can come *closer* on a wider or taller picture. The deal now checks every pair
+  exactly over the shapes the layout allows (1.3 high to 1.7 wide): the gap is linear in W (or H), so its smallest size
+  is at an end or where it crosses zero (`apart()` in spotdiff-pic.js). The first version, checked on a square only,
+  failed the smoke step at 729 × 352 by one pixel. (Wider than 1.7 : 1 is not allowed any more: with sizes from the short side, a 2 : 1 painting was half empty ground.)
+- **Give each drawn thing its own seeded random.** Both pictures are drawn by one function; a thing missing in one of
+  them must not shift the random numbers of everything after it (a bush's berries moved and the pictures differed all
+  over). Background sprinkles use the painting's seed and are drawn before the things.
+- **Test "differs only here" with pixels:** draw both pictures, count pixels that differ by more than a small amount
+  outside every hit circle (zero today) and inside each one (at least 2.5 % of an easy one's circle). It caught a
+  real hat that was a dot on a Brachiosaurus's small head: outfit hats at a painting's size need to be drawn 2.6 × and
+  grown until they change a share of the dinosaur's picture box (a long neck's box is mostly empty).
+- **Render a dinosaur's two versions (a hat on and off) with one camera:** `icons.snapshot(…, { pts })` frames the given
+  world points, so pass the union of both models' boxes and crop both renders to the union of their drawn pixels;
+  otherwise the hat changes the framing and the whole dinosaur shrinks in one picture.
+

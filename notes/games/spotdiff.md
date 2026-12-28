@@ -1,55 +1,94 @@
-# Spot the difference (#171, the owner's own idea): the lab's first version (28 Dec 2026)
+# Spot the difference (#171, the owner's own idea)
 
-A game at the games table, only in the lab (`/?try=games`, the fifth picture: two little parks, a hat in one). Played
-**together** (`turns: false`): he looks, the dinosaur at the table cheers each find and helps when he is stuck; the end
-is the table's party for both. Code: `src/scenes/games/spotdiff.js` (the scene and its differences come from the pure
-`deal()` there); test: `tools/smoke-games-spotdiff.mjs`.
+A game at the games table, only in the lab (`/?try=games`, the picture with two little parks, a hat in one). Played
+**together** (`turns: false`, a game alone: no opponent on the screen): he looks, the dinosaur at the table cheers each
+find and helps when he is stuck; the end is the table's party for both. Code: `src/scenes/games/spotdiff.js` (the game)
+and `src/scenes/games/spotdiff-pic.js` (the paintings and their differences: `deal`, `prepare`, `draw`, `spot`); test:
+`tools/smoke-games-spotdiff.mjs`.
+
+**Play test 2** (owner, 28 Dec 2026): "the found circle can obscure other small things that still need to be found (a
+small flower)" (fixed: 71ef0c4, the ring is tight round the thing, a tap goes to one still to find first); "the
+diversity in the differences is too small; far more diversity in the paintings, not always the same paintings, else it
+becomes boring; keep him engaged" (wave 2, below).
 
 ## How it plays
-- **Two pictures** of a little park, drawn flat on canvases (not the 3-D park): sky, hills, grass, the sun, a cloud, one or
-  two trees (or a rock), three dinosaurs (his own kinds first, their portraits `T.dinoPic`), an egg, four flowers. Seeded
-  from the game's random, so every game is a new park.
-- **Where they go:** side by side when the board is wide (a phone in landscape: each picture half the board, tall and
-  narrow, the park in 2 × 3 cells), one above the other when the board is tall (a tablet: wide pictures, 3 × 2 cells).
-  The things of one row lean the other way from the row behind, so fewer hide behind each other.
-- **A difference** is tapped in EITHER picture, anywhere in a generous circle round it (at least 64 px across; bigger
-  things get bigger circles, about 1.2 × their size). A gold ring sparkles round it in both pictures and stays, a chime,
-  the dinosaur cheers (a hop for every other find), a star fills in the row of rings above the pictures (how many are
-  left, without numbers). Tapped again: its ring bumps, nothing counts twice.
-- **A tap on nothing:** a tiny white puff where he tapped. No sound, nothing lost.
-- **Stuck** (20 s untouched, the table's nudge): the place of the next difference glows softly in both pictures and the
-  dinosaur looks at it. 45 s: the table puts the game away, as for every game.
-- All found: 1.4 s later the table's party (confetti from both sides, the dinosaur cheers, a star, capped as always).
+- **Two paintings**, drawn flat on canvases (not the 3-D park): side by side or one above the other, whichever gives the
+  bigger pictures (a phone: side by side, about 283 × 335 px each; a tablet: one above the other, about 598 × 352). A
+  painting works at any shape from 1.3 high : 1 to 1.7 wide : 1 (wider was mostly empty ground) (its things keep their size, which goes with the short
+  side, and spread out).
+- **A difference** is tapped in EITHER picture, anywhere in a generous circle round what changes (at least 0.13 of the
+  short side and 32 px: 64 px across on the smallest phone). A gold ring sparkles round it in both pictures and stays,
+  a chime, the dinosaur cheers (a hop for every other find), a ring fills in the table's one row at the top (how many
+  are left, without numbers; the game's own row of stars is gone). Tapped again: its ring bumps, nothing counts twice.
+- **A tap on nothing:** a tiny white puff where he tapped. No sound, nothing lost; counted for his level (`T.wrong()`).
+- **Stuck:** 20 s untouched (the table's nudge) or 35 s of looking without a find (`skill.stuck`): the place of the next
+  difference glows softly in both pictures and the dinosaur looks at it (a hint: that game does not move his level up).
+  45 s untouched: the table puts the game away.
+- All found: 1.4 s later the table's party (confetti, the dinosaur cheers, a star, capped as always; none for a game
+  tapped at random).
+
+## The paintings (spotdiff-pic.js, wave 2 of play test 2)
+Every game a new one, from a seeded recipe; the record keeps the last ten (`save.games.spotdiff.pics`) and none of them
+comes back, nor the last one's place.
+- **A place:** the park's six themes (valley, beach with the sea, snow, desert, jungle, the volcano island): their sky,
+  far mountains, hills, ground and plant colours. **A time of day:** day, morning, evening, night (a dark sky with stars,
+  the moon, fireflies; things a little darker, still clear). **Weather:** clear, more clouds, a rainbow, snow falling.
+- **A layout:** the horizon high or low, a path to the back or none, things scattered at depths (smaller at the back),
+  never the same grid.
+- **Things** (29 kinds): trees (sometimes with apples), pines (snowy in the snow), palms, bushes, rocks, a flower,
+  flowers, a mushroom, a nest with eggs, an egg, a pond with a duck, a ball, a present, a sandcastle, a bucket, a beach
+  umbrella, a shell, a snowman (a top hat or not), an igloo, a cactus, a butterfly, a bird, a kite, balloons, a hot-air
+  balloon, clouds, the sun or the moon; each only where it belongs (no snowman on the beach, no kite at night).
+- **Dinosaurs:** two to four of any kind (three or four from the third rung), posed (happy, roar, sit, bow, eat, walk,
+  trumpet, stomp, sit up, look, paw, sleep) as 3-D models rendered flat; one of his own about half the time, in what he
+  gave it to wear; the others plain; babies and grown-ups.
 
 ## The kinds of difference
-- Big: a whole thing missing in one picture (a tree, a dinosaur, the egg, the rock, the sun); a party hat on a dinosaur
-  (on the top of its head: the highest opaque pixel of the portrait's right part); another colour (a tree turns orange,
-  the egg blue, the rock purple).
-- Small: a flower missing or another colour; the cloud missing; a dinosaur facing the other way.
-- A game picks a different kind of change for each difference while there are kinds left (so level 0 is usually one
-  missing thing, one hat, one colour), never two changes on one thing; which picture holds the change is random.
+Each has a difficulty: the kind (missing, colour 0; hat, another thing, big/small 1; facing the other way, a number 2;
+moved 3) plus the size of the thing (big 0, middle 1, small 2).
+- **Missing** (or added: the same to a child): any thing; the pond's duck.
+- **Another colour**: a big clear change from the thing's own short list (a green tree turns orange, pink or yellow; a
+  grey rock purple or blue; a red ball blue …), never a shade.
+- **Another thing**: a flower becomes a mushroom, a rock a bush, a tree a pine or a palm, an egg a ball, a present a
+  ball, the kite balloons, the sun the moon (by day too), a dinosaur another kind.
+- **A hat**: on a dinosaur (a real outfit hat, drawn big: 2.6 × and at least 30 % of the dinosaur's size, and grown
+  until it changes 9 % of the dinosaur's picture box, so a long neck's small head does not wear a dot) or his own
+  dinosaur's hat off; a snowman's top hat.
+- **Facing the other way**: a dinosaur, the duck, a bird. **Big and small**: a tree, a rock, a dinosaur, a cloud, the
+  igloo … (0.6 ×). **A number**: 3 eggs and 2, 3 balloons and 2, a castle's flag tower, a cactus arm, 5 apples and 2.
+  **Moved**: a small or middle thing a step to one side (its circle covers both places).
+- Never two on one thing; a new kind for each while there are kinds left; which picture holds the change is random.
+- **Placed so they stay findable** (checked for every picture shape the layout allows, not only the one on the screen):
+  no two hit circles overlap (a 0.04 gap); nothing is drawn in front of what a difference changes; a thing behind it
+  peeks out at most a little; they are spread over the thirds of the picture.
 
-## Difficulty (the record `save.games.spotdiff = { level, played }`)
-| Level | Differences | Of which small |
-| --- | --- | --- |
-| 0 | 3 | 0 |
-| 1 | 4 | 0 |
-| 2 | 4 | 2 |
-| 3 | 5 | 3 |
+## His level (the shared rule, `src/dino/skill.js`; notes/games/README.md "His level and signals")
+The game reports `T.right()` per find, `T.wrong()` per puff, `T.progress(found, n)`; the table picks the rung
+(`T.rung`) and moves the record `save.games.lv.spotdiff` after each game. The ladder (`RUNGS` in spotdiff-pic.js):
 
-All found without the dinosaur's help and with at most twice as many taps on nothing as differences: a level up. Helped
-two or more times: a level down. A game he walks away from changes nothing.
+| Rung | Differences | Hardest allowed | Small things | Easy ones (≤ 1) | Expected s (T) | Puffs allowed (E) | Blind tap hits (chance) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 3 | 0 (big things missing or recoloured) | 0 | 3 | 30 | 3 | 0.30 |
+| 1 | 3 | 1 | 0 | 3 | 35 | 3 | 0.30 |
+| 2 | 4 | 2 | ≤ 1 | 3 | 45 | 4 | 0.35 |
+| 3 | 4 | 2 | 1 | 2 | 50 | 4 | 0.35 |
+| 4 | 5 | 3 | 1–2 | 2 | 65 | 5 | 0.37 |
+| 5 | 5 | 4 | 1–2 | 2 | 70 | 5 | 0.37 |
+| 6 | 6 | 4 | 2–3 | 2 | 85 | 6 | 0.40 |
+
+**Random tapping never levels up:** the hit circles cover 26–38 % of a square picture (measured over 40 paintings a
+rung, less on wide ones; `chance` is set just above). A child tapping all over finds them all (the circles are
+generous), but with two to ten puffs per find: the puffs alone keep the game from rating up, and fast taps all over are
+seen as random (no star, never a level up; checked).
 
 ## Cut / not done
-- The real 3-D park rendered twice (the issue's idea): this version draws a simple flat scene instead.
-- No tutorial hand; no voice (nothing to say: the finds are a chime and a cheer). The dinosaur does not walk to the
-  difference and sniff (the issue's idea): the place glows and it looks at it.
-- No smaller-sized things as a difficulty step (the things keep their sizes; small differences are small things).
+- The real 3-D park rendered twice (the issue's idea): a flat painting instead.
+- No tutorial hand; no voice. The dinosaur does not walk to the difference and sniff: the place glows and it looks.
+- The found ones show no picture-specific reward (the thing jumps, the dinosaur in the picture waves).
 
 ## For the owner's play test
-- On a phone the two pictures are tall and narrow (about 194 × 333 px each); the park is crowded there, and a thing at
-  the back can be half hidden behind one in front. Is that fine, or should a phone stack two wide, low pictures instead?
-- Are 3 big differences the right start, and is the level step (no help) right? A toddler who taps everywhere finds them
-  by chance (the circles are generous); taps on nothing only stop a level up, they never cost anything.
-- The hat: does it sit on the head for every kind (it is placed by a pixel scan of the portrait)?
-- Should the found ones show a picture-specific reward (the thing jumps, the dinosaur in the picture waves)?
+- Are the hat, flip and number differences clear enough at his rung on a phone (the smallest pictures)? The contact
+  sheet: `pt2/spotdiff` screenshots in the session scratchpad; the smoke step checks every difference changes at least
+  2.5 % of its circle (easy ones) in pixels.
+- The sun turning into the moon by day, a pink tree: silly on purpose. Too silly?
+- Is the step from 3 to 6 differences right, and do 3 big ones start right after his first game?
