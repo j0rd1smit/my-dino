@@ -1,0 +1,44 @@
+// The games table's lab games (#157, a LAB: only in a test slot). Memory and tic-tac-toe live in scenes/table.js; every
+// other game is a module of its own here, so each can be built, tried and dropped alone. The owner plays each one in the
+// lab before anything goes into the real game (owner, 28 Dec 2026).
+//
+// Add a game: write src/scenes/games/<id>.js (below), import it here and put it in GAMES (the order is the order of the
+// pictures at the table: it never changes), add the file to the offline list (sw.js), and its smoke steps in tools/smoke-games-<id>.mjs
+// (export async function steps(ctx); the games section runs every such file).
+//
+// A game module default-exports:
+//   id         its name (as in LAB_GAMES)
+//   css        its own styles (a string, put in the page once; prefix every rule with .gtable .g-<id>)
+//   turns      true: him and the dinosaur in turn, a winner (result +1 he won, -1 it won, 0 a draw);
+//              false: together (he plays, the dinosaur watches, helps and cheers; result +1 when done, never a loser)
+//   pic(T)     its picture in the menu: a 192 × 192 canvas (draw it; no words)
+//   start(T, rec)   build the board in T.board (DOM) and return the game's state (it becomes T.g). rec: its record in the
+//              save (T.rec, a small plain object it keeps itself: its level, …; clean(rec) tidies one from an old save)
+//   clean(rec) optional: a tidy record from whatever the save holds (undefined at first)
+//   layout(T, w, h)  lay the pieces out in T.board (w × h px, already placed beside the badges)
+//   dinoTurn(T)  turns: the dinosaur moves (T.after(s, fn), T.lookAt(el) for its look); then T.pass() or T.finish()
+//   result(T)  null while it goes on; else the result (see turns)
+//   nudge(T)   his turn untouched for 20 s: an element to wiggle (or null)
+//   tick(T, dt)  optional, every frame while it is played
+//   end(T, r)  optional: something of its own at the end (counting out loud, a song); returns the extra seconds it needs
+//   endGame(rec, r, {left})  optional: move its level by the result (left: he walked away in the middle)
+//   state(T)   a plain object for the tests
+// What the table gives it (T): T.game, T.actor (the dinosaur), T.board, T.mine / T.theirs (the badges with their piles),
+// T.rnd(), T.after(s, fn) (dropped when the game ends), T.lookAt(el), T.lookAtHim(), T.nope(el) (a tap that cannot do
+// anything now: it wiggles), T.touched() (a tap of his: the idle clock starts again; false while a palm rests on the table),
+// T.turn (0 his, 1 its), T.busy, T.pass() (the other's turn), T.finish() (the end: the feelings, the star, the menu),
+// T.myMarkPic() (his mark, a canvas), T.footSvg() (its footprint), T.pics(n) (n pictures of dinosaurs, his own first).
+// Rules (CLAUDE.md, notes/games/README.md): no words; big targets; every tap answers; short (a game of a minute or two);
+// the dinosaur goes easy and finds his level; its feelings show (the table plays them at the end).
+
+import connect4 from './connect4.js';
+
+// (one import per game, in the order of the pictures at the table)
+const GAMES = [connect4];
+
+export const LAB_GAMES = GAMES.map((m) => m.id);
+export const PLUGINS = Object.fromEntries(GAMES.map((m) => [m.id, m]));
+for (const m of GAMES) {
+  if (!m.css || typeof document === 'undefined' || document.getElementById(`gcss-${m.id}`)) continue;
+  const s = document.createElement('style'); s.id = `gcss-${m.id}`; s.textContent = m.css; document.head.append(s);
+}

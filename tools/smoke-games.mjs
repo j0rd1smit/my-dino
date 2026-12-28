@@ -5,6 +5,7 @@
 // lab (it must not show there). Every wait is on the game's own clock (game.time), never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { readFileSync, existsSync } from 'node:fs';
 import { gameWait } from './smoke-lib.mjs';
 
 /** ctx: { browser, base, check }. */
@@ -47,7 +48,7 @@ export async function gamesSteps({ browser, base, check }) {
   await until('game.time > __t0 + 2', 10000); // (it turns to face him first)
   const seated = await state(`(() => { const a = game.actors.find((x) => x.data.id === 1), v = a.model.boneWorld('head', a.pos.clone()).project(game.camera); return { games: document.querySelectorAll('.ggame').length, frozen: a.frozen, x: +v.x.toFixed(2), y: +v.y.toFixed(2) }; })()`);
   check('games lab: the button beside the binoculars opens the table (the park\'s buttons go) with somebody seated at once and the two games; the faces swap who plays (its head high in its own column on the left: the table fills the rest)',
-    pick.faces === 3 && pick.games === 2 && pick.actor != null && pick.bar === 'hidden' && seated.games === 2 && seated.frozen && seated.x < -0.25 && seated.x > -0.95 && seated.y > 0.2, JSON.stringify({ pick, seated }));
+    pick.faces === 3 && pick.games >= 2 && pick.actor != null && pick.bar === 'hidden' && seated.games === pick.games && seated.frozen && seated.x < -0.25 && seated.x > -0.95 && seated.y > 0.2, JSON.stringify({ pick, seated }));
 
   // memory: his first turn misses (two different cards), then the dinosaur plays; after that he finds every pair he can
   await tap('.ggame[data-game="memory"]');
@@ -143,6 +144,39 @@ export async function gamesSteps({ browser, base, check }) {
   const night = await state(`({ el: !!document.querySelector('.gtable'), again: game.openTable(null, 'park') })`);
   check('games lab: night closes the table, and it does not open at night', !night.el && night.again === false && !errs.length, JSON.stringify({ night, page: errs }));
   await ctx.close();
+  // the lab's own games (src/scenes/games/): each has its steps in tools/smoke-games-<id>.mjs
+  const src = readFileSync(new URL('../src/scenes/games/index.js', import.meta.url), 'utf8');
+  const ids = [...src.match(/const GAMES = \[([^\]]*)\]/)[1].matchAll(/([A-Za-z0-9_]+)/g)].map((m) => src.match(new RegExp(`import ${m[1]} from '\\./([a-z0-9]+)\\.js'`))?.[1] ?? m[1]);
+  for (const id of ids.filter((x) => !process.env.GAME || process.env.GAME === x)) {
+    const f = new URL(`./smoke-games-${id}.mjs`, import.meta.url);
+    if (!existsSync(f)) { check(`games lab: ${id} has its smoke steps (tools/smoke-games-${id}.mjs)`, false); continue; }
+    await (await import(f.href)).steps({ browser, base, check, labPage });
+  }
+}
+
+/**
+ * A page at the games table in the lab's test slot (the T-rex seated), with a game started when one is named:
+ * { ctx, tp, state, until, tap, errs }. tap(selector) puts a finger on the element's middle (down and up).
+ */
+export async function labPage({ browser, base, game = null, w = 1000, h = 640 }) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+  const tp = await ctx.newPage();
+  if (+process.env.CPU > 1) await (await ctx.newCDPSession(tp)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
+  const errs = [];
+  tp.on('pageerror', (e) => errs.push(e.message));
+  tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
+  const state = (js) => tp.evaluate(js);
+  const until = (js, ms = 60000) => gameWait(tp, js, ms, 100);
+  const tap = (sel) => state(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false;
+    const r = e.getBoundingClientRect(), o = { bubbles: true, pointerId: 7, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    e.dispatchEvent(new PointerEvent('pointerdown', o)); e.dispatchEvent(new PointerEvent('pointerup', o)); return true; })()`);
+  await tp.goto(base + '/?try=games&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
+  await until('window.game && game.started && game.mode === "play" && game.actors.length === 3');
+  await state(`(game._checkMeter = () => {}, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.together && (game.together.off = true), game.learning && (game.learning.nextAt = 1e9), 1)`);
+  await state(`(game.openTable(game.actors.find((a) => a.data.id === 1), 'park'), 1)`);
+  await until(`game.mode === 'table' && game.table.state.phase === 'menu' && game.table.state.actor === 1`, 20000);
+  if (game) { await until(`game.table.state.all.includes(${JSON.stringify(game)})`, 10000); await state(`(game.table.palmUntil = 0, game.table.start(${JSON.stringify(game)}), 1)`); }
+  return { ctx, tp, state, until, tap, errs };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

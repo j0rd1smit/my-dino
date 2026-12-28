@@ -67,6 +67,26 @@ the child's own park can never show it, whatever a save or the address carries (
 - **Saved:** `save.games = { memory, ttt, with, mark, stars }` and `save.labs`, kept by sanitize's keepUnknown (no version
   change; the transfer link does not carry them).
 
+## The lab's own games (28 Dec 2026)
+
+The owner wants a first version of every game he picked, in the lab, to play-test before any goes further: "build me the
+initial version such that I can play test them in dev and give feedback on how they play" (owner, 28 Dec 2026).
+
+- Memory and tic-tac-toe live in `src/scenes/table.js`. **Every other game is a module of its own** in
+  `src/scenes/games/<id>.js`, listed in `src/scenes/games/index.js` (which says what a game gives and gets: its picture,
+  start, layout, the dinosaur's turn, the result, a nudge, its record). The table does the rest: whose turn, the badges,
+  the idle nudge and sweep, its feelings at the end, the star (capped), the menu. A game can be dropped by removing one
+  import.
+- `turns: true` games (connect four) end in a winner like memory. `turns: false` games are played *together*: he plays,
+  the dinosaur watches, helps and cheers, and the end is a party for both (no loser).
+- Tests: `tools/smoke-games-<id>.mjs` (its `steps`), run by the games section after the table's own steps;
+  `GAME=<id> node tools/smoke-games.mjs` runs one game's. `labPage()` there opens the table with a game started.
+- More than two games: the menu's pictures get smaller (three or four in a row; five and more wrap).
+
+| Game | Issue | State |
+| --- | --- | --- |
+| Connect four | #177 | built: 7 × 6, the whole column is the button, its moves in `src/dino/connect4.js` (tic-tac-toe's record and steps; from s 0.4 it looks one move ahead) |
+
 ## Documents
 - [design.md](design.md): the first design (fit, games ranked, the opponent, the flag). [critique.md](critique.md): its critique.
 - [review-ux.md](review-ux.md), [review-design.md](review-design.md): the UX and game-design reviews of the first build.
