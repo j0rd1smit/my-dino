@@ -2631,7 +2631,10 @@ export const DECOR_IDS = Object.keys(BUILD);
 export const TREATS = ['oliebollen', 'petcake', 'sweets', 'picnic', 'shoe'];
 export const STARTER_DECOR = ['balloons', 'nest'];
 /** How many copies of one decoration, and how many decorations in all, the park holds. */
-export const MAX_COPIES = 3, MAX_DECOR = 16;
+// (10, was 16: a full park of 16 on a tablet had some 25 pairs touching, a jumble; at 10 it stays readable. A new one past
+// the cap sends one home with a hop, #115. Owner, 28 Dec 2026, #167: "a readable maximum … replace old ones with new ones")
+export const MAX_COPIES = 3, MAX_DECOR = 10;
+const MAX_SAVED = 16; // (an older save may hold up to 16: the extra ones go home when it opens, quietly; they stay in the pocket)
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
 const SOLID = { xmastree: 0.7, pumpkin: 0.45, oliebollen: 0.5, kingstar: 0.25, palmstick: 0.3, dutchflag: 0.3, tulips: 0.4, picnic: 0.7, pentecostcrown: 0.3, bunting: 0.3, petcake: 0.45, lampion: 0.3, shoe: 0.5, crescentlantern: 0.35, sweets: 0.45, diyas: 0.6, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55, rocket: 0.45, slide: 0.9, crystals: 0.5, cactus: 0.42, hotairballoon: 0.45, conch: 0.5, carousel: 0.78, lighthouse: 0.45, digger: 0.55, treasure: 0.5, snowglobe: 0.48, bone: 0.55, stump: 0.42, leafpile: 0.62, blossom: 0.35, fruittree: 0.36 };
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
@@ -2705,11 +2708,12 @@ export class Decor {
     for (const it of [...this.list]) this._drop(it);
     this.list.length = 0; // (switching areas loads another park's decorations)
     // one this copy cannot build (a newer game's) is kept as it was and written back, never dropped (review 26 Dec 2026)
-    this.unknown = arr.filter((d) => d && typeof d.id === 'string' && !BUILD[d.id]).slice(0, MAX_DECOR).map((d) => ({ ...d }));
+    this.unknown = arr.filter((d) => d && typeof d.id === 'string' && !BUILD[d.id]).slice(0, MAX_SAVED).map((d) => ({ ...d }));
     for (const d of arr) {
-      if (!BUILD[d.id] || this.list.length >= MAX_DECOR || this.count(d.id) >= MAX_COPIES) continue;
+      if (!BUILD[d.id] || this.list.length >= MAX_SAVED || this.count(d.id) >= MAX_COPIES) continue;
       this._make(d.id, d.u, d.v, false);
     }
+    while (this.list.length > MAX_DECOR) this._drop(this._roomFor()); // (the cap came down from 16: the same choice as a full park makes, a favourite thing stays)
     this.layout(true);
   }
 

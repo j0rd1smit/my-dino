@@ -1961,20 +1961,29 @@ await section('scenarios', async () => {
   await gameWait(tp, '!game.night && game.actors.some((a) => !a.asleep && a.state !== "sleep" && a.state !== "drowsy")', 60000, 200);
   check('the second block of gifts (#106): bird bath, windmill and tent out and tapped (the sails spin), a grown-up drinks at the bird bath, by day and night (the birds have gone to bed), no error',
     block2d.errs.length === 0 && block2d.out === 3 && !!block2d.drinker && drank && spun > 3 && night2 && birdsAway && errs.length === 0, JSON.stringify({ ...block2d, drank, spun: +spun.toFixed(1), night2, birdsAway, page: errs }));
-  // a full park (16 decorations) and a new kind: a copy of the kind with the most copies goes home (its picture flies into the
+  // a full park (MAX_DECOR, 10 decorations) and a new kind: a copy of the kind with the most copies goes home (its picture flies into the
   // decorations tile), never the only one of somebody's favourite thing, and never silently (#115)
   await tp.evaluate(() => { game.wishes.off = true; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); }); // (no "where is my pond?" wish in front of the pocket: review)
   const home = await tp.evaluate(() => {
     const D = game.decor, F = game.favourites, ids = ['balloons', 'nest', 'flowerbed', 'mushrooms', 'pond', 'pinwheel', 'snowman', 'sandcastle', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log'];
     const fav = ids.find((id) => F.wanted(id)), others = ids.filter((id) => !F.wanted(id)), fresh = others.pop();
     const arr = fav ? [{ id: fav, u: 0, v: -0.6 }] : [];
-    for (let k = 0; arr.length < 16 && k < 40; k++) { const id = others[k < 6 ? Math.floor(k / 3) : 2 + ((k - 6) % (others.length - 2))]; if (id) arr.push({ id, u: ((arr.length % 6) - 2.5) * 0.25, v: -0.9 + Math.floor(arr.length / 6) * 0.4 }); }
+    for (let k = 0; arr.length < 10 && k < 40; k++) { const id = others[k < 6 ? Math.floor(k / 3) : 2 + ((k - 6) % (others.length - 2))]; if (id) arr.push({ id, u: ((arr.length % 6) - 2.5) * 0.25, v: -0.9 + Math.floor(arr.length / 6) * 0.4 }); }
     D.load(arr);
     const favIt = D.list.find((o) => o.id === fav) ?? null, victim = D.list.find((o) => o.id === others[0]), h0 = D.homed ?? 0;
     D.add(fresh);
     return { n0: arr.length, n: D.list.length, fav: fav ?? null, favKept: !favIt || D.list.includes(favIt), victimGone: !D.list.includes(victim), homed: (D.homed ?? 0) - h0, fly: !!game.hud.layer.querySelector('.fly canvas'), fresh: D.has(fresh) };
   });
-  check('a full park and a new decoration: one of the three of a kind goes home, its picture flies into the tile, a favourite thing stays (#115)', home.n0 === 16 && home.n === 16 && home.favKept && home.victimGone && home.homed === 1 && home.fly && home.fresh, JSON.stringify(home));
+  check('a full park and a new decoration: one of the three of a kind goes home, its picture flies into the tile, a favourite thing stays (#115)', home.n0 === 10 && home.n === 10 && home.favKept && home.victimGone && home.homed === 1 && home.fly && home.fresh, JSON.stringify(home));
+  // an older save with 16 out (the cap was 16 until 28 Dec 2026, #167): it opens with 10, a favourite thing among them
+  const old16 = await tp.evaluate(() => {
+    const D = game.decor, F = game.favourites, ids = ['balloons', 'nest', 'flowerbed', 'mushrooms', 'pond', 'pinwheel', 'snowman', 'sandcastle', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'stump'];
+    const fav = ids.find((id) => F.wanted(id)) ?? null, arr = ids.map((id, i) => ({ id, u: ((i % 8) - 3.5) * 0.25, v: -0.9 + Math.floor(i / 8) * 0.4 }));
+    if (fav) arr.unshift(arr.splice(arr.findIndex((d) => d.id === fav), 1)[0]); // (the favourite first, the oldest of all: only the favourite rule keeps it)
+    D.load(arr);
+    return { n: D.list.length, fav, favKept: !fav || D.has(fav) };
+  });
+  check('an older save with 16 decorations out opens with 10 (the rest wait in the pocket), a favourite thing stays', old16.n === 10 && old16.favKept, JSON.stringify(old16));
   // something new (#106): first in its pocket with a twinkle, and its tile twinkles too, until he has used it; "nothing" in the
   // dress-up pocket always sits at the end of the first handful
   const fresh = await tp.evaluate(() => {
