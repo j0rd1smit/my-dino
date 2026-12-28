@@ -262,7 +262,7 @@ async function tableUxSteps({ browser, base, check }) {
         glow: document.querySelectorAll('.ggame.again').length, curYellow: /255, 213, 61/.test(getComputedStyle(document.querySelector('.gface.cur')).boxShadow), faces: f.length, facesRight: Math.max(...f.map((q) => q[2])), col: innerWidth * T._box().x1 }; })()`);
     const order = menu.kinds.every((k, i) => i === 0 || k >= menu.kinds[i - 1]);
     check(`games lab · the table (${dev}): the menu is a grid of big pictures (each ≥ 72 px), the games against it first and the park's last, no scroll, nothing under the ✕ or the faces, one glow only (the again game)`,
-      menu.n >= 9 && menu.min >= 72 && !menu.out.length && !menu.onFaces.length && !menu.scroll && order && menu.kinds[0] === 0 && menu.glow === 1 && !menu.curYellow && !errs.length, JSON.stringify({ ...menu, page: errs }));
+      menu.n === menu.all.length && menu.n >= 8 && menu.min >= 72 && !menu.out.length && !menu.onFaces.length && !menu.scroll && order && menu.kinds[0] === 0 && menu.glow === 1 && !menu.curYellow && !errs.length, JSON.stringify({ ...menu, page: errs }));
     // the faces: a small strip at the bottom of the friend's own column; a tap swaps who stands there; gone during a game
     const sw = await state(`(() => { const b = document.querySelector('.gface:not(.cur)'); return b ? +b.dataset.id : null; })()`);
     await tap(`.gface[data-id="${sw}"]`);
