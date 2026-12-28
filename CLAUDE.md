@@ -46,6 +46,19 @@ the notes (is each still true in the code?). Also run `node tools/pace.mjs` and
 design question), fix the ones that need no decision right away, and note in
 `notes/learnings.md` what the review taught.
 
+**An adversarial review before every push to `main` that changes the game** (owner, December
+2026: "I noticed more and more bugs … due to the increasing complexity"). Before pushing, a
+fresh sub-agent that has not seen your reasoning gets the diff since `origin/main` (`git diff
+origin/main`), the notes it touches, and the task: break it. Crashes and errors, a child stuck
+or a screen that never closes, progress lost or a save that will not load, races with the rest
+of the game (night, the director, other modes, a reload, a second finger), anything against the
+toddler rules, and tests that pass for the wrong reason or do not test what they claim. Size it
+to the change: a one-line fix gets a short focused look at that line and its callers; a feature
+gets a full review (more than one reviewer when it touches several systems). Fix what it finds
+before pushing; what needs a decision becomes an issue (`bug` or `needs-owner`). Say in the
+commit or the push report that the review ran and what it found. Not needed for pushes that
+change only notes or only tests.
+
 Quick start:
 
 - `npm start` serves the repo on http://localhost:8123 (no build; plain ES modules).
