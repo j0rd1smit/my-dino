@@ -22,6 +22,7 @@
 //   tick(T, dt)  optional, every frame while it is played
 //   end(T, r)  optional: something of its own at the end (counting out loud, a song); returns the extra seconds it needs
 //   endGame(rec, r, {left})  optional: move its level by the result (left: he walked away in the middle)
+//   markChanged(T)  optional: he tapped his badge for another mark; redraw his pieces already on the board
 //   stop(T)    optional: the game is put away (ended, left, the table closed): remove what it put outside T.board
 //              (listeners on the window, …). Prefer T.after to timers of its own: those are dropped by the table.
 //   state(T)   a plain object for the tests

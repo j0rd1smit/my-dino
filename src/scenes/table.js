@@ -326,6 +326,7 @@ export class Table {
     G.audio.sfx('pop');
     this._showMark();
     if (this.kind === 'ttt') for (const c of this.cells) if (c.classList.contains('me')) { c.innerHTML = ''; c.append(markPic(this.myMark)); }
+    if (this.plugin && this.g) this.plugin.markChanged?.(this); // (his counters already on the board take the new mark too: owner, 28 Dec 2026)
     const me = this.mine.querySelector('.who'); me.classList.remove('bump'); void me.offsetWidth; me.classList.add('bump');
     G.persistSoon?.();
   }

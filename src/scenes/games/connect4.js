@@ -114,6 +114,9 @@ export default {
 
   result: (T) => (T.g && C.over(T.g.b) ? C.result(T.g.b) : null),
 
+  /** His badge was tapped: every counter of his on the board takes the new mark (not a mix of marks: owner's play test). */
+  markChanged(T) { for (const p of T.g.pieces) if (p.classList.contains('me')) { p.innerHTML = ''; p.append(T.myMarkPic()); } },
+
   nudge(T) { const free = T.g.cols.filter((_, c) => C.landing(T.g.b, c) >= 0); return free[Math.floor(T.rnd() * free.length)] ?? null; },
 
   state: (T) => ({ board: [...T.g.b], s: T.g.s, moves: T.g.moves, line: C.lineOf(T.g.b) }),

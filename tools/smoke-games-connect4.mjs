@@ -31,5 +31,19 @@ export async function steps({ browser, base, check, labPage }) {
   await until(`game.table.state.phase === 'menu'`, 20000);
   const again = await state(`({ glow: !!document.querySelector('.ggame.again[data-game="connect4"]'), first: game.save.games.connect4.childFirst })`);
   check('games lab · connect four: back at the menu its picture glows (again?), and the other one starts next time', again.glow && again.first === false, JSON.stringify(again));
+  // his mark changed in the middle of a game: every counter of his takes the new one (owner's play test: a mix of marks)
+  await state(`(game.table.palmUntil = 0, game.table.start('connect4'), 1)`);
+  for (let k = 0; k < 2; k++) {
+    await until(`game.table.state.turn === 0 && !game.table.state.busy`, 30000);
+    const n0 = await state(`${L}.moves`);
+    await tap(`.c4col[data-c="${k}"]`);
+    await until(`${L}.moves > ${n0}`, 10000);
+  }
+  const pix = () => state(`[...document.querySelectorAll('.c4c.me canvas')].map((c) => c.toDataURL().length + ':' + c.toDataURL().slice(-40))`);
+  const before = await pix();
+  await state(`(game.table.palmUntil = 0, game.table._nextMark(), 1)`);
+  const after = await pix(), badge = await state(`document.querySelector('.gside.me .who canvas').toDataURL().slice(-40)`);
+  check('games lab · connect four: his mark changed mid-game: all his counters on the board take the new mark (no mix)',
+    before.length >= 2 && after.length === before.length && new Set(after).size === 1 && after[0] !== before[0] && after[0].endsWith(badge) && !errs.length, JSON.stringify({ before: before.length, after: new Set(after).size, page: errs }));
   await ctx.close();
 }
