@@ -1167,12 +1167,15 @@ check('transfer link restores the park', await state('game.actors.length') === b
   await until('game.hud.calling && document.querySelectorAll(".callrow .face").length === 3', 5000); await page.waitForTimeout(500); // (the faces have popped in)
   // (and stand still: on a slow runner the tap measured mid pop-in landed beside the face, on the park, #121: nightly 50463428751's trace "down::true")
   await until('(() => { const f = document.querySelector(".callrow .face"); if (!f || f.getAnimations({ subtree: true }).some((a) => a.playState === "running" && a.effect?.getComputedTiming?.().iterations !== Infinity)) return false; const r = f.getBoundingClientRect(), k = r.left + "," + r.top + "," + r.width; const same = window.__fk === k; window.__fk = k; return same; })()', 5000);
-  const gAt = await state('(() => { const f = document.querySelector(".callrow .face"); window.__goSp = f.dataset.sp; const r = f.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; window.__onFace = f.contains(document.elementFromPoint(x, y)); return [x, y]; })()');
+  // (and the row must still be open when the finger comes: it folds after 12 game seconds without a touch (hud.js), and at
+  // fast=8 the wall-clock waits for its pop-in above come close to that on a runner that draws quickly. A child's eyes on the row: the
+  // idle clock starts here, as his finger would start it; the trace says how long it had run just before the tap, #121)
+  const gAt = await state('(() => { window.__idle0 = game.idle; game.idle = 0; const f = document.querySelector(".callrow .face"); window.__goSp = f.dataset.sp; const r = f.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; window.__onFace = f.contains(document.elementFromPoint(x, y)); return [x, y]; })()');
   // (what the tap did, for the log if it goes nowhere: nightly 50257170175 stayed in the beach, #121)
   await state(`(window.__fw = null, window.__cf = game.comeForward.bind(game), game.comeForward = (d) => { window.__fw = d.sp; window.__cf(d); },
     window.__trace = [], window.__cface = game.hud.callFace.bind(game.hud), game.hud.callFace = (d, f) => { window.__trace.push("face:" + d.sp); window.__cface(d, f); },
     window.__gta = game.goToArea.bind(game), game.goToArea = (...x) => { const ok = window.__gta(...x); window.__trace.push("go:" + x[0] + ":" + ok + (ok ? "" : ":" + JSON.stringify([game.mode, game.night, game.rewards.active, !!game.growShow, !!game.presentFlying, game.travelling]))); return ok; },
-    document.addEventListener("pointerdown", (e) => window.__trace.push("down:" + (e.target.className?.baseVal ?? e.target.className) + ":" + game.hud.calling), { capture: true, once: true }), 1)`);
+    document.addEventListener("pointerdown", (e) => window.__trace.push("down:" + (e.target.className?.baseVal ?? e.target.className) + ":" + game.hud.calling), { capture: true, once: true }), window.__trace.push("idle:" + window.__idle0.toFixed(1) + "/" + game.idle.toFixed(1)), 1)`);
   await page.mouse.click(...gAt);
   await until('game.save.area === "valley" && !game.travelling', 20000).catch(() => {});
   check('…a face in a full place goes to its place', await state('game.save.area === "valley" && !game.travelling'), await state('JSON.stringify({ trace: window.__trace, calling: game.hud.calling, onFace: window.__onFace })'));

@@ -494,6 +494,13 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   dinosaurs stood before and after four minutes: they wander a park of a few metres, and now and then both ended up
   within 0.5 m of their start after walking 4 m away (a harness of 30 runs saw 0.83 m and 0.3 m). The step now records
   the farthest each one got during the four minutes and wants every one of them over 1.5 m (they reach 3–5 m).
+- **A wall-clock wait at `fast=8` runs the game's own clocks (#121).** The whistle's row of faces folds after 12 game
+  seconds without a touch; the step's waits for the faces to pop in and stand still (added for the first cause: a tap
+  measured mid pop-in landed beside the face) are wall-clock polls of about 1.3 s. Here the clock stood at 3–4.4 game
+  seconds at the tap, loaded or not; only a runner that draws 20 frames a second or more (`fast=8` at 8× the wall
+  clock) would come near 12. Not seen failing that way: cheap insurance. A child looking at the row is a fresh start:
+  the step sets `game.idle = 0` when it measures the face, and its trace prints how long the clock had run
+  (`idle:<before>/<at the tap>`).
 - A wait that can run out says why (#121, December 2026). The dump after a timeout shows what
   blocks a trip, a show or a touch (area, travelling, gift box, grow show, flying present, open
   row or pocket, `game.idle`, the age of every finger on the park). A tap that may go nowhere wraps
