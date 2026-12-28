@@ -185,16 +185,21 @@ export async function steps({ browser, base, check, labPage }) {
   // 10. a phone: every hider, risen to its peek, stays clear of the ✕ and the full-screen button (and its head shows where the game said it would)
   const pg = await labPage({ browser, base, w: 844, h: 390, game: 'hide' });
   await pg.until(`game.mode === 'hide' && ${H}?.phase === 'seek'`, 40000);
-  await pg.state(`(${H}.hiders.forEach((h) => { h.a.peekTop = h.peek.top; h.a.play('peekout', true); }), 1)`);
-  await pg.until(`${H}.hiders.every((h) => h.a.emoteName === 'peekout' && h.a.emote && h.a.emoteT / h.a.emote.dur > 0.45)`, 10000);
-  const ph = await pg.state(`(async () => { const M = ${M}, THREE = await import('/src/three.js'), r = game.canvas.getBoundingClientRect(), P = ${H};
+  // (measured every frame of the peek, inside the game's own update: a poll under fast=4 can land before the rise or after the duck)
+  await pg.state(`(async () => { const M = ${M}, THREE = await import('/src/three.js'), P = ${H}, f = P.update.bind(P), r = game.canvas.getBoundingClientRect();
     const box = (e) => { const q = e.getBoundingClientRect(); return q.width ? [q.left, q.top, q.right, q.bottom] : null; }, X = box(game.hud.xBtn), F = getComputedStyle(game.hud.fullBtn).display !== 'none' ? box(game.hud.fullBtn) : null;
     const on = (a, q) => { if (!q) return false; const B = new THREE.Box3().setFromObject(a.model.group), m = 8, pts = [];
       for (let i = 0; i < 8; i++) { const v = new THREE.Vector3(i & 1 ? B.max.x : B.min.x, i & 2 ? B.max.y : B.min.y, i & 4 ? B.max.z : B.min.z).project(game.camera); pts.push([r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]); }
       const x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0])), y0 = Math.min(...pts.map((p) => p[1])), y1 = Math.max(...pts.map((p) => p[1]));
       return x1 > q[0] - m && x0 < q[2] + m && y1 > q[1] - m && y0 < q[3] + m; };
-    return { X, F, hiders: P.hiders.map((h) => ({ id: h.a.data.id, peek: h.peek, underX: on(h.a, X), underF: on(h.a, F), head: M.headShows(game, h.a).shows })) }; })()`);
+    window.__ph = { X, F, hiders: P.hiders.map((h) => ({ id: h.a.data.id, peek: h.peek, underX: false, underF: false, k: 0, n: 0 })) };
+    P.update = (dt) => { f(dt); P.hiders.forEach((h, i) => { const o = window.__ph.hiders[i]; if (h.a.emoteName !== 'peekout' || !h.a.emote) return; o.n++;
+      o.underX ||= on(h.a, X); o.underF ||= on(h.a, F); o.k = Math.max(o.k, M.headShows(game, h.a).k); }); };
+    P.hiders.forEach((h) => { h.a.peekTop = h.peek.top; h.a.play('peekout', true); }); return 1; })()`);
+  await pg.until(`${H}.hiders.every((h) => h.a.emoteName !== 'peekout')`, 20000);
+  const ph = await pg.state('window.__ph');
+  ph.hiders.forEach((h) => { h.head = h.k >= 0.35; });
   check('games lab · hide and seek: on a phone, every hider risen to its peek stays clear of the ✕ and the full-screen button, and its head shows where the game measured that it would',
-    ph.hiders.length >= 2 && ph.hiders.every((h) => !h.underX && !h.underF && (h.peek.k < 0.5 || h.head)) && !pg.errs.length, JSON.stringify({ ...ph, page: pg.errs }));
+    ph.hiders.length >= 2 && ph.hiders.every((h) => h.n > 5 && !h.underX && !h.underF && (!h.peek.shows || h.head)) && !pg.errs.length, JSON.stringify({ ...ph, page: pg.errs }));
   await pg.ctx.close();
 }
