@@ -40,7 +40,8 @@
 // by itself: a game need not touch T.idle.
 // His signals (every game; the table measures active time, taps and why he left by itself): T.right() a right step,
 // T.wrong() a wrong one (only counted, never shown as failing), T.hint() a hint of its own (the table's nudge counts
-// itself), T.progress(done, total) how far (in a game alone it draws the one shared row of rings at the top of the board),
+// itself), T.progress(done, total, { colors?, frac? }) how far (in a game alone it draws the one shared row of rings at the
+// top of the board; colors: a colour per filled ring; frac: the game's share done, when the row counts something smaller),
 // T.placed() his piece is on the board (his mark locks), T.rung / T.explore (the rung to play, with a skill spec),
 // T.solo (no opponent on the screen).
 // Rules (CLAUDE.md, notes/games/README.md): no words; big targets; every tap answers; short (a game of a minute or two);

@@ -1,113 +1,210 @@
-// Copy the song at the games table (#173, the games lab; owner, 28 Dec 2026). Played together (turns: false): four big
-// round stones in the colours of the park's singing stepping stones (decor.js 'stones': red, yellow, green, blue, each
-// with its own note of the same scale) sing a short tune, each lighting up as it sings, and the dinosaur at the table
-// looks at each one. Then it is his turn: each tap lights and sings that stone. Right all the way: the dinosaur cheers and
-// the next tune is the same one with one note more. A wrong note: no buzzer, the stones just play the tune again, a
-// little slower, and he tries again (nothing lost). A game is TUNES tunes; when the same tune has been played again
-// REPLAYS times and he misses once more, it ends kindly anyway (a party, never a fail). While the tune plays, a tap on a
-// stone only boops softly. His level (the first tune's length, 2 … 5) grows with him in the record.
+// Copy the song at the games table (#173, the games lab; owner, 28 Dec 2026; play test 2, notes/games/song.md). Played
+// together (turns: false): big round singing stones (4, 6, 8 or 9 of them, each its own colour, note and picture) sing
+// a short tune, each lighting up as it sings, and the dinosaur at the table looks at each one; a row of dots (the table's
+// shared row, T.progress) fills in the colour of each stone as it sings, so he sees how long the tune is. Then it is his
+// turn: the dots empty, each tap lights and sings that stone and fills the next dot in its colour; the dinosaur nods at
+// every right note. Right all the way: the dinosaur cheers, the stones echo his tune, and the next tune is the same one
+// with one note more. A wrong note: no buzzer: the stone wobbles, a soft comic "wah-wah", the dinosaur shakes its head
+// (big: "no-no-no"), then "listen!" (eyes wide, a look at him and at the first stone, a paw up, ding-ding), the stones
+// shimmer, and the tune plays again, a little slower (nothing lost). A game is TUNES tunes; when the same tune has been
+// played again REPLAYS times and he misses once more, it ends kindly anyway (a party, never a fail). The end of a game
+// he copied: the dinosaur dances to his tune. His level is the table's shared rule (src/dino/skill.js): a rung of LADDER.
 const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 
-// [colour, its note in the park's scale (audio.js 'note' n)]: the stepping stones' red, yellow, green and blue
-const STONES = [['#ff5a4e', 0], ['#ffd84a', 2], ['#6fd06a', 3], ['#5ab0ff', 4]];
+// The stones, low to high: [colour, note (Hz, one pentatonic scale over two octaves: G A C D E G A C D, so no two clash),
+// its picture (for colour-blind eyes too; no letters), the picture's colour]. Rainbow order with the pitch.
+const STONES = [
+  ['#ff5a4e', 392, 'heart', '#fff'],
+  ['#ff9a3c', 440, 'sun', '#fff'],
+  ['#ffd84a', 523, 'star', '#b07a00'],
+  ['#6fd06a', 587, 'leaf', '#fff'],
+  ['#2ec4b6', 659, 'drop', '#fff'],
+  ['#5ab0ff', 784, 'moon', '#fff'],
+  ['#a77bff', 880, 'flower', '#fff'],
+  ['#ff7ac8', 1047, 'cloud', '#fff'],
+  ['#f4f1ea', 1175, 'diamond', '#8b8fa0'],
+];
+// which stones lie on the table for a count (the four of the park's singing stepping stones first: red, yellow, green, blue)
+const SETS = { 4: [0, 2, 3, 5], 6: [0, 1, 2, 3, 5, 6], 8: [0, 1, 2, 3, 4, 5, 6, 7], 9: [0, 1, 2, 3, 4, 5, 6, 7, 8] };
+// the ladder (skill.md 3.1): [stones, the first tune's length]; when the stones go up, the tune gets one note shorter
+const LADDER = [[4, 2], [4, 3], [6, 2], [6, 3], [8, 3], [8, 4], [9, 4], [9, 5]];
+const PER_NOTE = { 4: 0.9, 6: 1.1, 8: 1.3, 9: 1.4 }; // s of his turn a note (the expected time: skill.md 2.4)
+// the grids a count may take (the biggest stones win): [cols, rows]; a single row of 4 lies in a gentle zig-zag
+const GRIDS = { 4: [[4, 1], [2, 2]], 6: [[3, 2], [2, 3], [6, 1]], 8: [[4, 2], [2, 4]], 9: [[3, 3]] };
 const TUNES = 3; // tunes in a game
 const REPLAYS = 2; // a tune played again this often, and a miss once more: the game ends kindly
-const MIN = 2, MAX = 5; // the first tune's length (his level)
 const GAP = 0.62; // s between two notes the first time; each replay 35 % slower
 const MAX_D = 210; // px: a stone on a desktop
+const BEAT = 0.5; // s a note while it dances (the dance bounces twice a second)
 
-/** A tidy record (kept in place: the table keeps the same object for the whole game). */
+// the pictures inside the stones (a 100 × 100 box)
+const star = (cx, cy, R, r) => Array.from({ length: 10 }, (_, k) => { const a = -Math.PI / 2 + (k * Math.PI) / 5, q = k % 2 ? r : R; return `${(cx + q * Math.cos(a)).toFixed(1)} ${(cy + q * Math.sin(a)).toFixed(1)}`; }).join(' L');
+const rays = Array.from({ length: 8 }, (_, k) => { const a = (k * Math.PI) / 4, p = (d, o) => `${(50 + d * Math.cos(a + o)).toFixed(1)} ${(50 + d * Math.sin(a + o)).toFixed(1)}`; return `M${p(26, -0.2)} L${p(42, 0)} L${p(26, 0.2)}Z`; }).join(' ');
+const SYM = {
+  heart: '<path d="M50 84 C22 64 10 48 16 32 C22 16 42 14 50 30 C58 14 78 16 84 32 C90 48 78 64 50 84Z"/>',
+  sun: `<circle cx="50" cy="50" r="19"/><path d="${rays}"/>`,
+  star: `<path d="M${star(50, 53, 38, 16)}Z"/>`,
+  leaf: '<path d="M18 82 C16 44 40 18 84 16 C86 58 62 84 18 82Z"/><path d="M22 78 L62 38" stroke="var(--c)" stroke-width="5" stroke-linecap="round" fill="none"/>',
+  drop: '<path d="M50 12 C62 34 76 48 76 62 A26 26 0 0 1 24 62 C24 48 38 34 50 12Z"/>',
+  moon: '<path d="M60 14 A37 37 0 1 0 86 66 A30 30 0 1 1 60 14Z"/>',
+  flower: `${[0, 1, 2, 3, 4].map((k) => { const a = -Math.PI / 2 + (k * 2 * Math.PI) / 5; return `<circle cx="${(50 + 21 * Math.cos(a)).toFixed(1)}" cy="${(52 + 21 * Math.sin(a)).toFixed(1)}" r="15"/>`; }).join('')}<circle cx="50" cy="52" r="10" fill="var(--c)"/>`,
+  cloud: '<path d="M26 74 A15 15 0 0 1 24 44 A20 20 0 0 1 60 34 A17 17 0 0 1 82 54 A11 11 0 0 1 76 74Z"/>',
+  diamond: '<path d="M50 12 L82 50 L50 88 L18 50Z"/>',
+};
+
+/** A tidy record (kept in place: the table keeps the same object for the whole game). His level is the table's (save.games.lv.song). */
 function clean(raw) {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-  r.level = Number.isFinite(r.level) ? Math.max(MIN, Math.min(MAX, Math.round(r.level))) : MIN;
+  delete r.level; // (the game's own level before the shared rule)
   r.played = Number.isFinite(r.played) ? Math.max(0, r.played | 0) : 0;
   return r;
 }
 
 /** A note that is not the one before it (a tune that hops about is easier to follow than one stone twice). */
-function nextNote(T, tune) {
+function nextNote(T, tune, n) {
   const last = tune[tune.length - 1];
-  let n = Math.floor(T.rnd() * STONES.length);
-  if (n === last) n = (n + 1 + Math.floor(T.rnd() * (STONES.length - 1))) % STONES.length;
-  return n;
+  let i = Math.floor(T.rnd() * n);
+  if (i === last) i = (i + 1 + Math.floor(T.rnd() * (n - 1))) % n;
+  return i;
 }
+
+const colour = (g, i) => STONES[g.set[i]][0];
+/** For the tests and the owner: what the stones and the dinosaur did, on the game's clock. */
+const log = (T, k, i = null) => { const g = T.g; if (g) g.log.push({ k, t: +T.game.time.toFixed(2), emote: T.actor?.emote ? T.actor.emoteName : null, ...(i != null ? { i } : {}) }); };
+
+/** The shared row of dots (the table's T.progress): one a note of this tune, done ones in the colour of their stone. */
+function dots(T, g, done, cols) { T.progress(done, g.tune.length, { colors: cols, frac: g.tunesDone / TUNES }); }
 
 /** Stone i lights up and sings (hold: seconds it stays lit). */
 function sing(T, i, hold = 0.42) {
   const g = T.g, s = g.stones[i];
   s.classList.remove('lit'); void s.offsetWidth; s.classList.add('lit');
-  T.game.audio.sfx('note', { n: STONES[i][1] });
+  T.game.audio.sfx('note', { f: STONES[g.set[i]][1] });
   const k = (g.litN[i] = (g.litN[i] ?? 0) + 1);
   T.after(hold, () => { if (g.litN[i] === k) s.classList.remove('lit'); });
   const n = el('i', 'snote'); n.textContent = '\u266a'; s.append(n); setTimeout(() => n.remove(), 1000); // (a note floats up)
 }
 
-/** The stones play the tune (slower on a replay); then it is his turn. */
-function play(T) {
-  const g = T.g, gap = GAP * (1 + 0.35 * g.replays);
-  g.phase = 'tune'; g.pos = 0; T.busy = true;
-  g.tune.forEach((n, k) => T.after(0.55 + k * gap, () => {
+/** The stones play the tune (slower on a replay), the dots filling as they sing; then it is his turn (the dots empty). */
+function play(T, lead = 0.55) {
+  const g = T.g, gap = GAP * (1 + 0.35 * g.replays), id = ++g.playN;
+  g.phase = 'tune'; g.pos = 0; g.picked = []; T.busy = true;
+  dots(T, g, 0, []);
+  g.tune.forEach((n, k) => T.after(lead + k * gap, () => {
+    if (g.playN !== id) return;
+    if (k === 0) log(T, g.replays ? 'replay' : 'tune');
     sing(T, n, gap * 0.7);
     T.lookAt(g.stones[n]);
+    dots(T, g, k + 1, g.tune.slice(0, k + 1).map((x) => colour(g, x)));
     if (k === 0 && T.actor?.bubbleAnchor) T.game.fx.notes(T.actor.bubbleAnchor(), 1); // (it listens along)
   }));
-  T.after(0.55 + g.tune.length * gap + 0.15, () => {
-    if (g.phase !== 'tune') return;
+  T.after(lead + g.tune.length * gap + 0.15, () => {
+    if (g.phase !== 'tune' || g.playN !== id) return;
     g.phase = 'his'; T.busy = false; T.idle = 0;
+    dots(T, g, 0, []);
+    log(T, 'his');
     T.lookAtHim();
   });
 }
 
+/** The whole tune copied: a cheer, the stones echo his tune fast ("that was your song!"), then one note more. */
 function right(T) {
   const g = T.g, A = T.actor;
   g.phase = 'party'; T.busy = true; g.tunesDone++;
-  g.dots[g.tunesDone - 1]?.classList.add('on');
-  T.after(0.45, () => { T.game.audio.sfx('twinkle'); T.lookAtHim(); A?.play(['cheer', 'hop', 'cheer'][(g.tunesDone - 1) % 3], true); });
-  if (g.tunesDone >= TUNES) { T.after(1.7, () => done(T, 'all')); return; }
-  T.after(2.3, () => { g.tune.push(nextNote(T, g.tune)); g.replays = 0; play(T); });
+  dots(T, g, g.tune.length, g.picked);
+  if (g.tunesDone >= TUNES) { T.after(0.6, () => done(T, 'all')); return; } // (the table's cheer and hop, then the dance on his tune)
+  T.after(0.45, () => { T.game.audio.sfx('twinkle'); T.lookAtHim(); A?.play(['cheer', 'hop'][(g.tunesDone - 1) % 2], true); });
+  g.tune.forEach((n, k) => T.after(0.6 + k * 0.22, () => sing(T, n, 0.18)));
+  T.after(Math.max(2.3, 0.9 + g.tune.length * 0.22), () => { g.tune.push(nextNote(T, g.tune, g.stones.length)); g.replays = 0; play(T); });
 }
 
-function wrong(T) {
-  const g = T.g;
+/**
+ * A wrong note (emotions.md 2a): the stone wobbles and dims, a soft "wah-wah", a big head shake (two swings the second
+ * time), then "listen!" (eyes wide, a look at him, then at the first stone, a paw up, ding-ding), the stones shimmer,
+ * and the tune again, slower. The third miss of a tune: no head shake, a curious tilt, and the game ends kindly.
+ */
+function wrong(T, i) {
+  const g = T.g, A = T.actor, s = g.stones[i], n = g.replays;
   g.phase = 'again'; T.busy = true; g.misses++;
-  T.after(0.5, () => { T.actor?.play('peek', true); }); // (a curious tilt of the head: listen again)
-  if (g.replays >= REPLAYS) { T.after(1.2, () => done(T, 'kind')); return; }
+  s.classList.remove('miss'); void s.offsetWidth; s.classList.add('miss');
+  T.after(0.6, () => s.classList.remove('miss'));
+  log(T, 'miss');
+  T.after(0.1, () => { T.game.audio.sfx('wahwah'); log(T, 'wahwah'); });
+  if (n >= REPLAYS) { T.after(0.4, () => { A?.play('tilt', true); log(T, 'tilt'); }); T.after(1.5, () => done(T, 'kind')); return; }
+  const shake = n === 0 ? 'headshake' : 'headshake2', sd = n === 0 ? 1.2 : 0.8;
+  T.after(0.25, () => { A?.play(shake, true); log(T, shake); });
+  T.after(0.25 + sd, () => { T.lookAtHim(); A?.play('listen', true); log(T, 'listen'); });
+  T.after(0.25 + sd + 0.3, () => T.lookAt(g.stones[g.tune[0]]));
+  T.after(0.25 + sd + 0.35, () => { // "here it comes": the stones shimmer once, low to high; the first of the tune glows a moment longer
+    g.stones.forEach((x, k) => T.after(k * 0.08, () => { x.classList.remove('ready'); void x.offsetWidth; x.classList.add('ready'); }));
+    const f = g.stones[g.tune[0]]; f.classList.add('first');
+    T.after(0.9, () => f.classList.remove('first'));
+  });
   g.replays++;
-  T.after(1.3, () => play(T));
+  T.after(0.25 + sd + 0.95, () => { for (const x of g.stones) x.classList.remove('ready'); play(T, 0.25); });
 }
 
-/** The game is over (all its tunes, or kindly): his level moves, then the table's party. */
+/** The game is over (all its tunes, or kindly): the table's party (and his level: the table's shared rule). */
 function done(T, how) {
-  const g = T.g, m = T.rec;
+  const g = T.g;
   g.done = true; g.how = how;
-  if (how === 'all') m.level = Math.min(MAX, g.level + 1);
-  else if (g.tunesDone === 0) m.level = Math.max(MIN, g.level - 1); // (not even the first tune: a shorter one next time)
   T.finish();
 }
 
 function tap(T, i) {
   const g = T.g, s = g.stones[i];
   if (!T.touched()) return;
-  if (g.phase !== 'his' || T.busy) { T.game.audio.sfx('boop', { gain: 0.12 }); return; } // (the tune is playing: it waits)
+  if (g.phase !== 'his' || T.busy) { T.game.audio.sfx('boop', { gain: 0.12 }); return; } // (the tune is playing: it waits; the table counts it as not his turn)
   for (const x of g.stones) x.classList.remove('hint', 'wiggle');
   sing(T, i);
   T.lookAt(s);
   g.taps++;
-  if (i === g.tune[g.pos]) { g.pos++; if (g.pos === g.tune.length) right(T); }
-  else wrong(T);
+  g.picked.push(colour(g, i));
+  dots(T, g, g.picked.length, g.picked); // (the dot fills in the colour of the stone he picked, right or wrong)
+  if (i === g.tune[g.pos]) {
+    g.pos++; T.right();
+    if (g.pos === g.tune.length) right(T);
+    else { T.actor?.play('yes', true); log(T, 'yes'); } // (a small nod: "yes")
+  } else { T.wrong(); wrong(T, i); }
+}
+
+/** The end of a game he copied: the dinosaur dances to his tune (emotions.md 2b), a bounce and a lean on every note, then a run up all the stones. */
+function dance(T) {
+  const g = T.g, A = T.actor;
+  if (!A || !g) return;
+  A.play('groove', true);
+  log(T, 'dance');
+  const b = T.board.getBoundingClientRect(), mid = b.left + b.width / 2;
+  g.tune.forEach((n, k) => T.after(0.3 + k * BEAT, () => {
+    sing(T, n, BEAT * 0.7);
+    const r = g.stones[n].getBoundingClientRect();
+    if (T.actor === A) { A._beatT = 0; A._beatSide = r.left + r.width / 2 < mid ? -1 : 1; }
+    log(T, 'beat', n);
+  }));
+  const up = 0.3 + g.tune.length * BEAT + 0.2;
+  g.stones.forEach((_, i) => T.after(up + i * 0.11, () => sing(T, i, 0.4)));
 }
 
 export default {
   id: 'song',
   turns: false,
+  wideFriend: true, // (the friend's feelings are half this game: the head shake, the "listen!", the dance on his tune)
   clean,
-  endGame(m) { m.played = (m.played | 0) + 1; }, // (the level moves in done(): it knows how the game went)
+  endGame(m) { m.played = (m.played | 0) + 1; },
+
+  /** His level (the table's shared rule, src/dino/skill.js; skill.md 3.1 and 2.4): rungs of LADDER, 3 tunes a game. */
+  skill: {
+    top: LADDER.length - 1,
+    T: (r) => { const [n, L] = LADDER[r] ?? LADDER[0]; let t = 0; for (let k = 0; k < TUNES; k++) t += 1.5 + PER_NOTE[n] * (L + k); return t; },
+    E: () => 3, // (a mistake is a replay: none → up, one → a little up, two → a little down, three → down)
+    chance: (r) => 1 / (LADDER[r] ?? LADDER[0])[0],
+  },
 
   pic() {
     const c = document.createElement('canvas'); c.width = c.height = 192;
     const g = c.getContext('2d');
     [[58, 66], [134, 66], [58, 136], [134, 136]].forEach(([x, y], i) => {
-      g.fillStyle = STONES[i][0]; g.strokeStyle = '#fff'; g.lineWidth = 6;
+      g.fillStyle = STONES[SETS[4][i]][0]; g.strokeStyle = '#fff'; g.lineWidth = 6;
       g.beginPath(); g.arc(x, y, i === 1 ? 36 : 31, 0, Math.PI * 2); g.fill(); g.stroke();
     });
     // a note over the lit one
@@ -117,39 +214,38 @@ export default {
     return c;
   },
 
-  start(T, rec) {
-    const g = { level: rec.level, tune: [], pos: 0, phase: 'tune', tunesDone: 0, replays: 0, misses: 0, taps: 0, done: false, litN: [] };
-    for (let k = 0; k < rec.level; k++) g.tune.push(nextNote(T, g.tune));
-    g.dotRow = el('div', 'sdots'); T.board.append(g.dotRow);
-    g.dots = Array.from({ length: TUNES }, () => { const d = el('div', 'sdot'); g.dotRow.append(d); return d; });
-    g.stones = STONES.map(([c], i) => {
-      const s = el('div', 'sstone'); s.dataset.i = i; s.style.setProperty('--c', c);
+  start(T) {
+    const rung = Math.max(0, Math.min(LADDER.length - 1, T.rung ?? 0)), [n, L] = LADDER[rung];
+    const g = { rung, set: SETS[n], tune: [], pos: 0, phase: 'tune', tunesDone: 0, replays: 0, misses: 0, taps: 0, done: false, litN: [], picked: [], playN: 0, log: [] };
+    for (let k = 0; k < L; k++) g.tune.push(nextNote(T, g.tune, n));
+    g.stones = g.set.map((si, i) => {
+      const [c, , sym, sc] = STONES[si];
+      const s = el('div', 'sstone'); s.dataset.i = i; s.dataset.sym = sym; s.style.setProperty('--c', c); s.style.setProperty('--s', sc);
+      s.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${SYM[sym]}</svg>`;
       s.addEventListener('pointerdown', (e) => { e.preventDefault(); tap(T, i); });
       T.board.append(s);
       return s;
     });
-    T.after(0.6, () => play(T)); // (after the table's whoosh)
+    dots(T, g, 0, []); // (the row is there from the start: the stones never jump when it comes)
+    T.after(0, () => play(T, 1.1)); // (after the table's whoosh; busy from the first frame: a tap before the tune is not his turn either)
     return g;
   },
 
   layout(T, w, h) {
-    const g = T.g; if (!g) return;
-    const top = Math.max(26, Math.min(44, h * 0.09)); // the row of dots: a tune done each
-    const H = h - top;
+    const g = T.g; if (!g?.stones) return;
+    const n = g.stones.length;
     let best = null;
-    for (const cols of [4, 2]) {
-      const rows = STONES.length / cols, d = Math.min((w / cols) * 0.84, (H / rows) * 0.84, MAX_D);
+    for (const [cols, rows] of GRIDS[n]) {
+      const d = Math.min((w / cols) * 0.84, (h / rows) * 0.84, MAX_D);
       if (!best || d > best.d) best = { cols, rows, d };
     }
-    const { cols, rows, d } = best, cw = Math.min(w / cols, d * 1.25), ch = Math.min(H / rows, d * 1.25);
-    const x0 = (w - cw * cols) / 2, y0 = top + (H - ch * rows) / 2;
-    g.stones.forEach((s, i) => {
-      const cx = x0 + (i % cols + 0.5) * cw, cy = y0 + (Math.floor(i / cols) + 0.5) * ch + (cols === 4 ? (i % 2 ? 1 : -1) * Math.min(d * 0.12, (H - d) / 2 * 0.8) : 0);
+    const { cols, rows, d } = best, cw = Math.min(w / cols, d * 1.25), ch = Math.min(h / rows, d * 1.25);
+    const x0 = (w - cw * cols) / 2, y0 = (h - ch * rows) / 2, zig = rows === 1 ? Math.min(d * 0.12, ((h - d) / 2) * 0.8) : 0;
+    g.stones.forEach((s, i) => { // (low to high: left to right, the bottom row first)
+      const col = i % cols, row = rows - 1 - Math.floor(i / cols);
+      const cx = x0 + (col + 0.5) * cw, cy = y0 + (row + 0.5) * ch + (zig ? (i % 2 ? -1 : 1) * zig : 0);
       Object.assign(s.style, { left: `${cx - d / 2}px`, top: `${cy - d / 2}px`, width: `${d}px`, height: `${d}px`, fontSize: `${d * 0.4}px` });
     });
-    const ds = top * 0.62;
-    Object.assign(g.dotRow.style, { left: '0px', top: `${(top - ds) / 2}px`, width: `${w}px`, height: `${ds}px`, gap: `${ds * 0.6}px` });
-    for (const x of g.dots) Object.assign(x.style, { width: `${ds}px`, height: `${ds}px` });
   },
 
   result: (T) => (T.g?.done ? 1 : null),
@@ -161,29 +257,40 @@ export default {
     return s;
   },
 
-  /** The end: a happy run up all four stones. */
+  /**
+   * The end: a game he copied: after the table's cheer and hop the dinosaur dances to his tune (not after a game tapped at
+   * random: then only the run up the stones). Ended kindly: a happy run up the stones.
+   */
   end(T) {
     const g = T.g;
-    g.stones.forEach((_, i) => T.after(0.3 + i * 0.14, () => sing(T, i, 0.5)));
+    if (g.how === 'all') {
+      const D = 2.25; // (the table's cheer, then its hop at 1.3 s)
+      T.after(D, () => { if (T.lastSig?.random) g.stones.forEach((_, i) => T.after(i * 0.12, () => sing(T, i, 0.5))); else dance(T); });
+      return D + 0.3 + g.tune.length * BEAT + 0.2 + g.stones.length * 0.11 + 0.5;
+    }
+    g.stones.forEach((_, i) => T.after(0.3 + i * 0.12, () => sing(T, i, 0.5)));
     return 1;
   },
 
-  state: (T) => ({ tune: [...T.g.tune], pos: T.g.pos, phase: T.g.phase, tunesDone: T.g.tunesDone, replays: T.g.replays, misses: T.g.misses, level: T.g.level, done: T.g.done, how: T.g.how ?? null }),
+  state: (T) => ({ tune: [...T.g.tune], pos: T.g.pos, phase: T.g.phase, tunesDone: T.g.tunesDone, replays: T.g.replays, misses: T.g.misses, rung: T.g.rung, stones: T.g.stones.length,
+    done: T.g.done, how: T.g.how ?? null, picked: [...T.g.picked], log: T.g.log.slice(-40) }),
 
   css: `
 .gtable .g-song .sstone { position: absolute; border-radius: 50%; touch-action: none; cursor: pointer; z-index: 2;
   background: radial-gradient(circle at 36% 30%, color-mix(in srgb, var(--c), #fff 45%) 0 12%, var(--c) 45%, color-mix(in srgb, var(--c), #000 22%) 100%);
   box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 40%), 0 12px 18px #0005; transition: transform .12s ease-out, filter .12s, box-shadow .12s; }
+.gtable .g-song .sstone svg { position: absolute; left: 25%; top: 25%; width: 50%; height: 50%; fill: var(--s); pointer-events: none; filter: drop-shadow(0 2px 2px #0003); }
 .gtable .g-song .sstone.lit { transform: translateY(-4px) scale(1.12); filter: brightness(1.3) saturate(1.15);
   box-shadow: 0 0 0 6px #fff, 0 0 38px 16px var(--c), 0 0 70px 24px #fff8; }
+.gtable .g-song .sstone.miss { animation: gnope .45s ease-in-out; filter: brightness(.7) saturate(.8); }
+.gtable .g-song .sstone.ready { animation: sready .4s ease-out; }
+@keyframes sready { 0% { box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 40%), 0 0 0 0 #fff0; } 40% { box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 40%), 0 0 0 9px #fffe; } 100% { box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 40%), 0 0 0 16px #fff0; } }
+.gtable .g-song .sstone.first { filter: brightness(1.15); box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 40%), 0 0 0 6px #fffc, 0 0 30px 10px var(--c); }
 .gtable .g-song .sstone.hint { animation: shint 1s ease-in-out infinite alternate; }
 @keyframes shint { from { box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 40%), 0 0 0 0 #fff0; } to { box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 40%), 0 0 0 10px #fffc, 0 0 40px 18px var(--c); } }
 .gtable .g-song .sstone.wiggle { animation: gnope .45s ease-in-out; }
 .gtable .g-song .sstone.hint.wiggle { animation: gnope .45s ease-in-out, shint 1s ease-in-out infinite alternate; }
 .gtable .g-song .snote { position: absolute; left: 50%; top: 18%; color: #fff; font-style: normal; font-weight: 900; text-shadow: 0 2px 4px #0006; pointer-events: none; animation: snote 1s ease-out forwards; }
 @keyframes snote { from { transform: translate(-50%, 0) scale(.6); opacity: 1; } to { transform: translate(-30%, -120%) scale(1); opacity: 0; } }
-.gtable .g-song .sdots { position: absolute; display: flex; justify-content: center; pointer-events: none; }
-.gtable .g-song .sdot { border-radius: 50%; background: #0002; box-shadow: inset 0 2px 4px #0003; transition: background .3s, transform .3s; }
-.gtable .g-song .sdot.on { background: #ffd53d; box-shadow: 0 0 0 3px #fff, 0 0 14px 4px #ffe27a; transform: scale(1.15); }
 `,
 };
