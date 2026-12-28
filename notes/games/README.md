@@ -157,7 +157,8 @@ simulator: `adapt-sketch.mjs`, `adapt-sim-sketch.mjs`).
   shakes its head, its name is said, it dims; never a buzzer. The friend at the table acts the mystery out as a hint
   (roar, stamp, a long neck, a tail swish). Levels 0–6 add one difficulty at a time: look-alikes, a cover, mirrored, a
   baby, a whole family to choose from, 4 choices, close pairs; the dig: turned, a boulder, bones missing. The round kinds
-  are data, so two games (option B) stay a menu entry away.
+  are data, so two games (option B) stay a menu entry away. **Built in wave 1** (`whois.md`; its level rule was tuned
+  with simulated children, `tools/whois-sim.mjs`).
 - **Games he plays alone have no opponent on screen** (table-ux.md): no badges, no piles, no "won" glow; the board takes
   the room; the friend stays in a narrower column and helps. No choosing a dinosaur for them; the faces move into a
   small strip under the friend, on the menu only (to choose who to play against). The menu becomes a grid of big

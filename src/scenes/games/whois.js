@@ -605,7 +605,7 @@ export default {
     g.clock += dt;
     c.clue.tick?.(dt);
     // hesitation: the friend acts the mystery out once on its own (8 s; 12 s from level 3)
-    if (c.on && !c.done && !c.charaded && T.game.time && g.clock - c.lastAct > HESITATE[g.level >= 3 ? 1 : 0]) charade(T, c, false);
+    if (c.on && !c.done && !c.charaded && g.clock - c.lastAct > HESITATE[g.level >= 3 ? 1 : 0]) charade(T, c, false);
   },
 
   end() { return 1.0; },

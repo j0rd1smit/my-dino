@@ -205,13 +205,13 @@ export const EMOTES = {
   },
 
   // ---- "Who is it?" (scenes/games/whois.js): the friend acts the mystery out (play test 2, 28 Dec 2026) ----
-  stretch: { // a long neck: the head goes up high, a slow sway (Brachiosaurus, Diplodocus)
+  stretch: { // a long neck: the head goes up, a slow sway (Brachiosaurus, Diplodocus) (not higher: a long neck's head left the table's picture)
     dur: 2.0,
     start(a) { a.say('chirp', 0.5); },
     tick(a, u) {
       const P = a.model.pose;
       const on = bump(u, 0, 1);
-      P.lookPitch = -0.85 * on; P.bodyPitch = 0.14 * on; P.headTilt = 0.22 * Math.sin(u * TAU * 1.5) * on;
+      P.lookPitch = -0.6 * on; P.bodyPitch = 0.06 * on; P.headTilt = 0.22 * Math.sin(u * TAU * 1.5) * on;
       P.bodyRoll = 0.07 * Math.sin(u * TAU) * on; P.lidL = 0.4 * on; P.jaw = 0.12 * on; P.tailLift = 0.3 * on;
     },
   },
