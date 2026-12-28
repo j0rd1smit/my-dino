@@ -11,7 +11,7 @@ const PURE = `(async () => {
   const own = game.save.dinos.map((d) => ({ sp: d.sp, seed: d.seed, stage: 2, outfit: d.outfit ?? null, own: true }));
   const pool = [...own, ...SPECIES_IDS.filter((s) => !own.some((o) => o.sp === s)).map((sp) => ({ sp, seed: 1, stage: 2, outfit: null, own: false }))];
   let z = 12345; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
-  const sizes = [[283, 335], [729, 352], [214, 278], [325, 423], [400, 400], [632, 351]];
+  const sizes = [[283, 335], [598, 352], [214, 278], [325, 423], [400, 400], [520, 351]];
   const bad = [], cover = [], kinds = new Set(), things = new Set();
   for (let rung = 0; rung < M.RUNGS.length; rung++) {
     const R = M.RUNGS[rung]; let cv = 0;

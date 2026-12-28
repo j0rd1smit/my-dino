@@ -91,10 +91,10 @@ const pick = (rnd, list) => list[Math.floor(rnd() * list.length)];
 // ------------------------------------------------------------------ geometry
 // A thing's place has two parts: a share of the picture (u of the width, a of the height) and an offset and size in
 // short sides (U = min(W, H)): its middle is at (u·W + ox·U, a·H + oy·U), its half-size (hw·U, hh·U). The layout keeps
-// every picture between 1.3 high : 1 and 2.2 wide : 1 (ASPECT), and the recipe checks the worst shape in that range for
+// every picture between 1.3 high : 1 and 1.7 wide : 1 (ASPECT), and the recipe checks the worst shape in that range for
 // every pair of things (exactly: one of the ends, or where they line up), so no picture shape can make two hit circles
 // overlap or put something over a difference.
-export const ASPECT = { wide: 2.2, tall: 1.3 };
+export const ASPECT = { wide: 1.7, tall: 1.3 }; // (wider was mostly empty ground: things keep the short side's size)
 /** A thing's place (see above). hz: the horizon (a share of H). */
 function geo(it, hz) {
   const k = K[it.k], layer = k.layer ?? 'ground';
@@ -136,7 +136,7 @@ export function spot(dif, scene, W, H) {
 }
 /**
  * The smallest gap between two places' middles over every allowed picture shape: { dx, dy } at that shape (in short
- * sides), for the widest and the tallest family (H = 1, W in 1…2.2; W = 1, H in 1…1.3). → [[|dx|, |dy|], …] candidates.
+ * sides), for the widest and the tallest family (H = 1, W in 1…ASPECT.wide; W = 1, H in 1…ASPECT.tall). → [[|dx|, |dy|], …] candidates.
  */
 function apart(p, q) {
   const du = p.u - q.u, dox = p.ox - q.ox, da = p.a - q.a, doy = p.oy - q.oy, out = [];

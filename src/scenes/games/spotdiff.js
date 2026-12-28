@@ -9,7 +9,7 @@
 // where he tapped, nothing else (counted, never shown as a mistake). Stuck (the table's nudge): the place of one
 // difference glows in both pictures.
 import { SPECIES_IDS } from '../../dino/species.js';
-import { deal, prepare, draw, spot, RUNGS, RECENT } from './spotdiff-pic.js';
+import { deal, prepare, draw, spot, RUNGS, RECENT, ASPECT } from './spotdiff-pic.js';
 
 const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 
@@ -134,8 +134,8 @@ export default {
     const g = T.g; if (!g) return;
     const gap = Math.max(8, Math.min(w, h) * 0.025);
     // side by side or one above the other: whichever gives the bigger pictures (their short side: the things' size);
-    // a painting works at any shape (its things keep their size and spread out), but never a strip
-    const fit = (W, H) => { W = Math.min(W, H * 2.2); H = Math.min(H, W * 1.3); return { W, H, U: Math.min(W, H) }; };
+    // a painting works at any shape from 1.3 high to 1.7 wide (ASPECT: its things keep their size and spread out)
+    const fit = (W, H) => { W = Math.min(W, H * ASPECT.wide); H = Math.min(H, W * ASPECT.tall); return { W, H, U: Math.min(W, H) }; };
     const sideBy = fit((w - gap) / 2, h), stacked = fit(w, (h - gap) / 2), side = sideBy.U > stacked.U * 1.04;
     const { W, H } = side ? sideBy : stacked;
     const x = side ? [(w - W * 2 - gap) / 2, (w - W * 2 - gap) / 2 + W + gap] : [(w - W) / 2, (w - W) / 2];

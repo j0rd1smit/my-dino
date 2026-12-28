@@ -13,8 +13,8 @@ becomes boring; keep him engaged" (wave 2, below).
 
 ## How it plays
 - **Two paintings**, drawn flat on canvases (not the 3-D park): side by side or one above the other, whichever gives the
-  bigger pictures (a phone: side by side, about 283 × 335 px each; a tablet: one above the other, about 729 × 352). A
-  painting works at any shape from 1.3 high : 1 to 2.2 wide : 1 (its things keep their size, which goes with the short
+  bigger pictures (a phone: side by side, about 283 × 335 px each; a tablet: one above the other, about 598 × 352). A
+  painting works at any shape from 1.3 high : 1 to 1.7 wide : 1 (wider was mostly empty ground) (its things keep their size, which goes with the short
   side, and spread out).
 - **A difference** is tapped in EITHER picture, anywhere in a generous circle round what changes (at least 0.13 of the
   short side and 32 px: 64 px across on the smallest phone). A gold ring sparkles round it in both pictures and stays,

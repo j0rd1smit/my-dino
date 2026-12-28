@@ -2390,9 +2390,9 @@ file. Two adversarial reviews (structure, break) then found what the per-game te
 - **"Fits on a square" is not "fits on every shape".** Sizes go with the short side (U) and places with the width and
   the height, so a thing's middle is `u·W + ox·U`: as soon as anything has an offset in U (a thing's middle above its
   base, a moved thing's step) two middles can come *closer* on a wider or taller picture. The deal now checks every pair
-  exactly over the shapes the layout allows (1.3 high to 2.2 wide): the gap is linear in W (or H), so its smallest size
+  exactly over the shapes the layout allows (1.3 high to 1.7 wide): the gap is linear in W (or H), so its smallest size
   is at an end or where it crosses zero (`apart()` in spotdiff-pic.js). The first version, checked on a square only,
-  failed the smoke step at 729 × 352 by one pixel.
+  failed the smoke step at 729 × 352 by one pixel. (Wider than 1.7 : 1 is not allowed any more: with sizes from the short side, a 2 : 1 painting was half empty ground.)
 - **Give each drawn thing its own seeded random.** Both pictures are drawn by one function; a thing missing in one of
   them must not shift the random numbers of everything after it (a bush's berries moved and the pictures differed all
   over). Background sprinkles use the painting's seed and are drawn before the things.
