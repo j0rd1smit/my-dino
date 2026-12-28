@@ -2254,3 +2254,8 @@ suite (section `timers`) and by rendering all 194 pictures without a false alarm
   one and started tag in the next; the game did not start (`beat: "none"` is the step's own "not started" stand-in), and
   both join steps then waited for a runner that never ran. Every quiet-then-start in smoke-together.mjs is one breath now,
   as the takers' loop already was (23 Dec 2026, "not started: alone").
+- **Tap where the game's own pick says the dinosaur is (#152).** The sand-bath step tapped the bather's middle on the first
+  frame after 1.2 s of the bath, wherever the roll and the camera had got to, and checked nothing first; once (under
+  load, before any dump) it got no sand. A retry after a miss (2727b8c) only hid that. The step now taps once, at a body
+  point where `elementFromPoint` is the canvas and `_pickActor` is the bather (`__t2.reachActor`, as `__tg.at` in the
+  together steps), and the dump says what a finger on its middle would have got (`mid`) and what hid it meanwhile.
