@@ -315,7 +315,14 @@ export async function coachSteps({ browser, base, check }) {
     return { keys: C.log.map((e) => e.key), glow: game.hud.cats.place.classList.contains('fresh'), wish: game.wishes.of(__A)?.kind ?? null,
       why: { focus: C._focus(), sess: C.sess.present ?? 0, n: C.n('present'), offer: !!o, blocked: !!o && C._blocked(o), aim: !!o && !!C._aim(o), mode: o?.mode } }; })()`);
   await state('(game._presentAway(), game.here.pending = null, game.present = null, 1)');
+  // (what the coach saw, step by step, whenever it changed: the glow's age, the thing being taught, the cue on screen, the
+  // button's offer (blocked, aimed). #158: the glow went on the wall clock after a minute, before the coach's minute of
+  // play was over, and the food's hand came in its place)
+  await state(`(window.__dbg = [], window.__dk = null, window.__dw = game.every(() => { const C = game.coach, f = game.hud.fresh.get('place'), o = C.offers.get('arrive:place');
+    const e = [f ? 'fresh' : 'gone', C._focus(), C.cur?.key ?? '-', o ? [C._blocked(o), !!C._aim(o)] : 'no offer'], k = JSON.stringify(e);
+    if (k !== window.__dk) { window.__dk = k; window.__dbg.push([+C.clock.toFixed(2), f ? +(C.clock - (f.t0 ?? NaN)).toFixed(1) : null, ...e]); } }), 1)`);
   await run(12, 'game.coach.log.filter((e) => e.key === "arrive:place").length >= 2'); // (it is being taught now: the food waits for it too)
+  const dbg = await state('(game.unwatch(window.__dw), window.__dbg)');
   const t1 = await state('game.coach.log.length');
   await state('(game.hud.cats.place.classList.remove("fresh"), game.coach.done("place"), 1)'); // (what his press does: the glow goes, it counts)
   await run(10, 'game.coach.log.some((e) => e.skill === "feed")');
@@ -324,7 +331,7 @@ export async function coachSteps({ browser, base, check }) {
   check('coach: one new thing at a time: while the gift box waits (its hand shown), a new button and a food wish get no hand (the button glows); the box gone, the button\'s hand (the food still waits); pressed, the food\'s',
     tBox != null && held.keys.length >= 2 && held.keys.every((k) => k === 'present') && held.glow && held.wish === 'food' && nextKeys[0] === 'arrive:place'
       && afterBox.slice(held.keys.length, t1).every((k) => k === 'arrive:place') && afterBox.slice(t1).some((k) => k.startsWith('feed:')),
-    JSON.stringify({ tBox, held, nextKeys, t1 }));
+    JSON.stringify({ tBox, held, nextKeys, t1, dbg }));
   await state(calm);
 
   // ---- the way out (#137): a red ✕ top right in the close-up and the binoculars; a clean tap only

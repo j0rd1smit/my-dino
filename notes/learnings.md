@@ -2277,3 +2277,35 @@ suite (section `timers`) and by rendering all 194 pictures without a false alarm
 - **A small thing far off needs contrast more than size** (#165): the island's little volcano's first smoke used the far
   volcano's soft sprites; even at full opacity they were a faint haze against the light far mountain behind it. Lit,
   flat-shaded white puffs (round meshes) read at once.
+
+## Four flaky steps, and the clocks behind them (#152, #153, #158, #160; 28 Dec 2026)
+
+- **A minute in the game is a minute of game time, and an undo belongs to what it undoes (#158).** A new button's glow
+  went with `setTimeout(calm, 60000)` (the wall clock), while the coach's hand for it lasts 60 s of its own clock (game
+  time) and needs the glow to be there. The coach section makes the place tile arrive twice in one page; the first
+  arrival's wall-clock minute ran out in the middle of the second one's lesson whenever the section was slow (CPU=4 with
+  other suites running), the glow went, the coach dropped the button's hand and the food's came first. A loop of that
+  step in one page failed 7 of 17 times; with `G.after(60, calm)` and a token so that only this arrival's minute (or his
+  press) takes the glow, the race was gone (14 of 15; the 15th repeat in that one page failed differently: its gift box
+  got no hand at all, never seen in the section itself). Rule: a game duration uses `G.after`; a timer that ends a state checks that the
+  state is still the one it was set for.
+- **A real-time thing is waited for on the wall clock, and is not what the check is about (#160).** The voice steps
+  waited for a clip (fetch and decode) with `gameWait`, which steps the game in runs of up to 256 steps between frames:
+  the page's thread was busy, the clip missed its 2.5 s (`speech.js` LATE), the device voice took the line, `played`
+  never went up, and the 40 game seconds of the wait closed the album by itself (20 s untouched) before its card was read.
+  Now `loaded()` (a plain `waitForFunction`) waits for clips and manifests, and the album's pictures (16, one per frame,
+  each a WebGL render of its own: about a second each in software WebGL under load) are all drawn before a card is
+  tapped. That was not enough with four suites on the machine (load 10–20 on 4 cores, and CPU=4): a first fetch of a
+  6 KB clip still took over 2.5 s now and then, in any of the steps. The checks are about which clip plays and how, so
+  the page first fetches every clip of the language (`fetchAll`), as the published game has them soon after it starts
+  (`speech.warm`, with its service worker); the late-clip fallback has its own step, which stubs the fetch.
+- **Quiet the park and start the game in one evaluate (#153).** Between two `page.evaluate`s the page plays on at its
+  frame pace (`?fast=8`: up to 0.4 game s a frame, several frames on a loaded runner). The join step quieted the park in
+  one and started tag in the next; the game did not start (`beat: "none"` is the step's own "not started" stand-in), and
+  both join steps then waited for a runner that never ran. Every quiet-then-start in smoke-together.mjs is one breath now,
+  as the takers' loop already was (23 Dec 2026, "not started: alone").
+- **Tap where the game's own pick says the dinosaur is (#152).** The sand-bath step tapped the bather's middle on the first
+  frame after 1.2 s of the bath, wherever the roll and the camera had got to, and checked nothing first; once (under
+  load, before any dump) it got no sand. A retry after a miss (2727b8c) only hid that. The step now taps once, at a body
+  point where `elementFromPoint` is the canvas and `_pickActor` is the bather (`__t2.reachActor`, as `__tg.at` in the
+  together steps), and the dump says what a finger on its middle would have got (`mid`) and what hid it meanwhile.

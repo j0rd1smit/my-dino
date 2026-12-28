@@ -75,24 +75,35 @@ export async function runVoice({ browser, base, check, said = [] }) {
   await recordSaid(page, here);
   const state = (js) => page.evaluate(js);
   const until = (js, ms = 30000) => gameWait(page, js, ms, 50).then(() => true, () => false);
+  // a clip (or a manifest) being fetched and decoded: real time, so waited for on the wall clock while the game plays at its
+  // frame pace. A wait in game time steps the game in long runs that keep the page's thread busy: the clip then missed its
+  // 2.5 s (speech.js LATE) and the device voice said the line, and the 40 game seconds spent waiting for a clip that never
+  // came closed the album by itself (20 s untouched) before its card was read (#160)
+  const loaded = (js, ms) => page.waitForFunction(js, null, { timeout: ms, polling: 50 }).then(() => true, () => false);
   await page.goto(base + `/?try=play-together&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&fast=8&still=0&nosw=1${process.env.VOICE_TRY === '1' ? '&voice=try' : ''}`, { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length === 3 && game.mode === "play"', 60000);
   await state(`(game.save.settings.ouch = false, game.save.settings.lang = 'en', game.applySettings(), game.wishes.off = true, game.wishes.list.forEach((w) => game.wishes._end(w, false, true)), game._checkMeter = () => {}, game.save.playT = -1e9,
     window.__speak = 0, speechSynthesis.speak = ((f) => (u) => { window.__speak++; return f.call(speechSynthesis, u); })(speechSynthesis.speak), 1)`);
   const voicedEn = !!voiced().langs.en;
-  await until('!!game.speech.rec.en', 10000);
+  await loaded('!!game.speech.rec.en', 10000);
+  // every clip of the language in memory first, as the published game has them soon after it starts (speech.warm fetches
+  // them in the background once its service worker is there; this page has none, ?nosw=1). Fetched on first use, on a
+  // loaded runner a clip came later than the 2.5 s it may be late (speech.js LATE) and the device voice took the line
+  // (#160). The checks are about which clip plays and how, not about the network
+  const fetchAll = (lang) => state(`(() => { const S = game.speech, r = S.rec.${lang}; return Promise.all([...new Set(Object.values(r.clips))].map((h) => S._fetch(r.base + h + '.mp3'))).then((b) => b.length, (e) => String(e)); })()`);
+  const fetchedEn = await fetchAll('en');
   // a line was said and its clip started, through the audio context (the clip's own length, not the device voice)
   const plays = async (js, ms = 5000) => {
     const n0 = await state('game.speech.played');
     await state(js);
-    const ok = await until(`game.speech.played > ${n0}`, ms); // (fetch and decode: real time)
+    const ok = await loaded(`game.speech.played > ${n0}`, ms); // (fetch and decode: real time)
     return { ok, said: here.at(-1)?.[1], dur: await state('+(game.speech.src?.buffer?.duration ?? 0).toFixed(2)'), device: await state('window.__speak') };
   };
 
   // a clip plays
   const fact = await plays('game.speakFact(game.actors[0])');
   check('recorded voice (#140): a dinosaur\'s name and fact play as a clip through the game\'s audio context, not the device voice',
-    fact.ok && fact.dur > 1 && fact.device === 0 && voicedEn, JSON.stringify({ ...fact, voicedEn }));
+    fact.ok && fact.dur > 1 && fact.device === 0 && voicedEn, JSON.stringify({ ...fact, voicedEn, fetchedEn }));
 
   // a new line stops the clip that is playing
   await state('(() => { const s = window.__s1 = game.speech.src; if (!s) return 0; const st = s.stop.bind(s); s.stop = (...a) => { s.__stopped = true; return st(...a); }; return 1; })()');
@@ -102,7 +113,7 @@ export async function runVoice({ browser, base, check, said = [] }) {
   // the voice switch, and the sound switch: nothing plays (and a line that was playing stops)
   const quiet = async (setting) => {
     await state(`(game.speech.say(${JSON.stringify(here.at(-1)?.[1] ?? 'x')}), 1)`);
-    await until('!!game.speech.src', 3000); // (a clip playing, to be stopped by the switch)
+    await loaded('!!game.speech.src', 3000); // (a clip playing, to be stopped by the switch: real time)
     const n0 = await state('game.speech.played'), d0 = await state('window.__speak');
     await state(`(game.save.settings.${setting} = false, game.applySettings(), window.__srcOff = game.speech.src, game.speakFact(game.actors[0]), game.announce(game.actors[2]), 1)`);
     await page.waitForTimeout(800); // (long enough for a cached clip to have started, had it been allowed to: nothing to wait for)
@@ -116,17 +127,18 @@ export async function runVoice({ browser, base, check, said = [] }) {
 
   // the album: a tap on a card says the name and a fact
   await state('(game.hud.openAlbum(), 1)');
-  await until('!!document.querySelector(".overlay .card.have")', 5000);
+  // (the album draws its pictures one per frame, each a render of its own: in software WebGL under load about a second each,
+  // and a clip fetched meanwhile waits behind them past its 2.5 s. A child's album on a tablet draws them in a blink)
+  await until('document.querySelectorAll(".overlay .card").length > 0 && [...document.querySelectorAll(".overlay .card .pic")].every((p) => p.firstChild)', 60000);
   const album = await plays('document.querySelector(".overlay .card.have").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })), document.querySelector(".overlay .card.have").dispatchEvent(new PointerEvent("pointerup", { bubbles: true })), 1');
   // …a tap on one not met yet (#146: it only wobbled): its egg wiggles and its name is said (the recorded name line), and its
   // picture stays the shadow it was
   const card = '(document.querySelector(".overlay .card.unknown"))';
-  await until(`!!${card}?.querySelector(".pic canvas")`, 5000); // (the album draws its pictures one per frame)
   const before = await state(`(() => { const c = ${card}; return { sp: c.dataset.sp, egg: c.querySelector(".egg").getAnimations().length, pic: c.querySelector(".pic canvas").toDataURL() }; })()`);
   const unmet = await plays(`(() => { const c = ${card}; c.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); c.dispatchEvent(new PointerEvent("pointerup", { bubbles: true })); window.__wig = c.querySelector(".egg").getAnimations().map((a) => a.animationName); return 1; })()`);
-  const after = await state(`import("./src/engine/i18n.js").then((m) => { const c = document.querySelector('.overlay .card[data-sp="${before.sp}"]'); if (!c) return { missing: true, overlay: !!document.querySelector('.overlay'), cards: document.querySelectorAll('.overlay .card').length, mode: game.mode, present: !!game.present, night: game.night, rewards: !!game.rewards?.active }; return { name: m.dinoText("${before.sp}").say, wig: window.__wig, unknown: c.classList.contains("unknown") && !c.classList.contains("photo"), same: c.querySelector(".pic canvas").toDataURL() === ${JSON.stringify(before.pic)} }; })`);
+  const after = await state(`import("./src/engine/i18n.js").then((m) => { const c = document.querySelector('.overlay .card[data-sp="${before.sp}"]'); if (!c) return { missing: true, overlay: !!document.querySelector('.overlay'), cards: document.querySelectorAll('.overlay .card').length, mode: game.mode, albumOpen: game.hud.albumOpen, albumIdle: +(game.hud.albumIdle ?? 0).toFixed(1), present: !!game.present, night: game.night, rewards: !!game.rewards?.active }; return { name: m.dinoText("${before.sp}").say, wig: window.__wig, unknown: c.classList.contains("unknown") && !c.classList.contains("photo"), same: c.querySelector(".pic canvas").toDataURL() === ${JSON.stringify(before.pic)} }; })`);
   check('the album: a tap on a dinosaur not met yet wiggles its egg and says its name as a clip, and its picture stays a shadow (#146)',
-    unmet.ok && unmet.said === after.name && before.egg === 0 && after.wig.includes('eggwiggle') && after.unknown && after.same, JSON.stringify({ sp: before.sp, unmet, ...after }));
+    unmet.ok && unmet.said === after.name && before.egg === 0 && !!after.wig?.includes('eggwiggle') && after.unknown && after.same, JSON.stringify({ sp: before.sp, unmet, ...after }));
   await state('(game.hud.closeOverlay(), 1)');
 
   // the close-up: a trick's word and the catch counting
@@ -160,7 +172,8 @@ export async function runVoice({ browser, base, check, said = [] }) {
   // and nothing is fetched that is not there
   await state('(game.save.settings.lang = "nl", game.applySettings(), 1)');
   if (cov.langs.includes('nl')) {
-    await until('!!game.speech.rec.nl', 10000);
+    await loaded('!!game.speech.rec.nl', 10000);
+    await fetchAll('nl');
     const nl = await plays('game.speakFact(game.actors[0])');
     check('…in Dutch the clips play too', nl.ok && nl.dur > 1 && !!here.at(-1) && here.at(-1)[0] === 'nl', JSON.stringify(nl));
   } else {
