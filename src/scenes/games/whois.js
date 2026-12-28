@@ -297,7 +297,7 @@ function build(T, c, d, w, h) {
   d.px = Float32Array.from(px); d.py = Float32Array.from(py); d.key = Uint8Array.from(key); d.keyN = key.reduce((a, b) => a + b, 0);
   d.sand = new Float32Array(px.length).fill(1);
   d.R = clamp(Math.min(W, H) * 0.1, 26 * k, 95 * k); // (a big brush: a finger digs a palm's width)
-  d.strength = 0.27;
+  d.strength = 0.21; // (three or four rubs a spot: the dig to the pictures takes about 13–19 strokes, the round 25–35 s)
   d.cell = d.R; d.cols = Math.ceil(W / d.cell); d.rows = Math.ceil(H / d.cell);
   d.buckets = Array.from({ length: d.cols * d.rows }, () => []);
   for (let i = 0; i < px.length; i++) d.buckets[Math.min(d.rows - 1, Math.floor(py[i] / d.cell)) * d.cols + Math.min(d.cols - 1, Math.floor(px[i] / d.cell))].push(i);

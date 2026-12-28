@@ -17,7 +17,7 @@ export const FAMILY = {
 export const KEY = {
   triceratops: 'head', styracosaurus: 'head', parasaurolophus: 'head', corythosaurus: 'head', pachycephalosaurus: 'head',
   allosaurus: 'head', dilophosaurus: 'head', trex: 'head', brachiosaurus: 'neck', diplodocus: 'neck',
-  stegosaurus: 'back', spinosaurus: 'back', ankylosaurus: 'tail', therizinosaurus: 'arms', iguanodon: 'arms', velociraptor: 'feet',
+  stegosaurus: 'back', spinosaurus: 'back', ankylosaurus: 'tail', therizinosaurus: 'arms', iguanodon: 'arms', velociraptor: 'head', // (the sickle claw was the design's pick: 15 bone samples in the dig, a few pixels in a shadow; the head and its crest read)
 };
 /** Pairs whose telling detail is SMALL (brow horns, two thin crests, helmet or dome in a shadow): only at the top level. */
 const CLOSE = [['trex', 'allosaurus'], ['velociraptor', 'dilophosaurus'], ['corythosaurus', 'pachycephalosaurus'], ['allosaurus', 'dilophosaurus'], ['iguanodon', 'pachycephalosaurus']];

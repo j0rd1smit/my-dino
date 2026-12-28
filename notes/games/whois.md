@@ -65,7 +65,10 @@ projected with the snapshot's camera and kept with it, for the bush, the close-u
 - **The friend digs along:** every 4.5–6 s while he digs (only then, and only before the pictures came) its paw scoops a
   patch near the telling part (a sniff, a scratch); stuck, one big pawful right on it.
 - The effort stays the same at every level (the old level ladder made the dig longer, not harder): the same brush, the same
-  sand. Harder levels make it a question of looking: tilted (±8°, ±15°, ±35°), 15 % then 25 % of the bones missing ("an
+  sand (0.21 a dab at the brush's middle: three or four rubs a spot; the fossil dig had 0.27 to 70 %). Measured with random
+  finger strokes a third of the patch long (lab scratchpad `whois-tools/digtime.mjs`): 13–19 strokes to the pictures on a
+  tablet and a phone, so about 15–25 s of digging, and the round with the pick and the 4 s finale about 25–35 s. Not yet
+  timed with a real child. Harder levels make it a question of looking: tilted (±8°, ±15°, ±35°), 15 % then 25 % of the bones missing ("an
   old broken fossil"; never the skull's outline; of the telling part at most a third as much), **on its back** with the
   legs up, or a **boulder** over a part that does not tell (it cannot be dug: its bones are not counted).
 - The choices of a dig are dealt **one level easier** (a skeleton has no body outline; the plain two-legged ones look alike).
@@ -82,7 +85,7 @@ projected with the snapshot's camera and kept with it, for the bush, the close-u
 | 6 | 4 (4 rounds) | a **close** pair (T. rex–Allosaurus, Velociraptor–Dilophosaurus, Corythosaurus–Pachycephalosaurus, Allosaurus–Dilophosaurus, Iguanodon–Pachycephalosaurus) | as 5, but never a heavy cover with a close pair | as 4 |
 Families: long necks, horned faces, armour, big meat-eaters, crests (with Iguanodon), small two-legged ones, the dome.
 The telling part per species (`KEY`): head, neck (long necks), back (Stegosaurus, Spinosaurus), tail (Ankylosaurus), arms
-(Therizinosaurus, Iguanodon), feet (Velociraptor). In the skeleton every drawing command carries its part, so the gate,
+(Therizinosaurus, Iguanodon); the Velociraptor's head (the design said its sickle claw: only ~15 bone samples in the dig and a few pixels in a shadow). In the skeleton every drawing command carries its part, so the gate,
 the missing bones and the boulder use it exactly; on a side view it is the projected bone.
 The mystery is one of his own kinds in about half the rounds; never the same kind twice in a game; the last game's
 targets are not dealt first. Never the same clue kind twice in a row; the level's newest kind comes first.
