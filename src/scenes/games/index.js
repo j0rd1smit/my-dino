@@ -30,7 +30,11 @@
 //   wideFriend optional (turns: false): keep the friend's wide column (a game alone gets a narrower one, the board the room)
 //   skill      optional (turns: false): its ladder for the shared level rule (src/dino/skill.js; notes/games/README.md,
 //              "His level"): { top, T(rung), E(rung), chance?(rung), stuck?, sweep?, start? }. The table picks the rung
-//              before start (T.rung) and moves his record after the end or a leave (save.games.lv[id]).
+//              before start (T.rung) and moves his record after the end or a leave (save.games.lv[id]). start may be a
+//              function of save.games (the first rung from an older record); signs?(T) a game's own signs of random play
+//              (names; each counts as one more of skill.js's "two of"). A surface he smears (the dig's sand) carries
+//              data-smear: its touches are play, never counted as taps.
+//   tapDino(T) optional: a tap on the friend during the game; return true when the game took it (else it says hello)
 // What the table gives it (T): T.game, T.actor (the dinosaur), T.board, T.mine / T.theirs (the badges with their piles),
 // T.rnd(), T.after(s, fn) (dropped when the game ends), T.lookAt(el), T.lookAtHim(), T.nope(el) (a tap that cannot do
 // anything now: it wiggles), T.touched() (a tap of his: the idle clock starts again; false while a palm rests on the table),

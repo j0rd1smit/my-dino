@@ -298,13 +298,14 @@ async function tableUxSteps({ browser, base, check }) {
       await state(`(game.table.showMenu(), game.table.palmUntil = 0, game.table.start(${K}), game.table.plugin.skill = { top: 4, T: () => 30, E: () => 3, chance: () => 0.25, stuck: 2 }, game.save.games.lv = {}, game.save.games.stars = null, 1)`);
       await state(begin);
       await until(`game.table.state.kind === ${K} && game.table.state.turn === 0 && !game.table.state.busy`, 10000);
+      // (b0: the board before; a game that draws the row itself from its start, like who is it, has its board below it already)
       const p0 = await state(`(() => { const T = game.table; const b0 = T.board.getBoundingClientRect().top; T.right(); T.wrong(); T.progress(1, 3);
         const box = ${BOX}, rings = [...document.querySelectorAll('.gprog > i')]; return { rung: T.state.rung, rec: !!game.save.games.lv[${K}], rings: rings.length, on: rings.filter((r) => r.classList.contains('on')).length, row: box(document.querySelector('.gprog')), b0: Math.round(b0), b1: Math.round(T.board.getBoundingClientRect().top), sig: T.state.sig }; })()`);
       await state('window.__t0 = game.time');
       await until(`game.table.state.sig?.hints >= 1 || game.time > __t0 + 12`, 20000);
       const stuck = await state(`game.table.state.sig`);
       check('games lab · the table: a game alone reports right, wrong and progress (one shared row of rings at the top of the board, the board below it); a game with a skill spec gets its rung from the shared rule; no progress for a while gives a hint (the progress clock)',
-        p0.rung === 0 && p0.rec && p0.rings === 3 && p0.on === 1 && p0.row && p0.b1 >= p0.row[3] && p0.b1 > p0.b0 && p0.sig.right === 1 && p0.sig.wrong === 1 && stuck.hints >= 1 && !errs.length, JSON.stringify({ p0, stuck, page: errs }));
+        p0.rung === 0 && p0.rec && p0.rings === 3 && p0.on === 1 && p0.row && p0.b1 >= p0.row[3] && (p0.b1 > p0.b0 || p0.b0 >= p0.row[3]) && p0.sig.right === 1 && p0.sig.wrong === 1 && stuck.hints >= 1 && !errs.length, JSON.stringify({ p0, stuck, page: errs }));
       // finished calmly: his level moves, a star; then a mash (fast taps at chance): the party, but no star, never up
       await state(begin);
       await until(`game.table.state.kind === ${K}`, 10000);

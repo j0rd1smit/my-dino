@@ -14,12 +14,14 @@
 //   after 8–12 s of hesitation or when he taps it (a roar, a stamp, a long neck …), digs along, and says "it's me!" when
 //   the mystery is its own kind.
 // Design: notes/games/pt2/who-is-it.md; what was built and why: notes/games/whois.md. The deal, the look-alike tables, the
-// signals and the level rule are pure, in whois-deal.js; the side views in whois-pics.js; the skeleton in fossil-draw.js.
+// ladder's skill spec and the rushing sign are pure, in whois-deal.js (his level is the table's shared rule, src/dino/skill.js:
+// it picks the rung, T.rung; the game reports T.right / T.wrong / T.hint / T.progress); the side views in whois-pics.js;
+// the skeleton in fossil-draw.js.
 import { SPECIES, SPECIES_IDS } from '../../dino/species.js';
 import { dinoText } from '../../engine/i18n.js';
 import { dinoSide, copyCanvas } from './whois-pics.js';
 import { drawSkeleton, paintBed, paintSand, brushSprite, prof, canvas, mulberry } from './fossil-draw.js';
-import { deal, moveLevel, scoreRound, charadeOf, LEVELS, MAX_LEVEL, RUSH } from './whois-deal.js';
+import { deal, charadeOf, LEVELS, MAX_LEVEL, RUSH, SKILL, rushSigns, calmAfter } from './whois-deal.js';
 
 const GATE = 1.2; // s: a quick clue is looked at before the choices come
 const LOCK = 1.2; // s: after a wrong pick nothing can be picked
@@ -27,6 +29,7 @@ const SHOW_RIGHT = 2.2; // s: the found one shines before the next round
 const HESITATE = [8, 12]; // s after the choices came with no pick: the friend acts the mystery out (levels 0–2, 3 on)
 const DIG_BONE = 0.35, DIG_KEY = 0.4, DIG_ANY = 0.55; // the dig's gate: this much bone and of the telling part, or this much bone
 const SHOWN = 0.3; // a bone sample shows when less than this much sand is left over it
+const CARD_MAX = 200; // px: the pictures at most (a tablet: 200 px; a phone: about 105–120 px, the height decides)
 const MAX_PX = 1.1e6; // the sand canvas's pixels at most (a slow tablet erases and composites it)
 const LIVE = new WeakMap(); // rec → the game being played (endGame gets only the record)
 let forced = null;
@@ -69,14 +72,6 @@ function paintRock(rnd, flip = false) {
   g.fillStyle = '#6f9a45'; for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(40 + rnd() * 176, 236 + rnd() * 14, 14, 7, 0, 0, Math.PI * 2); g.fill(); } // (moss at its foot)
   return c;
 }
-function boneGlyph() { // (the last ring: "the dig comes")
-  const c = canvas(64, 64), g = c.getContext('2d');
-  g.translate(32, 32); g.rotate(-0.6); g.fillStyle = '#f6eed8'; g.strokeStyle = '#8a6a44'; g.lineWidth = 3;
-  g.beginPath(); g.roundRect(-16, -5, 32, 10, 5); for (const x of [-18, 18]) for (const y of [-6, 6]) { g.moveTo(x + 7, y); g.arc(x, y, 7, 0, Math.PI * 2); }
-  g.fill(); g.stroke();
-  return c;
-}
-
 // ------------------------------------------------------------------ the quick clues (side view: shadow, bush, peek, baby, close-up)
 /** Where the telling part lies in a side view (fractions), and the body's middle. */
 function keyPoint(at, key) {
@@ -182,6 +177,7 @@ function digClue(T, c) {
     brush: brushSprite(), dirty: false, sniffAt: null, digs: 0, last: null };
   c.dig = d;
   const frame = el('div', 'wpatch');
+  frame.dataset.smear = ''; // (digging is play: the table never counts its touches as taps, skill.md 2.2)
   d.bedC = el('canvas', 'fbed'); d.boneC = el('canvas', 'fbones'); d.sandC = el('canvas', 'fsand'); d.rockC = el('canvas', 'frock');
   d.sniff = el('div', 'fsniff'); for (let i = 0; i < 5; i++) d.sniff.append(el('i'));
   d.focus = el('div', 'ffocus');
@@ -396,7 +392,7 @@ function round(T) {
   });
   g.roundEls = [c.clue.el, ...c.cards];
   T.board.append(c.clue.el, ...c.cards);
-  T.busy = false;
+  T.busy = R.kind !== 'dig'; // (the look is not his turn yet: the table counts neither its time nor a tap in it as a pick; the dig is digging)
   layout(T);
   c.clue.start();
   // the friend calls; the mystery answers from behind the clue, muffled (a light hint: look-alikes share a voice)
@@ -410,7 +406,7 @@ function round(T) {
 /** The choices pop in one by one (after rushing: slower, each with its name said, so his eyes go over each one). */
 function showChoices(T, c) {
   const g = T.g; if (c.on || c.opening) return;
-  c.opening = true;
+  c.opening = true; T.busy = true; // (his turn starts when the pictures are all there: the table's reaction time counts from then)
   const slow = g.extra > 0, step = slow ? 0.9 : 0.25;
   c.sig.gate = +(g.clock - c.t0).toFixed(2); // (how long he looked before the choices came; the dig: how much showed)
   if (c.dig) { c.sig.gateFrac = +c.dig.frac.toFixed(3); c.sig.gateKey = +c.dig.keyFrac.toFixed(3); }
@@ -420,7 +416,7 @@ function showChoices(T, c) {
     T.game.audio.sfx('pop', { gain: 0.35 });
     if (slow) sayName(T, c.R.choices[i][0]);
     if (!i) c.lastAct = g.clock;
-    if (i === c.cards.length - 1) { c.on = true; c.shownAt = c.lastAct = g.clock; T.lookAtHim(); }
+    if (i === c.cards.length - 1) { c.on = true; c.shownAt = c.lastAct = g.clock; T.busy = false; T.lookAtHim(); }
   }));
 }
 
@@ -428,13 +424,13 @@ function tap(T, i) {
   const g = T.g, c = g?.cur, G = T.game; if (!c) return;
   const b = c.cards[i];
   // (a picture can be picked as soon as it is there; "fast" is counted from the last one coming)
-  if (!b.classList.contains('in') || c.done || T.busy || b.classList.contains('fade') || g.clock < c.lockUntil) { T.nope(b); return; }
+  if (!b.classList.contains('in') || c.done || b.classList.contains('fade') || g.clock < c.lockUntil) { T.nope(b); return; }
   const [sp, seed, stage] = c.R.choices[i], dt = c.on ? g.clock - c.shownAt : 0, firstPick = c.sig.wrong === 0;
   c.lastAct = g.clock;
   if (firstPick && dt < RUSH) c.sig.fast = true;
   if (sp === c.R.target[0]) { found(T, c, i); return; }
   // another one: it shakes its head ("not me!", its own voice), its name is said, it steps back dimmed (out of this round)
-  c.sig.wrong++;
+  c.sig.wrong++; T.wrong();
   if (firstPick && dt < RUSH) { c.sig.rushed = true; g.extra = Math.min(1.8, g.extra + 0.5); } // (rushing: the next look is longer)
   b.classList.add('no', 'fade');
   G.audio.voice(SPECIES[sp]?.voice ?? 'grunt', stage, 'no', 0, seed);
@@ -466,7 +462,7 @@ function found(T, c, i) {
     T.after(0.5, () => { T.lookAtHim(); A?.play('spin', true); });
     T.after(1.5, () => { A?.play('hop', true); A?.say('call', 0.3); });
   } else T.after(c.R.kind === 'dig' ? 2.1 : 0.45, () => { T.lookAtHim(); A?.play('cheer', true); });
-  const ring = g.rings[g.at]; ring.innerHTML = ''; ring.append(T.dinoPic(...c.R.target.slice(0, 3))); ring.classList.add('got');
+  T.right(); T.progress(g.at + 1, g.rounds.length); // (the table's one row of rings: one a round)
   // (the next round's pictures are drawn now, while this one shines: a snapshot costs 50–100 ms on a slow tablet)
   const next = g.rounds[g.at + 1];
   if (next) T.after(0.7, () => { try { if (next.kind !== 'dig') { dinoSide(G.icons, ...next.target.slice(0, 3), true); dinoSide(G.icons, ...next.target.slice(0, 3), false); } for (const p of next.choices) G.icons.dino(p[0], p[1], p[2], false, p[3]); } catch { /* (drawn when needed) */ } });
@@ -483,6 +479,7 @@ function charade(T, c, asked) {
   const g = T.g, A = T.actor; if (!A || c.done) return;
   if (asked) c.sig.asked = true; else { c.sig.charade = true; c.charaded = true; }
   c.helpT = g.clock;
+  T.hint(); // (it showed him: a game with a hint never moves him up)
   const act = charadeOf(c.R.target[0]);
   T.lookAtHim();
   if (act === 'honk') { A.play('ooh', true); A.say('call', 0.35); }
@@ -494,32 +491,30 @@ function charade(T, c, asked) {
 
 // ------------------------------------------------------------------ the layout: the clue big, the choices in a row under it or a column beside it
 function arrange(w, h, n, aspect, dig) {
-  const ringH = clamp(h * 0.085, 22, 42), gap = Math.max(8, Math.min(w, h) * 0.03), top = ringH + gap;
+  const gap = Math.max(8, Math.min(w, h) * 0.03), top = 0; // (the rounds' rings are the table's shared row, above the board)
   const fit = (rw, rh) => { // (the clue's frame in a region: its aspect kept between bounds)
     const lo = dig ? 1.15 : 1.05, hi = dig ? 2.3 : 2.4, a = clamp(rw / rh, lo, hi);
     const fw = Math.min(rw, rh * a), fh = fw / a; return [fw, fh];
   };
   const opts = [];
   { // a row under the clue
-    const c = Math.min((w - gap * (n - 1)) / n, (h - top) * 0.36, 170), [fw, fh] = fit(w, h - top - c - gap);
+    const c = Math.min((w - gap * (n - 1)) / n, (h - top) * 0.36, CARD_MAX), [fw, fh] = fit(w, h - top - c - gap);
     opts.push({ c, fw, fh, fx: (w - fw) / 2, fy: top + (h - top - c - gap - fh) / 2, cards: (i) => [(w - n * c - (n - 1) * gap) / 2 + i * (c + gap), h - c - Math.max(0, (h - top - c - gap - fh) / 2 - gap)] });
   }
   for (const cols of n === 4 ? [1, 2] : [1]) { // a column (or two) beside it
-    const rows = Math.ceil(n / cols), c = Math.min((h - top - gap * (rows - 1)) / rows, (w * 0.34 - gap * (cols - 1)) / cols, 170);
+    const rows = Math.ceil(n / cols), c = Math.min((h - top - gap * (rows - 1)) / rows, (w * 0.34 - gap * (cols - 1)) / cols, CARD_MAX);
     const rw = w - cols * c - gap * cols - gap, [fw, fh] = fit(rw, h - top);
     const used = fw + gap * 2 + cols * c + (cols - 1) * gap, x0 = (w - used) / 2, cy = top + (h - top - (rows * c + (rows - 1) * gap)) / 2;
     opts.push({ c, fw, fh, fx: x0, fy: top + (h - top - fh) / 2, cards: (i) => [x0 + fw + gap * 2 + (i % cols) * (c + gap), cy + Math.floor(i / cols) * (c + gap)] });
   }
-  const score = (o) => Math.sqrt(o.fw * o.fh * (dig ? 1.4 : 1)) + 1.6 * Math.min(o.c, 140);
+  const score = (o) => Math.sqrt(o.fw * o.fh * (dig ? 1.4 : 1)) + 1.6 * Math.min(o.c, 160);
   const best = opts.reduce((a, b) => (score(b) > score(a) ? b : a));
-  return { ...best, ringH, gap };
+  return { ...best, gap };
 }
 
 function layout(T) {
   const g = T.g, L = g?.lay, c = g?.cur; if (!L || !c) return;
   const { w, h } = L, A = arrange(w, h, c.cards.length, 2, c.R.kind === 'dig');
-  const rs = A.ringH * 0.92, rw = g.rings.length * rs + (g.rings.length - 1) * rs * 0.3;
-  g.rings.forEach((r, i) => place(r, (w - rw) / 2 + i * rs * 1.3, 0, rs, rs));
   place(c.clue.el, A.fx, A.fy, A.fw, A.fh);
   c.clue.place(A.fw, A.fh);
   c.cards.forEach((b, i) => { const [x, y] = A.cards(i); place(b, x, y, A.c, A.c); });
@@ -546,15 +541,19 @@ function menuPic(T) {
 export default {
   id: 'whois',
   turns: false,
+  // his level is the shared rule's (src/dino/skill.js): the table picks the rung (T.rung) and moves save.games.lv.whois
+  skill: { ...SKILL, signs: (T) => (T.g?.log ? rushSigns(T.g.log, T.g.calm0) : []) },
+  /** Its own record: the last game's mysteries (not dealt first again), games played, rounds since he last rushed one
+   * (the rushing sign); `level` is wave 1's own level, kept only for the first rung of the shared record (SKILL.start). */
   clean(raw) {
     const r = raw && typeof raw === 'object' ? raw : {};
-    return { level: clamp(Number.isFinite(r.level) ? Math.round(r.level) : 0, 0, MAX_LEVEL), recent: Array.isArray(r.recent) ? r.recent.filter(Number.isFinite).slice(-6) : [],
-      played: Math.max(0, r.played | 0), quitClean: Math.max(0, r.quitClean | 0), calm: Number.isFinite(r.calm) ? clamp(r.calm | 0, 0, 99) : 6, last: Array.isArray(r.last) ? r.last.filter((s) => typeof s === 'string').slice(0, 4) : [], seeded: !!r.seeded };
+    const out = { played: Math.max(0, r.played | 0), calm: Number.isFinite(r.calm) ? clamp(r.calm | 0, 0, 99) : 6, last: Array.isArray(r.last) ? r.last.filter((s) => typeof s === 'string').slice(0, 4) : [] };
+    if (Number.isFinite(r.level)) out.level = clamp(Math.round(r.level), 0, MAX_LEVEL);
+    return out;
   },
-  /** The level moves after the game from the per-round signals (whois-deal.js moveLevel: wave 2 moves it onto the shared rule). */
   endGame(rec, r, o = {}) {
     const g = LIVE.get(rec); if (!g) return;
-    g.moved = moveLevel(rec, g.log, { left: !!o.left });
+    rec.calm = calmAfter(g.log, g.calm0);
     if (!o.left) rec.played = (rec.played | 0) + 1;
     rec.last = g.rounds.map((x) => x.target[0]);
     LIVE.delete(rec);
@@ -563,29 +562,25 @@ export default {
   pic: (T) => menuPic(T),
 
   start(T, rec) {
-    const G = T.game, S = G.save.games ?? {};
-    if (!rec.seeded) { // (the lab: start from what the two old games had found, so the owner does not start from scratch)
-      rec.seeded = true;
-      if (!rec.played) rec.level = clamp(Math.max(S.shadow?.level | 0, Math.floor((S.fossil?.n | 0) / 2) - 1, rec.level), 0, MAX_LEVEL);
-    }
+    const G = T.game, level = clamp(T.rung ?? 0, 0, MAX_LEVEL);
     const own = T.pics(SPECIES_IDS.length).filter(([sp]) => G.save.dinos.some((d) => d.sp === sp));
-    const g = { rec, level: rec.level, rounds: forced ? (typeof forced === 'function' ? forced(rec.level, own, T.rnd) : forced) : deal(rec.level, own, T.rnd, rec.last), at: 0, log: [], clock: 0, extra: 0, over: false, lay: null, cur: null, charades: 0 };
+    const g = { rec, level, explore: !!T.explore, calm0: rec.calm ?? 6, rounds: forced ? (typeof forced === 'function' ? forced(level, own, T.rnd) : forced) : deal(level, own, T.rnd, rec.last),
+      at: 0, log: [], clock: 0, extra: 0, over: false, lay: null, cur: null, charades: 0 };
     forced = null;
     LIVE.set(rec, g);
-    g.rings = g.rounds.map((R) => { const r = el('div', R.kind === 'dig' ? 'wring dig' : 'wring'); if (R.kind === 'dig') r.append(boneGlyph()); return r; });
-    T.board.append(...g.rings);
-    // a tap on the friend is "help me" once the choices are there (its own hello before): it acts the mystery out
-    T.tapScene = (actor) => {
-      const c = T.g === g ? g.cur : null;
-      if (actor && actor === T.actor && c?.on && !c.done && g.clock - c.helpT > 2.5) { charade(T, c, true); return; }
-      return Object.getPrototypeOf(T).tapScene.call(T, actor);
-    };
     T.g = g; // (round() reads it: the table sets it again from what start returns)
+    T.progress(0, g.rounds.length); // (the table's shared row of rings at the top of the board: one a round)
     round(T);
     return g;
   },
 
-  stop(T) { if (Object.prototype.hasOwnProperty.call(T, 'tapScene')) delete T.tapScene; },
+  /** A tap on the friend (table.js tapScene): "help me" once the pictures are there, it acts the mystery out; before, its hello. */
+  tapDino(T) {
+    const g = T.g, c = g?.cur;
+    if (!c?.on || c.done || g.clock - c.helpT <= 2.5) return false;
+    charade(T, c, true);
+    return true;
+  },
 
   layout(T, w, h) { if (!T.g) return; T.g.lay = { w, h }; layout(T); },
   dinoTurn() {},
@@ -613,19 +608,15 @@ export default {
   state(T) {
     const g = T.g, c = g.cur, R = c?.R, d = c?.dig;
     return { level: g.level, at: g.at, rounds: g.rounds.length, kinds: g.rounds.map((x) => x.kind), kind: R?.kind, target: R?.target[0], targetStage: R?.target[2],
-      choices: R?.choices.map((p) => p[0]), on: !!c?.on, done: !!c?.done, locked: c ? +(Math.max(0, c.lockUntil - g.clock)).toFixed(2) : 0, over: g.over,
+      choices: R?.choices.map((p) => p[0]), on: !!c?.on, done: !!c?.done, locked: c && c.lockUntil > g.clock ? Math.max(0.01, +(c.lockUntil - g.clock).toFixed(2)) : 0, // (never 0 while it still holds: a test tapping at 0 must not hit the lock)
+      over: g.over,
       faded: c ? c.cards.filter((b) => b.classList.contains('fade')).map((b) => b.dataset.sp) : [], clock: +g.clock.toFixed(2), extra: g.extra,
-      log: g.log.map((s) => ({ ...s, score: s.done ? scoreRound(s) : null })), charades: g.charades, rec: { ...g.rec },
+      log: g.log.map((s) => ({ ...s })), charades: g.charades, rec: { ...g.rec }, explore: g.explore, signs: rushSigns(g.log, g.calm0),
       dig: d ? { ready: d.ready, frac: +d.frac.toFixed(3), keyFrac: +d.keyFrac.toFixed(3), prog: +d.prog.toFixed(2), pts: d.sand?.length ?? 0, keyN: d.keyN ?? 0, boulder: !!d.boulder, digs: d.digs, sniffAt: d.sniffAt } : null,
       levels: LEVELS.length };
   },
 
   css: `
-.gtable .g-whois .wring { position: absolute; border-radius: 50%; box-shadow: inset 0 0 0 3px #fff9; background: #0000001a; display: grid; place-items: center; overflow: hidden; pointer-events: none; }
-.gtable .g-whois .wring.dig > canvas { width: 76%; height: 76%; opacity: .85; }
-.gtable .g-whois .wring.got { background: #fff6e4; box-shadow: 0 0 0 3px #ffd53d; animation: wpop .4s ease-out; }
-.gtable .g-whois .wring > canvas { width: 92%; height: 92%; }
-.gtable .g-whois .wring.got > canvas { opacity: 1; }
 @keyframes wpop { 0% { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: none; } }
 .gtable .g-whois .wclue { position: absolute; border-radius: 22px; overflow: hidden; pointer-events: none;
   background: radial-gradient(ellipse at 50% 30%, #fffbe9 0 35%, #ffe9a8 75%, #f6d98a 100%); box-shadow: 0 0 0 5px #fff, 0 8px 18px #0003; animation: wpop .45s ease-out; }

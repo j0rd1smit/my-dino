@@ -554,7 +554,9 @@ export class Table {
 
   /** A tap on the dinosaur itself (the 3-D picture above the table): hello. */
   tapScene(actor) {
-    if (!this.actor || actor !== this.actor || this.game.time < this.waveT) return;
+    if (!this.actor || actor !== this.actor) return;
+    if (this.kind && this.root?.dataset.phase !== 'end' && this.plugin?.tapDino?.(this)) return; // (a game may take a tap on its friend: who is it's "help me")
+    if (this.game.time < this.waveT) return;
     this.waveT = this.game.time + 1.2;
     this.actor.play(this.turn === 1 && this.kind ? 'wave' : 'giggle', true);
   }
@@ -799,7 +801,8 @@ export class Table {
     this.rung = null; this.explore = false;
     if (P?.skill && !P.turns) {
       const S = this.game.save.games, lv = (S.lv = S.lv && typeof S.lv === 'object' ? S.lv : {});
-      const a = (lv[k] = SK.clean(lv[k], P.skill.start ?? 0)), p = SK.pick(a, P.skill, SK.today(), this.rnd);
+      const st = typeof P.skill.start === 'function' ? P.skill.start(this.game.save.games) : P.skill.start ?? 0; // (a function: the first rung from older records)
+      const a = (lv[k] = SK.clean(lv[k], st)), p = SK.pick(a, P.skill, SK.today(), this.rnd);
       this.rung = p.rung; this.explore = p.explore;
     }
     if (this.prog) { this.prog.remove(); this.prog = null; }
@@ -808,6 +811,7 @@ export class Table {
   _tapSig(e) {
     const s = this._sig;
     if (!s || !this.kind || this.root.dataset.phase === 'end' || this._palm() || !this.board.contains(e.target)) return;
+    if (e.target.closest?.('[data-smear]')) return; // (a surface he smears, like the dig's sand, is play, never taps: skill.md 2.2)
     const ready = this.turn === 0 && !this.busy, t = this.game.time;
     s.taps.push({ t, ready });
     if (ready && s.readyAt != null) { s.reacts.push(t - s.readyAt); s.readyAt = null; }
@@ -854,6 +858,8 @@ export class Table {
     if (!s || s.k !== this.kind) return null;
     this._sig = null;
     const rnd = SK.randomTapping({ taps: s.taps, right: s.right, wrong: s.wrong, reacts: s.reacts, chance: P?.skill?.chance?.(this.rung) ?? null });
+    const own = P?.skill?.signs?.(this) ?? []; // (a game's own signs count as more of the "two of": who is it's rushed picks)
+    if (own.length) { rnd.why.push(...own); rnd.random = rnd.why.length >= 2; }
     const sig = { game: s.k, rung: this.rung, explore: this.explore, done: why === 'finished', t: +s.active.toFixed(1), err: s.wrong, right: s.right, hints: s.hints, acts: s.right + s.wrong,
       progress: s.total ? s.done / s.total : 0, left: why, struggle: SK.struggling(s.ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length };
     this.lastSig = sig;
