@@ -194,6 +194,7 @@ export default {
 
   /** His level (the table's shared rule, src/dino/skill.js; skill.md 3.1 and 2.4): rungs of LADDER, 3 tunes a game. */
   skill: {
+    ignore: ['early', 'fast'], // (tapping along while it sings, and a quick first note, are a keen child here: review 1 D)
     top: LADDER.length - 1,
     T: (r) => { const [n, L] = LADDER[r] ?? LADDER[0]; let t = 0; for (let k = 0; k < TUNES; k++) t += 1.5 + PER_NOTE[n] * (L + k); return t; },
     E: () => 3, // (a mistake is a replay: none → up, one → a little up, two → a little down, three → down)

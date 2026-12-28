@@ -25,6 +25,7 @@ function drop(T, c, who) {
     if (its >= 0 && c === its && c !== his) T.feel?.('foiled', null, 0.3); else if (his >= 0 && c !== his) T.feel?.('phew', null, 0.3); else T.feel?.('calm');
   }
   g.b[r * C.COLS + c] = who;
+  if (who === 0) T.placed?.(); // (his counter is down: his mark locks at once, not at pass(): review 1 F)
   g.moves++;
   const d = counter(T, who);
   d.dataset.r = r; d.dataset.c = c;

@@ -21,7 +21,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v, d) => (Number.isFinite(v) ? v : d);
 
 /** A new record (at rung `start`). */
-export function fresh(start = 0) { return { lv: start, sd: DEF.sd0, day: null, n: 0, ys: [], ex: false, cap: null, last: null }; }
+export function fresh(start = 0) { return { lv: start, sd: DEF.sd0, day: null, n: 0, ys: [], ex: false, cap: null, capDay: null, last: null }; }
 
 /** A tidy record from whatever a save holds (an old or broken one starts fresh; a known level keeps it, a little unsure). */
 export function clean(raw, start = 0) {
@@ -34,6 +34,7 @@ export function clean(raw, start = 0) {
   a.ys = Array.isArray(raw.ys) ? raw.ys.filter(Number.isFinite).slice(-5) : [];
   a.ex = !!raw.ex;
   a.cap = Number.isFinite(raw.cap) ? raw.cap : null;
+  a.capDay = Number.isFinite(raw.capDay) ? raw.capDay : null;
   a.last = Number.isFinite(raw.last) ? raw.last : null;
   return a;
 }
@@ -47,8 +48,10 @@ export function decay(a, day) {
     const d = day - a.day;
     a.sd = Math.min(DEF.sdMax, Math.sqrt(a.sd * a.sd + DEF.drift * d));
     a.lv = Math.max(0, a.lv - Math.min(DEF.warmMax, DEF.warm * d));
-    if (d >= 3) a.cap = null; // (a "too long" cap is forgotten after a few days)
   }
+  // a "too long" cap is forgotten three days after it was set, played in between or not (review 1 B: a child playing
+  // every day kept it for ever); a cap from before capDay existed goes at the first new day
+  if (a.cap != null && (a.capDay == null ? a.day != null && day > a.day : day - a.capDay >= 3)) { a.cap = null; a.capDay = null; }
   a.day = day;
   return a;
 }
@@ -95,7 +98,8 @@ export function adapt(a, sig, spec) {
   if (sig.explore && y < 0) k *= 0.5; // (a peek one rung up that went badly costs little)
   a.lv = clamp(a.lv + k * (e - a.lv), 0, spec.top + 0.49);
   if (w) a.sd = Math.max(DEF.sdMin, Math.sqrt(1 - k) * a.sd);
-  if (tired) a.cap = sig.rung; // (left tired: not longer than this for a few days)
+  if (tired) { a.cap = sig.rung; a.capDay = a.day; } // (left tired: not longer than this for three days)
+  a.lv = +a.lv.toFixed(3); a.sd = +a.sd.toFixed(3); // (short in the save: review 1 A)
   if (w) a.ys = [...a.ys, +y.toFixed(3)].slice(-5);
   a.n++;
   return { y, rated, star: !!sig.done && rated };
@@ -130,5 +134,5 @@ export function struggling(ev, now, start = 0) {
   if (recent.some((e) => e.k === 'hint')) return true;
   if (recent.filter((e) => e.k === 'wrong').length >= 3) return true;
   const lastRight = ev.filter((e) => e.k === 'right').reduce((m, e) => Math.max(m, e.t), start);
-  return now - lastRight >= 30 && ev.length > 0;
+  return now - lastRight >= 30 && ev.some((e) => e.k !== 'nudge'); // (only the idle nudge: he did nothing, not "stuck")
 }

@@ -368,6 +368,18 @@ for (const file of files) {
   check(!fromNewer({ dinos: [{ id: 1, sp: 'trex' }], unlocked: ['notyetahat'] }), 'an unknown gift alone marks a save as newer (gifts travel as names: no need)');
 }
 
+// the games' records (the games lab) survive a reload however long the pictures seen and the logs grow (review 1 A:
+// past 4000 characters the whole record used to go, with every level, the mark and the star cap)
+{
+  const lv = {}; for (const k of ['memory', 'ttt', 'connect4', 'whois', 'jigsaw', 'song', 'spotdiff', 'hide']) lv[k] = { lv: 2.123456789012345, sd: 0.6123456789, day: 20400, n: 7, ys: [0.1, 0.2, 0.3, 0.4, 0.5], ex: false, cap: 3, capDay: 20399, last: 2 };
+  const log = Array.from({ length: 40 }, (_, i) => ({ t: 123.456789 + i, n: 16, hints: 2, drops: Array.from({ length: 30 }, (_, j) => j) }));
+  const games = { with: 1, mark: 'egg', stars: 2, lv, jigsaw: { done: 4, pics: Array.from({ length: 40 }, (_, i) => `pic-${i}-${'x'.repeat(60)}`), log }, spotdiff: { pics: Array.from({ length: 40 }, (_, i) => `p${i}`) }, shadow: { level: 3 }, fossil: { level: 2 } };
+  check(JSON.stringify(games).length > 8000, 'the games record test is not long enough to test anything');
+  const g = sanitize(migrate(JSON.parse(JSON.stringify({ ...JSON.parse(readFileSync(resolve(root, 'tools/fixtures/save-v6.json'), 'utf8')), games })))).games;
+  check(g && g.mark === 'egg' && g.stars === 2 && g.with === 1 && Object.keys(g.lv ?? {}).length === 8 && g.lv.song.lv === 2.1235 && g.lv.song.capDay === 20399 && g.jigsaw.done === 4 && g.shadow.level === 3,
+    `a long games record did not survive a reload: ${JSON.stringify(g)?.slice(0, 300)}`);
+}
+
 // nonsense in the save slot must never crash the game
 for (const junk of [null, 42, 'x', [], {}, { dinos: 'no' }, { v: 99, dinos: [{ sp: 'unicorn' }, null, { sp: 'trex', xp: 'many' }] }]) {
   try { const s = sanitize(migrate(junk)); check(Array.isArray(s.dinos) && s.v === SAVE_VERSION, `junk ${JSON.stringify(junk)} did not become a clean save`); }

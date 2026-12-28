@@ -157,7 +157,7 @@ export class Table {
   /** The dinosaur he plays with comes to the table. */
   seat(a) {
     const G = this.game;
-    if (this.actor && this.actor !== a) this._release(this.actor);
+    if (this.actor && this.actor !== a) { this._release(this.actor); this.itLost = 0; } // (its losses in a row are this friend's: review 1 I)
     this.actor = a;
     a.stop(); a.setState('idle'); a.idleFor = 1.5;
     if (a.emote) { a.emote.end?.(a); a.emote = null; }
@@ -556,6 +556,7 @@ export class Table {
   tapScene(actor) {
     if (!this.actor || actor !== this.actor) return;
     if (this.kind && this.root?.dataset.phase !== 'end' && this.plugin?.tapDino?.(this)) return; // (a game may take a tap on its friend: who is it's "help me")
+    if (this.root?.dataset.phase === 'end' || (this.actor.emote && ['sad', 'swoon', 'glad'].includes(this.actor.emoteName))) return; // (a tap never cuts its feelings at the end short: review 1 E)
     if (this.game.time < this.waveT) return;
     this.waveT = this.game.time + 1.2;
     this.actor.play(this.turn === 1 && this.kind ? 'wave' : 'giggle', true);
@@ -835,7 +836,7 @@ export class Table {
   /** A wrong step (a wrong stone, a puff on nothing, a wrong pick). Never shown as a failure: only counted. */
   wrong() { const s = this._sig; if (!s) return; s.wrong++; s.ev.push({ t: s.active, k: 'wrong' }); }
   /** A hint was given (the table's nudge counts itself; a game's own hints, like hide and seek's ladder, call this). */
-  hint() { const s = this._sig; if (!s) return; s.hints++; s.ev.push({ t: s.active, k: 'hint' }); }
+  hint(k = 'hint') { const s = this._sig; if (!s) return; s.hints++; s.ev.push({ t: s.active, k }); } // (k 'nudge': the table's idle nudge, not counted as struggling)
   /**
    * How far the game is: done of total. In a game alone it also draws ONE shared row of rings at the top of the board
    * (the same look and place in every game, in place of a row of its own): done ones filled, the next one breathing.
@@ -862,7 +863,9 @@ export class Table {
     this._sig = null;
     const rnd = SK.randomTapping({ taps: s.taps, right: s.right, wrong: s.wrong, reacts: s.reacts, chance: P?.skill?.chance?.(this.rung) ?? null });
     const own = P?.skill?.signs?.(this) ?? []; // (a game's own signs count as more of the "two of": who is it's rushed picks)
-    if (own.length) { rnd.why.push(...own); rnd.random = rnd.why.length >= 2; }
+    if (own.length) rnd.why.push(...own);
+    const ign = P?.skill?.ignore ?? []; // (signs that mean something else in this game: the song's tapping along, its quick first note; review 1 D)
+    rnd.why = rnd.why.filter((w) => !ign.includes(w)); rnd.random = rnd.why.length >= 2;
     const sig = { game: s.k, rung: this.rung, explore: this.explore, done: why === 'finished', t: +s.active.toFixed(1), err: s.wrong, right: s.right, hints: s.hints, acts: s.right + s.wrong,
       progress: s.frac ?? (s.total ? s.done / s.total : 0), left: why, struggle: SK.struggling(s.ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length };
     this.lastSig = sig;
@@ -888,15 +891,16 @@ export class Table {
     }
     if (this.plugin && this.root.dataset.phase !== 'end') this.plugin.tick?.(this, dt);
     if (this.kind && this.turn === 0 && !this.busy) {
-      if (this.idle > NUDGE && !this._nudged) { this._nudged = true; this._nudge(); }
+      if (this.idle > NUDGE && !this._nudged) { this._nudged = true; this._nudge('idle'); }
       if (this.idle > (this.plugin?.skill?.sweep ?? SWEEP)) { this._leaveGame('sweep'); this.actor?.play('yawn', true); this.showMenu(); }
     } else this._nudged = false;
     this._sigTick(dt);
     if (!this.kind && this.idle > MENU_IDLE) G.closeTable();
   }
 
-  _nudge() {
-    if (this.plugin) { const c = this.plugin.nudge?.(this); if (c) { c.classList.remove('wiggle'); void c.offsetWidth; c.classList.add('wiggle'); this._lookAt(c); this.actor?.play('peek', true); this.hint(); } return; }
+  _nudge(why = 'stuck') {
+    // (the idle nudge is a hint too, but not a sign of struggling: walking away after it is not "too hard"; review 1 C)
+    if (this.plugin) { const c = this.plugin.nudge?.(this); if (c) { c.classList.remove('wiggle'); void c.offsetWidth; c.classList.add('wiggle'); this._lookAt(c); this.actor?.play('peek', true); this.hint(why === 'idle' ? 'nudge' : 'hint'); } return; }
     const list = this.kind === 'memory' ? this.cards.filter((_, i) => !this.g.gone[i]) : this.cells.filter((_, i) => this.g.b[i] == null);
     const c = list[Math.floor(this.rnd() * list.length)];
     if (!c) return;

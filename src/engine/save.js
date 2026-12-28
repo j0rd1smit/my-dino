@@ -271,6 +271,32 @@ const keepUnknown = (to, from) => {
 };
 
 /**
+ * The games' records (the games lab, notes/games/README.md): plain data, written by the games themselves and tidied by
+ * them when read. Here only kept safe and small: numbers rounded to 4 decimals, any list cut to its last 12, at most 6
+ * levels deep; past GAMES_MAX characters the longest lists (pictures seen, game logs) go first, then nothing is lost but
+ * those. (Review 1 A, play test 2: with ~3 KB more records the whole object fell past keepUnknown's 4000 and a reload
+ * lost every level, the mark and the star cap.)
+ */
+const GAMES_MAX = 24000;
+function cleanGames(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const tidy = (x, d) => {
+    if (typeof x === 'number') return Number.isFinite(x) ? Math.round(x * 1e4) / 1e4 : null;
+    if (typeof x === 'string') return x.slice(0, 200);
+    if (typeof x === 'boolean' || x === null) return x;
+    if (d > 6 || typeof x !== 'object') return undefined;
+    if (Array.isArray(x)) return x.slice(-12).map((v) => tidy(v, d + 1)).filter((v) => v !== undefined);
+    const o = {};
+    for (const [k, v] of Object.entries(x).slice(0, 64)) { if (!/^[\w-]{1,32}$/.test(k)) continue; const t = tidy(v, d + 1); if (t !== undefined) o[k] = t; }
+    return o;
+  };
+  let g;
+  try { g = tidy(JSON.parse(JSON.stringify(raw)), 0); } catch { return null; }
+  if (JSON.stringify(g).length > GAMES_MAX) for (const r of Object.values(g)) if (r && typeof r === 'object') { delete r.log; delete r.pics; }
+  return JSON.stringify(g).length <= GAMES_MAX ? g : null;
+}
+
+/**
  * Does this save hold a dinosaur, an egg or a place this copy of the game does not know? Then a newer game wrote it
  * (new species and places are only ever added), and writing it back from here would lose them: loadSave plays it but
  * does not write (26 December 2026; before that only the version number guarded, and adding species needed a new one).
@@ -369,6 +395,7 @@ export function sanitize(raw) {
     keepUnknown(s.dinos.at(-1), d); // (#117: what a newer game wrote about it)
   }
   s.nextId = Math.max(maxId + 1, Number(raw.nextId) || 1);
+  const games = cleanGames(raw.games); if (games) s.games = games; // (its own cleaner: keepUnknown drops anything over 4000 characters, review 1 A)
   keepUnknown(s, raw); // (#117: what a newer game wrote)
   return fitAreas(s);
 }
