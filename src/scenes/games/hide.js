@@ -41,6 +41,9 @@ const DARK = 3.2; // seconds the screen is dark while they hide
 const HINT_AFTER = 14, HINT_EVERY = 10; // seconds without a find: the counter sniffs its way towards one
 const IDLE_END = 60; // seconds without a tap: it ends kindly
 const LEVELS = 4;
+const ROUNDS = 3; // a game: three rounds, then a party and back to the park (owner's play test 2: "it seems to go on forever")
+const POP_AFTER = 3;
+const GAME_MAX = 300; // seconds in all: then whoever is still hidden comes out and waves, and the game ends kindly // hints without a find: the hider pops up by itself and waves ("a graceful fallback"); the round counts as helped
 
 // ---------------------------------------------------------------------------------------------------------------- spots
 /** The paddock's frame of reference: what the camera looks along (flat), and its right on the screen. */
@@ -54,9 +57,30 @@ function ndc(G, x, y, z) { return new V3(x, y, z).project(G.camera); }
 
 /** Is a spot (its foot and its top) in the safe part of the picture (not under the ✕, not off an edge)? */
 function inView(G, s) {
-  const a = ndc(G, s.pos.x, 0, s.pos.z), b = ndc(G, s.pos.x, s.h, s.pos.z);
-  const ok = (v) => v.z < 1 && Math.abs(v.x) < 0.9 && v.y > -0.82 && v.y < 0.86 && !(v.x < -0.72 && v.y > 0.55);
+  const a = ndc(G, s.pos.x, 0, s.pos.z), b = ndc(G, s.pos.x, s.h, s.pos.z), x = xRect(G);
+  const under = (v) => x && v.x > x.x0 && v.y > x.y0; // (the ✕ is in the top right corner; this said top left until the owner's play test 2)
+  const ok = (v) => v.z < 1 && Math.abs(v.x) < 0.9 && v.y > -0.82 && v.y < 0.86 && !under(v);
   return ok(a) && ok(b);
+}
+
+/** The red ✕ with a finger's margin round it, in the picture's own units (-1 … 1), or null. */
+function xRect(G) {
+  const r = G.hud?.xBtn?.getBoundingClientRect?.();
+  if (!r || !r.width || !innerWidth) return null;
+  const m = 24;
+  return { x0: ((r.left - m) / innerWidth) * 2 - 1, y0: 1 - ((r.bottom + m) / innerHeight) * 2 };
+}
+
+/** A hider lying where it is: does any of it sit under the ✕ (or is its middle off the picture)? (owner's play test 2) */
+function covered(G, a) {
+  const box = new THREE.Box3().setFromObject(a.model.group), x = xRect(G);
+  let mx = 0, n = 0, under = false;
+  for (let i = 0; i < 8; i++) {
+    const v = ndc(G, i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+    mx += v.x; n++;
+    if (x && v.x > x.x0 && v.y > x.y0 && v.z < 1) under = true;
+  }
+  return under || Math.abs(mx / n) > 0.92;
 }
 
 /** Not too far away: a dinosaur lying behind a bush deep in the woods is a few pixels (the spike: beyond about 4.5 m behind the fence). */
@@ -334,8 +358,9 @@ export class HideSeek {
     const L = Math.min(LEVELS - 1, this.rec.level ?? 0);
     const others = here.filter((a) => a !== this.counter);
     if (!others.length) { this.leave(); return; } // (nobody to hide: alone in the place, it waves and the game ends kindly; break review)
-    const n = Math.min(others.length, 1 + Math.floor((L + 1) / 2)); // level 0: 1, 1–2: 2, 3: 3
-    const hiders = others.sort(() => Math.random() - 0.5).slice(0, n);
+    // everybody hides (owner's play test 2: "sometimes not all dinos hide, that feels strange"); the level only says how much sticks out
+    const hiders = others.sort(() => Math.random() - 0.5);
+    this.helped = false;
     this.round++; this.found = 0; this.findT = 0; this.hintT = 0; this.hintN = 0;
     this.hiders = hiders.map((a) => ({ a, spot: null, found: false, place: null, side: Math.random() < 0.5 ? 1 : -1 }));
     this.show = SHOW[L];
@@ -368,7 +393,7 @@ export class HideSeek {
 
   update(dt) {
     const G = this.game;
-    this.t += dt; this.idle += dt;
+    this.t += dt; this.idle += dt; this.played = (this.played ?? 0) + dt;
     for (const w of [...this.waits]) { w.t -= dt; if (w.t <= 0) { this.waits.splice(this.waits.indexOf(w), 1); w.fn(); } }
     for (const s of this.spots) if (s.obj && s.grow != null && s.grow < 1) { s.grow = Math.min(1, s.grow + dt * 2.2); const e = s.grow; s.obj.scale.setScalar(Math.max(0.01, e < 1 ? 1 + Math.sin(e * Math.PI) * 0.12 - (1 - e) * (1 - e) : 1)); }
     for (const s of this.spots) if (s.wig > 0 && s.obj) { s.wig -= dt; const k = Math.max(0, s.wig) / 0.6; s.obj.rotation.z = Math.sin(s.wig * 40) * 0.06 * k; s.obj.scale.set(1 + 0.05 * k * Math.sin(s.wig * 30), 1, 1); }
@@ -390,7 +415,7 @@ export class HideSeek {
       if (this.t > 1.6 && (this.hiders.every((x) => !x.a.target) || this.t > 5)) this._allFound();
     } else if (this.phase === 'seek') {
       this.findT += dt;
-      if (this.idle > IDLE_END) { this.leave(false, 'idle'); return; }
+      if (this.idle > IDLE_END || this.played > GAME_MAX) { this.leave(false, 'idle'); return; }
       if (this.findT > HINT_AFTER + this.hintN * HINT_EVERY) this._hint();
     }
     if (this.nod > 0) this.nod -= dt;
@@ -435,8 +460,9 @@ export class HideSeek {
     const cam = G.camera.position, small = 1 - a.stage / 2; // (a little one rather near: far away it is a few pixels)
     const order = free.map((s) => ({ s, k: Math.abs(Math.min(s.h, 2.2) - hl * 1.3) + small * Math.hypot(s.pos.x - cam.x, s.pos.z - cam.z) / 12 + Math.random() * 0.6 })).sort((x, y) => x.k - y.k).map((x) => x.s);
     let best = null;
-    for (const s of order.slice(0, 4)) {
+    for (const s of order.slice(0, 6)) {
       const r = placeBehind(G, body, s, { show: this.show, side: h.side });
+      if (r) { body.set(r.x, r.z, r.heading); a.model.group.updateMatrixWorld(true); if (covered(G, a)) continue; } // (never under the ✕)
       if (r && (!best || Math.abs(r.f - this.show) + (r.ok ? 0 : 1) < Math.abs(best.r.f - this.show) + (best.r.ok ? 0 : 1))) best = { s, r };
       if (r?.ok && Math.abs(r.f - this.show) < 0.06) break;
     }
@@ -534,6 +560,7 @@ export class HideSeek {
     const G = this.game, c = this.counter, h = this.hiders.find((x) => !x.found);
     this.hintN++;
     if (!h) return;
+    if (this.hintN > POP_AFTER) { this.helped = true; this._found(h); return; } // (still not found: it pops up by itself and waves)
     const to = new V3(h.place.x - c.pos.x, 0, h.place.z - c.pos.z), d = to.length();
     const step = Math.min(d - 1.2, 1.2 + this.hintN * 0.5);
     c.say('sniff'); c.play('sniff', true);
@@ -549,8 +576,16 @@ export class HideSeek {
     const all = [this.counter, ...this.hiders.map((h) => h.a)];
     all.forEach((a, i) => this._after(i * 0.15, () => { a.faceCamera(); a.play(i % 2 ? 'hop' : 'cheer', true); }));
     G.fx.confetti(this.counter.bubbleAnchor().add(new V3(0, 0.5, 0)), 50);
-    this.rec.level = Math.min(LEVELS - 1, (this.rec.level ?? 0) + 1); this.rec.rounds = (this.rec.rounds ?? 0) + 1;
+    // a round he found all by himself moves the level up; one where a hider had to pop up by itself does not
+    if (!this.helped) this.rec.level = Math.min(LEVELS - 1, (this.rec.level ?? 0) + 1);
+    this.rec.rounds = (this.rec.rounds ?? 0) + 1;
     G.persistSoon?.();
+    // three rounds make a game: a bigger party, then back to the park
+    if (this.round >= ROUNDS) {
+      this._after(1.2, () => { G.fx.confetti(this.counter.bubbleAnchor().add(new V3(0, 0.8, 0)), 70); G.audio.sfx('chime'); all.forEach((a) => a.play('hop', true)); });
+      this._after(4.2, () => this.leave(false, 'done'));
+      return;
+    }
     // and another one counts
     this._after(3.4, () => {
       const here = this.here;
@@ -603,9 +638,9 @@ export class HideSeek {
 
   state() {
     return {
-      phase: this.phase, round: this.round, level: this.rec.level ?? 0, counter: this.counter?.data.id ?? null, taps: this.taps, wrong: this.wrong, found: this.found,
+      phase: this.phase, round: this.round, rounds: ROUNDS, helped: !!this.helped, level: this.rec.level ?? 0, counter: this.counter?.data.id ?? null, taps: this.taps, wrong: this.wrong, found: this.found,
       spots: this.spots.map((s) => ({ kind: s.kind, src: s.src, x: +s.pos.x.toFixed(2), z: +s.pos.z.toFixed(2), h: +s.h.toFixed(2) })),
-      hiders: this.hiders.map((h) => ({ id: h.a.data.id, found: h.found, spot: h.spot ? this.spots.indexOf(h.spot) : -1, f: h.place?.f != null ? +h.place.f.toFixed(3) : null, ok: !!h.place?.ok, x: +h.a.pos.x.toFixed(2), z: +h.a.pos.z.toFixed(2) })),
+      hiders: this.hiders.map((h) => ({ id: h.a.data.id, found: h.found, spot: h.spot ? this.spots.indexOf(h.spot) : -1, f: h.place?.f != null ? +h.place.f.toFixed(3) : null, ok: !!h.place?.ok, covered: !h.found && covered(this.game, h.a), x: +h.a.pos.x.toFixed(2), z: +h.a.pos.z.toFixed(2) })),
       props: this.props.length, dark: !!this._dark?.classList.contains('on'),
     };
   }

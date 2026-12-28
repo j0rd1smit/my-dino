@@ -1,7 +1,7 @@
 // Smoke steps for hide and seek (#176, the games lab): played in the park, not on the table. Run by the games section
 // (tools/smoke-games.mjs):   GAME=hide node tools/smoke-games.mjs
 // One round through real taps on the canvas (a wrong spot, then the hider: its body projected to the screen), the
-// hint when stuck, the next round with more hiders, then the ✕; night and a minute without a tap end it too. After
+// hint when stuck, everybody hiding every round, the pop-up when he cannot find one, three rounds and the end, then the ✕; night and a minute without a tap end it too. After
 // each end nothing may be left: no frozen or hidden dinosaur, no prop, no dark screen, the mode back to 'play'.
 
 /** ctx: { browser, base, check, labPage }. */
@@ -26,9 +26,9 @@ export async function steps({ browser, base, check, labPage }) {
   const dark = await state(`({ on: ${H}.state().dark, op: getComputedStyle(document.querySelector('.hidedark')).opacity })`);
   await until(`${H}.phase === 'seek'`, 30000);
   const s1 = await state(`${H}.state()`);
-  check('games lab · hide and seek: the table\'s picture closes the table and starts it in the park (only the ✕ shows; no moments meanwhile); the one he played with counts; the screen goes dark while they hide; then 1 hider, 8 or more spots (props among them), a bit of it showing',
+  check('games lab · hide and seek: the table\'s picture closes the table and starts it in the park (only the ✕ shows; no moments meanwhile); the one he played with counts; the screen goes dark while they hide; then everybody but the counter hides (2 here), 8 or more spots (props among them), a bit of each showing, none under the ✕',
     !begin.table && begin.hud === 'hide' && begin.x !== 'none' && begin.bar === 'hidden' && begin.moment === 'mode' && begin.visitor === 'mode' && begin.counter === 1 && dark.on
-      && s1.hiders.length === 1 && s1.spots.length >= 8 && s1.props >= 3 && s1.hiders[0].ok && s1.hiders[0].f >= 0.04 && s1.hiders[0].f <= 0.6 && !errs.length,
+      && s1.hiders.length === 2 && s1.spots.length >= 8 && s1.props >= 3 && s1.hiders.every((h) => h.ok && h.f >= 0.04 && h.f <= 0.6 && !h.covered) && !errs.length,
     JSON.stringify({ begin, dark, s1, page: errs }));
 
   // 2. a wrong spot (far from the hider on the screen): it wiggles, something flies out, nothing is found
@@ -48,14 +48,48 @@ export async function steps({ browser, base, check, labPage }) {
   // 4. the hider, tapped where it is (its body projected to the screen): found, it runs back; all found: the cheer, then the next round
   const foundAt = await tapAt(hiderPx(0));
   const s3 = await state(`${H}.state()`);
-  await until(`${H}.phase === 'cheer'`, 10000);
+  await state('window.__t0 = game.time');
+  await until('game.time - __t0 > 0.6', 5000);
+  const foundAt2 = await tapAt(hiderPx(1));
+  await until(`${H}.phase === 'cheer'`, 15000);
   await until(`${H}.round === 2 && ${H}.phase === 'seek'`, 40000);
   const s4 = await state(`${H}.state()`);
-  check('games lab · hide and seek: a tap on the hider finds it; all found, everyone cheers and the next one counts, with one more hider (his level grew, saved)',
-    foundAt && s3.found === 1 && s3.hiders[0].found && s4.round === 2 && s4.hiders.length === 2 && s4.counter !== 1 && s4.level === 1 && !errs.length,
+  check('games lab · hide and seek: a tap on a hider finds it; all found, everyone cheers and the next one counts, everybody hiding again (his level grew, saved)',
+    foundAt && foundAt2 && s3.found === 1 && s3.hiders[0].found && s4.round === 2 && s4.hiders.length === 2 && s4.counter !== 1 && s4.level === 1 && s4.hiders.every((h) => !h.covered) && !errs.length,
     JSON.stringify({ foundAt, s3, s4, rec: await state('game.save.games.hide'), page: errs }));
 
+  // 4b. he cannot find one: after the hints it pops up by itself and waves (the round is helped: no level up)
+  await state(`(${H}.hintN = 3, ${H}.findT = 999, 1)`);
+  await until(`${H}.found === 1`, 10000);
+  const p1 = await state(`${H}.state()`);
+  await state('window.__t0 = game.time');
+  await until('game.time - __t0 > 0.6', 5000);
+  await tapAt(`${H}.hiders.find((h) => !h.found) ? ${toPx(`${H}.hiders.find((h) => !h.found).a.centre()`)} : null`);
+  await until(`${H}.round === 3 && ${H}.phase === 'seek'`, 40000);
+  const s5 = await state(`${H}.state()`);
+  check('games lab · hide and seek: stuck after the hints, the hider pops up by itself (a helped round: his level stays)', p1.helped && p1.found === 1 && s5.round === 3 && s5.level === 1 && !errs.length, JSON.stringify({ p1, s5, page: errs }));
+
+  // 4c. the third round found: a party, and the game ends by itself (three rounds make a game)
+  await tapAt(hiderPx(0));
+  await state('window.__t0 = game.time');
+  await until('game.time - __t0 > 0.6', 5000);
+  await tapAt(hiderPx(1));
+  await until(`game.mode === 'play' && !game.parkGame`, 40000);
+  const end3 = await state(clean);
+  const rec3 = await state('game.save.games.hide');
+  check('games lab · hide and seek: after three rounds the game ends by itself with a party, and leaves nothing behind (level up, 3 rounds saved)',
+    end3.mode === 'play' && !end3.frozen.length && !end3.props.length && !end3.dark && rec3.level === 2 && rec3.rounds === 3 && !errs.length, JSON.stringify({ end3, rec3, page: errs }));
+
   // 5. the red cross in the middle of a round: the hiders come out and wave, then everything is as before
+  const restart = async () => {
+    await state(`(game.openTable(game.actors.find((a) => a.data.id === 1), 'park'), 1)`);
+    await until(`game.mode === 'table' && game.table.state.phase === 'menu'`, 20000);
+    await state(`(game.table.palmUntil = 0, game.table.start('hide'), 1)`);
+    await until(`game.mode === 'hide' && ${H}?.phase === 'seek'`, 40000);
+  };
+  await state('window.__t0 = game.time');
+  await until(`game.time - __t0 > 6 && ${inside}`, 30000);
+  await restart();
   await tap('#hud .xbtn');
   const out = await state(`${H}?.phase`);
   await until(`game.mode === 'play' && !game.parkGame`, 15000);
@@ -64,16 +98,10 @@ export async function steps({ browser, base, check, labPage }) {
   await until(`game.time - __t0 > 10 && ${inside}`, 30000);
   const back = await state(`({ inside: ${inside}, rec: game.save.games.hide })`);
   check('games lab · hide and seek: the red cross ends it kindly (the hiders come out first); after it nothing is left: no frozen, lying or hidden dinosaur, no prop, no dark screen, the camera free, moments may come again; they walk back inside the fence',
-    out === 'out' && after.mode === 'play' && after.hud === 'play' && !after.park && !after.frozen.length && !after.lying.length && !after.hidden.length && !after.props.length && !after.dark && !after.cam && after.moment !== 'mode' && back.inside && back.rec.level === 1 && back.rec.rounds === 1 && !errs.length,
+    out === 'out' && after.mode === 'play' && after.hud === 'play' && !after.park && !after.frozen.length && !after.lying.length && !after.hidden.length && !after.props.length && !after.dark && !after.cam && after.moment !== 'mode' && back.inside && back.rec.level === 2 && back.rec.rounds === 3 && !errs.length,
     JSON.stringify({ out, after, back, page: errs }));
 
   // 6. night falls in the middle, and a minute without a tap: both end it, and leave nothing behind
-  const restart = async () => {
-    await state(`(game.openTable(game.actors.find((a) => a.data.id === 1), 'park'), 1)`);
-    await until(`game.mode === 'table' && game.table.state.phase === 'menu'`, 20000);
-    await state(`(game.table.palmUntil = 0, game.table.start('hide'), 1)`);
-    await until(`game.mode === 'hide' && ${H}?.phase === 'seek'`, 40000);
-  };
   await restart();
   await state('game.setNight(true)');
   await until(`game.mode === 'play' && !game.parkGame`, 10000);
@@ -85,8 +113,8 @@ export async function steps({ browser, base, check, labPage }) {
   await until(`${H}?.phase === 'out' || !game.parkGame`, 10000);
   await until(`game.mode === 'play' && !game.parkGame`, 15000);
   const idle = await state(clean);
-  idle.level = await state('game.save.games.hide.level'); // (walked away with one still hidden: a level easier, 1 → 0)
+  idle.level = await state('game.save.games.hide.level'); // (walked away with one still hidden: a level easier, 2 → 1)
   const ok = (c) => c.mode === 'play' && !c.park && !c.frozen.length && !c.lying.length && !c.hidden.length && !c.props.length && !c.dark;
-  check('games lab · hide and seek: night ends it at once, a minute without a tap ends it kindly (and the next round is a level easier); both leave nothing behind', ok(night) && ok(idle) && idle.level === 0 && !errs.length, JSON.stringify({ night, idle, page: errs }));
+  check('games lab · hide and seek: night ends it at once, a minute without a tap ends it kindly (and the next round is a level easier); both leave nothing behind', ok(night) && ok(idle) && idle.level === 1 && !errs.length, JSON.stringify({ night, idle, page: errs }));
   await ctx.close();
 }

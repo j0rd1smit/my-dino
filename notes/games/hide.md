@@ -22,21 +22,27 @@
   bird (a tweet and notes) come out, and a hider somewhere else giggles and wags its tail. On the grass: a small ripple,
   and the counter looks there.
 - **Stuck** (14 s without a find, then every 10 s): the counter sniffs and walks a few steps towards a hider (further
-  each time); the hider's tail wags; from the second hint the hider giggles. No words.
+  each time); the hider's tail wags; from the second hint the hider giggles. No words. **After three hints it pops up by
+  itself** and waves (owner's play test 2: "a graceful fallback in case he cannot find one"); that round does not move
+  his level up.
 - **All found**: once they are back with the counter, everyone cheers (hops, confetti, a music-box twinkle). His level
-  goes up and **the next one counts** (the first hider), with new spots: rounds go on until he leaves.
+  goes up and **the next one counts** (the first hider), with new spots. **Three rounds make a game** (owner's play test
+  2: "it seems to go on forever"): after the third, a bigger party and everyone goes back to playing. Five minutes in all
+  also ends it kindly.
 - **Leaving**: the red ✕, or 60 s without a tap: whoever is still hidden stands up, waves and giggles, the counter
   waves, and after about 2 s everything is as before (the dinosaurs free and walking back inside the fence, the props gone,
   mode `'play'`). Night ends it at once. Walking away with someone still hidden makes the next game a level easier.
 
 ## Difficulty (`save.games.hide = { level, rounds }`)
-| level | hiders (as far as the park has dinosaurs besides the counter) | share of a hider that shows |
-| --- | --- | --- |
-| 0 | 1 | about 0.20 |
-| 1 | 2 | 0.16 |
-| 2 | 2 | 0.12 |
-| 3 | 3 | 0.10 |
-All found: +1 (up to 3). A minute without a tap while someone is still hidden: −1.
+**Everybody but the counter hides, every round** (owner's play test 2: "sometimes not all dinos hide, that feels
+strange"). The level only sets how much of a hider shows:
+| level | share of a hider that shows |
+| --- | --- |
+| 0 | about 0.20 |
+| 1 | 0.16 |
+| 2 | 0.12 |
+| 3 | 0.10 |
+All found by himself: +1 (up to 3). A minute without a tap while someone is still hidden: −1.
 A little one far away shows more than that (see "never fewer pixels" below).
 
 ## The spike: spots and how much shows (owner: "it stands or falls with how the hiding looks and the number of spots")
@@ -165,3 +171,8 @@ smallest babies** (a baby Velociraptor, 0.73 m): a tail tip of 20–30 px; only 
   `'hide'` hands the finger to `parkGame.tap(ray, x, y)`; `setNight` calls `parkGame.leave(true)`.
 - `src/ui/hud.js` `xPress`: the ✕ also works in mode `'hide'` (`parkGame.leave()`).
 - The mode's styles (only the ✕ shows; the dark overlay) are in the plugin's own `css`.
+
+## The red ✕ (owner's play test 2)
+He liked hiders at the very edge of the screen, but none may lie under the ✕ (top right). `inView` keeps spots out of
+the ✕'s rectangle (it used to guard the top *left*, where the ✕ was before #133), and `_hide` skips a place where any
+corner of the hider's box lands under the ✕ or its middle is off the picture (`covered()`; the smoke checks every hider).
