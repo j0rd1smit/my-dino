@@ -51,6 +51,8 @@ export async function steps({ browser, base, check, labPage }) {
   const L = 'game.table.state.lab';
   const palmOff = () => state('(game.table.palmUntil = 0, 1)'); // (a second finger arms the palm guard for 400 ms of wall time)
   const wait = async (s) => { const t = await state('game.time'); await until(`game.time > ${t + s}`, 30000); };
+  /** Every loose piece of n into its place (in passes: a piece still sliding, after a hint or a drop on the frame, ignores a finger). */
+  const placeAll = async (n) => { for (let pass = 0; pass < 4 && (await state(`${L}.placed.some((x) => !x)`)); pass++) { await wait(1); for (let i = 0; i < n; i++) { await palmOff(); if (!(await state(`${L}.placed[${i}]`))) await state(dragJs(i, i)); } } };
 
   // 4 pieces to start, big, with a picture of its own; real jigsaw pieces: a knob or a hole on every inner side, the border flat
   const s0 = await state(`({ menu: game.table.state.all, lab: ${L}, rung: game.table.state.rung, ghost: !!document.querySelector('.jghost'), rings: document.querySelectorAll('.gprog > i').length })`);
@@ -120,7 +122,7 @@ export async function steps({ browser, base, check, labPage }) {
   await state(`(game.table.g.since = game.table.g.next, 1)`); // (and 25 s more: the footprints walk a piece over)
   await until(`${L}.hint >= 2`, 10000);
   await state(`(game.table._sig.active += 300, 1)`); // (a very slow game: 5 minutes more of active time)
-  for (let i = 0; i < 16; i++) { await palmOff(); if (!(await state(`${L}.placed[${i}]`))) await state(dragJs(i, i)); }
+  await placeAll(16);
   await until(`game.table.state.phase === 'end'`, 20000);
   const slow = await state(`({ sig: game.table.state.lastSig, lv: game.save.games.lv.jigsaw })`);
   await until(`game.table.state.phase === 'menu'`, 20000);
@@ -139,7 +141,7 @@ export async function steps({ browser, base, check, labPage }) {
     await wait(0.5);
   }
   const mash = await state(`({ wrong: game.table.state.sig.wrong, placed: ${L}.placed.filter(Boolean).length })`);
-  for (let i = 0; i < 9; i++) { await palmOff(); if (!(await state(`${L}.placed[${i}]`))) await state(dragJs(i, i)); }
+  await placeAll(9);
   await until(`game.table.state.phase === 'end'`, 20000);
   const rnd = await state(`({ sig: game.table.state.lastSig, lv: game.save.games.lv.jigsaw.lv })`);
   await until(`game.table.state.phase === 'menu'`, 20000);
