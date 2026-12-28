@@ -455,7 +455,8 @@ reveal and the pocket picture frame the thing by its box). Tests read `userData.
 - The **perch** (#110) is where the Pteranodon visitor lands (`PERCH_TOP` = its ledge height, `SOLID` 0.6, poke
   kind `perch` calls `game.visitors.perchPoked`). It is not in `INSIDE_IDS` (it may be dragged out), but its first
   spot is `_freeSpot(true, 0.3, 1.6)`: just inside the fence, near the back middle. `_freeSpot(inside, mid, room)`
-  scores a rim spot by its distance to the others, capped at `room`, minus `mid` per step from the middle: a spot
+  scores a rim spot by the room to the others (between their edges: the distance between middles minus both half-widths
+  from `_size`, #167; middles alone let the stepping stones' 2.8 m row or the tent overlap their neighbours), capped at `room`, minus `mid` per step from the middle: a spot
   that only maximises distance lands at the screen edges, and a tall thing on the back rim sits under the top
   buttons of a sideways phone. The other decorations keep the old defaults (same spots as before).
 
@@ -522,8 +523,9 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
    the spot it started from), and the fruit tree's act drives the decoration (`userData.pull` 0 … 1 bends the
    branch down; `null` lets it spring back, so `end` clears it). A decoration of several parts in a row can list
    `userData.spots` ([x, z] in its own space): `Decor.pick` tests a ball round each instead of one round the middle
-   (one big ball for the row stole taps meant for its neighbours), and keeps where the finger met the ground in
-   `it.tapAt`, so the stones' poke sings the stone under the finger.
+   (one big ball for the row stole taps meant for its neighbours). The tap passes its ray on (`Decor.poke(it, ray)`,
+   Game's pointer down), so the stones' poke sings the stone under the finger; a nose's poke has no ray and the whole row
+   sings (#167: pick() used to keep the spot of every pick, drags too, and a later nose-poke sang that old stone).
    `end` to remove props. Emotes that set `hopY` (hop, cheer, giggle) must not be played while
    it stands on something: use `leap()` and write `hopY` in the act.
 4. Sizes: write everything from `a.reach`, `a.radius`, `a.hopHeight`, `a.mouthPos()` – never

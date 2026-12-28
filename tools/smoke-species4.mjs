@@ -137,15 +137,17 @@ export async function species4Steps({ browser, base, check }) {
     const r = st.obj.rotation.y, [lx, lz] = stoneXZ(STONES.n - 1), s4 = new V(st.pos.x + Math.cos(r) * lx + Math.sin(r) * lz, 0.06, st.pos.z - Math.sin(r) * lx + Math.cos(r) * lz); // (the last stone of the row)
     const [x, y] = scr(s4), ray = G._ray(x, y), hit = G.decor.pick(ray);
     rec.picked = hit?.id ?? null;
-    if (hit) G.decor.poke(hit);
+    if (hit) G.decor.poke(hit, ray);
     const t0 = G.time, i = setInterval(() => {
+      // (#167) a finger drags over the stones (a pick, no tap), then a nose pokes them: the whole row sings, not that one stone
+      if (G.time > t0 + 1.2 && rec.nose == null) { rec.litTap = [...rec.lit]; rec.n = STONES.n; const n0 = rec.notes.length; G.decor.pick(ray); G.decor.poke(st); rec.nose = rec.notes.length - n0; }
       for (let k = 0; k < 5; k++) if (st.obj.userData.lit(k) > 0.3 && !rec.lit.includes(k)) rec.lit.push(k);
       if (G.time > t0 + 0.6 && !rec.tree) { rec.tree = true; const [tx, ty] = scr(tr.pos.clone().setY(1.3)), h = G.decor.pick(G._ray(tx, ty)); rec.pickedTree = h?.id ?? null; if (h) G.decor.poke(h); }
       if (G.time > t0 + 2) { clearInterval(i); G.audio.sfx = sfx; tr.obj.userData.tick = tick; rec.swing = +rec.swing.toFixed(2); ok(rec); }
     }, 30);
   })`);
-  check('…a tap on a stepping stone sings that one stone (it lights up), a tap on the fruit tree makes its branch boing',
-    tap.picked === 'stones' && tap.notes.length === 1 && tap.lit.length === 1 && tap.notes[0] === tap.lit[0] && tap.pickedTree === 'fruittree' && tap.boing >= 1 && tap.swing > 0.05 && !errs.length,
+  check('…a tap on a stepping stone sings that one stone (it lights up), a nose after a drag over them the whole row (#167), a tap on the fruit tree makes its branch boing',
+    tap.picked === 'stones' && tap.litTap?.length === 1 && tap.notes[0] === tap.litTap[0] && tap.nose === tap.n && tap.notes.length === 1 + tap.n && tap.pickedTree === 'fruittree' && tap.boing >= 1 && tap.swing > 0.05 && !errs.length,
     JSON.stringify({ tap, page: errs }));
 
   // (review 27 Dec 2026) the fruit tree turns its branch into the park wherever it stands (it pointed at the fence on the

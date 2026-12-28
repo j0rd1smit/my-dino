@@ -2206,8 +2206,9 @@ screen once asked: a step that checks "off while the finger is still down" waits
   not the cape). `low: true` on a feathers row now lets the cape lie over it. Look at the cape, backpack and balloon
   on every new body in the lab (`dev/lab.html?s=<id>&stage=2&outfit=party,glasses,cape`), not only check-outfits.
 - **One pick ball for a row steals taps.** A decoration as long as the stepping stones (2.8 m) with one ball round its
-  middle would take taps meant for its neighbours. `userData.spots` gives each part its own ball, and `Decor.pick`
-  keeps where the finger met the ground (`it.tapAt`) so a poke can tell which part was touched.
+  middle would take taps meant for its neighbours. `userData.spots` gives each part its own ball, and the tap hands its
+  ray to `Decor.poke` so a poke can tell which part was touched (a spot kept by `pick` itself went stale, #167: see
+  "Cosmetic leftovers" below).
 - **Respell for the voice by looking at Piper's phonemes, not by ear.** `PiperVoice.phonemize()` in the voice venv
   (`~/.cache/my-dino-voice/venv`) shows that espeak reads "Therizinosaurus" as "the-rizinosaurus" (ð) and the Dutch
   "Dilophosaurus" with a p-h; "Therry-zeenosaurus" and "Dilofosaurus" give the right sounds. English Whisper then heard
@@ -2245,6 +2246,9 @@ suite (section `timers`) and by rendering all 194 pictures without a false alarm
   the top of the umbrella hat. Leaning the string *back* does not help there (from the front, or from the park's camera
   that looks down, it still rises out of the head); leaning it *out* to the side does. A 3D clearance check passed the
   case the owner saw: the check now also looks from the front, for species whose head sits over the knot.
+- **State a query leaves behind is a side effect** (#167). `Decor.pick(ray)` was a question ("what is under this
+  ray?") that also wrote the answer's ground spot onto the decoration; drags and the garden asked it too, and a nose
+  that poked the stones later sang the one stone of an old drag. Pass what an action needs to the action (`poke(it, ray)`).
 - **A hard-part flash lights the claws and teeth too** (#166): the dinosaur's mesh had one material for every hard part,
   so the crest dance tinted the claws, the teeth and the inside of the mouth. The hard parts are now two groups
   (meshbuilder.js `DULL`: mouth, teeth, claws, toes, the Iguanodon's thumb, round knobs; model.js `dullMat`), and only
