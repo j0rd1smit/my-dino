@@ -147,6 +147,7 @@ export class Game {
     this.sights = new Sights(this); // far things to find with the binoculars
     this.lookout = new Lookout(this);
     this.table = new Table(this); // the games table (#157): a lab, see labOn
+    this.parkGame = null; // a lab game played in the park while it runs (hide and seek: scenes/games/hide.js; mode "hide")
     // squabbles and small ouches (dino/care.js): rare, never two at a time, and not in the first minutes
     this.squabble = null;
     this.careK = Math.max(1, Math.min(60, Number(this.params.get('care')) || 1)); // ?care=N: N times as often (for tests)
@@ -1331,6 +1332,7 @@ export class Game {
     if (this.mode === 'visit') this.closeVisit();
     if (this.mode === 'look') this.closeLook();
     if (this.mode === 'table') this.closeTable();
+    this.parkGame?.leave(true);
     this.world.resetZoom();
     // a gift box, a nest or a big present in the park (standing, or still dropping in) sleeps out of sight: a box that
     // stood there all night and did nothing at a tap looked broken (#128, owner). It stays in the save and lands from
@@ -1964,6 +1966,7 @@ export class Game {
     if (this.rewards.active) { this.rewards.pointer(ray); return; }
     if (this.mode === 'intro') return;
     if (this.mode === 'table') { this.table.tapScene(this._pickActor(ray)); return; } // (the games table takes its own fingers: scenes/table.js; a tap on its dinosaur is a hello)
+    if (this.mode === 'hide') { this.parkGame?.tap(ray, e.clientX, e.clientY); return; } // (a lab game in the park takes the fingers: scenes/games/hide.js)
     // a thought bubble is drawn in front of everything: a tap on it is "show me" (#134): the pocket that helps opens with
     // the thing ringed (Wishes.showMe). With food in his hand, a tap on a hungry one's bubble gives it to that one.
     const bub = this.mode === 'play' && !(this.present && this._onPresent(ray)) ? this.fx.bubbleAt(e.clientX, e.clientY) : null;
@@ -2406,6 +2409,7 @@ export class Game {
     this.sights.update(dt);
     this.lookout.update(dt);
     this.table.update(dt);
+    this.parkGame?.update(dt); // (a game of the games lab played in the park: hide and seek, scenes/games/hide.js)
     this._careStep(dt);
     this.together.update(dt);
     this.wishes.update(dt);

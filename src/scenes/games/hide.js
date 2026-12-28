@@ -1,0 +1,658 @@
+// Hide and seek in the park (#176, the games lab; owner, 27–28 Dec 2026). He only seeks: the dinosaur he played with
+// covers its eyes and counts, the screen goes dark for a few moments while he HEARS the others run and rustle into their
+// spots, the light comes back and they are gone. He taps where he thinks one is: a wrong spot wiggles and something funny
+// flies out (butterflies, a bird) with a giggle from somewhere else; a found one jumps out ("boo!", a giggle) and runs
+// back to the counter; all found: everyone cheers, and the next one counts. Stuck a while: the counter sniffs and walks a
+// few steps towards one (no words). The red ✕, or a minute without a tap, ends it kindly: whoever is still hidden comes
+// out and waves.
+//
+// Not a table game: the table's picture starts it (`park`), the table closes, and the park plays it in a mode of its own
+// ('hide': the park's buttons go, only the ✕ stays; no wishes, presents or games of their own meanwhile, because every
+// one of those waits for mode 'play'). Game.parkGame is this object while it runs: Game.step calls update(dt), a finger
+// on the park calls tap(ray, x, y), the ✕ and night call leave().
+//
+// The hiding (the owner's worry: "it stands or falls with how the hiding looks and the number of spots"; the spike in
+// notes/games/hide.md): every place gets 8–12 spots. Real ones first (the scenery's bushes, rocks, ferns, big leaves and
+// tree ferns in view, the decorations and big toys he put out), then hide-and-seek-only props up to ten (a big bush, a
+// hollow log, tall grass, boulders), only while the game runs. A hider lies down (the sleep pose, eyes open) right
+// behind its spot as the park's camera sees it, turned sideways, and slides along its own length until about the
+// wanted share of it still shows (measured: the hider drawn white, everything else black, pixels counted; `measure`).
+// That share is the difficulty: about a fifth at first, an eighth later. A spot that cannot hide it well enough (a
+// Brachiosaurus behind a fern) is skipped for that one; a long neck over a big bush is fine.
+import * as THREE from '../../three.js';
+import { GeoBuf, bush, rock, grassTuft, makeRng, col } from '../../world/props.js';
+import { THEMES } from '../../world/world.js';
+import { t } from '../../engine/i18n.js';
+
+const V3 = THREE.Vector3;
+const TAU = Math.PI * 2;
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/** Scenery kinds that can hide something (a palm's or a conifer's trunk is too thin, its leaves too high). */
+const SCENE_KINDS = new Set(['bush', 'rock', 'fern', 'bigleaf', 'treefern']);
+/** How many spots a round wants: real ones first, then props up to this many. */
+const WANT_SPOTS = 10, MAX_PROPS = 6, MIN_PROPS = 3;
+/** The share of a hider that shows, by level (the owner: "a tail sticks out at first, less later"). */
+const SHOW = [0.2, 0.16, 0.12, 0.1];
+const SHOW_MIN = 0.04, SHOW_MAX = 0.45; // never all hidden (unfair at three); a spot that leaves more than this out is no spot for it (a little one far away may show more: PX_MIN)
+const PX_MIN = 0.0005; // and at least this share of the screen shows (a baby far away: a few pixels are not "a bit of tail"; about 22 × 22 px on a tablet)
+const FAR_BEHIND = 4.5; // m behind the fence: scenery further back is too far to hide in
+const DARK = 3.2; // seconds the screen is dark while they hide
+const HINT_AFTER = 14, HINT_EVERY = 10; // seconds without a find: the counter sniffs its way towards one
+const IDLE_END = 60; // seconds without a tap: it ends kindly
+const LEVELS = 4;
+
+// ---------------------------------------------------------------------------------------------------------------- spots
+/** The paddock's frame of reference: what the camera looks along (flat), and its right on the screen. */
+function viewDir(G, p) {
+  const c = G.camera.position, dx = p.x - c.x, dz = p.z - c.z, l = Math.hypot(dx, dz) || 1;
+  return { x: dx / l, z: dz / l };
+}
+
+/** Where a point lands on the screen (NDC, -1…1). */
+function ndc(G, x, y, z) { return new V3(x, y, z).project(G.camera); }
+
+/** Is a spot (its foot and its top) in the safe part of the picture (not under the ✕, not off an edge)? */
+function inView(G, s) {
+  const a = ndc(G, s.pos.x, 0, s.pos.z), b = ndc(G, s.pos.x, s.h, s.pos.z);
+  const ok = (v) => v.z < 1 && Math.abs(v.x) < 0.9 && v.y > -0.82 && v.y < 0.86 && !(v.x < -0.72 && v.y > 0.55);
+  return ok(a) && ok(b);
+}
+
+/** Not too far away: a dinosaur lying behind a bush deep in the woods is a few pixels (the spike: beyond about 4.5 m behind the fence). */
+function near(G, s) { return s.pos.z > -(G.world.bounds.rz + FAR_BEHIND) && Math.abs(s.pos.x) < G.world.bounds.rx + 6; }
+/** Is the spot itself hidden behind something else (a tree in front of it)? */
+function hidden(G, s) {
+  const c = G.camera.position, d = viewDir(G, s.pos), y = Math.max(0.3, s.h * 0.6);
+  return G.world.blocked(c, new V3(s.pos.x - d.x * (s.r + 0.15), y, s.pos.z - d.z * (s.r + 0.15)));
+}
+
+/** The scenery's hiding things in view: { kind, src, pos, r (its foot's radius), h, occ }. */
+export function sceneSpots(G) {
+  const W = G.world, P = W.scenery?.geometry.attributes.position.array, out = [];
+  if (!P) return out;
+  for (const o of W.occluders) {
+    if (!SCENE_KINDS.has(o.kind) || o.top < 0.55) continue;
+    let r = 0; // how far its triangles reach out near the ground (its foot): the hider lies just beyond it
+    for (let i = o.i0; i < o.i1; i += 3) if (P[i + 1] < Math.min(1.1, o.top * 0.8)) r = Math.max(r, Math.hypot(P[i] - o.x, P[i + 2] - o.z));
+    const s = { kind: o.kind, src: 'scenery', pos: new V3(o.x, 0, o.z), r: Math.max(0.3, r * 0.85), h: o.top, occ: o };
+    if (inView(G, s) && near(G, s) && !hidden(G, s)) out.push(s);
+  }
+  return out;
+}
+
+/** The decorations and big toys he put out that are big enough to hide behind. */
+export function parkSpots(G) {
+  const out = [], box = new THREE.Box3();
+  const add = (obj, kind, src) => {
+    if (!obj?.parent) return;
+    box.setFromObject(obj);
+    const h = box.max.y, r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
+    if (h < 0.55 || r < 0.3 || h > 6) return;
+    const s = { kind, src, pos: new V3((box.min.x + box.max.x) / 2, 0, (box.min.z + box.max.z) / 2), r: Math.min(r, 1.6) * 0.8, w: Math.min(r, 1.6), h, obj };
+    if (inView(G, s)) out.push(s);
+  };
+  for (const d of G.decor?.list ?? []) if (!d.held && !d.obj?.userData?.far && !d.obj?.userData?.low) add(d.obj, d.id, 'decor');
+  const I = G.items ?? {};
+  for (const k of ['tramps', 'sandpits', 'seesaws', 'pits', 'bigballs', 'pinsets', 'hoops']) for (const x of I[k] ?? []) if (!x.gone && !x.held) add(x.mesh ?? x.group ?? x.obj, k.replace(/s$/, ''), 'toy');
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------- hide-and-seek-only props
+const PROP_KINDS = ['bush', 'log', 'grass', 'boulders'];
+/** The prop's size: [height, half-width across the view, foot radius in depth]. */
+const PROP_SIZE = { bush: [1.4, 1.25, 0.75], log: [0.86, 1.3, 0.48], grass: [1.3, 1.1, 0.55], boulders: [1.45, 1.25, 0.75] };
+
+/** A hide-and-seek-only prop in the place's colours, standing on y = 0 at the origin, long side along x. */
+export function makeProp(kind, themeId, seed = 1) {
+  const T = THEMES[themeId] ?? THEMES.valley, rnd = makeRng(seed * 31 + PROP_KINDS.indexOf(kind) * 7 + 3), buf = new GeoBuf();
+  const pal = { leaf: col(T.leaf), leafDark: col(T.leafDark), grassDark: col(T.grass[0]), grassLight: col(T.grass[1]), bark: col(T.bark), barkLight: col(T.barkLight) };
+  const o = new V3();
+  if (kind === 'bush') { // three round bushes grown into one, wide and tall
+    for (const [x, z, s] of [[-0.75, 0.05, 0.95], [0.1, -0.1, 1.15], [0.85, 0.08, 0.9], [-0.2, 0.25, 0.8]]) bush(buf, o.set(x, 0, z), s, rnd, pal);
+  } else if (kind === 'boulders') {
+    rock(buf, o.set(-0.45, 0, 0), 1.25, rnd, col(T.rock[0]), col(T.rock[1]));
+    rock(buf, o.set(0.65, 0, 0.12), 0.95, rnd, col(T.rock[0]), col(T.rock[1]));
+  } else if (kind === 'grass') { // a thick clump of tall grass
+    for (let i = 0; i < 70; i++) { const a = rnd() * TAU, r = Math.sqrt(rnd()); grassTuft(buf, o.set(Math.cos(a) * r * 1.05, 0, Math.sin(a) * r * 0.45), 0.95 + rnd() * 0.45, rnd, pal); }
+  } else { // a hollow log lying across: bark outside, dark inside, light rings at the ends
+    const R = 0.42, L = 2.5, M = new THREE.Matrix4().makeRotationZ(Math.PI / 2).setPosition(0, R, 0);
+    const outer = new THREE.CylinderGeometry(R, R * 1.04, L, 12, 1, true), inner = new THREE.CylinderGeometry(R * 0.8, R * 0.8, L * 0.995, 12, 1, true);
+    buf.add(outer, M, (v) => (Math.sin(v.x * 9 + v.z * 7) > 0.2 ? pal.barkLight : pal.bark));
+    buf.add(inner, M, () => col(0x3a2a1c));
+    for (const sx of [-1, 1]) {
+      const ring = new THREE.RingGeometry(R * 0.8, R * (sx < 0 ? 1.04 : 1), 12, 1);
+      buf.add(ring, new THREE.Matrix4().makeRotationY(sx * Math.PI / 2).setPosition(sx * L / 2, R, 0), () => col(0xc9a070));
+      ring.dispose();
+    }
+    outer.dispose(); inner.dispose();
+  }
+  const g = buf.build();
+  g.computeBoundingBox();
+  const mesh = new THREE.Mesh(g, propMat());
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  const [h] = PROP_SIZE[kind], k = h / Math.max(0.1, g.boundingBox.max.y);
+  const root = new THREE.Group();
+  mesh.scale.setScalar(k);
+  root.add(mesh);
+  root.userData.kind = kind; root.userData.mesh = mesh; root.userData.k = k;
+  return root;
+}
+let _propMat = null;
+function propMat() { return (_propMat ??= new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, vertexColors: true, side: THREE.DoubleSide })); }
+
+/**
+ * Do two spots get in each other's way? Side by side across the view they need room between them; one behind the other
+ * along the view, the front one's hider must fit between them (a grown-up lying down is about 1.5 m deep).
+ */
+function crowds(G, a, b) {
+  const d = viewDir(G, a.pos), dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
+  const across = Math.abs(dx * -d.z + dz * d.x), along = Math.abs(dx * d.x + dz * d.z);
+  return across < (a.w ?? a.r) + (b.w ?? b.r) + 0.25 && along < a.r + b.r + 1.7;
+}
+
+/**
+ * Up to `n` props at free places in the picture: behind the paddock and at its sides (the front stays free for the one
+ * who counts), spread out, not on top of a spot, the scenery or a decoration. Returns the spots (not yet in the scene).
+ */
+export function propSpots(G, taken, n, rnd = Math.random) {
+  const B = G.world.bounds, cand = [], out = [];
+  for (let z = B.rz * 0.6; z >= -(B.rz + 3.4); z -= 0.6) for (let x = -(B.rx + 1.5); x <= B.rx + 1.5; x += 0.6) {
+    if ((z > -2.8 && Math.abs(x) < B.rx * 0.55 + 0.6) || (z > 0 && Math.abs(x) < B.rx * 0.7)) continue; // (the middle at the front is where they count and come back to)
+    cand.push(new V3(x + (rnd() - 0.5) * 0.3, 0, z + (rnd() - 0.5) * 0.3));
+  }
+  const solid = [...taken.map((s) => ({ p: s.pos, r: s.r + 0.6 })), ...G.world.occluders.filter((o) => o.kind !== 'hill' && o.kind !== 'islet').map((o) => ({ p: new V3(o.x, 0, o.z), r: Math.min(o.r, 1.4) + 0.4 })),
+    ...(G.decor?.list ?? []).map((d) => ({ p: d.pos, r: (d.solid || 0.4) + 0.5 }))];
+  const kinds = [...PROP_KINDS].sort(() => rnd() - 0.5);
+  for (let i = 0; i < n; i++) {
+    const kind = kinds[i % kinds.length], [h, w, r] = PROP_SIZE[kind];
+    let best = null, bd = -1;
+    for (const p of cand) {
+      const s = { kind, src: 'prop', pos: p, r, h, w };
+      if (!inView(G, s) || !inView(G, { pos: new V3(p.x, 0, p.z - r - 1.4), h: 0.6 })) continue; // (the hider lies behind it: that must be in the picture too)
+      const near = Math.min(Infinity, ...solid.map((q) => Math.hypot(q.p.x - p.x, q.p.z - p.z) - q.r - Math.max(w, r)));
+      if (near < 0 || [...taken, ...out].some((q) => crowds(G, s, q))) continue;
+      const apart = Math.min(Infinity, ...[...taken, ...out].map((q) => Math.hypot(q.pos.x - p.x, q.pos.z - p.z) - Math.max(q.w ?? q.r, q.r) - Math.max(w, r)));
+      const d = Math.min(near, 3) + Math.min(apart, 4) - Math.max(0, p.z) * 0.25 + rnd() * 0.4; // (spread out, rather behind than in front)
+      if (d > bd) { bd = d; best = s; }
+    }
+    if (!best) break;
+    out.push(best);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------- measuring
+const _M = { rt: null, buf: null, black: null, white: null };
+/**
+ * How much of `target` (an Object3D: a dinosaur's model group) the park's camera sees: { vis, total } pixels at a small
+ * size (w wide), counted with the target drawn white and everything else black (then: everything else away).
+ */
+export function measure(G, target, w = 256) {
+  const R = G.renderer, S = G.scene, C = G.camera;
+  const h = Math.max(32, Math.round(w / (C.aspect || 1.5)));
+  if (!_M.rt || _M.rt.width !== w || _M.rt.height !== h) { _M.rt?.dispose(); _M.rt = new THREE.WebGLRenderTarget(w, h); _M.buf = new Uint8Array(w * h * 4); }
+  _M.black ??= new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
+  _M.white ??= new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+  const own = new Set(); target.traverse((o) => own.add(o));
+  const saved = [];
+  S.traverse((o) => {
+    if (o.isMesh) {
+      saved.push([o, o.material, o.visible]);
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (own.has(o)) o.material = _M.white;
+      else if (!m || (m.transparent && (m.opacity ?? 1) < 0.95) || m.depthWrite === false || m.blending === THREE.AdditiveBlending) o.visible = false;
+      else o.material = _M.black;
+    } else if (o.isPoints || o.isSprite || o.isLine) { saved.push([o, null, o.visible]); o.visible = false; }
+  });
+  const bg = S.background, fog = S.fog, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(), sm = R.shadowMap.autoUpdate, rt0 = R.getRenderTarget();
+  S.background = null; S.fog = null; R.setClearColor(0x000000, 1); R.shadowMap.autoUpdate = false;
+  const count = () => { R.setRenderTarget(_M.rt); R.clear(); R.render(S, C); R.readRenderTargetPixels(_M.rt, 0, 0, w, h, _M.buf); let n = 0; for (let i = 0; i < _M.buf.length; i += 4) if (_M.buf[i] > 127) n++; return n; };
+  let vis = 0, total = 0;
+  try {
+    vis = count();
+    for (const [o] of saved) if (!own.has(o)) o.visible = false;
+    total = count();
+  } finally {
+    for (const [o, m, v] of saved) { if (m) o.material = m; o.visible = v; }
+    S.background = bg; S.fog = fog; R.setClearColor(cc, ca); R.shadowMap.autoUpdate = sm; R.setRenderTarget(rt0);
+  }
+  return { vis, total, px: w * h };
+}
+
+/**
+ * The placement rule: a dinosaur lies down right behind the spot (as the park's camera sees it), turned sideways, and
+ * slides along its own length until about `show` of it still shows. body: { model, set(x, z, heading) } (set puts it
+ * there now). Returns { x, z, heading, slide, f (the share that shows), px (the share of the screen), ok } or null.
+ */
+export function placeBehind(G, body, spot, { show = SHOW[0], side = 1, crouch = 1, samples = 9 } = {}) {
+  const m = body.model, s = m.scale, D = m.dims, d = viewDir(G, spot.pos), p = { x: -d.z * side, z: d.x * side };
+  const L = D.length * s, mid = ((D.front + D.back) / 2) * s, half = Math.max(0.25, D.bodyR * s * 1.6);
+  const reach = (spot.w ?? spot.r) + L * 0.5; // (how far it may slide: the spot's half-width and half itself)
+  const back = spot.r + half + 0.1, bx = spot.pos.x + d.x * back, bz = spot.pos.z + d.z * back, heading = Math.atan2(p.x, p.z);
+  for (const k in m.pose) m.pose[k] = 0;
+  m.pose.crouch = crouch; m.snap(); m.update(0.016);
+  const at = (sl) => { const c = sl - mid; body.set(bx + p.x * c, bz + p.z * c, heading); };
+  at(0);
+  const tot = measure(G, m.group), total = Math.max(1, tot.total);
+  // the share it should show: `show`, but never fewer pixels than PX_MIN (a baby far away shows a bigger part of itself)
+  const want = Math.min(0.6, Math.max(show, (PX_MIN * 1.15) / Math.max(1e-6, tot.total / tot.px))), most = Math.max(SHOW_MAX, want + 0.08);
+  const probe = (sl) => {
+    at(sl);
+    const r = measure(G, m.group), f = r.vis / total, px = r.vis / r.px;
+    const fair = f >= SHOW_MIN && px >= PX_MIN;
+    return { slide: sl, f, px, score: Math.abs(f - want) + (fair ? 0 : 1) + (f > most ? 1 : 0) + (Math.abs(sl) / reach) * 0.02 };
+  };
+  const tried = [];
+  for (let i = 0; i < samples; i++) tried.push(probe(samples === 1 ? 0 : (i / (samples - 1) - 0.5) * 2 * reach)); // (from its tail out on one side to its head out on the other)
+  // then closer in, between the two neighbours where the share crosses what it should be (the coarse steps jump over it)
+  if (samples > 1) {
+    let lo = null, hi = null, bestGap = Infinity;
+    for (let i = 0; i + 1 < tried.length; i++) {
+      const a = tried[i], b = tried[i + 1];
+      if ((a.f - want) * (b.f - want) <= 0 && Math.abs(a.f - b.f) > 0.01 && Math.abs(a.slide) + Math.abs(b.slide) < bestGap) { lo = a; hi = b; bestGap = Math.abs(a.slide) + Math.abs(b.slide); }
+    }
+    for (let k = 0; lo && k < 4; k++) {
+      const c = probe((lo.slide + hi.slide) / 2);
+      tried.push(c);
+      if ((lo.f - want) * (c.f - want) <= 0) hi = c; else lo = c;
+    }
+  }
+  const best = tried.reduce((a, b) => (b.score < a.score ? b : a));
+  at(best.slide);
+  const c = best.slide - mid;
+  return { x: bx + p.x * c, z: bz + p.z * c, heading, slide: best.slide, f: best.f, px: best.px, want, ok: best.f >= SHOW_MIN && best.f <= most && best.px >= PX_MIN * 0.9 };
+}
+
+/** Every spot for a round in this place: the real ones in view, then props up to WANT_SPOTS (at least MIN_PROPS). */
+export function gatherSpots(G, rnd = Math.random) {
+  const real = [...parkSpots(G), ...sceneSpots(G)];
+  // (two real spots on top of each other in the picture are one spot to a child: keep the bigger)
+  const keep = [];
+  for (const s of real.sort((a, b) => b.h * b.r - a.h * a.r)) {
+    const a = ndc(G, s.pos.x, s.h * 0.5, s.pos.z);
+    if (keep.some((k) => { const b = ndc(G, k.pos.x, k.h * 0.5, k.pos.z); return Math.hypot((a.x - b.x) * G.camera.aspect, a.y - b.y) < 0.12 || crowds(G, s, k); })) continue;
+    keep.push(s);
+  }
+  const n = Math.max(MIN_PROPS, Math.min(MAX_PROPS, WANT_SPOTS - keep.length));
+  return { real: keep, props: propSpots(G, keep, n, rnd) };
+}
+
+// ------------------------------------------------------------------------------------------------------------ the game
+/** The counter covers its eyes: head down, eyes shut, front paws up to its face (the 'paw' trick's arm, both). */
+function coverPose(P, k = 1, nod = 0) {
+  P.lidU = Math.max(P.lidU, k); P.lidL = Math.max(P.lidL, 0.4 * k); P.headDown = Math.max(P.headDown, 0.35 * k + nod * 0.15);
+  P.lookPitch += 0.25 * k; P.armWave = Math.max(P.armWave, 0.0); P.paw = Math.max(P.paw, 0.6 * k); P.tailWag = 0.2;
+}
+
+export class HideSeek {
+  constructor(G, counter, rec) {
+    this.game = G; this.rec = rec; this.counter = counter;
+    this.phase = 'start'; this.t = 0; this.idle = 0; this.round = 0;
+    this.spots = []; this.props = []; this.hiders = []; this.found = 0; this.findT = 0; this.hintT = 0; this.waits = [];
+    this.touched = new Set(); this.taps = 0; this.wrong = 0;
+  }
+
+  get here() { const G = this.game; return G.actors.filter((a) => !a.removed && !a.asleep && a.data.area === G.save.area); }
+
+  /** Start: the park in its own mode, the camera on the overview, the first round. */
+  begin() {
+    const G = this.game;
+    G.parkGame = this;
+    G.hud.closeTray?.();
+    // the park's own view at once (the table's close-up would glide back for seconds: the spots are chosen for this view)
+    const W = G.world;
+    W.resetZoom(); W.release();
+    W.camPos.copy(W.camBase); W.camLookCur.copy(W.camLook); W._camV?.set(0, 0, 0); W._lookV?.set(0, 0, 0);
+    G.camera.position.copy(W.camPos); G.camera.lookAt(W.camLookCur); G.camera.updateMatrixWorld();
+    G.select?.(null);
+    G.setMode('hide');
+    this._dark = document.createElement('div'); this._dark.className = 'hidedark';
+    G.hud.root.append(this._dark);
+    for (const a of this.here) this._own(a);
+    this._round();
+  }
+
+  /** It plays along: nothing else steers it (wishes, games, needs) until it is let go. */
+  _own(a) {
+    if (this.touched.has(a)) return;
+    this.touched.add(a);
+    a.stop(); a.setState('idle');
+    if (a.emote) { a.emote.end?.(a); a.emote = null; }
+    a.emoteQueue.length = 0;
+    a.frozen = true; a.lookTarget = null;
+    a.poseHook = (P, dt) => this._pose(a, P, dt);
+  }
+
+  _after(s, fn) { this.waits.push({ t: s, fn }); }
+
+  /** A round: who counts, who hides (1 at first, up to 3 as he grows), the spots, the counting. */
+  _round() {
+    const G = this.game, here = this.here;
+    if (!here.includes(this.counter)) this.counter = here[0] ?? null;
+    if (!this.counter) { this.leave(); return; }
+    const L = Math.min(LEVELS - 1, this.rec.level ?? 0);
+    const others = here.filter((a) => a !== this.counter);
+    const n = Math.min(others.length, 1 + Math.floor((L + 1) / 2)); // level 0: 1, 1–2: 2, 3: 3
+    const hiders = others.sort(() => Math.random() - 0.5).slice(0, n);
+    this.round++; this.found = 0; this.findT = 0; this.hintT = 0; this.hintN = 0;
+    this.hiders = hiders.map((a) => ({ a, spot: null, found: false, place: null, side: Math.random() < 0.5 ? 1 : -1 }));
+    this.show = SHOW[L];
+    // the spots of this round (props grow out of the ground while it counts)
+    this._clearProps();
+    const { real, props } = gatherSpots(G);
+    this.spots = [...real];
+    for (const s of props) {
+      const o = makeProp(s.kind, G.world.themeId, this.round * 13 + this.spots.length);
+      const d = viewDir(G, s.pos);
+      o.position.copy(s.pos); o.rotation.y = Math.atan2(d.x, d.z); // (its long side across the view)
+      o.scale.setScalar(0.01);
+      G.scene.add(o);
+      s.obj = o; s.grow = 0;
+      this.props.push(o); this.spots.push(s);
+    }
+    // everybody to the front: the counter in the middle facing him, the others around it
+    const B = G.world.bounds, front = new V3(0, 0, B.rz * 0.45);
+    this.home = front;
+    const c = this.counter;
+    c.goTo(front, { arrive: 0.3, then: () => c.faceCamera() });
+    here.filter((a) => a !== c).forEach((a, i) => { const k = (i % 2 ? 1 : -1) * (1 + Math.floor(i / 2)); a.goTo(new V3(front.x + k * (c.radius + a.radius + 0.5), 0, front.z - 0.3), { arrive: 0.3, run: true, then: () => a.faceCamera() }); });
+    this.phase = 'gather'; this.t = 0;
+  }
+
+  _clearProps() {
+    for (const o of this.props) { o.removeFromParent(); o.userData.mesh?.geometry.dispose(); }
+    this.props = [];
+  }
+
+  update(dt) {
+    const G = this.game;
+    this.t += dt; this.idle += dt;
+    for (const w of [...this.waits]) { w.t -= dt; if (w.t <= 0) { this.waits.splice(this.waits.indexOf(w), 1); w.fn(); } }
+    for (const s of this.spots) if (s.obj && s.grow != null && s.grow < 1) { s.grow = Math.min(1, s.grow + dt * 2.2); const e = s.grow; s.obj.scale.setScalar(Math.max(0.01, e < 1 ? 1 + Math.sin(e * Math.PI) * 0.12 - (1 - e) * (1 - e) : 1)); }
+    for (const s of this.spots) if (s.wig > 0 && s.obj) { s.wig -= dt; const k = Math.max(0, s.wig) / 0.6; s.obj.rotation.z = Math.sin(s.wig * 40) * 0.06 * k; s.obj.scale.set(1 + 0.05 * k * Math.sin(s.wig * 30), 1, 1); }
+    if (G.night) { this.leave(true); return; }
+    if (this.phase === 'gather') {
+      const c = this.counter;
+      if (this.t > 1.2 && (!c.target || this.t > 4)) {
+        c.stop(); c.faceCamera();
+        this.phase = 'count'; this.t = 0;
+        for (let i = 1; i <= 5; i++) this._after(0.3 + i * 0.75, () => { G.speech.say(t('n' + i), { rate: 1 }); this.nod = 0.25; });
+        this._after(0.3 + 5 * 0.75 + 0.7, () => this._goDark());
+      }
+    } else if (this.phase === 'dark') {
+      // one hider a frame finds its place (measuring takes a few draws of the scene)
+      const h = this.hiders.find((x) => !x.place);
+      if (h) this._hide(h);
+      else if (this.t > DARK) this._light();
+    } else if (this.phase === 'home') {
+      if (this.t > 1.6 && (this.hiders.every((x) => !x.a.target) || this.t > 5)) this._allFound();
+    } else if (this.phase === 'seek') {
+      this.findT += dt;
+      if (this.idle > IDLE_END) { this.leave(false, 'idle'); return; }
+      if (this.findT > HINT_AFTER + this.hintN * HINT_EVERY) this._hint();
+    }
+    if (this.nod > 0) this.nod -= dt;
+  }
+
+  _pose(a, P, dt) {
+    void dt;
+    if (a === this.counter && (this.phase === 'count' || this.phase === 'dark')) { coverPose(P, 1, this.nod > 0 ? 1 : 0); return; }
+    const h = this.hiders.find((x) => x.a === a);
+    if (!h && a !== this.counter && !a.target && !a.emote && this.phase !== 'out') { // not hiding this round: it sits beside the counter, counts along with its eyes covered, then watches
+      P.sit = 1;
+      if (this.phase === 'count' || this.phase === 'dark') coverPose(P, 0.9, this.nod > 0 ? 0.6 : 0);
+      return;
+    }
+    if (h && h.place && !h.found && (this.phase === 'dark' || this.phase === 'seek')) { // lying low behind its spot, eyes open, a tail that cannot keep still
+      P.crouch = 1; P.lookYaw += 0; P.tailWag = h.wag > 0 ? 1 : 0.18;
+      if (h.wag > 0) h.wag -= dt;
+    }
+  }
+
+  _goDark() {
+    const G = this.game;
+    this.phase = 'dark'; this.t = 0;
+    this._dark.classList.add('on');
+    // what he hears: running feet going off in all directions, then rustling into the spots, a giggle
+    for (let i = 0; i < 12; i++) G.audio.sfx('thump', { gain: 0.25 + 0.15 * Math.sin(i), delay: 0.25 + i * 0.13 + (i % 3) * 0.02 });
+    for (let i = 0; i < this.hiders.length; i++) {
+      G.audio.sfx('sand', { gain: 1.2, delay: 1.7 + i * 0.45 });
+      G.audio.sfx('flutter', { gain: 0.8, delay: 1.85 + i * 0.45 });
+    }
+    this._after(DARK - 0.6, () => { const h = this.hiders[0]; h?.a.say('giggle'); });
+  }
+
+  /** Behind the screen: a hider finds a spot that hides it about right, and lies down there. */
+  _hide(h) {
+    const G = this.game, a = h.a, used = new Set(this.hiders.map((x) => x.spot).filter(Boolean));
+    const body = { model: a.model, set: (x, z, hd) => { a.pos.set(x, 0, z); a.heading = hd; a.faceTo = null; a.target = null; a._place(); } };
+    a.stop(); if (a.emote) { a.emote.end?.(a); a.emote = null; }
+    const free = this.spots.filter((s) => !used.has(s));
+    // big hiders first try big spots; a little one may use any
+    const hl = a.model.dims.height * a.model.scale * 0.6;
+    const cam = G.camera.position, small = 1 - a.stage / 2; // (a little one rather near: far away it is a few pixels)
+    const order = free.map((s) => ({ s, k: Math.abs(Math.min(s.h, 2.2) - hl * 1.3) + small * Math.hypot(s.pos.x - cam.x, s.pos.z - cam.z) / 12 + Math.random() * 0.6 })).sort((x, y) => x.k - y.k).map((x) => x.s);
+    let best = null;
+    for (const s of order.slice(0, 4)) {
+      const r = placeBehind(G, body, s, { show: this.show, side: h.side });
+      if (r && (!best || Math.abs(r.f - this.show) + (r.ok ? 0 : 1) < Math.abs(best.r.f - this.show) + (best.r.ok ? 0 : 1))) best = { s, r };
+      if (r?.ok && Math.abs(r.f - this.show) < 0.06) break;
+    }
+    if (!best) { const s = free[0] ?? this.spots[0]; best = { s, r: { x: s.pos.x, z: s.pos.z - 1, heading: 0, f: 1, ok: false } }; }
+    h.spot = best.s; h.place = best.r;
+    body.set(best.r.x, best.r.z, best.r.heading);
+    for (const k in a.model.pose) a.model.pose[k] = 0;
+    a.model.pose.crouch = 1; a.model.snap();
+  }
+
+  _light() {
+    const G = this.game;
+    this.phase = 'seek'; this.t = 0; this.findT = 0; this.idle = 0;
+    this._dark.classList.remove('on');
+    const c = this.counter;
+    c.play('peek', true); // ("ready or not!": eyes open, a curious look at him)
+  }
+
+  /** A finger on the park while the game runs. */
+  tap(ray, x, y) {
+    const G = this.game;
+    this.idle = 0; this.taps++;
+    if (this.phase !== 'seek') { if (this.phase === 'cheer' || this.phase === 'home') return; G.audio.sfx('boop', { gain: 0.25 }); return; }
+    const open = this.hiders.filter((h) => !h.found);
+    // on a hider (what sticks out), or on the spot a hider is behind
+    const hitA = G._pickActor(ray, open.map((h) => h.a));
+    let h = hitA ? open.find((q) => q.a === hitA) : null;
+    const s = h ? h.spot : this._spotAt(x, y);
+    if (!h && s) h = open.find((q) => q.spot === s) ?? null;
+    if (h) { this._found(h); return; }
+    if (s) { this._wrong(s); return; }
+    // the grass: a little ripple where he tapped, the counter looks there
+    const g = G._ground(ray, false);
+    if (g) { G.fx.ripple(g.setY(0.05), 0xffffff, 0.8); c0(this.counter, g); }
+    G.audio.sfx('tap', { gain: 0.4 });
+  }
+
+  /** The spot under a screen point: its picture (foot to top, as wide as it is), with a finger's slack. */
+  _spotAt(x, y) {
+    const G = this.game, r = G.canvas.getBoundingClientRect();
+    let best = null, bd = Infinity;
+    for (const s of this.spots) {
+      const a = ndc(G, s.pos.x, 0, s.pos.z), b = ndc(G, s.pos.x, s.h, s.pos.z), d = viewDir(G, s.pos), w = s.w ?? s.r;
+      const e = ndc(G, s.pos.x - d.z * w, s.h * 0.5, s.pos.z + d.x * w);
+      const toPx = (v) => ({ x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height });
+      const A = toPx(a), Bp = toPx(b), E = toPx(e), cx = (A.x + Bp.x) / 2, cy = (A.y + Bp.y) / 2;
+      const hw = Math.max(Math.abs(E.x - cx), 26) + 16, hh = Math.max(Math.abs(A.y - Bp.y) / 2, 26) + 16;
+      const q = ((x - cx) / hw) ** 2 + ((y - cy) / hh) ** 2;
+      if (q < 1 && q < bd) { bd = q; best = s; }
+    }
+    return best;
+  }
+
+  _found(h) {
+    const G = this.game, a = h.a;
+    h.found = true; this.found++; this.findT = 0; this.hintN = 0;
+    a.model.pose.crouch = 0;
+    a.faceCamera();
+    G.fx.sparkle(a.centre(), 10, 0.5); G.fx.stars(a.bubbleAnchor(), 5);
+    if (h.spot) this._wiggle(h.spot);
+    a.play('hop', true); a.say('chirp'); // ("boo!": a bright chirp, never a roar at a three-year-old)
+    this._after(0.5, () => a.say('giggle'));
+    G.audio.sfx('find');
+    this._after(1.1, () => { // and back to the one who counted
+      const c = this.counter, k = this.found % 2 ? 1 : -1, i = Math.ceil(this.found / 2);
+      a.goTo(new V3(c.pos.x + k * i * (c.radius + a.radius + 0.4), 0, c.pos.z - 0.2), { run: true, arrive: 0.35, then: () => { a.faceCamera(); a.play('giggle', true); } });
+    });
+    if (this.hiders.every((x) => x.found)) { this.phase = 'home'; this.t = 0; } // (the cheer once they are back with the counter)
+    else { c0(this.counter, a.pos); this.counter.play('ooh', true); }
+  }
+
+  _wrong(s) {
+    const G = this.game;
+    this.wrong++;
+    this._wiggle(s);
+    const top = new V3(s.pos.x, s.h * 0.85, s.pos.z);
+    // something funny flies out: butterflies, or a little bird
+    if (this.wrong % 2) { G.fx.butterflies(top, 3); G.audio.sfx('flutter'); }
+    else { G.fx.puff(top, 5, 0x9ad06a, 0.5); G.audio.sfx('tweet'); G.fx.notes(top, 2); }
+    const open = this.hiders.filter((h) => !h.found);
+    const who = open[Math.floor(Math.random() * open.length)];
+    if (who) this._after(0.6, () => { who.a.say('giggle'); who.wag = 1.5; });
+    c0(this.counter, top);
+  }
+
+  _wiggle(s) {
+    const G = this.game;
+    s.wig = 0.6;
+    G.audio.sfx('sand', { gain: 0.9 });
+    if (!s.obj) G.fx.puff(new V3(s.pos.x, s.h * 0.6, s.pos.z), 4, s.kind === 'rock' ? 0xd8d2c4 : 0x8fcf6a, 0.45); // (the scenery is one piece: it cannot move, leaves fly instead)
+  }
+
+  /** Stuck: the counter sniffs and walks a few steps towards one (no words). */
+  _hint() {
+    const G = this.game, c = this.counter, h = this.hiders.find((x) => !x.found);
+    this.hintN++;
+    if (!h) return;
+    const to = new V3(h.place.x - c.pos.x, 0, h.place.z - c.pos.z), d = to.length();
+    const step = Math.min(d - 1.2, 1.2 + this.hintN * 0.5);
+    c.say('sniff'); c.play('sniff', true);
+    if (step > 0.2) this._after(1.1, () => c.goTo(c.pos.clone().addScaledVector(to.normalize(), step), { arrive: 0.2, then: () => { c.facePoint(h.a.pos); c.play('sniff', true); } }));
+    h.wag = 2.5; // (and its tail gives it away a little)
+    if (this.hintN >= 2) this._after(1.5, () => h.a.say('giggle'));
+  }
+
+  _allFound() {
+    const G = this.game;
+    this.phase = 'cheer'; this.t = 0;
+    G.audio.sfx('twinkle');
+    const all = [this.counter, ...this.hiders.map((h) => h.a)];
+    all.forEach((a, i) => this._after(i * 0.15, () => { a.faceCamera(); a.play(i % 2 ? 'hop' : 'cheer', true); }));
+    G.fx.confetti(this.counter.bubbleAnchor().add(new V3(0, 0.5, 0)), 50);
+    this.rec.level = Math.min(LEVELS - 1, (this.rec.level ?? 0) + 1); this.rec.rounds = (this.rec.rounds ?? 0) + 1;
+    G.persistSoon?.();
+    // and another one counts
+    this._after(3.4, () => {
+      const here = this.here;
+      const next = this.hiders[0]?.a ?? here[(here.indexOf(this.counter) + 1) % here.length];
+      if (next && !next.removed) this.counter = next;
+      this._round();
+    });
+  }
+
+  /** The end: the ✕, a minute without a tap, night. Whoever is still hidden comes out and waves; then all is as before. */
+  leave(now = false, why = '') {
+    const G = this.game;
+    // walked away while some were still hidden: a little easier next time
+    if (why === 'idle' && this.phase === 'seek' && this.hiders.some((h) => !h.found)) { this.rec.level = Math.max(0, (this.rec.level ?? 0) - 1); G.persistSoon?.(); }
+    if (this.phase === 'out' || this.phase === 'done') { if (now) this._release(); return; }
+    this.phase = 'out'; this.t = 0; this.waits = [];
+    this._dark?.classList.remove('on');
+    if (now) { this._release(); return; }
+    let late = 0;
+    for (const h of this.hiders) if (!h.found && h.place) {
+      const a = h.a;
+      h.found = true; a.model.pose.crouch = 0; a.faceCamera();
+      this._after(0.2 + late * 0.2, () => { a.play('wave', true); a.say('giggle'); if (h.spot) this._wiggle(h.spot); });
+      late++;
+    }
+    this.counter?.play('wave', true);
+    this._after(1.8 + late * 0.2, () => this._release());
+  }
+
+  /** Everything back as it was: the dinosaurs free (inside the fence again), the props gone, the mode 'play'. */
+  _release() {
+    const G = this.game;
+    if (this.phase === 'done') return;
+    this.phase = 'done'; this.waits = [];
+    for (const a of this.touched) {
+      a.poseHook = null; a.frozen = false;
+      if (a.removed) continue;
+      for (const k in a.model.pose) a.model.pose[k] = 0;
+      a.stop(); a.setState('idle'); a.idleFor = rand(0.5, 1.5); a.lookTime = 0;
+      a.outside = 12; // (it may be outside the fence, behind its spot: it walks back in, Actor.comeBackIn, instead of sliding)
+      a.comeBackIn?.();
+    }
+    this.touched.clear();
+    this._clearProps();
+    this.spots = [];
+    this._dark?.remove(); this._dark = null;
+    if (G.parkGame === this) G.parkGame = null;
+    if (G.mode === 'hide') G.setMode('play');
+  }
+
+  state() {
+    return {
+      phase: this.phase, round: this.round, level: this.rec.level ?? 0, counter: this.counter?.data.id ?? null, taps: this.taps, wrong: this.wrong, found: this.found,
+      spots: this.spots.map((s) => ({ kind: s.kind, src: s.src, x: +s.pos.x.toFixed(2), z: +s.pos.z.toFixed(2), h: +s.h.toFixed(2) })),
+      hiders: this.hiders.map((h) => ({ id: h.a.data.id, found: h.found, spot: h.spot ? this.spots.indexOf(h.spot) : -1, f: h.place?.f != null ? +h.place.f.toFixed(3) : null, ok: !!h.place?.ok, x: +h.a.pos.x.toFixed(2), z: +h.a.pos.z.toFixed(2) })),
+      props: this.props.length, dark: !!this._dark?.classList.contains('on'),
+    };
+  }
+}
+
+/** The counter looks at a point (a turn of the head; the body follows when it is far round). */
+function c0(c, p) { if (!c) return; c.lookTarget = new V3(p.x, (p.y ?? 0) + 0.4, p.z); c.lookTime = 1.6; }
+
+// ------------------------------------------------------------------------------------------------- the table's plugin
+export default {
+  id: 'hide',
+  turns: false,
+  park: true, // (played in the park, not on the table: the table closes and `play` starts it)
+  clean: (raw) => ({ level: Math.max(0, Math.min(LEVELS - 1, Math.floor(+raw?.level || 0))), rounds: Math.max(0, Math.floor(+raw?.rounds || 0)) }),
+
+  /** Its picture at the table: a big bush with a tail sticking out, and a pair of eyes peeking over it. */
+  pic(T) {
+    const c = document.createElement('canvas'); c.width = c.height = 192;
+    const g = c.getContext('2d'), a = T.actor;
+    // the tail first (behind the bush), then the bush
+    g.fillStyle = '#7a9a4a'; g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(132, 128); g.quadraticCurveTo(170, 118, 184, 92); g.quadraticCurveTo(176, 126, 136, 146); g.closePath(); g.fill(); g.stroke();
+    if (a) { const img = T.game.icons.dino(a.data.sp, a.data.seed, a.stage); g.save(); g.beginPath(); g.rect(0, 0, 192, 92); g.clip(); g.drawImage(img, 52, 30, 90, 90); g.restore(); }
+    g.fillStyle = '#3f9e46';
+    for (const [x, y, r] of [[60, 130, 46], [104, 116, 52], [140, 138, 38], [86, 150, 40]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+    g.fillStyle = '#5cbf55';
+    for (const [x, y, r] of [[56, 118, 22], [104, 100, 26], [140, 128, 16]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+    g.lineWidth = 6; g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(14, 182); g.lineTo(178, 182); g.stroke();
+    return c;
+  },
+
+  /** The table's picture was tapped: the table closes and the game starts in the park with the one he played with. */
+  play(G, actor, rec) { const h = new HideSeek(G, actor, rec); h.begin(); return h; },
+
+  // (a table game's hooks, unused: the table never runs this one itself)
+  start() { return {}; },
+  layout() {},
+  result: () => null,
+  nudge: () => null,
+  state: () => ({}),
+
+  css: `
+#hud[data-mode="hide"] .xbtn { display: grid; }
+#hud[data-mode="hide"] .top { z-index: 3; }
+#hud[data-mode="hide"] .gear, #hud[data-mode="hide"] .full, #hud[data-mode="hide"] .bar, #hud[data-mode="hide"] .right > :not(.xbtn),
+#hud[data-mode="hide"] .pocket, #hud[data-mode="hide"] .faces, #hud[data-mode="hide"] .areas, #hud[data-mode="hide"] .meter,
+#hud[data-mode="hide"] .banner, #hud[data-mode="hide"] .games { opacity: 0; pointer-events: none; visibility: hidden; }
+.hidedark { position: absolute; inset: 0; background: #0b0f1e; opacity: 0; pointer-events: none; transition: opacity .6s ease; z-index: 2; }
+.hidedark.on { opacity: 0.94; }
+`,
+};
