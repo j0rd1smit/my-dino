@@ -1,31 +1,15 @@
-// Fossil dig at the games table (#170, the games lab; owner, 28 Dec 2026: "I like the idea but I have to see it to see if
-// it is fun"). Played together (turns: false): a patch of sand with a dinosaur skeleton in it. He smears the sand away
-// with a finger, several fingers or a whole hand (every pointer that moves digs a big soft round hole; a finger held
-// still digs slowly too). Sand puffs, a soft "shhh". When about 70 % of the bones show (counted on the bone pixels, not
-// the sand) the rest of the sand blows away, the skeleton glows, the living dinosaur of that species hops in beside it
-// and its name is said; the dinosaur at the table cheers; then the table's party for both.
-//   - Which skeleton: the species of the dinosaur at the table first, then his other species in turn; from the third dig
-//     on, sometimes one he does not have yet (a hint of what hatches), more often as his level grows.
-//   - The skeleton is drawn in 2-D from the species' own shape data (dino/species.js: the spine stations, the skull's
-//     profile, the limbs, horns, frill, plates, sail, crest, club …), side on, head to the right: a column of vertebrae
-//     with spines, ribs, hips and shoulder blade, leg bones with knobbly ends, the skull with its eye hole. Soft parts
-//     (feathers, plumes, fans) are left out: they do not fossilise.
-//   - Level 0…4 (two digs a level): a bigger skeleton to uncover and deeper (darker, slower) sand. Nothing to fail.
-//   - Stuck (the table's idle nudge, 20 s): the sand over the biggest still-buried part sparkles and wiggles, and the
-//     dinosaur at the table looks there ("it sniffs at the right spot").
-//   - Measuring: no pixel reads while digging. The bone pixels are sampled once (a coarse grid) and every dab lowers the
-//     sand over the samples it touches, exactly as it erases the canvas (destination-out multiplies); the fraction is
-//     counted a few times a second.
-import { SPECIES, SPECIES_IDS } from '../../dino/species.js';
-import { dinoText } from '../../engine/i18n.js';
+// The fossil drawing for "Who is it?" (games/whois.js, the dig round): moved out of the first lab version's fossil.js
+// (#170) so the skeleton can be drawn anywhere. A dinosaur skeleton in 2-D from the species' own shape data
+// (dino/species.js: the spine stations, the skull's profile, the limbs, horns, frill, plates, sail, crest, club …), side
+// on, head to the right: a column of vertebrae with spines, ribs, hips and shoulder blade, leg bones with knobbly ends,
+// the skull with its eye hole. Soft parts (feathers, plumes, fans) are left out: they do not fossilise. Also the rock bed
+// under it, the sand over it and the soft brush that digs. Every drawing command carries the body part it belongs to
+// (head, neck, back, tail, legs, arms, feet), so a game can ask how much of the telling part shows, leave bones out, or
+// put a boulder over a part that does not tell.
+import { SPECIES } from '../../dino/species.js';
 
 const DEG = Math.PI / 180;
-const DONE = 0.7; // the share of the bone samples that must show
-const SHOWN = 0.3; // a sample shows when less than this much sand is left over it
-const MAX_LEVEL = 4;
-const MAX_PX = 1.1e6; // the sand canvas's pixels at most (a slow tablet erases and composites it)
-const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
-const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
+export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
@@ -49,6 +33,7 @@ function curve(st, sub = 6) {
  * ends; { k: 'ell', x, y, rx, ry, rot }; { k: 'poly', pts }; { k: 'rib', p0, p1, p2, w } a curved rod; cut: true cuts a hole.
  */
 export function skeleton(sp) {
+  const tag = (arr, from, part) => { for (let i = from; i < arr.length; i++) arr[i].part ??= part; };
   const S = SPECIES[sp] ?? SPECIES.trex;
   const st = S.spine.map((s) => [s[0], s[1], s[2], s[3], s[4] ?? s[3]]);
   const sp5 = curve(st);
@@ -67,13 +52,13 @@ export function skeleton(sp) {
   const at = (d) => { let i = 1; while (i < dense.length - 1 && dense[i].d < d) i++; const a = dense[i - 1], b = dense[i], t = (d - a.d) / ((b.d - a.d) || 1); return { f: lerp(a.f, b.f, t), z: lerp(a.z, b.z, t), y: lerp(a.y, b.y, t), tz: b.z - a.z, ty: b.y - a.y }; };
   for (let i = 0; i < nV; i++) {
     const p = at((i + 0.5) * step), r = ring(p.f), l = Math.hypot(p.tz, p.ty) || 1, tz = p.tz / l, ty = p.ty / l;
-    const rv = clamp(r.ht * 0.26, 0.012, 0.062), rot = Math.atan2(ty, tz);
-    front.push({ k: 'ell', x: p.z, y: p.y, rx: step * 0.42, ry: rv, rot });
+    const rv = clamp(r.ht * 0.26, 0.012, 0.062), rot = Math.atan2(ty, tz), part = p.f < hip - 0.3 ? 'tail' : p.f > chest + 0.5 ? 'neck' : 'back';
+    front.push({ k: 'ell', x: p.z, y: p.y, rx: step * 0.42, ry: rv, rot, part });
     const nz = -ty, ny = tz; // (the column's "up")
     let len = r.ht * (p.f < hip ? 0.55 : p.f > chest + 0.5 ? 0.38 : 0.6);
     if (sail && p.f >= sail.f0 && p.f <= sail.f1) len += sail.h * Math.pow(Math.sin(Math.PI * (p.f - sail.f0) / (sail.f1 - sail.f0)), sail.pow ?? 0.5);
-    if (len > rv * 1.2) front.push({ k: 'cap', a: [p.z, p.y], b: [p.z + nz * len - tz * len * 0.18, p.y + ny * len - ty * len * 0.18], r: rv * 0.62, r2: rv * 0.4 });
-    if (p.f < hip - 0.3 && r.hb > 0.04) { const c = r.hb * 0.42; front.push({ k: 'cap', a: [p.z, p.y], b: [p.z - nz * c - tz * c * 0.35, p.y - ny * c - ty * c * 0.35], r: rv * 0.5, r2: rv * 0.3 }); }
+    if (len > rv * 1.2) front.push({ k: 'cap', a: [p.z, p.y], b: [p.z + nz * len - tz * len * 0.18, p.y + ny * len - ty * len * 0.18], r: rv * 0.62, r2: rv * 0.4, part });
+    if (p.f < hip - 0.3 && r.hb > 0.04) { const c = r.hb * 0.42; front.push({ k: 'cap', a: [p.z, p.y], b: [p.z - nz * c - tz * c * 0.35, p.y - ny * c - ty * c * 0.35], r: rv * 0.5, r2: rv * 0.3, part }); }
   }
   // ribs: from just in front of the hips to the shoulders, curving down and back
   const f0 = hip + 0.25, f1 = chest + 0.3, nR = Math.round(clamp((f1 - f0) * 4.5, 7, 13));
@@ -100,7 +85,7 @@ export function skeleton(sp) {
     const pts = [[jz, jy]], out = far ? back : front;
     cfg.segs.forEach((g, i) => { const A = (g[1] + (far ? (i === 0 ? 14 : -6) : 0)) * DEG, p = pts[i]; pts.push([p[0] + g[0] * k * Math.sin(A), p[1] - g[0] * k * Math.cos(A)]); });
     for (let i = 0; i < cfg.segs.length; i++) out.push({ k: 'bone', a: pts[i], b: pts[i + 1], r: clamp((cfg.r[i] ?? 0.05) * 0.3, 0.02, 0.07) });
-    const e = pts[pts.length - 1], F = cfg.foot, last = pts[pts.length - 2], br = clamp((cfg.r[cfg.segs.length - 1] ?? 0.05) * 0.3, 0.02, 0.07);
+    const nFoot = out.length, e = pts[pts.length - 1], F = cfg.foot, last = pts[pts.length - 2], br = clamp((cfg.r[cfg.segs.length - 1] ?? 0.05) * 0.3, 0.02, 0.07);
     if (F.type === 'toes') {
       const len = F.len ?? 0.2;
       for (const [ang, s] of [[-6, 1], [12, 0.8]]) {
@@ -122,10 +107,16 @@ export function skeleton(sp) {
         out.push({ k: 'cap', a: b, b: [b[0] + cx * c * 1.1 + 0.01, b[1] + cy * c * 1.1 - c * 0.3], r: br * 0.45, r2: 0.004 });
       }
     }
+    if (kind === 'hind') tag(out, nFoot, 'feet');
   };
-  limb(S.hind, 'hind', true); limb(S.fore, 'fore', true);
-  limb(S.hind, 'hind', false); limb(S.fore, 'fore', false);
+  tag(front, 0, 'back');
+  for (const [cfg, kind, far] of [[S.hind, 'hind', true], [S.fore, 'fore', true], [S.hind, 'hind', false], [S.fore, 'fore', false]]) {
+    const out = far ? back : front, n0 = out.length;
+    limb(cfg, kind, far);
+    tag(out, n0, kind === 'hind' ? 'legs' : 'arms');
+  }
   // the skull: its profile from the species' head stations, pitched as it is held; an eye hole, a nostril, the mouth
+  const nHead = front.length;
   const H = S.head, p = (H.pitch ?? 0) * DEG, J = [st[n - 1][0], st[n - 1][1]];
   const hf = [Math.cos(p), -Math.sin(p)], hu = [Math.sin(p), Math.cos(p)];
   const hp = (z, y) => [J[0] + hf[0] * z + hu[0] * y, J[1] + hf[1] * z + hu[1] * y];
@@ -188,8 +179,10 @@ export function skeleton(sp) {
     if (h.bend) { const bz = hf[0] * h.bend[2] + hu[0] * h.bend[1], by = hf[1] * h.bend[2] + hu[1] * h.bend[1]; ux += bz * (h.curl ?? 0) * 0.4; uy += by * (h.curl ?? 0) * 0.4; const m = Math.hypot(ux, uy); ux /= m; uy /= m; }
     front.push({ k: 'cap', a: b, b: [b[0] + ux * h.len, b[1] + uy * h.len], r: h.r, r2: h.blunt ? h.r * 0.7 : 0.006 });
   }
+  tag(front, nHead, 'head');
   // the back: plates (two rows, the far one behind), spikes, armour studs, the tail club
   for (const ex of extras) {
+    const nf = front.length, nb = back.length;
     if (ex.type === 'plates') {
       for (let i = 0; i < ex.n; i++) {
         const u = i / Math.max(1, ex.n - 1), f = lerp(ex.f0, ex.f1, u), r = ring(f), s = ex.size * lerp(ex.min ?? 0.3, 1, Math.pow(Math.sin(Math.PI * Math.pow(u, ex.skew ?? 1)), 1.4));
@@ -217,13 +210,15 @@ export function skeleton(sp) {
       const r = ring(ex.f); // (two lobes of bone, not an egg)
       for (const sd of [1, -1]) front.push({ k: 'ell', x: r.z - ex.r * 0.1, y: r.y + sd * ex.r * 0.22, rx: ex.r * 0.55, ry: ex.r * 0.36, rot: sd * 0.25 });
     }
+    const part = ex.type === 'tailSpikes' || ex.type === 'club' ? 'tail' : 'back';
+    tag(front, nf, part); tag(back, nb, part);
   }
   const skull = hp(H.len * 0.45, 0);
   return { back, front, head: skull, hipZ: ring(hip).z };
 }
 
 /** The bounds of a skeleton's drawing commands. */
-function boundsOf(sk) {
+export function boundsOf(sk) {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   const add = (x, y, r = 0) => { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r); };
   for (const c of [...sk.back, ...sk.front]) {
@@ -289,25 +284,60 @@ const TONE_FRONT = { edge: '#6b4a2a', fill: ['#f6eed8', '#e2d1a8'], shade: '#b79
 const TONE_BACK = { edge: '#5a3d22', fill: ['#d9c89f', '#c3ad80'], shade: '#9c8054', speck: '#8c7048' };
 
 /**
- * The skeleton of sp drawn into a W × H canvas, fitted into the box [x, y, w, h] (pixels), tilted a little. crop: up to
- * 40 % of the tail may run off the left edge when that makes the rest bigger (a tall patch on a tablet).
+ * The skeleton of sp drawn into a W × H canvas, fitted into the box [x, y, w, h] (pixels). o:
+ *   tilt    radians, turned about the box's middle (the fit allows for the turn);
+ *   upside  on its back, legs up (mirrored top to bottom; the head stays on the right);
+ *   crop    up to 40 % of the tail may run off the left edge when that makes the rest bigger (a tall patch on a tablet);
+ *   drop    the share of the bones (drawing commands) left out ("an old broken fossil"); never the skull's outline, and
+ *           of the key part only keepKey of it may go (0: none);
+ *   key     the telling part ('head' | 'neck' | 'back' | 'tail' | 'legs' | 'arms' | 'feet'): its bones are also drawn
+ *           white into keyMask (the same size), so a game can count how much of THAT part shows.
+ * Returns { canvas, keyMask, head: [x, y] (the skull, px), box: the bones' bounding box in px [x0, y0, x1, y1], scale, xf }.
  */
-export function drawSkeleton(sp, W, H, box, tilt = 0, rnd = Math.random, crop = false) {
+export function drawSkeleton(sp, W, H, box, o = {}) {
+  const { tilt = 0, upside = false, crop = false, drop = 0, key = null, keepKey = 1, rnd = Math.random } = o;
   const sk = skeleton(sp), b = boundsOf(sk), out = canvas(W, H);
+  if (drop > 0) { // (whole bones go, never the skull's outline (the biggest poly of the head) or a hole without its bone)
+    const skull = sk.front.filter((c) => c.part === 'head' && c.k === 'poly').sort((x, y) => y.pts.length - x.pts.length)[0];
+    const gone = (c) => !c.cut && c !== skull && rnd() < (c.part === key ? drop * keepKey : drop);
+    for (const arr of [sk.front, sk.back]) for (let i = arr.length - 1; i >= 0; i--) if (gone(arr[i])) arr.splice(i, 1);
+  }
   const cut = crop ? Math.max(0, sk.hipZ - b.x0) * 0.4 : 0;
-  const s = Math.min(box[2] / (b.w - cut), box[3] / b.h), cx = box[0] + box[2] / 2, cy = box[1] + box[3] / 2;
-  const ox = s * b.w <= box[2] ? cx - s * (b.x0 + b.x1) / 2 : box[0] + box[2] - s * b.x1, oy = cy + s * (b.y0 + b.y1) / 2;
-  const c = Math.cos(tilt), si = Math.sin(tilt);
-  // (x, y) → scaled, y flipped, then turned by tilt about the box's middle: [a b c d e f] of setTransform
-  const xf = [c * s, si * s, si * s, -c * s, cx + c * (ox - cx) - si * (oy - cy), cy + si * (ox - cx) + c * (oy - cy)];
+  const c = Math.cos(tilt), si = Math.sin(tilt), ac = Math.abs(c), as = Math.abs(si);
+  const bw = b.w - cut, rw = ac * bw + as * b.h, rh = as * bw + ac * b.h; // (the turned bones' size)
+  const s = Math.min(box[2] / rw, box[3] / rh), cx = box[0] + box[2] / 2, cy = box[1] + box[3] / 2;
+  const fy = upside ? 1 : -1; // (y up in design units; on its back: not flipped, so the legs point up)
+  const ox = cut ? box[0] + box[2] / 2 + s * (bw / 2) - s * b.x1 : cx - s * (b.x0 + b.x1) / 2, oy = cy + fy * -s * (b.y0 + b.y1) / 2;
+  // (x, y) → scaled, y flipped (or not), then turned by tilt about the box's middle: [a b c d e f] of setTransform
+  const xf = [c * s, si * s, -si * fy * s, c * fy * s, cx + c * (ox - cx) - si * (oy - cy), cy + si * (ox - cx) + c * (oy - cy)];
   paintBone(out, sk.back, xf, TONE_BACK, rnd);
   paintBone(out, sk.front, xf, TONE_FRONT, rnd);
-  const [hx, hy] = sk.head;
-  return { canvas: out, head: [xf[0] * hx + xf[2] * hy + xf[4], xf[1] * hx + xf[3] * hy + xf[5]], scale: s };
+  const P = (x, y) => [xf[0] * x + xf[2] * y + xf[4], xf[1] * x + xf[3] * y + xf[5]];
+  let keyMask = null;
+  if (key) {
+    keyMask = canvas(W, H); const g = keyMask.getContext('2d');
+    g.setTransform(...xf); g.fillStyle = g.strokeStyle = '#fff';
+    drawCmds(g, [...sk.back, ...sk.front].filter((q) => q.part === key || (key === 'legs' && q.part === 'feet')));
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  const corners = [P(b.x0 + cut, b.y0), P(b.x1, b.y0), P(b.x0 + cut, b.y1), P(b.x1, b.y1)];
+  const bb = [Math.min(...corners.map((q) => q[0])), Math.min(...corners.map((q) => q[1])), Math.max(...corners.map((q) => q[0])), Math.max(...corners.map((q) => q[1]))];
+  return { canvas: out, keyMask, head: P(...sk.head), box: bb, scale: s, xf, parts: partCentres(sk, P) };
+}
+
+/** The middle of each part's bones (px), for a sparkle on the key part or a boulder on another. */
+function partCentres(sk, P) {
+  const acc = {};
+  for (const c of [...sk.front, ...sk.back]) {
+    if (c.cut || !c.part) continue;
+    const q = c.k === 'ell' ? [c.x, c.y] : c.a ? [(c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2] : c.p0 ? c.p1 : c.pts[0];
+    const a = (acc[c.part] ??= [0, 0, 0]); a[0] += q[0]; a[1] += q[1]; a[2]++;
+  }
+  return Object.fromEntries(Object.entries(acc).map(([k, [x, y, n]]) => [k, P(x / n, y / n)]));
 }
 
 // ------------------------------------------------------------------ the ground
-function paintBed(W, H, rnd) {
+export function paintBed(W, H, rnd) {
   const c = canvas(W, H), g = c.getContext('2d');
   const grad = g.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, '#a87b4a'); grad.addColorStop(1, '#8e6339');
   g.fillStyle = grad; g.fillRect(0, 0, W, H);
@@ -332,8 +362,9 @@ function paintBed(W, H, rnd) {
   return c;
 }
 
-function paintSand(W, H, level, rnd) {
-  const c = canvas(W, H), g = c.getContext('2d'), deep = level / MAX_LEVEL;
+/** The sand over it (deep 0…1: a darker, more orange sand). */
+export function paintSand(W, H, deep, rnd) {
+  const c = canvas(W, H), g = c.getContext('2d');
   const grad = g.createLinearGradient(0, 0, W, H);
   grad.addColorStop(0, deep > 0.4 ? '#ecc472' : '#f5dc98'); grad.addColorStop(1, deep > 0.4 ? '#dca85a' : '#e8c477');
   g.fillStyle = grad; g.fillRect(0, 0, W, H);
@@ -352,257 +383,14 @@ function paintSand(W, H, level, rnd) {
   return c;
 }
 
-function brushSprite() {
+export function brushSprite() {
   const c = canvas(128, 128), g = c.getContext('2d'), rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   rg.addColorStop(0, 'rgba(0,0,0,1)'); rg.addColorStop(0.5, 'rgba(0,0,0,0.8)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
   return c;
 }
 /** The brush's strength at u = distance / radius (the sprite's gradient, exactly). */
-const prof = (u) => (u >= 1 ? 0 : u < 0.5 ? 1 - 0.4 * u : 1.6 * (1 - u));
-
-// ------------------------------------------------------------------ the game
-const level = (rec) => clamp(rec.level | 0, 0, MAX_LEVEL);
-
-/** Which skeleton: his dinosaur's species first, then his others in turn; from the third dig, now and then a new one. */
-function choose(T, rec) {
-  const G = T.game, pics = T.pics(SPECIES_IDS.length), ownSp = new Set(G.save.dinos.map((d) => d.sp));
-  const own = pics.filter(([sp]) => ownSp.has(sp));
-  const fresh = pics.filter(([sp]) => !ownSp.has(sp));
-  if (!rec.n || !own.length) return { pic: own[0] ?? pics[0], own: true };
-  if (rec.n >= 2 && fresh.length && T.rnd() < Math.min(0.45, 0.15 + 0.08 * level(rec))) return { pic: fresh[Math.floor(T.rnd() * fresh.length)], own: false };
-  const next = own.filter(([sp]) => sp !== rec.last);
-  return { pic: (next.length ? next : own)[Math.floor(T.rnd() * (next.length || own.length))], own: true };
-}
-
-function build(T, w, h) {
-  const g = T.g, lv = level(T.rec);
-  const dpr = Math.min(devicePixelRatio || 1, 2), k = Math.min(dpr, Math.sqrt(MAX_PX / Math.max(1, w * h)));
-  const W = Math.round(w * k), H = Math.round(h * k), rnd = T.rnd;
-  g.W = W; g.H = H;
-  for (const c of [g.bedC, g.boneC, g.sandC]) { c.width = W; c.height = H; }
-  g.bedC.getContext('2d').drawImage(paintBed(W, H, rnd), 0, 0);
-  g.sandC.getContext('2d').drawImage(paintSand(W, H, lv, rnd), 0, 0);
-  // the skeleton: bigger as he gets better (more to uncover), tilted a little, as found
-  const fill = lerp(0.72, 0.92, lv / MAX_LEVEL), bw = W * fill, bh = H * lerp(0.72, 0.86, lv / MAX_LEVEL);
-  const sk = drawSkeleton(g.sp, W, H, [(W - bw) / 2, (H - bh) / 2, bw, bh], (rnd() - 0.5) * 0.14, rnd, W < H * 1.3);
-  g.boneC.getContext('2d').drawImage(sk.canvas, 0, 0);
-  g.head = sk.head;
-  // the bone samples: a coarse grid over the bone pixels (read once), bucketed for the brush
-  const step = Math.max(4, Math.round(Math.min(W, H) / 90)), data = sk.canvas.getContext('2d').getImageData(0, 0, W, H).data;
-  const px = [], py = [];
-  for (let y = step / 2; y < H; y += step) for (let x = step / 2; x < W; x += step) if (data[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] > 140) { px.push(x); py.push(y); }
-  g.px = Float32Array.from(px); g.py = Float32Array.from(py); g.sand = new Float32Array(px.length).fill(1);
-  g.R = clamp(Math.min(W, H) * 0.1, 26 * k, 95 * k) * (1 - 0.05 * lv); // (a big brush: a finger digs a palm's width)
-  g.strength = lerp(0.27, 0.16, lv / MAX_LEVEL); // (deeper sand: more rubs)
-  g.cell = g.R; g.cols = Math.ceil(W / g.cell); g.rows = Math.ceil(H / g.cell);
-  g.buckets = Array.from({ length: g.cols * g.rows }, () => []);
-  for (let i = 0; i < px.length; i++) g.buckets[Math.min(g.rows - 1, Math.floor(py[i] / g.cell)) * g.cols + Math.min(g.cols - 1, Math.floor(px[i] / g.cell))].push(i);
-  g.ready = true;
-}
-
-/** A soft round hole in the sand at (x, y) (bitmap px), radius r, and the same off the bone samples under it. */
-function dab(T, x, y, r, s) {
-  const g = T.g, q = g.sandC.getContext('2d');
-  q.globalCompositeOperation = 'destination-out'; q.globalAlpha = s;
-  q.drawImage(g.brush, x - r, y - r, r * 2, r * 2);
-  q.globalAlpha = 1; q.globalCompositeOperation = 'source-over';
-  const c0 = Math.max(0, Math.floor((x - r) / g.cell)), c1 = Math.min(g.cols - 1, Math.floor((x + r) / g.cell));
-  const r0 = Math.max(0, Math.floor((y - r) / g.cell)), r1 = Math.min(g.rows - 1, Math.floor((y + r) / g.cell));
-  for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) for (const i of g.buckets[row * g.cols + col]) {
-    const d = Math.hypot(g.px[i] - x, g.py[i] - y);
-    if (d < r) g.sand[i] *= 1 - s * prof(d / r);
-  }
-  g.dirty = true;
-}
-
-function measure(g) { let n = 0; for (let i = 0; i < g.sand.length; i++) if (g.sand[i] < SHOWN) n++; return g.sand.length ? n / g.sand.length : 1; }
-
-/** Where the most bone is still under sand (bitmap px): the middle of the buried samples in the fullest cell of a coarse grid. */
-function buriedSpot(g) {
-  const C = 5, R = 4, cnt = new Array(C * R).fill(0), sx = new Array(C * R).fill(0), sy = new Array(C * R).fill(0);
-  for (let i = 0; i < g.sand.length; i++) {
-    if (g.sand[i] < SHOWN) continue;
-    const k = Math.min(R - 1, Math.floor(g.py[i] / g.H * R)) * C + Math.min(C - 1, Math.floor(g.px[i] / g.W * C));
-    cnt[k]++; sx[k] += g.px[i]; sy[k] += g.py[i];
-  }
-  let best = 0; for (let k = 1; k < cnt.length; k++) if (cnt[k] > cnt[best]) best = k;
-  return cnt[best] ? [sx[best] / cnt[best], sy[best] / cnt[best]] : g.head;
-}
-
-/** Bitmap px → px inside the patch (css). */
-const toCss = (g, x, y) => [x * g.lay.w / g.W, y * g.lay.h / g.H];
-
-function puff(T, x, y, big = false) {
-  const g = T.g, [cx, cy] = toCss(g, x, y), p = el('i', 'fpuff');
-  const s = (big ? 26 : 12) + T.rnd() * (big ? 24 : 12);
-  Object.assign(p.style, { left: `${cx - s / 2}px`, top: `${cy - s / 2}px`, width: `${s}px`, height: `${s}px` });
-  p.style.setProperty('--dx', `${(T.rnd() - 0.5) * (big ? 180 : 70)}px`); p.style.setProperty('--dy', `${-20 - T.rnd() * (big ? 120 : 50)}px`);
-  g.patch.append(p);
-  setTimeout(() => p.remove(), 900);
-}
-
-/** Put the sniff spot over the biggest buried part (for the nudge, and the first hint). */
-function placeSniff(T) {
-  const g = T.g; if (!g.ready || !g.lay) return null;
-  const [x, y] = buriedSpot(g), [cx, cy] = toCss(g, x, y), s = Math.max(110, (g.R * 3.2) * g.lay.w / g.W);
-  Object.assign(g.sniff.style, { left: `${cx - s / 2}px`, top: `${cy - s / 2}px`, width: `${s}px`, height: `${s}px` });
-  g.sniffAt = [x, y];
-  return g.sniff;
-}
-
-function reveal(T) {
-  const g = T.g, G = T.game, A = T.actor;
-  if (g.done) return;
-  g.done = true; T.busy = true; g.downs.clear();
-  g.sandC.classList.add('gone');
-  G.audio.sfx('whoosh');
-  for (let i = 0; i < 18; i++) puff(T, T.rnd() * g.W, T.rnd() * g.H, true);
-  T.after(0.8, () => { g.boneC.classList.add('glow'); G.audio.sfx('find'); A?.play('ooh', true); T.lookAt(g.patch); });
-  T.after(1.7, () => {
-    g.dino.classList.add('in'); G.audio.sfx('chime');
-    T.after(0.35, () => { G.speech.say(dinoText(g.sp).say); });
-    T.after(0.6, () => { A?.play('cheer', true); T.lookAtHim(); });
-  });
-  T.after(3.6, () => T.finish());
-}
-
-export default {
-  id: 'fossil',
-  turns: false,
-  clean(raw) {
-    const r = raw && typeof raw === 'object' ? raw : {};
-    return { n: Math.max(0, r.n | 0), level: clamp(r.level | 0, 0, MAX_LEVEL), last: typeof r.last === 'string' ? r.last : null };
-  },
-  endGame(rec, r, o = {}) { if (o.left || !(r > 0)) return; rec.n = (rec.n | 0) + 1; rec.level = Math.min(MAX_LEVEL, Math.floor(rec.n / 2)); },
-
-  pic(T) {
-    const sp = T.actor?.data.sp ?? 'trex', c = canvas(192, 192), q = c.getContext('2d');
-    q.save(); q.beginPath(); q.roundRect(10, 10, 172, 172, 26); q.clip();
-    q.drawImage(paintBed(192, 192, mulberry(3)), 0, 0);
-    q.drawImage(drawSkeleton(sp, 192, 192, [14, 44, 168, 112], -0.05, mulberry(5), true).canvas, 0, 0);
-    const sand = paintSand(192, 192, 0, mulberry(7)), sq = sand.getContext('2d');
-    sq.globalCompositeOperation = 'destination-out'; sq.lineCap = 'round'; sq.lineJoin = 'round'; sq.lineWidth = 58; sq.strokeStyle = '#000';
-    sq.beginPath(); sq.moveTo(200, 80); sq.quadraticCurveTo(120, 60, 110, 110); sq.quadraticCurveTo(100, 150, 40, 140); sq.stroke();
-    q.drawImage(sand, 0, 0); q.restore();
-    q.strokeStyle = '#fff'; q.lineWidth = 7; q.beginPath(); q.roundRect(10, 10, 172, 172, 26); q.stroke();
-    return c;
-  },
-
-  start(T, rec) {
-    const { pic, own } = choose(T, rec);
-    rec.last = pic[0];
-    const g = { sp: pic[0], seed: pic[1], stage: pic[2], own, ready: false, done: false, frac: 0, downs: new Map(), lay: null, ooh: false,
-      soundT: 0, lookT: 0, holdT: 0, measureT: 0, brush: brushSprite(), dirty: false, sniffAt: null, digs: 0 };
-    g.patch = el('div', 'fpatch');
-    g.bedC = el('canvas', 'fbed'); g.boneC = el('canvas', 'fbones'); g.sandC = el('canvas', 'fsand');
-    g.sniff = el('div', 'fsniff'); for (let i = 0; i < 5; i++) g.sniff.append(el('i'));
-    g.focus = el('div', 'ffocus');
-    g.dino = el('div', 'fdino'); g.dino.append(T.dinoPic(g.sp, g.seed, g.stage));
-    g.patch.append(g.bedC, g.boneC, g.sandC, g.sniff, g.focus, g.dino);
-    T.board.append(g.patch);
-    const pos = (e) => { const r = g.sandC.getBoundingClientRect(); return [(e.clientX - r.left) * g.W / (r.width || 1), (e.clientY - r.top) * g.H / (r.height || 1)]; };
-    // (a palm or a whole hand digs too: no palm filter here, unlike the cards. Every pointer is its own brush)
-    const size = (e) => { const s = Math.min(e.width || 0, e.height || 0) * g.W / (g.lay?.w || g.W); return clamp(s * 0.6, g.R, g.R * 1.8); };
-    g.patch.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      if (!g.ready || g.done) return;
-      try { g.patch.setPointerCapture(e.pointerId); } catch { /* (a synthetic pointer) */ }
-      const [x, y] = pos(e);
-      g.downs.set(e.pointerId, { x, y, r: size(e), still: 0 });
-      dab(T, x, y, size(e), g.strength);
-      T.idle = 0; T.game.idle = 0;
-    });
-    g.patch.addEventListener('pointermove', (e) => {
-      const d = g.downs.get(e.pointerId);
-      if (!d || g.done) return;
-      const [x, y] = pos(e), r = size(e), dist = Math.hypot(x - d.x, y - d.y), sp = r * 0.3, n = Math.floor(dist / sp);
-      for (let i = 1; i <= n; i++) dab(T, lerp(d.x, x, (i * sp) / dist), lerp(d.y, y, (i * sp) / dist), r, g.strength);
-      if (n) {
-        d.x = lerp(d.x, x, (n * sp) / dist); d.y = lerp(d.y, y, (n * sp) / dist); d.still = 0; d.r = r;
-        g.digs += n; T.idle = 0; T.game.idle = 0;
-        if (T.rnd() < 0.18 * n) puff(T, x, y);
-        if (g.soundT <= 0) { T.game.audio.sfx('sand', { gain: 0.35 }); g.soundT = 0.2; }
-        g.last = [x, y];
-      }
-    });
-    const up = (e) => g.downs.delete(e.pointerId);
-    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) g.patch.addEventListener(ev, up);
-    // the first time in a game: the spot to dig at sparkles once, and the dinosaur looks at it
-    T.after(1.2, () => { if (!g.done && g.frac < 0.05) { const s = placeSniff(T); if (s) { s.classList.remove('wiggle'); void s.offsetWidth; s.classList.add('wiggle'); T.lookAt(s); T.actor?.play('peek', true); } } });
-    return g;
-  },
-
-  layout(T, w, h) {
-    const g = T.g; if (!g) return;
-    // (a tall board – a tablet – gets a patch no taller than wide: the skeleton lies long, and a tall patch was mostly empty sand)
-    const m = Math.max(6, Math.min(w, h) * 0.025), pw = w - m * 2, ph = Math.min(h - m * 2, pw * 1.05), top = (h - ph) / 2;
-    g.lay = { x: m, y: top, w: pw, h: ph };
-    Object.assign(g.patch.style, { left: `${m}px`, top: `${top}px`, width: `${pw}px`, height: `${ph}px` });
-    if (!g.ready) build(T, pw, ph); // (once: a later resize only stretches the canvases, so nothing dug is lost)
-    const s = Math.min(ph * 0.6, pw * 0.42), [hx, hy] = toCss(g, ...g.head);
-    Object.assign(g.dino.style, { width: `${s}px`, height: `${s}px`, left: `${clamp(hx - s * 0.2, 0, pw - s)}px`, top: `${clamp(hy - s * 1.05, 0, ph - s)}px` });
-    if (g.sniffAt) placeSniff(T);
-  },
-
-  dinoTurn() {},
-
-  result: (T) => (T.g?.done ? 1 : null),
-
-  nudge(T) { return T.g && !T.g.done ? placeSniff(T) : null; },
-
-  tick(T, dt) {
-    const g = T.g; if (!g?.ready || g.done) return;
-    g.soundT -= dt;
-    // a finger held still digs too, slowly
-    g.holdT += dt;
-    if (g.holdT > 0.12) { g.holdT = 0; for (const d of g.downs.values()) if ((d.still += 0.12) > 0.2) dab(T, d.x, d.y, d.r, g.strength * 0.45); }
-    // the dinosaur watches where he digs
-    if (g.downs.size && g.last && (g.lookT -= dt) <= 0) {
-      g.lookT = 1.3; const [cx, cy] = toCss(g, ...g.last);
-      Object.assign(g.focus.style, { left: `${cx}px`, top: `${cy}px` }); T.lookAt(g.focus);
-    }
-    if ((g.measureT -= dt) > 0 || !g.dirty) return;
-    g.measureT = 0.25; g.dirty = false;
-    g.frac = measure(g);
-    if (!g.ooh && g.frac > 0.35) { g.ooh = true; T.actor?.play('ooh', true); T.game.audio.sfx('find', { gain: 0.6 }); }
-    if (g.frac >= DONE) reveal(T);
-  },
-
-  end() { return 1.4; },
-
-  state: (T) => { const g = T.g; return { sp: g.sp, own: g.own, level: level(T.rec), ready: g.ready, frac: +g.frac.toFixed(3), done: g.done, pts: g.sand?.length ?? 0, R: g.R, sniffAt: g.sniffAt, digs: g.digs }; },
-
-  css: `
-.gtable .g-fossil .fpatch { position: absolute; border-radius: 24px; overflow: hidden; touch-action: none; cursor: pointer; background: #8e6339;
-  box-shadow: 0 0 0 7px #7a4f28, 0 0 0 11px #d9a066aa, 0 10px 24px #0005; }
-.gtable .g-fossil .fpatch canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
-.gtable .g-fossil .fsand { transition: opacity 1.1s ease-out, transform 1.1s ease-out; }
-.gtable .g-fossil .fsand.gone { opacity: 0; transform: translate(6%, -3%) scale(1.05); }
-.gtable .g-fossil .fbones.glow { animation: fglow 0.9s ease-in-out infinite alternate; }
-@keyframes fglow { from { filter: drop-shadow(0 0 3px #fff6c0) brightness(1); } to { filter: drop-shadow(0 0 16px #ffe066) drop-shadow(0 0 6px #fff) brightness(1.12); } }
-.gtable .g-fossil .fpuff { position: absolute; border-radius: 50%; background: radial-gradient(circle, #f7e2a8 0%, #e8c477cc 55%, #e8c47700 72%); pointer-events: none; animation: fpuff .85s ease-out forwards; }
-@keyframes fpuff { from { transform: translate(0, 0) scale(.6); opacity: .95; } to { transform: translate(var(--dx), var(--dy)) scale(1.6); opacity: 0; } }
-.gtable .g-fossil .ffocus { position: absolute; width: 2px; height: 2px; pointer-events: none; }
-.gtable .g-fossil .fsniff { position: absolute; pointer-events: none; opacity: 0; border-radius: 50%; background: radial-gradient(circle, #fffbe8 0%, #f3d488 22%, #d9a54fbb 46%, #b8823b66 58%, #b8823b00 70%); }
-.gtable .g-fossil .fsniff.wiggle { animation: fsniff 2.8s ease-in-out; }
-@keyframes fsniff { 0% { opacity: 0; transform: scale(.6); } 10% { opacity: 1; transform: scale(1.05) rotate(-8deg); } 20% { transform: scale(.95) rotate(7deg); }
-  30% { transform: scale(1.06) rotate(-6deg); } 40% { transform: scale(.97) rotate(5deg); } 50% { transform: scale(1.04) rotate(-3deg); } 60% { transform: scale(1) rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; } }
-.gtable .g-fossil .fsniff i { position: absolute; width: 32%; height: 32%; background: #fff; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
-  filter: drop-shadow(0 0 2px #e07b00) drop-shadow(0 0 7px #ffd23f); opacity: 0; }
-.gtable .g-fossil .fsniff.wiggle i { animation: ftwinkle .9s ease-in-out 3; }
-.gtable .g-fossil .fsniff i:nth-child(1) { left: 10%; top: 14%; } .gtable .g-fossil .fsniff i:nth-child(2) { left: 62%; top: 6%; animation-delay: .2s; }
-.gtable .g-fossil .fsniff i:nth-child(3) { left: 40%; top: 40%; animation-delay: .4s; } .gtable .g-fossil .fsniff i:nth-child(4) { left: 70%; top: 62%; animation-delay: .1s; }
-.gtable .g-fossil .fsniff i:nth-child(5) { left: 16%; top: 66%; animation-delay: .3s; }
-@keyframes ftwinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 50% { opacity: 1; transform: scale(1.1) rotate(45deg); } }
-.gtable .g-fossil .fdino { position: absolute; pointer-events: none; opacity: 0; transform: translateX(60%) scale(.4); transform-origin: 50% 100%; }
-.gtable .g-fossil .fdino canvas { width: 100%; height: 100%; display: block; filter: drop-shadow(0 6px 8px #0006); }
-.gtable .g-fossil .fdino.in { opacity: 1; transform: none; animation: fdinoin 1.1s cubic-bezier(.3,.7,.4,1) forwards, fhop .5s ease-in-out 1.1s 4 alternate; }
-@keyframes fdinoin { 0% { opacity: 0; transform: translateX(60%) translateY(0) scale(.4); } 30% { opacity: 1; transform: translateX(35%) translateY(-18%) scale(.7); }
-  55% { transform: translateX(15%) translateY(0) scale(.85, .78); } 75% { transform: translateX(5%) translateY(-12%) scale(.95); } 100% { opacity: 1; transform: none; } }
-@keyframes fhop { from { transform: none; } to { transform: translateY(-9%) scale(1.03, .98); } }
-`,
-};
+export const prof = (u) => (u >= 1 ? 0 : u < 0.5 ? 1 - 0.4 * u : 1.6 * (1 - u));
 
 /** A small seeded generator (the menu picture looks the same every time). */
-function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

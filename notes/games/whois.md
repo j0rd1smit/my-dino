@@ -1,0 +1,173 @@
+# Who is it? (the lab's merged shadow and fossil game, 28 Dec 2026)
+
+**Status: in the games lab only** (`/?try=games`, the first picture at the table after memory and tic-tac-toe: a shadow
+half behind a bush over three pictures). It **replaces "Whose shadow?" (#172) and the fossil dig (#170)**, after the
+owner's play test 2 ("the shadow game is far too easy … they all look alike … the skeleton … needs better gameplay, like
+guessing which of the 3 dinos it belongs to … maybe the shadow game and the skeleton game should merge": playtest-2.md).
+Design: [pt2/who-is-it.md](pt2/who-is-it.md) (option A). Code: `src/scenes/games/whois.js` (the game),
+`whois-deal.js` (pure: the deal, the look-alike tables, the signals, the level rule), `whois-pics.js` (the side views),
+`fossil-draw.js` (the skeleton, the sand, the brush: moved out of the old fossil.js). Tests: `tools/smoke-games-whois.mjs`
+(`GAME=whois node tools/smoke-games.mjs`) and `tools/whois-sim.mjs` (in `npm run check`). Old saves may still hold
+`save.games.shadow` / `save.games.fossil`: left alone (harmless; the first game of who is it starts from their levels).
+
+## Why the shadow game was too easy (the cause)
+The shadow card was **the same picture** as the coloured answer (the album portrait filled dark): he matched two identical
+outlines, he did not recognise a dinosaur. Now **the clue is never one of the choices' pictures**: the choices are the
+colour 3/4 portraits (front half, as on the memory cards); the clue is the **whole animal side on** (a new snapshot from
+the same model, turned and not trimmed: `dinoSide()`), so he has to know the frill, the plates, the crest. And it is turned
+round: one mystery, three colour pictures he knows (his own first, in their outfits), not one colour picture and four shadows.
+
+## How it plays
+- A game is **3 rounds** (4 at levels 5–6): two quick clues, then **the dig** as the finale (always last). Small rings at
+  the top count the rounds (the last one shows a bone); a found dinosaur's picture goes into its ring.
+- Each round: the friend at the table **calls**, and the mystery **answers from behind the clue, muffled**
+  (`audio.voiceVia` with a low-pass): atmosphere, and a light hint (look-alikes share a voice preset).
+- **The choices come only after looking:** a quick clue is looked at for 1.2 s, then the pictures pop in one by one
+  (0.25 s apart). A picture can be picked as soon as it is there.
+- **The right one:** it glows and bounces, the clue turns into the real thing (the shadow fills with colour, the bush slides
+  away, the peeker comes all the way out, the close-up zooms out; all hop), a chime, its name, the friend cheers. The next
+  round after 2.2 s; after the dig, the table's party for both.
+- **"It's me!":** when the mystery is the friend's own kind it spins, hops and calls its own call.
+- **A wrong one:** that dinosaur shakes its head hard (a big CSS shake) with a "no" in its own voice, its name is said, it
+  dims and is out of this round; for 1.2 s nothing can be picked (a tap only wiggles; the others stop breathing); the clue
+  gets a little easier (the bush slides aside, the peeker comes further out, the close-up zooms out, a mirrored shadow turns
+  the right way; in the dig a sparkle and a pawful on the telling part); and the wrong one's own side shadow pops up small in
+  the corner for 1.7 s ("that one has plates, this one has none"). The friend looks at the dimmed one, back at the clue, and
+  tilts its head ("look again"): never a head shake at him. With 3 pictures he is always done in 3 taps.
+- **Stuck** (the table's 20 s): the right picture wiggles and the friend looks at it; in the dig before the pictures, the
+  telling part's sand sparkles and the friend digs a big pawful there. 45 s: the table puts the game away, as for every game.
+
+## The clues (data: `deal()` returns `[{ kind, target, choices, ob, key }]`)
+| Kind | What he sees | Easier after a wrong pick |
+| --- | --- | --- |
+| `shadow` | the whole animal side on, dark, standing on the grass in a sunny frame | (its own shadow beside it) |
+| `mirror` | the same, head to the left | turns the right way |
+| `baby` | a baby's shadow (stage 0: big head, short legs, the same horns and plates) | – |
+| `bush` | a shadow with a painted bush in front: light (level 2–3) over the part farthest from the telling one; heavy (4+) up to the telling part, a little over it | the bush slides aside |
+| `peek` / `peekTail` | the dinosaur in the shade behind a rock (grey, shaded: colour would give it away), sliding out head first (level 3) or tail first (4+: the telling part comes last) | it comes 20 % further out |
+| `close` | a close-up of the telling part only (2.5×) | zooms out |
+| `dig` | the skeleton under sand (below) | a sparkle and a pawful on the telling part |
+A sheet of all 16 side views, shadows and baby shadows was checked before building (lab session scratchpad,
+`games-lab/pt2/whois/sheet-side.png`): **every species reads side on** (frill, horns, plates, club, crest, dome, sail,
+long neck, the Therizinosaurus' claws; T. rex and Allosaurus differ by the brow horns; the far legs hide, nothing else).
+None was dropped. The clue pictures are rendered at 320 px (the icons' renderer is resized for it and back) and cropped to
+the animal, so a long one is a wide picture; the bones' places in the picture (head, neck, chest, hips, tail tip) are
+projected with the snapshot's camera and kept with it, for the bush, the close-up and the peek.
+
+## The dig (round 3)
+- A patch of sand in a wooden frame over a 2-D skeleton (drawing below). He smears with a finger, several fingers or a
+  whole hand (no palm filter in the patch; the pictures keep the table's). A finger held still digs slowly too.
+- Three (four) **waiting slots** sit beside or under the patch from the start (so the patch never resizes) and **fill with
+  light while he digs**: the gate made visible, no numbers. The pictures pop into them when **35 % of the bone and 40 % of
+  the telling part** show, or 55 % of the bone in any case. The first sparkle ("dig here", at 1.2 s) is on the telling part.
+- He can keep digging after the pictures came; nothing is decided for him. The sand blows away only on the right pick:
+  the bones glow, the living dinosaur hops in by the patch's edge (the skeleton may be turned), its name, a cheer.
+- **The friend digs along:** every 4.5–6 s while he digs (only then, and only before the pictures came) its paw scoops a
+  patch near the telling part (a sniff, a scratch); stuck, one big pawful right on it.
+- The effort stays the same at every level (the old level ladder made the dig longer, not harder): the same brush, the same
+  sand (0.21 a dab at the brush's middle: three or four rubs a spot; the fossil dig had 0.27 to 70 %). Measured with random
+  finger strokes a third of the patch long (lab scratchpad `whois-tools/digtime.mjs`): 13–19 strokes to the pictures on a
+  tablet and a phone, so about 15–25 s of digging, and the round with the pick and the 4 s finale about 25–35 s. Not yet
+  timed with a real child. Harder levels make it a question of looking: tilted (±8°, ±15°, ±35°), 15 % then 25 % of the bones missing ("an
+  old broken fossil"; never the skull's outline; of the telling part at most a third as much), **on its back** with the
+  legs up, or a **boulder** over a part that does not tell (it cannot be dug: its bones are not counted).
+- The choices of a dig are dealt **one level easier** (a skeleton has no body outline; the plain two-legged ones look alike).
+
+## The ladder (whois-deal.js `LEVELS`; one new difficulty per step)
+| Lv | Pictures | Look-alikes | Quick clues | Dig |
+| --- | --- | --- | --- | --- |
+| 0 | 3 | none (all three from different families) | full shadow | tilt ±8° |
+| 1 | 3 | one near | full shadow | tilt ±15° |
+| 2 | 3 | one near | a light bush (first), shadow | 15 % missing |
+| 3 | 3 | one near | a baby's shadow, peek head first, mirrored, a light bush | tilt ±35° |
+| 4 | 3 | two near (a whole family where it has three) | a close-up, peek tail first, a heavy bush, a baby | on its back or a boulder; 25 % missing |
+| 5 | 4 (4 rounds) | the family + a far one | as 4, mirrored too | as 4 |
+| 6 | 4 (4 rounds) | a **close** pair (T. rex–Allosaurus, Velociraptor–Dilophosaurus, Corythosaurus–Pachycephalosaurus, Allosaurus–Dilophosaurus, Iguanodon–Pachycephalosaurus) | as 5, but never a heavy cover with a close pair | as 4 |
+Families: long necks, horned faces, armour, big meat-eaters, crests (with Iguanodon), small two-legged ones, the dome.
+The telling part per species (`KEY`): head, neck (long necks), back (Stegosaurus, Spinosaurus), tail (Ankylosaurus), arms
+(Therizinosaurus, Iguanodon); the Velociraptor's head (the design said its sickle claw: only ~15 bone samples in the dig and a few pixels in a shadow). In the skeleton every drawing command carries its part, so the gate,
+the missing bones and the boulder use it exactly; on a side view it is the projected bone.
+The mystery is one of his own kinds in about half the rounds; never the same kind twice in a game; the last game's
+targets are not dealt first. Never the same clue kind twice in a row; the level's newest kind comes first.
+
+## His level and the signals (whois-deal.js; for now the game's own record, wave 2 moves it onto the shared rule)
+`save.games.whois = { level, recent: [scores], played, quitClean, calm, last, seeded }`. Per round (`g.log`, in the
+tests' state): `first`, `wrong`, `fast` (the first pick within 0.7 s of the last picture coming), `rushed` (that fast first
+pick was wrong), `asked` (he tapped the friend), `charade` (it acted out on its own), `nudged`, `t` (s to the right pick),
+`gate` (s he looked before the pictures came), and in the dig `gateFrac` / `gateKey` (how much showed then).
+- Score: right first time 1; after one wrong 0.25; after two, or after the charade or the nudge, 0; asked for help at most
+  0.25; slower than 10 s at most 0.5; **the dig at most 0.75** (its pictures were dealt one level easier). A rushed round is
+  not scored; instead the next look is 0.5 s longer (up to 3 s) and the pictures then come one at a time with their names.
+- Up one after **a clean game** (3+ scored rounds, each right first time) or when the last 6 scored rounds at this level
+  average ≥ 0.75 with at least 5 of them; down one when the last 4 average ≤ 0.45. A new level starts `recent` afresh.
+- **Random fast tapping never moves him up:** a game with a rushed round never moves him up, and fast right picks are not
+  scored in it nor in the 6 rounds after a rushed one (`calm`). (Found by the sim: with only the design's "rushed wrong
+  picks are not scored", a fast random tapper's lucky fast right picks were the only rounds scored, all 1, and he
+  climbed to level 2 in a median run.)
+- Left in the middle: with 2+ wrong picks one down (too hard); with none, twice in a row, one up (bored); else nothing.
+- `tools/whois-sim.mjs` (300 runs × 30 games, in `npm run check`), measured 28 Dec 2026: random tappers (fast or slow) stay
+  at level 0 (90th percentile 0); a "body-plan" child (knows the family, not the detail) is right first time on level 0
+  and at 45–52 % on every level from 1 (no level trivial), and settles at level 2 (90th percentile 3–4); a "detail" child
+  and a child who taps at once but never wrongly climb to 6; a child at 85 % on level 0 and 6 points less a level settles
+  at level 4 (60–67 % first time there).
+- The first game in a lab save starts from the higher of the old shadow level and `floor(fossil digs / 2) - 1`.
+
+## The friend's job
+1. It calls at the start of every round; the mystery answers, muffled.
+2. **Charades:** after 8 s without a pick once the pictures are all there (12 s from level 3), once a round on its own,
+   or whenever he taps it once the pictures are there (at most every 2.5 s; before that a tap is its hello), it acts out
+   the mystery's family: big meat-eaters `roar`; horned faces `huff` (a stamp and a shake); long necks `stretch` (new: the
+   head up high, a slow sway); armour `swish` (new: the tail up, swinging side to side); crests a honk (`ooh` and its call);
+   the dome `bonk`; the small two-legged ones two `hop`s; Therizinosaurus `wave` (the long claws). At level 0 that gives it
+   away (he waited 8 s); later it narrows three to two; at level 4 it says only "a crested one". The two new emotes are one
+   delimited block in `src/dino/emotes.js`.
+3. It digs along in the dig, looks where he should look after a wrong pick, cheers the right one, "it's me!".
+4. The table's tap on the friend is taken over while the game is on (`T.tapScene` set on the table object in `start`, removed in
+   `stop`): a cleaner `tapDino(T)` hook in table.js would be better once the table's file settles (builder (a) of wave 1
+   changes it now).
+
+## Layout
+The game lays itself out in the board rect the table gives (`layout(T, w, h)`), at any size: the rings on top, the clue
+frame big, the pictures in a row under it or a column (or two, for 4) beside it, whichever gives the bigger clue and
+pictures (the dig weighs the patch more). Checked on a 844×390 phone (pictures ≥ 56 px; about 118 px in the dig's row)
+and a 1180×820 tablet (smoke step). The frame's aspect stays between 1.05 and 2.4 (the patch 1.15–2.3).
+
+## How the skeleton is drawn (fossil-draw.js, unchanged from the fossil dig)
+Not a picture and not a 3-D render: it is drawn in 2-D from the species' own shape data (`SPECIES` in
+`src/dino/species.js`), so every species gets its own skeleton and a new species gets one for free:
+- the spine stations give a column of vertebrae (centra spaced evenly along the curve) with a spine on each, chevrons
+  under the tail; ribs between the hips and the shoulders, hips and a shoulder blade;
+- the limbs (`hind`, `fore`: joint, segment lengths and angles, scaled to the ground as build.js does) give long bones
+  with knobbly ends, toes and claws, round stumps, hands with their claws; the far legs a shade darker behind;
+- the skull is the head's profile (`head.st`, pitched as it is held) with an eye hole, a nostril, the mouth line, a big
+  window in front of the eye and teeth for the meat-eaters;
+- extras: frill (with two windows; the Styracosaurus' spikes), horns, crest, dome, fins, plates (two rows), tail spikes,
+  armour studs and spikes, the club, the sail (as long spines). Feathers, plumes and fans are left out.
+- Painting: the bones are drawn white into a mask, then a dark outline, an ivory fill with speckles, a shaded lower edge
+  and a lit upper edge. The rock bed has layers, pebbles and two little ammonites.
+- New for who is it: every command carries its `part`; `drawSkeleton(sp, W, H, box, { tilt, upside, crop, drop, key,
+  keepKey, rnd })` fits the turned bones (any tilt), lies it on its back, leaves bones out, and draws the key part into a
+  mask of its own; it returns the parts' centres (for the sparkle and the boulder).
+- On a tall patch up to 40 % of the tail may run off the left edge so the rest is bigger.
+
+## Speed (a slow tablet)
+- No pixel reads while digging: the bone pixels are sampled once on a coarse grid (about 500–2000 samples, and which are
+  the telling part), bucketed by the brush size; each dab lowers the sand over the samples it touches by exactly what it
+  erases on the canvas; the uncovered share is counted four times a second, only after something was dug.
+- The canvases are at most 1.1 M pixels. A side-view snapshot costs ~50–100 ms in software WebGL: the next round's
+  pictures are drawn while the found one shines.
+
+## For the owner's play test 2b (questions)
+- One game with the dig as the last round, or two games on one engine (the round kinds are data: two menu entries with a
+  kind filter would do it)?
+- The wrong one's own shadow in the corner after a wrong pick: a help, or too much?
+- The friend acting out on its own after 8 s and on a tap: both, or only on a tap?
+- "On its back, legs up" in the dig (level 4+): funny or confusing?
+- The peek is grey in the shade (colour would match the pictures' colours): does it read as "hiding"?
+- Is 3 rounds the right length (about 1.5 minutes with the dig)?
+
+## Learned while building
+- The game's own classes need their own names (`found`, not `right`): `#hud[data-mode="table"] .right > :not(.xbtn)`
+  hides the children of any `.right` inside the HUD while the table is open (from whose shadow).
+- A level rule that skips rushed wrong picks but counts fast right ones rewards random fast tapping (see above): judge a
+  rule with simulated children before trusting it.

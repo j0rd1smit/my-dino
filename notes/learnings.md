@@ -2385,3 +2385,21 @@ file. Two adversarial reviews (structure, break) then found what the per-game te
   (`#hud:is(…) .top .right > .full` beats `#hud[data-mode="hide"] .right > :not(.xbtn)`).
 - **Re-aiming the camera when a column changes width**: `frame()` records the box it framed for (`_framed`); `_reframe()`
   does the frame + cut + flash + audience only when the box differs, so `seat()` → `showMenu()` costs nothing extra.
+
+## Who is it?: a level rule judged by simulated children (28 Dec 2026)
+
+Merging whose shadow and the fossil dig into one game (`notes/games/whois.md`) taught three things:
+
+- **"Too easy" was the picture, not the level.** The shadow card was the colour answer filled dark: matching two equal
+  outlines needs no knowledge. Look-alikes did not fix it. The clue now is a *different view* (the whole animal side on)
+  than the choices (the 3/4 front half), and that alone makes looking necessary.
+- **A rule that ignores rushed wrong picks rewards rushing.** The design said "a wrong pick within 0.7 s is rushing: not
+  scored". `tools/whois-sim.mjs` showed a fast random tapper climbing to level 2 in a median run: his lucky fast right
+  picks were the only rounds scored, all of them 1. Now a game with a rushed round never moves the level up, and fast right
+  picks are not scored in it nor for 6 rounds after. Also an up-rule that needs only an average over 3 rounds ratchets
+  up a child whose rate does not change (variance up, nothing down): up now needs a clean game, or 5 rounds at ≥ 0.75.
+  Write the sim (random fast, random slow, body-plan, detail, a child who gets worse as it gets harder) before trusting
+  a level rule; it takes seconds in `npm run check`.
+- **A game's picture can be rendered bigger than the icons without a second renderer:** resize the Icons' renderer for
+  the one snapshot and back (`whois-pics.js`), and project bones with the snapshot's own camera afterwards to know where
+  the head or the tail landed in the picture (the bush, the close-up and the peek use it).
