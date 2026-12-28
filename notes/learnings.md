@@ -490,6 +490,17 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   reference to the game's own log (`a.bp.log`) or wrap `setState` and read the list afterwards.
   And a close-up nobody really touches closes by itself after 45 s (`game.idle`): a long stretch
   of API-driven steps in one close-up resets `game.idle`, as a child's touch would (December 2026).
+- **What moved is recorded, not compared at two moments (#163).** "The park kept living" compared where the two
+  dinosaurs stood before and after four minutes: they wander a park of a few metres, and now and then both ended up
+  within 0.5 m of their start after walking 4 m away (a harness of 30 runs saw 0.83 m and 0.3 m). The step now records
+  the farthest each one got during the four minutes and wants every one of them over 1.5 m (they reach 3–5 m).
+- **A wall-clock wait at `fast=8` runs the game's own clocks (#121).** The whistle's row of faces folds after 12 game
+  seconds without a touch; the step's waits for the faces to pop in and stand still (added for the first cause: a tap
+  measured mid pop-in landed beside the face) are wall-clock polls of about 1.3 s. Here the clock stood at 3–4.4 game
+  seconds at the tap, loaded or not; only a runner that draws 20 frames a second or more (`fast=8` at 8× the wall
+  clock) would come near 12. Not seen failing that way: cheap insurance. A child looking at the row is a fresh start:
+  the step sets `game.idle = 0` when it measures the face, and its trace prints how long the clock had run
+  (`idle:<before>/<at the tap>`).
 - A wait that can run out says why (#121, December 2026). The dump after a timeout shows what
   blocks a trip, a show or a touch (area, travelling, gift box, grow show, flying present, open
   row or pocket, `game.idle`, the age of every finger on the park). A tap that may go nowhere wraps
@@ -1366,6 +1377,13 @@ failing step log more instead of re-running it:
   walker in the corner between them. `_steer` picked its way round the mat by the fence alone and aimed into the
   box. Lesson: when a walk gives up, log every circle near the walker, not only the one the step is about; and a
   steering choice must check the same obstacles that `_move` pushes the walker out of.
+- **…and the way to the aim, not only the aim (#164).** After #104 both points of a side (just past the mat, and a body
+  further out) were checked, but not the way there: with a gift box between the walker and that side of the mat, the
+  side looked free, the box pushed the walker into the crack between box and mat (or box and fence), and it stood there
+  until its walk gave up, again and again. `_steer` now also samples the straight way to the aim every 0.2 m; a side
+  whose way is shut is no way round, and the walker hops across the mat (or, while somebody bounces on it, takes the
+  side with room as before). A sweep of a one-baby park with two boxes over a grid of spots (195 places, 4 walks each)
+  went from 9 stuck walks to 4, and those 4 had the walk's end inside the boxes (no way there at all: giving up is right).
 - **The same blind spot twice (#126).** The favourite-thing spot (`standBeside`) checked the fence and solid
   decorations, not gift boxes, nests or trampolines, so a nest beside the ferns made the Triceratops walk at it for
   16 s on every visit and never use its ferns. Any "where to stand" helper must check every kind of thing that
