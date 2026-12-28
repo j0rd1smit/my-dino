@@ -637,7 +637,7 @@ svg { width: 100%; height: 100%; display: block; }
 @keyframes gbreathe { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
 .gtable[data-turn="1"] .gboard { filter: saturate(.75) brightness(.9); transition: filter .3s; }
 .gtable[data-turn="1"] .gcard, .gtable[data-turn="1"] .gcell { cursor: default; }
-.gcard.wiggle, .gcell.wiggle { animation: gnope .45s ease-in-out; }
+.gcard.wiggle, .gcell.wiggle, .gboard .wiggle { animation: gnope .45s ease-in-out; } /* (any game's thing: the idle nudge always shows) */
 @keyframes gnope { 20% { transform: rotate(-6deg); } 50% { transform: rotate(5deg); } 80% { transform: rotate(-3deg); } }
 .gcell { position: absolute; display: grid; place-items: center; touch-action: none; cursor: pointer; background: #ffffff10; border-radius: 12%; } /* (the lines are .gline) */
 .gcell > canvas, .gcell > svg { width: 74%; height: 74%; animation: pop .3s ease-out; pointer-events: none; }

@@ -48,7 +48,7 @@ export async function gamesSteps({ browser, base, check }) {
   await until('game.time > __t0 + 2', 10000); // (it turns to face him first)
   const seated = await state(`(() => { const a = game.actors.find((x) => x.data.id === 1), v = a.model.boneWorld('head', a.pos.clone()).project(game.camera); return { games: document.querySelectorAll('.ggame').length, frozen: a.frozen, x: +v.x.toFixed(2), y: +v.y.toFixed(2) }; })()`);
   check('games lab: the button beside the binoculars opens the table (the park\'s buttons go) with somebody seated at once and the two games; the faces swap who plays (its head high in its own column on the left: the table fills the rest)',
-    pick.faces === 3 && pick.games >= 2 && pick.actor != null && pick.bar === 'hidden' && seated.games === pick.games && seated.frozen && seated.x < -0.25 && seated.x > -0.95 && seated.y > 0.2, JSON.stringify({ pick, seated }));
+    pick.faces === 3 && pick.games >= 2 && pick.actor != null && pick.bar === 'hidden' && seated.games >= pick.games && seated.frozen && seated.x < -0.25 && seated.x > -0.95 && seated.y > 0.2, JSON.stringify({ pick, seated }));
 
   // memory: his first turn misses (two different cards), then the dinosaur plays; after that he finds every pair he can
   await tap('.ggame[data-game="memory"]');
@@ -144,6 +144,22 @@ export async function gamesSteps({ browser, base, check }) {
   const night = await state(`({ el: !!document.querySelector('.gtable'), again: game.openTable(null, 'park') })`);
   check('games lab: night closes the table, and it does not open at night', !night.el && night.again === false && !errs.length, JSON.stringify({ night, page: errs }));
   await ctx.close();
+  // every lab game starts after memory in the same page (memory's own picture list once hid the table's pics(): structure review)
+  {
+    const { ctx: c2, state: st2, until: un2, errs: e2 } = await labPage({ browser, base });
+    await un2(`game.table.state.all.length > 2`, 20000);
+    const ids = await st2(`game.table.state.all.filter((k) => !['memory', 'ttt'].includes(k))`);
+    const got = {};
+    await st2(`(game.table.palmUntil = 0, game.table.start('memory'), 1)`);
+    for (const id of ids) {
+      if (await st2(`!!game.table.constructor && game.mode !== 'table'`)) break; // (a park game closed the table: the last one)
+      await st2(`(game.table.showMenu(), game.table.palmUntil = 0, game.table.start(${JSON.stringify(id)}), 1)`);
+      await un2(`game.table.state.kind === ${JSON.stringify(id)} || game.mode !== 'table'`, 10000).catch(() => {});
+      got[id] = await st2(`game.mode !== 'table' ? 'park' : game.table.state.kind === ${JSON.stringify(id)} && !!game.table.state.lab`);
+    }
+    check('games lab: after a game of memory every lab game still starts in the same page (none stuck, no page errors)', ids.length >= 1 && Object.values(got).every(Boolean) && !e2.length, JSON.stringify({ got, page: e2 }));
+    await c2.close();
+  }
   // the lab's own games (src/scenes/games/): each has its steps in tools/smoke-games-<id>.mjs
   const src = readFileSync(new URL('../src/scenes/games/index.js', import.meta.url), 'utf8');
   const ids = [...src.match(/const GAMES = \[([^\]]*)\]/)[1].matchAll(/([A-Za-z0-9_]+)/g)].map((m) => src.match(new RegExp(`import ${m[1]} from '\\./([a-z0-9]+)\\.js'`))?.[1] ?? m[1]);
@@ -175,6 +191,7 @@ export async function labPage({ browser, base, game = null, w = 1000, h = 640 })
   await state(`(game._checkMeter = () => {}, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.together && (game.together.off = true), game.learning && (game.learning.nextAt = 1e9), 1)`);
   await state(`(game.openTable(game.actors.find((a) => a.data.id === 1), 'park'), 1)`);
   await until(`game.mode === 'table' && game.table.state.phase === 'menu' && game.table.state.actor === 1`, 20000);
+  await until(`game.table.state.all.length > 2`, 20000); // (the lab's own games load when the table first opens)
   if (game) { await until(`game.table.state.all.includes(${JSON.stringify(game)})`, 10000); await state(`(game.table.palmUntil = 0, game.table.start(${JSON.stringify(game)}), 1)`); }
   return { ctx, tp, state, until, tap, errs };
 }

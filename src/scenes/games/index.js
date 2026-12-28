@@ -22,12 +22,16 @@
 //   tick(T, dt)  optional, every frame while it is played
 //   end(T, r)  optional: something of its own at the end (counting out loud, a song); returns the extra seconds it needs
 //   endGame(rec, r, {left})  optional: move its level by the result (left: he walked away in the middle)
+//   stop(T)    optional: the game is put away (ended, left, the table closed): remove what it put outside T.board
+//              (listeners on the window, …). Prefer T.after to timers of its own: those are dropped by the table.
 //   state(T)   a plain object for the tests
 // What the table gives it (T): T.game, T.actor (the dinosaur), T.board, T.mine / T.theirs (the badges with their piles),
 // T.rnd(), T.after(s, fn) (dropped when the game ends), T.lookAt(el), T.lookAtHim(), T.nope(el) (a tap that cannot do
 // anything now: it wiggles), T.touched() (a tap of his: the idle clock starts again; false while a palm rests on the table),
 // T.turn (0 his, 1 its), T.busy, T.pass() (the other's turn), T.finish() (the end: the feelings, the star, the menu),
-// T.myMarkPic() (his mark, a canvas), T.footSvg() (its footprint), T.pics(n) (n pictures of dinosaurs, his own first).
+// T.myMarkPic() (his mark, a canvas), T.footSvg() (its footprint), T.pics(n) (n pictures of dinosaurs, his own first),
+// T.dinoPic(sp, seed, stage) (a picture of one), T.rec (its record). A finger moving on the table resets the idle clock
+// by itself: a game need not touch T.idle.
 // Rules (CLAUDE.md, notes/games/README.md): no words; big targets; every tap answers; short (a game of a minute or two);
 // the dinosaur goes easy and finds his level; its feelings show (the table plays them at the end).
 

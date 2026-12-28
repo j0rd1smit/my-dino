@@ -19,7 +19,10 @@ import * as THREE from '../three.js';
 import { t, dinoText } from '../engine/i18n.js';
 import * as O from '../dino/opponent.js';
 import { SPECIES_IDS } from '../dino/species.js';
-import { LAB_GAMES, PLUGINS } from './games/index.js';
+// The lab's own games load only when the table first opens (only in a test slot): a child's game never loads them, and an
+// error in one cannot touch his park (structure review, 28 Dec 2026)
+let LAB_GAMES = [], PLUGINS = {}, labLoad = null;
+const loadLab = () => (labLoad ??= import('./games/index.js').then((m) => { LAB_GAMES = m.LAB_GAMES; PLUGINS = m.PLUGINS; }, (e) => { console.warn('games lab: not loaded', e); }));
 
 const V3 = THREE.Vector3;
 const GAMES = ['memory', 'ttt']; // (the order never changes: a child who cannot read finds things by where they are); then the lab's own games (games/index.js)
@@ -116,11 +119,14 @@ export class Table {
       this.downs.push({ id: e.pointerId, t: now });
       this.idle = 0; G.idle = 0;
     }, true);
+    // (a finger moving on the table is play too: digging, dragging a piece; the games need not touch the idle clocks)
+    this.root.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { this.idle = 0; G.idle = 0; } }, true);
     G.hud.root.append(this.root);
     this._resize = () => { this.layout(); if (this.actor) this.frame(); };
     addEventListener('resize', this._resize);
     if (!actor && via === 'park') actor = this._partner();
     if (actor) this.seat(actor); else this.showMenu();
+    if (!labLoad) loadLab().then(() => { if (this.root && !this.kind && this.root.dataset.phase === 'menu') this.showMenu(); }); // (their pictures join the menu)
   }
 
   /** From the park: the one he played with last, else the selected one, else the nearest to the front. */
@@ -162,6 +168,7 @@ export class Table {
   close() {
     if (!this.root) return;
     this._leaveGame();
+    this._stopPlugin();
     if (this.actor) this._release(this.actor);
     removeEventListener('resize', this._resize);
     this.root.remove();
@@ -235,6 +242,7 @@ export class Table {
   /** The table between games: who plays (from the park button), and a picture of each game, always in the same order. */
   showMenu(last = null) {
     const G = this.game, was = this.kind;
+    this._stopPlugin();
     this.kind = null; this.g = null; this.idle = 0; this.busy = false;
     this.board.innerHTML = ''; this.root.dataset.phase = 'menu';
     this.marker.classList.remove('on');
@@ -334,6 +342,8 @@ export class Table {
   }
 
   // ---- for the lab's own games (games/index.js says what each gives and gets)
+  /** The game is put away (it ended, he left, the table closes): its own clean-up (listeners on the window, …). */
+  _stopPlugin() { try { this.plugin?.stop?.(this); } catch (e) { console.warn('games: stop', e); } }
   get plugin() { return PLUGINS[this.kind] ?? null; }
   after(t, fn) { this._after(t, fn); }
   lookAt(elm) { this._lookAt(elm); }
@@ -358,9 +368,10 @@ export class Table {
   dinoPic(sp, seed = 1, stage = 2) { return copy(this.game.icons.dino(sp, seed, stage)); }
 
   start(k) {
-    if (!this.actor) return;
+    if (!this.actor || !allGames().includes(k)) return; // (a lab game not loaded yet: nothing, never another game)
     if (PLUGINS[k]?.park) { const a = this.actor, rec = this._rec(k), G = this.game; G.closeTable(); PLUGINS[k].play(G, a, rec); return; } // (a game played in the park: the table closes, games/hide.js)
     const G = this.game, m = this._rec(k), s = O.playSkill(m);
+    this.rec = m; // (cleaned once here: the end and leaving move this same object, never a fresh copy)
     this.kind = k; this.idle = 0; this.waits = []; this.busy = false; this.turnNo = 0; this.hisRun = 0;
     this.menu.innerHTML = ''; this.board.innerHTML = '';
     this.root.dataset.phase = k;
@@ -368,7 +379,6 @@ export class Table {
     this._showMark(); // (his badge: his mark, in both games; a tap changes it)
     const P = PLUGINS[k];
     if (P) {
-      this.rec = m;
       this.root.dataset.lab = k;
       this.board.className = `gboard g-${k}`;
       this.g = P.start(this, m) ?? {};
@@ -386,16 +396,12 @@ export class Table {
     if (k === 'memory') {
       this.g = O.deal(m.pairs, this.rnd, s);
       this.seenAt = this.g.faces.map(() => -9);
-      // the pictures: his own dinosaurs first (one of each kind, the one at the table first), then others
-      const mine = [], seen = new Set();
-      for (const d of [...G.save.dinos].sort((x, y) => (x.id === this.actor.data.id ? -1 : y.id === this.actor.data.id ? 1 : 0))) if (!seen.has(d.sp)) { seen.add(d.sp); mine.push([d.sp, d.seed, this.game.actors.find((a) => a.data === d)?.stage ?? 2]); }
-      for (const sp of SPECIES_IDS) if (!seen.has(sp)) { seen.add(sp); mine.push([sp, 1, 2]); } // (15 pairs need 15 kinds: there are 16)
-      this.pics = mine.slice(0, m.pairs);
+      this.cardPics = this.pics(m.pairs); // (his own dinosaurs first, the one at the table first; 15 pairs need 15 kinds: there are 16)
       this.cards = this.g.faces.map((f, i) => {
         const c = el('div', 'gcard');
         c.dataset.i = i;
         const inner = el('div', 'in'), back = el('div', 'back'), front = el('div', 'front');
-        const [sp, seed, st] = this.pics[f];
+        const [sp, seed, st] = this.cardPics[f];
         front.append(copy(G.icons.dino(sp, seed, st)));
         inner.append(back, front); c.append(inner);
         c.addEventListener('pointerdown', (e) => { e.preventDefault(); this._tapCard(i); });
@@ -470,7 +476,7 @@ export class Table {
     const G = this.game, [a, b] = this.up, pair = O.turnOver(this.g, who, a, b), A = this.actor;
     this.turnNo++;
     if (pair) {
-      const [sp] = this.pics[this.g.faces[a]];
+      const [sp] = this.cardPics[this.g.faces[a]];
       this._after(SHOW_PAIR * 0.3, () => {
         G.audio.sfx('chime'); G.speech.say(dinoText(sp).say);
         this._lookAtHim(); // (its pair too: "did you see?")
@@ -568,7 +574,7 @@ export class Table {
    * loud (never the difference); a kind winner, a happy loser; the record moves; it pays like play, win or lose.
    */
   _end() {
-    const G = this.game, A = this.actor, r = this._score(), k = this.kind, m = this._rec(k), P = this.plugin;
+    const G = this.game, A = this.actor, r = this._score(), k = this.kind, m = this.rec, P = this.plugin;
     if (P) P.endGame?.(m, r, {}); else O.endGame(m, r, { played: this.g.s });
     this.last = { game: k, r, s: m.s };
     if (P && !P.turns) return this._endTogether(P, r);
@@ -634,9 +640,10 @@ export class Table {
   /** He leaves in the middle of a game (the ✕, night, walking away): no result shown; behind, it counts as a loss. */
   _leaveGame() {
     if (!this.kind || !this.g || this.root?.dataset.phase === 'end') return;
-    if (this.plugin) { this.plugin.endGame?.(this._rec(this.kind), this.plugin.result(this) ?? 0, { left: true }); this.kind = null; this.g = null; return; }
+    this._stopPlugin();
+    if (this.plugin) { this.plugin.endGame?.(this.rec, this.plugin.result(this) ?? 0, { left: true }); this.kind = null; this.g = null; return; }
     const r = this.kind === 'memory' ? O.result(this.g) : (O.tttOver(this.g.b) ? O.tttResult(this.g.b) : 0);
-    O.endGame(this._rec(this.kind), r, { left: true, played: this.g.s });
+    O.endGame(this.rec, r, { left: true, played: this.g.s });
     this.kind = null; this.g = null;
   }
 

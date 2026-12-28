@@ -94,8 +94,9 @@ function grab(T, x, e) {
   put(x, g.lay);
   T.game.audio.sfx('tap', { gain: 0.6 });
   T.lookAt(x.el);
-  g.move = (ev) => { if (ev.pointerId !== g.drag?.id) return; ev.preventDefault?.(); move(T, ev); };
-  g.up = (ev) => { if (ev.pointerId !== g.drag?.id) return; drop(T, ev); };
+  // (on the window, so a finger that slides off the piece still drags it; a game that ended meanwhile lets go: stop(T) too)
+  g.move = (ev) => { if (T.g !== g) { release(g); return; } if (ev.pointerId !== g.drag?.id) return; ev.preventDefault?.(); move(T, ev); };
+  g.up = (ev) => { if (T.g !== g) { release(g); return; } if (ev.pointerId !== g.drag?.id) return; drop(T, ev); };
   addEventListener('pointermove', g.move); addEventListener('pointerup', g.up); addEventListener('pointercancel', g.up);
 }
 
@@ -210,6 +211,8 @@ export default {
     T.after(2.4, () => a?.play('roar', true));
     return 1.8;
   },
+
+  stop(T) { if (T.g?.drag) release(T.g); },
 
   state: (T) => ({ side: T.g.side, want: T.g.want, n: T.g.pieces.length, placed: T.g.pieces.map((x) => x.placed), p: T.g.lay?.p ?? 0, done: T.g.done, drag: T.g.drag ? T.g.drag.x.i : null }),
 
