@@ -37,9 +37,10 @@ import jigsaw from './jigsaw.js';
 import song from './song.js';
 import spotdiff from './spotdiff.js';
 import connect4 from './connect4.js';
+import hide from './hide.js';
 
 // (one import per game, in the order of the pictures at the table: roughly the easiest first, as the owner wants them unlocked)
-const GAMES = [shadow, fossil, jigsaw, song, spotdiff, connect4];
+const GAMES = [shadow, fossil, jigsaw, song, spotdiff, connect4, hide];
 
 export const LAB_GAMES = GAMES.map((m) => m.id);
 export const PLUGINS = Object.fromEntries(GAMES.map((m) => [m.id, m]));

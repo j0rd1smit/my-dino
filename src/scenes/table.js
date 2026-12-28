@@ -359,6 +359,7 @@ export class Table {
 
   start(k) {
     if (!this.actor) return;
+    if (PLUGINS[k]?.park) { const a = this.actor, rec = this._rec(k), G = this.game; G.closeTable(); PLUGINS[k].play(G, a, rec); return; } // (a game played in the park: the table closes, games/hide.js)
     const G = this.game, m = this._rec(k), s = O.playSkill(m);
     this.kind = k; this.idle = 0; this.waits = []; this.busy = false; this.turnNo = 0; this.hisRun = 0;
     this.menu.innerHTML = ''; this.board.innerHTML = '';
