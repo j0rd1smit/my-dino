@@ -54,7 +54,7 @@ const GAME_MAX = 300; // seconds in all: then whoever is still hidden comes out 
  * Seconds from the last find at rung 0, and LADDER_LV more for every rung (rung 3: 17, 24, 31, 39, 47 s).
  */
 const LADDER = [8, 15, 22, 30, 38], STEPS = ['rustle', 'giggle', 'peek', 'peekwave', 'pop'], LADDER_LV = 3;
-const PEEK_TOP = [0.45, 0.25, 0]; // how low the crouch goes at the top of a peek: the first that lifts its head over the cover from the camera
+const PEEK_TOP = [0.45, 0.25, 0], PEEK_K = 0.5; // (and rises further while less than PEEK_K of the head is in sight, where it can) // how low the crouch goes at the top of a peek: the first that lifts its head over the cover from the camera
 const GAP_MAX = 15; // s: a gap without a tap counts at most this much active time (as at the table: skill.md 1.3)
 /** Per hider (skill.md 2.4): the expected active seconds of a find at a rung, and the wrong spots allowed. */
 const T_HIDER = (r) => 10 + 4 * r, E_HIDER = (r) => 2 + r / 2;
@@ -548,15 +548,16 @@ export class HideSeek {
    */
   _peekFit(a) {
     const G = this.game, m = a.model;
-    let fit = { top: PEEK_TOP[0], shows: false, covered: true, k: 0 };
+    let fit = null;
     for (const top of PEEK_TOP) {
       for (const k in m.pose) m.pose[k] = 0;
       m.pose.crouch = top; m.snap(); m.update(0.016); m.group.updateMatrixWorld(true);
       if (covered(G, a)) break; // (higher would not help)
-      const hs = headShows(G, a);
-      fit = { top, shows: hs.shows, covered: false, k: hs.k };
-      if (hs.shows) break;
+      const hs = headShows(G, a), f = { top, shows: hs.shows, covered: false, k: hs.k };
+      if (!fit || hs.k > fit.k + 0.05) fit = f;
+      if (hs.k >= PEEK_K) break; // (with a margin: in the real peek its head turns to the camera, which shows a little less of it)
     }
+    fit ??= { top: PEEK_TOP[0], shows: false, covered: true, k: 0 };
     for (const k in m.pose) m.pose[k] = 0;
     m.pose.crouch = 1; m.snap(); m.update(0.016); m.group.updateMatrixWorld(true);
     return fit;

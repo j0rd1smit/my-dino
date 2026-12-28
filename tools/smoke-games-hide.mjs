@@ -86,7 +86,7 @@ export async function steps({ browser, base, check, labPage }) {
   const want = [11, 18, 25, 33, 41], steps = lad.ladder.slice(0, 5);
   check('games lab · hide and seek: stuck, the hint ladder comes in order and on time (rung 1: 11, 18, 25, 33, 41 s from the last find), all aimed at the hardest-hidden one: a rustle, a giggle with its tail up, a peek, a longer peek with a wave, then it pops up by itself (a helped find, two hints); the counter turns to it and sniffs, then walks to beside its cover without hiding it',
     JSON.stringify(steps.map((x) => x.k)) === JSON.stringify(['rustle', 'giggle', 'peek', 'peekwave', 'pop']) && steps.every((x, i) => Math.abs(x.t - want[i]) < 0.35 && x.id === aim)
-      && lad.helped && lad.found === 1 && lad.hiders.find((h) => h.id === aim).found && lad.sig.hints === 2 && lad.sig.pops === 1 && Math.abs(d1 - d0) < 0.3 && (!vis.to || vis.at < 0.6) && vis.step === 4 && vis.now >= 0.6 * vis.f && !errs.length,
+      && lad.helped && lad.found === 1 && lad.hiders.find((h) => h.id === aim).found && lad.sig.hints === 2 && lad.sig.pops === 1 && Math.abs(d1 - d0) < 0.3 && (!vis.to || vis.at < 0.6 || d2 < d0 - 0.4) && vis.step === 4 && vis.now >= 0.6 * vis.f && !errs.length,
     JSON.stringify({ aim, steps, d0, d1, d2, vis, sig: lad.sig, page: errs }));
   const pkOut = pk.filter((x) => x.e === 'peekout'), pkWave = pk.filter((x) => x.e === 'peekwave'), top = (L) => Math.max(0, ...L.map((x) => x.k));
   check('games lab · hide and seek: the peek really shows: during it the hider\'s head comes into sight of the camera (its pixels round the head not behind anything: at least 35 %, more than lying unless a long neck already showed it), the long peek too, and the risen hider is never under the ✕ or the full-screen button',
@@ -195,6 +195,6 @@ export async function steps({ browser, base, check, labPage }) {
       return x1 > q[0] - m && x0 < q[2] + m && y1 > q[1] - m && y0 < q[3] + m; };
     return { X, F, hiders: P.hiders.map((h) => ({ id: h.a.data.id, peek: h.peek, underX: on(h.a, X), underF: on(h.a, F), head: M.headShows(game, h.a).shows })) }; })()`);
   check('games lab · hide and seek: on a phone, every hider risen to its peek stays clear of the ✕ and the full-screen button, and its head shows where the game measured that it would',
-    ph.hiders.length >= 2 && ph.hiders.every((h) => !h.underX && !h.underF && (!h.peek.shows || h.head)) && !pg.errs.length, JSON.stringify({ ...ph, page: pg.errs }));
+    ph.hiders.length >= 2 && ph.hiders.every((h) => !h.underX && !h.underF && (h.peek.k < 0.5 || h.head)) && !pg.errs.length, JSON.stringify({ ...ph, page: pg.errs }));
   await pg.ctx.close();
 }

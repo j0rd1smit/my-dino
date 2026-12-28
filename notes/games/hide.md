@@ -39,7 +39,8 @@
 - **The peek really shows** (owner: "a peek must lift the head over the cover"): behind the dark, at the place it lies, the
   hider is also posed at the top of its peek and measured (`headShows`: the dinosaur's own pixels in a circle round its
   head, not behind anything, against those it has there alone; at least 35 %). Its crouch at the top of the peek is the
-  least of 0.45, 0.25, 0 that shows the head (`h.peek.top`, played through `a.peekTop` in emotes.js); a place where the
+  least of 0.45, 0.25, 0 that shows half of the head (a margin: in the real peek the head turns to the camera and a
+  little less shows; a fit at 0.39 measured under 0.35 live on a phone) (`h.peek.top`, played through `a.peekTop` in emotes.js); a place where the
   risen hider would reach under the ✕ or the full-screen button is not used; one where even standing does not show the
   head is used only when no other place is about as good. (In the first runs every hider's head showed at 0.45; a
   grown-up's lying head was hidden, k 0, and at the top of the peek k 0.5–1.)
