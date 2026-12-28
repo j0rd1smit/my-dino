@@ -80,17 +80,17 @@ export async function steps({ browser, base, check, labPage }) {
   await until(`${H}.ladder.length >= 4`, 30000);
   await wait(5); // (the long peek over, the counter beside its cover: the hider shows as much as before)
   const d2 = await state(cd);
-  const vis = await state(`(async () => { const h = ${H}.hiders.find((q) => q.a.data.id === ${aim}), r = ${M}.measure(game, h.a.model.group); return { now: +(r.vis / Math.max(1, r.total)).toFixed(3), f: h.place.f, step: ${H}.step, to: !!${H}.sniffTo }; })()`);
+  const vis = await state(`(async () => { const h = ${H}.hiders.find((q) => q.a.data.id === ${aim}), r = ${M}.measure(game, h.a.model.group); return { now: +(r.vis / Math.max(1, r.total)).toFixed(3), f: h.place.f, step: ${H}.step, to: !!${H}.sniffTo, at: ${H}.sniffTo ? +Math.hypot(${H}.counter.pos.x - ${H}.sniffTo.x, ${H}.counter.pos.z - ${H}.sniffTo.z).toFixed(2) : null }; })()`);
   await until(`${H}.ladder.length >= 5`, 30000);
   const lad = await state(`${H}.state()`), pk = await state('window.__pk');
   const want = [11, 18, 25, 33, 41], steps = lad.ladder.slice(0, 5);
   check('games lab · hide and seek: stuck, the hint ladder comes in order and on time (rung 1: 11, 18, 25, 33, 41 s from the last find), all aimed at the hardest-hidden one: a rustle, a giggle with its tail up, a peek, a longer peek with a wave, then it pops up by itself (a helped find, two hints); the counter turns to it and sniffs, then walks to beside its cover without hiding it',
     JSON.stringify(steps.map((x) => x.k)) === JSON.stringify(['rustle', 'giggle', 'peek', 'peekwave', 'pop']) && steps.every((x, i) => Math.abs(x.t - want[i]) < 0.35 && x.id === aim)
-      && lad.helped && lad.found === 1 && lad.hiders.find((h) => h.id === aim).found && lad.sig.hints === 2 && lad.sig.pops === 1 && Math.abs(d1 - d0) < 0.3 && (!vis.to || d2 < d0 - 0.4) && vis.step === 4 && vis.now >= 0.6 * vis.f && !errs.length,
+      && lad.helped && lad.found === 1 && lad.hiders.find((h) => h.id === aim).found && lad.sig.hints === 2 && lad.sig.pops === 1 && Math.abs(d1 - d0) < 0.3 && (!vis.to || vis.at < 0.6) && vis.step === 4 && vis.now >= 0.6 * vis.f && !errs.length,
     JSON.stringify({ aim, steps, d0, d1, d2, vis, sig: lad.sig, page: errs }));
   const pkOut = pk.filter((x) => x.e === 'peekout'), pkWave = pk.filter((x) => x.e === 'peekwave'), top = (L) => Math.max(0, ...L.map((x) => x.k));
-  check('games lab · hide and seek: the peek really shows: during it the hider\'s head comes into sight of the camera (its pixels round the head not behind anything: at least 35 %, more than lying), the long peek too, and the risen hider is never under the ✕ or the full-screen button',
-    pkOut.length > 5 && pkWave.length > 5 && pkOut.some((x) => x.shows) && top(pkOut) > lying.k && pkWave.some((x) => x.shows) && !pk.some((x) => x.covered), JSON.stringify({ lying, out: { n: pkOut.length, top: top(pkOut) }, wave: { n: pkWave.length, top: top(pkWave) } }));
+  check('games lab · hide and seek: the peek really shows: during it the hider\'s head comes into sight of the camera (its pixels round the head not behind anything: at least 35 %, more than lying unless a long neck already showed it), the long peek too, and the risen hider is never under the ✕ or the full-screen button',
+    pkOut.length > 5 && pkWave.length > 5 && pkOut.some((x) => x.shows) && (top(pkOut) > lying.k || lying.k >= 0.9) && pkWave.some((x) => x.shows) && !pk.some((x) => x.covered), JSON.stringify({ lying, out: { n: pkOut.length, top: top(pkOut) }, wave: { n: pkWave.length, top: top(pkWave) } }));
 
   // 4. the other one, tapped where it is: all found, everyone cheers, the next one counts. The level does not move between rounds.
   await wait(0.6);
