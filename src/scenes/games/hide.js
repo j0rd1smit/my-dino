@@ -2,9 +2,11 @@
 // covers its eyes and counts, the screen goes dark for a few moments while he HEARS the others run and rustle into their
 // spots, the light comes back and they are gone. He taps where he thinks one is: a wrong spot wiggles and something funny
 // flies out (butterflies, a bird) with a giggle from somewhere else; a found one jumps out ("boo!", a giggle) and runs
-// back to the counter; all found: everyone cheers, and the next one counts. Stuck a while: the counter sniffs and walks a
-// few steps towards one (no words). The red ✕, or a minute without a tap, ends it kindly: whoever is still hidden comes
-// out and waves.
+// back to the counter; all found: everyone cheers, and the next one counts; three rounds make a game. Stuck: the hint
+// ladder (no words; LADDER below): the hardest-hidden one's cover rustles, it giggles with its tail up, it peeks its head
+// over the cover (measured to show), peeks longer with a wave, then pops up by itself. The red ✕, a minute without a tap
+// or five minutes in all end it kindly: whoever is still hidden comes out and waves. His level: the shared rule
+// (dino/skill.js), moved once a game from his finds, wrong spots, time and the peeks he needed (`_end`).
 //
 // Not a table game: the table's picture starts it (`park`), the table closes, and the park plays it in a mode of its own
 // ('hide': the park's buttons go, only the ✕ stays; no wishes, presents or games of their own meanwhile, because every
@@ -23,6 +25,7 @@ import * as THREE from '../../three.js';
 import { GeoBuf, bush, rock, grassTuft, makeRng, col } from '../../world/props.js';
 import { THEMES } from '../../world/world.js';
 import { t } from '../../engine/i18n.js';
+import * as SK from '../../dino/skill.js';
 
 const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
@@ -32,18 +35,29 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const SCENE_KINDS = new Set(['bush', 'rock', 'fern', 'bigleaf', 'treefern']);
 /** How many spots a round wants: real ones first, then props up to this many. */
 const WANT_SPOTS = 10, MAX_PROPS = 6, MIN_PROPS = 3;
-/** The share of a hider that shows, by level (the owner: "a tail sticks out at first, less later"). */
-const SHOW = [0.2, 0.16, 0.12, 0.1];
+/** The share of a hider that shows, by rung (the owner: "a tail sticks out at first, less later"; skill.md 3.3). */
+const SHOW = [0.22, 0.18, 0.14, 0.11, 0.09];
+const TOP = SHOW.length - 1; // his rungs: 0 … TOP (the shared level rule, dino/skill.js: one move a game)
 const SHOW_MIN = 0.04, SHOW_MAX = 0.45; // never all hidden (unfair at three); a spot that leaves more than this out is no spot for it (a little one far away may show more: PX_MIN)
 const PX_MIN = 0.0005; // and at least this share of the screen shows (a baby far away: a few pixels are not "a bit of tail"; about 22 × 22 px on a tablet)
 const FAR_BEHIND = 4.5; // m behind the fence: scenery further back is too far to hide in
 const DARK = 3.2; // seconds the screen is dark while they hide
-const HINT_AFTER = 14, HINT_EVERY = 10; // seconds without a find: the counter sniffs its way towards one
 const IDLE_END = 60; // seconds without a tap: it ends kindly
-const LEVELS = 4;
 const ROUNDS = 3; // a game: three rounds, then a party and back to the park (owner's play test 2: "it seems to go on forever")
-const POP_AFTER = 3;
-const GAME_MAX = 300; // seconds in all: then whoever is still hidden comes out and waves, and the game ends kindly // hints without a find: the hider pops up by itself and waves ("a graceful fallback"); the round counts as helped
+const GAME_MAX = 300; // seconds in all: then whoever is still hidden comes out and waves, and the game ends kindly
+/**
+ * The hint ladder (owner's play test 2: "a graceful fallback in case he cannot find one, e.g. some hints, peeking out";
+ * pt2/emotions.md 3), aimed at the hardest-hidden one (the smallest share showing), timed from the last find, each step
+ * louder than the one before: its cover rustles (the counter looks there) → a giggle and its tail goes up (the counter
+ * sniffs a step towards it) → it peeks its head over the cover and ducks back → a longer peek with a wave and a sparkle
+ * (the counter walks most of the way and sniffs right at it) → it pops up and runs to the counter (a helped find).
+ * Seconds from the last find at rung 0, and LADDER_LV more for every rung (rung 3: 17, 24, 31, 39, 47 s).
+ */
+const LADDER = [8, 15, 22, 30, 38], STEPS = ['rustle', 'giggle', 'peek', 'peekwave', 'pop'], LADDER_LV = 3;
+const PEEK_TOP = [0.45, 0.25, 0], PEEK_K = 0.5; // (and rises further while less than PEEK_K of the head is in sight, where it can) // how low the crouch goes at the top of a peek: the first that lifts its head over the cover from the camera
+const GAP_MAX = 15; // s: a gap without a tap counts at most this much active time (as at the table: skill.md 1.3)
+/** Per hider (skill.md 2.4): the expected active seconds of a find at a rung, and the wrong spots allowed. */
+const T_HIDER = (r) => 10 + 4 * r, E_HIDER = (r) => 2 + r / 2;
 
 // ---------------------------------------------------------------------------------------------------------------- spots
 /** The paddock's frame of reference: what the camera looks along (flat), and its right on the screen. */
@@ -212,8 +226,10 @@ const _M = { rt: null, buf: null, black: null, white: null };
 /**
  * How much of `target` (an Object3D: a dinosaur's model group) the park's camera sees: { vis, total } pixels at a small
  * size (w wide), counted with the target drawn white and everything else black (then: everything else away).
+ * probe (optional, { x, y, r }: a point in the picture's own units, -1 … 1, and a radius in the small picture's pixels):
+ * also counts the target's visible pixels round that point (`near`) and how many it has there when alone (`nearAll`).
  */
-export function measure(G, target, w = 256) {
+export function measure(G, target, w = 256, probe = null) {
   const R = G.renderer, S = G.scene, C = G.camera;
   const h = Math.max(32, Math.round(w / (C.aspect || 1.5)));
   if (!_M.rt || _M.rt.width !== w || _M.rt.height !== h) { _M.rt?.dispose(); _M.rt = new THREE.WebGLRenderTarget(w, h); _M.buf = new Uint8Array(w * h * 4); }
@@ -233,16 +249,40 @@ export function measure(G, target, w = 256) {
   const bg = S.background, fog = S.fog, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(), sm = R.shadowMap.autoUpdate, rt0 = R.getRenderTarget();
   S.background = null; S.fog = null; R.setClearColor(0x000000, 1); R.shadowMap.autoUpdate = false;
   const count = () => { R.setRenderTarget(_M.rt); R.clear(); R.render(S, C); R.readRenderTargetPixels(_M.rt, 0, 0, w, h, _M.buf); let n = 0; for (let i = 0; i < _M.buf.length; i += 4) if (_M.buf[i] > 127) n++; return n; };
-  let vis = 0, total = 0;
+  const round = () => { // (the probe's window: rows run bottom-up, like the picture's own y)
+    if (!probe) return 0;
+    const cx = (probe.x + 1) / 2 * w, cy = (probe.y + 1) / 2 * h, r = Math.max(1, probe.r);
+    let n = 0;
+    for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, Math.ceil(cy + r)); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, Math.ceil(cx + r)); x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r && _M.buf[(y * w + x) * 4] > 127) n++;
+    return n;
+  };
+  let vis = 0, total = 0, near = 0, nearAll = 0;
   try {
-    vis = count();
+    vis = count(); near = round();
     for (const [o] of saved) if (!own.has(o)) o.visible = false;
-    total = count();
+    total = count(); nearAll = round();
   } finally {
     for (const [o, m, v] of saved) { if (m) o.material = m; o.visible = v; }
     S.background = bg; S.fog = fog; R.setClearColor(cc, ca); R.shadowMap.autoUpdate = sm; R.setRenderTarget(rt0);
   }
-  return { vis, total, px: w * h };
+  return { vis, total, px: w * h, near, nearAll };
+}
+
+/**
+ * Does its head show to the camera, as the model stands now (owner's play test 2: a peek must lift the head over the
+ * cover)? The pixels of the dinosaur round its head (a circle half the head's length across) that are not behind
+ * anything, against those it has there alone: { shows, k (that share), near, all }.
+ */
+export function headShows(G, a, w = 256) {
+  const m = a.model, hp = m.boneWorld('head', new V3()), v = hp.clone().project(G.camera);
+  const C = G.camera, h = Math.max(32, Math.round(w / (C.aspect || 1.5)));
+  // the head's length on the small picture: a point that far to the side of it
+  const side = new V3().setFromMatrixColumn(C.matrixWorld, 0).multiplyScalar(m.dims.headLen * m.scale * 0.5).add(hp).project(C);
+  const r = Math.max(2, Math.hypot((side.x - v.x) / 2 * w, (side.y - v.y) / 2 * h));
+  if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return { shows: false, k: 0, near: 0, all: 0 };
+  const q = measure(G, m.group, w, { x: v.x, y: v.y, r });
+  const k = q.nearAll ? q.near / q.nearAll : 0;
+  return { shows: q.near >= 3 && k >= 0.35, k: +k.toFixed(2), near: q.near, all: q.nearAll };
 }
 
 /**
@@ -314,13 +354,17 @@ export class HideSeek {
   constructor(G, counter, rec) {
     this.game = G; this.rec = rec; this.counter = counter;
     this.phase = 'start'; this.t = 0; this.idle = 0; this.round = 0;
-    this.spots = []; this.props = []; this.hiders = []; this.found = 0; this.findT = 0; this.hintT = 0; this.waits = [];
+    this.spots = []; this.props = []; this.hiders = []; this.found = 0; this.findT = 0; this.waits = [];
     this.touched = new Set(); this.taps = 0; this.wrong = 0;
+    this.step = 0; this.target = null; this.ladder = []; this.warm = null; this.rung = 0; this.rungNow = 0; this.explore = false;
+    // his signals for the shared level rule (dino/skill.js): active seconds seeking, his finds, wrong spots, taps on the
+    // grass, the hints that count (a peek, a peek with a wave), the hiders that popped up, the expected time and mistakes
+    this.sig = { active: 0, finds: 0, wrong: 0, grass: 0, hints: 0, pops: 0, T: 0, E: 0, n: 0, taps: [], reacts: [], ev: [], elim: false, chance: [] };
   }
 
   get here() { const G = this.game; return G.actors.filter((a) => !a.removed && !a.asleep && a.data.area === G.save.area); }
 
-  /** Start: the park in its own mode, the camera on the overview, the first round. */
+  /** Start: the park in its own mode, the camera on the overview, his rung, the first round. */
   begin() {
     const G = this.game;
     G.parkGame = this;
@@ -332,6 +376,11 @@ export class HideSeek {
     G.camera.position.copy(W.camPos); G.camera.lookAt(W.camLookCur); G.camera.updateMatrixWorld();
     G.select?.(null);
     G.setMode('hide');
+    // his rung: the shared level rule (save.games.lv.hide, like the table's games alone); a save from before it starts at its old level
+    const S = (G.save.games = G.save.games && typeof G.save.games === 'object' ? G.save.games : {}), lv = (S.lv = S.lv && typeof S.lv === 'object' ? S.lv : {});
+    this.lv = lv.hide = SK.clean(lv.hide, Math.max(0, Math.min(TOP, Math.floor(+this.rec.level || 0))));
+    const p = SK.pick(this.lv, { top: TOP }, SK.today());
+    this.rung = p.rung; this.explore = p.explore;
     this._dark = document.createElement('div'); this._dark.className = 'hidedark';
     G.hud.root.append(this._dark);
     for (const a of this.here) this._own(a);
@@ -351,20 +400,20 @@ export class HideSeek {
 
   _after(s, fn) { this.waits.push({ t: s, fn }); }
 
-  /** A round: who counts, who hides (1 at first, up to 3 as he grows), the spots, the counting. */
+  /** A round: who counts, everybody else hides, the spots, the counting. */
   _round() {
     const G = this.game, here = this.here;
     if (!here.includes(this.counter)) this.counter = here[0] ?? null;
     if (!this.counter) { this.leave(); return; }
-    const L = Math.min(LEVELS - 1, this.rec.level ?? 0);
     const others = here.filter((a) => a !== this.counter);
     if (!others.length) { this.leave(); return; } // (nobody to hide: alone in the place, it waves and the game ends kindly; break review)
-    // everybody hides (owner's play test 2: "sometimes not all dinos hide, that feels strange"); the level only says how much sticks out
+    // everybody hides (owner's play test 2: "sometimes not all dinos hide, that feels strange"); the rung only says how much sticks out
     const hiders = others.sort(() => Math.random() - 0.5);
     this.helped = false;
-    this.round++; this.found = 0; this.findT = 0; this.hintT = 0; this.hintN = 0;
+    this.rungNow = this.round === 0 ? Math.max(0, this.rung - 1) : this.rung; // (the first round a rung easier: a warm-up)
+    this.round++; this.found = 0; this.findT = 0; this.step = 0; this.target = null; this.tapped = new Set();
     this.hiders = hiders.map((a) => ({ a, spot: null, found: false, place: null, side: Math.random() < 0.5 ? 1 : -1 }));
-    this.show = SHOW[L];
+    this.show = SHOW[this.rungNow];
     // the spots of this round (props grow out of the ground while it counts)
     this._clearProps();
     const { real, props } = gatherSpots(G);
@@ -378,6 +427,10 @@ export class HideSeek {
       s.obj = o; s.grow = 0;
       this.props.push(o); this.spots.push(s);
     }
+    // what this round should take him (skill.md 2.4: per hider, the warm-up a little quicker)
+    const n = this.hiders.length, S = this.sig;
+    S.T += n * T_HIDER(this.rungNow) * (this.round === 1 ? 0.8 : 1); S.E += n * E_HIDER(this.rungNow); S.n += n;
+    if (this.spots.length) S.chance.push(n / this.spots.length); // (what a blind tap on a spot would find)
     // everybody to the front: the counter in the middle facing him, the others around it
     const B = G.world.bounds, front = new V3(0, 0, B.rz * 0.45);
     this.home = front;
@@ -416,8 +469,10 @@ export class HideSeek {
       if (this.t > 1.6 && (this.hiders.every((x) => !x.a.target) || this.t > 5)) this._allFound();
     } else if (this.phase === 'seek') {
       this.findT += dt;
-      if (this.idle > IDLE_END || this.played > GAME_MAX) { this.leave(false, 'idle'); return; }
-      if (this.findT > HINT_AFTER + this.hintN * HINT_EVERY) this._hint();
+      if (this.idle < GAP_MAX) this.sig.active += dt;
+      if (this.idle > IDLE_END) { this.leave(false, 'idle'); return; }
+      if (this.played > GAME_MAX) { this.leave(false, 'long'); return; }
+      this._ladder();
     }
     if (this.nod > 0) this.nod -= dt;
   }
@@ -431,8 +486,9 @@ export class HideSeek {
       if (this.phase === 'count' || this.phase === 'dark') coverPose(P, 0.9, this.nod > 0 ? 0.6 : 0);
       return;
     }
-    if (h && h.place && !h.found && (this.phase === 'dark' || this.phase === 'seek')) { // lying low behind its spot, eyes open, a tail that cannot keep still
-      P.crouch = 1; P.lookYaw += 0; P.tailWag = h.wag > 0 ? 1 : 0.18;
+    if (h && h.place && !h.found && (this.phase === 'dark' || this.phase === 'seek')) { // lying low behind its spot, eyes open, a tail that cannot keep still (a peek lifts it over this: emotes.js peekout)
+      P.crouch = 1; P.tailWag = h.wag > 0 ? 1 : 0.18;
+      if (h.lift > 0) { P.tailLift = 1; h.lift -= dt; } // (the ladder's giggle and a warmer: its tail goes up over the cover)
       if (h.wag > 0) h.wag -= dt;
     }
   }
@@ -450,7 +506,12 @@ export class HideSeek {
     this._after(DARK - 0.6, () => { const h = this.hiders[0]; h?.a.say('giggle'); });
   }
 
-  /** Behind the screen: a hider finds a spot that hides it about right, and lies down there. */
+  /**
+   * Behind the screen: a hider finds a spot that hides it about right, and lies down there. Its peek is tried there too
+   * (the ladder's third step): the head must come up over the cover as the camera sees it, and the hider, risen, must not
+   * reach under the ✕ or the full-screen button; a spot where it would is skipped, one where the head stays hidden is
+   * taken only when no other is about as good.
+   */
   _hide(h) {
     const G = this.game, a = h.a, used = new Set(this.hiders.map((x) => x.spot).filter(Boolean));
     const body = { model: a.model, set: (x, z, hd) => { a.pos.set(x, 0, z); a.heading = hd; a.faceTo = null; a.target = null; a._place(); } };
@@ -463,20 +524,47 @@ export class HideSeek {
     let best = null;
     for (const s of order.slice(0, 6)) {
       const r = placeBehind(G, body, s, { show: this.show, side: h.side });
-      if (r) { body.set(r.x, r.z, r.heading); a.model.group.updateMatrixWorld(true); if (covered(G, a)) continue; } // (never under the ✕)
-      if (r && (!best || Math.abs(r.f - this.show) + (r.ok ? 0 : 1) < Math.abs(best.r.f - this.show) + (best.r.ok ? 0 : 1))) best = { s, r };
-      if (r?.ok && Math.abs(r.f - this.show) < 0.06) break;
+      if (!r) continue;
+      body.set(r.x, r.z, r.heading); a.model.group.updateMatrixWorld(true);
+      if (covered(G, a)) continue; // (never under the ✕)
+      const k = Math.abs(r.f - this.show) + (r.ok ? 0 : 1);
+      if (best && k > best.k + (best.peek.shows ? 0 : 0.15)) continue; // (no better: its peek need not be tried)
+      const peek = this._peekFit(a);
+      if (peek.covered) continue; // (risen to peek, it would reach under the ✕)
+      const score = k + (peek.shows ? 0 : 0.15);
+      if (!best || score < best.score) best = { s, r, k, score, peek };
+      if (r.ok && Math.abs(r.f - this.show) < 0.06 && peek.shows) break;
     }
-    if (!best) { const s = free[0] ?? this.spots[0]; best = { s, r: { x: s.pos.x, z: s.pos.z - 1, heading: 0, f: 1, ok: false } }; }
-    h.spot = best.s; h.place = best.r;
+    if (!best) { const s = free[0] ?? this.spots[0]; best = { s, r: { x: s.pos.x, z: s.pos.z - 1, heading: 0, f: 1, ok: false }, peek: { top: 1, shows: false } }; }
+    h.spot = best.s; h.place = best.r; h.peek = best.peek;
     body.set(best.r.x, best.r.z, best.r.heading);
     for (const k in a.model.pose) a.model.pose[k] = 0;
     a.model.pose.crouch = 1; a.model.snap();
   }
 
+  /**
+   * Where it lies now: how far up it must come for its head to show over the cover (the crouch at the top of its peek:
+   * PEEK_TOP, the least first), and whether it then reaches under the ✕. Leaves it lying as before.
+   */
+  _peekFit(a) {
+    const G = this.game, m = a.model;
+    let fit = null;
+    for (const top of PEEK_TOP) {
+      for (const k in m.pose) m.pose[k] = 0;
+      m.pose.crouch = top; m.snap(); m.update(0.016); m.group.updateMatrixWorld(true);
+      if (covered(G, a)) break; // (higher would not help)
+      const hs = headShows(G, a), f = { top, shows: hs.shows, covered: false, k: hs.k };
+      if (!fit || hs.k > fit.k + 0.05) fit = f;
+      if (hs.k >= PEEK_K) break; // (with a margin: in the real peek its head turns to the camera, which shows a little less of it)
+    }
+    fit ??= { top: PEEK_TOP[0], shows: false, covered: true, k: 0 };
+    for (const k in m.pose) m.pose[k] = 0;
+    m.pose.crouch = 1; m.snap(); m.update(0.016); m.group.updateMatrixWorld(true);
+    return fit;
+  }
+
   _light() {
-    const G = this.game;
-    this.phase = 'seek'; this.t = 0; this.findT = 0; this.idle = 0;
+    this.phase = 'seek'; this.t = 0; this.findT = 0; this.idle = 0; this.readyAt = this.game.time;
     this._dark.classList.remove('on');
     const c = this.counter;
     c.play('peek', true); // ("ready or not!": eyes open, a curious look at him)
@@ -484,20 +572,24 @@ export class HideSeek {
 
   /** A finger on the park while the game runs. */
   tap(ray, x, y) {
-    const G = this.game;
+    const G = this.game, S = this.sig;
     this.idle = 0; this.taps++;
+    S.taps.push({ t: G.time, ready: this.phase === 'seek' });
     if (this.phase !== 'seek') { if (this.phase === 'cheer' || this.phase === 'home') return; G.audio.sfx('boop', { gain: 0.25 }); return; }
+    if (this.readyAt != null) { S.reacts.push(G.time - this.readyAt); this.readyAt = null; } // (how soon after the light came back)
     const open = this.hiders.filter((h) => !h.found);
     // on a hider (what sticks out), or on the spot a hider is behind
     const hitA = G._pickActor(ray, open.map((h) => h.a));
     let h = hitA ? open.find((q) => q.a === hitA) : null;
     const s = h ? h.spot : this._spotAt(x, y);
+    if (s) this.tapped.add(s);
     if (!h && s) h = open.find((q) => q.spot === s) ?? null;
     if (h) { this._found(h); return; }
     if (s) { this._wrong(s); return; }
-    // the grass: a little ripple where he tapped, the counter looks there
+    // the grass: a little ripple where he tapped, the counter looks there, and the nearest hider giggles (a "warmer")
+    S.grass++;
     const g = G._ground(ray, false);
-    if (g) { G.fx.ripple(g.setY(0.05), 0xffffff, 0.8); c0(this.counter, g); }
+    if (g) { G.fx.ripple(g.setY(0.05), 0xffffff, 0.8); c0(this.counter, g); this._warmer(g); }
     G.audio.sfx('tap', { gain: 0.4 });
   }
 
@@ -517,9 +609,17 @@ export class HideSeek {
     return best;
   }
 
-  _found(h) {
-    const G = this.game, a = h.a;
-    h.found = true; this.found++; this.findT = 0; this.hintN = 0;
+  /** Found (by his tap; `helped`: it popped up by itself at the end of the ladder). The ladder starts again for the next one. */
+  _found(h, helped = false) {
+    const G = this.game, a = h.a, S = this.sig;
+    h.found = true; h.helped = helped; this.found++; this.findT = 0; this.step = 0; this.target = null;
+    if (!helped) {
+      S.finds++; S.ev.push({ t: S.active, k: 'right' });
+      // found by tapping most of the spots one by one: real play (a three-year-old searching), but it says nothing about
+      // seeing a tail, so the game cannot move him up (skill.md 2.4)
+      if (this.tapped.size >= 0.7 * this.spots.length) S.elim = true;
+    }
+    a.peekTop = null; // (emotes.js peekout: back to its own)
     a.model.pose.crouch = 0;
     a.faceCamera();
     G.fx.sparkle(a.centre(), 10, 0.5); G.fx.stars(a.bubbleAnchor(), 5);
@@ -536,38 +636,88 @@ export class HideSeek {
   }
 
   _wrong(s) {
-    const G = this.game;
-    this.wrong++;
+    const G = this.game, S = this.sig;
+    this.wrong++; S.wrong++; S.ev.push({ t: S.active, k: 'wrong' });
     this._wiggle(s);
     const top = new V3(s.pos.x, s.h * 0.85, s.pos.z);
     // something funny flies out: butterflies, or a little bird
     if (this.wrong % 2) { G.fx.butterflies(top, 3); G.audio.sfx('flutter'); }
     else { G.fx.puff(top, 5, 0x9ad06a, 0.5); G.audio.sfx('tweet'); G.fx.notes(top, 2); }
-    const open = this.hiders.filter((h) => !h.found);
-    const who = open[Math.floor(Math.random() * open.length)];
-    if (who) this._after(0.6, () => { who.a.say('giggle'); who.wag = 1.5; });
+    this._warmer(s.pos);
     c0(this.counter, top);
   }
 
-  _wiggle(s) {
+  /** A wrong tap: the hider nearest to it giggles and lifts its tail ("warmer": pt2/emotions.md 3; it used to be one at random). */
+  _warmer(p) {
+    const G = this.game, open = this.hiders.filter((h) => !h.found && h.place);
+    if (!open.length) return;
+    const who = open.reduce((m, h) => (Math.hypot(h.a.pos.x - p.x, h.a.pos.z - p.z) < Math.hypot(m.a.pos.x - p.x, m.a.pos.z - p.z) ? h : m));
+    const loud = !this.warm || G.time - this.warm.at > 1.5; // (a flurry of taps: one giggle, the tail stays up)
+    this.warm = { id: who.a.data.id, at: loud ? G.time : this.warm.at, n: (this.warm?.n ?? 0) + 1 };
+    this._after(0.4, () => { if (who.found) return; if (loud) who.a.say('giggle'); who.wag = 1.8; who.lift = 1.6; });
+  }
+
+  _wiggle(s, rustle = false) {
     const G = this.game;
     s.wig = 0.6;
     G.audio.sfx('sand', { gain: 0.9 });
+    if (rustle) for (let i = 1; i < 3; i++) G.audio.sfx('sand', { gain: 0.7, delay: i * 0.16 }); // (a rustle: shh-shh-shh)
     if (!s.obj) G.fx.puff(new V3(s.pos.x, s.h * 0.6, s.pos.z), 4, s.kind === 'rock' ? 0xd8d2c4 : 0x8fcf6a, 0.45); // (the scenery is one piece: it cannot move, leaves fly instead)
   }
 
-  /** Stuck: the counter sniffs and walks a few steps towards one (no words). */
-  _hint() {
-    const G = this.game, c = this.counter, h = this.hiders.find((x) => !x.found);
-    this.hintN++;
-    if (!h) return;
-    if (this.hintN > POP_AFTER) { this.helped = true; this._found(h); return; } // (still not found: it pops up by itself and waves)
-    const to = new V3(h.place.x - c.pos.x, 0, h.place.z - c.pos.z), d = to.length();
-    const step = Math.min(d - 1.2, 1.2 + this.hintN * 0.5);
-    c.say('sniff'); c.play('sniff', true);
-    if (step > 0.2) this._after(1.1, () => c.goTo(c.pos.clone().addScaledVector(to.normalize(), step), { arrive: 0.2, then: () => { c.facePoint(h.a.pos); c.play('sniff', true); } }));
-    h.wag = 2.5; // (and its tail gives it away a little)
-    if (this.hintN >= 2) this._after(1.5, () => h.a.say('giggle'));
+  /** The hider the ladder is about: the one he found hardest so far stays it; else the one that shows least. */
+  _aim() {
+    if (this.target && !this.target.found) return this.target;
+    const open = this.hiders.filter((h) => !h.found && h.place);
+    this.target = open.length ? open.reduce((m, h) => ((h.place.f ?? 1) < (m.place.f ?? 1) ? h : m)) : null;
+    return this.target;
+  }
+
+  /** When the step is due: the ladder's next step for the hardest-hidden one (LADDER, from the last find). */
+  _ladder() {
+    if (this.step >= LADDER.length || this.findT < LADDER[this.step] + LADDER_LV * this.rungNow) return;
+    const h = this._aim(); if (!h) return;
+    const G = this.game, a = h.a, k = STEPS[this.step++], S = this.sig;
+    this.ladder.push({ k, t: +this.findT.toFixed(2), id: a.data.id, round: this.round, rung: this.rungNow });
+    if (k === 'rustle') { this._wiggle(h.spot, true); c0(this.counter, new V3(h.spot.pos.x, h.spot.h * 0.6, h.spot.pos.z)); } // (its cover rustles; the counter looks there)
+    else if (k === 'giggle') { a.say('giggle'); h.wag = 2.5; h.lift = 2.5; this._sniff(h, false); } // (a giggle, its tail up over the cover; the counter turns to it and sniffs)
+    else if (k === 'peek' || k === 'peekwave') { // its head comes up over the cover, a look at him, and it ducks back (with a wave and a sparkle the second time)
+      a.peekTop = h.peek?.top ?? PEEK_TOP[0];
+      a.play(k === 'peek' ? 'peekout' : 'peekwave', true);
+      this._after(k === 'peek' ? 1.5 : 2.5, () => { if (!h.found && h.spot) this._wiggle(h.spot); });
+      if (k === 'peekwave') this._sniff(h, true);
+      S.hints++; S.ev.push({ t: S.active, k: 'hint' }); // (these two count: he needed to see it)
+    } else { this.helped = true; S.pops++; this._found(h, true); } // (still not found: it pops up by itself and runs to the counter)
+  }
+
+  /**
+   * The counter sniffs (no words), turned towards a hider; `far`: it walks to beside its cover first, on a side where it
+   * stands in front of no hider still hidden (measured in the first runs: a step straight towards one put the counter in
+   * front of it, and the peek that followed showed a tenth of its head instead of half). Nowhere free: it sniffs where it is.
+   */
+  _sniff(h, far) {
+    const c = this.counter, s = h.spot; if (!c || !s) return;
+    c.say('sniff'); c.play('sniff', true); c.facePoint(h.a.pos); c0(c, h.a.pos);
+    if (!far) return;
+    const d = viewDir(this.game, s.pos), off = (s.w ?? s.r) + c.radius + 0.35, near = Math.sign((c.pos.x - s.pos.x) * -d.z + (c.pos.z - s.pos.z) * d.x) || 1;
+    const to = [near, -near, near * 1.7, -near * 1.7].map((k) => new V3(s.pos.x - d.z * k * off - d.x * 0.3, 0, s.pos.z + d.x * k * off - d.z * 0.3)).find((p) => !this._blocks(c, p)); // (beside it, else a little further out)
+    this.sniffTo = to ?? null;
+    if (to) this._after(1.1, () => c.goTo(to, { arrive: 0.2, then: () => { c.facePoint(h.a.pos); c.play('sniff', true); } }));
+  }
+
+  /** Would `c` standing at p hide any hider still hidden from the camera (its box on the screen over the hider's, and nearer)? */
+  _blocks(c, p) {
+    const G = this.game, cam = G.camera.position, H = c.model.dims.height * c.model.scale, R = c.radius;
+    const pts = []; for (const dx of [-R, R]) for (const y of [0, H]) pts.push(ndc(G, p.x + dx, y, p.z));
+    const cb = { x0: Math.min(...pts.map((v) => v.x)), x1: Math.max(...pts.map((v) => v.x)), y0: Math.min(...pts.map((v) => v.y)), y1: Math.max(...pts.map((v) => v.y)) };
+    return this.hiders.some((q) => {
+      if (q.found || !q.place) return false;
+      const B = new THREE.Box3().setFromObject(q.a.model.group);
+      const vs = []; for (let i = 0; i < 8; i++) vs.push(ndc(G, i & 1 ? B.max.x : B.min.x, (i & 2 ? B.max.y + q.a.model.dims.height * q.a.model.scale * 0.3 : B.min.y), i & 4 ? B.max.z : B.min.z)); // (its box, and room above for its peek)
+      const qb = { x0: Math.min(...vs.map((v) => v.x)), x1: Math.max(...vs.map((v) => v.x)), y0: Math.min(...vs.map((v) => v.y)), y1: Math.max(...vs.map((v) => v.y)) };
+      const over = cb.x1 > qb.x0 && cb.x0 < qb.x1 && cb.y1 > qb.y0 && cb.y0 < qb.y1;
+      return over && Math.hypot(p.x - cam.x, p.z - cam.z) < Math.hypot(q.a.pos.x - cam.x, q.a.pos.z - cam.z);
+    });
   }
 
   _allFound() {
@@ -577,9 +727,7 @@ export class HideSeek {
     const all = [this.counter, ...this.hiders.map((h) => h.a)];
     all.forEach((a, i) => this._after(i * 0.15, () => { a.faceCamera(); a.play(i % 2 ? 'hop' : 'cheer', true); }));
     G.fx.confetti(this.counter.bubbleAnchor().add(new V3(0, 0.5, 0)), 50);
-    // a round he found all by himself moves the level up; one where a hider had to pop up by itself does not
-    if (!this.helped) this.rec.level = Math.min(LEVELS - 1, (this.rec.level ?? 0) + 1);
-    this.rec.rounds = (this.rec.rounds ?? 0) + 1;
+    this.rec.rounds = (this.rec.rounds ?? 0) + 1; // (his level moves once a game, at its end: _end)
     G.persistSoon?.();
     // three rounds make a game: a bigger party, then back to the park
     if (this.round >= ROUNDS) {
@@ -596,11 +744,39 @@ export class HideSeek {
     });
   }
 
+  /**
+   * The game is over (why: 'done' three rounds, 'idle' a minute without a tap, 'long' five minutes in all, 'night', '' the
+   * ✕): his signals, and his level moves, once a game (dino/skill.js, the same rule as the table's games alone). Elsewhere
+   * "the table" keeps the last game's signals (`lastSig`) for tests and the owner's calibration.
+   */
+  _end(why) {
+    if (this.ended || !this.lv) return null;
+    this.ended = true;
+    const G = this.game, S = this.sig, done = why === 'done';
+    const left = done ? 'finished' : why === 'idle' ? 'sweep' : why === 'night' ? 'night' : why === 'long' ? 'long' : 'x';
+    const round = this.hiders.length ? this.hiders.filter((h) => h.found).length / this.hiders.length : 0;
+    const progress = done ? 1 : Math.max(0, Math.min(1, (Math.max(0, this.round - 1) + (this.phase === 'seek' || this.phase === 'home' || this.phase === 'cheer' ? round : 0)) / ROUNDS));
+    const chance = S.chance.length ? S.chance.reduce((p, q) => p + q, 0) / S.chance.length : null;
+    const rnd = SK.randomTapping({ taps: S.taps, right: S.finds, wrong: S.wrong, reacts: S.reacts, chance });
+    // and this game's own (skill.md 2.4): most taps on the bare grass, fast
+    const ts = S.taps.filter((x) => x.ready).map((x) => x.t).sort((p, q) => p - q);
+    let burst = false;
+    for (let i = 0, j = 0; i < ts.length; i++) { while (ts[i] - ts[j] > 3) j++; if (i - j + 1 > 6) { burst = true; break; } }
+    if (S.taps.length >= 6 && S.grass / S.taps.length > 0.6 && burst) rnd.why.push('grass');
+    const sig = { game: 'hide', rung: this.rung, explore: this.explore, done, t: +S.active.toFixed(1), err: S.wrong, right: S.finds, hints: S.hints, acts: S.finds + S.wrong,
+      progress: +progress.toFixed(2), left, struggle: SK.struggling(S.ev, S.active), random: rnd.random || rnd.why.includes('grass'), why: rnd.why, taps: S.taps.length,
+      pops: S.pops, grass: S.grass, elim: S.elim, noUp: S.elim, hiders: S.n, T: +S.T.toFixed(1), E: S.E, rounds: this.round };
+    const res = SK.adapt(this.lv, sig, { top: TOP, T: () => Math.max(1, S.T), E: () => Math.max(0.5, S.E) });
+    sig.y = +res.y.toFixed(2); sig.lv = +this.lv.lv.toFixed(2);
+    this.lastSig = sig; HideSeek.lastSig = sig;
+    if (G.table) G.table.lastSig = sig;
+    G.persistSoon?.();
+    return res;
+  }
+
   /** The end: the ✕, a minute without a tap, night. Whoever is still hidden comes out and waves; then all is as before. */
   leave(now = false, why = '') {
-    const G = this.game;
-    // walked away while some were still hidden: a little easier next time
-    if (why === 'idle' && this.phase === 'seek' && this.hiders.some((h) => !h.found)) { this.rec.level = Math.max(0, (this.rec.level ?? 0) - 1); G.persistSoon?.(); }
+    this._end(now ? 'night' : why);
     if (this.phase === 'out' || this.phase === 'done') { if (now) this._release(); return; }
     this.phase = 'out'; this.t = 0; this.waits = [];
     this._dark?.classList.remove('on');
@@ -608,7 +784,7 @@ export class HideSeek {
     let late = 0;
     for (const h of this.hiders) if (!h.found && h.place) {
       const a = h.a;
-      h.found = true; a.model.pose.crouch = 0; a.faceCamera();
+      h.found = true; a.peekTop = null; a.model.pose.crouch = 0; a.faceCamera();
       this._after(0.2 + late * 0.2, () => { a.play('wave', true); a.say('giggle'); if (h.spot) this._wiggle(h.spot); });
       late++;
     }
@@ -622,7 +798,7 @@ export class HideSeek {
     if (this.phase === 'done') return;
     this.phase = 'done'; this.waits = [];
     for (const a of this.touched) {
-      a.poseHook = null; a.frozen = false;
+      a.poseHook = null; a.frozen = false; a.peekTop = null;
       if (a.removed) continue;
       for (const k in a.model.pose) a.model.pose[k] = 0;
       a.stop(); a.setState('idle'); a.idleFor = rand(0.5, 1.5); a.lookTime = 0;
@@ -638,10 +814,15 @@ export class HideSeek {
   }
 
   state() {
+    const S = this.sig;
     return {
-      phase: this.phase, round: this.round, rounds: ROUNDS, helped: !!this.helped, level: this.rec.level ?? 0, counter: this.counter?.data.id ?? null, taps: this.taps, wrong: this.wrong, found: this.found,
+      phase: this.phase, round: this.round, rounds: ROUNDS, helped: !!this.helped, level: this.rung, rung: this.rung, rungNow: this.rungNow, explore: this.explore, show: this.show,
+      counter: this.counter?.data.id ?? null, taps: this.taps, wrong: this.wrong, found: this.found, findT: +this.findT.toFixed(2),
+      step: this.step, target: this.target?.a.data.id ?? null, ladder: this.ladder, warm: this.warm,
+      sig: { active: +S.active.toFixed(1), finds: S.finds, wrong: S.wrong, grass: S.grass, hints: S.hints, pops: S.pops, T: +S.T.toFixed(1), E: S.E, elim: S.elim }, lastSig: this.lastSig ?? null,
       spots: this.spots.map((s) => ({ kind: s.kind, src: s.src, x: +s.pos.x.toFixed(2), z: +s.pos.z.toFixed(2), h: +s.h.toFixed(2) })),
-      hiders: this.hiders.map((h) => ({ id: h.a.data.id, found: h.found, spot: h.spot ? this.spots.indexOf(h.spot) : -1, f: h.place?.f != null ? +h.place.f.toFixed(3) : null, ok: !!h.place?.ok, covered: !h.found && covered(this.game, h.a), x: +h.a.pos.x.toFixed(2), z: +h.a.pos.z.toFixed(2) })),
+      hiders: this.hiders.map((h) => ({ id: h.a.data.id, found: h.found, helped: !!h.helped, spot: h.spot ? this.spots.indexOf(h.spot) : -1, f: h.place?.f != null ? +h.place.f.toFixed(3) : null, ok: !!h.place?.ok,
+        peek: h.peek ? { top: h.peek.top, shows: h.peek.shows, k: h.peek.k } : null, covered: !h.found && covered(this.game, h.a), x: +h.a.pos.x.toFixed(2), z: +h.a.pos.z.toFixed(2) })),
       props: this.props.length, dark: !!this._dark?.classList.contains('on'),
     };
   }
@@ -655,7 +836,8 @@ export default {
   id: 'hide',
   turns: false,
   park: true, // (played in the park, not on the table: the table closes and `play` starts it)
-  clean: (raw) => ({ level: Math.max(0, Math.min(LEVELS - 1, Math.floor(+raw?.level || 0))), rounds: Math.max(0, Math.floor(+raw?.rounds || 0)) }),
+  // (his level is the shared rule's, save.games.lv.hide; `level` is a save's from before it, read once as where he starts)
+  clean: (raw) => ({ level: Math.max(0, Math.min(TOP, Math.floor(+raw?.level || 0))), rounds: Math.max(0, Math.floor(+raw?.rounds || 0)) }),
 
   /** Its picture at the table: a big bush with a tail sticking out, and a pair of eyes peeking over it. */
   pic(T) {

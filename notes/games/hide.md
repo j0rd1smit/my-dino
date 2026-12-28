@@ -19,30 +19,67 @@
 - **His taps** (every tap answers): on a hider's visible bit, or anywhere on the picture of the spot it is behind:
   **found** — it stands up with a hop and a chirp ("boo!"), stars and sparkles, a giggle, then runs back to the counter.
   On a spot with nobody: it wiggles (a prop rocks; the scenery cannot move, so leaves puff out), butterflies or a little
-  bird (a tweet and notes) come out, and a hider somewhere else giggles and wags its tail. On the grass: a small ripple,
-  and the counter looks there.
-- **Stuck** (14 s without a find, then every 10 s): the counter sniffs and walks a few steps towards a hider (further
-  each time); the hider's tail wags; from the second hint the hider giggles. No words. **After three hints it pops up by
-  itself** and waves (owner's play test 2: "a graceful fallback in case he cannot find one"); that round does not move
-  his level up.
-- **All found**: once they are back with the counter, everyone cheers (hops, confetti, a music-box twinkle). His level
-  goes up and **the next one counts** (the first hider), with new spots. **Three rounds make a game** (owner's play test
-  2: "it seems to go on forever"): after the third, a bigger party and everyone goes back to playing. Five minutes in all
-  also ends it kindly.
+  bird (a tweet and notes) come out, and **the hider nearest to that spot giggles and lifts its tail** (a "warmer",
+  pt2/emotions.md 3; it used to be one at random). On the grass: a small ripple, the counter looks there, and the nearest
+  hider lifts its tail too (its giggle at most every 1.5 s).
+- **Stuck: the hint ladder** (owner's play test 2: "a graceful fallback in case he cannot find one, e.g. some hints,
+  peeking out or something"; pt2/emotions.md 3; wave 2, 28 Dec 2026). Aimed at **the hardest-hidden one** (the smallest
+  share showing; it stays the one until found), timed from the last find, each step louder than the one before, no words:
+  | step | at (rung 0; +3 s a rung) | the hider | the counter |
+  | --- | --- | --- | --- |
+  | rustle | 8 s | its cover wiggles (a prop rocks; scenery puffs leaves), shh-shh-shh | looks there |
+  | giggle | 15 s | a giggle, its tail goes up over the cover and wags (2.5 s) | turns to it and sniffs (no step: below) |
+  | peek | 22 s | its head comes up over the cover, looks at him with wide smiling eyes, "peekaboo", and ducks back with a giggle; the cover wiggles (`peekout`, 1.8 s) | |
+  | long peek | 30 s | the same, longer, with a wave (a head bob for the four-legged) and a sparkle over its head (`peekwave`, 3 s) | walks to beside its cover, on a side where it stands in front of no hidden one (`_blocks`), and sniffs at it; no such side: it sniffs where it is |
+  | pops up | 38 s | it stands up, "boo!", and runs to the counter: found, helped | |
+  Rung 3: 17, 24, 31, 39, 47 s. Then the ladder starts again for the next one. The counter's sniff walk of the first
+  version is the giggle's sniff and the long peek's walk (not a ladder of its own beside this one). **A step straight
+  towards the hider** (emotions.md's sketch, and the first version) **put the counter in front of it**: measured every
+  frame of the peek that followed, a tenth of its head showed with the counter there and nearly half without.
+- **The peek really shows** (owner: "a peek must lift the head over the cover"): behind the dark, at the place it lies, the
+  hider is also posed at the top of its peek and measured (`headShows`: the dinosaur's own pixels in a circle round its
+  head, not behind anything, against those it has there alone; at least 35 %). Its crouch at the top of the peek is the
+  least of 0.45, 0.25, 0 that shows half of the head (a margin: in the real peek the head turns to the camera and a
+  little less shows; a fit at 0.39 measured under 0.35 live on a phone) (`h.peek.top`, played through `a.peekTop` in emotes.js); a place where the
+  risen hider would reach under the ✕ or the full-screen button is not used; one where even standing does not show the
+  head is used only when no other place is about as good. (In the first runs every hider's head showed at 0.45; a
+  grown-up's lying head was hidden, k 0, and at the top of the peek k 0.5–1.)
+- **All found**: once they are back with the counter, everyone cheers (hops, confetti, a music-box twinkle), and **the
+  next one counts** (the first hider), with new spots. **Three rounds make a game** (owner's play test 2: "it seems to go
+  on forever"): after the third, a bigger party and everyone goes back to playing. Five minutes in all also ends it kindly.
 - **Leaving**: the red ✕, or 60 s without a tap: whoever is still hidden stands up, waves and giggles, the counter
   waves, and after about 2 s everything is as before (the dinosaurs free and walking back inside the fence, the props gone,
-  mode `'play'`). Night ends it at once. Walking away with someone still hidden makes the next game a level easier.
+  mode `'play'`). Night ends it at once.
 
-## Difficulty (`save.games.hide = { level, rounds }`)
+## His level: the shared rule (wave 2, 28 Dec 2026)
 **Everybody but the counter hides, every round** (owner's play test 2: "sometimes not all dinos hide, that feels
-strange"). The level only sets how much of a hider shows:
-| level | share of a hider that shows |
+strange"). His rung only sets how much of a hider shows, and how long the hint ladder waits (+3 s a rung):
+| rung | share of a hider that shows |
 | --- | --- |
-| 0 | about 0.20 |
-| 1 | 0.16 |
-| 2 | 0.12 |
-| 3 | 0.10 |
-All found by himself: +1 (up to 3). A minute without a tap while someone is still hidden: −1.
+| 0 | about 0.22 |
+| 1 | 0.18 |
+| 2 | 0.14 |
+| 3 | 0.11 |
+| 4 | 0.09 |
+The first round of a game plays a rung easier (a warm-up). Hide and seek is a park game, not a table game, so it uses
+`src/dino/skill.js` itself (`HideSeek.begin`: `pick`; `_end`: `adapt`), with the same record as the table's games
+alone (`save.games.lv.hide`; an old save's `save.games.hide.level` is where he starts). **His level moves once a game**
+(three rounds), never per round, from the game's own signals (skill.md 2.4):
+- `t` the active seconds seeking (a gap without a tap counts at most 15 s), against T = 10 + 4·rung s a hider (the warm-up
+  round ×0.8); `err` the wrong spots tapped, against E = 2 + rung/2 a hider; `right` the hiders he found himself.
+- `hints`: **only the two peeks count** (a peek, a long peek; a hider that popped up had both: it counts two). The rustle
+  and the giggle are small nudges that come before T at every rung; counted, nearly no game could move him up. Any peek in
+  a game: it cannot move him up (the shared rule). `pops` the hiders that popped up (logged).
+- `noUp` (elimination, skill.md 2.4): a hider found after he had tapped 70 % of the round's spots is real play (a
+  three-year-old searching one by one) but says nothing about seeing a tail: the game cannot move him up (`skill.js`
+  `score`, one line).
+- Random: the shared rule's `randomTapping` (rate, precision at chance — chance is the hiders over the spots —, taps while
+  not seeking, a fast first tap after the light), or this game's own: most taps on the bare grass in a fast burst (> 6
+  in 3 s, > 60 % of the taps). Random never moves him up.
+- Why it ended: `'finished'` (three rounds), `'x'`, `'sweep'` (a minute without a tap), `'long'` (five minutes in all),
+  `'night'` (no information). Struggling just before (a peek, three wrong spots, or no find for 30 s, in the last 30 s of
+  active time) makes a leave "too hard" (−0.7); left early (fewer than two taps that count) says nothing.
+- The last game's signals: `game.table.lastSig` (and `HideSeek.lastSig`), as for the table's games.
 A little one far away shows more than that (see "never fewer pixels" below).
 
 ## The spike: spots and how much shows (owner: "it stands or falls with how the hiding looks and the number of spots")
@@ -156,6 +193,10 @@ smallest babies** (a baby Velociraptor, 0.73 m): a tail tip of 20–30 px; only 
 - Decorations and toys as spots are coded but not measured in a real park (the lab scenario has none).
 
 ## For the owner's play test
+- The hint ladder (wave 2): do the steps come at the right pace (8, 15, 22, 30, 38 s at the start)? Does the peek read
+  as "here I am!" on a phone, where a far, small hider's peek is small (the long peek's sparkle helps)? The counter often
+  finds no side of the cover where it would hide nobody and then sniffs from where it stands: enough?
+- Only the two peeks count as hints for his level (the rustle and the giggle do not): right?
 - Is about a fifth showing right for the first rounds (a grown T. rex's head and back), and an eighth later?
 - Are 8–10 spots enough, and do the props (bush, boulders, tall grass, hollow log) look like they belong in the park,
   or is it odd that they grow out of the ground at the start?
@@ -173,6 +214,7 @@ smallest babies** (a baby Velociraptor, 0.73 m): a tail tip of 20–30 px; only 
 - The mode's styles (only the ✕ shows; the dark overlay) are in the plugin's own `css`.
 
 ## The red ✕ (owner's play test 2)
+(Wave 2: a hider risen to its peek is checked too: `_peekFit`, and a smoke step on a phone with every hider peeking.)
 He liked hiders at the very edge of the screen, but none may lie under the ✕ (top right). `inView` keeps spots out of
 the ✕'s rectangle (it used to guard the top *left*, where the ✕ was before #133), and `_hide` skips a place where any
 corner of the hider's box lands under the ✕ or its middle is off the picture (`covered()`; the smoke checks every hider).

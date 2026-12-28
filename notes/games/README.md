@@ -114,11 +114,11 @@ initial version such that I can play test them in dev and give feedback on how t
 | Game | Issue | State |
 | --- | --- | --- |
 | Who is it? | #172, #170 | built (`whois.js`, play test 2): **replaces whose shadow and the fossil dig.** One mystery clue (side on: a shadow, behind a bush, peeking out, a baby, a close-up; never the choices' picture) and 3–4 colour pictures that come only after looking; 3 rounds, the dig last (the pictures pop in once enough bone shows); a wrong pick shakes its head, says its name and dims; the friend calls, acts the mystery out (a tap on it: the table's `tapDino` hook) and digs along; rungs 0–6 on the shared level rule (wave 2), the table's row of rings. Notes: `whois.md` |
-| Jigsaw | #174 | built (`jigsaw.js`, pictures `jigsaw-pic.js`): a different scene every game (1–3 dinosaurs of any kind posed, a place, time of day, weather, props; the last ten never again), 4/9/16/25/36 real jigsaw pieces (knobs and holes), the frame in a corner and one piece per cell round it, a hint after 45 s without a piece placed; a phone caps it where pieces would be under 44 px. Notes: `jigsaw.md` |
+| Jigsaw | #174 | built (`jigsaw.js`, pictures `jigsaw-pic.js`): a different scene every game (1–3 dinosaurs of any kind posed, a place, time of day, weather, props; the last ten never again), 4/9/16/25/36 real jigsaw pieces (knobs and holes), the frame in a corner and one piece per cell round it, a hint after 45 s without a piece placed (the table's progress clock); a phone caps it where pieces would be under 44 px. On the shared level rule (wave 2): 8 rungs, the ghost picture in the frame fading as the half step between sizes. Notes: `jigsaw.md` |
 | Copy the song | #173 | built (`song.js`): 4, 6, 8 or 9 singing stones (each its own colour, note and picture), three tunes that grow a note each, on the shared level rule (8 rungs); the dots of the shared row show the tune and his picks; a wrong note: wah-wah, a big head shake, "listen!", the replay (slower); the end: the dinosaur dances to his tune. Notes: `song.md` |
 | Spot the difference | #171 | built (`spotdiff.js`, paintings `spotdiff-pic.js`): a different painting every game (six places, four times of day, weather, 29 kinds of thing, 2–4 posed dinosaurs, his own in their outfits; the last ten never again), 3–6 differences of eight kinds (missing, colour, another thing, a hat, facing the other way, big/small, a number, moved), never overlapping nor covered, on the shared level rule (7 rungs). Notes: `spotdiff.md` |
 | Connect four | #177 | built (`connect4.js`): 7 × 6, the whole column is the button, its moves in `src/dino/connect4.js` (tic-tac-toe's record and steps, starting at its easiest; from s 0.4 it looks one move ahead). Not in opponent-sim yet: by hand, a child tapping at random wins about half at s 0, a third at 0.1, a fifth at 0.3 |
-| Hide and seek | #176 | built (`hide.js`, played in the park: mode 'hide', `game.parkGame`): dark, they hide behind scenery and props that grow for the game, a bit sticking out; the spike's measurements in `hide.md` (`tools/hide-spike.mjs`) |
+| Hide and seek | #176 | built (`hide.js`, played in the park: mode 'hide', `game.parkGame`): dark, they hide behind scenery and props that grow for the game, a bit sticking out; the spike's measurements in `hide.md` (`tools/hide-spike.mjs`). Wave 2: the hint ladder (a rustle, a giggle and the tail, a peek that is measured to show the head, a long peek with a wave, a pop-up), a wrong tap's "warmer", the shared level rule (once a game) |
 
 Menu order: roughly the easiest first (who is it, jigsaw, song, spot the difference, connect four, hide and seek), after
 memory and tic-tac-toe (whose shadow and the fossil dig were the first two until play test 2 merged them). Reviews of 28 Dec 2026 (structure and break): fixed (memory hid `T.pics`, the
@@ -136,7 +136,7 @@ wrong, or no right for 30 s, in the last 30 s of active time), `clean`, `today`,
 lower). `tools/skill-sim.mjs` (in `npm run check` and the games section, under a second) checks it piece by piece and
 against nine simulated children with the pass criteria of skill.md section 4; it exits non-zero on a failure.
 
-**How a game uses it** (wave 2 converts the games; converted: copy the song (`song.md`), who is it (`whois.md` "His level"), spot the difference (`spotdiff.md`)):
+**How a game uses it** (wave 2 converts the games; converted: copy the song (`song.md`), who is it (`whois.md` "His level"), spot the difference (`spotdiff.md`), the jigsaw (`jigsaw.md`); hide and seek, a park game, calls `skill.js` itself: `hide.md`):
 1. Report what only the game knows: `T.right()` (a piece placed, a right note, a difference found), `T.wrong()` (a wrong
    stone, a puff on nothing: never shown as a failure, only counted), `T.progress(done, total)`, and `T.hint()` for a
    hint of its own (hide and seek's ladder; the table's 20 s nudge counts itself). `T.progress` in a game alone draws the
@@ -240,11 +240,12 @@ simulator: `adapt-sketch.mjs`, `adapt-sim-sketch.mjs`).
   replay; done: the dinosaur dances to his tune. **Built** (wave 2, 28 Dec 2026: `song.md`).
 - **Jigsaw**: a different picture every game (any species, pose, stage, outfit, place, time of day; many), real jigsaw
   pieces with knobs and holes, the frame in a corner and the pieces laid out round it without overlap, and a hint
-  after 45 s without a piece placed (the friend's footprints walk to a piece's place, the place glows). **Built** (wave 1 (d), 28 Dec 2026; the walk is the second hint, 25 s after the first: `jigsaw.md`).
+  after 45 s without a piece placed (the friend's footprints walk to a piece's place, the place glows). **Built** (wave 1 (d), 28 Dec 2026; the walk is the second hint, 25 s after the first: `jigsaw.md`). Wave 2: on the shared level rule (8 rungs: 4, 9, 9, 16, 16, 25, 25, 36 pieces, the second of each size with a faint ghost picture; the 45 s hint is the table's progress clock; a 90 s sweep).
 - **Spot the difference**: far more varied paintings (more scenes, things and kinds of difference) and the tight rings
   (done, 71ef0c4). **Built** (wave 2, 28 Dec 2026: `spotdiff.md`; on the shared level rule, its own level and row of stars gone).
-- **Hide and seek**: everybody hides, 3 rounds, the pop-up fallback, never under the ✕ (done, d44a1c9); next the hint
-  ladder (its bush rustles → a giggle and the tail → it peeks and ducks back → a longer peek with a wave → it pops up).
+- **Hide and seek**: everybody hides, 3 rounds, the pop-up fallback, never under the ✕ (done, d44a1c9); the hint
+  ladder (its bush rustles → a giggle and the tail → it peeks and ducks back → a longer peek with a wave → it pops up)
+  and the shared level rule, once a game (wave 2, 28 Dec 2026: `hide.md`).
 
 **Order** (builders in their own worktrees, at most four at a time; each with its own smoke steps; then a fresh
 adversarial review of the lot before the owner plays again):
