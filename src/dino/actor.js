@@ -584,8 +584,13 @@ export class Actor {
       // a small park may have no way round at all: then it hops across the mat (boing!)
       const a1 = [cx - px * R * 1.1, cz - pz * R * 1.1], a2 = [cx + px * R * 1.1, cz + pz * R * 1.1];
       const w = R * 1.1 + this.radius * 0.6; // (room for its whole body between the trampoline and the fence)
-      const aim = clear(cx - px * w, cz - pz * w, o) && clear(a1[0], a1[1], o) ? a1 : clear(cx + px * w, cz + pz * w, o) && clear(a2[0], a2[1], o) ? a2 : null;
+      // (and the way there must be open too: a gift box or a decoration between it and that side of the mat left a
+      // crack too narrow for its body, and it stood pressed into the corner until the walk gave up, #164)
+      const open = (ax, az) => { const n = Math.ceil(Math.hypot(ax, az) / 0.2); for (let k = 1; k < n; k++) if (!clear((ax * k) / n, (az * k) / n, o)) return false; return true; };
+      const s1 = clear(cx - px * w, cz - pz * w, o) && clear(a1[0], a1[1], o), s2 = clear(cx + px * w, cz + pz * w, o) && clear(a2[0], a2[1], o);
+      const aim = s1 && open(a1[0], a1[1]) ? a1 : s2 && open(a2[0], a2[1]) ? a2 : null;
       if (aim) { ba = along; best = aim; } else if (!o.user && along < R + 0.6) { this.crossing = o; this.crossBoing = false; }
+      else if (o.user && (s1 || s2)) { ba = along; best = s1 ? a1 : a2; } // (somebody bounces on it: no hop across, so the side with room, as before)
     }
     return best;
   }

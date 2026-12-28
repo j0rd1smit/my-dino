@@ -1366,6 +1366,13 @@ failing step log more instead of re-running it:
   walker in the corner between them. `_steer` picked its way round the mat by the fence alone and aimed into the
   box. Lesson: when a walk gives up, log every circle near the walker, not only the one the step is about; and a
   steering choice must check the same obstacles that `_move` pushes the walker out of.
+- **…and the way to the aim, not only the aim (#164).** After #104 both points of a side (just past the mat, and a body
+  further out) were checked, but not the way there: with a gift box between the walker and that side of the mat, the
+  side looked free, the box pushed the walker into the crack between box and mat (or box and fence), and it stood there
+  until its walk gave up, again and again. `_steer` now also samples the straight way to the aim every 0.2 m; a side
+  whose way is shut is no way round, and the walker hops across the mat (or, while somebody bounces on it, takes the
+  side with room as before). A sweep of a one-baby park with two boxes over a grid of spots (195 places, 4 walks each)
+  went from 9 stuck walks to 4, and those 4 had the walk's end inside the boxes (no way there at all: giving up is right).
 - **The same blind spot twice (#126).** The favourite-thing spot (`standBeside`) checked the fence and solid
   decorations, not gift boxes, nests or trampolines, so a nest beside the ferns made the Triceratops walk at it for
   16 s on every visit and never use its ferns. Any "where to stand" helper must check every kind of thing that
