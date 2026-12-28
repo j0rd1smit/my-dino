@@ -2385,3 +2385,26 @@ file. Two adversarial reviews (structure, break) then found what the per-game te
   (`#hud:is(…) .top .right > .full` beats `#hud[data-mode="hide"] .right > :not(.xbtn)`).
 - **Re-aiming the camera when a column changes width**: `frame()` records the box it framed for (`_framed`); `_reframe()`
   does the frame + cut + flash + audience only when the box differs, so `seat()` → `showMenu()` costs nothing extra.
+
+## Hide and seek's hint ladder and the jigsaw on the shared level rule (play test 2, wave 2, 28 Dec 2026)
+- **A hint that walks towards the hidden one can hide it.** The first version of the ladder (and emotions.md's sketch)
+  had the counter sniff a step towards the hider before its peek. Measured every frame of the peek that followed (the
+  dinosaur drawn white, everything else black, its pixels round the head counted: `headShows` in hide.js), a tenth of
+  the head showed with the counter there and nearly half without. The counter now sniffs where it stands and only walks
+  to a side of the cover where its box on the screen covers no hidden one (`_blocks`). Any helper that moves near a
+  thing he must see needs the same check.
+- **A peek is only a peek if the camera sees the head.** "Crouch 0.45" was the emote's guess; the game now tries the peek
+  at the hiding place behind the dark (crouch 0.45, 0.25, 0) and keeps the least that shows the head (at least 35 % of
+  its pixels there in sight), and skips a place where the risen hider would reach under the ✕. In the first runs 0.45 was
+  enough for grown-ups (a lying head: 0 % in sight; at the top of the peek 40–100 %).
+- **Measure a moment in a test inside the frame, not by polling.** Under `fast=4` and `CPU=4`, a poll for "half-way
+  through the peek" landed after the duck-back (crouch 1 again, emote still playing): the test now wraps the game's
+  `update` and measures every frame while the emote plays, then checks the best frame.
+- **A table hint clock and a game's own clock that do the same thing: keep one.** The jigsaw's 45 s clock (game time
+  since the last piece) and the table's progress clock (`skill.stuck`, active time since the last `T.right()`) fired the
+  same hint; the table's stays, the game keeps only its second hint (25 s after the first).
+- **The shared row of rings costs a wide board nothing.** On a phone the jigsaw's board is limited by its width (the
+  cells beside the frame), so the row on top cost only 9-piece puzzles 5 px a piece; it stays.
+- **A rung the screen cannot play is scored as the one it played.** The jigsaw sets `T.rung` again at its first layout
+  (a phone asked for 36 plays 25 with the faint ghost: rung 6), or a phone would score every capped game as a slow game
+  of the rung above.

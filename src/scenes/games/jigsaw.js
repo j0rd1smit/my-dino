@@ -15,22 +15,27 @@ import { SPECIES_IDS } from '../../dino/species.js';
 import { recipe, draw, RECENT } from './jigsaw-pic.js';
 
 const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
-const MIN_SIDE = 2, MAX_SIDE = 6; // pieces per side: his level
+const MIN_SIDE = 2; // pieces per side, at least
 const MIN_PIECE = 44; // px: a piece smaller than this is too small to drag on a phone (the board plays fewer pieces)
-const SNAP = 0.4; // dropped within this many pieces of its place: it snaps in
+/**
+ * His rungs (the shared level rule, dino/skill.js; skill.md 3.2): [pieces per side, the ghost picture's strength in the
+ * frame, how near its place a drop snaps in (in pieces)]. Between two sizes the ghost fades: the half step.
+ */
+const RUNGS = [[2, 0.35, 0.45], [3, 0.35, 0.4], [3, 0.15, 0.4], [4, 0.3, 0.4], [4, 0.12, 0.35], [5, 0.25, 0.35], [5, 0.1, 0.35], [6, 0.2, 0.35]];
+const TOP = RUNGS.length - 1;
+const faint = (r) => RUNGS[r][1] < 0.2;
 const MAX_FRAME = 620; // px: a desktop
 const KN = 0.18; // how far a knob reaches out, in pieces: a piece's box (and its touch area) is 1 + 2·KN pieces wide
 const CELL = 1 + 2 * KN + 0.02; // a loose piece's cell, in pieces (+ CELL_PX): wider than a piece with its knobs and tilt
 const CELL_PX = 4, MARGIN = 12; // px: between cells, and round the frame
 const TILT = 4; // degrees: loose pieces lie a little crooked (± this)
-const HINT1 = 45, HINT2 = 25; // game seconds without a piece placed: a piece wiggles, its place glows; then it is walked over
+const STUCK = 45, HINT2 = 25; // seconds without a piece placed (the table's progress clock, active time): a piece wiggles, its place glows; 25 s later (game time) it is walked over
 const LOG = 10; // games kept in the record's signals log
 
-/** A tidy record (kept in place). level: pieces per side; left: games left in the middle at this level. */
+/** A tidy record (kept in place): finished games, the last pictures, the signals log. His level is the shared rule's (save.games.lv.jigsaw). */
 function clean(raw) {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
-  r.level = Number.isFinite(r.level) ? Math.max(MIN_SIDE, Math.min(MAX_SIDE, Math.round(r.level))) : MIN_SIDE;
-  r.left = Number.isFinite(r.left) ? Math.max(0, r.left | 0) : 0;
+  delete r.level; delete r.left; // (its own level rule before the shared one)
   r.done = Number.isFinite(r.done) ? Math.max(0, r.done | 0) : 0;
   r.pics = Array.isArray(r.pics) ? r.pics.filter((s) => typeof s === 'string').slice(-RECENT) : []; // the last pictures (never again)
   r.log = Array.isArray(r.log) ? r.log.filter((x) => x && typeof x === 'object').slice(-LOG) : []; // the signals of the last games (wave 2's level rule)
@@ -228,7 +233,7 @@ function drop(T, e) {
   x.el.classList.remove('drag');
   g.sig.drops++;
   const H = home(x, L);
-  if (Math.hypot(x.x - H.x, x.y - H.y) < SNAP * L.p) { place(T, x); return; }
+  if (Math.hypot(x.x - H.x, x.y - H.y) < g.snap * L.p) { place(T, x); return; }
   // (the whole piece back on the board: none half off its edge)
   const k = KN * L.p;
   x.x = Math.max(k, Math.min(L.w - L.p - k, x.x)); x.y = Math.max(k, Math.min(L.h - L.p - k, x.y));
@@ -236,7 +241,7 @@ function drop(T, e) {
   const onFrame = cx > F.x0 && cx < F.x1 && cy > F.y0 && cy < F.y1;
   const onPiece = g.pieces.some((y) => y !== x && !y.placed && overlap(e0, ext(y, L)) > 0.12 * L.p * L.p);
   const onEdge = overlap(e0, F) > 0.12 * L.p * L.p; // (lying half on the frame: it would hide the picture)
-  if (onFrame) g.sig.miss++; // (the frame, not its place: the mistake the level rule counts)
+  if (onFrame) { g.sig.miss++; T.wrong(); } // (the frame, not its place: the mistake the level rule counts)
   if (onFrame || onPiece || onEdge) { slide(T, x, freeCell(T, x, cx, cy)); T.game.audio.sfx('whoosh', { gain: 0.5 }); return; }
   put(x, L);
   T.game.audio.sfx('plop', { gain: 0.5 });
@@ -251,7 +256,8 @@ function place(T, x) {
   put(x, L);
   for (const s of g.slots) s.classList.remove('hint');
   const n = g.pieces.filter((y) => y.placed).length;
-  g.since = 0; g.next = HINT1; g.hint = 0; g.hintX = null; g.sig.placed = n;
+  g.since = 0; g.next = 0; g.hint = 0; g.hintX = null; g.sig.placed = n;
+  T.right(); T.progress(n, g.pieces.length); // (his signals; the table's row of rings, and its progress clock starts again)
   T.game.audio.sfx('pop'); T.after(0.12, () => T.game.audio.sfx('note', { n: Math.min(5, n % 6), gain: 0.6 }));
   T.busy = true; // (a moment: the table's idle hint can come again later)
   if (n === g.pieces.length) { T.lookAtHim(); T.after(0.5, () => { g.done = true; T.finish(); }); return; }
@@ -287,7 +293,7 @@ function hint1(T) {
 function hint2(T) {
   const g = T.g, L = g.lay, x = hintPiece(T); if (!x) return;
   if (!g.slots[x.i].classList.contains('hint')) { g.slots.forEach((s) => s.classList.remove('hint')); g.slots[x.i].classList.add('hint'); }
-  g.hintX = x; g.hint = 2; g.sig.hints++;
+  g.hintX = x; g.hint = 2; g.sig.hints++; T.hint();
   const H = home(x, L), dx = x.x - H.x, dy = x.y - H.y, d = Math.hypot(dx, dy), keep = Math.max(0.6 * L.p, d * 0.25);
   if (d > keep + 4) {
     const to = { x: H.x + (dx / d) * keep, y: H.y + (dy / d) * keep };
@@ -317,13 +323,22 @@ export default {
   id: 'jigsaw',
   turns: false,
   clean,
-  /** Finished: one step up (from the size he played); left in the middle twice at a size: one step down. The signals of every game go into the log. */
+  /**
+   * His level is the shared rule's (`skill`: the table picks the rung, T.rung, and moves it from his signals). The game
+   * keeps a log of its own signals for the owner's calibration (the last LOG games) and counts the finished ones.
+   */
+  skill: {
+    top: TOP,
+    T: (r) => { const n = RUNGS[r][0] ** 2; return n * (3 + 0.12 * n) * (faint(r) ? 1.15 : 1); }, // (expected active seconds: 4 → 14, 9 → 37, 16 → 79, 25 → 150, 36 → 264; ×1.15 with the faint ghost)
+    E: (r) => 1 + RUNGS[r][0] ** 2 / 2, // (drops on the frame away from their place, allowed)
+    stuck: STUCK, // (the table's progress clock: no piece placed for 45 s of active time, even while he moves pieces about → the first hint)
+    sweep: 90, // (a long game: a minute and a half untouched before it is put away, not 45 s)
+  },
   endGame(m, r, o = {}) {
-    const played = m._played ?? m.level; delete m._played; // (the size the board played: a phone caps it)
+    delete m._played;
     const s = m._sig; delete m._sig;
     if (s) { m.log = [...(Array.isArray(m.log) ? m.log : []), { ...s, t: Math.round(s.t * 10) / 10, left: !!o.left, done: !o.left && r > 0 }].slice(-LOG); }
-    if (o.left) { m.left = (m.left | 0) + 1; if (m.left >= 2) { m.level = Math.max(MIN_SIDE, m.level - 1); m.left = 0; } return; }
-    m.level = Math.min(MAX_SIDE, played + 1); m.left = 0; m.done = (m.done | 0) + 1;
+    if (!o.left && r > 0) m.done = (m.done | 0) + 1;
   },
 
   pic(T) {
@@ -343,11 +358,13 @@ export default {
   },
 
   start(T, rec) {
-    const g = { want: rec.level, side: 0, pieces: [], slots: [], drag: null, z: 10, done: false, lay: null, pic: null, rec: null, E: null,
-      since: 0, next: HINT1, hint: 0, hintX: null, sig: null };
+    const rung = Math.max(0, Math.min(TOP, T.rung ?? 0));
+    const g = { rung, want: RUNGS[rung][0], ghostK: RUNGS[rung][1], snap: RUNGS[rung][2], side: 0, pieces: [], slots: [], drag: null, z: 10, done: false, lay: null, pic: null, rec: null, E: null,
+      since: 0, next: 0, hint: 0, hintX: null, sig: null };
     g.frame = el('div', 'jframe');
     g.ghost = el('canvas', 'jghost'); g.frame.append(g.ghost);
     T.board.append(g.frame);
+    T.progress(0, g.want * g.want); // (the shared row of rings over the board: the table lays the board out below it)
     return g;
   },
 
@@ -360,7 +377,11 @@ export default {
     if (first) {
       const side = L.side, rec = T.rec;
       g.side = side; rec._played = side;
-      g.sig = rec._sig = { n: side * side, side, t: 0, placed: 0, hints: 0, miss: 0, drops: 0 };
+      if (side < g.want) { // (a small screen cut it smaller: the rung really played is the highest one of that size, and it is scored as that)
+        g.rung = RUNGS.reduce((m, q, i) => (q[0] === side && i <= g.rung ? i : m), 0); g.ghostK = RUNGS[g.rung][1]; g.snap = RUNGS[g.rung][2];
+        T.rung = g.rung;
+      }
+      g.sig = rec._sig = { n: side * side, side, rung: g.rung, ghost: g.ghostK, t: 0, placed: 0, hints: 0, miss: 0, drops: 0 };
       // a new picture, not one of the last ten
       g.rec = recipe(pool(T), rec.pics ?? [], side, T.rnd);
       rec.pics = [...(rec.pics ?? []), g.rec.sig].slice(-RECENT);
@@ -380,6 +401,7 @@ export default {
       const dpr = Math.min(2, globalThis.devicePixelRatio || 1), q = g.ghost.getContext('2d');
       g.ghost.width = g.ghost.height = Math.round(L.F * dpr);
       q.setTransform(dpr, 0, 0, dpr, 0, 0); q.drawImage(g.pic, 0, 0, L.F, L.F);
+      g.ghost.style.opacity = String(g.ghostK); // (his rung: a strong ghost picture, or a faint one, the half step to the next size)
       q.lineWidth = 1.5; q.strokeStyle = 'rgba(0,0,0,0.35)';
       for (const x of g.pieces) { q.beginPath(); trace(q, g.E, x.r, x.c, L.p, x.c * L.p, x.r * L.p); q.stroke(); }
       const k = KN * L.p;
@@ -392,23 +414,27 @@ export default {
       scatter(T);
     }
     for (const x of g.pieces) { if (x.placed) Object.assign(x, home(x, L)); x.el.style.transition = 'none'; put(x, L); }
+    if (first && g.side !== g.want) T.progress(0, g.pieces.length); // (cut smaller: as many rings as pieces; the row's height is the same, so the board stays)
   },
 
-  /** The clocks: active time (a gap without a touch counts at most 15 s) and the time since the last piece went in (the hints). */
+  /**
+   * The clocks: its own log's active time (a gap without a touch counts at most 15 s) and the time since the last piece
+   * went in. The first hint is the table's (its progress clock, `skill.stuck`, or its 20 s idle nudge: `nudge`); the
+   * second walks the piece over 25 s after it, and again every 25 s.
+   */
   tick(T, dt) {
     const g = T.g; if (!g?.sig || g.done) return;
     if (T.idle < 15) g.sig.t += dt;
     if (g.drag) return; // (never while he drags)
     g.since += dt;
-    if (g.since < g.next) return;
-    if (g.hint < 1) { const x = hint1(T); if (x) { x.el.classList.remove('wiggle'); void x.el.offsetWidth; x.el.classList.add('wiggle'); T.lookAt(x.el); T.actor?.play('peek', true); } }
-    else hint2(T);
-    g.next = g.since + HINT2; // (the second 25 s after the first, and again every 25 s)
+    if (g.hint < 1 || g.since < g.next) return;
+    hint2(T);
+    g.next = g.since + HINT2;
   },
 
   result: (T) => (T.g?.done ? 1 : null),
 
-  /** Idle (the table's 20 s): the first hint (the table wiggles the piece this returns). */
+  /** Stuck (the table's progress clock) or idle (its 20 s nudge): the first hint (the table wiggles the piece this returns and counts the hint). */
   nudge(T) {
     const g = T.g; if (g.drag || g.done) return null;
     const x = hint1(T); if (!x) return null;
@@ -430,7 +456,7 @@ export default {
 
   state: (T) => {
     const g = T.g, L = g.lay;
-    return { side: g.side, want: g.want, n: g.pieces.length, placed: g.pieces.map((x) => x.placed), p: L?.p ?? 0, done: g.done, drag: g.drag ? g.drag.x.i : null,
+    return { rung: g.rung, ghost: g.ghostK, snap: g.snap, ghostOp: +(g.ghost.style.opacity || 0), side: g.side, want: g.want, n: g.pieces.length, placed: g.pieces.map((x) => x.placed), p: L?.p ?? 0, done: g.done, drag: g.drag ? g.drag.x.i : null,
       pic: g.rec?.sig ?? null, cast: g.rec?.cast.map((c) => c.sp) ?? [], sides: g.pieces.map((x) => x.sides), hint: g.hint, hintPiece: g.hintX?.i ?? null, since: g.since, sig: g.sig,
       board: L ? [L.w, L.h] : null, frame: L ? [L.fx, L.fy, L.F] : null, cells: L?.free.length ?? 0, free: L?.free ?? [], cell: L?.c ?? 0, kn: KN,
       loose: L ? g.pieces.filter((x) => !x.placed).map((x) => ({ i: x.i, ...ext(x, L) })) : [] };

@@ -14,7 +14,7 @@
 // expected ACTIVE seconds at a rung, the mistakes allowed at a rung, what a blind tap would hit (for random tapping), the
 // seconds without progress before a hint, the seconds untouched before the game is put away.
 // sig (the table collects it, table.js _signals): { rung, explore, done, t, err, hints, acts, progress, left, struggle,
-// random }.
+// random, noUp? }.
 
 export const DEF = { sd0: 1.2, sdMin: 0.5, sdMax: 1.2, R: 0.7, span: 2.5, upDamp: 0.9, explore: 0.2, drift: 0.04, warm: 0.1, warmMax: 1 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -80,6 +80,7 @@ export function score(sig, spec) {
   const acc = clamp(1 - (2 * (sig.err ?? 0)) / Math.max(0.5, spec.E(sig.rung)), -1, 1);
   let y = 0.3 * speed + 0.5 * acc - 0.35 * Math.min(2, sig.hints ?? 0);
   if (sig.hints > 0) y = Math.min(y, 0); // (a game he needed help with never moves up)
+  if (sig.noUp) y = Math.min(y, 0); // (a game's own reason it cannot move him up: hide and seek found by tapping every spot in turn)
   return { y: clamp(y, -1, 1), w: 1 };
 }
 

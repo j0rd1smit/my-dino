@@ -19,8 +19,13 @@ of the plan in `README.md`).
   shape; the border is flat. A piece is a canvas: the picture clipped to its outline, a soft white edge and a thin dark
   line, a CSS `drop-shadow` that follows the shape. A knob reaches 0.18 of a piece; the canvas (the whole touch area,
   knobs included) is 1.36 pieces wide.
-- **The frame** sits in the board's top-left corner (beside the friend), the picture faint in it (30 %, a little grey)
-  with the pieces' outlines drawn in, so at three he can match what he sees.
+- **The frame** sits in the board's top-left corner (beside the friend), the picture faint in it (the **ghost**: its
+  strength is his rung's, 0.35 … 0.1, a little grey) with the pieces' outlines drawn in, so at three he can match what
+  he sees.
+- **The shared row of rings** over the board (`T.progress`, the same in every game he plays alone): a ring a piece, filled
+  as each goes in. It costs the frame almost nothing (measured 28 Dec 2026: on a phone the board is wide, not tall, so
+  only 9 pieces lose 5 px each, 75 → 70; 16 and 25 are unchanged; a tablet's 6 × 6 goes 63 → 59 px), so it stays. With 25
+  or 36 pieces the rings are small (14–16 px): the frame filling up is the real progress there.
 - **The loose pieces** lie in the L-shaped rest of the board (right of the frame, and below it), **one per cell**, on a
   grid of cells 1.38 pieces + 4 px wide, so none overlap at the start; each jittered inside its cell's slack and tilted
   ±4°. The frame is the biggest (≤ 620 px) that leaves at least one cell per piece (`plan()`), at the biggest size up
@@ -30,17 +35,19 @@ of the plan in `README.md`).
   One finger at a time: while a piece is dragged, a second finger (a whole hand) is ignored and cannot break the drag.
   The piece he holds comes to the top, straightens and lifts a little.
 - **Dropping:**
-  - within 40 % of a piece from its place: it slides in, pops and sings a note (one higher for each piece), and stays
+  - within 45 % (rung 0), 40 % (rungs 1–3) or 35 % (16 with the faint ghost and up) of a piece from its place: it slides in, pops and sings a note (one higher for each piece), and stays
     (it cannot be picked up again);
   - on the frame anywhere else, half on the frame, or on another loose piece: it slides to the nearest free cell (a
     soft whoosh, no failure sound): wrong pieces never cover the faint picture or each other;
   - anywhere else on the table: it stays where he put it (a soft plop), pulled fully onto the board.
-- **Stuck** (owner: "45 s and no action"): a progress clock counts game seconds since the last piece went in (or the
-  start), also while he moves pieces about. At **45 s** the piece that fits best (next to pieces already in, else a
+- **Stuck** (owner: "45 s and no action"): **the table's progress clock** (`skill.stuck: 45`: active seconds since the
+  last `T.right()`, also while he moves pieces about; it replaced the jigsaw's own 45 s clock in wave 2, which did the
+  same in game time). At **45 s** the piece that fits best (next to pieces already in, else a
   corner or the border) wiggles, its place in the frame glows (its own shape, gold, pulsing, until it is in) and the
   friend peeks at it. **25 s later** the friend's footprints walk from the piece towards its place and the piece slides
   most of the way (to 0.6 of a piece from its place, never in: he does the last bit); again every 25 s. The table's own
-  idle nudge (20 s untouched) gives the first hint early; the table's sweep (45 s untouched) still puts the game away.
+  idle nudge (20 s untouched) gives the first hint early; the table's sweep puts the game away after **90 s** untouched
+  (`skill.sweep`; 45 s for the short games: a 25-piece puzzle was put away before its first hint).
 - **Done:** the frame turns gold and pulses, the pieces lose their outlines (one picture again) and shine, a chime, the name of the picture's star dinosaur is said,
   the table's party (confetti from both sides, the dinosaur cheers and hops), then the dinosaur at the table roars.
 
@@ -69,16 +76,33 @@ A picture is a recipe (`recipe()`), drawn on an 800 px canvas (`draw()`):
   the others); a new recipe is never one of them, and not the same star kind or place as the last one if it can help it.
   16 kinds × 13 poses × 6 places × 4 times, before the rest: he will not see one twice.
 
-## Difficulty and the signals
-- `save.games.jigsaw = { level, left, done, pics, log }`: level is the pieces per side, 2 … 6, starting at 2.
-- **The game's own rule (kept for now):** a finished puzzle, one step up from the size that was actually played (the
-  board may cut it smaller); left in the middle twice at a size (the ✕, the idle sweep, night), one step down.
-- **The signals, for wave 2's shared rule** (`notes/games/pt2/skill.md`): `log` keeps the last ten games, each
-  `{ n, side, t, placed, hints, miss, drops, left, done }`: `t` the active seconds (a gap without a touch counts at most
-  15 s), `placed` the pieces in, `hints` the hints given (the nudge, the 45 s one, the walks), `miss` the drops on the
-  frame away from their place (the mistake skill.md counts), `drops` every drop, `left` he walked away, `done` finished.
-  The live game keeps them in `rec._sig` (removed at the end, and by `clean()` after a reload).
-  skill.md's expected time: n·(3 + 0.12 n) s (4 → 14 s, 9 → 37 s, 16 → 79 s, 25 → 150 s, 36 → 264 s).
+## Difficulty and the signals (the shared level rule, wave 2, 28 Dec 2026)
+His level is the shared rule's (`src/dino/skill.js`, `README.md` "His level and signals"; skill.md 3.2): the module's
+`skill` spec, the table picks the rung before the game (`T.rung`) and moves his record after it (`save.games.lv.jigsaw`).
+The rungs: **between two sizes the ghost picture fades** (the half step):
+
+| rung | pieces | ghost | snap | expected active time | mistakes allowed |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 4 | 0.35 | 0.45 | 14 s | 3 |
+| 1 | 9 | 0.35 | 0.4 | 37 s | 5.5 |
+| 2 | 9 | 0.15 | 0.4 | 42 s | 5.5 |
+| 3 | 16 | 0.3 | 0.4 | 79 s | 9 |
+| 4 | 16 | 0.12 | 0.35 | 91 s | 9 |
+| 5 | 25 | 0.25 | 0.35 | 150 s | 13.5 |
+| 6 | 25 | 0.1 | 0.35 | 173 s | 13.5 |
+| 7 | 36 | 0.2 | 0.35 | 264 s | 19 |
+
+- Time: n·(3 + 0.12 n) s, ×1.15 with the faint ghost. Mistakes (`T.wrong()`): a drop on the frame away from its place
+  (a drop on the table is just putting it down). `T.right()` a piece in, `T.hint()` the walk (the table counts its own
+  nudge, the first hint). A game he needed a hint in never moves him up; leaving late (≥ 60 % in) is "tired" (a 3-day cap
+  on that rung, skill.md); random drags cannot finish it (the snap needs a piece near its place) and their drops on the
+  frame make the mistakes count far past E, so they never move him up (checked).
+- **A small screen cuts it smaller** (the 44 px rule): the rung really played is the highest of that size at or below the
+  one picked (a phone asked for 36 plays 25 with the faint ghost: rung 6), and the table scores that one (`T.rung` is
+  set again at the first layout).
+- `save.games.jigsaw = { done, pics, log }` (its own `level` and `left` went: `clean()` drops them from an old save).
+  `log` keeps the last ten games' own signals for the owner's calibration, each `{ n, side, rung, ghost, t, placed,
+  hints, miss, drops, left, done }`; the table's `lastSig` has the shared ones (and `y`, `lv`).
 
 ## Screens: the 44 px rule
 A piece is never smaller than **44 px** (MIN_PIECE), and every piece gets a cell: the board cuts fewer pieces when not.
@@ -91,8 +115,8 @@ the new size and lays the loose ones out again.
 
 ## What to look at in the next play test
 - Are the pictures varied enough, and is a picture with two or three dinosaurs fun or too busy at 16?
-- Is the faint picture in the frame too strong (no puzzle left) or too weak? (skill.md proposes fading it as a half-step
-  between sizes: 0.35 → 0.15 at 9, … for wave 2.)
+- Is the ghost picture right: the strong one (0.35 at 4 and 9) helpful, the faint one (0.15 at 9, 0.1 at 25) still
+  playable? Is 4 → 9 a big jump at three (skill.md: a 6-piece rung between them is the cheapest fix)?
 - Can he drag the knobbed pieces on the tablet, and is 40 % snapping generous enough (or too generous at 36)?
 - Does the hint at 45 s come at the right moment, and does the walked piece read as help?
 - A phone plays at most 4 × 4 on today's table (5 × 5 once the board is wider).
@@ -100,5 +124,4 @@ the new size and lays the loose ones out again.
 ## Not done (yet)
 - The picture does not "come alive" (the issue's idea: the dinosaur hops out of the picture); the dinosaur at the table
   roars instead.
-- The ghost picture is the same strength at every size (skill.md's half-steps are for wave 2's level rule).
 - A 6-piece size between 4 and 9 (skill.md's question 5).

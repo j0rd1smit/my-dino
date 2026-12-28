@@ -33,7 +33,7 @@ function peekEmote(dur, wave) {
       const P = a.model.pose, up = u > 0.05 && u < 0.82 ? 1 : 0, arm = a.model.pawPose?.leg === 'arm';
       if (a._ph === 0 && wave && u > 0.15) { a._ph = 1; a.game.fx.sparkle(a.bubbleAnchor(), 7, 0.45); }
       if (a._ph < 2 && u > 0.82) { a._ph = 2; voice(a, 'giggle'); }
-      P.crouch = 1 - 0.55 * up; P.lidU = 0; P.lidL = 0.6 * up; P.jaw = 0.25 * up; P.brow = -0.3 * up; P.tailWag = 1;
+      P.crouch = 1 - (1 - (a.peekTop ?? 0.45)) * up; P.lidU = 0; // (a.peekTop: how far it comes up; hide and seek sets it so the head shows over the cover) P.lidL = 0.6 * up; P.jaw = 0.25 * up; P.brow = -0.3 * up; P.tailWag = 1;
       if (wave) { P.armWave = arm ? up : 0; P.nod = arm ? 0 : 0.7 * up; }
       if (up) { a.lookTarget = a.game.camera.position; a.lookTime = 0.2; }
     },
