@@ -69,6 +69,24 @@ for (const id of ids.length ? ids : Object.keys(SPECIES)) {
     }
   }
 }
+// The balloon's string does not go up through the head or the hat (#159: on a Brachiosaurus, whose head sits over the
+// knot, it went straight up through both, seen from the front): with the widest hats, at every stage, where the head is
+// over the knot the string has found a lean that clears them (outfits.js balloonLean).
+{
+  const { applyOutfit } = await import('../src/dino/outfits.js');
+  const { Group } = await import('../src/three.js');
+  for (const id of ids.length ? ids : Object.keys(SPECIES)) for (const age of [0, 0.5, 1]) {
+    const built = buildDino(applyAge(SPECIES[id], age));
+    for (const hat of [null, 'umbrellahat', 'sombrero', 'party']) {
+      const bones = new Proxy({}, { get: (t, k) => (t[k] ??= new Group()) }), m = { built, bones };
+      applyOutfit(m, { hat, neck: 'balloon' });
+      const f = m.floaters[0]?.userData.float;
+      if (!f) problems.push(`${id} age ${age}: the balloon has no string that floats`);
+      else if (f.over && !f.clear) problems.push(`${id} age ${age}: the balloon's string goes up through the head${hat ? ` or the ${hat}` : ''} (no lean up to 0.8 rad clears it)`);
+      if (verbose && f?.over) console.log(`${id} age ${age} ${hat ?? 'no hat'}: balloon leans back ${f.back} out ${f.out}${f.clear ? '' : ' NOT CLEAR'}`);
+    }
+  }
+}
 // Every holiday's things (src/holidays.js) are an outfit or a decoration, travel in a transfer link, and build.
 {
   const { HOLIDAYS, HOLIDAY_ITEMS, holidayAt } = await import('../src/holidays.js');

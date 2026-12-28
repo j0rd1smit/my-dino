@@ -438,7 +438,11 @@ dangles: it sways a little standing and swings once a step walking (the bell, th
 floppy tip: put the part that moves in its own pivot group, its origin where it hangs from). A hat builder gets the
 head it sits on (`headFit` in outfits.js, in the hat's own units: half-width, the heights of the axis, top and chin,
 where the eye is, and `crownY(z)`, the top of the skull or a crest further along), for pieces that reach down the
-sides (the headphones: the cups go behind the eye, the band over a crest). Neck pieces that must hang down or face
+sides (the headphones: the cups go behind the eye, the band over a crest). The balloon (`userData.float`) is turned to the world's up every
+frame (model.js), leaning `back`/`out` by what `balloonLean` found when it was put on (#159): the least lean at which
+its string and balloon clear the head and the worn hat (rest pose, a gap of 0.12 head lengths), and where the head sits
+over the knot (its chin no lower than 0.15 head under it) also seen from the front, where a string behind the head reads
+as going through it; check-outfits fails if such a head is not cleared with the widest hats. Neck pieces that must hang down or face
 the front whatever the neck does use `neckFrame(a)`: the standing dinosaur's down and forward in the neck's frame
 (the bell hangs straight down from a Brachiosaurus's upright neck; the bow tie faces the front, swept back a little
 so the side view shows a face, not an edge). `dev/pocket.html?px=96&ids=…` shows pocket pictures

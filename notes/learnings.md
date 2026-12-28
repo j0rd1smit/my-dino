@@ -2237,3 +2237,11 @@ renderer next time), and never cache a picture that is empty or has the same pix
 (`look` in `_cached` names what a drawing shows, so a portrait and its silhouette are not mistaken for a stale copy).
 A failure is drawn blank (better nothing than the wrong thing) and tried again on the next ask. Checked in the full
 suite (section `timers`) and by rendering all 194 pictures without a false alarm.
+
+## Cosmetic leftovers: the balloon, the tutu, the hoop, the volcano (#159, #165–#167, 28 Dec 2026)
+
+- **Behind the head, seen from the front, reads as through it** (#159). The balloon's string on a Brachiosaurus was
+  never inside the head (0.17 m behind its back), but from the front it disappeared behind the head and came out of
+  the top of the umbrella hat. Leaning the string *back* does not help there (from the front, or from the park's camera
+  that looks down, it still rises out of the head); leaning it *out* to the side does. A 3D clearance check passed the
+  case the owner saw: the check now also looks from the front, for species whose head sits over the knot.
