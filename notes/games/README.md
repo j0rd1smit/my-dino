@@ -87,7 +87,7 @@ initial version such that I can play test them in dev and give feedback on how t
 | --- | --- | --- |
 | Whose shadow | #172 | built (`shadow.js`): one dinosaur in colour, 3–4 shadows; a wrong one turns round and says its name. "Where is …?" cut. Notes: `shadow.md` |
 | Fossil dig | #170 | built (`fossil.js`): smear the sand away (a whole hand works), a 2-D skeleton of every species, the living one hops in. Notes: `fossil.md` |
-| Jigsaw | #174 | built (`jigsaw.js`): his dinosaur, 4/9/16/25/36 square pieces, generous snap; a phone caps it where pieces would be under 44 px. Notes: `jigsaw.md` |
+| Jigsaw | #174 | built (`jigsaw.js`, pictures `jigsaw-pic.js`): a different scene every game (1–3 dinosaurs of any kind posed, a place, time of day, weather, props; the last ten never again), 4/9/16/25/36 real jigsaw pieces (knobs and holes), the frame in a corner and one piece per cell round it, a hint after 45 s without a piece placed; a phone caps it where pieces would be under 44 px. Notes: `jigsaw.md` |
 | Copy the song | #173 | built (`song.js`): four singing stones, a tune of 2–5 notes; a wrong note replays it slower. Notes: `song.md` |
 | Spot the difference | #171 | built (`spotdiff.js`): two drawn parks (not the 3-D park), 3–5 differences. Notes: `spotdiff.md` |
 | Connect four | #177 | built (`connect4.js`): 7 × 6, the whole column is the button, its moves in `src/dino/connect4.js` (tic-tac-toe's record and steps, starting at its easiest; from s 0.4 it looks one move ahead). Not in opponent-sim yet: by hand, a child tapping at random wins about half at s 0, a third at 0.1, a fifth at 0.3 |
@@ -177,7 +177,7 @@ simulator: `adapt-sketch.mjs`, `adapt-sim-sketch.mjs`).
   replay; done: the dinosaur dances to his tune.
 - **Jigsaw**: a different picture every game (any species, pose, stage, outfit, place, time of day; many), real jigsaw
   pieces with knobs and holes, the frame in a corner and the pieces laid out round it without overlap, and a hint
-  after 45 s without a piece placed (the friend's footprints walk to a piece's place, the place glows).
+  after 45 s without a piece placed (the friend's footprints walk to a piece's place, the place glows). **Built** (wave 1 (d), 28 Dec 2026; the walk is the second hint, 25 s after the first: `jigsaw.md`).
 - **Spot the difference**: far more varied paintings (more scenes, things and kinds of difference) and the tight rings
   (done, 71ef0c4).
 - **Hide and seek**: everybody hides, 3 rounds, the pop-up fallback, never under the ✕ (done, d44a1c9); next the hint

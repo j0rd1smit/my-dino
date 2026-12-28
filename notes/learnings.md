@@ -2331,3 +2331,21 @@ file. Two adversarial reviews (structure, break) then found what the per-game te
   children of any element with the class `right` while the table is open; don't name a game's element `right`.
 - **Tune an opponent against a random child, not only a sensible one.** Connect four at its easiest still took a win
   30 % of the time: a child tapping at random lost 70 % of games. Its easiest now takes a win 5 % of the time.
+
+## The jigsaw's pictures and pieces (play test 2, 28 Dec 2026)
+
+- **A posed dinosaur for a 2-D picture is cheap:** `new DinoModel(sp, { seed }, stage)`, `applyOutfit`, ~90 frames of
+  `labUpdate(pose, t, 1/60)` (set `m.blinkT = 99` first, or it may be caught mid-blink), then `icons.snapshot(m.group,
+  { size })` renders the whole body at any size; trim the square render to its drawn pixels before placing it on a
+  ground line. About 0.3 s a dinosaur in software WebGL (more with the CPU throttled): fine once per game, cache it.
+- **Jigsaw edges belong to the grid, not to the piece:** store one tab per inner edge (in or out, offset, size) and
+  trace each piece's four sides from those, the bottom and left ones reversed (a cubic Bézier list `[A, c1, c2, P, …]`
+  reversed is the same curve backwards). Neighbours then always fit; the border is flat by construction.
+- **Test drawn shapes by their pixels:** a knob has alpha just outside the middle of its edge, a hole none just inside,
+  a flat border none outside. A state flag alone would pass with the clip broken.
+- **"No overlap at the start" needs a cell per piece**, sized for the piece's whole outline (knobs and tilt), not a
+  scatter with jitter: the old pile (a grid as big as the pieces, jittered) stacked 25 pieces on a phone. Fewer pieces
+  on a small board is the honest answer (a phone plays 4 × 4 on today's table).
+- **A hint that waits for "no action" needs its own clock.** The table's idle clock resets on any finger move, so a
+  child dragging pieces about without placing one never gets its nudge; the jigsaw counts game seconds since the last
+  piece went in (the owner's "45 s") and leaves the table's idle nudge as an early first hint.

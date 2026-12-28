@@ -1,18 +1,30 @@
-// Jigsaw at the games table (#174, the games lab; owner, 28 Dec 2026). Played together (turns: false): a picture of the
-// dinosaur at the table (its portrait, drawn big on grass and sky) cut into square pieces: 4, 9, 16, 25, then 36 (2 × 2 …
-// 6 × 6: the owner's steps). The pieces lie scattered beside or below the frame, in which a faint picture of the whole
-// shows where they go. He drags a piece (one finger: a second finger or a whole hand is ignored) and it snaps into its
-// place when dropped near it (generous: within 40 % of a piece). Dropped elsewhere it just stays there. Done: the picture
-// glows, the name is said, the dinosaur roars, the table's party. Never smaller pieces than MIN_PIECE px: a small board
-// plays fewer (a phone in landscape: at most 5 × 5).
+// Jigsaw at the games table (#174, the games lab; owner, 28 Dec 2026; play test 2 the same day). Played together
+// (turns: false). A different picture every game (jigsaw-pic.js: a scene with one to three dinosaurs of any kind in a
+// pose, a place, a time of day, weather and props; the last ten never come back), cut into real jigsaw pieces with knobs
+// and holes (a random in or out per inner edge, flat on the border): 4, 9, 16, 25, then 36 (2 × 2 … 6 × 6, the owner's
+// steps). The frame lies in the board's top-left corner with the faint picture in it; the loose pieces lie in the
+// L-shaped rest, one in each cell of a grid a little wider than a piece with its knobs, so none overlap at the start.
+// He drags a piece (one finger: a second finger or a whole hand is ignored); dropped near its place (within 40 % of a
+// piece) it snaps in. Dropped on the frame anywhere else, or on another loose piece, it slides to the nearest free cell
+// (no failure sound); on the bare table it stays. Stuck (45 s of game time without a piece placed, or the table's 20 s
+// idle nudge): a piece that fits wiggles and its place glows; 25 s later the friend's footprints walk it most of the way.
+// Done: the picture glows, the star of the picture is named, the dinosaur at the table roars, the table's party.
+// Never smaller pieces than MIN_PIECE px: a small board plays fewer (a phone in landscape: 4 × 4 or 5 × 5).
 import { dinoText } from '../../engine/i18n.js';
+import { SPECIES_IDS } from '../../dino/species.js';
+import { recipe, draw, RECENT } from './jigsaw-pic.js';
 
 const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 const MIN_SIDE = 2, MAX_SIDE = 6; // pieces per side: his level
 const MIN_PIECE = 44; // px: a piece smaller than this is too small to drag on a phone (the board plays fewer pieces)
 const SNAP = 0.4; // dropped within this many pieces of its place: it snaps in
 const MAX_FRAME = 620; // px: a desktop
-const PIC = 600; // px: the picture's canvas
+const KN = 0.18; // how far a knob reaches out, in pieces: a piece's box (and its touch area) is 1 + 2·KN pieces wide
+const CELL = 1 + 2 * KN + 0.02; // a loose piece's cell, in pieces (+ CELL_PX): wider than a piece with its knobs and tilt
+const CELL_PX = 4, MARGIN = 12; // px: between cells, and round the frame
+const TILT = 4; // degrees: loose pieces lie a little crooked (± this)
+const HINT1 = 45, HINT2 = 25; // game seconds without a piece placed: a piece wiggles, its place glows; then it is walked over
+const LOG = 10; // games kept in the record's signals log
 
 /** A tidy record (kept in place). level: pieces per side; left: games left in the middle at this level. */
 function clean(raw) {
@@ -20,76 +32,160 @@ function clean(raw) {
   r.level = Number.isFinite(r.level) ? Math.max(MIN_SIDE, Math.min(MAX_SIDE, Math.round(r.level))) : MIN_SIDE;
   r.left = Number.isFinite(r.left) ? Math.max(0, r.left | 0) : 0;
   r.done = Number.isFinite(r.done) ? Math.max(0, r.done | 0) : 0;
+  r.pics = Array.isArray(r.pics) ? r.pics.filter((s) => typeof s === 'string').slice(-RECENT) : []; // the last pictures (never again)
+  r.log = Array.isArray(r.log) ? r.log.filter((x) => x && typeof x === 'object').slice(-LOG) : []; // the signals of the last games (wave 2's level rule)
+  delete r._sig; delete r._played; // (a game cut off by a reload)
   return r;
 }
 
-/** The picture: the dinosaur's portrait, big, on sky and grass (a canvas, PIC × PIC). */
-function picture(T) {
-  const c = document.createElement('canvas'); c.width = c.height = PIC;
-  const g = c.getContext('2d'), a = T.actor;
-  const sky = g.createLinearGradient(0, 0, 0, PIC * 0.7); sky.addColorStop(0, '#6ec6ff'); sky.addColorStop(1, '#d6f0ff');
-  g.fillStyle = sky; g.fillRect(0, 0, PIC, PIC);
-  g.fillStyle = '#ffe066'; g.beginPath(); g.arc(PIC * 0.84, PIC * 0.15, PIC * 0.08, 0, Math.PI * 2); g.fill(); // the sun
-  g.fillStyle = '#ffffffdd'; // two clouds
-  for (const [x, y, s] of [[0.18, 0.14, 1], [0.55, 0.24, 0.75]]) for (const [dx, dy, r] of [[0, 0, 0.06], [0.06, -0.02, 0.07], [0.12, 0, 0.055]]) { g.beginPath(); g.arc(PIC * (x + dx * s), PIC * (y + dy * s), PIC * r * s, 0, Math.PI * 2); g.fill(); }
-  const grass = g.createLinearGradient(0, PIC * 0.6, 0, PIC); grass.addColorStop(0, '#8bd65a'); grass.addColorStop(1, '#4f9a3c');
-  g.fillStyle = grass; g.beginPath(); g.moveTo(0, PIC * 0.66); g.quadraticCurveTo(PIC * 0.5, PIC * 0.56, PIC, PIC * 0.68); g.lineTo(PIC, PIC); g.lineTo(0, PIC); g.fill();
-  g.fillStyle = '#ffffff'; // a few flowers
-  for (const [x, y] of [[0.08, 0.9], [0.9, 0.86], [0.2, 0.75], [0.78, 0.95]]) { g.beginPath(); g.arc(PIC * x, PIC * y, PIC * 0.014, 0, Math.PI * 2); g.fill(); }
-  if (a) { g.imageSmoothingQuality = 'high'; g.drawImage(T.dinoPic(a.data.sp, a.data.seed, a.stage), PIC * 0.06, PIC * 0.1, PIC * 0.88, PIC * 0.88); }
-  return c;
+// ------------------------------------------------------------------ the pieces' shapes
+// A classic tab along an edge, as cubic Bézier points [t along, d out] (the head reaches d 0.25: scaled to KN).
+const TAB = [[0.35, 0], [0.42, 0.03], [0.39, 0.09], [0.33, 0.17], [0.40, 0.25], [0.50, 0.25], [0.60, 0.25], [0.67, 0.17], [0.61, 0.09], [0.58, 0.03], [0.65, 0], [1, 0]];
+
+/** Every inner edge: which way its knob goes (s ±1), a little off the middle (o) and a little smaller or bigger (k). */
+function cut(side, rnd) {
+  const e = () => ({ s: rnd() < 0.5 ? 1 : -1, o: (rnd() - 0.5) * 0.1, k: 0.88 + rnd() * 0.12 });
+  const H = [], V = []; // H[r][c]: the edge at y = r over column c (r 1 … side-1); V[r][c]: at x = c beside row r (c 1 … side-1)
+  for (let r = 0; r <= side; r++) { H.push([]); V.push([]); for (let c = 0; c <= side; c++) { H[r].push(r > 0 && r < side ? e() : null); V[r].push(c > 0 && c < side ? e() : null); } }
+  return { H, V, side };
 }
 
+/** One edge from A to B (grid units), its knob towards +n when s = 1: [A, then the Bézier points in threes]. */
+function edge(e, ax, ay, bx, by, nx, ny) {
+  if (!e) return [[ax, ay], [ax, ay], [bx, by], [bx, by]];
+  const out = [[ax, ay]];
+  for (const [t0, d0] of TAB) {
+    const t = t0 === 1 ? 1 : 0.5 + (t0 - 0.5) * e.k + e.o, d = (d0 / 0.25) * KN * e.k * e.s;
+    out.push([ax + (bx - ax) * t + nx * d, ay + (by - ay) * t + ny * d]);
+  }
+  return out;
+}
+
+/** The outline of piece (r, c) as a canvas path, its body's top-left at (ox, oy), p px a piece. */
+function trace(g, E, r, c, p, ox = 0, oy = 0) {
+  const n = E.side, H = E.H, V = E.V;
+  const sides = [
+    edge(H[r][c], c, r, c + 1, r, 0, 1), // top, left to right
+    edge(V[r][c + 1], c + 1, r, c + 1, r + 1, 1, 0), // right, down
+    edge(r + 1 < n ? H[r + 1][c] : null, c, r + 1, c + 1, r + 1, 0, 1).reverse(), // bottom, right to left
+    edge(V[r][c], c, r, c, r + 1, 1, 0).reverse(), // left, up
+  ];
+  const X = (q) => ox + (q[0] - c) * p, Y = (q) => oy + (q[1] - r) * p;
+  g.moveTo(X(sides[0][0]), Y(sides[0][0]));
+  for (const s of sides) for (let i = 1; i < s.length; i += 3) g.bezierCurveTo(X(s[i]), Y(s[i]), X(s[i + 1]), Y(s[i + 1]), X(s[i + 2]), Y(s[i + 2]));
+  g.closePath();
+}
+
+/** Its four sides, top, right, bottom, left: 1 a knob out, -1 a hole, 0 flat (the border). */
+function sidesOf(E, r, c) {
+  const H = E.H, V = E.V, n = E.side;
+  return [r > 0 ? -H[r][c].s : 0, c < n - 1 ? V[r][c + 1].s : 0, r < n - 1 ? H[r + 1][c].s : 0, c > 0 ? -V[r][c].s : 0];
+}
+
+/** How far it reaches past its body on each side (px): [top, right, bottom, left]. */
+const reach = (x, p) => x.sides.map((s) => (s > 0 ? KN * p : 0));
+
+/** Draw a piece: the picture clipped to its shape with a soft outline (or, `fill`, just its shape: the glow of its place). */
+function paint(cv, E, x, L, pic, fill = null) {
+  const p = L.p, B = box(p), dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+  cv.width = cv.height = Math.round(B * dpr); cv.style.width = cv.style.height = `${B}px`;
+  const g = cv.getContext('2d'), k = KN * p;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.beginPath(); trace(g, E, x.r, x.c, p, k, k);
+  if (fill) { g.fillStyle = fill; g.fill(); return; }
+  g.save(); g.clip();
+  if (pic) g.drawImage(pic, k - x.c * p, k - x.r * p, L.F, L.F);
+  g.lineWidth = Math.max(2, p * 0.05); g.strokeStyle = 'rgba(255,255,255,0.75)'; g.stroke(); // (half of it shows, inside the clip)
+  g.lineWidth = 1.2; g.strokeStyle = 'rgba(60,40,20,0.35)'; g.stroke();
+  g.restore();
+}
+const box = (p) => Math.round(p * (1 + 2 * KN));
+
+// ------------------------------------------------------------------ the layout
 /**
- * Where the frame and the pile go on a board of w × h: beside or below, whichever gives the bigger frame. The pile needs
- * about the frame's area again (all the pieces together are the frame), so the frame is the size that leaves that.
+ * The frame in the board's top-left corner and a grid of cells in the L-shaped rest (right of it, and below it), one loose
+ * piece per cell. The biggest frame (≤ MAX_FRAME) that leaves at least side² cells; null if none does (a tiny board).
  */
-function arrange(w, h) {
-  const fit = (along, across) => { const k = 1.15, F = (-across + Math.sqrt(across * across + 4 * k * across * along)) / (2 * k); return Math.min(F, across * 0.94, along * 0.62, MAX_FRAME); }; // (across · (along − F) = k · F²)
-  const side = { F: fit(w, h), row: true }, below = { F: fit(h, w), row: false };
-  const L = side.F >= below.F ? side : below, F = L.F;
-  if (L.row) { const gap = (w - F) * 0.06; return { F, fx: gap, fy: (h - F) / 2, pile: { x: F + gap * 2, y: 0, w: w - F - gap * 3, h }, row: true }; }
-  const gap = (h - F) * 0.06;
-  return { F, fx: (w - F) / 2, fy: gap, pile: { x: 0, y: F + gap * 2, w, h: h - F - gap * 3 }, row: false };
+function plan(w, h, side) {
+  const n = side * side;
+  for (let F = Math.min(w, h, MAX_FRAME + 2 * MARGIN) - 2 * MARGIN; F >= side * 16; F -= 2) {
+    const p = Math.floor(F / side), Fp = p * side, c = Math.ceil(p * CELL) + CELL_PX, fx = MARGIN, fy = MARGIN;
+    const free = [], grid = (x0, y0, x1, y1) => {
+      const cols = Math.floor((x1 - x0) / c), rows = Math.floor((y1 - y0) / c);
+      if (cols < 1 || rows < 1) return;
+      const ox = x0 + ((x1 - x0) - cols * c) / 2, oy = y0 + ((y1 - y0) - rows * c) / 2;
+      for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) free.push({ x: Math.round(ox + k * c), y: Math.round(oy + r * c) });
+    };
+    grid(fx + Fp + MARGIN, 0, w, h); // right of the frame, top to bottom
+    grid(0, fy + Fp + MARGIN, fx + Fp + MARGIN, h); // below it
+    if (free.length >= n) return { F: Fp, p, c, fx, fy, free, side, w, h };
+  }
+  return null;
 }
 
-/** Pieces per side on a board of w × h: his level, unless the pieces would be smaller than MIN_PIECE. */
-const fits = (w, h) => Math.max(MIN_SIDE, Math.min(MAX_SIDE, Math.floor(arrange(w, h).F / MIN_PIECE)));
-
-/** The loose pieces, scattered over the pile (a shuffled grid, a little jitter; pieces may overlap on a small board). */
-function scatter(T) {
-  const g = T.g, L = g.lay, P = L.pile, p = L.p, loose = g.pieces.filter((x) => !x.placed);
-  const n = Math.max(1, loose.length);
-  let cols = 1, best = -1; // (the grid whose cells are biggest the short way: least overlap)
-  for (let k = 1; k <= n; k++) { const m = Math.min(P.w / k, P.h / Math.ceil(n / k)); if (m > best + 0.5) { best = m; cols = k; } }
-  const rows = Math.ceil(n / cols);
-  const cw = P.w / cols, ch = P.h / rows, cells = Array.from({ length: cols * rows }, (_, i) => i);
-  for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(T.rnd() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
-  loose.forEach((x, k) => {
-    const c = cells[k], cx = P.x + (c % cols + 0.5) * cw + (T.rnd() - 0.5) * Math.max(0, cw - p) * 0.6, cy = P.y + (Math.floor(c / cols) + 0.5) * ch + (T.rnd() - 0.5) * Math.max(0, ch - p) * 0.6;
-    x.x = Math.max(P.x, Math.min(P.x + P.w - p, cx - p / 2)); x.y = Math.max(P.y, Math.min(P.y + P.h - p, cy - p / 2));
-    x.rot = (T.rnd() - 0.5) * 14;
-  });
+/** The layout for his level on this board: fewer pieces when they would be under MIN_PIECE (or would not all fit). */
+function choose(w, h, want) {
+  for (let s = want; s >= MIN_SIDE; s--) { const L = plan(w, h, s); if (L && L.p >= MIN_PIECE) return L; }
+  return plan(w, h, MIN_SIDE) ?? squeeze(w, h, MIN_SIDE);
 }
 
-function put(x, L) {
-  Object.assign(x.el.style, { left: `${x.x}px`, top: `${x.y}px`, width: `${L.p}px`, height: `${L.p}px`, backgroundSize: `${L.F}px ${L.F}px`,
-    backgroundPosition: `${-x.c * L.p}px ${-x.r * L.p}px`, transform: x.placed || x.el.classList.contains('drag') ? '' : `rotate(${x.rot}deg)` });
+/** A board too small for any grid: the frame on half of it, cells overlapping (never seen on a real screen). */
+function squeeze(w, h, side) {
+  const F0 = Math.max(side * 16, Math.min(w, h) * 0.5), p = Math.floor(F0 / side), c = Math.ceil(p * CELL);
+  const free = []; for (let k = 0; k < side * side; k++) free.push({ x: Math.max(0, w - c - (k % side) * c * 0.5), y: Math.max(0, h - c - Math.floor(k / side) * c * 0.5) });
+  return { F: p * side, p, c, fx: MARGIN, fy: MARGIN, free, side, w, h };
 }
 
 const home = (x, L) => ({ x: L.fx + x.c * L.p, y: L.fy + x.r * L.p });
 
+/** A loose piece's outline box on the board (its body plus the knobs it has): {x0, y0, x1, y1}. */
+function ext(x, L, at = x) { const [t, r, b, l] = reach(x, L.p); return { x0: at.x - l, y0: at.y - t, x1: at.x + L.p + r, y1: at.y + L.p + b }; }
+const overlap = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+const frameBox = (L) => ({ x0: L.fx - 4, y0: L.fy - 4, x1: L.fx + L.F + 4, y1: L.fy + L.F + 4 });
+
+/** Where a piece lies in a cell: its outline in the middle, jittered inside the slack. */
+function inCell(x, L, cell, rnd) {
+  const [t, r, b, l] = reach(x, L.p), w = L.p + l + r, h = L.p + t + b, sx = Math.max(0, L.c - CELL_PX - w), sy = Math.max(0, L.c - CELL_PX - h);
+  return { x: cell.x + CELL_PX / 2 + l + sx * (0.5 + (rnd() - 0.5) * 0.7), y: cell.y + CELL_PX / 2 + t + sy * (0.5 + (rnd() - 0.5) * 0.7) };
+}
+
+/** The loose pieces, one per free cell (shuffled), a little tilted. */
+function scatter(T) {
+  const g = T.g, L = g.lay, loose = g.pieces.filter((x) => !x.placed), cells = L.free.slice();
+  for (let i = cells.length - 1; i > 0; i--) { const j = Math.floor(T.rnd() * (i + 1)); [cells[i], cells[j]] = [cells[j], cells[i]]; }
+  loose.forEach((x, k) => { Object.assign(x, inCell(x, L, cells[k % cells.length], T.rnd)); x.rot = (T.rnd() - 0.5) * 2 * TILT; });
+}
+
+/** The nearest free cell to (px, py): no other loose piece on it (else the least covered one). */
+function freeCell(T, x, px, py) {
+  const g = T.g, L = g.lay, others = g.pieces.filter((y) => !y.placed && y !== x).map((y) => ext(y, L));
+  let best = null, bs = Infinity;
+  for (const cell of L.free) {
+    const at = inCell(x, L, cell, () => 0.5), e = ext(x, L, at);
+    const cover = others.reduce((s, o) => s + overlap(e, o), 0), d = Math.hypot(at.x + L.p / 2 - px, at.y + L.p / 2 - py);
+    const score = cover * 100 + d;
+    if (score < bs) { bs = score; best = at; }
+  }
+  return best;
+}
+
+function put(x, L) {
+  const k = KN * L.p;
+  Object.assign(x.el.style, { left: `${x.x - k}px`, top: `${x.y - k}px`, transform: x.placed || x.el.classList.contains('drag') ? '' : `rotate(${x.rot}deg)` });
+}
+
+// ------------------------------------------------------------------ playing
 /** A finger on a piece: drag it (one finger at a time; a second finger, a whole hand, is ignored). */
 function grab(T, x, e) {
   const g = T.g;
   e.preventDefault();
   if (g.drag && g.drag.id === e.pointerId) release(g); // (its finger came down again: the last lift was lost)
-  if (g.drag || x.placed || g.done) return; // (a second finger)
+  if (g.drag || x.placed || g.done || x.sliding) return; // (a second finger)
   if (!T.touched()) return;
   const B = T.board.getBoundingClientRect();
   g.drag = { x, id: e.pointerId, dx: e.clientX - B.left - x.x, dy: e.clientY - B.top - x.y };
   try { x.el.setPointerCapture(e.pointerId); } catch { /* (a pointer the browser does not know: the window still hears it) */ }
-  x.el.classList.add('drag'); x.el.style.zIndex = String(++g.z);
+  x.el.classList.add('drag'); x.el.classList.remove('wiggle'); x.el.style.zIndex = String(++g.z);
   x.el.style.transition = 'none';
   put(x, g.lay);
   T.game.audio.sfx('tap', { gain: 0.6 });
@@ -113,120 +209,247 @@ function release(g) {
   g.drag = null;
 }
 
-/** The finger lets go: near its place it snaps in; anywhere else it just stays there. */
+/** Slide a loose piece to (to.x, to.y) (a drop on the frame or on another piece; the second hint). */
+function slide(T, x, to, s = 0.3) {
+  const L = T.g.lay;
+  x.x = to.x; x.y = to.y; x.sliding = true;
+  x.el.style.transition = `left ${s}s ease-in-out, top ${s}s ease-in-out, transform ${s}s`;
+  put(x, L);
+  T.after(s + 0.05, () => { x.sliding = false; x.el.style.transition = 'none'; });
+}
+
+/** The finger lets go: near its place it snaps in; on the frame or another piece it slides to a free cell; else it stays. */
 function drop(T, e) {
   const g = T.g, x = g.drag.x, L = g.lay;
   if (e.type !== 'pointercancel') move(T, e);
   release(g);
   x.el.classList.remove('drag');
+  g.sig.drops++;
   const H = home(x, L);
-  if (Math.hypot(x.x - H.x, x.y - H.y) < SNAP * L.p) {
-    x.placed = true; x.x = H.x; x.y = H.y;
-    x.el.classList.add('placed'); x.el.style.zIndex = '1';
-    x.el.style.transition = 'left .18s ease-out, top .18s ease-out, transform .18s';
-    put(x, L);
-    for (const s of g.slots) s.classList.remove('hint');
-    T.game.audio.sfx('pop'); T.after(0.12, () => T.game.audio.sfx('note', { n: Math.min(5, g.pieces.filter((y) => y.placed).length % 6), gain: 0.6 }));
-    T.busy = true; // (a moment: the table's idle hint can come again later)
-    if (g.pieces.every((y) => y.placed)) { T.lookAtHim(); T.after(0.5, () => { g.done = true; T.finish(); }); return; }
-    T.after(0.25, () => { T.busy = false; });
-    T.actor?.play(g.pieces.filter((y) => y.placed).length % 2 ? 'ooh' : 'giggle', true);
-  } else {
-    put(x, L);
-    T.game.audio.sfx('plop', { gain: 0.5 });
+  if (Math.hypot(x.x - H.x, x.y - H.y) < SNAP * L.p) { place(T, x); return; }
+  // (the whole piece back on the board: none half off its edge)
+  const k = KN * L.p;
+  x.x = Math.max(k, Math.min(L.w - L.p - k, x.x)); x.y = Math.max(k, Math.min(L.h - L.p - k, x.y));
+  const e0 = ext(x, L), cx = x.x + L.p / 2, cy = x.y + L.p / 2, F = frameBox(L);
+  const onFrame = cx > F.x0 && cx < F.x1 && cy > F.y0 && cy < F.y1;
+  const onPiece = g.pieces.some((y) => y !== x && !y.placed && overlap(e0, ext(y, L)) > 0.12 * L.p * L.p);
+  const onEdge = overlap(e0, F) > 0.12 * L.p * L.p; // (lying half on the frame: it would hide the picture)
+  if (onFrame) g.sig.miss++; // (the frame, not its place: the mistake the level rule counts)
+  if (onFrame || onPiece || onEdge) { slide(T, x, freeCell(T, x, cx, cy)); T.game.audio.sfx('whoosh', { gain: 0.5 }); return; }
+  put(x, L);
+  T.game.audio.sfx('plop', { gain: 0.5 });
+}
+
+/** In its place: it slides in, pops and sings a note (one higher for each piece), and stays. */
+function place(T, x) {
+  const g = T.g, L = g.lay, H = home(x, L);
+  x.placed = true; x.x = H.x; x.y = H.y;
+  x.el.classList.add('placed'); x.el.classList.remove('wiggle'); x.el.style.zIndex = '1';
+  x.el.style.transition = 'left .18s ease-out, top .18s ease-out, transform .18s';
+  put(x, L);
+  for (const s of g.slots) s.classList.remove('hint');
+  const n = g.pieces.filter((y) => y.placed).length;
+  g.since = 0; g.next = HINT1; g.hint = 0; g.hintX = null; g.sig.placed = n;
+  T.game.audio.sfx('pop'); T.after(0.12, () => T.game.audio.sfx('note', { n: Math.min(5, n % 6), gain: 0.6 }));
+  T.busy = true; // (a moment: the table's idle hint can come again later)
+  if (n === g.pieces.length) { T.lookAtHim(); T.after(0.5, () => { g.done = true; T.finish(); }); return; }
+  T.after(0.25, () => { T.busy = false; });
+  T.actor?.play(n % 2 ? 'ooh' : 'giggle', true);
+}
+
+// ------------------------------------------------------------------ hints (he is stuck)
+/** The piece to hint: one that fits next to pieces already in (a corner or the border first, as a grown-up would). */
+function hintPiece(T) {
+  const g = T.g, n = g.side, at = (r, c) => g.pieces[r * n + c];
+  if (g.hintX && !g.hintX.placed) return g.hintX;
+  let best = null, bs = -1;
+  for (const x of g.pieces) {
+    if (x.placed) continue;
+    const nb = [[x.r - 1, x.c], [x.r + 1, x.c], [x.r, x.c - 1], [x.r, x.c + 1]].filter(([r, c]) => r >= 0 && c >= 0 && r < n && c < n && at(r, c).placed).length;
+    const s = nb * 10 + x.sides.filter((v) => v === 0).length * 3 + T.rnd();
+    if (s > bs) { bs = s; best = x; }
   }
+  return best;
+}
+
+/** The first hint: its place glows (until it is in); the table or this game wiggles the piece. */
+function hint1(T) {
+  const g = T.g, x = hintPiece(T); if (!x) return null;
+  g.hintX = x; g.hint = Math.max(g.hint, 1); g.sig.hints++;
+  for (const s of g.slots) s.classList.remove('hint');
+  g.slots[x.i].classList.add('hint');
+  return x;
+}
+
+/** The second hint: the friend's footprints walk the piece most of the way to its place (not into it: he does the last bit). */
+function hint2(T) {
+  const g = T.g, L = g.lay, x = hintPiece(T); if (!x) return;
+  if (!g.slots[x.i].classList.contains('hint')) { g.slots.forEach((s) => s.classList.remove('hint')); g.slots[x.i].classList.add('hint'); }
+  g.hintX = x; g.hint = 2; g.sig.hints++;
+  const H = home(x, L), dx = x.x - H.x, dy = x.y - H.y, d = Math.hypot(dx, dy), keep = Math.max(0.6 * L.p, d * 0.25);
+  if (d > keep + 4) {
+    const to = { x: H.x + (dx / d) * keep, y: H.y + (dy / d) * keep };
+    // its footprints first, from the piece towards its place
+    for (let i = 0; i < 4; i++) T.after(i * 0.25, () => {
+      const f = el('div', 'jfoot'), q = (i + 1) / 5;
+      f.innerHTML = T.footSvg();
+      Object.assign(f.style, { left: `${x.x + L.p / 2 + (to.x - x.x) * q - L.p * 0.15}px`, top: `${x.y + L.p / 2 + (to.y - x.y) * q - L.p * 0.15 + (i % 2 ? 6 : -6)}px`, width: `${L.p * 0.3}px`, height: `${L.p * 0.3}px`, rotate: `${Math.atan2(to.y - x.y, to.x - x.x) * 180 / Math.PI + 90}deg` });
+      T.board.append(f); T.after(1.6, () => f.remove());
+    });
+    x.el.style.zIndex = String(++g.z);
+    T.after(0.4, () => { if (!x.placed && g.drag?.x !== x && T.g === g) slide(T, x, to, 0.9); });
+  }
+  x.el.classList.remove('wiggle'); void x.el.offsetWidth; x.el.classList.add('wiggle');
+  T.lookAt(x.el); T.actor?.play('peek', true);
+}
+
+// ------------------------------------------------------------------ the picture
+/** Every kind: his own (as he dressed them, their own colours and size), then the kinds he has not hatched (plain). */
+function pool(T) {
+  const G = T.game, own = (G.save.dinos ?? []).map((d) => ({ sp: d.sp, seed: d.seed, stage: G.actors.find((a) => a.data === d)?.stage ?? 2, outfit: d.outfit ?? null, own: true }));
+  const seen = new Set(own.map((o) => o.sp));
+  return [...own.filter((o, i) => own.findIndex((q) => q.sp === o.sp) === i), ...SPECIES_IDS.filter((sp) => !seen.has(sp)).map((sp) => ({ sp, seed: 1, stage: 2, outfit: null, own: false }))];
 }
 
 export default {
   id: 'jigsaw',
   turns: false,
   clean,
-  /** Finished: one step up (from the size he played); left in the middle twice at a size: one step down. */
+  /** Finished: one step up (from the size he played); left in the middle twice at a size: one step down. The signals of every game go into the log. */
   endGame(m, r, o = {}) {
     const played = m._played ?? m.level; delete m._played; // (the size the board played: a phone caps it)
+    const s = m._sig; delete m._sig;
+    if (s) { m.log = [...(Array.isArray(m.log) ? m.log : []), { ...s, t: Math.round(s.t * 10) / 10, left: !!o.left, done: !o.left && r > 0 }].slice(-LOG); }
     if (o.left) { m.left = (m.left | 0) + 1; if (m.left >= 2) { m.level = Math.max(MIN_SIDE, m.level - 1); m.left = 0; } return; }
     m.level = Math.min(MAX_SIDE, played + 1); m.left = 0; m.done = (m.done | 0) + 1;
   },
 
   pic(T) {
     const c = document.createElement('canvas'); c.width = c.height = 192;
-    const g = c.getContext('2d'), a = T.actor;
+    const g = c.getContext('2d'), a = T.actor, E = cut(2, (() => { let i = 0; return () => [0.9, 0.5, 0.2, 0.5, 0.1, 0.5, 0.8, 0.5][i++ % 8]; })());
     g.save(); g.beginPath(); g.roundRect(22, 22, 148, 148, 14); g.clip();
     g.fillStyle = '#9fdcff'; g.fillRect(22, 22, 148, 100); g.fillStyle = '#7cc556'; g.fillRect(22, 112, 148, 60);
     if (a) g.drawImage(T.dinoPic(a.data.sp, a.data.seed, a.stage), 30, 30, 132, 132);
+    g.strokeStyle = '#fff'; g.lineWidth = 4;
+    for (const [r, cc] of [[0, 0], [0, 1], [1, 0]]) { g.beginPath(); trace(g, E, r, cc, 74, 22 + cc * 74, 22 + r * 74); g.stroke(); }
     g.restore();
     g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.roundRect(22, 22, 148, 148, 14); g.stroke();
-    g.beginPath(); g.moveTo(96, 22); g.lineTo(96, 170); g.moveTo(22, 96); g.lineTo(170, 96); g.stroke();
-    // one piece lifted out, at the corner
-    g.save(); g.translate(150, 150); g.rotate(0.25); g.fillStyle = '#fff'; g.fillRect(-30, -30, 60, 60); g.fillStyle = '#7cc556'; g.fillRect(-26, -26, 52, 52); g.restore();
+    // the fourth piece lifted out, knobs and all
+    g.save(); g.translate(128, 132); g.rotate(0.22); g.fillStyle = '#7cc556'; g.strokeStyle = '#fff'; g.lineWidth = 5;
+    g.beginPath(); trace(g, E, 1, 1, 56, 0, 0); g.fill(); g.stroke(); g.restore();
     return c;
   },
 
   start(T, rec) {
-    const g = { want: rec.level, side: 0, pieces: [], slots: [], drag: null, z: 10, done: false, lay: null, pic: picture(T).toDataURL() };
+    const g = { want: rec.level, side: 0, pieces: [], slots: [], drag: null, z: 10, done: false, lay: null, pic: null, rec: null, E: null,
+      since: 0, next: HINT1, hint: 0, hintX: null, sig: null };
     g.frame = el('div', 'jframe');
-    const ghost = el('div', 'jghost'); ghost.style.backgroundImage = `url(${g.pic})`; g.frame.append(ghost);
+    g.ghost = el('canvas', 'jghost'); g.frame.append(g.ghost);
     T.board.append(g.frame);
     return g;
   },
 
   layout(T, w, h) {
     const g = T.g; if (!g) return;
-    const A = arrange(w, h), side = g.side || Math.min(g.want, fits(w, h)); // (the pieces are cut once, at the first layout)
-    const p = Math.floor(A.F / side), L = { ...A, F: p * side, fx: Math.round(A.fx), fy: Math.round(A.fy), p, w, h }; // (whole pixels: no seams between placed pieces)
-    const first = !g.side, turned = g.lay && (g.lay.row !== L.row || Math.abs(g.lay.F - L.F) > 1);
+    const first = !g.side;
+    const L = first ? choose(w, h, g.want) : (plan(w, h, g.side) ?? squeeze(w, h, g.side)); // (the pieces are cut once, at the first layout)
+    const moved = g.lay && (g.lay.p !== L.p || g.lay.w !== w || g.lay.h !== h);
     g.lay = L;
     if (first) {
-      g.side = side; T.rec._played = side;
+      const side = L.side, rec = T.rec;
+      g.side = side; rec._played = side;
+      g.sig = rec._sig = { n: side * side, side, t: 0, placed: 0, hints: 0, miss: 0, drops: 0 };
+      // a new picture, not one of the last ten
+      g.rec = recipe(pool(T), rec.pics ?? [], side, T.rnd);
+      rec.pics = [...(rec.pics ?? []), g.rec.sig].slice(-RECENT);
+      g.pic = draw(g.rec, T.game.icons);
+      g.E = cut(side, T.rnd);
       for (let r = 0; r < side; r++) for (let c = 0; c < side; c++) {
-        const i = r * side + c, s = el('div', 'jslot'); s.dataset.i = i; T.board.append(s); g.slots.push(s);
-        const x = { i, r, c, x: 0, y: 0, rot: 0, placed: false, el: el('div', 'jpiece') };
-        x.el.dataset.i = i; x.el.style.backgroundImage = `url(${g.pic})`; x.el.style.zIndex = String(++g.z);
+        const i = r * side + c, s = el('canvas', 'jslot'); s.dataset.i = i; T.board.append(s); g.slots.push(s);
+        const x = { i, r, c, x: 0, y: 0, rot: 0, placed: false, sides: sidesOf(g.E, r, c), el: el('canvas', 'jpiece') };
+        x.el.dataset.i = i; x.el.style.zIndex = String(++g.z);
         x.el.addEventListener('pointerdown', (e) => grab(T, x, e));
         T.board.append(x.el); g.pieces.push(x);
       }
     }
-    Object.assign(g.frame.style, { left: `${L.fx}px`, top: `${L.fy}px`, width: `${L.F}px`, height: `${L.F}px` });
-    g.slots.forEach((s, i) => Object.assign(s.style, { left: `${L.fx + (i % side) * L.p}px`, top: `${L.fy + Math.floor(i / side) * L.p}px`, width: `${L.p}px`, height: `${L.p}px` }));
-    if (first || turned) scatter(T);
+    if (first || moved) {
+      Object.assign(g.frame.style, { left: `${L.fx}px`, top: `${L.fy}px`, width: `${L.F}px`, height: `${L.F}px` });
+      // the faint picture in the frame, with the pieces' outlines
+      const dpr = Math.min(2, globalThis.devicePixelRatio || 1), q = g.ghost.getContext('2d');
+      g.ghost.width = g.ghost.height = Math.round(L.F * dpr);
+      q.setTransform(dpr, 0, 0, dpr, 0, 0); q.drawImage(g.pic, 0, 0, L.F, L.F);
+      q.lineWidth = 1.5; q.strokeStyle = 'rgba(0,0,0,0.35)';
+      for (const x of g.pieces) { q.beginPath(); trace(q, g.E, x.r, x.c, L.p, x.c * L.p, x.r * L.p); q.stroke(); }
+      const k = KN * L.p;
+      for (const x of g.pieces) {
+        paint(x.el, g.E, x, L, g.pic);
+        const s = g.slots[x.i], H = home(x, L);
+        paint(s, g.E, x, L, null, '#fff3a0');
+        Object.assign(s.style, { left: `${H.x - k}px`, top: `${H.y - k}px` });
+      }
+      scatter(T);
+    }
     for (const x of g.pieces) { if (x.placed) Object.assign(x, home(x, L)); x.el.style.transition = 'none'; put(x, L); }
+  },
+
+  /** The clocks: active time (a gap without a touch counts at most 15 s) and the time since the last piece went in (the hints). */
+  tick(T, dt) {
+    const g = T.g; if (!g?.sig || g.done) return;
+    if (T.idle < 15) g.sig.t += dt;
+    if (g.drag) return; // (never while he drags)
+    g.since += dt;
+    if (g.since < g.next) return;
+    if (g.hint < 1) { const x = hint1(T); if (x) { x.el.classList.remove('wiggle'); void x.el.offsetWidth; x.el.classList.add('wiggle'); T.lookAt(x.el); T.actor?.play('peek', true); } }
+    else hint2(T);
+    g.next = g.since + HINT2; // (the second 25 s after the first, and again every 25 s)
   },
 
   result: (T) => (T.g?.done ? 1 : null),
 
-  /** Idle: the frame's spot for one loose piece glows, and that piece wiggles (the table wiggles what this returns). */
+  /** Idle (the table's 20 s): the first hint (the table wiggles the piece this returns). */
   nudge(T) {
-    const g = T.g, x = g.pieces.find((y) => !y.placed); if (!x || g.drag) return null;
-    for (const s of g.slots) s.classList.remove('hint');
-    g.slots[x.i].classList.add('hint');
+    const g = T.g; if (g.drag || g.done) return null;
+    const x = hint1(T); if (!x) return null;
+    g.next = Math.max(g.next, g.since + HINT2); // (the second hint still waits for the progress clock, and 25 s after this one)
     return x.el;
   },
 
-  /** Done: the picture glows, its name is said, the dinosaur roars. */
+  /** Done: the picture glows, the star of the picture is named, the dinosaur at the table roars. */
   end(T) {
-    const g = T.g, a = T.actor;
+    const g = T.g, a = T.actor, star = g.rec?.cast[0]?.sp ?? a?.data.sp;
     g.frame.classList.add('done');
     for (const x of g.pieces) x.el.classList.add('done');
-    T.after(0.4, () => { T.game.audio.sfx('chime'); if (a) T.game.speech.say(dinoText(a.data.sp).say); });
+    T.after(0.4, () => { T.game.audio.sfx('chime'); if (star) T.game.speech.say(dinoText(star).say); });
     T.after(2.4, () => a?.play('roar', true));
     return 1.8;
   },
 
   stop(T) { if (T.g?.drag) release(T.g); },
 
-  state: (T) => ({ side: T.g.side, want: T.g.want, n: T.g.pieces.length, placed: T.g.pieces.map((x) => x.placed), p: T.g.lay?.p ?? 0, done: T.g.done, drag: T.g.drag ? T.g.drag.x.i : null }),
+  state: (T) => {
+    const g = T.g, L = g.lay;
+    return { side: g.side, want: g.want, n: g.pieces.length, placed: g.pieces.map((x) => x.placed), p: L?.p ?? 0, done: g.done, drag: g.drag ? g.drag.x.i : null,
+      pic: g.rec?.sig ?? null, cast: g.rec?.cast.map((c) => c.sp) ?? [], sides: g.pieces.map((x) => x.sides), hint: g.hint, hintPiece: g.hintX?.i ?? null, since: g.since, sig: g.sig,
+      board: L ? [L.w, L.h] : null, frame: L ? [L.fx, L.fy, L.F] : null, cells: L?.free.length ?? 0, free: L?.free ?? [], cell: L?.c ?? 0, kn: KN,
+      loose: L ? g.pieces.filter((x) => !x.placed).map((x) => ({ i: x.i, ...ext(x, L) })) : [] };
+  },
+
+  _choose: choose, // (for the tests: the layout a board of w × h gets)
 
   css: `
 .gtable .g-jigsaw .jframe { position: absolute; border-radius: 6px; background: #f3e2c4; box-shadow: 0 0 0 8px #e7c48f, 0 0 0 11px #fff6, 0 10px 22px #0005; pointer-events: none; }
-.gtable .g-jigsaw .jghost { position: absolute; inset: 0; background-size: 100% 100%; opacity: .3; filter: grayscale(.4); }
-.gtable .g-jigsaw .jslot { position: absolute; box-shadow: inset 0 0 0 1px #0000001a; pointer-events: none; }
-.gtable .g-jigsaw .jslot.hint { z-index: 2; animation: jhint 0.9s ease-in-out infinite alternate; }
-@keyframes jhint { from { box-shadow: inset 0 0 0 3px #fff8; background: #fff2; } to { box-shadow: inset 0 0 0 6px #fff, 0 0 26px 8px #ffe27a; background: #fff6; } }
-.gtable .g-jigsaw .jpiece { position: absolute; border-radius: 4px; touch-action: none; cursor: grab; box-shadow: 0 0 0 2px #fff, 0 4px 10px #0006; }
-.gtable .g-jigsaw .jpiece.drag { cursor: grabbing; box-shadow: 0 0 0 3px #fff, 0 14px 24px #0007; scale: 1.08; }
-.gtable .g-jigsaw .jpiece.placed { border-radius: 0; box-shadow: none; pointer-events: none; }
+.gtable .g-jigsaw .jghost { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .3; filter: grayscale(.4); }
+.gtable .g-jigsaw .jslot { position: absolute; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.gtable .g-jigsaw .jslot.hint { z-index: 2; opacity: 1; animation: jhint 0.9s ease-in-out infinite alternate; }
+@keyframes jhint { from { opacity: .35; filter: drop-shadow(0 0 4px #fff); } to { opacity: .95; filter: drop-shadow(0 0 16px #ffd53d) drop-shadow(0 0 5px #fff); } }
+.gtable .g-jigsaw .jpiece { position: absolute; touch-action: none; cursor: grab; filter: drop-shadow(0 3px 3px #0006); }
+.gtable .g-jigsaw .jpiece.drag { cursor: grabbing; filter: drop-shadow(0 12px 10px #0007); scale: 1.08; }
+.gtable .g-jigsaw .jpiece.placed { filter: none; pointer-events: none; }
 .gtable .g-jigsaw .jpiece.wiggle { animation: jwiggle .6s ease-in-out 2; }
 @keyframes jwiggle { 25% { translate: 0 -6px; rotate: -8deg; } 75% { translate: 0 -6px; rotate: 8deg; } }
+.gtable .g-jigsaw .jfoot { position: absolute; z-index: 3; pointer-events: none; opacity: .9; animation: jfoot 1.6s ease-out forwards; }
+.gtable .g-jigsaw .jfoot svg { width: 100%; height: 100%; display: block; }
+@keyframes jfoot { from { opacity: 0; scale: .6; } 15% { opacity: .9; scale: 1; } to { opacity: 0; } }
 .gtable .g-jigsaw .jframe.done { box-shadow: 0 0 0 8px #ffd53d, 0 0 0 11px #fff, 0 0 40px 14px #ffe27a; animation: jdone 0.8s ease-in-out infinite alternate; }
 @keyframes jdone { to { box-shadow: 0 0 0 10px #ffd53d, 0 0 0 14px #fff, 0 0 60px 26px #ffe27a; } }
 .gtable .g-jigsaw .jpiece.done { animation: jshine 0.8s ease-in-out infinite alternate; }
