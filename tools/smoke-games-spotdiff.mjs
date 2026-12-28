@@ -27,6 +27,8 @@ export async function steps({ browser, base, check, labPage }) {
   await at(0, d0.x + d0.r * 0.3, d0.y);
   await until(`game.table.actor.emoteName === 'cheer' || game.time - __t0 > 2`, 10000);
   const f1 = await state(`({ found: ${L}.found, rings: document.querySelectorAll('.sdring.on[data-d="0"]').length, stars: document.querySelectorAll('.sdstar.got').length, emote: game.table.actor.emoteName })`);
+  const ringW = await state(`document.querySelector('.sdring.on[data-d="0"]').getBoundingClientRect().width`);
+  check('games lab · spot the difference: the ring round a found one is tight round the thing (smaller than where a finger counts), so it hides no neighbour still to be found', ringW > 20 && ringW < d0.r * 2 - 4, JSON.stringify({ ringW, r: d0.r }));
   await at(1, d0.x, d0.y); // (the same one again, in the other picture: its ring bumps, nothing counts twice)
   const twice = await state(`({ found: ${L}.found, misses: ${L}.misses })`);
   check('games lab · spot the difference: a difference tapped (near its middle) sparkles in both pictures, a star fills, the dinosaur cheers; tapped again it does not count twice',

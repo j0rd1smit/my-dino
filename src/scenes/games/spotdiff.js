@@ -84,7 +84,9 @@ function box(it, W, H, F = frame(W, H)) {
 /** The hit circle of a difference (a hat: the dinosaur's head too). */
 export function spot(dif, items, W, H) {
   const b = box(items[dif.i], W, H);
-  return { x: b.cx, y: b.cy, r: Math.max(MIN_R, Math.max(b.w, b.h) * 0.62) };
+  // r: where a finger counts (generous); ring: the ring drawn once found, tight round the thing itself, so it never
+  // covers a small difference next to it that is still to be found (owner's play test 2: a ring hid a little flower)
+  return { x: b.cx, y: b.cy, r: Math.max(MIN_R, Math.max(b.w, b.h) * 0.62), ring: Math.max(12, Math.max(b.w, b.h) * 0.56 + 3) };
 }
 
 const headAt = new WeakMap();
@@ -175,7 +177,8 @@ function tapAt(T, p, x, y) {
   let best = null;
   for (const d of g.scene.diffs) {
     const s = spot(d, g.scene.items, L.W, L.H), dist = Math.hypot(s.x - x, s.y - y);
-    if (dist <= s.r && (!best || dist < best.dist)) best = { d, dist };
+    // one still to be found beats a found one in reach (a found ring never swallows a tap meant for its neighbour)
+    if (dist <= s.r && (!best || (best.d.found && !d.found) || (best.d.found === d.found && dist < best.dist))) best = { d, dist };
   }
   if (best && !best.d.found) return found(T, best.d);
   if (best) { const r = best.d.rings[p]; r.classList.remove('again'); void r.offsetWidth; r.classList.add('again'); return; } // (found already: its ring bumps)
@@ -212,7 +215,8 @@ function place(T) {
   g.drawn = `${W}x${H}`;
   for (const d of g.scene.diffs) {
     const s = spot(d, g.scene.items, W, H);
-    for (const e of [...d.rings, ...d.hints]) Object.assign(e.style, { left: `${s.x - s.r}px`, top: `${s.y - s.r}px`, width: `${s.r * 2}px`, height: `${s.r * 2}px` });
+    for (const e of d.hints) Object.assign(e.style, { left: `${s.x - s.r}px`, top: `${s.y - s.r}px`, width: `${s.r * 2}px`, height: `${s.r * 2}px` });
+    for (const e of d.rings) Object.assign(e.style, { left: `${s.x - s.ring}px`, top: `${s.y - s.ring}px`, width: `${s.ring * 2}px`, height: `${s.ring * 2}px` });
   }
   const n = g.stars.length, ss = L.ring * 0.9, rw = n * ss + (n - 1) * ss * 0.35;
   g.stars.forEach((e, i) => Object.assign(e.style, { left: `${(L.w - rw) / 2 + i * ss * 1.35}px`, top: `${L.top}px`, width: `${ss}px`, height: `${ss}px` }));
@@ -299,7 +303,7 @@ export default {
 .gtable .g-spotdiff .sdpic > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 .gtable .g-spotdiff .sdring, .gtable .g-spotdiff .sdhint { position: absolute; border-radius: 50%; pointer-events: none; box-sizing: border-box; }
 .gtable .g-spotdiff .sdring { opacity: 0; }
-.gtable .g-spotdiff .sdring.on { opacity: 1; border: 5px solid #ffd53d; box-shadow: 0 0 14px 4px #fff6, inset 0 0 12px 2px #fff8; animation: sdsparkle .7s ease-out; }
+.gtable .g-spotdiff .sdring.on { opacity: .9; border: 3px solid #ffd53d; box-shadow: 0 0 6px 1px #fff8; animation: sdsparkle .7s ease-out; }
 .gtable .g-spotdiff .sdring.on.again { animation: sdbump .35s ease-out; }
 @keyframes sdsparkle { 0% { transform: scale(1.8); opacity: 0; } 50% { transform: scale(.9); opacity: 1; box-shadow: 0 0 30px 14px #fffb; } 100% { transform: none; } }
 @keyframes sdbump { 50% { transform: scale(1.15); } }
