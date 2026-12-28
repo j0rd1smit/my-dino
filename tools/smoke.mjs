@@ -1504,11 +1504,16 @@ check('transfer link restores the park', await state('game.actors.length') === b
     G.save.stars = G.starsNeeded; G._checkMeter(); if (!G.items.balls?.length) G.items.spawnBall(); return 1; })()`;
   const snap = 'JSON.stringify({ xp: game.save.dinos.map((d) => +d.xp.toFixed(3)), stars: game.save.stars, rewards: game.save.rewards, pending: game.here.pending, present: !!game.present || !!game.presentFlying, dinos: game.save.dinos.length, made: window.__made, piles: game.items.poops.length, playT: Math.round(game.save.playT), dayT: Math.round(game.save.dayT), food: game.actors.map((a) => +a.data.needs.food.toFixed(3)), ouch: game.actors.filter((a) => a.data.ouch).length, show: !!game.growShow, arrivals: game.arrivals.length })';
   await state(due);
-  const s0 = await state(snap), p0 = await state('game.actors.map((a) => [a.pos.x, a.pos.z])');
-  await advance(240);
-  const s1 = await state(snap), moved = await state(`game.actors.some((a, i) => Math.hypot(a.pos.x - ${JSON.stringify(p0)}[i][0], a.pos.z - ${JSON.stringify(p0)}[i][1]) > 0.5)`);
+  const s0 = await state(snap);
+  // (how far each one got from where it stood, recorded after every step of the four minutes: where they stand at the end
+  // says little, they wander about a park of a few metres and come back near the start now and then. Read only at the
+  // start and the end, both were back within 0.5 m once in a while (end 0.83 m and 0.3 m after walking 4 m away, #163))
+  const far = await state(`(() => { const p0 = game.actors.map((a) => [a.pos.x, a.pos.z]), far = p0.map(() => 0);
+    for (let i = 0; i < 240 * 20; i++) { game.step(0.05); game.actors.forEach((a, k) => { far[k] = Math.max(far[k], Math.hypot(a.pos.x - p0[k][0], a.pos.z - p0[k][1])); }); }
+    return far.map((d) => +d.toFixed(2)); })()`);
+  const s1 = await state(snap);
   check('…four minutes later nothing grew, hatched, arrived or was wished for, nobody got hungrier', s0 === s1 && await state('game.still'), `(${s0} → ${s1})`);
-  check('…and the park kept living: they wandered about', moved, moved ? '' : JSON.stringify(await state('game.actors.map((a) => [a.data.sp, a.state, a.stateT | 0, a.asleep, a.frozen, a.script && 1, a.outside, +a.pos.x.toFixed(2), +a.pos.z.toFixed(2), a.idleFor && +a.idleFor.toFixed(1)])')));
+  check('…and the park kept living: each of them wandered about (more than 1.5 m from where it stood)', far.length === 2 && far.every((d) => d > 1.5), `(${JSON.stringify(far)} m) ` + (far.every((d) => d > 1.5) ? '' : JSON.stringify(await state('game.actors.map((a) => [a.data.sp, a.state, a.stateT | 0, a.asleep, a.frozen, a.script && 1, a.outside, +a.pos.x.toFixed(2), +a.pos.z.toFixed(2), a.idleFor && +a.idleFor.toFixed(1)])'))));
   // one real touch, on the lawn
   const lawn = await state('(() => { for (const [x, y] of [[512, 430], [400, 470], [620, 470], [512, 520]]) { const r = game._ray(x, y); if (!game._pickActor(r) && !game.items.pick(r) && !game.decor.pick(r) && game._ground(r)) return [x, y]; } return [512, 430]; })()');
   await page.mouse.click(...lawn);

@@ -490,6 +490,10 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   reference to the game's own log (`a.bp.log`) or wrap `setState` and read the list afterwards.
   And a close-up nobody really touches closes by itself after 45 s (`game.idle`): a long stretch
   of API-driven steps in one close-up resets `game.idle`, as a child's touch would (December 2026).
+- **What moved is recorded, not compared at two moments (#163).** "The park kept living" compared where the two
+  dinosaurs stood before and after four minutes: they wander a park of a few metres, and now and then both ended up
+  within 0.5 m of their start after walking 4 m away (a harness of 30 runs saw 0.83 m and 0.3 m). The step now records
+  the farthest each one got during the four minutes and wants every one of them over 1.5 m (they reach 3–5 m).
 - A wait that can run out says why (#121, December 2026). The dump after a timeout shows what
   blocks a trip, a show or a touch (area, travelling, gift box, grow show, flying present, open
   row or pocket, `game.idle`, the age of every finger on the park). A tap that may go nowhere wraps
