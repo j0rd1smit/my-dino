@@ -23,10 +23,13 @@ export async function steps({ browser, base, check, labPage }) {
       b.dispatchEvent(new PointerEvent('pointerdown', o)); b.dispatchEvent(new PointerEvent('pointerup', o)); window.__rushed = ${k}; }; game.every(f); })()`);
   const s0 = await state(L), p0 = await pics();
   const menu = await state('game.table.state.all');
-  check('games lab · who is it: in the menu instead of whose shadow and the fossil dig; level 0: 3 rounds, the dig last; 3 colour pictures; the clue is a side view, never one of the pictures',
-    menu.includes('whois') && !menu.includes('shadow') && !menu.includes('fossil') && s0.level === 0 && s0.rounds === 3 && s0.kinds[2] === 'dig' && s0.kinds.slice(0, 2).every((k) => k !== 'dig')
-      && s0.choices.length === 3 && s0.choices.includes(s0.target) && !p0.same && p0.clueSize[0] !== p0.clueSize[1] && !errs.length,
-    JSON.stringify({ menu, s0: { level: s0.level, kinds: s0.kinds, choices: s0.choices, target: s0.target }, p0, page: errs }));
+  const ring = () => state(`(() => { const r = [...document.querySelectorAll('.gprog > i')], row = document.querySelector('.gprog')?.getBoundingClientRect(), b = game.table.board.getBoundingClientRect();
+    return { n: r.length, on: r.filter((x) => x.classList.contains('on')).length, own: document.querySelectorAll('.g-whois .wring').length, below: !!row && b.top >= row.bottom - 1 }; })()`);
+  const rg0 = await ring(), st0 = await state('({ rung: game.table.state.rung, rec: game.save.games.lv?.whois ?? null, stars: game.save.stars })');
+  check('games lab · who is it: in the menu instead of whose shadow and the fossil dig; its rung comes from the shared level rule (rung 0 for a new save): 3 rounds, the dig last; 3 colour pictures; the clue is a side view, never one of the pictures; the rounds are the table\'s one row of rings (no row of its own)',
+    menu.includes('whois') && !menu.includes('shadow') && !menu.includes('fossil') && st0.rung === 0 && s0.level === 0 && st0.rec && s0.rounds === 3 && s0.kinds[2] === 'dig' && s0.kinds.slice(0, 2).every((k) => k !== 'dig')
+      && s0.choices.length === 3 && s0.choices.includes(s0.target) && !p0.same && p0.clueSize[0] !== p0.clueSize[1] && rg0.n === 3 && rg0.on === 0 && rg0.own === 0 && rg0.below && !errs.length,
+    JSON.stringify({ menu, st0, s0: { level: s0.level, kinds: s0.kinds, choices: s0.choices, target: s0.target }, p0, rg0, page: errs }));
 
   // round 1: he looks, then picks a wrong one (not rushing): it shakes its head, its name is said, it dims; for 1.2 s nothing
   // can be picked (a tap only wiggles); the clue gets easier; then the right one ends the round
@@ -43,11 +46,12 @@ export async function steps({ browser, base, check, labPage }) {
   const said = await state('[...__said]');
   await arm(1);
   await tap(`.wcard[data-i="${ri}"]`);
-  const right = await state(`({ s: ${L}, found: document.querySelector('.wcard[data-i="${ri}"]').classList.contains('found'), rev: !!document.querySelector('.wclue.rev') })`);
-  check('games lab · who is it: a wrong pick shakes its head, says its name and dims; a tap in the next 1.2 s only wiggles; then the right one finishes the round (and the clue shows who it was)',
+  const right = await state(`({ s: ${L}, found: document.querySelector('.wcard[data-i="${ri}"]').classList.contains('found'), rev: !!document.querySelector('.wclue.rev'), sig: game.table.state.sig })`);
+  right.rg = await ring();
+  check('games lab · who is it: a wrong pick shakes its head, says its name and dims; a tap in the next 1.2 s only wiggles; then the right one finishes the round (and the clue shows who it was); the table counted one wrong and one right, and the first ring fills',
     after.no && after.s.faded.includes(s1.choices[wi]) && after.s.locked > 0.8 && !after.s.done && locked.wig && !locked.s.done && locked.s.log[0].wrong === 1
-      && said.includes(await name(s1.choices[wi])) && right.s.done && right.found && right.rev && right.s.log[0].first === false && right.s.log[0].score === 0.25 && !right.s.log[0].rushed,
-    JSON.stringify({ after: { faded: after.s.faded, locked: after.s.locked, no: after.no }, locked: { wig: locked.wig, log: locked.s.log[0] }, said, right: { log: right.s.log[0], found: right.found, rev: right.rev } }));
+      && said.includes(await name(s1.choices[wi])) && right.s.done && right.found && right.rev && right.s.log[0].first === false && !right.s.log[0].rushed && right.sig.wrong === 1 && right.sig.right === 1 && right.rg.on === 1,
+    JSON.stringify({ after: { faded: after.s.faded, locked: after.s.locked, no: after.no }, locked: { wig: locked.wig, log: locked.s.log[0] }, said, right: { log: right.s.log[0], found: right.found, rev: right.rev, sig: right.sig, rg: right.rg } }));
 
   // round 2: random fast taps (a wrong one the moment the pictures come): rushing is not scored, and the next look is longer,
   // the pictures then coming one by one with their names said
@@ -93,19 +97,20 @@ export async function steps({ browser, base, check, labPage }) {
   await until(`!!document.querySelector('.fdino.in') || game.table.state.phase !== 'whois'`, 20000);
   const hop = await state(`({ dino: !!document.querySelector('.fdino.in canvas'), glow: !!document.querySelector('.fbones.glow'), gone: !!document.querySelector('.fsand.gone') })`);
   await until(`game.table.state.phase === 'end'`, 20000);
-  const endA = await state(`({ last: game.table.state.last, rec: game.save.games.whois, result: document.querySelector('.gtable').dataset.result })`);
+  const endA = await state(`({ last: game.table.state.last, rec: game.save.games.whois, result: document.querySelector('.gtable').dataset.result, sig: game.table.state.lastSig, lv: game.save.games.lv.whois, stars: game.save.stars })`);
   check('games lab · who is it: the dig is the last round: waiting slots that fill with light, the pictures pop in only once enough bone (and of the telling part) shows; the right pick blows the sand away and the dinosaur hops in',
     d0.slots === 3 && d0.shown === 0 && !d0.s.on && fr.length >= 1 && fr.every((f, i) => !i || f >= fr[i - 1]) && d1.log[2].gateFrac >= 0.35 && (d1.log[2].gateKey >= 0.4 || d1.log[2].gateFrac >= 0.55)
       && hop.dino && hop.glow && hop.gone && endA.result === 'together' && endA.last?.game === 'whois' && endA.last.r === 1,
     JSON.stringify({ d0: { slots: d0.slots, shown: d0.shown }, fr, gate: d1.log[2], hop, endA: { last: endA.last, result: endA.result } }));
-  check('games lab · who is it: random fast taps: the rushed rounds are not scored, the next look is longer and the pictures then come one by one; his level does not move up',
-    r2.log[1].rushed && r2.log[1].score === null && r3.log[2].rushed && r3.log[2].score === null && r3.extra >= 0.5 && endA.rec.level === 0 && JSON.stringify(endA.rec.recent) === '[0.25]'
-      && endA.rec.played === 1 && JSON.stringify(await state('__bad')) === '[]' && !errs.length,
-    JSON.stringify({ r2: r2.log[1], r3: r3.log[2], extra: r3.extra, rec: endA.rec, bad: await state('__bad'), page: errs }));
+  check('games lab · who is it: random fast taps (two rounds rushed: a wrong pick the moment the pictures come, then mashing): the next look is longer and the pictures then come one by one; the table sees it as tapped at random (fast first picks and the rushing sign): the party plays, but no star, and his rung does not move up',
+    r2.log[1].rushed && r3.log[2].rushed && r3.extra >= 0.5 && endA.sig?.random && endA.sig.why.includes('fast') && endA.sig.why.includes('rush') && endA.sig.done && endA.stars === st0.stars && endA.lv.lv < 0.5
+      && endA.rec.played === 1 && endA.rec.calm === 0 && JSON.stringify(await state('__bad')) === '[]' && !errs.length,
+    JSON.stringify({ r2: r2.log[1], r3: r3.log[2], extra: r3.extra, rec: endA.rec, sig: endA.sig, lv: endA.lv, stars: [st0.stars, endA.stars], bad: await state('__bad'), page: errs }));
 
   // a clean game (each right on the first try, after a look): a level up
   await until(`game.table.state.phase === 'menu'`, 20000);
   await tap('.ggame[data-game="whois"]');
+  const sB = await state('({ rung: game.table.state.rung, stars: game.save.stars })');
   for (let k = 0; k < 3; k++) {
     await until(`${L} && ${L}.at === ${k} && (${L}.on || ${L}.dig?.ready) && !${L}.done`, 30000);
     if ((await state(L)).kind === 'dig') await dig();
@@ -114,48 +119,66 @@ export async function steps({ browser, base, check, labPage }) {
     await tap(`.wcard[data-i="${s.choices.indexOf(s.target)}"]`);
   }
   await until(`game.table.state.phase === 'end'`, 30000);
-  const endB = await state(`game.save.games.whois`);
-  check('games lab · who is it: a clean game (every picture right first time, after a look) moves his level up one, and starts it fresh',
-    endB.level === 1 && endB.recent.length === 0 && endB.played === 2 && JSON.stringify(await state('__bad')) === '[]' && !errs.length, JSON.stringify({ endB, bad: await state('__bad'), page: errs }));
-
-  // the friend: he hesitates (8 s after the pictures came) → it acts the mystery out; a tap on it is "help me" (it acts again)
+  const endB = await state(`({ rec: game.save.games.whois, sig: game.table.state.lastSig, lv: game.save.games.lv.whois, stars: game.save.stars })`);
   await until(`game.table.state.phase === 'menu'`, 20000);
   await tap('.ggame[data-game="whois"]');
   await until(`${L} && ${L}.on`, 20000);
+  const sC = await state('({ rung: game.table.state.rung, level: game.table.state.lab.level })');
+  check('games lab · who is it: a clean game (every picture right first time, after a look) is not random, pays a star and moves him up: the next game is dealt one rung higher',
+    sB.rung === 0 && endB.sig?.done && !endB.sig.random && endB.sig.err === 0 && endB.sig.y > 0 && endB.stars === sB.stars + 1 && endB.lv.lv >= 0.5 && sC.rung === 1 && sC.level === 1
+      && endB.rec.played === 2 && JSON.stringify(await state('__bad')) === '[]' && !errs.length, JSON.stringify({ sB, endB, sC, bad: await state('__bad'), page: errs }));
+
+  // the friend: he hesitates (8 s after the pictures came) → it acts the mystery out; a tap on it is "help me" (it acts again)
   const c0 = await state(L);
   const act = await state(`(async () => (await import('./src/scenes/games/whois-deal.js')).charadeOf(${JSON.stringify(c0.target)}))()`);
   await until(`${L}.charades > 0`, 30000);
   const auto = await state(`({ s: ${L}, emote: game.table.actor.emoteName, since: +(game.table.g.clock - game.table.g.cur.shownAt).toFixed(1) })`);
   await state('window.__t = game.table.g.clock'); await until(`game.table.g.clock - __t > 2.6`, 10000);
-  await state(`game.table.tapScene(game.table.actor)`);
-  const asked = await state(L);
+  // (a real finger on the friend in the 3-D picture: game.js hands the table the dinosaur it hit; the table asks the game, tapDino)
+  const tapFriend = () => state(`(() => { const a = game.table.actor, v = a.model.boneWorld('chest', a.pos.clone()).project(game.camera), r = game.canvas.getBoundingClientRect();
+    const o = { bubbles: true, pointerId: 9, clientX: r.left + (v.x + 1) / 2 * r.width, clientY: r.top + (1 - v.y) / 2 * r.height };
+    game.canvas.dispatchEvent(new PointerEvent('pointerdown', o)); game.canvas.dispatchEvent(new PointerEvent('pointerup', o)); return [Math.round(o.clientX), Math.round(o.clientY)]; })()`);
+  const at = await tapFriend();
+  const asked = await state(`({ s: ${L}, hints: game.table.state.sig.hints, own: Object.prototype.hasOwnProperty.call(game.table, 'tapScene') })`);
   const want = { honk: 'ooh', hops: 'hop' }[act] ?? act;
-  check('games lab · who is it: when he hesitates the friend acts the mystery out (8 s after the pictures came); a tap on the friend asks it again (the round then scores at most a quarter)',
-    level1(c0) && auto.since >= 7.9 && auto.since < 9 && auto.emote === want && auto.s.log[0].charade && asked.charades === 2 && asked.log[0].asked && !errs.length,
-    JSON.stringify({ act, auto: { since: auto.since, emote: auto.emote, log: auto.s.log[0] }, asked: { charades: asked.charades, log: asked.log[0] }, page: errs }));
+  check('games lab · who is it: when he hesitates the friend acts the mystery out (8 s after the pictures came); a finger on the friend asks it again (through the table\'s tapDino hook); each act-out is a hint for the shared rule',
+    level1(c0) && auto.since >= 7.9 && auto.since < 9 && auto.emote === want && auto.s.log[0].charade && asked.s.charades === 2 && asked.s.log[0].asked && asked.hints >= 2 && !asked.own && !errs.length,
+    JSON.stringify({ act, at, auto: { since: auto.since, emote: auto.emote, log: auto.s.log[0] }, asked: { charades: asked.s.charades, log: asked.s.log[0], hints: asked.hints, own: asked.own }, page: errs }));
   // stuck 20 s: the right picture wiggles (the table's nudge)
   await until(`game.table._nudged === true`, 40000);
   const nudge = await state(`({ el: document.querySelector('.wcard.wiggle')?.dataset.sp ?? null, sig: ${L}.log[0].nudged })`);
   check('games lab · who is it: stuck for 20 s, the right picture wiggles (the friend helps)', nudge.el === c0.target && nudge.sig, JSON.stringify(nudge));
+  // (he then picks a wrong one and the right one, and leaves at the next round: two answers, so the leaving counts)
+  const lv0 = await state('game.save.games.lv.whois.lv'), wC = c0.choices.findIndex((sp) => sp !== c0.target);
+  await tap(`.wcard[data-i="${wC}"]`);
+  await until(`${L}.locked === 0`, 10000);
+  await tap(`.wcard[data-i="${c0.choices.indexOf(c0.target)}"]`);
+  await until(`${L}.at === 1 && ${L}.on`, 20000);
   await state('game.hud.xPress()');
   await until(`game.mode === 'play'`, 10000);
-  const left = await state('game.save.games.whois');
-  check('games lab · who is it: left in the middle without a wrong pick: nothing moves yet (twice in a row would be a level up)', left.level === 1 && left.quitClean === 1 && left.played === 2, JSON.stringify(left));
+  const left = await state('({ rec: game.save.games.whois, sig: game.table.lastSig, lv: game.save.games.lv.whois })');
+  check('games lab · who is it: left with the ✕ just after it had to help him (act-outs, the nudge, a wrong pick): the shared rule reads it as too hard, his level goes down; no game counted',
+    left.sig?.left === 'x' && left.sig.acts === 2 && left.sig.struggle && left.sig.hints >= 3 && left.lv.lv < lv0 && left.rec.played === 2, JSON.stringify({ left, lv0 }));
   await ctx.close();
 
-  // layouts: a landscape phone and a tablet (a quick round and the dig); "it's me!" when the mystery is its own kind
-  for (const [w, h] of [[844, 390], [1180, 820]]) {
+  // layouts: a landscape phone, a tablet and a tablet upright (a quick round with 3 pictures and a dig with 4, as at the top
+  // rungs); "it's me!" when the mystery is its own kind
+  for (const [w, h] of [[844, 390], [1180, 820], [820, 1180]]) {
     const P = await labPage({ browser, base, w, h });
     const fits = async () => P.state(`(() => { const b = document.querySelector('.gboard').getBoundingClientRect(), c = game.table.g.cur, V = { w: innerWidth, h: innerHeight };
       const r = (e) => { const x = b.left + e.offsetLeft, y = b.top + e.offsetTop; return { x0: x, y0: y, x1: x + e.offsetWidth, y1: y + e.offsetHeight, s: Math.min(e.offsetWidth, e.offsetHeight) }; }; // (not the rectangle: a picture pops in scaled)
-      const clue = r(c.clue.el), cards = c.cards.map(r), x = document.querySelector('.xbtn')?.getBoundingClientRect();
+      const clue = r(c.clue.el), cards = c.cards.map(r), btn = game.table._btnRect(), row = document.querySelector('.gprog').getBoundingClientRect();
       const inside = (q) => q.x0 >= b.left - 1 && q.y0 >= b.top - 1 && q.x1 <= b.right + 1 && q.y1 <= b.bottom + 1 && q.x1 <= V.w && q.y1 <= V.h;
       const apart = (p, q) => p.x1 <= q.x0 + 1 || q.x1 <= p.x0 + 1 || p.y1 <= q.y0 + 1 || q.y1 <= p.y0 + 1;
-      return { kind: c.R.kind, ok: inside(clue) && cards.every(inside) && cards.every((q) => apart(q, clue)) && cards.every((q, i) => cards.every((p, j) => i === j || apart(p, q))),
-        card: Math.round(Math.min(...cards.map((q) => q.s))), clue: [Math.round(clue.x1 - clue.x0), Math.round(clue.y1 - clue.y0)] }; })()`);
+      const clear = (q) => !btn || apart(q, { x0: btn.left - 4, y0: btn.top - 4, x1: btn.right + 4, y1: btn.bottom + 4 });
+      const rowBox = { x0: row.left, y0: row.top, x1: row.right, y1: row.bottom };
+      return { kind: c.R.kind, n: cards.length, ok: inside(clue) && cards.every(inside) && cards.every((q) => apart(q, clue)) && cards.every((q, i) => cards.every((p, j) => i === j || apart(p, q))),
+        clear: [clue, ...cards, rowBox].every(clear) && [clue, ...cards].every((q) => apart(q, rowBox)), rings: document.querySelectorAll('.gprog > i').length,
+        card: Math.round(Math.min(...cards.map((q) => q.s))), clue: [Math.round(clue.x1 - clue.x0), Math.round(clue.y1 - clue.y0)], board: [Math.round(b.width), Math.round(b.height)],
+        use: +((clue.x1 - clue.x0) * (clue.y1 - clue.y0) / (b.width * b.height)).toFixed(2) }; })()`);
     const trex = '["trex",4,2,null]';
     await P.state(`(async () => { const m = await import('./src/scenes/games/whois.js'); m.forceNext([{ kind: 'shadow', target: ${trex}, choices: [["stegosaurus",1,2,null], ${trex}, ["brachiosaurus",1,2,null]], ob: {}, key: 'head' },
-      { kind: 'dig', target: ["triceratops",1,2,null], choices: [["triceratops",1,2,null], ["stegosaurus",1,2,null], ["trex",4,2,null]], ob: { tilt: 8 }, key: 'head' }]);
+      { kind: 'dig', target: ["triceratops",1,2,null], choices: [["triceratops",1,2,null], ["stegosaurus",1,2,null], ["trex",4,2,null], ["brachiosaurus",1,2,null]], ob: { tilt: 8 }, key: 'head' }]);
       game.table.palmUntil = 0; game.table.start('whois'); })()`);
     await P.until(`game.table.state.lab?.on`, 20000);
     const q = await fits();
@@ -164,8 +187,9 @@ export async function steps({ browser, base, check, labPage }) {
     const me = await P.state('game.table.actor.emoteName');
     await P.until(`game.table.state.lab?.dig?.ready`, 20000);
     const d = await fits();
-    check(`games lab · who is it: on a ${w}×${h} screen the clue and the pictures fit the table without overlapping (pictures ≥ 56 px), the dig too; "it's me!" (a spin) when the mystery is the friend's own kind`,
-      q.ok && d.ok && q.card >= 56 && d.card >= 56 && me === 'spin' && !P.errs.length, JSON.stringify({ q, d, me, page: P.errs }));
+    const min = w < 900 ? 72 : 120; // (big pictures: at least 72 px on a phone, 120 px on a tablet)
+    check(`games lab · who is it: on a ${w}×${h} screen the clue and the pictures fit the table's board without overlapping, under the shared row of rings and clear of the ✕ and the full-screen button (pictures ≥ ${min} px, the clue at least a third of the board), the dig too; "it's me!" (a spin) when the mystery is the friend's own kind`,
+      q.ok && d.ok && q.clear && d.clear && q.rings === 2 && d.n === 4 && q.card >= min && d.card >= min && q.use >= 0.33 && d.use >= 0.33 && me === 'spin' && !P.errs.length, JSON.stringify({ w, h, q, d, me, page: P.errs }));
     await P.ctx.close();
   }
 }

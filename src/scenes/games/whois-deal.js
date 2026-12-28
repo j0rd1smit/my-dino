@@ -1,6 +1,6 @@
-// "Who is it?" (games/whois.js): what a game deals and how his level moves. Pure (no page, no game): the rounds, the
-// look-alike tables and the per-round signals live here so a sim can play them (tools/whois-sim.mjs, in npm run check)
-// and wave 2 can move the level onto the shared skill rule (src/dino/skill.js) by swapping moveLevel() alone.
+// "Who is it?" (games/whois.js): what a game deals, its ladder and its signs for the shared level rule. Pure (no page, no game): the rounds, the
+// look-alike tables, the skill spec and the rushing sign live here so a sim can play them through the shared level rule
+// (src/dino/skill.js; tools/whois-sim.mjs, in npm run check).
 // Design: notes/games/pt2/who-is-it.md (§2 the ladder, §3 the safeguard, §5 the signals); what was built: notes/games/whois.md.
 import { SPECIES_IDS } from '../../dino/species.js';
 
@@ -108,54 +108,45 @@ export function deal(level, own, rnd, prev = []) {
   });
 }
 
-// ------------------------------------------------------------------ the signals and his level (who-is-it.md §5)
-export const RUSH = 0.7; // s: a wrong pick this soon after the choices came is rushing (not scored)
-export const SLOW = 10; // s: a right pick this late counts at most half towards a level up
+// ------------------------------------------------------------------ his level: the shared rule (src/dino/skill.js)
+// The ladder above is the game's rungs; which rung he plays is the table's (T.rung, from save.games.lv.whois). The game
+// reports T.right() (a found one), T.wrong() (each wrong pick), T.hint() (the friend acted the mystery out) and
+// T.progress(round, rounds); the table measures his active time (the pictures there, not the looks: the game is busy then),
+// the taps and how fast the first pick came after the pictures (the reaction-time sign of random tapping).
+export const RUSH = 0.7; // s: a first pick this soon after the pictures came is fast; a fast WRONG one is rushing
+export const CALM = 6; // rounds after a rushed one in which a fast pick is still a sign of guessing
 
 /**
- * One round's signals → its score (or null: not scored). r: { kind, first (right on the first try), wrong (wrong picks),
- * fast (the first pick within RUSH s of the choices), rushed (that first fast pick was wrong), asked (he tapped the friend
- * for help), charade (it acted out on its own), nudged (the table's 20 s nudge), t (s from the choices to the right pick) }.
+ * The skill spec (games/index.js `skill`): expected active seconds per rung (a quick round 3 + 1.5 s a picture once they are
+ * there, the dig about 20 s of digging more), the wrong picks allowed (about one in three rounds is at his level: E = 2 for
+ * 3 rounds, 3 for 4), and what a blind tapper hits: he never taps a dimmed one twice, so with n pictures he is right on
+ * 1 of (n + 1) / 2 picks, 2/(n + 1) (1/n would be the first pick only). start: the first rung of a lab save that played
+ * the older games (wave 1's own level, whose shadow's level, the fossil digs).
  */
-export function scoreRound(r) {
-  if (r.rushed) return null; // (rushing, not a lack of skill: not scored; the next look is longer instead)
-  let s = r.wrong === 0 ? 1 : r.wrong === 1 ? 0.25 : 0;
-  if (r.charade || r.nudged) s = Math.min(s, 0); // (it was shown)
-  if (r.asked) s = Math.min(s, 0.25);
-  if (r.t > SLOW) s = Math.min(s, 0.5);
-  if (r.kind === 'dig') s = Math.min(s, 0.75); // (its choices were dealt one level easier: it can hold him, not lift him)
-  return s;
-}
+export const SKILL = {
+  top: MAX_LEVEL,
+  T: (r) => { const L = lvl(r); return L.rounds * (3 + 1.5 * L.n) + 20; },
+  E: (r) => (lvl(r).rounds >= 4 ? 3 : 2),
+  chance: (r) => 2 / (lvl(r).n + 1),
+  start: (games = {}) => Math.max(0, Math.min(MAX_LEVEL, Math.max(games.whois?.level | 0, games.shadow?.level | 0, Math.floor((games.fossil?.n | 0) / 2) - 1))),
+};
 
 /**
- * Move his level after a game (rec: { level, recent: [scores], quitClean, calm }; rounds: the played rounds' signals). Up one
- * after a clean game (at least 3 scored rounds, each right first time), or when the scored rounds at this level (the last
- * 6) average ≥ 0.75 with at least 5 of them (most right over two games); down one when the last 4 average ≤ 0.45. A new
- * level starts a fresh `recent`. A game with a rushed round never moves him up, and fast right picks are not scored in it
- * nor within 6 rounds after a rushed one (a random tapper is right one time in three, fast: those are guesses; a
- * confident child who never rushes a wrong one keeps his fast right picks). rec.calm counts the rounds since. Left in the middle: with ≥ 2 wrong picks one down (too hard); with none, twice
- * in a row, one up (bored); otherwise nothing. Returns the change (-1, 0, +1).
+ * Who is it's own sign of random play (one more of skill.js's "two of"; the table adds it to randomTapping's signs): a
+ * rushed round (a wrong first pick within RUSH s of the pictures), or a fast first pick while he rushed one within the last
+ * CALM rounds (a random tapper is right one time in three, fast: those are lucky guesses, not knowing; a child who knows
+ * them all and taps at once, never wrongly, keeps his fast picks); two rushed rounds in a game are two signs (random on
+ * their own). log: the rounds' signals; calm: rounds since he last rushed, before this game. Returns [], ['rush'] or
+ * ['rush', 'rush2'].
  */
-export function moveLevel(rec, rounds, { left = false } = {}) {
-  const wrong = rounds.reduce((n, r) => n + (r.wrong ?? 0), 0), rushedGame = rounds.some((r) => r.rushed);
-  const set = (d) => { const to = Math.max(0, Math.min(MAX_LEVEL, rec.level + d)); if (to === rec.level) return 0; rec.level = to; rec.recent = []; return d; };
-  if (left) {
-    if (wrong >= 2) { rec.quitClean = 0; return set(-1); }
-    if (wrong === 0 && rounds.length) { rec.quitClean = (rec.quitClean | 0) + 1; if (rec.quitClean >= 2) { rec.quitClean = 0; return set(1); } }
-    return 0;
+export function rushSigns(log, calm = CALM) {
+  let c = calm, sign = false, rushed = 0;
+  for (const r of log) {
+    if (r.rushed) { sign = true; c = 0; rushed++; continue; }
+    if (r.fast && c < CALM) sign = true;
+    if (r.done) c++;
   }
-  rec.quitClean = 0;
-  const game = [];
-  for (const r of rounds) {
-    rec.calm = r.rushed ? 0 : Math.min(99, (rec.calm ?? 6) + 1); // (rounds since he last rushed a wrong one)
-    if (!r.done || (r.fast && (rushedGame || rec.calm < 6))) continue;
-    const s = scoreRound(r); if (s != null) { rec.recent.push(s); game.push(s); }
-  }
-  rec.recent = rec.recent.slice(-6);
-  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-  const n = rec.recent.length, a = n ? avg(rec.recent) : 0, clean = game.length >= 3 && game.every((x) => x >= 0.75);
-  if (!rushedGame && (clean || (n >= 5 && a >= 0.75))) return set(1); // (a clean game; or most right over two games)
-  const last4 = rec.recent.slice(-4);
-  if (last4.length >= 3 && avg(last4) <= 0.45) return set(-1);
-  return 0;
+  return rushed >= 2 ? ['rush', 'rush2'] : sign ? ['rush'] : []; // (two rounds rushed in one game: he did not look, twice: two signs)
 }
+/** The rounds since he last rushed one, after this game (kept in the game's record). */
+export function calmAfter(log, calm = CALM) { let c = calm; for (const r of log) c = r.rushed ? 0 : r.done ? Math.min(99, c + 1) : c; return c; }

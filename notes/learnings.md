@@ -2418,3 +2418,25 @@ Merging whose shadow and the fossil dig into one game (`notes/games/whois.md`) t
   and that the replay comes ≥ 0.5 s after `listen`.
 - **Random taps in game time:** `game.every(fn)` (with `?fixed=1`) taps a random stone every 12 steps (0.2 s of game
   time), so the mash is the same however slow the machine is; `game.unwatch(fn)` after the end.
+
+## Moving a game onto the shared level rule: who is it? (play test 2, wave 2, 28 Dec 2026)
+
+- **The table can only measure what the game tells it about turns.** The table's reaction time runs from "his turn" (not
+  `T.busy`) to his first tap. Who is it shows a clue for 1.2 s before the pictures come; with `busy` off during that look
+  every reaction included the look and "too fast to look" (median < 0.6 s) could never fire. Keeping `busy` on during the
+  look (and the pictures' pop-in) made the sign real, kept the look out of his active time, and turned taps during the look
+  into "taps while it was not his turn", all from the table's existing code.
+- **"What a blind tap hits" depends on the game's rules.** With 3 pictures and a wrong one dimmed (it cannot be picked
+  again), a blind tapper is right on half his picks, not a third: chance = 2/(n + 1). Using 1/n would have caught him on
+  that sign in 37 % of games instead of 63 %.
+- **A game's own anti-random rule fits the shared rule as a sign, not a veto.** Who is it's rushing rule (a wrong pick the
+  moment the pictures come) became `skill.signs(T)` → `['rush']`, one more of skill.js's "two of"; two rushed rounds in a
+  game are two signs. A veto would also have hit the quick child who knows them all (fast, never wrong).
+- **A quiet random tapper is hard to catch.** One tap a pick, 0.2–1 s after the pictures, nothing else: two signs in about
+  four games of five (whois-sim: a star in 21 % of his games). He never climbs, which matters more; the bound in the sim
+  says so honestly (≤ 25 %) instead of pretending 15 %.
+- **Smearing is not tapping.** The dig's sand carries `data-smear` and the table skips its touches; otherwise quick dabs
+  in the sand read as "more than 3 taps a second".
+- **A rounded remaining time in a test state is a race.** `locked: +(rest).toFixed(2)` reported 0 while 4 ms of the lock
+  were left; a screenshot script tapped in that frame and the pick was ignored. A state that still holds reports ≥ 0.01.
+

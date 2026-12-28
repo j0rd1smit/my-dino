@@ -5,10 +5,11 @@ half behind a bush over three pictures). It **replaces "Whose shadow?" (#172) an
 owner's play test 2 ("the shadow game is far too easy … they all look alike … the skeleton … needs better gameplay, like
 guessing which of the 3 dinos it belongs to … maybe the shadow game and the skeleton game should merge": playtest-2.md).
 Design: [pt2/who-is-it.md](pt2/who-is-it.md) (option A). Code: `src/scenes/games/whois.js` (the game),
-`whois-deal.js` (pure: the deal, the look-alike tables, the signals, the level rule), `whois-pics.js` (the side views),
+`whois-deal.js` (pure: the deal, the look-alike tables, the ladder's skill spec, the rushing sign), `whois-pics.js` (the side views),
 `fossil-draw.js` (the skeleton, the sand, the brush: moved out of the old fossil.js). Tests: `tools/smoke-games-whois.mjs`
 (`GAME=whois node tools/smoke-games.mjs`) and `tools/whois-sim.mjs` (in `npm run check`). Old saves may still hold
 `save.games.shadow` / `save.games.fossil`: left alone (harmless; the first game of who is it starts from their levels).
+**Wave 2 (28 Dec 2026): on the table for games alone and the shared level rule** (below: "His level", "Layout").
 
 ## Why the shadow game was too easy (the cause)
 The shadow card was **the same picture** as the coloured answer (the album portrait filled dark): he matched two identical
@@ -18,12 +19,16 @@ the same model, turned and not trimmed: `dinoSide()`), so he has to know the fri
 round: one mystery, three colour pictures he knows (his own first, in their outfits), not one colour picture and four shadows.
 
 ## How it plays
-- A game is **3 rounds** (4 at levels 5–6): two quick clues, then **the dig** as the finale (always last). Small rings at
-  the top count the rounds (the last one shows a bone); a found dinosaur's picture goes into its ring.
+- A game is **3 rounds** (4 at levels 5–6): two quick clues, then **the dig** as the finale (always last). The table's
+  **shared row of rings** at the top of the board counts the rounds (`T.progress(found, rounds)`, the same row in every game
+  alone; wave 1 had a row of its own with the found dinosaur's picture in its ring and a bone on the last: dropped for the
+  one shared look).
 - Each round: the friend at the table **calls**, and the mystery **answers from behind the clue, muffled**
   (`audio.voiceVia` with a low-pass): atmosphere, and a light hint (look-alikes share a voice preset).
 - **The choices come only after looking:** a quick clue is looked at for 1.2 s, then the pictures pop in one by one
-  (0.25 s apart). A picture can be picked as soon as it is there.
+  (0.25 s apart). A picture can be picked as soon as it is there. For the table the look and the pop-in are **not his turn**
+  (`T.busy`): his active time counts from the last picture, a tap during the look is a tap "while it was not his turn", and
+  the first pick's reaction time is measured from the last picture (skill.js's signs of random tapping).
 - **The right one:** it glows and bounces, the clue turns into the real thing (the shadow fills with colour, the bush slides
   away, the peeker comes all the way out, the close-up zooms out; all hop), a chime, its name, the friend cheers. The next
   round after 2.2 s; after the dig, the table's party for both.
@@ -90,27 +95,42 @@ the missing bones and the boulder use it exactly; on a side view it is the proje
 The mystery is one of his own kinds in about half the rounds; never the same kind twice in a game; the last game's
 targets are not dealt first. Never the same clue kind twice in a row; the level's newest kind comes first.
 
-## His level and the signals (whois-deal.js; for now the game's own record, wave 2 moves it onto the shared rule)
-`save.games.whois = { level, recent: [scores], played, quitClean, calm, last, seeded }`. Per round (`g.log`, in the
-tests' state): `first`, `wrong`, `fast` (the first pick within 0.7 s of the last picture coming), `rushed` (that fast first
-pick was wrong), `asked` (he tapped the friend), `charade` (it acted out on its own), `nudged`, `t` (s to the right pick),
-`gate` (s he looked before the pictures came), and in the dig `gateFrac` / `gateKey` (how much showed then).
-- Score: right first time 1; after one wrong 0.25; after two, or after the charade or the nudge, 0; asked for help at most
-  0.25; slower than 10 s at most 0.5; **the dig at most 0.75** (its pictures were dealt one level easier). A rushed round is
-  not scored; instead the next look is 0.5 s longer (up to 3 s) and the pictures then come one at a time with their names.
-- Up one after **a clean game** (3+ scored rounds, each right first time) or when the last 6 scored rounds at this level
-  average ≥ 0.75 with at least 5 of them; down one when the last 4 average ≤ 0.45. A new level starts `recent` afresh.
-- **Random fast tapping never moves him up:** a game with a rushed round never moves him up, and fast right picks are not
-  scored in it nor in the 6 rounds after a rushed one (`calm`). (Found by the sim: with only the design's "rushed wrong
-  picks are not scored", a fast random tapper's lucky fast right picks were the only rounds scored, all 1, and he
-  climbed to level 2 in a median run.)
-- Left in the middle: with 2+ wrong picks one down (too hard); with none, twice in a row, one up (bored); else nothing.
-- `tools/whois-sim.mjs` (300 runs × 30 games, in `npm run check`), measured 28 Dec 2026: random tappers (fast or slow) stay
-  at level 0 (90th percentile 0); a "body-plan" child (knows the family, not the detail) is right first time on level 0
-  and at 45–52 % on every level from 1 (no level trivial), and settles at level 2 (90th percentile 3–4); a "detail" child
-  and a child who taps at once but never wrongly climb to 6; a child at 85 % on level 0 and 6 points less a level settles
-  at level 4 (60–67 % first time there).
-- The first game in a lab save starts from the higher of the old shadow level and `floor(fossil digs / 2) - 1`.
+## His level: the shared rule (src/dino/skill.js; wave 2, 28 Dec 2026)
+The rungs are the ladder above (0–6); which rung he plays is the table's: `skill.pick` before the game (`T.rung`, kept in
+`save.games.lv.whois`; never more than one rung from the last game; now and then one up to explore), `skill.adapt` after
+it or after he leaves. The game reports, and the table measures the rest (README "His level and signals"):
+- `T.right()` a found one, `T.wrong()` every wrong pick (a tap on a dimmed one only wiggles: not counted), `T.hint()` each
+  time the friend acts the mystery out (on its own after 8–12 s, or when he taps it), `T.progress(found, rounds)`. The
+  table's own 20 s nudge (the right picture wiggles; in the dig the paw and the sparkle) counts itself as a hint.
+- The skill spec (`whois-deal.js` `SKILL`): expected active seconds `rounds × (3 + 1.5 × pictures) + 20` (the dig's digging
+  is active; 42.5 s at rung 0, 56 s at rung 6); mistakes allowed 2 for 3 rounds, 3 for 4 (about one wrong round in three is
+  his level); **chance `2/(pictures + 1)`**: a blind tapper never taps a dimmed one twice, so with 3 pictures he is right on
+  half his picks, not a third (1/n is the first pick only; with 1/3 the "right at chance" sign would catch a random tapper
+  in 37 % of games, with 1/2 in 63 %). `start(save.games)`: the first rung of an old lab save, the higher of wave 1's own
+  level, whose shadow's level and `floor(fossil digs / 2) − 1` (only when there is no record yet).
+- **The dig's sand is never taps** (`data-smear` on the patch: the table skips its touches): smearing is the game, and quick
+  dabs would otherwise look like the "more than 3 taps a second" sign.
+- **The rushing rule stays, as a sign** (`skill.signs`: the table adds a game's own signs to randomTapping's "two of"): a
+  rushed round (a wrong first pick within 0.7 s of the pictures), or a fast first pick within 6 rounds of a rushed one
+  (`calm`, kept in `save.games.whois`), is the sign `rush`; two rushed rounds in one game are two signs (random on their
+  own: he did not look, twice). With the table's "median first pick under 0.6 s", a fast random tapper is caught; a child
+  who knows them all and taps at once, never wrongly, is not (fast alone is one sign). The game's own answer to rushing is
+  unchanged: the next look is 0.5 s longer (up to 1.8 s more) and the pictures then come one at a time with their names.
+- A game tapped at random still ends in the party, but pays no star and never moves him up (the table's rule, #180).
+- Leaving: the table's rule. Fewer than two picks: no information. Left within 30 s of a hint (an act-out, the nudge) or
+  three wrong picks: too hard (down). Left late (2 of 3 rounds found), not struggling: tired, this rung is kept as a cap for
+  a few days.
+- `save.games.whois` keeps only `{ played, calm, last }` (and wave 1's `level`, read once for the first rung).
+- `tools/whois-sim.mjs` (in `npm run check`, under a second) plays 300 runs × 30 games (3 a day) per simulated child through
+  skill.js's pick/adapt/randomTapping with the game's real deal, spec and rushing sign, modelling the table's signals (the
+  look busy, each pick a tap, the reaction from the last picture, the dig no taps). Measured 28 Dec 2026: a quiet random
+  tapper (one tap 0.2–1 s after the pictures) never climbs (90th percentile rung 0) and gets a star in 21 % of games (two
+  signs in four games of five); a masher (taps during the looks too) 0 stars; a slow random tapper stays at rung 0 (he is
+  not caught as random: slow and one tap at a time; his many wrong picks keep him down); a body-plan child is right first
+  time on rung 0 and at 38–53 % from rung 1 and settles at rung 1–2; a detail child and a quick child (never wrong) climb to
+  6 with all their stars; a child at 85 % on rung 0 and 6 points less a rung settles at rung 2 (median; 3 for one in ten).
+- Wave 1's own rule (scored rounds, up after a clean game, down on a low average, the quit counts) is gone; its lesson stays
+  in learnings.md (a rule that skips rushed wrong picks but counts fast right ones rewards random fast tapping).
 
 ## The friend's job
 1. It calls at the start of every round; the mystery answers, muffled.
@@ -122,15 +142,21 @@ pick was wrong), `asked` (he tapped the friend), `charade` (it acted out on its 
    away (he waited 8 s); later it narrows three to two; at level 4 it says only "a crested one". The two new emotes are one
    delimited block in `src/dino/emotes.js`.
 3. It digs along in the dig, looks where he should look after a wrong pick, cheers the right one, "it's me!".
-4. The table's tap on the friend is taken over while the game is on (`T.tapScene` set on the table object in `start`, removed in
-   `stop`): a cleaner `tapDino(T)` hook in table.js would be better once the table's file settles (builder (a) of wave 1
-   changes it now).
+4. A tap on the friend reaches the game through the table's `tapDino(T)` hook (table.js `tapScene`: the dinosaur the finger
+   hit in the 3-D picture is the friend, a game is on and not ending; the game returns true when it took the tap, else the
+   table's hello). Wave 1 overrode `T.tapScene` on the table object instead.
 
 ## Layout
-The game lays itself out in the board rect the table gives (`layout(T, w, h)`), at any size: the rings on top, the clue
-frame big, the pictures in a row under it or a column (or two, for 4) beside it, whichever gives the bigger clue and
-pictures (the dig weighs the patch more). Checked on a 844×390 phone (pictures ≥ 56 px; about 118 px in the dig's row)
-and a 1180×820 tablet (smoke step). The frame's aspect stays between 1.05 and 2.4 (the patch 1.15–2.3).
+The game lays itself out in the board rect the table gives (`layout(T, w, h)`): on the table for games alone that is the
+wide board from the friend's narrow column to the ✕ and the full-screen button, below the shared row of rings (the table
+keeps both buttons clear). The clue frame big, the pictures in a row under it or a column (or two, for 4) beside it,
+whichever gives the bigger clue and pictures (the dig weighs the patch more); pictures at most 200 px. The frame's aspect
+stays between 1.05 and 2.4 (the patch 1.15–2.3). Checked (smoke step, a quick round with 3 pictures and a dig with 4):
+a 844×390 phone (a column beside the clue: pictures 105 px, 76 px with 4 in two columns; the clue 449 × 336 of a 575 × 336
+board), a 1180×820 tablet (a row under it: 200 px, 166 with 4; the clue 730 × 501) and the tablet upright, 820×1180 (the
+friend in a band on top; a row: 200 px, 173 with 4, under a clue 761 × 529, the board's width). The clue takes 69–83 % of
+the board. Screenshots of a whole game on each: the lab scratchpad
+`games-lab/pt2/whois-w2/`.
 
 ## How the skeleton is drawn (fossil-draw.js, unchanged from the fossil dig)
 Not a picture and not a 3-D render: it is drawn in 2-D from the species' own shape data (`SPECIES` in
@@ -169,5 +195,10 @@ Not a picture and not a 3-D render: it is drawn in 2-D from the species' own sha
 ## Learned while building
 - The game's own classes need their own names (`found`, not `right`): `#hud[data-mode="table"] .right > :not(.xbtn)`
   hides the children of any `.right` inside the HUD while the table is open (from whose shadow).
-- A level rule that skips rushed wrong picks but counts fast right ones rewards random fast tapping (see above): judge a
-  rule with simulated children before trusting it.
+- A level rule that skips rushed wrong picks but counts fast right ones rewards random fast tapping (wave 1's own rule;
+  learnings.md): judge a rule with simulated children before trusting it.
+- Wave 2: a game's look before the answers must be "not his turn" for the table (`T.busy`), or every reaction time includes
+  the look and the "too fast to look" sign can never fire; and "what a blind tap hits" depends on the game's rules (a
+  dimmed choice cannot be picked again: 2/(n + 1), not 1/n).
+- A test state that rounds a remaining time (`locked: 0.004 → 0`) lets a test tap one frame too early and hit the lock:
+  report "still holding" as at least 0.01.

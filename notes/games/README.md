@@ -113,7 +113,7 @@ initial version such that I can play test them in dev and give feedback on how t
 
 | Game | Issue | State |
 | --- | --- | --- |
-| Who is it? | #172, #170 | built (`whois.js`, play test 2): **replaces whose shadow and the fossil dig.** One mystery clue (side on: a shadow, behind a bush, peeking out, a baby, a close-up; never the choices' picture) and 3–4 colour pictures that come only after looking; 3 rounds, the dig last (the pictures pop in once enough bone shows); a wrong pick shakes its head, says its name and dims; the friend calls, acts the mystery out and digs along; levels 0–6. Notes: `whois.md` |
+| Who is it? | #172, #170 | built (`whois.js`, play test 2): **replaces whose shadow and the fossil dig.** One mystery clue (side on: a shadow, behind a bush, peeking out, a baby, a close-up; never the choices' picture) and 3–4 colour pictures that come only after looking; 3 rounds, the dig last (the pictures pop in once enough bone shows); a wrong pick shakes its head, says its name and dims; the friend calls, acts the mystery out (a tap on it: the table's `tapDino` hook) and digs along; rungs 0–6 on the shared level rule (wave 2), the table's row of rings. Notes: `whois.md` |
 | Jigsaw | #174 | built (`jigsaw.js`, pictures `jigsaw-pic.js`): a different scene every game (1–3 dinosaurs of any kind posed, a place, time of day, weather, props; the last ten never again), 4/9/16/25/36 real jigsaw pieces (knobs and holes), the frame in a corner and one piece per cell round it, a hint after 45 s without a piece placed; a phone caps it where pieces would be under 44 px. Notes: `jigsaw.md` |
 | Copy the song | #173 | built (`song.js`): 4, 6, 8 or 9 singing stones (each its own colour, note and picture), three tunes that grow a note each, on the shared level rule (8 rungs); the dots of the shared row show the tune and his picks; a wrong note: wah-wah, a big head shake, "listen!", the replay (slower); the end: the dinosaur dances to his tune. Notes: `song.md` |
 | Spot the difference | #171 | built (`spotdiff.js`): two drawn parks (not the 3-D park), 3–5 differences. Notes: `spotdiff.md` |
@@ -136,7 +136,7 @@ wrong, or no right for 30 s, in the last 30 s of active time), `clean`, `today`,
 lower). `tools/skill-sim.mjs` (in `npm run check` and the games section, under a second) checks it piece by piece and
 against nine simulated children with the pass criteria of skill.md section 4; it exits non-zero on a failure.
 
-**How a game uses it** (wave 2 converts the games; copy the song is the first: `song.md`):
+**How a game uses it** (wave 2 converts the games; converted: copy the song (`song.md`), who is it (`whois.md` "His level")):
 1. Report what only the game knows: `T.right()` (a piece placed, a right note, a difference found), `T.wrong()` (a wrong
    stone, a puff on nothing: never shown as a failure, only counted), `T.progress(done, total)`, and `T.hint()` for a
    hint of its own (hide and seek's ladder; the table's 20 s nudge counts itself). `T.progress` in a game alone draws the
@@ -152,6 +152,12 @@ against nine simulated children with the pass criteria of skill.md section 4; it
    why he left (`'x'`, `'sweep'`, `'night'`, `'finished'`), the record in `save.games.lv[id]` (kept by keepUnknown),
    and **a game tapped at random pays no star and no growth** (the party still plays; never a level up).
    `T.state.lastSig` shows the last game's signals (for tests and the owner's calibration).
+4. Optional, for what the table cannot know (added for who is it, wave 2): `skill.start` may be a function of
+   `save.games` (the first rung from an older record); `skill.signs(T)` returns a game's own signs of random play (each
+   counts as one more of the "two of": who is it's rushed picks); a surface he smears carries `data-smear` (its touches are
+   never counted as taps: the dig). A game whose look comes before the answers keeps `T.busy` on during the look, so his
+   active time and the reaction time start when the answers are there. `tapDino(T)`: a tap on the friend during the game,
+   returning true when the game took it.
 Not built yet (skill.md): the dev panel and log, "played again at once", the opponent games' random flag.
 
 ## Documents
@@ -213,7 +219,8 @@ simulator: `adapt-sketch.mjs`, `adapt-sim-sketch.mjs`).
   (roar, stamp, a long neck, a tail swish). Levels 0–6 add one difficulty at a time: look-alikes, a cover, mirrored, a
   baby, a whole family to choose from, 4 choices, close pairs; the dig: turned, a boulder, bones missing. The round kinds
   are data, so two games (option B) stay a menu entry away. **Built in wave 1** (`whois.md`; its level rule was tuned
-  with simulated children, `tools/whois-sim.mjs`).
+  with simulated children, `tools/whois-sim.mjs`); **in wave 2 moved onto the shared level rule and the table for games
+  alone** (its rushing rule kept as a sign of random play; the sim now runs through skill.js).
 - **Games he plays alone have no opponent on screen** (table-ux.md): no badges, no piles, no "won" glow; the board takes
   the room; the friend stays in a narrower column and helps. No choosing a dinosaur for them; the faces move into a
   small strip under the friend, on the menu only (to choose who to play against). The menu becomes a grid of big
