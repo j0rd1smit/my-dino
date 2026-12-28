@@ -341,7 +341,7 @@ export class AudioSys {
       }
       case 'pfft': this._noise(t, 0.16, 260, 0.9, 0.3 * g); this._tone(t, 150, 85, 0.18, 0.16 * g, 'sawtooth'); break; // a small, comical one
       case 'chime': [1568, 1976, 2349, 3136].forEach((f, i) => this._bell(t + i * 0.07, f, 0.9, 0.09 * g)); break; // the crystals: a glassy little run up
-      case 'note': { const f = [523, 587, 659, 784, 880, 1047][Math.max(0, Math.min(5, o.n ?? 0))]; this._bell(t, f, 0.8, 0.15 * g); this._bell(t, f * 2, 0.4, 0.04 * g); break; } // a singing stepping stone (December 2026): o.n 0 … 5, a pentatonic step up each
+      case 'note': { const f = Number.isFinite(o.f) ? o.f : [523, 587, 659, 784, 880, 1047][Math.max(0, Math.min(5, o.n ?? 0))]; this._bell(t, f, 0.8, 0.15 * g); this._bell(t, f * 2, 0.4, 0.04 * g); break; } // a singing stepping stone (December 2026): o.n 0 … 5, a pentatonic step up each (o.f: a frequency of its own, copy the song's 9 stones)
       // (the longer ladder's second wave)
       case 'sea': { // the conch: the soft "whoosh" of the sea, a slow swell up and away
         const c = this.ctx, n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true;

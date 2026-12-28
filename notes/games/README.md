@@ -116,7 +116,7 @@ initial version such that I can play test them in dev and give feedback on how t
 | Whose shadow | #172 | built (`shadow.js`): one dinosaur in colour, 3–4 shadows; a wrong one turns round and says its name. "Where is …?" cut. Notes: `shadow.md` |
 | Fossil dig | #170 | built (`fossil.js`): smear the sand away (a whole hand works), a 2-D skeleton of every species, the living one hops in. Notes: `fossil.md` |
 | Jigsaw | #174 | built (`jigsaw.js`, pictures `jigsaw-pic.js`): a different scene every game (1–3 dinosaurs of any kind posed, a place, time of day, weather, props; the last ten never again), 4/9/16/25/36 real jigsaw pieces (knobs and holes), the frame in a corner and one piece per cell round it, a hint after 45 s without a piece placed; a phone caps it where pieces would be under 44 px. Notes: `jigsaw.md` |
-| Copy the song | #173 | built (`song.js`): four singing stones, a tune of 2–5 notes; a wrong note replays it slower. Notes: `song.md` |
+| Copy the song | #173 | built (`song.js`): 4, 6, 8 or 9 singing stones (each its own colour, note and picture), three tunes that grow a note each, on the shared level rule (8 rungs); the dots of the shared row show the tune and his picks; a wrong note: wah-wah, a big head shake, "listen!", the replay (slower); the end: the dinosaur dances to his tune. Notes: `song.md` |
 | Spot the difference | #171 | built (`spotdiff.js`): two drawn parks (not the 3-D park), 3–5 differences. Notes: `spotdiff.md` |
 | Connect four | #177 | built (`connect4.js`): 7 × 6, the whole column is the button, its moves in `src/dino/connect4.js` (tic-tac-toe's record and steps, starting at its easiest; from s 0.4 it looks one move ahead). Not in opponent-sim yet: by hand, a child tapping at random wins about half at s 0, a third at 0.1, a fifth at 0.3 |
 | Hide and seek | #176 | built (`hide.js`, played in the park: mode 'hide', `game.parkGame`): dark, they hide behind scenery and props that grow for the game, a bit sticking out; the spike's measurements in `hide.md` (`tools/hide-spike.mjs`) |
@@ -136,12 +136,14 @@ wrong, or no right for 30 s, in the last 30 s of active time), `clean`, `today`,
 lower). `tools/skill-sim.mjs` (in `npm run check` and the games section, under a second) checks it piece by piece and
 against nine simulated children with the pass criteria of skill.md section 4; it exits non-zero on a failure.
 
-**How a game uses it** (wave 2 converts the games; none does yet):
+**How a game uses it** (wave 2 converts the games; copy the song is the first: `song.md`):
 1. Report what only the game knows: `T.right()` (a piece placed, a right note, a difference found), `T.wrong()` (a wrong
    stone, a puff on nothing: never shown as a failure, only counted), `T.progress(done, total)`, and `T.hint()` for a
    hint of its own (hide and seek's ladder; the table's 20 s nudge counts itself). `T.progress` in a game alone draws the
    **one shared row of rings** at the top of the board (`.gprog`: done ones filled, the next breathing; the board gets the
-   room below it): drop the game's own row when switching.
+   room below it): drop the game's own row when switching. `T.progress(done, total, { colors, frac })` (optional, added
+   for the song): `colors` a colour per ring when filled (else gold), `frac` the share of the whole game done for his
+   signals when the row counts something smaller (the song's row is the notes of one tune; `frac` is tunes done ÷ 3).
 2. Give the module a `skill` ladder: `{ top, T(rung), E(rung), chance?(rung), stuck?, sweep?, start? }` (the last rung, the
    expected **active** seconds at a rung, the mistakes allowed, what a blind tap hits, seconds without a `T.right()` before
    the table's hint — the jigsaw's 45 s —, seconds untouched before the sweep, the first rung). Read the rung in
@@ -227,7 +229,7 @@ simulator: `adapt-sketch.mjs`, `adapt-sim-sketch.mjs`).
   their staircase.
 - **Copy the song**: 4, then 6, 8, 9 stones on higher levels; a row of dots shows the tune's length and how far he is;
   a wrong note: a soft comic "wah-wah", a big head shake, then "listen!" (a look and a paw at the first stone) before the
-  replay; done: the dinosaur dances to his tune.
+  replay; done: the dinosaur dances to his tune. **Built** (wave 2, 28 Dec 2026: `song.md`).
 - **Jigsaw**: a different picture every game (any species, pose, stage, outfit, place, time of day; many), real jigsaw
   pieces with knobs and holes, the frame in a corner and the pieces laid out round it without overlap, and a hint
   after 45 s without a piece placed (the friend's footprints walk to a piece's place, the place glows). **Built** (wave 1 (d), 28 Dec 2026; the walk is the second hint, 25 s after the first: `jigsaw.md`).

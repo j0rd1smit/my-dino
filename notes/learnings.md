@@ -2385,3 +2385,18 @@ file. Two adversarial reviews (structure, break) then found what the per-game te
   (`#hud:is(…) .top .right > .full` beats `#hud[data-mode="hide"] .right > :not(.xbtn)`).
 - **Re-aiming the camera when a column changes width**: `frame()` records the box it framed for (`_framed`); `_reframe()`
   does the frame + cut + flash + audience only when the box differs, so `seat()` → `showMenu()` costs nothing extra.
+
+## Copy the song on the shared level rule (play test 2, wave 2, 28 Dec 2026)
+- **A game that plays something before his turn must be busy from the first frame.** The table's `_next()` sets
+  `busy = false` right after `start()`; the song waited 0.6 s before its tune, and those taps counted as his turn (a
+  ready tap and a reaction time for the random-tapping check). Now `start()` schedules `play()` with `T.after(0, …)` and a
+  longer lead, so `T.busy` is on from the first frame.
+- **`T.progress` inside `start()` lays the table out before `T.g` exists** (the row arrives, the board shrinks). Calling
+  it there is right (the stones never jump when the row comes later), but `layout()` must tolerate a missing or stale
+  `T.g` (`if (!g?.stones) return`).
+- **Test short emotes through the game's own log, not by polling `actor.emoteName`.** A 0.4 s nod is over between two
+  page polls on a loaded machine. The song logs each beat (`miss`, `wahwah`, `headshake`, `listen`, `replay`, `yes`,
+  `dance`, `beat`) with the game time and the emote that is really playing just after `play()`; the step checks the order
+  and that the replay comes ≥ 0.5 s after `listen`.
+- **Random taps in game time:** `game.every(fn)` (with `?fixed=1`) taps a random stone every 12 steps (0.2 s of game
+  time), so the mash is the same however slow the machine is; `game.unwatch(fn)` after the end.

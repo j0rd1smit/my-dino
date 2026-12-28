@@ -1,54 +1,73 @@
-# Copy the song (#173): the first lab version (28 Dec 2026)
+# Copy the song (#173)
 
 **Status: a lab game, only at the games table in a test slot (`/?try=games`).** Code: `src/scenes/games/song.js`;
-smoke steps: `tools/smoke-games-song.mjs` (`GAME=song node tools/smoke-games.mjs`).
+smoke steps: `tools/smoke-games-song.mjs` (`GAME=song node tools/smoke-games.mjs`, on a phone 844 × 390).
+First version 28 Dec 2026; reworked the same day after the owner's play test 2 (`playtest-2.md` section G; the
+brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
 
 ## How it plays
-- Played *together* (`turns: false`): he copies, the dinosaur at the table listens along and cheers. No loser.
-- Four big round stones on the table, in the colours of the park's singing stepping stones (red, yellow, green, blue:
-  decor.js `stones`), each with that stone's own note (audio.js `note`, n 0, 2, 3, 4 of the same pentatonic scale).
-  On a wide board they lie in a gentle zig-zag row, otherwise 2 × 2: whichever gives the bigger stones (at most 210 px;
-  on a phone in landscape about 140 px, on a tablet about 210 px).
-- The stones play a tune: each lights up (bigger, a white ring and a glow), sings its note and a little ♪ floats up; the
-  dinosaur looks at each stone as it sings (and a note floats over its head at the first).
-- Then it is his turn: each tap lights and sings that stone, and the dinosaur looks at it.
-  - Right all the way: one of the three dots above the stones turns gold, a twinkle, the dinosaur cheers (or hops), and
-    the stones play **the same tune with one note more** (Simon-style: it grows, so he only has to remember the new note).
-  - A wrong note: it still sings (it is his note), no buzzer; the dinosaur tilts its head (`peek`), and the stones play
-    the same tune again, **35 % slower each replay**. Nothing is lost: same tune, same dots.
-  - While the tune plays, a tap on a stone gives only a very soft boop and does nothing.
-- **A game is 3 tunes.** When a tune has been played again twice and he misses once more (three tries), the game ends
-  kindly anyway: the same party as a finished game (the table's `_endTogether`: confetti from both sides, the dinosaur
-  cheers and hops), then a happy run up all four stones.
-- Idle on his turn (the table's 20 s): the stone he should tap next glows (pulses a white ring and its colour) and
-  wiggles; the dinosaur peeks at it. The table's 45 s sweep puts the game away as for any game.
-- A game takes about 30–60 s.
+- Played *together* (`turns: false`): he copies, the dinosaur at the table listens along, nods, and cheers. No loser.
+- **Singing stones on the table: 4, 6, 8 or 9** (his level, below). Each has its own colour, note and picture (for
+  colour-blind eyes too; no letters), low to high in rainbow order, one pentatonic scale over two octaves so no two
+  clash: red heart G4, orange sun A4, yellow star C5, green leaf D5, teal drop E5, blue moon G5, purple flower A5, pink
+  cloud C6, white diamond D6. Four are the park's stepping-stone colours (red, yellow, green, blue); six add orange and
+  purple; eight teal and pink; nine the white one. The notes go through `sfx('note', { f })`.
+- Layout: the grid that gives the biggest stones (at most 210 px): 4 in a gentle zig-zag row or 2 × 2, 6 in 3 × 2 or
+  2 × 3, 8 in 4 × 2 or 2 × 4, 9 in 3 × 3; low notes on the left and the bottom row. On a phone (844 × 390) 9 stones are
+  about 94 px, 8 about 100 px; on a tablet 9 are about 178 px. Checked ≥ 64 px and inside the board for every rung.
+- **The dots** (owner: "visual feedback of how many items are in the sequence, how far along you are and which you
+  pick"): the table's one shared row (`T.progress`), one dot a note of the tune. While the stones sing, each dot fills in
+  the colour of its stone (he sees the length before his turn); at his turn they empty and the first breathes; each tap
+  fills the next one in the colour of the stone he picked (right or wrong). The row grows a dot with each tune.
+- His turn: each tap lights and sings that stone. A right note: the dinosaur gives a small nod (`yes`, 0.4 s, new in
+  emotes.js). Right all the way: a twinkle, a cheer or a hop, the stones echo his tune fast (0.22 s a note: "that was
+  your song!"), and the stones play **the same tune with one note more**.
+- **A wrong note** (owner: "not clear enough … the dino should shake its head excessively and then something to pull
+  his attention to show here it comes again"; emotions.md 2a): the stone wobbles and dims; 0.1 s a soft comic
+  `wahwah` (never a buzzer); 0.25 s `headshake` (three big swings, its own "no"); 1.45 s `listen` (eyes wide, a paw up
+  or a nod, `ready`'s ding-ding) with a look at him and, 0.3 s later, at the first stone of the tune; the stones shimmer
+  once low to high and the first one glows a moment longer; 2.4 s the tune again, 35 % slower (the first note 0.25 s
+  later). The second miss of the same tune: `headshake2` (two swings), the replay at 2.0 s. The third: no head shake (it
+  never escalates), a curious `tilt`, and the game ends kindly (the same party). Nothing is lost: same tune, same dots.
+- While the tune plays (and in the first frame before it), a tap only boops softly; the table counts it as "not his
+  turn" (`T.busy`), which is one of the random-tapping signs.
+- **The end** (owner: "as reward the dino does a dance on his music"; emotions.md 2b): after the table's cheer and hop
+  (2.25 s) the dinosaur `groove`s while the stones play his whole last tune at 0.5 s a note, a bounce and a lean
+  towards each stone as it sings (`a._beatT = 0`, `a._beatSide` from the stone's side of the board), then a run up all
+  the stones. Only for a game he copied and did not tap at random (then only the run up); a kind ending gets the run up.
+  The song keeps the friend's **wide column** (`wideFriend: true`): its feelings are half this game (the head shake,
+  the listen, the dance), and on a phone the dinosaur's face then fills its column; 9 stones still fit.
+- Idle on his turn (the table's 20 s): the stone he should tap next glows and wiggles; the dinosaur peeks at it (a hint
+  for his signals). The table's 45 s sweep puts the game away.
+- A game is 3 tunes, about 30–60 s.
 
-## Difficulty
-- His level is the first tune's length: **2 → 5** (`save.games.song = { level, played }`).
-- All three tunes copied: level + 1 (so the first tune of the next game is one note longer; the third tune of a game is
-  level + 2 notes, up to 7).
-- The game ended kindly before even the first tune was copied: level − 1 (never below 2). Ended kindly after one or two
-  tunes: the level stays. Leaving in the middle changes nothing.
-- A tune never has the same stone twice in a row (easier to follow for a three-year-old; Simon allows it).
+## His level: the shared rule (`src/dino/skill.js`; README "His level and signals")
+- `skill` spec: 8 rungs, `top: 7`. Rung → [stones, the first tune's length]: 0 [4, 2], 1 [4, 3], 2 [6, 2], 3 [6, 3],
+  4 [8, 3], 5 [8, 4], 6 [9, 4], 7 [9, 5] (skill.md 3.1: when the stones go up, the tune gets one note shorter; the 3
+  tunes of a game are that length, +1, +2).
+- `T(rung)` = Σ over the 3 tunes of (1.5 + p·length) s, p = 0.9 / 1.1 / 1.3 / 1.4 s a note at 4 / 6 / 8 / 9 stones (his
+  turns only: the tune playing is busy time). `E` = 3 mistakes (a wrong note, which is a replay). `chance` = 1 / stones.
+- The game reports `T.right()` per right note, `T.wrong()` per wrong one, and `T.progress(done, len, { colors, frac })`
+  with `frac` = tunes done ÷ 3 (leaving during the third tune after two copied = tired, skill.md). Its own level moves
+  are gone; `save.games.song` keeps only `played` (an old `level` is dropped), the level is `save.games.lv.song`.
+- A game of random fast taps (the smoke step taps a random stone every 0.2 s of game time) is flagged by the table (taps
+  while the tune plays and too fast to look): the party plays, no star, never a level up. A clean game levels up.
 
-## Cut from this first version
-- The dinosaur does not dance the long `dance` emote between tunes (4.2 s is too long a wait); it cheers or hops. The
-  big party at the end is the table's.
-- No tempo or rhythm: every note is the same length (a real rhythm would be a later step).
-- Not a park game on his own stepping stones (the issue's other idea): only at the table.
+## Shared files touched (small, delimited)
+- `table.js` `progress(done, total, opts)`: optional `colors` and `frac` (README "His level and signals").
+- `css/style.css` `.gprog > i.on`: `background: var(--c, #ffd53d)` (a ring's own colour).
+- `engine/audio.js` `note`: an optional `o.f` frequency (the park's stones keep `n` 0 … 5).
+- `dino/emotes.js`: `yes` (a 0.4 s nod).
+
+## Not done (yet)
+- The dinosaur modelling slowing down after random taps (skill.md 2.3: a mash during the tune makes it cover its ears).
+- No rhythm: every note is the same length. Not a park game on his own stepping stones.
+- The lean direction of `groove` was not checked by eye on every species (it follows the stone's side of the board).
 
 ## What to look at in the play test
-- Is 2 notes the right start, and 3 tunes a good length for a game? Is the "one more note" growth too fast?
-- Is the tune too fast the first time (0.62 s between notes)? Slower replays: noticeable enough?
-- Does he understand that it is his turn after the tune (nothing but the stones going quiet and the dinosaur looking at
-  him tells him)? A hint hand or the dinosaur's nod might be needed in the tutorial.
-- Is a wrong note's "play it again" clear enough without any sound of its own, or does he think nothing happened?
-- The ending after three misses: does it feel like a party or like being stopped?
-- Colours: four is enough for him? (Two of the park's five stones, orange, are left out: the orange and the red were
-  too close side by side.)
-
-## Open questions
-- Should the level also come down after two kind endings in a row at the same level (now only when not even the first
-  tune was copied)?
-- A fifth stone at a higher level?
+- Is the wrong-note beat (2.4 s) clear now, and not too long? Does the head shake read on a phone, where the head turns
+  partly out of its column?
+- Do the coloured dots help him see "how long" and "which I picked"? On a phone they are small (about 22 px).
+- The stone count going up (4 → 6 at rung 2): does he cope with more stones and a shorter tune at once?
+- The end dance: long enough, too long (the menu comes about 8–10 s after his last note)?
+- Are the pictures in the stones helpful or distracting? Are orange/red and teal/blue/green distinct enough for him?

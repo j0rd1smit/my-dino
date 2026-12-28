@@ -835,16 +835,19 @@ export class Table {
   /**
    * How far the game is: done of total. In a game alone it also draws ONE shared row of rings at the top of the board
    * (the same look and place in every game, in place of a row of its own): done ones filled, the next one breathing.
+   * opts (optional): colors, a colour for each ring when filled (copy the song: the stone he tapped; else gold); frac, the
+   * share of the whole game done for his signals, when the row counts something smaller (the song: the notes of one tune).
    */
-  progress(done, total) {
+  progress(done, total, opts = null) {
     const s = this._sig; if (!s) return;
     const was = s.done;
     s.done = Math.max(0, Math.min(done, total)); s.total = Math.max(0, total);
+    s.frac = Number.isFinite(opts?.frac) ? Math.max(0, Math.min(1, opts.frac)) : null;
     if (!this.solo || !this.root) return;
     const fresh = !this.prog || this.prog.childElementCount !== s.total;
     if (!this.prog) { this.prog = el('div', 'gprog'); this.root.append(this.prog); }
     if (fresh) { this.prog.innerHTML = ''; for (let i = 0; i < s.total; i++) this.prog.append(el('i')); }
-    [...this.prog.children].forEach((r, i) => { r.classList.toggle('on', i < s.done); r.classList.toggle('next', i === s.done); if (i < s.done && i >= was && !fresh) { r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop'); } });
+    [...this.prog.children].forEach((r, i) => { const c = opts?.colors?.[i]; if (c) r.style.setProperty('--c', c); else r.style.removeProperty('--c'); r.classList.toggle('on', i < s.done); r.classList.toggle('next', i === s.done); if (i < s.done && i >= was && !fresh) { r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop'); } });
     if (fresh) this.layout();
   }
 
@@ -855,7 +858,7 @@ export class Table {
     this._sig = null;
     const rnd = SK.randomTapping({ taps: s.taps, right: s.right, wrong: s.wrong, reacts: s.reacts, chance: P?.skill?.chance?.(this.rung) ?? null });
     const sig = { game: s.k, rung: this.rung, explore: this.explore, done: why === 'finished', t: +s.active.toFixed(1), err: s.wrong, right: s.right, hints: s.hints, acts: s.right + s.wrong,
-      progress: s.total ? s.done / s.total : 0, left: why, struggle: SK.struggling(s.ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length };
+      progress: s.frac ?? (s.total ? s.done / s.total : 0), left: why, struggle: SK.struggling(s.ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length };
     this.lastSig = sig;
     if (!P?.skill || P.turns) return null;
     const a = this.game.save.games.lv?.[s.k];

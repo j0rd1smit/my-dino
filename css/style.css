@@ -620,7 +620,7 @@ svg { width: 100%; height: 100%; display: block; }
 .gprog { position: absolute; display: flex; justify-content: center; align-items: center; gap: calc(var(--rs, 30px) * .35); pointer-events: none; z-index: 1; }
 .gtable:not(.solo) .gprog { display: none; }
 .gprog > i { width: var(--rs, 30px); height: var(--rs, 30px); border-radius: 50%; box-shadow: inset 0 0 0 calc(var(--rs, 30px) * .14) #ffffffcc; background: #0002; }
-.gprog > i.on { background: #ffd53d; box-shadow: inset 0 0 0 calc(var(--rs, 30px) * .14) #fff, 0 0 10px 2px #ffe27a88; }
+.gprog > i.on { background: var(--c, #ffd53d); box-shadow: inset 0 0 0 calc(var(--rs, 30px) * .14) #fff, 0 0 10px 2px #ffe27a88; }
 .gprog > i.next { animation: gbreathe 2.2s ease-in-out infinite; background: #ffffff44; }
 .gprog > i.pop { animation: pop .35s ease-out; }
 .gtable:not([data-phase="menu"]) .gmenu > div { display: none; }

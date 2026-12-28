@@ -441,6 +441,11 @@ export const EMOTES = {
   headshake: shakeEmote(3, 1.2), // copy the song, a wrong note: an exaggerated "no-no-no", three big swings of the head (keyed on lookYaw, much more than `shake`)
   headshake2: shakeEmote(2, 0.8), // (the second wrong note in the same tune: two swings; the third has none)
 
+  yes: { // copy the song, a right note: a small quick nod ("yes!"), the answer to the head shake
+    dur: 0.4,
+    tick(a, u) { const P = a.model.pose; P.nod = 0.8 * bump(u, 0, 1); P.lidL = 0.5 * bump(u, 0, 1); P.tailWag = 0.6; },
+  },
+
   listen: { // "listen! here it comes again": up straight, eyes wide, paw up (no arm: a nod), "ding-ding". The game moves the look: him for 0.3 s, then the first stone
     dur: 0.8,
     start(a) { a.game.audio.sfx('ready'); },
