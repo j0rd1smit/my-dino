@@ -6,10 +6,16 @@
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { readFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { gameWait } from './smoke-lib.mjs';
 
 /** ctx: { browser, base, check }. */
 export async function gamesSteps({ browser, base, check }) {
+  // 0. the shared level rule of the games he plays alone (dino/skill.js), page-free: its unit checks and simulated children
+  const sim = spawnSync(process.execPath, [fileURLToPath(new URL('./skill-sim.mjs', import.meta.url))], { encoding: 'utf8' });
+  check('games lab: the shared level rule (dino/skill.js) passes its unit checks and finds every simulated child\'s level; a random tapper stays at the bottom without stars (tools/skill-sim.mjs)',
+    sim.status === 0, (sim.stdout + sim.stderr).split('\n').filter((l) => /FAIL|Error/.test(l)).join(' | '));
   // 1. the child's own park (no slot), with a save that lists the lab: nothing of it shows
   const own = await browser.newContext({ viewport: { width: 1000, height: 640 } });
   const op = await own.newPage();
@@ -230,6 +236,45 @@ async function tableUxSteps({ browser, base, check }) {
     await until(`game.table.state.phase === 'menu'`, 20000);
     const back = await state(`(() => { const T = game.table, a = T.actor, v = a.model.boneWorld('head', a.pos.clone()).project(game.camera); return { col: T._box().x1, head: +v.x.toFixed(2) }; })()`);
     check(`games lab · the table (${dev}): back at the menu the friend's column is wide again`, back.col === two.col && back.head > -0.95 && back.head < 2 * back.col - 1, JSON.stringify(back));
+    if (dev === 'tablet') { // his signals and the shared level rule (dino/skill.js), through a stand-in skill spec on a game alone
+      const K = JSON.stringify(solo);
+      const begin = `(game.table.showMenu(), game.table.palmUntil = 0, game.table.start(${K}), 1)`;
+      // (the stand-in spec goes on the game's module for this page only: set while a game is on, it counts from the next start)
+      await state(`(game.table.showMenu(), game.table.palmUntil = 0, game.table.start(${K}), game.table.plugin.skill = { top: 4, T: () => 30, E: () => 3, chance: () => 0.25, stuck: 2 }, game.save.games.lv = {}, game.save.games.stars = null, 1)`);
+      await state(begin);
+      await until(`game.table.state.kind === ${K} && game.table.state.turn === 0 && !game.table.state.busy`, 10000);
+      const p0 = await state(`(() => { const T = game.table; const b0 = T.board.getBoundingClientRect().top; T.right(); T.wrong(); T.progress(1, 3);
+        const box = ${BOX}, rings = [...document.querySelectorAll('.gprog > i')]; return { rung: T.state.rung, rec: !!game.save.games.lv[${K}], rings: rings.length, on: rings.filter((r) => r.classList.contains('on')).length, row: box(document.querySelector('.gprog')), b0: Math.round(b0), b1: Math.round(T.board.getBoundingClientRect().top), sig: T.state.sig }; })()`);
+      await state('window.__t0 = game.time');
+      await until(`game.table.state.sig?.hints >= 1 || game.time > __t0 + 12`, 20000);
+      const stuck = await state(`game.table.state.sig`);
+      check('games lab · the table: a game alone reports right, wrong and progress (one shared row of rings at the top of the board, the board below it); a game with a skill spec gets its rung from the shared rule; no progress for a while gives a hint (the progress clock)',
+        p0.rung === 0 && p0.rec && p0.rings === 3 && p0.on === 1 && p0.row && p0.b1 >= p0.row[3] && p0.b1 > p0.b0 && p0.sig.right === 1 && p0.sig.wrong === 1 && stuck.hints >= 1 && !errs.length, JSON.stringify({ p0, stuck, page: errs }));
+      // finished calmly: his level moves, a star; then a mash (fast taps at chance): the party, but no star, never up
+      await state(begin);
+      await until(`game.table.state.kind === ${K}`, 10000);
+      const calm = await state(`(() => { const T = game.table, s0 = game.save.stars; for (let i = 0; i < 3; i++) T.right(); T.progress(3, 3); T.finish(); return { s0, stars: game.save.stars, sig: T.state.lastSig, lv: game.save.games.lv[${K}].lv }; })()`);
+      await until(`game.table.state.phase === 'menu'`, 20000);
+      await state(begin);
+      await until(`game.table.state.kind === ${K}`, 10000);
+      const mash = await state(`(() => { const T = game.table, s0 = game.save.stars, lv0 = game.save.games.lv[${K}].lv; T.busy = false; T.turn = 0;
+        for (let i = 0; i < 14; i++) T.board.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5 }));
+        T.right(); for (let i = 0; i < 8; i++) T.wrong(); T.finish(); return { s0, stars: game.save.stars, sig: T.state.lastSig, lv0, lv: game.save.games.lv[${K}].lv, phase: T.state.phase }; })()`);
+      check('games lab · the table: a game alone finished calmly moves his level and pays a star; tapped at random it still ends in the party but pays no star and never moves him up',
+        calm.sig?.done && calm.sig.left === 'finished' && !calm.sig.random && calm.stars === calm.s0 + 1 && calm.lv > 0 && mash.sig?.random && mash.phase === 'end' && mash.stars === mash.s0 && mash.lv <= mash.lv0, JSON.stringify({ calm, mash }));
+      await until(`game.table.state.phase === 'menu'`, 20000);
+      // why he left: the idle sweep, the ✕
+      await state(begin);
+      await until(`game.table.state.kind === ${K}`, 10000);
+      await state(`(game.table.idle = 999, 1)`);
+      await until(`game.table.state.phase === 'menu'`, 10000);
+      const sweep = await state(`game.table.state.lastSig?.left`);
+      await state(begin);
+      await until(`game.table.state.kind === ${K}`, 10000);
+      await state(`(game.table.right(), game.table.right(), game.hud.xPress(), 1)`);
+      const x = await state(`game.table.lastSig?.left`);
+      check('games lab · the table: why he left is measured: the idle sweep, the ✕', sweep === 'sweep' && x === 'x', JSON.stringify({ sweep, x }));
+    }
     if (dev === 'phone') { // hide and seek in the park: the same button under the ✕; no hider lies under either
       await state(`(game.table.palmUntil = 0, game.table.start('hide'), 1)`);
       await until(`game.mode === 'hide' && game.parkGame?.phase === 'seek'`, 40000);

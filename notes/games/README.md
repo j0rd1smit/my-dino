@@ -118,6 +118,31 @@ jigsaw's window listeners, the lab loaded in every child's game, records swapped
 during the shadow party, hide and seek alone in a place); left for later: memory and tic-tac-toe as plugins, splitting
 `fossil.js`/`hide.js`, small shared helpers, connect four in opponent-sim, and the owner's question below.
 
+## His level and signals in the games he plays alone (`src/dino/skill.js`, play test 2)
+The shared level rule of `pt2/skill.md` (from its sketch), for the `turns: false` games; the opponent games keep their
+staircase (`opponent.js`). Pure: `pick(rec, spec, today, rnd)` before a game, `adapt(rec, sig, spec)` after it,
+`randomTapping({ taps, right, wrong, chance, reacts })` (at least two of: > 3 taps a second over 3 s, right at chance + 0.15
+over ≥ 6 answers, ≥ 4 taps while it was not his turn, a median reaction under 0.6 s), `struggling(ev, now)` (a hint, three
+wrong, or no right for 30 s, in the last 30 s of active time), `clean`, `today`, `decay` (days away: less sure, a warm-up
+lower). `tools/skill-sim.mjs` (in `npm run check` and the games section, under a second) checks it piece by piece and
+against nine simulated children with the pass criteria of skill.md section 4; it exits non-zero on a failure.
+
+**How a game uses it** (wave 2 converts the games; none does yet):
+1. Report what only the game knows: `T.right()` (a piece placed, a right note, a difference found), `T.wrong()` (a wrong
+   stone, a puff on nothing: never shown as a failure, only counted), `T.progress(done, total)`, and `T.hint()` for a
+   hint of its own (hide and seek's ladder; the table's 20 s nudge counts itself). `T.progress` in a game alone draws the
+   **one shared row of rings** at the top of the board (`.gprog`: done ones filled, the next breathing; the board gets the
+   room below it): drop the game's own row when switching.
+2. Give the module a `skill` ladder: `{ top, T(rung), E(rung), chance?(rung), stuck?, sweep?, start? }` (the last rung, the
+   expected **active** seconds at a rung, the mistakes allowed, what a blind tap hits, seconds without a `T.right()` before
+   the table's hint — the jigsaw's 45 s —, seconds untouched before the sweep, the first rung). Read the rung in
+   `start(T, rec)` from `T.rung` (and `T.explore`) instead of a level of its own; drop its own `endGame` level moves.
+3. The table does the rest: active time (his turn, not busy; a gap counts at most 15 s), taps and reaction times, hints,
+   why he left (`'x'`, `'sweep'`, `'night'`, `'finished'`), the record in `save.games.lv[id]` (kept by keepUnknown),
+   and **a game tapped at random pays no star and no growth** (the party still plays; never a level up).
+   `T.state.lastSig` shows the last game's signals (for tests and the owner's calibration).
+Not built yet (skill.md): the dev panel and log, "played again at once", the opponent games' random flag.
+
 ## Documents
 - [design.md](design.md): the first design (fit, games ranked, the opponent, the flag). [critique.md](critique.md): its critique.
 - [review-ux.md](review-ux.md), [review-design.md](review-design.md): the UX and game-design reviews of the first build.

@@ -27,6 +27,10 @@
 //   stop(T)    optional: the game is put away (ended, left, the table closed): remove what it put outside T.board
 //              (listeners on the window, …). Prefer T.after to timers of its own: those are dropped by the table.
 //   state(T)   a plain object for the tests
+//   wideFriend optional (turns: false): keep the friend's wide column (a game alone gets a narrower one, the board the room)
+//   skill      optional (turns: false): its ladder for the shared level rule (src/dino/skill.js; notes/games/README.md,
+//              "His level"): { top, T(rung), E(rung), chance?(rung), stuck?, sweep?, start? }. The table picks the rung
+//              before start (T.rung) and moves his record after the end or a leave (save.games.lv[id]).
 // What the table gives it (T): T.game, T.actor (the dinosaur), T.board, T.mine / T.theirs (the badges with their piles),
 // T.rnd(), T.after(s, fn) (dropped when the game ends), T.lookAt(el), T.lookAtHim(), T.nope(el) (a tap that cannot do
 // anything now: it wiggles), T.touched() (a tap of his: the idle clock starts again; false while a palm rests on the table),
@@ -34,6 +38,11 @@
 // T.myMarkPic() (his mark, a canvas), T.footSvg() (its footprint), T.pics(n) (n pictures of dinosaurs, his own first),
 // T.dinoPic(sp, seed, stage) (a picture of one), T.rec (its record). A finger moving on the table resets the idle clock
 // by itself: a game need not touch T.idle.
+// His signals (every game; the table measures active time, taps and why he left by itself): T.right() a right step,
+// T.wrong() a wrong one (only counted, never shown as failing), T.hint() a hint of its own (the table's nudge counts
+// itself), T.progress(done, total) how far (in a game alone it draws the one shared row of rings at the top of the board),
+// T.placed() his piece is on the board (his mark locks), T.rung / T.explore (the rung to play, with a skill spec),
+// T.solo (no opponent on the screen).
 // Rules (CLAUDE.md, notes/games/README.md): no words; big targets; every tap answers; short (a game of a minute or two);
 // the dinosaur goes easy and finds his level; its feelings show (the table plays them at the end).
 

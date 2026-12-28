@@ -18,6 +18,7 @@
 import * as THREE from '../three.js';
 import { t, dinoText } from '../engine/i18n.js';
 import * as O from '../dino/opponent.js';
+import * as SK from '../dino/skill.js';
 import { SPECIES_IDS } from '../dino/species.js';
 // The lab's own games load only when the table first opens (only in a test slot): a child's game never loads them, and an
 // error in one cannot touch his park (structure review, 28 Dec 2026)
@@ -34,6 +35,7 @@ const allGames = () => [...GAMES, ...LAB_GAMES.filter((id) => PLUGINS[id])].map(
 const MENU_MAX = 240, MENU_MIN = 72; // px: a menu picture (the grid gives the biggest that fit, never a scroll)
 const MENU_IDLE = 30; // seconds untouched at the table's menu: back to where he came from
 const NUDGE = 20, SWEEP = 45; // his turn untouched: a card wiggles; then the game is put away (no result)
+const GAP_MAX = 15; // s: a gap without a touch counts at most this much active time (his signals: skill.md 1.3)
 const SHOW_MISS = 1.6, SHOW_DINO_MISS = 2.0, SHOW_PAIR = 1.1; // seconds two turned cards stay up
 const PALM_MS = 150; // two fingers down this close together: a palm (neither counts); a finger resting longer blocks nothing
 const END_T = 4.6; // seconds the end of a game shows (the winner's side, his pile counted out loud) before the menu
@@ -128,6 +130,7 @@ export class Table {
       if (this.downs.some((d) => d.id !== e.pointerId)) this.palmUntil = now + 400;
       this.downs.push({ id: e.pointerId, t: now });
       this.idle = 0; G.idle = 0; this._nudged = false;
+      this._tapSig(e);
     }, true);
     // (a finger moving on the table is play too: digging, dragging a piece; the games need not touch the idle clocks)
     this.root.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { this.idle = 0; G.idle = 0; } }, true);
@@ -175,7 +178,7 @@ export class Table {
 
   close() {
     if (!this.root) return;
-    this._leaveGame();
+    this._leaveGame(this.game.night ? 'night' : 'x');
     this._stopPlugin();
     if (this.actor) this._release(this.actor);
     removeEventListener('resize', this._resize);
@@ -261,6 +264,7 @@ export class Table {
     this.marker.classList.remove('on');
     this._sides(null);
     this.menu.innerHTML = ''; this.faces.innerHTML = '';
+    if (this.prog) { this.prog.remove(); this.prog = null; }
     if (this.via === 'park') {
       for (const a of G.actors.filter((x) => !x.removed && !x.asleep && x.data.area === G.save.area)) {
         const f = el('button', `gface${a === this.actor ? ' cur' : ''}`);
@@ -401,6 +405,7 @@ export class Table {
     for (const p of this.root.querySelectorAll('.pile')) p.innerHTML = '';
     this._showMark(); // (his badge: his mark, in both games; a tap changes it)
     const P = PLUGINS[k];
+    this._sigStart(k);
     if (P) {
       this.root.dataset.lab = k;
       this.board.className = `gboard g-${k}`;
@@ -643,7 +648,8 @@ export class Table {
     this._confetti(B.stack ? { x: R.width * 0.3, y: R.height * B.y1 } : { x: R.width * B.x1, y: R.height * 0.42 });
     G.audio.sfx('twinkle'); A.play('cheer', true); this._after(1.3, () => A.play('hop', true));
     const extra = P.end?.(this, r) ?? 0;
-    this._payStar();
+    // (his level moves; a game tapped at random pays no star and no growth in the lab: the party still plays, #180)
+    if (this._sigEnd('finished')?.star !== false) this._payStar();
     this._after(Math.max(END_T - 1, 2.6 + extra), () => { delete this.root.dataset.result; this.showMenu(k); });
   }
 
@@ -669,14 +675,95 @@ export class Table {
     }
   }
 
-  /** He leaves in the middle of a game (the ✕, night, walking away): no result shown; behind, it counts as a loss. */
-  _leaveGame() {
+  /** He leaves in the middle of a game (why: 'x' the ✕, 'night', 'sweep' walking away): no result shown; behind, it counts as a loss. */
+  _leaveGame(why = 'x') {
     if (!this.kind || !this.g || this.root?.dataset.phase === 'end') return;
+    this._sigEnd(why);
     this._stopPlugin();
     if (this.plugin) { this.plugin.endGame?.(this.rec, this.plugin.result(this) ?? 0, { left: true }); this.kind = null; this.g = null; return; }
     const r = this.kind === 'memory' ? O.result(this.g) : (O.tttOver(this.g.b) ? O.tttResult(this.g.b) : 0);
     O.endGame(this.rec, r, { left: true, played: this.g.s });
     this.kind = null; this.g = null;
+  }
+
+  // ------------------------------------------------------------------ his signals and the level rule (skill.md; dino/skill.js)
+  // Every game: the table measures his active time (his turn, not busy; a gap without a touch counts at most GAP_MAX s),
+  // every tap and how fast it came after his turn opened, the hints, and why he left ('x', 'sweep', 'night', 'finished').
+  // A game reports what only it knows: T.right(), T.wrong(), T.progress(done, total), T.hint() (a hint of its own).
+  // A game alone with a `skill` spec ({ top, T, E, chance?, stuck?, sweep? }) gets its rung from the shared rule before it
+  // starts (T.rung, T.explore) and its record moves after it (save.games.lv[id]); a game tapped at random pays no star.
+
+  _sigStart(k) {
+    const P = PLUGINS[k];
+    this._sig = { k, active: 0, right: 0, wrong: 0, hints: 0, done: 0, total: 0, taps: [], reacts: [], ev: [], ready: false, readyAt: null, lastRight: 0, stuckHint: false };
+    this.rung = null; this.explore = false;
+    if (P?.skill && !P.turns) {
+      const S = this.game.save.games, lv = (S.lv = S.lv && typeof S.lv === 'object' ? S.lv : {});
+      const a = (lv[k] = SK.clean(lv[k], P.skill.start ?? 0)), p = SK.pick(a, P.skill, SK.today(), this.rnd);
+      this.rung = p.rung; this.explore = p.explore;
+    }
+    if (this.prog) { this.prog.remove(); this.prog = null; }
+  }
+
+  _tapSig(e) {
+    const s = this._sig;
+    if (!s || !this.kind || this.root.dataset.phase === 'end' || this._palm() || !this.board.contains(e.target)) return;
+    const ready = this.turn === 0 && !this.busy, t = this.game.time;
+    s.taps.push({ t, ready });
+    if (ready && s.readyAt != null) { s.reacts.push(t - s.readyAt); s.readyAt = null; }
+  }
+
+  _sigTick(dt) {
+    const s = this._sig;
+    if (!s || !this.kind || this.root.dataset.phase === 'end') return;
+    const ready = this.turn === 0 && !this.busy;
+    if (ready && !s.ready) s.readyAt = this.game.time;
+    s.ready = ready;
+    if (!ready) return;
+    if (this.idle < GAP_MAX) s.active += dt;
+    // the progress clock: busy but not getting anywhere is stuck too (the owner's "45 s and no action" for the jigsaw)
+    const stuck = this.plugin?.skill?.stuck;
+    if (stuck && !s.stuckHint && s.active - s.lastRight > stuck) { s.stuckHint = true; this._nudge(); }
+  }
+
+  /** A right step (a piece placed, a right note, a difference found, …): the progress clock starts again. */
+  right() { const s = this._sig; if (!s) return; s.right++; s.lastRight = s.active; s.stuckHint = false; s.ev.push({ t: s.active, k: 'right' }); }
+  /** A wrong step (a wrong stone, a puff on nothing, a wrong pick). Never shown as a failure: only counted. */
+  wrong() { const s = this._sig; if (!s) return; s.wrong++; s.ev.push({ t: s.active, k: 'wrong' }); }
+  /** A hint was given (the table's nudge counts itself; a game's own hints, like hide and seek's ladder, call this). */
+  hint() { const s = this._sig; if (!s) return; s.hints++; s.ev.push({ t: s.active, k: 'hint' }); }
+  /**
+   * How far the game is: done of total. In a game alone it also draws ONE shared row of rings at the top of the board
+   * (the same look and place in every game, in place of a row of its own): done ones filled, the next one breathing.
+   */
+  progress(done, total) {
+    const s = this._sig; if (!s) return;
+    const was = s.done;
+    s.done = Math.max(0, Math.min(done, total)); s.total = Math.max(0, total);
+    if (!this.solo || !this.root) return;
+    const fresh = !this.prog || this.prog.childElementCount !== s.total;
+    if (!this.prog) { this.prog = el('div', 'gprog'); this.root.append(this.prog); }
+    if (fresh) { this.prog.innerHTML = ''; for (let i = 0; i < s.total; i++) this.prog.append(el('i')); }
+    [...this.prog.children].forEach((r, i) => { r.classList.toggle('on', i < s.done); r.classList.toggle('next', i === s.done); if (i < s.done && i >= was && !fresh) { r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop'); } });
+    if (fresh) this.layout();
+  }
+
+  /** The game ended or he left: his signals, and (a game alone with a skill spec) his level moves. Returns adapt's answer or null. */
+  _sigEnd(why) {
+    const s = this._sig, P = this.plugin;
+    if (!s || s.k !== this.kind) return null;
+    this._sig = null;
+    const rnd = SK.randomTapping({ taps: s.taps, right: s.right, wrong: s.wrong, reacts: s.reacts, chance: P?.skill?.chance?.(this.rung) ?? null });
+    const sig = { game: s.k, rung: this.rung, explore: this.explore, done: why === 'finished', t: +s.active.toFixed(1), err: s.wrong, right: s.right, hints: s.hints, acts: s.right + s.wrong,
+      progress: s.total ? s.done / s.total : 0, left: why, struggle: SK.struggling(s.ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length };
+    this.lastSig = sig;
+    if (!P?.skill || P.turns) return null;
+    const a = this.game.save.games.lv?.[s.k];
+    if (!a) return null;
+    const res = SK.adapt(a, sig, P.skill);
+    sig.y = +res.y.toFixed(2); sig.lv = +a.lv.toFixed(2);
+    this.game.persistSoon?.();
+    return res;
   }
 
   // ------------------------------------------------------------------ every frame
@@ -688,13 +775,14 @@ export class Table {
     if (this.plugin && this.root.dataset.phase !== 'end') this.plugin.tick?.(this, dt);
     if (this.kind && this.turn === 0 && !this.busy) {
       if (this.idle > NUDGE && !this._nudged) { this._nudged = true; this._nudge(); }
-      if (this.idle > SWEEP) { this._leaveGame(); this.actor?.play('yawn', true); this.showMenu(); }
+      if (this.idle > (this.plugin?.skill?.sweep ?? SWEEP)) { this._leaveGame('sweep'); this.actor?.play('yawn', true); this.showMenu(); }
     } else this._nudged = false;
+    this._sigTick(dt);
     if (!this.kind && this.idle > MENU_IDLE) G.closeTable();
   }
 
   _nudge() {
-    if (this.plugin) { const c = this.plugin.nudge?.(this); if (c) { c.classList.remove('wiggle'); void c.offsetWidth; c.classList.add('wiggle'); this._lookAt(c); this.actor?.play('peek', true); } return; }
+    if (this.plugin) { const c = this.plugin.nudge?.(this); if (c) { c.classList.remove('wiggle'); void c.offsetWidth; c.classList.add('wiggle'); this._lookAt(c); this.actor?.play('peek', true); this.hint(); } return; }
     const list = this.kind === 'memory' ? this.cards.filter((_, i) => !this.g.gone[i]) : this.cells.filter((_, i) => this.g.b[i] == null);
     const c = list[Math.floor(this.rnd() * list.length)];
     if (!c) return;
@@ -751,14 +839,21 @@ export class Table {
     const xr = this._btnRect(), xTop = B.stack ? y0 + pad : Math.max(pad, (xr?.bottom || Math.min(96, H * 0.2)) + Math.max(16, H * 0.025));
     let bx = x0 + side + 12, bw = W - bx - side - 12;
     const by = y0 + pad, bh = H - y0 - pad * 2;
+    let byy = by, bhh = bh;
     if (solo) { // alone: no badges, no piles; the board from the friend's column to the ✕ (or the edge, where the ✕ is over the dinosaur)
       bx = x0 + pad + (B.stack ? 0 : 6);
       bw = (xr && xr.bottom + pad > by ? xr.left - pad : W - pad) - bx;
+      if (this.prog) { // the shared progress row at the top of the board (T.progress): the board below it
+        const ph = Math.round(Math.max(24, Math.min(44, H * 0.075))), n = this.prog.childElementCount || 1, rs = Math.min(ph, (bw - 8) / (n * 1.35));
+        Object.assign(this.prog.style, { left: `${bx}px`, top: `${by}px`, width: `${bw}px`, height: `${ph}px` });
+        this.prog.style.setProperty('--rs', `${Math.floor(rs)}px`);
+        byy = by + ph + Math.round(pad * 0.6); bhh = bh - (byy - by);
+      }
     }
     this.root.classList.toggle('solo', solo);
     this.root.style.setProperty('--x0', `${x0}px`); this.root.style.setProperty('--y0', `${y0}px`);
     this.root.dataset.stack = B.stack ? '1' : '';
-    Object.assign(this.board.style, { left: `${bx}px`, top: `${by}px`, width: `${bw}px`, height: `${bh}px` });
+    Object.assign(this.board.style, { left: `${bx}px`, top: `${byy}px`, width: `${bw}px`, height: `${bhh}px` });
     Object.assign(this.theirs.style, { left: `${x0 + 6}px`, top: `${by}px`, width: `${side}px`, height: `${bh}px` });
     Object.assign(this.mine.style, { left: `${W - side - 6}px`, top: `${xTop}px`, width: `${side}px`, height: `${H - xTop - pad}px` });
     Object.assign(this.fade.style, { left: '0px', top: '0px', width: `${B.stack ? W : x0}px`, height: `${B.stack ? y0 : H}px` });
@@ -781,7 +876,7 @@ export class Table {
       this.root.style.setProperty('--cw', `${pc}px`);
       this._cw = pc;
     } else if (this.plugin) {
-      this.plugin.layout(this, bw, bh);
+      this.plugin.layout(this, bw, bhh);
     } else if (this.kind === 'ttt') {
       const S = Math.min(bw, bh, MAX_TTT) * 0.98, c = S / 3, cx = (bw - S) / 2, cy = (bh - S) / 2;
       this.cells.forEach((e, i) => Object.assign(e.style, { left: `${cx + (i % 3) * c}px`, top: `${cy + Math.floor(i / 3) * c}px`, width: `${c}px`, height: `${c}px` }));
@@ -844,6 +939,8 @@ export class Table {
     return { via: this.via, kind: this.kind, actor: this.actor?.data.id ?? null, turn: this.turn, busy: !!this.busy, phase: this.root?.dataset.phase,
       faces: this.kind === 'memory' ? [...this.g.faces] : null, gone: this.kind === 'memory' ? [...this.g.gone] : null, board: this.kind === 'ttt' ? [...this.g.b] : null,
       score: this.kind === 'memory' ? [...this.g.score] : null, last: this.last ?? null, games: this.game.save.games ?? null,
-      lab: this.plugin && this.g ? this.plugin.state(this) : null, all: allGames(), kinds: Object.fromEntries(allGames().map((id) => [id, kindOf(id)])) };
+      lab: this.plugin && this.g ? this.plugin.state(this) : null, all: allGames(), kinds: Object.fromEntries(allGames().map((id) => [id, kindOf(id)])),
+      solo: this.solo, locked: !!this.locked, rung: this.rung ?? null, lastSig: this.lastSig ?? null,
+      sig: this._sig ? { active: +this._sig.active.toFixed(2), right: this._sig.right, wrong: this._sig.wrong, hints: this._sig.hints, done: this._sig.done, total: this._sig.total, taps: this._sig.taps.length } : null };
   }
 }
