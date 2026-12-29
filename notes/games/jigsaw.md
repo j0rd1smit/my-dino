@@ -40,6 +40,11 @@ of the plan in `README.md`).
   - on the frame anywhere else, half on the frame, or on another loose piece: it slides to the nearest free cell (a
     soft whoosh, no failure sound): wrong pieces never cover the faint picture or each other;
   - anywhere else on the table: it stays where he put it (a soft plop), pulled fully onto the board.
+- **A sliding piece can be caught** (#201, review pt3 J3: the finger used to be ignored): a finger on a piece that is
+  sliding (off the frame, or walked over by the friend) takes it where it is drawn at that moment (`slidAt`: the slide's
+  ease-in-out on the game's clock), and it is dropped as any other piece; only tapped, it goes on to where it was sliding
+  (no mistake, never left half on the frame). Every slide has its own number, so the end of a caught slide does not cut
+  a later one short.
 - **Stuck** (owner: "45 s and no action"): **the table's progress clock** (`skill.stuck: 45`: active seconds since the
   last `T.right()`, also while he moves pieces about; it replaced the jigsaw's own 45 s clock in wave 2, which did the
   same in game time). At **45 s** the piece that fits best (next to pieces already in, else a
@@ -113,7 +118,11 @@ Measured (28 Dec 2026, today's table with the badges): a phone in landscape (boa
 6 × 6 at 58 px. On the bigger boards of the table for games he plays alone (table-ux.md §1: phone 578 × 371, tablet
 776 × 779), the same rule gives 5 × 5 on a phone and 6 × 6 on a tablet (a smoke step checks `_choose` at those sizes).
 The size is chosen once, when the puzzle starts; turning the screen in the middle keeps the pieces in, redraws them at
-the new size and lays the loose ones out again.
+the new size and lays the loose ones out again (`replan`), **never below 44 px** (or the start's size, if that was
+less): where the new board has too few cells at that size the loose pieces' cells overlap (`lay.tight`) rather than
+the pieces shrink (#201, review pt3 J4, reproduced in node: a 5 × 5 at 45 px on an 844 × 390 phone went to 41 px when
+the address bar came in (844 × 340), 37 px at 667 × 375 and 40 px upright; a tablet's 6 × 6 at 67 px went to 36 px on a
+phone; now 44 px each time, and back to 45 / 67 px on the first size).
 
 ## What to look at in the next play test
 - Are the pictures varied enough, and is a picture with two or three dinosaurs fun or too busy at 16?

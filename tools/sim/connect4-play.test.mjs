@@ -164,3 +164,76 @@ async function lab(seed) {
   check('games lab · connect four: its move leaves his four open → nervous (a gulp, a sweat drop, its eyes darting between the column and him); he blocks its four → foiled and the mood ends with his move; one reaction a move at most (a second one asked for in a move does not play); his win: sad',
     rows.every((f) => f.ok), rows);
 }
+
+// ------------------------------------------------------------------- 4. the cues of his turn (#201, review pt3 C2)
+// (a) the open columns breathe on his turn only: never while a counter falls, on its turn, or once it is over (every
+// frame of a game); (b) his finger down: a ghost of his counter hovers over the column under it and follows it; the
+// counter drops where the finger lifts; on its turn a finger shows no ghost (the column wiggles); (c) his turn untouched
+// for 20 s: the nudge wiggles the column that helps (his four, else blocking its four, else a middle one that does not let
+// it win on top), not one at random; (d) a second finger while one holds is ignored, and a hold whose lift was lost lets
+// the next finger play after a quiet second. (What the breathing and the ghost look like: the browser.)
+{
+  const rows = [];
+  for (const seed of seeds()) {
+    const L = await lab(seed), { G, win, step, until, T, col, lab4, hisTurn } = L, r = { seed };
+    if (!T) { rows.push({ seed, missing: 'table' }); continue; }
+    const B = T.board; // (the board's rectangle where the table put it, from its style: node lays nothing out)
+    B.getBoundingClientRect = () => { const s = B.style, l = parseFloat(s.left) || 0, t = parseFloat(s.top) || 0; return { left: l, top: t, width: parseFloat(s.width) || 0, height: parseFloat(s.height) || 0, right: 0, bottom: 0, x: l, y: t }; };
+    const pe = (type, el, c, id = 7) => { const y = T.g.lay, R = B.getBoundingClientRect(); el.dispatchEvent(new win.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, isPrimary: true, pointerType: 'touch', button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: R.left + y.x + (c + 0.5) * y.cell, clientY: R.top + y.y + y.cell })); };
+    const ghost = () => { const e = B.querySelector('.c4c.ghost'); return e ? +e.dataset.c : null; };
+    G.save.games.connect4 = { ...(G.save.games.connect4 ?? {}), childFirst: true };
+    T.palmUntil = 0; T.start('connect4'); T.g.s = 0; step(0.3);
+    // (b) down on column 2, moved to column 5, lifted there
+    until(hisTurn, 10);
+    const n0 = lab4().moves;
+    pe('pointerdown', col(2), 2);
+    r.down = { ghost: ghost(), hold: lab4().hold, moves: lab4().moves - n0, held: [...B.querySelectorAll('.c4col.held')].map((e) => +e.dataset.c) };
+    pe('pointermove', col(2), 5); // (a touch's events go to the element it came down on)
+    r.moved = { ghost: ghost(), held: [...B.querySelectorAll('.c4col.held')].map((e) => +e.dataset.c), moves: lab4().moves - n0 };
+    pe('pointerup', col(2), 5);
+    r.up = { at5: lab4().board[5], at2: lab4().board[2], ghost: ghost(), moves: lab4().moves - n0 };
+    // its turn: a finger shows no ghost, the column wiggles
+    until(() => T.state.turn === 1, 5);
+    col(4).classList.remove('wiggle');
+    pe('pointerdown', col(4), 4); r.its = { ghost: ghost(), wiggle: col(4).classList.contains('wiggle') }; pe('pointerup', col(4), 4);
+    // (a) every frame to the end (his counters in the leftmost free column): the breathing columns against whose turn it is
+    const fr = { his: 0, not: 0, bad: [] };
+    for (let k = 0; k < 60 * 60 && T.state.phase !== 'end'; k++) {
+      step(1 / 60);
+      if (T.state.phase === 'end') break;
+      const s = lab4(), want = T.state.turn === 0 && !T.state.busy ? [0, 1, 2, 3, 4, 5, 6].filter((c) => s.board[35 + c] == null) : [];
+      if (want.length) fr.his++; else fr.not++;
+      if (s.breathe.join() !== want.join() && fr.bad.length < 3) fr.bad.push({ turn: T.state.turn, busy: T.state.busy, breathe: s.breathe, want });
+      if (hisTurn() && T.state.phase !== 'end' && k % 20 === 19) { const c = [0, 1, 2, 3, 4, 5, 6].find((x) => s.board[35 + x] == null); pe('pointerdown', col(c), c); pe('pointerup', col(c), c); }
+    }
+    r.frames = { ...fr, end: T.state.phase === 'end', after: lab4()?.breathe ?? [] };
+    // (c) the nudge on three boards, set by hand at his turn: his four (up column 6), blocking its four (up column 5), else
+    // a middle column that does not let it win right on top (3 would: its three on row 1 to the right)
+    const boards = { win: [[6, 0, 0], [6, 1, 0], [6, 2, 0], [0, 0, 1], [0, 1, 1], [1, 0, 1]], block: [[0, 0, 0], [0, 1, 0], [1, 0, 0], [5, 0, 1], [5, 1, 1], [5, 2, 1]],
+      safe: [[4, 0, 0], [5, 0, 1], [6, 0, 0], [4, 1, 1], [5, 1, 1], [6, 1, 1]] };
+    r.nudge = {};
+    for (const [k, cells] of Object.entries(boards)) {
+      T.showMenu(); step(0.2); T.palmUntil = 0; T.start('connect4'); step(0.3);
+      until(hisTurn, 10);
+      T.g.b.fill(null); for (const [c, row, w] of cells) T.g.b[row * 7 + c] = w;
+      for (const b of T.g.cols) b.classList.remove('wiggle');
+      const came = until(() => T._nudged === true, 25);
+      r.nudge[k] = came ? T.g.cols.filter((b) => b.classList.contains('wiggle')).map((b) => +b.dataset.c).join() : 'none';
+    }
+    // (d) a second finger while one holds a counter is ignored; a hold whose lift was lost (an app switch) lets the next
+    // finger play once it has been quiet a second (as the jigsaw's drag), never stuck
+    const m0 = lab4().moves;
+    T.palmUntil = 0; pe('pointerdown', col(0), 0, 8); step(0.2);
+    T.palmUntil = 0; pe('pointerdown', col(1), 1, 9); pe('pointerup', col(1), 1, 9);
+    r.second = { moves: lab4().moves - m0, ghost: ghost() };
+    step(1.2); T.palmUntil = 0; pe('pointerdown', col(1), 1, 10); pe('pointerup', col(1), 1, 10);
+    r.lost = { moves: lab4().moves - m0, at1: lab4().board[1], ghost: ghost() };
+    r.ok = r.down.ghost === 2 && r.down.hold === 2 && r.down.moves === 0 && r.down.held.join() === '2' && r.moved.ghost === 5 && r.moved.held.join() === '5' && r.moved.moves === 0
+      && r.up.at5 === 0 && r.up.at2 == null && r.up.ghost === null && r.up.moves === 1 && r.its.ghost === null && r.its.wiggle
+      && fr.his > 30 && fr.not > 30 && !fr.bad.length && r.frames.end && r.nudge.win === '6' && r.nudge.block === '5' && r.nudge.safe === '2'
+      && r.second.moves === 0 && r.second.ghost === 0 && r.lost.moves === 1 && r.lost.at1 === 0 && r.lost.ghost === null;
+    rows.push(r);
+  }
+  check('games lab · connect four: the open columns breathe on his turn only (never while a counter falls, on its turn or at the end); his finger down shows a ghost of his counter over the column under it, following the finger, and the counter drops where it lifts (none on its turn: a wiggle); his turn untouched, the nudge wiggles the column that helps (his four, blocking its four, else a middle one that does not hand it a four); a second finger while one holds is ignored, a lost lift never leaves him stuck',
+    rows.every((r) => r.ok), rows.filter((r) => !r.ok));
+}

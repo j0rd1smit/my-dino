@@ -432,10 +432,8 @@ export class HideSeek {
     G.parkGame = this;
     G.hud.closeTray?.();
     // the park's own view at once (the table's close-up would glide back for seconds: the spots are chosen for this view)
-    const W = G.world;
-    W.resetZoom(); W.release();
-    W.camPos.copy(W.camBase); W.camLookCur.copy(W.camLook); W._camV?.set(0, 0, 0); W._lookV?.set(0, 0, 0);
-    G.camera.position.copy(W.camPos); G.camera.lookAt(W.camLookCur); G.camera.updateMatrixWorld();
+    G.world.resetZoom(); G.world.release();
+    this._snapCam();
     G.select?.(null);
     G.setMode('hide');
     // his rung: the shared level rule (save.games.lv.hide, like the table's games alone); a save from before it starts at its old level
@@ -449,6 +447,28 @@ export class HideSeek {
     G.hud.root.append(this._hud);
     for (const a of this.here) this._own(a);
     this._round();
+  }
+
+  /** The camera on the park's own view now, no glide (the start; a turned screen: the spots and hiders are measured for it). */
+  _snapCam() {
+    const G = this.game, W = G.world;
+    W.camPos.copy(W.camBase); W.camLookCur.copy(W.camLook); W._camV?.set(0, 0, 0); W._lookV?.set(0, 0, 0);
+    if (W.baseFov && !W.binoc) G.camera.fov = W.baseFov;
+    G.camera.updateProjectionMatrix();
+    G.camera.position.copy(W.camPos); G.camera.lookAt(W.camLookCur); G.camera.updateMatrixWorld();
+    this.viewK = `${W.view?.width}x${W.view?.height}`;
+  }
+
+  /**
+   * The screen changed shape (a tablet turned, a window resized; review pt3 H1): the camera snaps to the new view and
+   * every hider is measured again as it lies (`_recheck`, one a frame, as after the hiding): one off the picture, under the
+   * ✕ or the strip now is placed again behind a spot in view, also while he seeks (the picture jumped anyway).
+   */
+  _resized() {
+    this._snapCam();
+    if (this.phase !== 'dark' && this.phase !== 'seek') return; // (before: they hide in spots in view; after: nobody hides)
+    for (const h of this.hiders) { h.checked = false; h.redo = 0; }
+    this.recheck = true;
   }
 
   /** It plays along: nothing else steers it (wishes, games, needs) until it is let go. */
@@ -547,6 +567,7 @@ export class HideSeek {
     for (const s of this.spots) if (s.obj && s.grow != null && s.grow < 1) { s.grow = Math.min(1, s.grow + dt * 2.2); const e = s.grow; s.obj.scale.setScalar(Math.max(0.01, e < 1 ? 1 + Math.sin(e * Math.PI) * 0.12 - (1 - e) * (1 - e) : 1)); }
     for (const s of this.spots) if (s.wig > 0 && s.obj) { s.wig -= dt; const k = Math.max(0, s.wig) / 0.6, B = s.base; s.obj.rotation.z = B.rz + Math.sin(s.wig * 40) * 0.06 * k; s.obj.scale.set(B.x * (1 + 0.05 * k * Math.sin(s.wig * 30)), B.y, B.z); } // (round its own size and lean: the big ball is drawn at 0.55, review)
     if (G.night) { this.leave(true); return; }
+    if (`${G.world.view?.width}x${G.world.view?.height}` !== this.viewK) this._resized();
     this._unstick(dt);
     if (this.phase === 'gather') {
       if (this.t > 1.2 && (this.hiders.every((h) => !h.a.target) || this.t > 4)) {
@@ -568,6 +589,8 @@ export class HideSeek {
     } else if (this.phase === 'home') {
       if (this.t > 1.6 && (this.hiders.every((x) => !x.a.target) || this.t > 5)) this._allFound();
     } else if (this.phase === 'seek') {
+      if (this.recheck && !this._recheck()) this.recheck = false; // (a turned screen: one a frame measured again, and one lost placed again at once: no frame standing up)
+      const lost = this.hiders.find((x) => !x.found && !x.place); if (lost) this._hide(lost);
       this.findT += dt;
       if (this.idle < GAP_MAX) this.sig.active += dt;
       if (this.idle > IDLE_END) { this.leave(false, 'idle'); return; }
@@ -641,12 +664,13 @@ export class HideSeek {
    * ten seeds: as little as half of it showed).
    */
   _recheck() {
-    const h = this.hiders.find((x) => x.place && !x.checked);
+    const h = this.hiders.find((x) => x.place && !x.checked && !x.found);
     if (!h) return false;
     h.checked = true;
     const r = measure(this.game, h.a.model.group), now = r.vis / Math.max(1, r.total);
-    if (now < 0.75 * h.place.f && this.moved < this.hiders.length) {
-      this.moved++;
+    const lost = (covered(this.game, h.a) || !r.vis) && (h.redo ?? 0) < 2; // (off the picture, or under the ✕ or the strip, after the screen turned: _resized; twice at most)
+    if (lost || (now < 0.75 * h.place.f && this.moved < this.hiders.length)) {
+      if (lost) h.redo = (h.redo ?? 0) + 1; else this.moved++;
       h.place = null; h.spot = null; h.peek = null;
       for (const x of this.hiders) x.checked = false; // (where it goes now may lie in front of another: all once more)
     }

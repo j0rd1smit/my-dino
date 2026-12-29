@@ -251,3 +251,10 @@ smallest babies** (a baby Velociraptor, 0.73 m): a tail tip of 20–30 px; only 
 He liked hiders at the very edge of the screen, but none may lie under the ✕ (top right). `inView` keeps spots out of
 the ✕'s rectangle (it used to guard the top *left*, where the ✕ was before #133), and `_hide` skips a place where any
 corner of the hider's box lands under the ✕ or its middle is off the picture (`covered()`; the smoke checks every hider).
+**The screen turning mid-round** (#201, review pt3 H1: the spots were chosen for the camera's shape at hide time): when
+the world's view changes size the camera snaps to the new park view (`_snapCam`, as at the start, no 1.3 s glide) and
+every hider still hidden is measured again (`_resized` → `_recheck`, one a frame): one now covered (under the ✕ or the
+strip, middle off the picture) or showing nothing is placed again behind a spot (twice at most per hider per change),
+also while he seeks (the picture jumped anyway). Before, in node: a tablet turned upright left a hider's middle at
+−1.04 (off the left edge), a phone turned upright two at −1.86 and −2.12 with nothing of them showing; he could not
+find them but by the hints. `tools/sim/hide.test.mjs` part 9.

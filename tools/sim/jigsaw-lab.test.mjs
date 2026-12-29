@@ -89,10 +89,11 @@ function kit(H) {
   J.lift = (i, id = 7) => { const [x, y] = page(...J.mid(i)); clock.t += 40; pe('pointerup', T.g.pieces[i].el, x, y, id); };
   /** A tap on piece i: down and up at its middle, a moment apart, nothing moved. */
   J.tap = (i, id = 7) => { const el = T.g.pieces[i].el, [x, y] = page(...J.mid(i)); pe('pointerdown', el, x, y, id); clock.t += 80; pe('pointerup', el, x, y, id); };
+  J.pe = pe; J.page = page;
   /** A finger moving on the board (on no piece): he is busy, the table's idle clocks start again. */
   J.busy = () => T.board.dispatchEvent(new win.PointerEvent('pointermove', { bubbles: true, buttons: 1, pointerId: 9, pointerType: 'touch' }));
   /**
-   * Every loose piece into its place, in passes (a piece still sliding ignores a finger), a second apart: a child's pace
+   * Every loose piece into its place, in passes, a second apart: a child's pace
    * (faster, the table's random-tapping rule hears it: more than 9 taps in 3 s, taps under 0.6 s after his turn opens).
    */
   J.placeAll = () => { for (let pass = 0; pass < 4 && T.g?.pieces.some((x) => !x.placed); pass++) { step(1); for (const x of T.g.pieces) if (!x.placed && T.g) { T.palmUntil = 0; J.dragSlot(x.i, x.i); step(1); } } };
@@ -314,6 +315,50 @@ part('taps', (P) => {
   return { taps, later };
 });
 
+part('slide', (P) => {
+  const { T, J, step } = P;
+  /**
+   * A finger on piece i while it slides: down on it, then to its place and lifted. Where it lay when caught, as a share
+   * of the way from where its slide began to where it was going (0 … 1); whether the finger took it; whether it went in.
+   */
+  const catchIt = (i, from) => {
+    const x = J.g().pieces[i], to = [x.x, x.y], sliding = !!x.sliding, [ox, oy] = J.page(0, 0), [mx, my] = J.page(...J.mid(i));
+    T.palmUntil = 0; J.pe('pointerdown', x.el, mx, my, 7);
+    const D = J.g().drag, took = D?.x === x, at = [x.x, x.y];
+    const len = (to[0] - from[0]) ** 2 + (to[1] - from[1]) ** 2, k = len ? ((at[0] - from[0]) * (to[0] - from[0]) + (at[1] - from[1]) * (to[1] - from[1])) / len : null;
+    const H = { x: T.g.lay.fx + x.c * T.g.lay.p, y: T.g.lay.fy + x.r * T.g.lay.p }; // (its place: the finger there, as far from it as when it took the piece)
+    if (took) { J.pe('pointermove', x.el, ox + H.x + D.dx, oy + H.y + D.dy, 7); J.pe('pointerup', x.el, ox + H.x + D.dx, oy + H.y + D.dy, 7); }
+    step(0.6); // (and past the end of the slide it was in: it stays put)
+    return { sliding, took, k: r2(k), placed: x.placed, sl: !!x.sl };
+  };
+  // (a) dropped on the frame (on piece 3's place): it slides off to a free cell (0.3 s); caught a third of the way
+  J.fresh();
+  const p = J.p(), [hx, hy] = J.home(3);
+  J.dragSlot(0, 3); step(0.1);
+  const frame = catchIt(0, [hx - p / 2, hy - p / 2]);
+  // (b) the friend's walk (the second hint: a 0.9 s slide towards its place); caught on the way
+  J.fresh();
+  const q = (() => { T._sig.active = T._sig.lastRight + 46; if (!P.until(() => J.L().hint >= 1, 5)) return null; J.g().since = J.g().next; if (!P.until(() => J.L().hint >= 2, 5)) return null; return J.L().hintPiece; })();
+  let walk = { missing: 'no walk' };
+  if (q != null) { const x = J.g().pieces[q], from = [x.x, x.y]; P.until(() => x.sliding, 2); step(0.35); walk = catchIt(q, from); }
+  // (c) caught and dropped on the frame again at once: its new slide is not cut short by the end of the first one
+  J.fresh();
+  J.dragSlot(0, 3); step(0.1);
+  T.palmUntil = 0; J.dragSlot(0, 3); // (down on it mid-slide, back onto piece 3's place)
+  const again = { sliding: !!J.g().pieces[0].sliding };
+  step(0.28); again.still = !!J.g().pieces[0].sliding; // (0.38 s after the first slide began: it would have ended at 0.35)
+  step(0.3); again.end = !J.g().pieces[0].sliding;
+  // (d) only tapped while it slides off the frame: it goes on to where it was going (not left half on the frame), no mistake
+  J.fresh();
+  J.dragSlot(0, 3); step(0.1);
+  const x0 = J.g().pieces[0], end = [x0.x, x0.y], miss = J.g().sig.miss, [tx, ty] = J.page(...J.mid(0));
+  T.palmUntil = 0; J.pe('pointerdown', x0.el, tx, ty, 8); J.pe('pointerup', x0.el, tx, ty, 8);
+  step(0.5);
+  const tapped = { at: [r2(x0.x - end[0]), r2(x0.y - end[1])], miss: J.g().sig.miss - miss, stopped: !x0.sliding };
+  const good = (c) => c.sliding && c.took && c.k > 0.05 && c.k < 0.95 && c.placed && !c.sl;
+  return { slide: { ok: good(frame) && good(walk) && again.sliding && again.still && again.end && tapped.at[0] === 0 && tapped.at[1] === 0 && !tapped.miss && tapped.stopped, frame, walk, again, tapped } };
+});
+
 // ---------------------------------------------------------------- run them: one table per seed
 const CHECKS = [
   ['start', 'start', 'jigsaw: in the menu; it starts at rung 0 of the shared level rule: 4 big pieces with a picture of its own and its strong ghost in the frame, a ring a piece in the shared row; real jigsaw pieces (a knob or a hole on every inner side, the border flat; how they are drawn: the browser)'],
@@ -329,6 +374,7 @@ const CHECKS = [
   ['pics', 'tight', 'jigsaw: none of the last ten pictures comes back, also when the dice could give only a handful'],
   ['stuck', 'stuck', 'jigsaw: stuck while moving about (no piece placed): after 45 s (the table\'s progress clock) a piece that fits wiggles and its place glows; 25 s later the friend\'s footprints walk it most of the way (not in: he does the last bit)'],
   ['taps', 'taps', 'jigsaw: a tap on a loose piece leaves it where it was, no mistake; a tap on the piece the friend walked over (on the frame or half on it, out of its snap: before, a mistake that slid it away) puts it in, so a child who taps but never drags is never stuck'],
+  ['slide', 'slide', 'jigsaw: a piece sliding (off the frame, or walked over by the friend) can be caught on the way: the finger takes it where it is drawn (part of the way along its slide, no jump) and it goes into its place where it is dropped; dropped on the frame again, its new slide runs its own time; only tapped, it goes on to where it was sliding, no mistake (review pt3 J3: the finger was ignored)'],
   ['taps', 'later', 'jigsaw: a tap on the piece the friend walked over, once another piece went in, leaves it where it lies by its place, no mistake'],
 ];
 const got = Object.fromEntries(CHECKS.map(([, k]) => [k, []]));
@@ -405,4 +451,38 @@ if (ON('screens')) {
     phone.length === nS && phone.every((x) => x.ok), { bad: phone.filter((x) => !x.ok) });
   check(`jigsaw: on a phone, a tablet and an upright tablet, at 16 and 36 pieces, every loose piece starts on the board, off the frame and on none of the others, none under 44 px (${nS} parks; the boards as node lays the table out: the real screens' boards, the browser)`,
     screens.length === 6 * nS && screens.every((x) => x.ok), { bad: screens.filter((x) => !x.ok), sides: screens.map((s) => `${s.name}/${s.lv}:${s.side}@${s.p}`).slice(0, 6) });
+}
+
+// ---------------------------------------------------------------- the screen changes mid-game (review pt3 J4)
+// A phone's address bar sliding in, a smaller phone's shape, a turn upright and back; a tablet's game on a phone's
+// screen. The pieces are cut already: they never get smaller than MIN_PIECE (44 px; before: 41, 37 and 40 px on the phone,
+// 36 px for the tablet's 6 × 6), every loose piece stays on the board and off the frame (on a board too small they may lie
+// closer, overlapping), and a piece still goes into its place after it.
+if (ON('resize')) {
+  const rows = [];
+  for (const seed of S) {
+    for (const [w0, h0, rung, path] of [[844, 390, 7, [[844, 340], [667, 375], [390, 844], [844, 390]]], [1180, 820, 7, [[844, 390], [1180, 820]]]]) {
+      const P = await lab({ seed, w: w0, h: h0 }), r = { seed, at: `${w0}x${h0}`, sizes: [] };
+      if (P.err) { rows.push({ ...r, missing: P.err }); continue; }
+      const { T, J, step } = P;
+      try {
+        J.fresh(rung);
+        r.side = J.L().side; r.sizes.push(J.p());
+        r.bad = [];
+        for (const [w, h] of path) {
+          resize(P, w, h); step(0.2);
+          const s = J.layout(), bad = s.bad.filter((b) => b[0] !== 'overlap' || !T.g.lay.tight);
+          r.sizes.push(`${w}x${h}:${s.p}${T.g.lay.tight ? ' tight' : ''}`);
+          if (s.p < 44 || bad.length || s.loose !== s.n) r.bad.push({ w, h, p: s.p, bad: bad.slice(0, 3), loose: s.loose });
+        }
+        const i = T.g.pieces.findIndex((x) => !x.placed);
+        T.palmUntil = 0; J.dragSlot(i, i); step(0.5);
+        r.placed = J.L().placed[i];
+        r.ok = !r.bad.length && r.placed && r.side >= 5;
+      } catch (e) { r.missing = String(e?.stack ?? e).split('\n').slice(0, 2).join(' | '); }
+      rows.push(r);
+    }
+  }
+  check(`jigsaw: the screen changes mid-game (a phone's address bar, a smaller phone, a turn and back; a tablet's 6 × 6 on a phone): the pieces stay at least 44 px, every loose piece on the board and off the frame, and a piece still goes into its place (${nS} parks)`,
+    rows.length === 2 * nS && rows.every((x) => x.ok), { bad: rows.filter((x) => !x.ok), sizes: rows.slice(0, 2).map((x) => x.sizes) });
 }

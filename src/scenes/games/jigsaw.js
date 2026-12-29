@@ -127,18 +127,38 @@ const SPARE = 2; // free cells beyond one per piece (merge of wave 1: on the big
 function plan(w, h, side) {
   const n = side * side;
   for (let F = Math.min(w, h, MAX_FRAME + 2 * MARGIN) - 2 * MARGIN; F >= side * 16; F -= 2) {
-    const p = Math.floor(F / side), Fp = p * side, c = Math.ceil(p * CELL) + CELL_PX, fx = MARGIN, fy = MARGIN;
-    const free = [], grid = (x0, y0, x1, y1) => {
-      const cols = Math.floor((x1 - x0) / c), rows = Math.floor((y1 - y0) / c);
-      if (cols < 1 || rows < 1) return;
-      const ox = x0 + ((x1 - x0) - cols * c) / 2, oy = y0 + ((y1 - y0) - rows * c) / 2;
-      for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) free.push({ x: Math.round(ox + k * c), y: Math.round(oy + r * c) });
-    };
-    grid(fx + Fp + MARGIN, 0, w, h); // right of the frame, top to bottom
-    grid(0, fy + Fp + MARGIN, fx + Fp + MARGIN, h); // below it
-    if (free.length >= n + SPARE) return { F: Fp, p, c, fx, fy, free, side, w, h }; // (a cell per piece and a couple spare: room to put one down)
+    const p = Math.floor(F / side), Fp = p * side, c = Math.ceil(p * CELL) + CELL_PX, free = cells(w, h, Fp, c, c);
+    if (free.length >= n + SPARE) return { F: Fp, p, c, fx: MARGIN, fy: MARGIN, free, side, w, h }; // (a cell per piece and a couple spare: room to put one down)
   }
   return null;
+}
+
+/** The cells (c px) in the L-shaped rest of a board w × h beside a frame of F px in its corner, k px apart (k < c: they overlap). */
+function cells(w, h, F, c, k) {
+  const free = [], grid = (x0, y0, x1, y1) => {
+    if (x1 - x0 < c || y1 - y0 < c) return;
+    const cols = Math.floor((x1 - x0 - c) / k) + 1, rows = Math.floor((y1 - y0 - c) / k) + 1;
+    const ox = x0 + ((x1 - x0) - ((cols - 1) * k + c)) / 2, oy = y0 + ((y1 - y0) - ((rows - 1) * k + c)) / 2;
+    for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) free.push({ x: Math.round(ox + q * k), y: Math.round(oy + r * k) });
+  };
+  grid(MARGIN + F + MARGIN, 0, w, h); // right of the frame, top to bottom
+  grid(0, MARGIN + F + MARGIN, MARGIN + F + MARGIN, h); // below it
+  return free;
+}
+
+/**
+ * The layout again when the board changes size mid-game (a turn, a phone's address bar; the pieces are cut already): as
+ * at the start, but the pieces never get smaller than `floor` (MIN_PIECE, or the start's size when that was less). On a
+ * board too small for that the loose pieces lie closer, overlapping if they must, rather than shrink (review pt3 J4,
+ * reproduced in node: 5 × 5 on an 844 × 390 phone, 45 px, went to 41 px with the address bar in and 37 px on 667 × 375;
+ * a tablet's 6 × 6 to 36 px on a phone).
+ */
+function replan(w, h, side, floor) {
+  const L = plan(w, h, side);
+  if (L && L.p >= floor) return L;
+  const p = Math.max(1, L?.p ?? 0, Math.min(floor, Math.floor((Math.min(w, h) - 2 * MARGIN) / side))), Fp = p * side, c = Math.ceil(p * CELL) + CELL_PX, n = side * side;
+  for (let k = c; k >= Math.ceil(c / 3); k--) { const free = cells(w, h, Fp, c, k); if (free.length >= n) return { F: Fp, p, c, fx: MARGIN, fy: MARGIN, free, side, w, h, tight: k < c }; }
+  return { ...squeeze(w, h, side, p), tight: true }; // (no room beside the frame at all: never on a real screen)
 }
 
 /** The layout for his level on this board: fewer pieces when they would be under MIN_PIECE (or would not all fit). */
@@ -147,9 +167,9 @@ function choose(w, h, want) {
   return plan(w, h, MIN_SIDE) ?? squeeze(w, h, MIN_SIDE);
 }
 
-/** A board too small for any grid: the frame on half of it, cells overlapping (never seen on a real screen). */
-function squeeze(w, h, side) {
-  const F0 = Math.max(side * 16, Math.min(w, h) * 0.5), p = Math.floor(F0 / side), c = Math.ceil(p * CELL);
+/** A board too small for any grid: the frame on half of it (or pieces of p px), cells overlapping (never seen on a real screen). */
+function squeeze(w, h, side, p = Math.floor(Math.max(side * 16, Math.min(w, h) * 0.5) / side)) {
+  const c = Math.ceil(p * CELL);
   const free = []; for (let k = 0; k < side * side; k++) free.push({ x: Math.max(0, w - c - (k % side) * c * 0.5), y: Math.max(0, h - c - Math.floor(k / side) * c * 0.5) });
   return { F: p * side, p, c, fx: MARGIN, fy: MARGIN, free, side, w, h };
 }
@@ -201,10 +221,13 @@ function grab(T, x, e) {
   // (a drag with no word from its finger for a second: its lift was lost (an app switch); this new finger may play: review 2)
   // (a finger held still on its piece keeps it: only a drag whose capture is gone, and quiet a second, is let go)
   if (g.drag && performance.now() - (g.drag.at ?? 0) > 1000 && !g.drag.x.el.hasPointerCapture?.(g.drag.id)) drop(T, { type: 'pointercancel' });
-  if (g.drag || x.placed || g.done || x.sliding) return; // (a second finger)
+  if (g.drag || x.placed || g.done) return; // (a second finger)
   if (!T.touched()) return;
+  // (caught mid-slide: from where it is drawn now, its slide's end no longer comes; review pt3 J3, it used to ignore the finger)
+  const to = x.sliding ? { x: x.x, y: x.y } : null;
+  if (to) { Object.assign(x, slidAt(T, x)); x.sliding = false; x.sl = null; }
   const B = T.board.getBoundingClientRect();
-  g.drag = { x, id: e.pointerId, at: performance.now(), dx: e.clientX - B.left - x.x, dy: e.clientY - B.top - x.y, x0: x.x, y0: x.y };
+  g.drag = { x, id: e.pointerId, at: performance.now(), dx: e.clientX - B.left - x.x, dy: e.clientY - B.top - x.y, x0: x.x, y0: x.y, to };
   try { x.el.setPointerCapture(e.pointerId); } catch { /* (a pointer the browser does not know: the window still hears it) */ }
   x.el.classList.add('drag'); x.el.classList.remove('wiggle'); x.el.style.zIndex = String(++g.z);
   x.el.style.transition = 'none';
@@ -230,13 +253,21 @@ function release(g) {
   g.drag = null;
 }
 
-/** Slide a loose piece to (to.x, to.y) (a drop on the frame or on another piece; the second hint). */
+/** Slide a loose piece to (to.x, to.y) (a drop on the frame or on another piece; the second hint). A finger may catch it on the way (grab). */
 function slide(T, x, to, s = 0.3) {
-  const L = T.g.lay;
+  const L = T.g.lay, id = (x.slides = (x.slides ?? 0) + 1); // (every slide its own number: a caught one's end must not end the next)
+  x.sl = { id, x0: x.x, y0: x.y, x1: to.x, y1: to.y, t0: T.game.time, s };
   x.x = to.x; x.y = to.y; x.sliding = true;
   x.el.style.transition = `left ${s}s ease-in-out, top ${s}s ease-in-out, transform ${s}s`;
   put(x, L);
-  T.after(s + 0.05, () => { x.sliding = false; x.el.style.transition = 'none'; });
+  T.after(s + 0.05, () => { if (x.sl?.id !== id) return; x.sliding = false; x.sl = null; x.el.style.transition = 'none'; }); // (not a slide caught or started again since)
+}
+
+/** Where a sliding piece is drawn now: its slide's ease-in-out (as smoothstep) on the game's clock. */
+function slidAt(T, x) {
+  const S = x.sl; if (!S) return { x: x.x, y: x.y };
+  const k = Math.max(0, Math.min(1, (T.game.time - S.t0) / S.s)), e = k * k * (3 - 2 * k);
+  return { x: S.x0 + (S.x1 - S.x0) * e, y: S.y0 + (S.y1 - S.y0) * e };
 }
 
 /**
@@ -256,6 +287,7 @@ function drop(T, e) {
   // than a piece away, and a child who only taps waited 70–95 s a piece: review pt3 #8)
   const helped = g.hint >= 2 && g.hintX === x && (off < 1.1 * L.p || moved < 0.2 * L.p);
   if (off < Math.max(g.snap * L.p, 30) || helped) { place(T, x); return; }
+  if (moved < 0.2 * L.p && D.to) { slide(T, x, D.to, 0.2); return; } // (a tap on a sliding piece: it goes on where it was going, not left half on the frame)
   if (moved < 0.2 * L.p) { x.x = D.x0; x.y = D.y0; put(x, L); T.game.audio.sfx('plop', { gain: 0.4 }); return; } // (a tap: nothing moved, nothing wrong)
   // (the whole piece back on the board: none half off its edge)
   const k = KN * L.p;
@@ -395,12 +427,12 @@ export default {
   layout(T, w, h) {
     const g = T.g; if (!g) return;
     const first = !g.side;
-    const L = first ? choose(w, h, g.want) : (plan(w, h, g.side) ?? squeeze(w, h, g.side)); // (the pieces are cut once, at the first layout)
+    const L = first ? choose(w, h, g.want) : replan(w, h, g.side, g.floor); // (the pieces are cut once, at the first layout; later never smaller than then, nor under MIN_PIECE)
     const moved = g.lay && (g.lay.p !== L.p || g.lay.w !== w || g.lay.h !== h);
     g.lay = L;
     if (first) {
       const side = L.side, rec = T.rec;
-      g.side = side; rec._played = side;
+      g.side = side; rec._played = side; g.floor = Math.min(MIN_PIECE, L.p);
       if (side < g.want) { // (a small screen cut it smaller: the rung really played is the highest one of that size, and it is scored as that)
         g.rung = RUNGS.reduce((m, q, i) => (q[0] === side && i <= g.rung ? i : m), 0); g.ghostK = RUNGS[g.rung][1]; g.snap = RUNGS[g.rung][2];
         T.rung = g.rung;
@@ -437,7 +469,7 @@ export default {
       }
       scatter(T);
     }
-    for (const x of g.pieces) { if (x.placed) Object.assign(x, home(x, L)); x.el.style.transition = 'none'; put(x, L); }
+    for (const x of g.pieces) { if (x.placed) Object.assign(x, home(x, L)); x.sliding = false; x.sl = null; x.el.style.transition = 'none'; put(x, L); } // (a slide is cut short: it lies where it was going)
     if (first && g.side !== g.want) T.progress(0, g.pieces.length); // (cut smaller: as many rings as pieces; the row's height is the same, so the board stays)
   },
 

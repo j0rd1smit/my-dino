@@ -55,3 +55,15 @@ export function move(b, s, rnd) {
   if (rnd() < s * 0.6) { const mid = [3, 2, 4, 1, 5, 0, 6].find((c) => safe.includes(c)); if (mid != null) return mid; }
   return safe[Math.floor(rnd() * safe.length)];
 }
+
+/**
+ * The column that helps him most now (the table's idle nudge wiggles it; review pt3 C2: it used to be one at random): his
+ * own four, else blocking its four, else the middle-most column that does not let it win right on top; -1 when full.
+ */
+export function hint(b) {
+  const w = winning(b, 0); if (w >= 0) return w;
+  const bl = winning(b, 1); if (bl >= 0) return bl;
+  const cols = open(b), safe = cols.filter((c) => { const r = landing(b, c); b[r * COLS + c] = 0; const bad = winning(b, 1) >= 0; b[r * COLS + c] = null; return !bad; });
+  const pool = safe.length ? safe : cols;
+  return [3, 2, 4, 1, 5, 0, 6].find((c) => pool.includes(c)) ?? -1;
+}

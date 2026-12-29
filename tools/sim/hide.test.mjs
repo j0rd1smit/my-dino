@@ -6,6 +6,7 @@
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { useSoftPixels, softMeasure, softBuf } from './lib-hide.mjs';
+import { resize } from './lib-story.mjs';
 import * as THREE from '../../src/three.js';
 hushConsole();
 const M = await useSoftPixels();
@@ -631,4 +632,41 @@ if (ON(8)) {
   }
   check('hide and seek: one found just as the helper was about to walk to its cover: the helper does not go and sniff the empty cover (review)',
     D.ok && !D.walked, D);
+}
+
+// ------------------------------------------------------------------- 9. the screen turns mid-round (#201, review pt3 H1)
+// A tablet turned upright (and a window made wide) while he seeks: every hider still hidden is measured again for the new
+// picture, and one off it or under the ✕ is placed again behind a spot in view. Checked without the game's own rule
+// (covered): each one's box middle on the picture, no corner of its box under the ✕ as css/style.css places it at the new
+// size (node has no layout), and some of it showing (its own pixels, drawn in software); then he can still find them all.
+if (ON(9)) {
+  const rows = [];
+  const cssX = (w, h) => { const vm = Math.min(w, h) / 100, cl = (a, v, b) => Math.min(b, Math.max(a, v)), phone = h <= 500 || w <= 500, xb = phone ? cl(50, 10 * vm, 64) : cl(64, 10 * vm, 80), pad = cl(8, 2 * vm, 18);
+    return { x0: ((w - pad - xb - 24) / w) * 2 - 1, y0: 1 - ((pad + xb + 24) / h) * 2 }; }; // (the full-screen button is hidden in node: the ✕ alone)
+  for (const [seed, w, h, w2, h2, four] of [[1, 1024, 768, 768, 1024], [2, 1024, 768, 768, 1024], [3, 1180, 820, 820, 1180, true], [4, 820, 1180, 1180, 820], [5, 1024, 768, 768, 1024, true], [1, 844, 390, 390, 844], [2, 844, 390, 390, 844, true], [3, 390, 844, 844, 390]]) {
+    const H = await park({ seed, w, h, four }), { G, step } = H;
+    setRung(G, 2);
+    const r = { seed, size: `${w}x${h}→${w2}x${h2}` };
+    if (!(await start(H))) { rows.push({ ...r, failed: true }); continue; }
+    const g = P(G);
+    resize(H, w2, h2);
+    step(2.5); // (the camera on the new view, as it would have settled by itself; one hider a frame measured again)
+    const xr = cssX(w2, h2), C = G.camera;
+    r.hiders = g.hiders.filter((x) => !x.found).map((x) => {
+      const bb = new THREE.Box3().setFromObject(x.a.model.group), vs = [];
+      for (let i = 0; i < 8; i++) vs.push(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).project(C));
+      const mx = vs.reduce((m, v) => m + v.x, 0) / 8, my = vs.reduce((m, v) => m + v.y, 0) / 8;
+      return { id: x.a.data.id, mx: +mx.toFixed(2), my: +my.toFixed(2), underX: vs.some((v) => v.z < 1 && v.x > xr.x0 && v.y > xr.y0), vis: softMeasure(G, x.a.model.group).vis, placed: !!x.place };
+    });
+    r.redone = g.hiders.filter((x) => x.redo > 0).length; r.phase = g.phase;
+    // (a finger at the new size: the harness's own world-to-screen still has the first one)
+    const xy = (v) => { const c = v.clone().project(C); return [(c.x + 1) / 2 * w2, (1 - c.y) / 2 * h2]; };
+    const spotOn = (a) => { const [x0, y0] = xy(a.centre(new THREE.Vector3())); for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, -28], [0, 12]]) if (G._pickActor(G._ray(x0 + dx, y0 + dy)) === a) return [x0 + dx, y0 + dy]; return null; };
+    findAll({ ...H, xy, spotOn });
+    r.after = H.until(() => P(G)?.phase !== 'seek', 10) ? P(G)?.phase : 'seek';
+    r.ok = r.hiders.length >= 3 && r.hiders.every((x) => x.placed && Math.abs(x.mx) < 0.92 && Math.abs(x.my) < 0.92 && !x.underX && x.vis > 0) && r.phase === 'seek' && ['home', 'cheer'].includes(r.after);
+    rows.push(r);
+  }
+  check('hide and seek: the screen turns while he seeks (a tablet or a phone upright, or back, four grown-ups too): every hider still hidden ends up on the picture, none under the ✕ (as css/style.css places it at the new size), some of each showing, and he can still find them all',
+    rows.every((r) => r.ok), { bad: rows.filter((r) => !r.ok), redone: rows.map((r) => r.redone) });
 }
