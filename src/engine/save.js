@@ -65,7 +65,7 @@ export const LATER_SIGHTS = ['quetzalcoatlus', 'geyser', 'gallimimus', 'butterfl
  * counts in this order.
  */
 export const SKILL_IDS = ['present', 'feed', 'pick', 'toys', 'place', 'moon', 'pet', 'door', 'scrub', 'close', 'look', 'lookPan', 'lookFind',
-  'sun', 'poop', 'water', 'seesaw', 'whistle', 'callFace', 'area', 'nest', 'album', 'ptero', 'plesio', 'dig'];
+  'sun', 'poop', 'water', 'seesaw', 'whistle', 'callFace', 'area', 'nest', 'album', 'ptero', 'plesio', 'dig', 'jigsaw'];
 /** The `tips` counters that stay (not hints: `trick` lets trick wishes come, `photo` says "Cheese!" the first times). */
 const TIPS_KEPT = ['trick', 'photo'];
 

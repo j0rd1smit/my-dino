@@ -223,6 +223,7 @@ function grab(T, x, e) {
   if (g.drag && performance.now() - (g.drag.at ?? 0) > 1000 && !g.drag.x.el.hasPointerCapture?.(g.drag.id)) drop(T, { type: 'pointercancel' });
   if (g.drag || x.placed || g.done) return; // (a second finger)
   if (!T.touched()) return;
+  T.game.coach?.hide('jigsaw'); // (the hand that shows how goes while he drags)
   // (caught mid-slide: from where it is drawn now, its slide's end no longer comes; review pt3 J3, it used to ignore the finger)
   const to = x.sliding ? { x: x.x, y: x.y } : null;
   if (to) { Object.assign(x, slidAt(T, x)); x.sliding = false; x.sl = null; }
@@ -286,7 +287,7 @@ function drop(T, e) {
   // (the piece the friend walked over: dropped near its place, or only tapped, it goes in; after a walk it can still be more
   // than a piece away, and a child who only taps waited 70–95 s a piece: review pt3 #8)
   const helped = g.hint >= 2 && g.hintX === x && (off < 1.1 * L.p || moved < 0.2 * L.p);
-  if (off < Math.max(g.snap * L.p, 30) || helped) { place(T, x); return; }
+  if (off < Math.max(g.snap * L.p, 30) || helped) { if (moved >= 0.2 * L.p) T.game.coach?.done('jigsaw'); place(T, x); return; } // (dragged in himself: the coach's lesson; not a tap on the walked piece)
   if (moved < 0.2 * L.p && D.to) { slide(T, x, D.to, 0.2); return; } // (a tap on a sliding piece: it goes on where it was going, not left half on the frame)
   if (moved < 0.2 * L.p) { x.x = D.x0; x.y = D.y0; put(x, L); T.game.audio.sfx('plop', { gain: 0.4 }); return; } // (a tap: nothing moved, nothing wrong)
   // (the whole piece back on the board: none half off its edge)
@@ -365,6 +366,28 @@ function hint2(T) {
   }
   x.el.classList.remove('wiggle'); void x.el.offsetWidth; x.el.classList.add('wiggle');
   T.lookAt(x.el); T.actor?.play('peek', true);
+}
+
+/**
+ * The first games show how (#196, as who is it's dig): the coach's hand glides from a loose piece to its place, until he
+ * has dragged two pieces in himself (the coach's skill 'jigsaw', learned for good). The piece: the one the hints point at,
+ * else one that fits next to pieces already in (no dice: the same piece every frame).
+ */
+function showHow(T) {
+  const g = T.g, n = g.side, at = (r, c) => g.pieces[r * n + c];
+  let x = [g.hintX, g.coachX].find((y) => y && !y.placed);
+  if (!x) {
+    let bs = -1;
+    for (const y of g.pieces) {
+      if (y.placed) continue;
+      const s = [[y.r - 1, y.c], [y.r + 1, y.c], [y.r, y.c - 1], [y.r, y.c + 1]].filter(([r, c]) => r >= 0 && c >= 0 && r < n && c < n && at(r, c).placed).length * 10 + y.sides.filter((v) => v === 0).length * 3;
+      if (s > bs) { bs = s; x = y; }
+    }
+    g.coachX = x;
+  }
+  if (!x) return;
+  const pt = (f) => () => { const L = T.g?.lay, B = T.board.getBoundingClientRect(); if (!L || T.g !== g || x.placed) return null; const q = f(L); return { x: B.left + q.x + L.p / 2, y: B.top + q.y + L.p / 2 }; };
+  T.game.coach?._want('jigsaw', { key: 'jigsaw', gesture: 'glide', from: pt(() => x), at: pt((L) => home(x, L)), prio: 90 });
 }
 
 // ------------------------------------------------------------------ the picture
@@ -481,7 +504,9 @@ export default {
   tick(T, dt) {
     const g = T.g; if (!g?.sig || g.done) return;
     if (T.idle < 15) g.sig.t += dt;
+    g.clock = (g.clock ?? 0) + dt;
     if (g.drag) return; // (never while he drags)
+    if (g.clock > 2 && !T.game.coach?.learned('jigsaw')) showHow(T); // (the first games: the hand shows the drag)
     g.since += dt;
     if (g.hint < 1 || g.since < g.next) return;
     hint2(T);
@@ -504,6 +529,7 @@ export default {
   /** Done: the picture glows, the star of the picture is named, the dinosaur at the table roars. */
   end(T) {
     const g = T.g, a = T.actor, star = g.rec?.cast[0]?.sp ?? a?.data.sp;
+    T.game.coach?.hide('jigsaw');
     g.frame.classList.add('done');
     for (const x of g.pieces) { x.el.classList.add('done'); paint(x.el, g.E, x, g.lay, g.pic, null, true); } // (one picture again: no seams)
     T.after(0.4, () => { T.game.audio.sfx('chime'); if (star) T.game.speech.say(dinoText(star).say); });
@@ -511,7 +537,7 @@ export default {
     return 4; // (the picture shows about 6½ s, longer while he touches it)
   },
 
-  stop(T) { if (T.g?.drag) release(T.g); },
+  stop(T) { if (T.g?.drag) release(T.g); T.game.coach?.hide('jigsaw'); },
 
   state: (T) => {
     const g = T.g, L = g.lay;
