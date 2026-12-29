@@ -94,7 +94,12 @@ The telling part per species (`KEY`): head, neck (long necks), back (Stegosaurus
 (Therizinosaurus, Iguanodon); the Velociraptor's head (the design said its sickle claw: only ~15 bone samples in the dig and a few pixels in a shadow). In the skeleton every drawing command carries its part, so the gate,
 the missing bones and the boulder use it exactly; on a side view it is the projected bone.
 The mystery is one of his own kinds in about half the rounds; never the same kind twice in a game; the last game's
-targets are not dealt first. Never the same clue kind twice in a row; the level's newest kind comes first.
+targets are not dealt first. Never the same clue kind twice in a row where the level has two (levels 0–1 have only the
+shadow); the level's newest kind comes first. A dig's choices are dealt a level easier, so a dig on level 5 or 6 has 3
+pictures, not 4.
+The side views' part places (the close-up's zoom, the hand at a part) are kept per look only from a render that worked: a
+failed one (a lost context, an empty or stale picture) uses its own for that picture and keeps none (#183,
+`tools/sim/whois-pics.test.mjs`).
 
 ## His level: the shared rule (src/dino/skill.js; wave 2, 28 Dec 2026)
 The rungs are the ladder above (0–6); which rung he plays is the table's: `skill.pick` before the game (`T.rung`, kept in

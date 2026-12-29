@@ -27,8 +27,9 @@ const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(
   const d = S.clean({ lv: 3, sd: 0.5, day: 100, cap: 3 }); S.decay(d, 114);
   check('two weeks away: one rung lower, less sure, the tired cap forgotten', Math.abs(d.lv - 2) < 1e-9 && d.sd > 0.5 && d.cap == null && d.day === 114, JSON.stringify(d));
   const spec = { top: 6, T: () => 30, E: () => 3 };
-  check('nothing played and left: no information', S.score({ done: false, acts: 1 }, spec).w === 0 && S.score({ done: false, acts: 9, left: 'night' }, spec).w === 0);
-  check('left while struggling: too hard; left late: tired', S.score({ done: false, acts: 9, struggle: true }, spec).y === -0.7 && S.score({ done: false, acts: 9, progress: 0.8 }, spec).tired);
+  check('nothing played and left: no information', S.score({ done: false, acts: 1, t: 60 }, spec).w === 0 && S.score({ done: false, acts: 9, t: 60, left: 'night' }, spec).w === 0);
+  check('left within 10 s of play, not stuck: no information; stuck: too hard (#183)', S.score({ done: false, acts: 6, t: 8 }, spec).w === 0 && S.score({ done: false, acts: 6, t: 12 }, spec).w === 1 && S.score({ done: false, acts: 6, t: 8, struggle: true }, spec).y === -0.7);
+  check('left while struggling: too hard; left late: tired', S.score({ done: false, acts: 9, t: 60, struggle: true }, spec).y === -0.7 && S.score({ done: false, acts: 9, t: 60, progress: 0.8 }, spec).tired);
   const fast = S.score({ done: true, rung: 2, t: 10, err: 0, hints: 0 }, spec), helped = S.score({ done: true, rung: 2, t: 10, err: 0, hints: 1 }, spec);
   check('fast and clean scores up; a game with a hint never above 0', fast.y > 0.6 && helped.y <= 0, JSON.stringify({ fast, helped }));
   const r = S.clean({ lv: 2, sd: 0.6, last: 2 }), before = r.lv, res = S.adapt(r, { done: true, rung: 2, t: 10, err: 0, hints: 0, random: true }, spec);
@@ -54,7 +55,7 @@ function play(kid, L, explore, th) {
   const slow = kid.slow ?? 1, care = kid.care ?? 1;
   const hints = (R() < lg(1.6 * (d - 0.8)) ? 1 : 0) + (R() < lg(1.6 * (d - 1.8)) ? 1 : 0);
   const quitP = kid.quitter ? lg(2.2 * (d - 0.3)) * 0.8 : lg(2 * (d - 1.6)) * 0.5;
-  if (R() < quitP || R() < 0.03) { const struggle = hints > 0 || d > 0.5; return { rung: L, explore, done: false, acts: 6, progress: 0.2 + 0.7 * R(), struggle, random: R() < 0.03 }; }
+  if (R() < quitP || R() < 0.03) { const struggle = hints > 0 || d > 0.5, progress = 0.2 + 0.7 * R(); return { rung: L, explore, done: false, acts: 6, progress, t: SPEC.T(L) * slow * progress, struggle, random: R() < 0.03 }; } // (t: the play time so far, which the score needs since #183)
   return { rung: L, explore, done: true, t: SPEC.T(L) * slow * Math.exp(0.35 * d + 0.3 * gauss()), err: poisson((SPEC.E(L) / 2) * care * Math.exp(0.6 * d)), hints, acts: 10, random: R() < 0.03, progress: 1 };
 }
 

@@ -74,7 +74,10 @@ export function pick(a, spec, day, rnd = Math.random) {
 /** What one game says about his level: y in [-1, 1] (+ too easy, − too hard) and a weight w in [0, 1]. */
 export function score(sig, spec) {
   if (!sig.done) {
-    if ((sig.acts ?? 0) < 2 || sig.left === 'night') return { y: 0, w: 0 }; // (nothing played yet: not interested now, or bedtime: no information)
+    // (nothing played yet, or under 10 s of play and not stuck: not interested now, or picked by mistake; bedtime: no
+    // information. pt2/skill.md "left early, nothing done", #183. A quick leave while stuck is "too hard", below: else a
+    // child who gives up fast on a game too hard for him would never move down, tools/skill-sim.mjs "quits when frustrated")
+    if ((sig.acts ?? 0) < 2 || ((sig.t ?? 0) < 10 && !sig.struggle) || sig.left === 'night') return { y: 0, w: 0 };
     if (sig.struggle) return { y: -0.7, w: 1 }; // left while stuck: too hard
     if ((sig.progress ?? 0) >= 0.6) return { y: -0.15, w: 1, tired: true }; // left near the end, not stuck: tired (too long)
     return { y: -0.35, w: 1 };

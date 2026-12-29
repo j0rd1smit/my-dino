@@ -18,6 +18,7 @@ const FALLBACK = { head: [0.8, 0.35], neck: [0.68, 0.4], chest: [0.58, 0.5], hip
  */
 export function dinoSide(I, sp, seed = 1, stage = 2, silhouette = false) {
   const look = `side:${sp}:${seed}:${stage}`, key = `${look}:${silhouette ? 1 : 0}`;
+  let fresh = null; // (the places of this call's own render, when it had to draw)
   const canvas = I._cached(key, () => {
     const m = new DinoModel(sp, { seed }, stage);
     m.group.rotation.y = Math.PI / 2; // (side on, head to the right)
@@ -41,11 +42,14 @@ export function dinoSide(I, sp, seed = 1, stage = 2, silhouette = false) {
     x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(SIZE - 1, x1 + pad + 1); y1 = Math.min(SIZE - 1, y1 + pad + 1);
     const cv = document.createElement('canvas'); cv.width = x1 - x0; cv.height = y1 - y0;
     cv.getContext('2d').drawImage(sq, -x0, -y0);
-    if (!META.has(look)) {
+    {
       const f = (q) => (q ? [+((q[0] * SIZE - x0) / cv.width).toFixed(3), +((q[1] * SIZE - y0) / cv.height).toFixed(3)] : null);
       const head = f(pts.head), chest = f(pts.chest), hips = f(pts.hips), tail = f(pts.tail) ?? hips;
       const neck = head && chest ? [(head[0] + chest[0]) / 2, (head[1] + chest[1]) / 2] : head;
-      META.set(look, { head, neck, chest, hips, tail, foot: [hips[0], 0.95], aspect: cv.width / cv.height });
+      fresh = { head, neck, chest, hips, tail, foot: [hips[0], 0.95], aspect: cv.width / cv.height };
+      // (only a render that worked keeps its places: a failed one is cropped to the whole square, and its places kept
+      // would be wrong on every good picture after it, for the rest of the session: #183)
+      if (!I.failed) META.set(look, fresh);
     }
     m.dispose();
     if (silhouette) {
@@ -55,7 +59,7 @@ export function dinoSide(I, sp, seed = 1, stage = 2, silhouette = false) {
     }
     return cv;
   }, look);
-  return { canvas, at: META.get(look) ?? FALLBACK }; // (a failed render: rough places)
+  return { canvas, at: META.get(look) ?? fresh ?? FALLBACK }; // (a failed render: its own places, or rough ones)
 }
 
 /** A copy of a canvas (safe to put in the page). */

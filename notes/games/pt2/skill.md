@@ -143,7 +143,7 @@ one thing the simulator cannot know.
 | a hint needed | the idle nudge or the progress-clock nudge fired | stuck | −0.35 each (max 2), and the game cannot score above 0 |
 | a mistake right after a hint | a miss within 5 s of a hint | the hint did not help: really too hard | counts as two misses |
 | the same wrong answer twice | same wrong target in a round | confusion (look-alikes) | a normal miss; logged (the merged game may want it) |
-| **left early, nothing done** | < 2 hits, or < 10 s active | not interested now (or picked by mistake) | **no information**: nothing moves |
+| **left early, nothing done** | < 2 hits, or < 10 s active and not struggling (built so 29 Dec 2026, #183: a quick leave while stuck is "left while struggling") | not interested now (or picked by mistake) | **no information**: nothing moves |
 | **left while struggling** | a hint, ≥ 3 misses, or no hit for 30 s, all within the last 30 s | too hard | y = −0.7 |
 | **left late, not struggling** | progress ≥ 60 % | tired: the game is too long for him | y = −0.15 and a 3-day cap on this rung (no longer game) |
 | left in the middle | anything else | probably too hard, maybe bored | y = −0.35 |
