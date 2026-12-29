@@ -115,7 +115,7 @@ first session).
   `nightbox.test.mjs`, its reload is `reloadFrom`) and the owned timers (`timers.test.mjs`; the browser keeps only the
   picture that failed to draw, which needs real drawing). Two calls take a leaving dinosaur's timers back
   (`Game._detach` and `Actor.dispose`): a mutant has to remove both.
-- **Step 4, wave 3** (29 Dec 2026, under way): the games lab and the last modules. Who is it
+- **Step 4, wave 3** (29 Dec 2026, done): the games lab and the last modules. Who is it
   (`tools/sim/whois-rules.test.mjs`, helper W1: 11 browser checks twinned, 25 mutants; found #204) and the jigsaw
   (`jigsaw-lab.test.mjs`, W2: 15 → 18 checks, 30 mutants) are in; their browser files keep the pictures (pixels), the
   boards on real screens, the dig's real sand and one drag by the drawn rectangles. The later sights
@@ -144,6 +144,13 @@ first session).
     rule stopped it after one), 424 (the pile does not hold back the moon: it allowed 30 s, and a hold is 25) and 391
     (the sun's hand after 10 s untouched: held back by the sun not being ready yet). Their node twins can fail: each
     is caught by its mutant.
+  - The last flaky browser steps (#179, #197): the sun's nod, the hoop and the ball pit's solo taps, the night tidy
+    and the coach's door hand (`gifts-toys.test.mjs`, `coach-screens.test.mjs`), and the double-tap rhythms
+    (`doubletap.test.mjs`); the browser keeps one real double tap. The stepping stones walking into a nest (#203) were
+    found by porting: `fav-nest.test.mjs` tries every species on every seed.
+- **Where step 4 leaves it** (29 Dec 2026): 13.1 min for the full browser suite (from 41.6), 175 browser checks; 54 node
+  files with 642 checks in about 4 minutes locally at 3 seeds (73 s in CI before the last files). Steps 5 (game seams) and
+  6 (the gates) are next; step 6 has a decision for the owner (below).
 - Limits of node: no layout (`getBoundingClientRect` is zero), no pixels, no CSS animations (`animate` finishes at
   once), no sound, no real reload; `setTimeout` in game code runs on node's real timers, not the test's steps; games made
   one after another in one file share the modules' own state (`notes/learnings.md`). `untilAsync` waits for a module or
