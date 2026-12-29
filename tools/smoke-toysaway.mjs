@@ -156,6 +156,7 @@ export async function toysAwaySteps({ state, until, check }) {
   const stepped = await wait('(() => { const d = window.__dr, a = __ta.by("triceratops"); return d.landed && game.time - window.__t0 > 3 && a.distTo(d.pos) >= d.radius + a.radius * 0.6 - 0.05; })()', 30000);
   const r5 = await state(`(() => { const d = window.__dr, a = __ta.by("triceratops"); return { d: +a.distTo(d.pos).toFixed(2), need: +(d.radius + a.radius * 0.6).toFixed(2), danced: (game.items.danced ?? 0) - ${d5.danced0}, pays: window.__pays.length - ${d5.pays0} }; })()`);
   check('the drum let go over a dinosaur: it lands, the dinosaur steps out of it, nobody dances and nothing is paid', d5.held && stepped && r5.danced === 0 && r5.pays === 0, JSON.stringify({ d5, r5 }) + (stepped ? '' : await dump()));
+  await state('(__ta.only(), 1)'); // (everybody to the back corners: the triceratops, walking off after it stepped out, once stood in front of the drum again and the finger found no clear spot on it, full suite 29 Dec)
   const to5b = await state('[6, innerHeight * 0.45]'); // (the far left edge of the screen: beyond the fence)
   const d5b = await state(`(async () => __ta.drag(window.__dr, ${JSON.stringify(to5b)}))()`);
   const inside = await wait('(() => { const d = window.__dr, q = d.pos.clone(); return d.landed && game.world.clamp(q, 0.4).distanceTo(d.pos) < 0.01; })()', 20000);

@@ -126,7 +126,7 @@ export class Actor {
     if (this.perch && this.perch.s.placeRider(this)) return; // on the seesaw (hopping in, sitting, hopping off): world/seesaw.js
     const g = this.model.group;
     const l = this.lunge * this.lungeDist; // leaning in for a head bump
-    g.position.set(this.pos.x + Math.sin(this.heading) * l, this.hopY, this.pos.z + Math.cos(this.heading) * l);
+    g.position.set(this.pos.x + Math.sin(this.heading) * l, this.hopY * (this.hopK ?? 1), this.pos.z + Math.cos(this.heading) * l); // (hopK: smaller hops at the games table)
     g.rotation.y = this.heading;
   }
 

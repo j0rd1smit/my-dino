@@ -88,7 +88,9 @@ Each step keeps every existing case covered: a browser step stays until its node
   a third tap no longer calling the close-up off): both fail as they should. The browser steps stay until these have
   been green for a week.
 - Limits of node: no layout (`getBoundingClientRect` is zero), no pixels, no CSS animations (`animate` finishes at
-  once), no sound, no real reload; `setTimeout` in game code runs on node's real timers, not the test's steps.
+  once), no sound, no real reload; `setTimeout` in game code runs on node's real timers, not the test's steps; games made
+  one after another in one file share the modules' own state (`notes/learnings.md`). `untilAsync` waits for a module or
+  a file on the wall clock once its game time is spent, and a wait that runs out prints `WAIT-TIMEOUT` and fails the run.
 
 ## Measures
 

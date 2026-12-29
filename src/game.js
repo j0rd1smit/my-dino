@@ -1745,9 +1745,11 @@ export class Game {
     if (this.mode === 'look') this.closeLook();
     this.hud.closeTray();
     this.world.resetZoom();
+    // (the one he just tapped sits down: Table._partner reads it, so it is kept past select(null); review pt3 #6)
+    const tapped = this.selected && this.ringT > 0 ? this.selected : null;
     this.select(null);
     this.setMode('table');
-    this.table.open(a, via);
+    this.table.open(a, via, tapped);
     this.audio.sfx('whoosh');
     return true;
   }

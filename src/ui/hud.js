@@ -91,14 +91,14 @@ export class Hud {
     onPress(this.banner, () => { const a = this.bannerActor; if (a && !a.removed) { game.speakFact(a); } else if (!a && this.bannerSay) game.speech.say(this.bannerSay); });
 
     this.albumBtn = el('button', 'round small album', svgIcon('book'));
-    onPress(this.albumBtn, () => this.openAlbum());
+    onPress(this.albumBtn, () => (this._rested(this.albumBtn) || this.openAlbum()));
     // binoculars: the view narrows to a pair of field glasses (scenes/lookout.js)
     this.lookBtn = el('button', 'round small look', svgIcon('binoculars'));
-    onPress(this.lookBtn, () => game.toggleLook());
+    onPress(this.lookBtn, () => (this._rested(this.lookBtn) || game.toggleLook()));
     // the games table (#157, a lab: only in a test slot): a button beside the binoculars opens it; he picks who plays there
     this.gamesBtn = el('button', 'round small games');
     this.gamesBtn.hidden = true;
-    onPress(this.gamesBtn, () => game.openTable(null, 'park'));
+    onPress(this.gamesBtn, () => (this._rested(this.gamesBtn) || game.openTable(null, 'park')));
     this.lookExit = el('button', 'round cat lookx', svgIcon('binoculars'));
     onPress(this.lookExit, () => game.closeLook()); // (a way out too; only the ✕ counts as knowing the ✕, which the hand shows)
     this.glass = el('div', 'glass');
@@ -1327,8 +1327,35 @@ export class Hud {
     this.bannerT = fact ? 10 : 6;
   }
 
+  /**
+   * A button that cannot open now rests: dimmed, not hidden (#187, owner's play test 3: "I could not open the game menu
+   * while there were eggs, but it was not greyed out"). The games table and a close-up wait while a present or a nest
+   * stands in the park (#66), the binoculars during a big moment, the album at night. (The door goes away instead, and
+   * the sun has its own sleepy look.)
+   */
+  refreshRest() {
+    const G = this.game, set = (b, on) => { if (b && b.classList.contains('rest') !== on) { b.classList.toggle('rest', on); if (!on) b.classList.remove('shh'); } }; // (its wobble ends with its rest)
+    const look = G.mode === 'look' ? '' : G.director.why('look');
+    set(this.gamesBtn, !this.gamesBtn.hidden && G.mode !== 'table' && !G.director.free('table'));
+    set(this.lookBtn, !!look && !(look === 'mode' && G.mode === 'visit')); // (from a close-up the binoculars close it first)
+    set(this.albumBtn, !!(G.night || G.travelling));
+  }
+
+  /** A tap on a resting button: a little "not now" wobble, and the hand on the present if one waits (what comes first). True if it rests. */
+  _rested(b) {
+    this.refreshRest(); // (from the stage as it is now: it is only refreshed 4 times a second, and a tap just after it freed was eaten)
+    if (!b.classList.contains('rest')) return false;
+    b.classList.remove('shh'); void b.offsetWidth; b.classList.add('shh');
+    b._shhEnd ??= (e) => { if (e.animationName === 'shh') b.classList.remove('shh'); }; // (or it wobbles again, untapped, the next time it rests)
+    b.addEventListener('animationend', b._shhEnd); b.addEventListener('animationcancel', b._shhEnd); // (cancelled, too: it stopped resting or hid mid-wobble)
+    this.game.audio.sfx('pop', { gain: 0.3 });
+    if (this.game.present) this.game.coach?.poke('present');
+    return true;
+  }
+
   update(dt) {
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.banner.classList.add('hidden'); }
+    if ((this._restT = (this._restT ?? 0) + dt) > 0.25) { this._restT = 0; this.refreshRest(); }
     // at night the sun is sleepy (dim) until everybody sleeps (Game.sunReady); then it wakes with a bounce
     const sleepy = this.game.night && !this.game.sunReady, S = this.cats.sleep.classList;
     if (sleepy !== S.contains('sleepy')) { S.toggle('sleepy', sleepy); if (!sleepy && this.game.night) { S.remove('sunup'); void this.cats.sleep.offsetWidth; S.add('sunup'); } }

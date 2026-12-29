@@ -10,6 +10,7 @@
     "test": "node tools/smoke.mjs",
     "test:quick": "node tools/quick-smoke.mjs",
     "test:node": "node tools/sim/run.mjs",
+    "setup:sim": "npm install --prefix tools/sim --no-save --no-package-lock --no-audit --no-fund happy-dom@15.11.7",
     "shot": "node tools/shot.mjs"
   },
   "devDependencies": {

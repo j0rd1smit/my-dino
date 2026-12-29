@@ -53,6 +53,7 @@ export const SKILLS = {
   door: { need: 3 }, scrub: { need: 2 }, close: { need: 3 }, look: { need: 2 }, lookPan: { need: 2 }, lookFind: { need: 3 },
   sun: { need: 2 }, poop: { need: 2 }, water: { need: 2 }, seesaw: { need: 2 }, whistle: { need: 2 }, callFace: { need: 2 },
   area: { need: 2 }, nest: { need: 3 }, album: { need: 1 }, ptero: { need: 1 }, plesio: { need: 1 },
+  dig: { need: 2, gaps: [0, 5, 8, 12, 16] }, // (who is it's dig: rub the sand away; play test 3: "not clear you need to wipe")
 };
 /** The skill a new button's arrival teaches (Hud.arrive). */
 export const ARRIVE_SKILL = { food: 'feed', toys: 'toys', night: 'moon', look: 'look', place: 'place', album: 'album', whistle: 'whistle', dress: 'door', visit: 'door' };

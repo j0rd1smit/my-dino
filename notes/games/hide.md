@@ -76,7 +76,7 @@ alone (`save.games.lv.hide`; an old save's `save.games.hide.level` is where he s
 - Random: the shared rule's `randomTapping` (rate, precision at chance — chance is the hiders over the spots —, taps while
   not seeking, a fast first tap after the light), or this game's own: most taps on the bare grass in a fast burst (> 6
   in 3 s, > 60 % of the taps). Random never moves him up.
-- Why it ended: `'finished'` (three rounds), `'x'`, `'sweep'` (a minute without a tap), `'long'` (five minutes in all),
+- Why it ended: `'finished'` (three rounds), `'x'`, `'sweep'` (2½ minutes without a tap; a minute until play test 3), `'long'` (five minutes in all),
   `'night'` (no information). Struggling just before (a peek, three wrong spots, or no find for 30 s, in the last 30 s of
   active time) makes a leave "too hard" (−0.7); left early (fewer than two taps that count) says nothing.
 - The last game's signals: `game.table.lastSig` (and `HideSeek.lastSig`), as for the table's games.

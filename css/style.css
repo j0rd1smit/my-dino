@@ -58,6 +58,10 @@ svg { width: 100%; height: 100%; display: block; }
 .round.tiny { --btn: clamp(44px, calc(6.4 * var(--vmin)), 48px); opacity: .7; }
 .round.on { filter: brightness(1.08); box-shadow: 0 0 0 calc(.8 * var(--vmin)) #ffffffaa, 0 calc(1 * var(--vmin)) calc(2.2 * var(--vmin)) #00000033; }
 .pop { animation: pop .28s ease-out; }
+/* a button that cannot open now (a present or a nest in the park, a big moment, night): resting, dimmed, not hidden (#187);
+   a tap only wobbles it (Hud._rested) */
+.round.rest { filter: saturate(.2) brightness(.82); opacity: .55; animation: none; transition: transform .12s, filter .4s, opacity .4s; }
+.round.rest.shh { animation: shh .7s ease-in-out; }
 @keyframes pop { 0% { transform: scale(.82); } 55% { transform: scale(1.14); } 100% { transform: scale(1); } }
 .nudge { animation: nudge 2.4s ease-in-out; }
 @keyframes nudge {

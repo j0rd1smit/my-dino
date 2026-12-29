@@ -196,12 +196,12 @@ export async function steps({ browser, base, check, labPage }) {
   await startHide();
   await state(`(() => { const P = ${H}; P._wrong(P.spots.find((s) => !P.hiders.some((h) => h.spot === s))); P._wrong(P.spots.find((s) => !P.hiders.some((h) => h.spot === s))); P.step = 2; P.findT = 999; return 1; })()`); // (two wrong spots, then the ladder's peek)
   await until(`${H}.ladder.some((x) => x.k === 'peek')`, 10000);
-  await state(`(${H}.idle = ${H}.idle + 59, 1)`); // (a minute without a tap: the last second on the game's clock)
+  await state(`(${H}.idle = ${H}.idle + 149, 1)`); // (2½ minutes without a tap: the last second on the game's clock)
   await until(`${H}?.phase === 'out' || !game.parkGame`, 10000);
   await until(`game.mode === 'play' && !game.parkGame`, 15000);
   const idle = await state(clean), recI = await lvRec(), sigI = await state('game.table.lastSig');
   const ok = (c) => c.mode === 'play' && !c.park && !c.frozen.length && !c.lying.length && !c.hidden.length && !c.props.length && !c.dark;
-  check('games lab · hide and seek: night ends it at once, a minute without a tap ends it kindly (stuck just before: the next game is easier); both leave nothing behind',
+  check('games lab · hide and seek: night ends it at once, 2½ minutes without a tap end it kindly (stuck just before: the next game is easier); both leave nothing behind',
     ok(night) && ok(idle) && sigI.left === 'sweep' && sigI.struggle && sigI.y < 0 && recI.lv < 2 && !errs.length, JSON.stringify({ night, idle, sigI, recI, page: errs }));
   await ctx.close();
 

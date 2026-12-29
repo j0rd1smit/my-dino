@@ -96,6 +96,10 @@ Live: https://jordismit.com/my-dino/ · the grown-ups panel (hold the gear) show
   A new button pops in, then the pointing hand shows it, again now and then while it glows
   (until it is pressed, a minute at most; #133: before, the hand was aimed while the button
   was still a dot, so it never showed, and the glow never started).
+- **A button that cannot open now rests** (#187, owner's play test 3, 29 Dec 2026): dimmed and grey, not hidden: the
+  the binoculars while they cannot open (a growing-up show, a trip, a present or egg that is still being opened in the
+  park), and the games button, a lab, while a present or a nest stands in the park. A tap only wobbles it, and the hand
+  shows the present if one waits. (At night the album goes, as before; in a present's own scene all the buttons go.) (The close-up's door goes away instead, #66; the sun has its own sleepy look.)
 - **The pointing hand (#133)** shows what helps: the tile for a wish, the ringed toy or
   decoration in an open pocket (in the food pocket it presses the ringed food and glides to the
   hungry one: the whole move at once; with food in his hand it glides from the palm to the one

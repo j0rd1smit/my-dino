@@ -2,8 +2,8 @@
 // the binoculars: the park's buttons go; the dinosaur he plays with stands big in a column on the left, chest up, leaning
 // towards the table; the wooden table with the game fills the rest of the screen, top to bottom (owner, play test of
 // 27 Dec 2026: a lot of the screen was sky, the dinosaur's head above the table). Its badge and pile are beside the board
-// on its side, his on the far side. The way in: a button in the park beside the binoculars (the last partner, or the
-// nearest, sits down at once; the faces on the table swap who plays). (A picture in the close-up's play pocket was tried
+// on its side, his on the far side. The way in: a button in the park beside the binoculars (the one he just tapped, else
+// one of them at random, not the last one when others are here, sits down at once; the faces on the table swap who plays). (A picture in the close-up's play pocket was tried
 // and dropped: "an odd fit alongside the tricks", the owner.) At the table: the games as pictures, always in the same
 // order; a tap starts one. Two games, real rules, a real winner; the dinosaur goes easy and finds his level, fast
 // (dino/opponent.js). Turn and turn about who starts.
@@ -33,12 +33,26 @@ const GAMES = ['memory', 'ttt']; // (the order never changes: a child who cannot
 const kindOf = (id) => (!PLUGINS[id] || PLUGINS[id].turns ? 0 : PLUGINS[id].park ? 2 : 1);
 const allGames = () => [...GAMES, ...LAB_GAMES.filter((id) => PLUGINS[id])].map((id, i) => [id, kindOf(id) * 1000 + i]).sort((a, b) => a[1] - b[1]).map(([id]) => id);
 const MENU_MAX = 240, MENU_MIN = 72; // px: a menu picture (the grid gives the biggest that fit, never a scroll)
-const MENU_IDLE = 30; // seconds untouched at the table's menu: back to where he came from
-const NUDGE = 20, SWEEP = 45; // his turn untouched: a card wiggles; then the game is put away (no result)
+// (owner, play test 3, 29 Dec 2026: "the auto exits are slightly too fast; only on really long periods without interaction":
+// the menu was 30 s, a game 45 s)
+const MENU_IDLE = 90; // seconds untouched at the table's menu: back to where he came from
+const NUDGE = 20, SWEEP = 150; // his turn untouched: a card wiggles; then the game is put away (no result)
 const GAP_MAX = 15; // s: a gap without a touch counts at most this much active time (his signals: skill.md 1.3)
 const SHOW_MISS = 1.6, SHOW_DINO_MISS = 2.0, SHOW_PAIR = 1.1; // seconds two turned cards stay up
 const PALM_MS = 150; // two fingers down this close together: a palm (neither counts); a finger resting longer blocks nothing
 const END_T = 4.6; // seconds the end of a game shows (the winner's side, his pile counted out loud) before the menu
+const FACE_MIN = 0.4, FACE_MAX = 0.6; // its face's share of its box at the table (the larger of width and height), #188
+const TABLE_HOP = 0.5; // the friend at the table hops this much of its usual height (a cheer still reads: arms, mouth, tail), so its head stays in its column (#188 review)
+const RISE = 0.75; // at the table its head rises at most this many (full) hop heights in a cheer or a hop (measured, all species, both stages: 0.40–0.74; the cheer tips its head up too)
+const SINK = 0.3; // …and it sinks at most this share of its head's height (the head bone's) when it is sad (he won: 6.6 s; measured 0.19–0.28) or bumps its head (0.21)
+const NEAR_GAP = 1.05; // the camera stays this far in front of its snout (the camera's near plane is 0.5 m; it leans and hops: at 0.9 a baby's cheer came to 0.42 m)
+// its head turned, either way: to the cards, as _lookAt turns it (up to about 30°, measured at its head's joint), and sad's
+// "no, no" (up to 0.27 rad, shared out as model.js does: 0.38 at the head's joint, 0.62 by the chest and neck round the
+// neck's base, so a long neck carries its head sideways: fourth review of #188), with its head tipped sideways up to 0.44
+// rad (a crest or a frill above the joint leans out: fifth review). [joint sin, cos, swing sin, cos, tip]
+const TURNS = [[Math.PI / 6, 0, 0], [0.27 * 0.38, 0.27 * 0.62, 0.44]].map(([j, w, r]) => [Math.sin(j), Math.cos(j), Math.sin(w), Math.cos(w), r]);
+const PILE_GLANCE = 0.35; // he won: the friend glances at his pile only part of the way in its column (_lookAt's reach; looking there fully, then sad's own turn, a long neck carried its head out of its column: fifth review of #188). Upright it has the width: all the way.
+const LINGER = 5; // a game's finished picture (`linger`) stays until he has not touched the table for this long
 const GAME_STARS = 3; // stars games can pay before he takes care of a dinosaur again
 const DINO_W = 0.3; // the dinosaur's column (a fraction of the width); the table is the rest
 const PORTRAIT_BAND = 0.34; // a tablet held upright: the dinosaur in a band across the top, the table below
@@ -101,19 +115,38 @@ function markPic(k = 'apple') {
   return c;
 }
 
+/**
+ * Its face in the rest pose, in model units: the points the head and jaw bones carry (a frill, horns, a crest, a dome
+ * included), at most about 300 of them, as [x, y, z, …]. Measured once per built model (#188).
+ */
+function headPts(m) {
+  const b = m?.built, g = b?.geometry;
+  if (!g?.attributes?.skinIndex || b.B?.head == null) return null;
+  if (b._headPts !== undefined) return b._headPts;
+  const P = g.attributes.position, I = g.attributes.skinIndex, W = g.attributes.skinWeight, hd = [b.B.head, b.B.jaw], all = [];
+  for (let i = 0; i < P.count; i++) {
+    let w = 0;
+    for (let k = 0; k < 4; k++) if (hd.includes(I.getComponent(i, k))) w += W.getComponent(i, k);
+    if (w >= 0.6) all.push(i);
+  }
+  const step = Math.max(1, Math.ceil(all.length / 300)), out = [];
+  for (let j = 0; j < all.length; j += step) out.push(P.getX(all[j]), P.getY(all[j]), P.getZ(all[j]));
+  return (b._headPts = out.length >= 12 ? out : null);
+}
+
 export class Table {
   constructor(game) {
     this.game = game;
     this.actor = null; this.via = null; this.kind = null; this.g = null;
-    this.idle = 0; this.waits = []; this.downs = []; this.palmUntil = 0; this.waveT = 0;
+    this.idle = 0; this.waits = []; this.downs = []; this.held = new Set(); this.palmUntil = 0; this.waveT = 0; this.waitT = 0;
     this.rnd = Math.random;
   }
 
   get active() { return !!this.root; }
 
   // ------------------------------------------------------------------ open, close
-  /** via: 'park' (the button: the last partner or the nearest sits down); 'visit' (with that dinosaur, no faces to swap: unused since the close-up door went). */
-  open(actor, via) {
+  /** via: 'park' (the button: one of those here sits down, at random, not the last one); 'visit' (with that dinosaur, no faces to swap: unused since the close-up door went). */
+  open(actor, via, tapped = null) {
     const G = this.game;
     this.via = via; this.idle = 0;
     this.root = el('div', 'gtable');
@@ -134,24 +167,38 @@ export class Table {
       const now = performance.now();
       this.downs = this.downs.filter((d) => now - d.t < PALM_MS);
       if (this.downs.some((d) => d.id !== e.pointerId)) this.palmUntil = now + 400;
-      this.downs.push({ id: e.pointerId, t: now });
-      this.idle = 0; G.idle = 0; this._nudged = false;
+      this.downs.push({ id: e.pointerId, t: now }); this.held.add(e.pointerId);
+      this.idle = 0; G.idle = 0; this._nudged = false; this.waitT = 0;
       this._tapSig(e);
     }, true);
+    // (the fingers resting on the table: a finished picture stays under one held still, review pt3 T5)
+    // (heard on the window: a finger lifted after the table closed under it, or off the table, never stays held: review pt3 #1)
+    this.held.clear();
+    this._lift ??= (e) => this.held.delete(e.pointerId);
+    addEventListener('pointerup', this._lift, true); addEventListener('pointercancel', this._lift, true);
     // (a finger moving on the table is play too: digging, dragging a piece; the games need not touch the idle clocks)
     this.root.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { this.idle = 0; G.idle = 0; } }, true);
     G.hud.root.append(this.root);
     this._resize = () => { this.layout(); if (this.actor) this.frame(); };
     addEventListener('resize', this._resize);
-    if (!actor && via === 'park') actor = this._partner();
+    if (!actor && via === 'park') actor = this._partner(tapped);
     if (actor) this.seat(actor); else this.showMenu();
-    if (!labLoad) loadLab().then(() => { if (this.root && !this.kind && this.root.dataset.phase === 'menu') this.showMenu(); }); // (their pictures join the menu)
+    // (their pictures join the menu when they come: every table opened before then waits for them, not only the one that
+    // asked first; a table opened while the first one's load was on its way never got them, node tests 29 Dec)
+    if (!LAB_GAMES.length) { const me = this.root; loadLab().then(() => { if (this.root === me && me && !this.kind && me.dataset.phase === 'menu') this.showMenu(); }); }
   }
 
-  /** From the park: the one he played with last, else the selected one, else the nearest to the front. */
-  _partner() {
+  /**
+   * From the park: one of the dinosaurs here at random, not the one he played with last (owner, play test 3: "the dino it
+   * picks by default should be random, so that it spreads the playing around if he does not choose"; it used to be the
+   * last partner, so the same friend sat down every time). He chooses another with the faces on the menu. One he has just
+   * tapped (its ring still shows, a few seconds) is his choice: that one comes (review pt3 T6).
+   */
+  _partner(tapped = null) {
     const G = this.game, here = G.actors.filter((x) => !x.removed && !x.asleep && x.data.area === G.save.area);
-    return here.find((a) => a.data.id === G.save.games?.with) ?? (here.includes(G.selected) ? G.selected : null) ?? here.reduce((b, c) => (!b || c.pos.z > b.pos.z ? c : b), null);
+    if (tapped && here.includes(tapped)) return tapped;
+    const fresh = here.length > 1 ? here.filter((a) => a.data.id !== G.save.games?.with) : here;
+    return fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : null;
   }
 
   /** The dinosaur he plays with comes to the table. */
@@ -159,7 +206,7 @@ export class Table {
     const G = this.game;
     if (this.actor && this.actor !== a) this._release(this.actor);
     if (this.itLostBy !== a.data.id) { this.itLost = 0; this.itLostBy = a.data.id; } // (its losses in a row are this friend's, a closed table between or not: review 1 I)
-    this.actor = a;
+    this.actor = a; a.hopK = TABLE_HOP;
     a.stop(); a.setState('idle'); a.idleFor = 1.5;
     if (a.emote) { a.emote.end?.(a); a.emote = null; }
     a.emoteQueue.length = 0;
@@ -181,7 +228,7 @@ export class Table {
     this.showMenu();
   }
 
-  _release(a) { a.setMood?.(null); a.hush = false; a.frozen = false; a.lookTime = 1; a.setState('idle'); a.idleFor = 1.2; a.askT = Math.max(a.askT ?? 0, 4); }
+  _release(a) { a.hopK = 1; a.setMood?.(null); a.hush = false; a.frozen = false; a.lookTime = 1; a.setState('idle'); a.idleFor = 1.2; a.askT = Math.max(a.askT ?? 0, 4); }
 
   close() {
     if (!this.root) return;
@@ -189,6 +236,7 @@ export class Table {
     this._stopPlugin();
     if (this.actor) this._release(this.actor);
     removeEventListener('resize', this._resize);
+    removeEventListener('pointerup', this._lift, true); removeEventListener('pointercancel', this._lift, true); this.held.clear();
     this.root.remove();
     this.root = null; this.actor = null; this.g = null; this.kind = null; this.waits = [];
   }
@@ -210,29 +258,89 @@ export class Table {
     if (rest) hb.y = rest.y * s;
     // where its head will be once it faces the camera (it may still be turning): the head's offset, turned with it
     // (aimed at the middle of the body, a T. rex's head stood far out of its column: play test 27 Dec 2026)
-    const off = hb.clone().sub(a.pos).setY(0), fwd = Math.hypot(off.x, off.z) * Math.cos(Math.atan2(off.x, off.z) - (a.heading ?? 0));
-    const head = new V3(a.pos.x, hb.y, a.pos.z + Math.max(0, fwd)), top = head.clone().setY(Math.max(hb.y + h * 0.15, h * 0.6)), pos = new V3(), look = new V3();
+    // (from its rest pose when it has one: just turned, its bones still stand where they were, and a grown Triceratops's
+    // head a metre in front of its body was framed from its body: #188, "sometimes awfully close")
+    const off = hb.clone().sub(a.pos).setY(0), fwd = rest ? rest.z * s : Math.hypot(off.x, off.z) * Math.cos(Math.atan2(off.x, off.z) - (a.heading ?? 0));
+    // (room above its head, not above its back: a grown Stegosaurus's plates kept the camera far and its face was a dot, #188)
+    const P = headPts(a.model);
+    let headTop = -Infinity;
+    if (P) for (let i = 1; i < P.length; i += 3) headTop = Math.max(headTop, P[i] * s);
+    const head = new V3(a.pos.x, hb.y, a.pos.z + Math.max(0, fwd)), top = head.clone().setY(P ? Math.max(hb.y + h * 0.15, headTop + 0.05) : Math.max(hb.y + h * 0.15, h * 0.6)), pos = new V3(), look = new V3();
+    // (and the top of its head at the top of a cheer or a hop stays in its box: framed only at rest, a raptor's head left the
+    // picture at every cheer, the moments the games are about: review of #188)
+    // (its eyes and most of its head: the very top of a crest may leave the picture for a moment)
+    const jump = top.clone().setY((P ? (hb.y + headTop) / 2 : hb.y) + RISE * a.hopHeight);
+    // (and the bottom of its head, sad, stays in its box too: with room only above, a sad Brachiosaurus's head sank behind
+    // the table for the whole 6.6 s: fourth review of #188)
+    let headLow = Infinity;
+    if (P) for (let i = 1; i < P.length; i += 3) headLow = Math.min(headLow, P[i] * s);
+    const low = top.clone().setY((P ? headLow : hb.y - h * 0.1) - SINK * hb.y);
     const ndc = (p) => p.clone().project(c), yOf = (p) => (1 - ndc(p).y) / 2, xOf = (p) => (ndc(p).x + 1) / 2;
     // its box: the column on the left (landscape) or a band across the top (a tablet held upright)
     const B = this._box(), bw = B.x1 - B.x0, bh = B.y1 - B.y0;
     this._framed = `${B.x1}:${B.y1}`;
-    // its head in the middle of its box, a little above the middle of its height, with room above: it peeks, cheers and
-    // hops (yAt 0.3 and a 3 % margin put the head over the top edge at every reaction: screens review, 28 Dec 2026)
-    const xAt = (B.x0 + B.x1) / 2, yAt = B.y0 + bh * 0.38, room = B.y0 + bh * 0.12;
+    // its head in the middle of its box, as high as the room it needs above (a hop) and below (sad) share the box (yAt
+    // 0.3 and a 3 % margin put the head over the top edge at every reaction: screens review, 28 Dec 2026; a fixed 0.38
+    // with its face 40–60 % of its box, the top of a cheer left no head in the picture, and a fixed 0.46–0.58 the bottom
+    // of a sad one: reviews of #188)
+    const up = Math.max(top.y, jump.y) - hb.y, down = hb.y - low.y;
+    const xAt = (B.x0 + B.x1) / 2, yAt = B.y0 + bh * Math.min(0.62, Math.max(0.3, 0.04 + (0.92 * up) / Math.max(1e-3, up + down))), room = B.y0 + bh * 0.12;
     // (from its head: about its height fills its box, and its head is at most about half the box's width: a T. rex's
     // head on a tablet stuck out of it)
-    let d = Math.max((hh * 0.55) / (vf * bh), (a.model.dims.headLen * s * 1.8) / (2 * bw * vf * aspect), 2.2);
-    for (let k = 0; k < 16; k++) {
-      let lx = 0, ly = hb.y;
-      const set = () => { look.set(head.x + lx, ly, head.z); pos.set(head.x + d * 0.04, Math.max(0.9, hb.y * 0.9), head.z + d); c.position.copy(pos); c.lookAt(look); c.updateMatrixWorld(); };
-      for (let round = 0; round < 3; round++) {
-        let lo = -d, hi = h + d;
-        for (let i = 0; i < 24; i++) { ly = (lo + hi) / 2; set(); if (yOf(head) > yAt) hi = ly; else lo = ly; } // (looking higher moves the picture down)
-        lo = -2 * d; hi = 2 * d;
-        for (let i = 0; i < 24; i++) { lx = (lo + hi) / 2; set(); if (xOf(head) < xAt) hi = lx; else lo = lx; } // (looking right moves the picture left)
+    const side = (a.model.dims.headLen * s * 1.8) / (2 * bw * vf * aspect);
+    let d = Math.max((hh * 0.55) / (vf * bh), side, 2.2);
+    // aim at its head from d (and step back while the top of its head is cut off)
+    const solve = (d) => {
+      for (let k = 0; k < 16; k++) {
+        let lx = 0, ly = hb.y;
+        const set = () => { look.set(head.x + lx, ly, head.z); pos.set(head.x + d * 0.04, Math.max(0.9, hb.y * 0.9), head.z + d); c.position.copy(pos); c.lookAt(look); c.updateMatrixWorld(); };
+        for (let round = 0; round < 3; round++) {
+          let lo = -d, hi = h + d;
+          for (let i = 0; i < 24; i++) { ly = (lo + hi) / 2; set(); if (yOf(head) > yAt) hi = ly; else lo = ly; } // (looking higher moves the picture down)
+          lo = -2 * d; hi = 2 * d;
+          for (let i = 0; i < 24; i++) { lx = (lo + hi) / 2; set(); if (xOf(head) < xAt) hi = lx; else lo = lx; } // (looking right moves the picture left)
+        }
+        if (yOf(top) > room && yOf(jump) > B.y0 + 0.01 && yOf(low) < B.y1 - 0.01) break;
+        d *= 1.08; // its head is cut off (now, at a hop or sad): a step back
       }
-      if (yOf(top) > room) break;
-      d *= 1.08; // its head is cut off: a step back
+      return d;
+    };
+    // its face, frill and crest and dome included, takes 40–60 % of its box (owner's play test 3, #188: "sometimes awfully
+    // close, so it is hard to read their emotions, sometimes normal": a grown Triceratops's frill filled the column and
+    // was cut, a raptor's face was a small spot). Measured as the camera sees it (a frill or a beak leans towards the
+    // camera: predicted from its size alone, a face meant for 60 % came out at 80 %); and turned to the table, its head
+    // still fits its box (it looks at the cards); never so near that the camera is in its snout.
+    if (!P) { solve(d); } else {
+      const v = new V3(), rz = rest ? rest.z : 0, ry = rest ? rest.y : 0, cz = (a.model.built?.bones?.[a.model.built.B?.chest]?.pos?.z ?? rz) * s; // (cz: the neck's base)
+      let front = -Infinity;
+      for (let i = 2; i < P.length; i += 3) front = Math.max(front, (P[i] - rz) * s);
+      const dMin = Math.max(1.1, front + NEAR_GAP);
+      const measure = () => {
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, t0 = Infinity, t1 = -Infinity;
+        for (let i = 0; i < P.length; i += 3) {
+          v.set(a.pos.x + P[i] * s, P[i + 1] * s, a.pos.z + P[i + 2] * s).project(c);
+          const x = (v.x + 1) / 2, y = (1 - v.y) / 2;
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+          // (turned 30° to the table, round its head's joint, as when it looks at the cards: its snout goes that way; and
+          // 30° the other way, as its sad "no, no" sweeps both ways: fourth review of #188)
+          const pz = (P[i + 2] - rz) * s, py = (P[i + 1] - ry) * s;
+          for (const [TS, TC, WS, WC, R] of TURNS) for (const tip of R ? [R, -R] : [0]) for (const k of [1, -1]) {
+            const px = (P[i] * Math.cos(tip) - (P[i + 1] - ry) * Math.sin(tip)) * s, y = ry * s + P[i] * s * Math.sin(tip) + py * Math.cos(tip); // (tipped round its joint first, as model.js's 'YXZ' order does)
+            const X = px * TC + k * pz * TS, dz = rz * s - k * px * TS + pz * TC - cz; // (turned at its joint, then its neck swung round its base)
+            v.set(a.pos.x + X * WC + k * dz * WS, y, a.pos.z + cz - k * X * WS + dz * WC).project(c);
+            const tx = (v.x + 1) / 2; if (tx > t1) t1 = tx; if (tx < t0) t0 = tx;
+          }
+        }
+        return { f: Math.max((x1 - x0) / bw, (y1 - y0) / bh), reach: Math.max(t1 - xAt, xAt - t0) };
+      };
+      d = solve(Math.max(dMin, d));
+      for (let k = 0; k < 5; k++) {
+        const { f, reach } = measure(), aim = Math.min(FACE_MAX - 0.02, Math.max(FACE_MIN + 0.02, f));
+        // (landscape: turned to the table its snout stays in its column, or just over its edge; upright the table is below)
+        const want = Math.max(dMin, (d * f) / aim, B.stack ? 0 : (d * reach) / (bw / 2 + 0.03));
+        if (Math.abs(want - d) < 0.02 * d) break;
+        d = solve(want);
+      }
     }
     W.focus(pos.clone(), look.clone(), () => { if (this.actor === a && !a.removed) { this.frame(); W.cut(); } }, 'table');
     a.faceTo = Math.atan2(pos.x - a.pos.x, pos.z - a.pos.z);
@@ -243,7 +351,10 @@ export class Table {
   _lookAtHim() { const a = this.actor; if (a) { a.lookTarget = this.game.camera.position; a.lookTime = 1e9; } }
 
   /** It leans over the table and looks at this card or square (its column, low in front of it). */
-  _lookAt(elm) {
+  /** He won: a glance at his pile (part of the way in a column, all the way in a tablet's band: PILE_GLANCE). */
+  _glancePile() { this._lookAt(this.mine, this._box().stack ? 0.8 : PILE_GLANCE); }
+
+  _lookAt(elm, reach = 0.8) {
     const a = this.actor, cam = this._camPos;
     if (!a || !cam || !elm) return;
     const r = elm.getBoundingClientRect(), W = this.root.clientWidth || innerWidth;
@@ -253,7 +364,7 @@ export class Table {
     // (from its head, not its middle: for a long head a point measured from the middle lay behind the head, and it turned
     // round to look: emotions check, 28 Dec 2026)
     const head = a.model.boneWorld?.('head', new V3()) ?? a.pos.clone();
-    a.lookTarget = head.setY(0).addScaledVector(fwd, 1.0 + h * 0.2).addScaledVector(right, side * 0.8).setY(h * 0.4); // (a look down at the table, not into it: the head stays above the edge)
+    a.lookTarget = head.setY(0).addScaledVector(fwd, 1.0 + h * 0.2).addScaledVector(right, side * reach).setY(h * 0.4); // (a look down at the table, not into it: the head stays above the edge)
     a.lookTime = 1e9;
   }
 
@@ -382,7 +493,7 @@ export class Table {
   lookAtHim() { this._lookAtHim(); }
   nope(elm) { this._nope(elm); }
   /** A tap of his on the board: the idle clock starts again. False while a palm rests on the table (the tap does nothing). */
-  touched() { if (this._palm()) return false; this.idle = 0; this._nudged = false; return true; } // (another 20 s untouched: another nudge)
+  touched() { if (this._palm()) return false; this.idle = 0; this._nudged = false; this.waitT = 0; return true; } // (another 20 s untouched: another nudge)
   /**
    * Its feelings during a game, from the table and the games (play test 2, notes/games/pt2/emotions.md). One place for
    * the caps: one reaction a move (the first one wins), each 1.5 s at most (the end is the only long feeling), the gulp's and the foiled's sound at
@@ -718,7 +829,7 @@ export class Table {
     let swoon = false;
     this.itLost = r > 0 ? (this.itLost ?? 0) + 1 : r < 0 ? 0 : this.itLost ?? 0; // (its losses in a row at this table)
     if (r > 0) {
-      G.audio.sfx('twinkle'); this._lookAt(this.mine);
+      G.audio.sfx('twinkle'); this._glancePile();
       swoon = this.itLost % 3 === 0;
       if (swoon) { A.play('swoon', true); this._after(1.6, () => { if (this.actor !== A) return; A.play('sad', true); A.emoteT = 4.4; A._ph = 3; }); this._after(1.2, () => this._lookAtHim()); } // (then the sad's own shake-off and good sport)
       else { A.play('sad', true); this._after(1.0, () => this._lookAtHim()); } // (a look at his pile, then its sad face to him: turned to the pile it was a profile)
@@ -754,7 +865,14 @@ export class Table {
     const extra = P.end?.(this, r) ?? 0;
     // (his level moves; a game tapped at random pays no star and no growth in the lab: the party still plays, #180)
     if (this._sigEnd('finished')?.star !== false) this._payStar();
-    this._after(Math.max(END_T - 1, 2.6 + extra), () => { delete this.root.dataset.result; this.showMenu(k); });
+    // a game that ends on a picture (`linger`: the jigsaw) stays while he touches it, and for a few seconds after (owner's
+    // play test 3: "I want to look a little longer at the image; if I press, it should not go yet"), a minute at most
+    let waited = 0;
+    const go = () => {
+      if (P.linger && this.root && (this.idle < LINGER || this.held.size) && (waited += 0.5) < 60) { this._after(0.5, go); return; }
+      delete this.root.dataset.result; this.showMenu(k);
+    };
+    this._after(Math.max(END_T - 1, 2.6 + extra), go);
   }
 
   _payStar() {
@@ -814,6 +932,11 @@ export class Table {
     const s = this._sig;
     if (!s || !this.kind || this.root.dataset.phase === 'end' || this._palm() || !this.board.contains(e.target)) return;
     if (e.target.closest?.('[data-smear]')) return; // (a surface he smears, like the dig's sand, is play, never taps: skill.md 2.2)
+    // (a picture he points at, who is it's mystery: looking, never a guess; review pt3 W2. By its place: it lets taps through)
+    for (const L of this.board.querySelectorAll('[data-look]')) {
+      const r = L.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return;
+    }
     const ready = this.turn === 0 && !this.busy, t = this.game.time;
     s.taps.push({ t, ready });
     if (ready && s.readyAt != null) { s.reacts.push(t - s.readyAt); s.readyAt = null; }
@@ -871,6 +994,7 @@ export class Table {
     // (the ✕ during its finale, everything found or placed, is a finished game, not "left tired": review 2)
     const sig = { game: s.k, rung: this.rung, explore: this.explore, done: why === 'finished' || (why === 'x' && prog >= 1), t: +s.active.toFixed(1), err: s.wrong, right: s.right, hints: s.hints, acts: s.right + s.wrong,
       progress: s.frac ?? (s.total ? s.done / s.total : 0), left: why, struggle: SK.struggling(s.ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length };
+    P?.skill?.adjust?.(this, sig); // (a game's own correction of its signals: who is it's extra digs)
     this.lastSig = sig;
     if (!P?.skill || P.turns) return null;
     const a = this.game.save.games.lv?.[s.k];
@@ -894,9 +1018,12 @@ export class Table {
     }
     if (this.plugin && this.root.dataset.phase !== 'end') this.plugin.tick?.(this, dt);
     if (this.kind && this.turn === 0 && !this.busy) {
-      if (this.idle > NUDGE && !this._nudged) { this._nudged = true; this._nudge('idle'); }
+      // (the nudge waits 20 s of HIS turn: the dinosaur's turn and a busy moment do not count, so it never comes the moment
+      // his turn opens; review pt3 T1. The sweep keeps the plain untouched clock.)
+      this.waitT += dt;
+      if (this.waitT > NUDGE && this.idle > NUDGE && !this._nudged) { this._nudged = true; this._nudge('idle'); }
       if (this.idle > (this.plugin?.skill?.sweep ?? SWEEP)) { this._leaveGame('sweep'); this.actor?.play('yawn', true); this.showMenu(); }
-    } else this._nudged = false;
+    } else { this._nudged = false; this.waitT = 0; }
     this._sigTick(dt);
     if (!this.kind && this.idle > MENU_IDLE) G.closeTable();
   }

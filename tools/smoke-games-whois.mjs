@@ -3,7 +3,11 @@
 
 /** ctx: { browser, base, check, labPage }. */
 export async function steps({ browser, base, check, labPage }) {
-  const { ctx, state, until, tap, errs } = await labPage({ browser, base, game: 'whois' });
+  // (these steps walk the rounds in order, the dig last: its place and number are random since play test 3, so the first game
+  // is dealt with one dig, last)
+  const digLast = `(async () => { const m = await import('./src/scenes/games/whois.js'), d = await import('./src/scenes/games/whois-deal.js');
+    m.forceNext((lv, own, rnd) => d.deal(lv, own, rnd, [], { digs: 1, at: 'last' })); return 1; })()`;
+  const { ctx, state, until, tap, errs } = await labPage({ browser, base, game: 'whois', before: digLast });
   const L = 'game.table.state.lab', G = 'game.table.g';
   await until(`${L} && !game.table.state.busy`, 10000);
   await state(`(window.__said = [], (() => { const s = game.speech, f = s.say.bind(s); s.say = (t, o) => { __said.push(t); return f(t, o); }; })(), 1)`);
@@ -20,6 +24,7 @@ export async function steps({ browser, base, check, labPage }) {
   // cannot make it late; the dig's is armed before the digging)
   const arm = (k) => state(`(() => { const f = () => { const g = game.table.g, c = g?.cur; if (!c || g.at !== ${k} || !c.on || c.done) return; game.unwatch(f);
       const b = c.cards[c.R.choices.findIndex((p) => p[0] !== c.R.target[0])], r = b.getBoundingClientRect(), o = { bubbles: true, pointerId: 7, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+      game.table.palmUntil = 0; game.table.downs = []; // (the dig's two-finger passes arm the palm guard for 400 ms of wall time: the gate can open inside it; their downs would arm it again)
       b.dispatchEvent(new PointerEvent('pointerdown', o)); b.dispatchEvent(new PointerEvent('pointerup', o)); window.__rushed = ${k}; }; game.every(f); })()`);
   const s0 = await state(L), p0 = await pics();
   const menu = await state('game.table.state.all');
@@ -116,11 +121,15 @@ export async function steps({ browser, base, check, labPage }) {
     if ((await state(L)).kind === 'dig') await dig();
     await state('window.__t = game.table.g.clock'); await until(`game.table.g.clock - __t > 0.8`, 10000);
     const s = await state(L);
+    await state('(game.table.palmUntil = 0, game.table.downs = [], 1)'); // (after a dig: its two-finger passes armed the palm guard)
     await tap(`.wcard[data-i="${s.choices.indexOf(s.target)}"]`);
   }
   await until(`game.table.state.phase === 'end'`, 30000);
   const endB = await state(`({ rec: game.save.games.whois, sig: game.table.state.lastSig, lv: game.save.games.lv.whois, stars: game.save.stars })`);
   await until(`game.table.state.phase === 'menu'`, 20000);
+  // (the next game's first two rounds quick: the steps below pick in rounds 0 and 1; the digs' number and place are random)
+  await state(`(async () => { const m = await import('./src/scenes/games/whois.js'), d = await import('./src/scenes/games/whois-deal.js');
+    m.forceNext((lv, own, rnd) => d.deal(lv, own, rnd, [], { digs: 1, at: 'last' })); return 1; })()`);
   await tap('.ggame[data-game="whois"]');
   await until(`${L} && ${L}.on`, 20000);
   const sC = await state('({ rung: game.table.state.rung, level: game.table.state.lab.level })');
@@ -191,6 +200,51 @@ export async function steps({ browser, base, check, labPage }) {
     check(`games lab · who is it: on a ${w}×${h} screen the clue and the pictures fit the table's board without overlapping, under the shared row of rings and clear of the ✕ and the full-screen button (pictures ≥ ${min} px, the clue at least a third of the board), the dig too; "it's me!" (a spin) when the mystery is the friend's own kind`,
       q.ok && d.ok && q.clear && d.clear && q.rings === 2 && d.n === 4 && q.card >= min && d.card >= min && q.use >= 0.33 && d.use >= 0.33 && me === 'spin' && !P.errs.length, JSON.stringify({ w, h, q, d, me, page: P.errs }));
     await P.ctx.close();
+  }
+
+  // the first dig shows how (owner's play test 3: "when you see the sand for the first time it is not clear you need to
+  // wipe"): the friend digs a big pawful first, the hand rubs the sand while he does not dig, and goes when he digs; a dig
+  // whose gate opened after his own strokes counts for the lesson (the coach's 'dig'), one the friend dug alone does not
+  {
+    const digFirst = `(async () => { const m = await import('./src/scenes/games/whois.js'), d = await import('./src/scenes/games/whois-deal.js');
+      m.forceNext((lv, own, rnd) => d.deal(lv, own, rnd, [], { digs: 1, at: 'first' })); return 1; })()`;
+    const P = await labPage({ browser, base, game: 'whois', before: `(game.coach.ready?.(), ${digFirst})` });
+    await P.until(`game.table.state.lab?.dig?.ready`, 20000);
+    const learned0 = await P.state(`game.coach.learned('dig')`);
+    await P.state(`(window.__hand = null, game.every(() => { if (!window.__hand && game.coach.cur?.key === 'dig') window.__hand = { t: game.table.g.clock, frac: game.table.g.cur.dig.frac }; }), 1)`);
+    await P.until(`!!window.__hand || game.table.g.clock > 12`, 30000);
+    const hand = await P.state('window.__hand'), frac0 = await P.state('game.table.g.cur.dig.frac');
+    await P.state(`(() => { const e = document.querySelector('.wpatch'), r = e.getBoundingClientRect(), o = { bubbles: true, pointerId: 9, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+      e.dispatchEvent(new PointerEvent('pointerdown', o)); return 1; })()`);
+    const gone = await P.state(`game.coach.cur?.key !== 'dig'`);
+    // (a stroke across the sand, then the gate opened as if enough showed: the lesson counts once)
+    await P.state(`(() => { const e = document.querySelector('.wpatch'), r = e.getBoundingClientRect(), at = (k) => ({ bubbles: true, pointerId: 9, clientX: r.left + r.width * k, clientY: r.top + r.height / 2 });
+      for (let k = 0.5; k <= 0.9; k += 0.05) e.dispatchEvent(new PointerEvent('pointermove', at(k))); e.dispatchEvent(new PointerEvent('pointerup', at(0.9))); return 1; })()`);
+    const digs = await P.state('game.table.g.cur.dig.digs');
+    for (let k = 0; k < 16 && !(await P.state('game.table.state.lab?.on')); k++) { // (then he digs on until the pictures come)
+      await P.state(`(() => { const e = document.querySelector('.wpatch'); if (!e) return 0; const r = e.getBoundingClientRect(), ev = (t, id, x, y) => e.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: id, clientX: r.left + x * r.width, clientY: r.top + y * r.height }));
+        for (let j = 0; j < 8; j++) { const y = (j + 0.5 + (${k} % 2) * 0.5) / 8; ev('pointerdown', 40 + j, 0, y); for (let x = 0; x <= 1.0001; x += 0.025) ev('pointermove', 40 + j, x, y); ev('pointerup', 40 + j, 1, y); } return 1; })()`);
+      await P.state('window.__t0 = game.time'); await P.until('game.time > __t0 + 0.4', 10000);
+    }
+    await P.until(`game.table.state.lab?.on`, 10000);
+    const learn1 = await P.state('game.save.learn?.dig ?? 0');
+    check('games lab · who is it: the first dig shows how: the friend digs a big pawful off the sand, the hand rubs the sand while he does not dig and goes when he digs; the gate after his own strokes counts once for the lesson',
+      !learned0 && !!hand && hand.t <= 8 && hand.frac > 0 && gone && digs > 0 && learn1 === 1 && !P.errs.length, JSON.stringify({ learned0, hand, frac0, gone, digs, learn1, page: P.errs }));
+    await P.ctx.close();
+
+    // and a dig he never touches: the friend's big pawfuls when he is stuck (the table's nudge) dig it open alone; the
+    // pictures come, but the lesson does not count (he has not dug: second review of play test 3, 5)
+    const Q = await labPage({ browser, base, game: 'whois', before: `(game.coach.ready?.(), ${digFirst})` });
+    await Q.until(`game.table.state.lab?.dig?.ready`, 20000);
+    let n = 0;
+    for (; n < 40 && !(await Q.state('game.table.state.lab?.on')); n++) {
+      await Q.state(`(game.table.plugin.nudge(game.table), 1)`);
+      await Q.state('window.__t0 = game.time'); await Q.until('game.time > __t0 + 0.4', 10000);
+    }
+    const alone = await Q.state(`({ on: !!game.table.state.lab?.on, digs: game.table.g.cur.dig.digs, learn: game.save.learn?.dig ?? 0, learned: game.coach.learned('dig') })`);
+    check('games lab · who is it: a dig the friend opened alone (he never touched the sand) shows the pictures but does not count for the lesson',
+      alone.on && alone.digs === 0 && alone.learn === 0 && !alone.learned && !Q.errs.length, JSON.stringify({ n, alone, page: Q.errs }));
+    await Q.ctx.close();
   }
 }
 

@@ -19,7 +19,7 @@ the same model, turned and not trimmed: `dinoSide()`), so he has to know the fri
 round: one mystery, three colour pictures he knows (his own first, in their outfits), not one colour picture and four shadows.
 
 ## How it plays
-- A game is **3 rounds** (4 at levels 5–6): two quick clues, then **the dig** as the finale (always last). The table's
+- A game is **3 rounds** (4 at levels 5–6): quick clues and **digs**: one to all of the rounds are digs, at random rounds (play test 3: "the order seems fixed … this should be random … not just a random location also a random amount, sometimes 1/3 sometimes 2/3"; it was two quick clues, then the dig). The table's
   **shared row of rings** at the top of the board counts the rounds (`T.progress(found, rounds)`, the same row in every game
   alone; wave 1 had a row of its own with the found dinosaur's picture in its ring and a bone on the last: dropped for the
   one shared look).
@@ -40,7 +40,8 @@ round: one mystery, three colour pictures he knows (his own first, in their outf
   the corner for 1.7 s ("that one has plates, this one has none"). The friend looks at the dimmed one, back at the clue, and
   tilts its head ("look again"): never a head shake at him. With 3 pictures he is always done in 3 taps.
 - **Stuck** (the table's 20 s): the right picture wiggles and the friend looks at it; in the dig before the pictures, the
-  telling part's sand sparkles and the friend digs a big pawful there. 45 s: the table puts the game away, as for every game.
+  telling part's sand sparkles and the friend digs a big pawful there. 2½ minutes untouched (45 s until play test 3): the
+  table puts the game away, as for every game.
 
 ## The clues (data: `deal()` returns `[{ kind, target, choices, ob, key }]`)
 | Kind | What he sees | Easier after a wrong pick |
@@ -59,7 +60,7 @@ None was dropped. The clue pictures are rendered at 320 px (the icons' renderer 
 the animal, so a long one is a wide picture; the bones' places in the picture (head, neck, chest, hips, tail tip) are
 projected with the snapshot's camera and kept with it, for the bush, the close-up and the peek.
 
-## The dig (round 3)
+## The dig (one to all rounds, at random rounds since play test 3)
 - A patch of sand in a wooden frame over a 2-D skeleton (drawing below). He smears with a finger, several fingers or a
   whole hand (no palm filter in the patch; the pictures keep the table's). A finger held still digs slowly too.
 - Three (four) **waiting slots** sit beside or under the patch from the start (so the patch never resizes) and **fill with

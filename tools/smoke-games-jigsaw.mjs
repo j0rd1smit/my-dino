@@ -25,13 +25,19 @@ const dragTo = (i, bx, by) => `(() => {
 const shapeJs = (idx) => `(() => { const l = game.table.state.lab, out = [];
   for (const i of ${JSON.stringify(idx)}) {
     const cv = document.querySelector('.jpiece[data-i="' + i + '"]'), g = cv.getContext('2d'), s = cv.width / parseFloat(cv.style.width), p = l.p, k = l.kn * p;
-    const a = (x, y) => g.getImageData(Math.round(x * s), Math.round(y * s), 1, 1).data[3], m = k + p / 2, d = k * 0.5;
-    const at = [[[m, k - d], [m, k + d]], [[k + p + d, m], [k + p - d, m]], [[m, k + p + d], [m, k + p - d]], [[k - d, m], [k + d, m]]]; // top, right, bottom, left
-    out.push({ i, sides: l.sides[i], px: at.map(([o, n]) => [a(...o), a(...n)]) });
+    const a = (x, y) => g.getImageData(Math.round(x * s), Math.round(y * s), 1, 1).data[3], d = k * 0.5;
+    // five points along each side, about its middle (a knob or a hole sits a little off the middle), just outside and just inside
+    const at = (m) => [[[m, k - d], [m, k + d]], [[k + p + d, m], [k + p - d, m]], [[m, k + p + d], [m, k + p - d]], [[k - d, m], [k + d, m]]]; // top, right, bottom, left
+    const along = [-0.12, -0.06, 0, 0.06, 0.12].map((t) => at(k + p / 2 + t * p));
+    out.push({ i, sides: l.sides[i], px: [0, 1, 2, 3].map((side) => along.map((pts) => pts[side]).map(([o, n]) => [a(...o), a(...n)])) });
   }
   return out; })()`;
-/** A knob: drawn outside its edge; a hole: nothing inside it; flat: nothing outside, the picture inside. */
-const shapesOk = (list) => list.every((q) => q.sides.every((s, k) => { const [o, n] = q.px[k]; return s > 0 ? o > 0 && n > 0 : s < 0 ? o === 0 && n === 0 : o === 0 && n > 0; }));
+/** A knob: drawn outside its edge (somewhere along the middle of its side); a hole: at most half there inside it, at
+ * its emptiest point (a flat side or a knob is solid all along: 255); flat: nothing outside and the picture inside, all
+ * along. (A loose piece's white rim, half outside its edge since play test 3, fills a narrow hole's inside to 38–59 of
+ * 255: "nearly nothing" failed 2 of 4 runs.) */
+const shapesOk = (list) => list.every((q) => q.sides.every((s, k) => { const ps = q.px[k], O = ps.map((x) => x[0]), N = ps.map((x) => x[1]);
+  return s > 0 ? Math.max(...O) > 0 && Math.min(...N) > 0 : s < 0 ? Math.min(...O) < 32 && Math.min(...N) < 128 : O.every((o) => o === 0) && N.every((n) => n > 0); }));
 
 /** The loose pieces' outlines: none overlapping another, all on the board, none on the frame. */
 const layoutJs = `(() => { const l = game.table.state.lab, [w, h] = l.board, [fx, fy, F] = l.frame, L = l.loose, bad = [];
@@ -178,6 +184,20 @@ export async function steps({ browser, base, check, labPage }) {
     h1.lab.hint === 1 && h1.lab.since >= 45 && h1.lab.since < 49 && !h1.nudged && h1.slot.length === 1 && h1.slot[0] === h1.lab.hintPiece && h1.wiggle.includes(h1.lab.hintPiece)
     && h2.lab.hint === 2 && h2.lab.since >= 70 && h2.lab.since < 75 && feet > 0 && d2 < d1 && d2 >= 0.45 && !h2.lab.placed[h1.lab.hintPiece] && h2.lab.sig.hints === 2 && !errs.length,
     JSON.stringify({ h1: { hint: h1.lab.hint, since: h1.lab.since, piece: h1.lab.hintPiece, nudged: h1.nudged, slot: h1.slot, wiggle: h1.wiggle }, d1, d2, feet, h2: { hint: h2.lab.hint, since: h2.lab.since, sig: h2.lab.sig }, page: errs }));
+
+  // a child who taps but never drags (review pt3 J1: stuck for good, every tap a mistake that slid the piece away): a tap on
+  // a piece is never a mistake and leaves it where it is; a tap on the piece the friend walked over puts it in
+  const tapJs = (i) => `(() => { const e = document.querySelector('.jpiece[data-i="' + ${i} + '"]'), r = e.getBoundingClientRect(), o = { bubbles: true, pointerId: 7, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    e.dispatchEvent(new PointerEvent('pointerdown', o)); e.dispatchEvent(new PointerEvent('pointerup', o)); return 1; })()`;
+  const other = h2.lab.placed.findIndex((v, i) => !v && i !== h1.lab.hintPiece);
+  const pos = (i) => `(() => { const r = document.querySelector('.jpiece[data-i="${i}"]').getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; })()`;
+  const p0 = await state(pos(other)), miss0 = await state(`${L}.sig.miss`);
+  await palmOff(); await state(tapJs(other)); await wait(0.6);
+  const p1 = await state(pos(other)), miss1 = await state(`${L}.sig.miss`);
+  await palmOff(); await state(tapJs(h1.lab.hintPiece)); await wait(0.5);
+  const tapIn = await state(`${L}.placed[${h1.lab.hintPiece}]`);
+  check('games lab · jigsaw: a tap on a loose piece leaves it where it was, no mistake; a tap on the piece the friend walked over (on the frame, out of its snap: before, a mistake that slid it away) puts it in, so a child who taps but never drags is never stuck',
+    other >= 0 && JSON.stringify(p0) === JSON.stringify(p1) && miss1 === miss0 && tapIn && !errs.length, JSON.stringify({ other, p0, p1, miss0, miss1, tapIn, page: errs }));
   await state(`(game.table._leaveGame(), game.table.showMenu(), 1)`);
 
   // a bigger board (the table for games he plays alone): the same rule gives more and bigger pieces

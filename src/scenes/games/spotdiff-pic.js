@@ -84,6 +84,9 @@ const K = {
 export const THINGS = Object.keys(K);
 const HATS = ['party', 'crown', 'tophat', 'wizard', 'santahat', 'sombrero', 'toadstool', 'firehelmet']; // (tall or wide and bright: they show at a painting's size, on any dinosaur, on snow too)
 const HAT_BIG = 2.6, HAT_MIN = 0.3, HAT_SEEN = 0.09; // (a hat drawn this much bigger than it is worn, and at least this share of the dinosaur's size: a long neck's small head wore a dot)
+// ('sleep' lies in a wicker basket with "z z Z" over its head: lying with its legs tucked under, drawn flat without the
+// park's ground, a T. rex or a Brachiosaurus looked as if it had no legs; the owner, play test 3: "sleep is good for the
+// diversity, but make sure they look sleeping and not dead without legs: put them in a basket with zzz")
 const POSES = ['happy', 'roar', 'sit', 'bow', 'eat', 'walk', 'trumpet', 'stomp', 'situp', 'look', 'paw', 'sleep'];
 const TIMES = ['day', 'day', 'day', 'morning', 'evening', 'night'];
 const pick = (rnd, list) => list[Math.floor(rnd() * list.length)];
@@ -184,7 +187,12 @@ function make(rung, pool, seed) {
   const nd = Math.min(pool.length, rung < 2 ? 2 + (rnd() < 0.5 ? 1 : 0) : 3 + (rnd() < 0.5 ? 1 : 0)), cast = [];
   if (own.length && rnd() < 0.6) cast.push(pick(rnd, own));
   for (let t = 0; cast.length < nd && t < 60; t++) { const p = pick(rnd, rnd() < 0.25 && own.length ? own : others.length ? others : pool); if (!cast.some((c) => c.sp === p.sp)) cast.push(p); }
-  const dinos = cast.map((p) => ({ sp: p.sp, seed: p.own ? p.seed : 1 + Math.floor(rnd() * 6), stage: p.own ? (p.stage ?? 2) : rnd() < 0.3 ? 0 : 2, outfit: p.own ? p.outfit ?? null : null, own: !!p.own, pose: pick(rnd, POSES) }));
+  // (asleep in its basket it takes its hat off, and a balloon or wings: they make its picture taller (a balloon two or
+  // three times, wings half again), and the basket's front then hid most of a low head; never a hat difference on a
+  // sleeper either: second and fourth reviews of play test 3)
+  const TALL_NECK = ['balloon', 'wings'];
+  const bedOutfit = (o) => (o && (o.hat || TALL_NECK.includes(o.neck)) ? { ...o, hat: null, neck: TALL_NECK.includes(o.neck) ? null : o.neck ?? null } : o);
+  const dinos = cast.map((p) => { const d = { sp: p.sp, seed: p.own ? p.seed : 1 + Math.floor(rnd() * 6), stage: p.own ? (p.stage ?? 2) : rnd() < 0.3 ? 0 : 2, outfit: p.own ? p.outfit ?? null : null, own: !!p.own, pose: pick(rnd, POSES) }; if (d.pose === 'sleep') d.outfit = bedOutfit(d.outfit); return d; });
   const spare = pool.filter((p) => !cast.some((c) => c.sp === p.sp)); // (a dinosaur can turn into one of these)
   const thing = (k) => {
     const d = K[k], it = { k, s: d.h * F(0.92, 1.08), ar: d.ar, seed: Math.floor(rnd() * 2 ** 31), u: 0.5, v: 0.5, y: 0.5 };
@@ -207,7 +215,7 @@ function make(rung, pool, seed) {
     if (kind === 'gone') return it.k === 'pond' ? { ...a, duck: false } : null;
     if (kind === 'colour') { const cs = K[it.k].col.filter((c) => c !== it.col); a.col = pick(rnd, cs); return a; }
     if (kind === 'swap') {
-      if (it.k === 'dino') { const p = pick(rnd, spare); a.d = { ...it.d, sp: p.sp, seed: p.own ? p.seed : 1 + Math.floor(rnd() * 6), outfit: p.own ? p.outfit ?? null : null, own: !!p.own }; return a; }
+      if (it.k === 'dino') { const p = pick(rnd, spare); a.d = { ...it.d, sp: p.sp, seed: p.own ? p.seed : 1 + Math.floor(rnd() * 6), outfit: p.own ? (it.d.pose === 'sleep' ? bedOutfit(p.outfit ?? null) : p.outfit ?? null) : null, own: !!p.own }; return a; }
       const k2 = pick(rnd, K[it.k].swap.filter(can)), d2 = K[k2];
       Object.assign(a, { k: k2, ar: d2.ar, col: d2.col ? (d2.col.includes(it.col) ? it.col : k2 === 'sun' || k2 === 'tree' ? d2.col[0] : d2.col[Math.floor(rnd() * d2.col.length)]) : undefined });
       if (k2 === 'balloons') a.n = 3;
@@ -234,6 +242,7 @@ function make(rung, pool, seed) {
       if (k === 'dino' && (!dinos.length || dinoDiffs >= 2)) continue;
       for (const kind of K[k].diffs) {
         if (!wants(k, kind)) continue;
+        if (k === 'dino' && kind === 'hat' && dinos[0]?.pose === 'sleep') continue; // (asleep: no hat, above)
         const size = k === 'dino' ? (dinos[0]?.stage === 0 ? 'mid' : 'big') : K[k].size;
         if (kind === 'moved' && size === 'big') continue;
         const d = KIND_D[kind] + SIZE_D[size];
@@ -501,8 +510,38 @@ function dino(g, b, it, pic, P) {
   const k = Math.min(h / pic.height, w / pic.width), pw = pic.width * k, ph = pic.height * k;
   let src = pic;
   if (P.tint) { src = document.createElement('canvas'); src.width = pic.width; src.height = pic.height; const q = src.getContext('2d'); q.drawImage(pic, 0, 0); q.globalCompositeOperation = 'source-atop'; q.globalAlpha = P.tint[1] * 0.8; q.fillStyle = P.tint[0]; q.fillRect(0, 0, src.width, src.height); }
+  // (a low basket under its body and tail, its head end over the rim: a lying head is low, and a basket as high as 42 % of
+  // the picture hid it and a hat with it, review pt3 #5)
+  const bed = it.d?.pose === 'sleep', bw = pw * 0.9, bh = ph * 0.28, bx = -pw * 0.1;
   g.translate(cx, b.y1); if (it.flip) g.scale(-1, 1);
+  if (bed) { g.translate(bx, 0); basket(g, bw, bh, P, true); g.translate(-bx, 0); } // (its back rim, behind it)
   g.drawImage(src, -pw / 2, -ph, pw, ph);
+  if (!bed) return;
+  g.translate(bx, 0); basket(g, bw, bh, P, false); g.translate(-bx, 0); // (the front, over its tucked-in legs)
+  // "z z Z" rising from its head's end (it faces the right before a flip): three letters, each bigger, white with a dark rim
+  const dir = it.flip ? -1 : 1;
+  if (it.flip) g.scale(-1, 1); // (unflipped again: the letters read the right way round)
+  for (let i = 0; i < 3; i++) {
+    const s = Math.max(9, ph * (0.18 + i * 0.08)), x = dir * (pw * (0.24 + i * 0.1)), y = -ph * (0.66 + i * 0.2); // (in its own box, nearly: a tap on them is a tap on it)
+    g.font = `900 ${s}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = Math.max(2, s * 0.16); g.strokeStyle = 'rgba(40,40,90,0.85)'; g.strokeText('Z', x, y);
+    g.fillStyle = '#ffffff'; g.fillText('Z', x, y);
+  }
+}
+
+/** A wicker basket bw wide and bh high standing on y = 0 (x centred): its back rim (`back`) or its front with the weave. */
+function basket(g, bw, bh, P, back) {
+  const w = bw / 2, rimY = -bh, ry = bh * 0.2;
+  if (back) { g.fillStyle = P.c('#8a5a2a'); ell(g, 0, rimY, w, ry); g.fillStyle = P.c('#6e4520'); ell(g, 0, rimY + ry * 0.15, w * 0.9, ry * 0.7); return; }
+  const body = () => { g.beginPath(); g.moveTo(-w, rimY); g.lineTo(-w * 0.86, -bh * 0.08); g.quadraticCurveTo(0, bh * 0.1, w * 0.86, -bh * 0.08); g.lineTo(w, rimY); g.quadraticCurveTo(0, rimY + ry * 2, -w, rimY); g.closePath(); };
+  body(); g.fillStyle = P.c('#c98b4a'); g.fill();
+  g.save(); body(); g.clip();
+  g.strokeStyle = P.c('#9a6330'); g.lineWidth = Math.max(1, bh * 0.05);
+  for (let k = 1; k < 4; k++) { const y = rimY + (bh * k) / 4; g.beginPath(); g.moveTo(-w, y); g.quadraticCurveTo(0, y + ry * (1.2 - k * 0.2), w, y); g.stroke(); } // (the weave's rows)
+  for (let k = -6; k <= 6; k++) { const x = (k / 6) * w * 0.95; g.beginPath(); g.moveTo(x, rimY); g.lineTo(x * 0.9, 0); g.stroke(); } // (its ribs)
+  g.restore();
+  g.strokeStyle = P.c('#e2ad6a'); g.lineWidth = Math.max(2, bh * 0.12); // (the rim, a thick plait)
+  g.beginPath(); g.moveTo(-w, rimY); g.quadraticCurveTo(0, rimY + ry * 2, w, rimY); g.stroke();
 }
 
 // every other thing, drawn in its box (b: x0, x1, y0, y1)

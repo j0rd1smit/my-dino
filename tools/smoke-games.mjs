@@ -53,8 +53,8 @@ export async function gamesSteps({ browser, base, check }) {
   await state('window.__t0 = game.time');
   await until('game.time > __t0 + 2', 10000); // (it turns to face him first)
   const seated = await state(`(() => { const a = game.actors.find((x) => x.data.id === 1), v = a.model.boneWorld('head', a.pos.clone()).project(game.camera); return { games: document.querySelectorAll('.ggame').length, frozen: a.frozen, x: +v.x.toFixed(2), y: +v.y.toFixed(2) }; })()`);
-  check('games lab: the button beside the binoculars opens the table (the park\'s buttons go) with somebody seated at once and the two games; the faces swap who plays (its head high in its own column on the left: the table fills the rest)',
-    pick.faces === 3 && pick.games >= 2 && pick.actor != null && pick.bar === 'hidden' && seated.games >= pick.games && seated.frozen && seated.x < -0.25 && seated.x > -0.95 && seated.y > 0.2, JSON.stringify({ pick, seated }));
+  check('games lab: the button beside the binoculars opens the table (the park\'s buttons go) with somebody seated at once and the two games; the faces swap who plays (its head in its own column on the left, where the framing can put it: a broken camera puts it elsewhere; the room it keeps for a hop, a droop and a turn is checked in node: table-frame.test.mjs; the table fills the rest)',
+    pick.faces === 3 && pick.games >= 2 && pick.actor != null && pick.bar === 'hidden' && seated.games >= pick.games && seated.frozen && seated.x < -0.25 && seated.x > -0.95 && seated.y > -0.3 && seated.y < 0.45, JSON.stringify({ pick, seated }));
 
   // memory: his first turn misses (two different cards), then the dinosaur plays; after that he finds every pair he can
   await tap('.ggame[data-game="memory"]');
@@ -351,7 +351,7 @@ async function tableUxSteps({ browser, base, check }) {
  * A page at the games table in the lab's test slot (the T-rex seated), with a game started when one is named:
  * { ctx, tp, state, until, tap, errs }. tap(selector) puts a finger on the element's middle (down and up).
  */
-export async function labPage({ browser, base, game = null, w = 1000, h = 640 }) {
+export async function labPage({ browser, base, game = null, w = 1000, h = 640, before = null }) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
   const tp = await ctx.newPage();
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(tp)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
@@ -369,7 +369,7 @@ export async function labPage({ browser, base, game = null, w = 1000, h = 640 })
   await state(`(game.openTable(game.actors.find((a) => a.data.id === 1), 'park'), 1)`);
   await until(`game.mode === 'table' && game.table.state.phase === 'menu' && game.table.state.actor === 1`, 20000);
   await until(`game.table.state.all.length > 2`, 20000); // (the lab's own games load when the table first opens)
-  if (game) { await until(`game.table.state.all.includes(${JSON.stringify(game)})`, 10000); await state(`(game.table.palmUntil = 0, game.table.start(${JSON.stringify(game)}), 1)`); }
+  if (game) { await until(`game.table.state.all.includes(${JSON.stringify(game)})`, 10000); if (before) await state(before); await state(`(game.table.palmUntil = 0, game.table.start(${JSON.stringify(game)}), 1)`); }
   return { ctx, tp, state, until, tap, errs };
 }
 

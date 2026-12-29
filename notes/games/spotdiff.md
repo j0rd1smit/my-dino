@@ -23,7 +23,7 @@ becomes boring; keep him engaged" (wave 2, below).
 - **A tap on nothing:** a tiny white puff where he tapped. No sound, nothing lost; counted for his level (`T.wrong()`).
 - **Stuck:** 20 s untouched (the table's nudge) or 35 s of looking without a find (`skill.stuck`): the place of the next
   difference glows softly in both pictures and the dinosaur looks at it (a hint: that game does not move his level up).
-  45 s untouched: the table puts the game away.
+  2½ minutes untouched: the table puts the game away (45 s until play test 3).
 - All found: 1.4 s later the table's party (confetti, the dinosaur cheers, a star, capped as always; none for a game
   tapped at random).
 
@@ -40,7 +40,8 @@ comes back, nor the last one's place.
   umbrella, a shell, a snowman (a top hat or not), an igloo, a cactus, a butterfly, a bird, a kite, balloons, a hot-air
   balloon, clouds, the sun or the moon; each only where it belongs (no snowman on the beach, no kite at night).
 - **Dinosaurs:** two to four of any kind (three or four from the third rung), posed (happy, roar, sit, bow, eat, walk,
-  trumpet, stomp, sit up, look, paw, sleep) as 3-D models rendered flat; one of his own about half the time, in what he
+  trumpet, stomp, sit up, look, paw, sleep: asleep it lies in a low wicker basket under its body and tail, its head over the rim, with "z z Z" by its head, and no hat, balloon or wings (each made its picture taller and the basket hid a low head; no hat difference on a sleeper either), since play test 3,
+  where lying flat it looked legless) as 3-D models rendered flat; one of his own about half the time, in what he
   gave it to wear; the others plain; babies and grown-ups.
 
 ## The kinds of difference

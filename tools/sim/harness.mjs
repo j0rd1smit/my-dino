@@ -66,6 +66,22 @@ export async function makeGame({ save = null, scenario = null, seed = 1, w = 102
   const step = (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) tick(); G.hud.update(sec); };
   /** Step until f() is true or `sec` game seconds have gone; returns whether it holds. */
   const until = (f, sec) => { for (let i = 0; i < sec * 60; i++) { if (f()) return true; tick(); if (i % 8 === 7) G.hud.update(8 / 60); } return !!f(); };
+  /**
+   * The same, but the page's promises get their turn every few frames (a module loading, an await in the game: `until`
+   * alone never lets them run). Async: `await untilAsync(() => …, 10)`. Once its game time is spent it waits up to
+   * `wallMs` more on the wall clock without stepping, then prints WAIT-TIMEOUT, which fails the run (tools/sim/run.mjs):
+   * only for what must come. (To check that something does not happen, use `until` or `step`.)
+   */
+  const untilAsync = async (f, sec, wallMs = 20000) => {
+    for (let i = 0; i < sec * 60; i++) { if (f()) return true; tick(); if (i % 8 === 7) { G.hud.update(8 / 60); await new Promise((r) => setTimeout(r, 0)); } }
+    // (the game time is spent, but what it waits for may be a module or a file still loading on a busy machine: the table's
+    // menu, built after its games' modules load, was not there yet in 2 of 12 runs; wait for it on the wall clock, without
+    // stepping the game, and say so if it never comes, as the browser's waits do)
+    const t0 = Date.now(); while (!f() && Date.now() - t0 < wallMs) await new Promise((r) => setTimeout(r, 5));
+    if (f()) return true;
+    console.log(`WAIT-TIMEOUT untilAsync ${(new Error().stack.split('\n')[2] ?? '').trim()}`);
+    return false;
+  };
   /** A pointer event on the park at screen point (x, y). */
   const ev = (type, x, y, id = 61) => stage.dispatchEvent(new win.PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: id, isPrimary: true, pointerType: 'touch', button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
   /** A world point → screen point. */
@@ -87,7 +103,7 @@ export async function makeGame({ save = null, scenario = null, seed = 1, w = 102
     for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, -28], [0, 12], [20, -20], [-20, -20]]) if (G._pickActor(G._ray(x0 + dx, y0 + dy)) === a) return [x0 + dx, y0 + dy];
     return null;
   };
-  return { G, win, clock, step, until, ev, xy, quiet, spotOn, settle: () => { until(() => !G.presentFlying, 20); G.present = null; if (G.here) G.here.pending = null; } };
+  return { G, win, clock, step, until, untilAsync, ev, xy, quiet, spotOn, settle: () => { until(() => !G.presentFlying, 20); G.present = null; if (G.here) G.here.pending = null; } };
 }
 
 /** Silence the noise of a page without pictures (no icon renders in node). */

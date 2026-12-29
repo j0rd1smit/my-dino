@@ -38,7 +38,7 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
   The song keeps the friend's **wide column** (`wideFriend: true`): its feelings are half this game (the head shake,
   the listen, the dance), and on a phone the dinosaur's face then fills its column; 9 stones still fit.
 - Idle on his turn (the table's 20 s): the stone he should tap next glows and wiggles; the dinosaur peeks at it (a hint
-  for his signals). The table's 45 s sweep puts the game away.
+  for his signals). The table's sweep (2½ minutes untouched) puts the game away.
 - A game is 3 tunes, about 30–60 s.
 
 ## His level: the shared rule (`src/dino/skill.js`; README "His level and signals")

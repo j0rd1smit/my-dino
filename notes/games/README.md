@@ -74,7 +74,8 @@ the child's own park can never show it, whatever a save or the address carries (
     Moods end the moment he moves. All of it: `pt2/emotions.md` ("What was built").
   Still open (nice to have): small life while he thinks, a goodbye wave, nods while his pile is counted.
 - **Every tap answers:** a card or square that cannot be used now wiggles; during its turn it holds up a paw; a tap on the
-  dinosaur is a hello. A palm (two fingers within 150 ms) does nothing; a finger resting on the table blocks nothing.
+  dinosaur is a hello. A palm (two fingers within 150 ms): its second finger does nothing, but its first finger has already acted (a move in
+  tic-tac-toe or memory: review pt3 T3, open); a finger resting on the table blocks nothing.
 - **The opponent** (`src/dino/opponent.js`, pure): one skill `s` per game. His loss: `s −= step`; his win: `s += step/2`
   (so it settles where he wins about two in three); a draw nothing. **The step finds his level fast** (owner: "he should not
   get bored by always winning before he loses sometimes, same the other way around"): it starts at 0.3, shrinks ×0.6 each
@@ -216,8 +217,8 @@ simulator: `adapt-sketch.mjs`, `adapt-sim-sketch.mjs`).
 **Decisions taken for the lab** (all lab only, easy to undo after his next play test):
 - **Whose shadow and the fossil dig become one game, "Who is it?"** (who-is-it.md option A): one mystery clue and 3–4
   colour pictures to choose from (never the same picture as the clue, which is why the shadow game was "far too easy").
-  Three rounds: two quick clues (a shadow, a shadow behind a bush, peeking out, a baby's shadow, a close-up), then the
-  dig as the finale. The choices appear only after looking (the dig: enough bone uncovered). A wrong pick: that dinosaur
+  Three rounds: quick clues (a shadow, a shadow behind a bush, peeking out, a baby's shadow, a close-up) and the dig
+  (play test 3: one to all rounds are digs, at random rounds; it was the finale). The choices appear only after looking (the dig: enough bone uncovered). A wrong pick: that dinosaur
   shakes its head, its name is said, it dims; never a buzzer. The friend at the table acts the mystery out as a hint
   (roar, stamp, a long neck, a tail swish). Levels 0–6 add one difficulty at a time: look-alikes, a cover, mirrored, a
   baby, a whole family to choose from, 4 choices, close pairs; the dig: turned, a boulder, bones missing. The round kinds
@@ -243,7 +244,7 @@ simulator: `adapt-sketch.mjs`, `adapt-sim-sketch.mjs`).
   replay; done: the dinosaur dances to his tune. **Built** (wave 2, 28 Dec 2026: `song.md`).
 - **Jigsaw**: a different picture every game (any species, pose, stage, outfit, place, time of day; many), real jigsaw
   pieces with knobs and holes, the frame in a corner and the pieces laid out round it without overlap, and a hint
-  after 45 s without a piece placed (the friend's footprints walk to a piece's place, the place glows). **Built** (wave 1 (d), 28 Dec 2026; the walk is the second hint, 25 s after the first: `jigsaw.md`). Wave 2: on the shared level rule (8 rungs: 4, 9, 9, 16, 16, 25, 25, 36 pieces, the second of each size with a faint ghost picture; the 45 s hint is the table's progress clock; a 90 s sweep).
+  after 45 s without a piece placed (the friend's footprints walk to a piece's place, the place glows). **Built** (wave 1 (d), 28 Dec 2026; the walk is the second hint, 25 s after the first: `jigsaw.md`). Wave 2: on the shared level rule (8 rungs: 4, 9, 9, 16, 16, 25, 25, 36 pieces, the second of each size with a faint ghost picture; the 45 s hint is the table's progress clock; a 4-minute sweep since play test 3, 90 s before).
 - **Spot the difference**: far more varied paintings (more scenes, things and kinds of difference) and the tight rings
   (done, 71ef0c4). **Built** (wave 2, 28 Dec 2026: `spotdiff.md`; on the shared level rule, its own level and row of stars gone).
 - **Hide and seek**: everybody hides, 3 rounds, the pop-up fallback, never under the ✕ (done, d44a1c9); the hint

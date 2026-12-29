@@ -4,7 +4,7 @@
 // flies out (butterflies, a bird) with a giggle from somewhere else; a found one jumps out ("boo!", a giggle) and runs
 // back to the counter; all found: everyone cheers, and the next one counts; three rounds make a game. Stuck: the hint
 // ladder (no words; LADDER below): the hardest-hidden one's cover rustles, it giggles with its tail up, it peeks its head
-// over the cover (measured to show), peeks longer with a wave, then pops up by itself. The red ✕, a minute without a tap
+// over the cover (measured to show), peeks longer with a wave, then pops up by itself. The red ✕, 2½ minutes without a tap
 // or five minutes in all end it kindly: whoever is still hidden comes out and waves. His level: the shared rule
 // (dino/skill.js), moved once a game from his finds, wrong spots, time and the peeks he needed (`_end`).
 //
@@ -42,9 +42,9 @@ const SHOW_MIN = 0.04, SHOW_MAX = 0.45; // never all hidden (unfair at three); a
 const PX_MIN = 0.0005; // and at least this share of the screen shows (a baby far away: a few pixels are not "a bit of tail"; about 22 × 22 px on a tablet)
 const FAR_BEHIND = 4.5; // m behind the fence: scenery further back is too far to hide in
 const DARK = 3.2; // seconds the screen is dark while they hide
-const IDLE_END = 60; // seconds without a tap: it ends kindly
+const IDLE_END = 150; // seconds without a tap: it ends kindly (a minute until play test 3: "only on really long periods without interaction")
 const ROUNDS = 3; // a game: three rounds, then a party and back to the park (owner's play test 2: "it seems to go on forever")
-const GAME_MAX = 300; // seconds in all: then whoever is still hidden comes out and waves, and the game ends kindly
+const GAME_MAX = 300; // seconds in all (the owner, play test 3: "I think 5 was fine here"): then whoever is still hidden comes out and waves, and the game ends kindly
 /**
  * The hint ladder (owner's play test 2: "a graceful fallback in case he cannot find one, e.g. some hints, peeking out";
  * pt2/emotions.md 3), aimed at the hardest-hidden one (the smallest share showing), timed from the last find, each step
@@ -745,7 +745,7 @@ export class HideSeek {
   }
 
   /**
-   * The game is over (why: 'done' three rounds, 'idle' a minute without a tap, 'long' five minutes in all, 'night', '' the
+   * The game is over (why: 'done' three rounds, 'idle' 2½ minutes without a tap, 'long' five minutes in all, 'night', '' the
    * ✕): his signals, and his level moves, once a game (dino/skill.js, the same rule as the table's games alone). Elsewhere
    * "the table" keeps the last game's signals (`lastSig`) for tests and the owner's calibration.
    */
@@ -776,7 +776,7 @@ export class HideSeek {
     return res;
   }
 
-  /** The end: the ✕, a minute without a tap, night. Whoever is still hidden comes out and waves; then all is as before. */
+  /** The end: the ✕, 2½ minutes without a tap, five minutes in all, night. Whoever is still hidden comes out and waves; then all is as before. */
   leave(now = false, why = '') {
     this._end(now ? 'night' : why);
     if (this.phase === 'out' || this.phase === 'done') { if (now) this._release(); return; }

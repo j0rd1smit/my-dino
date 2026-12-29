@@ -45,9 +45,11 @@ of the plan in `README.md`).
   same in game time). At **45 s** the piece that fits best (next to pieces already in, else a
   corner or the border) wiggles, its place in the frame glows (its own shape, gold, pulsing, until it is in) and the
   friend peeks at it. **25 s later** the friend's footprints walk from the piece towards its place and the piece slides
-  most of the way (to 0.6 of a piece from its place, never in: he does the last bit); again every 25 s. The table's own
-  idle nudge (20 s untouched) gives the first hint early; the table's sweep puts the game away after **90 s** untouched
-  (`skill.sweep`; 45 s for the short games: a 25-piece puzzle was put away before its first hint).
+  most of the way (to 0.6 of a piece from its place, never in: he does the last bit); again every 25 s. Once walked, any
+  tap on that piece, or a drop within a piece of its place, puts it in (play test 3: a child who taps but never drags was
+  stuck for good; a tap on any other piece leaves it where it was and is no mistake). The table's own
+  idle nudge (20 s untouched) gives the first hint early; the table's sweep puts the game away after **4 minutes** untouched
+  (`skill.sweep`; 2½ minutes for the other games; 90 s and 45 s until the owner's play test 3: "only on really long periods without interaction").
 - **Done:** the frame turns gold and pulses, the pieces lose their outlines (one picture again) and shine, a chime, the name of the picture's star dinosaur is said,
   the table's party (confetti from both sides, the dinosaur cheers and hops), then the dinosaur at the table roars.
 

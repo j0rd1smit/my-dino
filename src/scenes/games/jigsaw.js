@@ -90,8 +90,13 @@ function sidesOf(E, r, c) {
 /** How far it reaches past its body on each side (px): [top, right, bottom, left]. */
 const reach = (x, p) => x.sides.map((s) => (s > 0 ? KN * p : 0));
 
-/** Draw a piece: the picture clipped to its shape with a soft outline (`plain`: none, the finished picture; `fill`: just its shape, the glow of its place). */
-function paint(cv, E, x, L, pic, fill = null, plain = false) {
+/**
+ * Draw a piece: the picture clipped to its shape with a soft outline (`plain`: none, the finished picture; `fill`: just its
+ * shape, the glow of its place). A loose piece (`rim`) has a solid white rim round it, inside and out: it must stand out
+ * from the faint picture in the frame and from the table, also on a phone outdoors (owner's play test 3: "the difference
+ * between the background and the real pieces is too little"); it loses it once it is in its place.
+ */
+function paint(cv, E, x, L, pic, fill = null, plain = false, rim = false) {
   const p = L.p, B = box(p), dpr = Math.min(2, globalThis.devicePixelRatio || 1);
   cv.width = cv.height = Math.round(B * dpr); cv.style.width = cv.style.height = `${B}px`;
   const g = cv.getContext('2d'), k = KN * p;
@@ -104,6 +109,12 @@ function paint(cv, E, x, L, pic, fill = null, plain = false) {
   g.lineWidth = Math.max(2, p * 0.05); g.strokeStyle = 'rgba(255,255,255,0.75)'; g.stroke(); // (half of it shows, inside the clip)
   g.lineWidth = 1.2; g.strokeStyle = 'rgba(60,40,20,0.35)'; g.stroke();
   g.restore();
+  if (rim) { // (outside the clip, on the same path: a thin dark edge, then the white rim over it, half on the picture's edge)
+    const w = Math.max(4, p * 0.08);
+    g.lineJoin = 'round';
+    g.lineWidth = w + 2; g.strokeStyle = 'rgba(60,40,20,0.4)'; g.stroke();
+    g.lineWidth = w; g.strokeStyle = '#fff'; g.stroke();
+  }
 }
 const box = (p) => Math.round(p * (1 + 2 * KN));
 
@@ -193,7 +204,7 @@ function grab(T, x, e) {
   if (g.drag || x.placed || g.done || x.sliding) return; // (a second finger)
   if (!T.touched()) return;
   const B = T.board.getBoundingClientRect();
-  g.drag = { x, id: e.pointerId, at: performance.now(), dx: e.clientX - B.left - x.x, dy: e.clientY - B.top - x.y };
+  g.drag = { x, id: e.pointerId, at: performance.now(), dx: e.clientX - B.left - x.x, dy: e.clientY - B.top - x.y, x0: x.x, y0: x.y };
   try { x.el.setPointerCapture(e.pointerId); } catch { /* (a pointer the browser does not know: the window still hears it) */ }
   x.el.classList.add('drag'); x.el.classList.remove('wiggle'); x.el.style.zIndex = String(++g.z);
   x.el.style.transition = 'none';
@@ -228,15 +239,24 @@ function slide(T, x, to, s = 0.3) {
   T.after(s + 0.05, () => { x.sliding = false; x.el.style.transition = 'none'; });
 }
 
-/** The finger lets go: near its place it snaps in; on the frame or another piece it slides to a free cell; else it stays. */
+/**
+ * The finger lets go: near its place it snaps in (at least 30 px: a phone's small pieces); on the frame or another piece it
+ * slides to a free cell; else it stays. A tap that hardly moved it is never a mistake: it stays where it was. The piece
+ * the friend walked over (the second hint) goes in from a tap, or a drop within a piece of its place (review pt3 J1: a
+ * child who taps but never drags was stuck for good; a near miss slid the helped piece away again).
+ */
 function drop(T, e) {
-  const g = T.g, x = g.drag.x, L = g.lay;
+  const g = T.g, D = g.drag, x = D.x, L = g.lay;
   if (e.type !== 'pointercancel') move(T, e);
   release(g);
   x.el.classList.remove('drag');
   g.sig.drops++;
-  const H = home(x, L);
-  if (Math.hypot(x.x - H.x, x.y - H.y) < g.snap * L.p) { place(T, x); return; }
+  const H = home(x, L), off = Math.hypot(x.x - H.x, x.y - H.y), moved = Math.hypot(x.x - D.x0, x.y - D.y0);
+  // (the piece the friend walked over: dropped near its place, or only tapped, it goes in; after a walk it can still be more
+  // than a piece away, and a child who only taps waited 70–95 s a piece: review pt3 #8)
+  const helped = g.hint >= 2 && g.hintX === x && (off < 1.1 * L.p || moved < 0.2 * L.p);
+  if (off < Math.max(g.snap * L.p, 30) || helped) { place(T, x); return; }
+  if (moved < 0.2 * L.p) { x.x = D.x0; x.y = D.y0; put(x, L); T.game.audio.sfx('plop', { gain: 0.4 }); return; } // (a tap: nothing moved, nothing wrong)
   // (the whole piece back on the board: none half off its edge)
   const k = KN * L.p;
   x.x = Math.max(k, Math.min(L.w - L.p - k, x.x)); x.y = Math.max(k, Math.min(L.h - L.p - k, x.y));
@@ -255,6 +275,7 @@ function place(T, x) {
   const g = T.g, L = g.lay, H = home(x, L);
   x.placed = true; x.x = H.x; x.y = H.y;
   x.el.classList.add('placed'); x.el.classList.remove('wiggle'); x.el.style.zIndex = '1';
+  paint(x.el, g.E, x, L, g.pic); // (in its place: no white rim, it becomes part of the picture)
   x.el.style.transition = 'left .18s ease-out, top .18s ease-out, transform .18s';
   put(x, L);
   for (const s of g.slots) s.classList.remove('hint');
@@ -335,7 +356,7 @@ export default {
     T: (r) => { const n = RUNGS[r][0] ** 2; return n * (3 + 0.12 * n) * (faint(r) ? 1.15 : 1); }, // (expected active seconds: 4 → 14, 9 → 37, 16 → 79, 25 → 150, 36 → 264; ×1.15 with the faint ghost)
     E: (r) => 1 + RUNGS[r][0] ** 2 / 2, // (drops on the frame away from their place, allowed)
     stuck: STUCK, // (the table's progress clock: no piece placed for 45 s of active time, even while he moves pieces about → the first hint)
-    sweep: 90, // (a long game: a minute and a half untouched before it is put away, not 45 s)
+    sweep: 240, // (a long game: four minutes untouched before it is put away, not the table's 2½; play test 3: "only on really long")
   },
   endGame(m, r, o = {}) {
     delete m._played;
@@ -409,7 +430,7 @@ export default {
       for (const x of g.pieces) { q.beginPath(); trace(q, g.E, x.r, x.c, L.p, x.c * L.p, x.r * L.p); q.stroke(); }
       const k = KN * L.p;
       for (const x of g.pieces) {
-        paint(x.el, g.E, x, L, g.pic);
+        paint(x.el, g.E, x, L, g.pic, null, false, !x.placed);
         const s = g.slots[x.i], H = home(x, L);
         paint(s, g.E, x, L, null, '#fff3a0');
         Object.assign(s.style, { left: `${H.x - k}px`, top: `${H.y - k}px` });
@@ -445,6 +466,9 @@ export default {
     return x.el;
   },
 
+  /** The finished picture stays while he touches it (the table's `linger`: play test 3, "if I press, it should not go yet"). */
+  linger: true,
+
   /** Done: the picture glows, the star of the picture is named, the dinosaur at the table roars. */
   end(T) {
     const g = T.g, a = T.actor, star = g.rec?.cast[0]?.sp ?? a?.data.sp;
@@ -452,7 +476,7 @@ export default {
     for (const x of g.pieces) { x.el.classList.add('done'); paint(x.el, g.E, x, g.lay, g.pic, null, true); } // (one picture again: no seams)
     T.after(0.4, () => { T.game.audio.sfx('chime'); if (star) T.game.speech.say(dinoText(star).say); });
     T.after(2.4, () => a?.play('roar', true));
-    return 1.8;
+    return 4; // (the picture shows about 6½ s, longer while he touches it)
   },
 
   stop(T) { if (T.g?.drag) release(T.g); },
@@ -469,7 +493,7 @@ export default {
 
   css: `
 .gtable .g-jigsaw .jframe { position: absolute; border-radius: 6px; background: #f3e2c4; box-shadow: 0 0 0 8px #e7c48f, 0 0 0 11px #fff6, 0 10px 22px #0005; pointer-events: none; }
-.gtable .g-jigsaw .jghost { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .3; filter: grayscale(.4); }
+.gtable .g-jigsaw .jghost { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .3; filter: grayscale(1) contrast(.85); } /* (grey: the coloured pieces stand out from it: play test 3) */
 .gtable .g-jigsaw .jslot { position: absolute; pointer-events: none; opacity: 0; transition: opacity .3s; }
 .gtable .g-jigsaw .jslot.hint { z-index: 2; opacity: 1; animation: jhint 0.9s ease-in-out infinite alternate; }
 @keyframes jhint { from { opacity: .35; filter: drop-shadow(0 0 4px #fff); } to { opacity: .95; filter: drop-shadow(0 0 16px #ffd53d) drop-shadow(0 0 5px #fff); } }

@@ -376,7 +376,7 @@ export const EMOTES = {
       P.jaw = 0.15 * look + 0.03 * droop + 0.3 * glad;
       const away = droop * (1 - ramp(T, 3.5, 4.2)); // (its head a little turned and down: a three-quarter face shows the sad lids best; straight at him the snout hid them)
       P.lookPitch = 0.14 * away; P.crouch = 0.24 * droop; // (0.22 at most: a Triceratops' frill hides its eyes further down)
-      P.lookYaw = 0.45 * sweep + 0.4 * away; P.headTilt = 0.14 * sweep + 0.2 * droop; // (two slow sweeps: "no, no", not the 2 Hz shake)
+      P.lookYaw = 0.15 * sweep + 0.12 * away; P.headTilt = 0.24 * sweep + 0.2 * droop; // (two slow sweeps: "no, no", not the 2 Hz shake; mostly a tilt: turned up to 0.85 rad, a long neck swung its head out of the table's column, fourth review of #188)
       P.squash = 0.04 * bump(T, 2.5, 2.8) - 0.06 * bump(T, 2.8, 3.5); // (the sigh: a breath in … and out, the chest sinks)
       P.wiggle = 0.8 * bump(T, 4.5, 5.0); P.shake = 0.3 * bump(T, 4.5, 5.0); // (shaking it off)
       P.nod = glad; P.paw = a.model.pawPose?.leg === 'arm' ? 0.8 * glad : 0; // (a paw up only with a free arm: a four-legged one reared out of the picture)

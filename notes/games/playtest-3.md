@@ -31,7 +31,8 @@ quotes); the plan is at the end.
 - "When you see the sand for the first time in the fossil game it is not clear you need to wipe. Make sure there is a good
   tutorial there."
 - "I do like that it is relatively hard and the dinos in the options at least look like each other."
-- "What I don't like is that the order seems fixed: always 2 shadows first and then 1 dig. This should be random."
+- "What I don't like is that the order seems fixed: always 2 shadows first and then 1 dig. This should be random." And
+  (later the same day): "not just a random location, also a random amount: sometimes 1/3, sometimes 2/3 and so on"
 - "The fossil also always seems to be in the same location; that makes it boring and predictable. More diversity, e.g.
   random translations and rotations and missing bones and so on. There already seems to be some for the harder modes, but
   I would like the spectrum between easy and hard to be larger so there are more levels to pick from."
@@ -93,3 +94,67 @@ quotes); the plan is at the end.
 3. **Then build from the proposals**, the egg fallback first and on its own (the real game: full suite, a review, a
    push), then the games in waves (builders in worktrees, at most four), each with node checks first.
 4. **The release** after his next play test, from the release proposal and his decisions on the rewards and the ladder.
+
+## Done so far (29 Dec 2026, lab only unless said)
+- The table: the sweep after 2½ minutes untouched (was 45 s; the jigsaw 4 minutes, was 90 s), the menu closes after 90 s
+  (was 30 s); hide and seek ends after 2½ minutes without a tap (was 1); 5 minutes in all stays (the owner: "I think 5 was fine here"). A friend at random
+  sits down, never the last one when there are others (was: the last partner every time).
+- Buttons that cannot open now rest, dimmed (#187): the games button while a present or a nest stands in the park, the
+  binoculars during a big moment, the album at night; a tap wobbles it and points the hand at the present.
+- Spot the difference: a sleeping dinosaur lies in a low wicker basket under its body and tail, its head over the rim,
+  with "z z Z" by its head (lying flat it looked legless; the owner: "sleep is good for the diversity … put them in a
+  basket with zzz"; a first basket 42 % high hid a lying head and a hat on it: second review).
+- Jigsaw: loose pieces have a solid white rim and the frame's faint picture is grey (they stand out, also outdoors); the
+  finished picture stays while he touches it and for 5 s after (a minute at most).
+- Who is it: one to all rounds are digs, at random rounds (a game's time is scaled to one dig for his level); the first
+  digs show how (the friend digs a big pawful, then the hand rubs the sand until he digs; learned after two digs: coach
+  skill `dig`). Pointing at the mystery picture is looking, never counted as an early tap (review W2).
+- The close-up at the table (#188): the friend's face, frill, crest and dome included, never takes more than 60 % of its
+  column and is never cut, and it aims at 40 %, measured as the camera sees it (a frill or a beak leans towards the
+  camera). Before: 13–93 %, a grown Triceratops's frill cut. **And its head stays in the picture when it cheers or hops**
+  (the second review: framed at rest only, a raptor's head left the picture at every cheer, the moments the games are
+  about): at the table the friend hops half as high (`TABLE_HOP`; a cheer still reads: arms, mouth, tail), and the
+  camera keeps room in its box above its eyes for that hop (`RISE`, measured: its head rises up to 0.74 hop heights at
+  the table), **below its jaw for sad** when he wins a turn game (`SINK`: its head sinks up to 0.28 of its height for
+  6.6 s; a bonk 0.21), and **at both sides for a turn**: its head turned 30° to the cards, and sad's "no, no", which now
+  shakes mostly by tilting (its turn went from 0.85 to 0.27 rad: a long neck carried its head out of the column) and is
+  framed as the model shares a turn out (the head at its joint, the neck round its base) with its head tipped sideways
+  0.44 rad (a crest leans out). When he wins it glances at his pile only part of the way in a column (`PILE_GLANCE`:
+  looking there fully, then sad, a grown Stegosaurus kept 40 % of its head in a phone's column for a second; upright,
+  with the width, all the way). Where its head sits in
+  the box follows that room (a third to 62 % down; the fixed 46 %/58 % left no room below). Measured in its box for 16
+  species × baby and grown, through a cheer, a hop and sad: a landscape phone 0.18–0.61 (median 0.39, 17 of 32 at
+  40–60 %), a tablet 0.22–0.60 (median 0.38), a 1280 × 800 tablet (the narrowest column) 0.23–0.61 (median 0.40), a
+  tablet upright 0.14–0.63 (median 0.35); the head stays at least 97 % in on a phone, 98 % upright and 85 % on a
+  sideways tablet, the game's own win sequence included (glance, sad, its face back to him). (Fourth and fifth reviews:
+  with room only above, a sad Brachiosaurus's head sank behind the table on an upright tablet, 0–9 % in; a sad
+  Diplodocus's head swung out of a phone's column, 4 %; the bonk of a Pachycephalosaurus kept 63–79 %, now 100 %.) The
+  smallest faces: a baby raptor (the camera stays 1.05 m from its snout: the near plane; at 0.9 m a baby's cheer came to
+  0.42 m) and a grown Stegosaurus or Brachiosaurus in a tablet's short band (about 15 %: the room for a hop and a
+  droop). A sniff (who is it: at the card) still dips a long neck's head under the table's edge, as on main. Node test:
+  `tools/sim/table-frame.test.mjs` (7 friends × three screens, in the box, through all three, sad as the game plays it;
+  fails on the framing before, on the full glance and without the tilt). Not planned for yet: who is it's swish and spin
+  (#200). **For the next play test:** does the sad friend still read as sad? Its "no, no" is smaller now (a tilt more
+  than a turn); the drooped brows and lids, the crouch, the tail, "aww" and the sigh are as before. And on a phone does
+  its shorter glance (about 15° of head turn, was about 30°) still read as looking at his pile?
+  An upright phone (the review's 390×844, where the menu's face strip covered part of a face) never shows the table:
+  phones show the turn-me picture (#84); only a narrow desktop window can.
+- From the review (`pt3/review.md`): a tap that does not move a jigsaw piece is never a mistake, and a tap or a near drop
+  puts in the piece the friend walked over (J1: a child who taps but never drags was stuck for good); a drop snaps within
+  at least 30 px (J2, part); the 20 s nudge counts only his own turn, not the dinosaur's (T1); a finished picture stays
+  under a finger held still (T5); a dinosaur he has just tapped is the one that sits down (T6).
+- From the second review (before the push): a finger lifted after the table closed under it is not held for ever (a
+  finished jigsaw stayed a minute); the mystery picture lets taps through, so "looking" is found by its place; the dig
+  lesson counts only his own strokes; a tap on a resting button reads the stage as it is now, and its wobble ends; any
+  tap on the walked jigsaw piece puts it in.
+- From the third review (of those fixes): the face framing above (its head left the picture at a cheer); a dig the
+  friend opened alone, after nine stuck pawfuls, no longer teaches the lesson (a browser step proves it, with and without
+  the guard); a finger lifted off the open table is let go (node test, proven against the code without the listener); a
+  resting button's wobble also ends when it is cancelled; asleep in its basket a dinosaur takes its hat off (a hat made
+  its picture taller and the basket hid a low head), and no hat difference lands on a sleeper (node test).
+- From the fourth and fifth reviews: the framing through sad and a turn (above); a sleeper also takes off a balloon or wings (two or
+  three times, and half again, as tall), its glasses and scarf stay (node test); a resting button that stops resting
+  drops its wobble. The full suite then found two checks that still described the old framing (the friend's head "high"
+  in its column; a jigsaw hole sampled at one point, where the piece's white rim sometimes fell) and a toy race (the
+  triceratops walked back in front of the drum before the finger came, #198): fixed in the tests. The hide-and-seek
+  steps are flaky on main (two of five runs, different checks: #199); the rework (#190) gets node tests on many seeds.

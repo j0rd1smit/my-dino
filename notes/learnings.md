@@ -2519,3 +2519,57 @@ same. Two lessons, for every step that taps the park:
   dinosaur or a ball shifts, and the touch lands on the other thing. Pick the spot and dispatch the pointer event in one
   evaluate.
 The wider redesign of the tests is #184.
+
+## Play test 3 of the games: fixes and what they taught (29 Dec 2026)
+- **Never run `npm install` in the repo here.** It installs the lock's Playwright, which wants a browser build this
+  container does not have, and every browser tool then fails ("chrome-headless-shell-… doesn't exist"). The container's
+  own Playwright (`/opt/node-tools`) is the one to use. The node harness needs only happy-dom: `npm run setup:sim`
+  installs it into `tools/sim/node_modules` (`run.mjs` does that by itself when it is missing).
+- **A pose rendered flat loses its ground.** Lying with its legs tucked under, a T. rex or a Brachiosaurus drawn without
+  the park's ground looked legless (the owner: "dead without legs"). Render the poses side by side once before a painting
+  uses them. A pose that needs its context gets a prop that says what it is: the sleeper lies in a basket under "z z Z".
+- **Measure a framing from the rest pose, not from bones that are still turning.** The table framed the friend from where
+  its head bone stood the moment it sat down, before its turn to face him was drawn: a grown Triceratops's head, a metre
+  in front of its body, was framed from its body, so its frill filled the column (#188). Rest-pose numbers do not lag.
+  And size a face by what moves with the head (frill, crest, dome: the vertices the head and jaw bones carry), not by
+  the head's length. A long neck leans its head toward the camera, so the room kept above it still matters: shrinking
+  it brought a grown Brachiosaurus's face to fill the column. Check framing changes on screenshots of every size.
+- **A hint that leaves the step undone must also make the step easier.** The jigsaw's second hint walked a piece close
+  to its place but out of its snap, and a tap counted as a mistake that slid it away again: a child who taps but never
+  drags was stuck for good (review J1). Whatever a hint sets up, the child's simplest touch must be able to finish.
+- **An idle clock that runs through the other player's turn is not his idle time.** The 20 s nudge counted from his last
+  touch, so after a long dinosaur turn it fired the moment his turn opened (review T1). Count waiting from when his turn
+  opened.
+- **A palm guard on wall time catches test taps too.** The dig's two-finger passes arm the 400 ms palm guard; once the
+  friend's first pawful made the pictures come sooner, the test's quick wrong tap landed inside that window and counted
+  for nothing. Steps that tap right after a multi-finger gesture clear `palmUntil` first.
+- **Measure a framing on the screen, not with a formula.** The first #188 fix predicted the face's size from its box
+  and the camera's distance; the second review projected the real vertices and found 38 of 48 species × age still
+  outside 40–60 % (a frill or a beak leans towards the camera: predicted 60 %, seen 80 %; a fixed 2.2 m floor left a
+  raptor's face at 15 %). Now `frame()` projects about 300 of the head's rest-pose points with its own camera and
+  corrects the distance a few times. The reviewer's probe (head and jaw vertices through `T._cam`, every species and
+  age, three screens) is the check to rerun after any framing change.
+- **Frame the moments, not the rest pose.** That framing made faces big at rest, and the next review played a cheer: a
+  baby jumps higher than its own face is tall, so at every cheer and hop (the moments the games are about) no head was
+  left in the picture. Measure what the animations do (`a.hopHeight`: the head rose 0.9–1.2 hop heights, for every
+  species) and frame for it, or soften the animation where it is filmed close (`hopK`). `tools/sim/table-frame.test.mjs`
+  plays the reactions; a framing test that only looks at rest proves nothing about the cheer. The next review played the
+  rest: sad when he wins (the head sinks, and its "no, no" swung a long neck's head 49° out of a phone's column) and a
+  bonk. List every animation the shot can show, leave room on all four sides, and measure in the box the shot is for,
+  not on the screen (the head was "in the picture" behind the menu). Where a reaction cannot fit without shrinking every
+  face, soften the reaction where only that shot shows it (sad tilts now, and turns less). And play the moment as the
+  game plays it, not the animation alone: the game glanced at his pile first, so the head was already turned when sad
+  began (the fifth review); the frame test now calls the game's own `_lookAt` with its constant.
+- **In node, every game in a test file shares the modules.** `makeGame` gives a new page each time, but a module's own
+  state (a cached `import()` promise, a list filled when it loads) stays from the game before. That found a real race:
+  the games lab's module loads once, and only the table that started the load re-showed its menu when it came, so a
+  table opened while the load was on its way (in the browser: closed and opened again within that moment) never showed
+  the lab games. It failed 3 of 14 runs on a busy machine and 0 of 20 after the fix. Hunt such state when a node test
+  fails only sometimes; a wait that ran out silently looked like a broken test. (`untilAsync` now waits on the wall clock
+  after its game time and prints `WAIT-TIMEOUT`; the runner counts it as a failure.)
+- **A finger's lift can land anywhere.** A table that closes under the finger that started a park game never hears its
+  lift, so a set of held fingers kept on the table's root kept that finger for good, and every finished jigsaw after it
+  lingered a minute. Clear such sets when the scene opens and closes, and listen for lifts on the window.
+- **An element with `pointer-events: none` is never `e.target`.** Who is it's mystery picture lets taps through to the
+  board, so `closest('[data-look]')` never matched; a node test that dispatches straight to the element passes anyway.
+  Find such elements by their rectangle.

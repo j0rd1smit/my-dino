@@ -4,7 +4,7 @@
 //   A game is 3 rounds (4 at the top): one mystery clue in a frame, and 3 (later 4) colour pictures to choose from (his
 //   own dinosaurs first, in the outfits he gave them). The clue is NEVER the same picture as a choice: it is the dinosaur
 //   side on (a shadow, a shadow behind a bush, peeking out from behind a rock, a baby's shadow, a close-up), so he has to
-//   know the dinosaur (the frill, the plates, the crest), not match two outlines. The last round is the dig: smear the
+//   know the dinosaur (the frill, the plates, the crest), not match two outlines. One round (at random: play test 3) is the dig: smear the
 //   sand off a skeleton; the pictures pop in once enough bone shows; on the right pick the sand blows away and the living
 //   dinosaur hops in.
 //   The safeguard against random taps: the choices come only after looking (1.2 s for a quick clue; the dig: 35 % of the
@@ -26,6 +26,7 @@ import { deal, charadeOf, LEVELS, MAX_LEVEL, RUSH, SKILL, rushSigns, calmAfter }
 const GATE = 1.2; // s: a quick clue is looked at before the choices come
 const LOCK = 1.2; // s: after a wrong pick nothing can be picked
 const SHOW_RIGHT = 2.2; // s: the found one shines before the next round
+const DIG_T = 20; // s: what a dig adds to a game's active time (SKILL.T counts one)
 const HESITATE = [8, 12]; // s after the choices came with no pick: the friend acts the mystery out (levels 0–2, 3 on)
 const DIG_BONE = 0.35, DIG_KEY = 0.4, DIG_ANY = 0.55; // the dig's gate: this much bone and of the telling part, or this much bone
 const SHOWN = 0.3; // a bone sample shows when less than this much sand is left over it
@@ -86,6 +87,7 @@ function quickClue(T, c) {
   const sil = dinoSide(G.icons, sp, seed, stage, true), col = dinoSide(G.icons, sp, seed, stage, false);
   const at = col.at, peek = kind === 'peek' || kind === 'peekTail', flip = !!R.ob.flip;
   const frame = el('div', `wclue k-${kind}`), pic = el('div', 'wpic');
+  frame.dataset.look = ''; // (he points at the mystery: "that's a stego!"; the table never counts it as an early tap)
   const a = copyCanvas(sil.canvas), b = copyCanvas(col.canvas);
   a.className = 'sil'; b.className = peek ? 'col dusk' : 'col';
   if (peek) pic.append(b); else pic.append(a, b);
@@ -170,7 +172,7 @@ function quickClue(T, c) {
   return self;
 }
 
-// ------------------------------------------------------------------ the dig (the finale): moved from fossil.js, with a gate
+// ------------------------------------------------------------------ the dig (one round, at random): moved from fossil.js, with a gate
 function digClue(T, c) {
   const G = T.game, R = c.R, [sp] = R.target;
   const d = { ready: false, frac: 0, keyFrac: 0, prog: 0, downs: new Map(), soundT: 0, lookT: 0, holdT: 0, measureT: 0, pawT: 3,
@@ -194,6 +196,7 @@ function digClue(T, c) {
     d.downs.set(e.pointerId, { x, y, r: size(e), still: 0 });
     dab(d, x, y, size(e), d.strength);
     T.idle = 0; G.idle = 0; T._nudged = false;
+    G.coach?.hide('dig'); // (the hand that rubs goes while he digs)
   });
   frame.addEventListener('pointermove', (e) => {
     const p = d.downs.get(e.pointerId);
@@ -221,8 +224,11 @@ function digClue(T, c) {
       if (d.sniffAt) placeSniff(d, d.sniffAt);
     },
     start() {
-      // the first time: the telling part's sand sparkles once ("dig here"), and the friend looks at it
+      // the first time: the telling part's sand sparkles once ("dig here"), and the friend looks at it; until he has dug
+      // twice (the hand's 'dig'), the friend shows how first: a big pawful off the sand (play test 3: "when you see the sand
+      // for the first time it is not clear you need to wipe")
       T.after(1.2, () => { if (!c.done && d.frac < 0.05) { const s = sparkle(d, true); if (s) { T.lookAt(s); T.actor?.play('peek', true); } } });
+      if (!G.coach?.learned('dig')) T.after(1.6, () => { if (!c.done && !d.downs.size && d.frac < 0.05) paw(T, c, d, true); });
     },
     easier() { const s = sparkle(d, true); if (s) T.lookAt(s); paw(T, c, d, true); },
     reveal() {
@@ -243,6 +249,9 @@ function digClue(T, c) {
         d.lookT = 1.3; const [cx, cy] = toCss(d, ...d.last);
         Object.assign(d.focus.style, { left: `${cx}px`, top: `${cy}px` }); T.lookAt(d.focus);
       }
+      // the hand rubs the sand while he is not digging and little shows (the coach's 'dig': learned after two digs)
+      // (after the friend's pawful: it shows first, 1.6 s in, then the hand)
+      if (!d.downs.size && !c.on && d.frac < 0.12 && T.g.clock - c.t0 > 2.8) G.coach?._want('dig', { key: 'dig', at: { el: frame }, gesture: 'rub', prio: 90 });
       // it digs along: every ~5 s while he digs, a pawful near the telling part (never on its own, never past the gate)
       if (d.downs.size && !c.on && (d.pawT -= dt) <= 0) { d.pawT = 4.5 + T.rnd() * 1.5; paw(T, c, d, false); }
       if ((d.measureT -= dt) > 0 || !d.dirty) return;
@@ -250,7 +259,8 @@ function digClue(T, c) {
       measure(d);
       d.prog = clamp(Math.max(Math.min(d.frac / DIG_BONE, d.keyFrac / DIG_KEY), d.frac / DIG_ANY), 0, 1);
       for (const k of c.cards) k.style.setProperty('--fill', d.prog.toFixed(2));
-      if (!c.on && !c.opening && d.prog >= 1) { G.audio.sfx('find', { gain: 0.6 }); T.actor?.play('ooh', true); showChoices(T, c); }
+      // (the lesson counts only when his own strokes dug: the friend's pawfuls alone do not teach him, review pt3 #9)
+      if (!c.on && !c.opening && d.prog >= 1) { G.audio.sfx('find', { gain: 0.6 }); T.actor?.play('ooh', true); if (d.digs > 0) G.coach?.done('dig'); showChoices(T, c); }
     },
   };
   return self;
@@ -543,7 +553,14 @@ export default {
   id: 'whois',
   turns: false,
   // his level is the shared rule's (src/dino/skill.js): the table picks the rung (T.rung) and moves save.games.lv.whois
-  skill: { ...SKILL, signs: (T) => (T.g?.log ? rushSigns(T.g.log, T.g.calm0) : []) },
+  skill: {
+    ...SKILL, signs: (T) => (T.g?.log ? rushSigns(T.g.log, T.g.calm0) : []),
+    // (a game with more than one dig took longer for that alone: its time is scaled to a one-dig game's, play test 3)
+    adjust: (T, sig) => {
+      const k = T.g?.rounds?.filter((x) => x.kind === 'dig').length ?? 1;
+      if (k > 1 && Number.isFinite(sig.t)) { const one = SKILL.T(sig.rung); sig.t = +(sig.t * one / (one + DIG_T * (k - 1))).toFixed(1); }
+    },
+  },
   /** Its own record: the last game's mysteries (not dealt first again), games played, rounds since he last rushed one
    * (the rushing sign); `level` is wave 1's own level, kept only for the first rung of the shared record (SKILL.start). */
   clean(raw) {
