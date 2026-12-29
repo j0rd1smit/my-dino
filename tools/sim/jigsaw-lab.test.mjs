@@ -1,0 +1,408 @@
+// The jigsaw at the games table (#174; the lab, only in a test slot): its game rules in node (#184 wave 2, ported from
+// the browser's tools/smoke-games-jigsaw.mjs, one check here per check there, with its claim). The lab's park (the 'games'
+// scenario), the table open with dinosaur 1; every check a new jigsaw on it, its records cleared and his level set to the
+// rung the check needs (as the browser steps set it). A drag is the pointer events the game reads, on the piece's own
+// element: down at the middle of the piece (where the game has it), two moves, up, on the test's clock. The board's
+// rectangle is the one the table gave it in its style (node lays nothing out; the game reads the board's rectangle only to
+// turn a finger's page point into a board point and to keep a piece on the board).
+// What stays in the browser: the pieces' drawn shapes (pixels), the board each real screen gets beside the ✕ and the HUD
+// (layout), and a finger on a piece where it is drawn (its drawn rectangle against the game's own numbers).
+//   ONLY=start,hand,… runs only those parts (their names: the `part(…)` calls, and boards, screens); DUMP=stuck,taps,…
+//   prints every row of those checks (their keys: CHECKS).
+import { makeGame, hushConsole } from './harness.mjs';
+import { check } from './t.mjs';
+import { seeds, resize } from './lib-story.mjs';
+hushConsole();
+
+const PARAMS = 'try=games&calm=weather,games&still=0';
+const KN = 0.18; // (jigsaw.js: how far a knob reaches, in pieces; a piece's element is its body plus a knob's reach all round)
+const BEST = { 2: [0, 0.35], 3: [2, 0.15], 4: [4, 0.12], 5: [6, 0.1], 6: [7, 0.2] }; // (jigsaw.js RUNGS: the highest rung of each size, its ghost)
+const r2 = (v) => (v == null ? v : Math.round(v * 100) / 100);
+const S = seeds(), nS = S.length;
+const ON = (k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k);
+
+/** His jigsaw record in the shared level rule at rung r, sure of it (the next game plays exactly that rung). */
+function setRung(G, r) {
+  G.save.games = G.save.games && typeof G.save.games === 'object' ? G.save.games : {};
+  G.save.games.lv = G.save.games.lv && typeof G.save.games.lv === 'object' ? G.save.games.lv : {};
+  G.save.games.lv.jigsaw = { lv: r, sd: 0.8, last: r, ys: [], n: 5, day: null };
+}
+
+/** The lab's park at w × h with the table open (dinosaur 1 at it) and the jigsaw in its menu. Returns the harness handles and J (below), or { err }. */
+async function lab({ seed, w = 1000, h = 640 } = {}) {
+  const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS });
+  const { G, step } = H;
+  G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
+  if (G.together) G.together.off = true;
+  if (G.learning) G.learning.nextAt = 1e9;
+  H.settle(); step(0.5);
+  if (!G.openTable(G.actors.find((a) => a.data.id === 1), 'park')) return { err: `no table (mode ${G.mode})` };
+  if (!(await H.untilAsync(() => G.table.state?.all?.includes('jigsaw') && G.table.state.phase === 'menu', 20))) return { err: 'the jigsaw never came to the menu' };
+  const T = G.table, B = T.board;
+  // (the board's rectangle: where the table's layout put it, read from its style; zeros in node otherwise)
+  B.getBoundingClientRect = () => { const s = B.style, l = parseFloat(s.left) || 0, t = parseFloat(s.top) || 0, bw = parseFloat(s.width) || 0, bh = parseFloat(s.height) || 0; return { left: l, top: t, width: bw, height: bh, right: l + bw, bottom: t + bh, x: l, y: t }; };
+  return { ...H, T, J: kit(H), doc: G.hud.root.ownerDocument };
+}
+
+/** Driving the jigsaw on a table opened by lab(). */
+function kit(H) {
+  const { G, win, clock, step } = H, T = G.table, rnd0 = T.rnd;
+  const J = {};
+  J.g = () => T.g;
+  J.L = () => T.state.lab;
+  J.p = () => T.g.lay.p;
+  /** A new jigsaw with the record he has now (from the menu, as his tap on its picture starts it). */
+  J.start = () => { T.palmUntil = 0; T.start('jigsaw'); step(0.1); };
+  /**
+   * Ready for a new jigsaw: a game on is left (its menu is not built again: the jigsaw's start does not need it, and
+   * building it costs a quarter of a second in node; the start part goes through the menu); the jigsaw's records cleared
+   * (rung: his level set to it); the table's own dice.
+   */
+  J.menu = (rung = null) => {
+    if (T.kind && T.root.dataset.phase !== 'end') T._leaveGame();
+    delete G.save.games.jigsaw; if (G.save.games.lv) delete G.save.games.lv.jigsaw;
+    if (rung != null) setRung(G, rung);
+    T.rnd = rnd0; T.palmUntil = 0;
+    step(0.1);
+  };
+  /** A new jigsaw, records cleared, at `rung` (null: a new player's). */
+  J.fresh = (rung = null) => { J.menu(rung); J.start(); };
+  /** The middle of piece i on the board, where the game has it; the middle of piece i's place in the frame. */
+  J.mid = (i) => { const x = T.g.pieces[i], p = J.p(); return [x.x + p / 2, x.y + p / 2]; };
+  J.home = (i) => { const L = T.g.lay, x = T.g.pieces[i]; return [L.fx + (x.c + 0.5) * L.p, L.fy + (x.r + 0.5) * L.p]; };
+  J.off = (i) => Math.hypot(J.mid(i)[0] - J.home(i)[0], J.mid(i)[1] - J.home(i)[1]) / J.p();
+  /** Where its element is put (its style, as the game set it): the middle of its body, on the board. */
+  J.drawn = (i) => { const x = T.g.pieces[i], p = J.p(), k = KN * p; return [parseFloat(x.el.style.left) + k + p / 2, parseFloat(x.el.style.top) + k + p / 2]; };
+  const pe = (type, el, cx, cy, id) => el.dispatchEvent(new win.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, isPrimary: id === 7, pointerType: 'touch', button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: cx, clientY: cy }));
+  const page = (bx, by) => { const R = T.board.getBoundingClientRect(); return [R.left + bx, R.top + by]; };
+  /** A finger (id) down on the middle of piece i, moved in two steps to board point (bx, by), then lifted (up: false holds it). */
+  J.drag = (i, bx, by, { id = 7, up = true } = {}) => {
+    const el = T.g.pieces[i].el, [x0, y0] = page(...J.mid(i)), [x1, y1] = page(bx, by);
+    pe('pointerdown', el, x0, y0, id); clock.t += 40;
+    pe('pointermove', el, (x0 + x1) / 2, (y0 + y1) / 2, id); clock.t += 40;
+    pe('pointermove', el, x1, y1, id);
+    if (up) { clock.t += 40; pe('pointerup', el, x1, y1, id); }
+  };
+  /** Piece i dragged to the middle of slot `to`, moved by (dx, dy) pieces (the browser's dragJs). */
+  J.dragSlot = (i, to, { dx = 0, dy = 0, id = 7, up = true } = {}) => { const [hx, hy] = J.home(to), p = J.p(); J.drag(i, hx + p * dx, hy + p * dy, { id, up }); };
+  /** The finger `id` lifted where piece i is now (its middle). */
+  J.lift = (i, id = 7) => { const [x, y] = page(...J.mid(i)); clock.t += 40; pe('pointerup', T.g.pieces[i].el, x, y, id); };
+  /** A tap on piece i: down and up at its middle, a moment apart, nothing moved. */
+  J.tap = (i, id = 7) => { const el = T.g.pieces[i].el, [x, y] = page(...J.mid(i)); pe('pointerdown', el, x, y, id); clock.t += 80; pe('pointerup', el, x, y, id); };
+  /** A finger moving on the board (on no piece): he is busy, the table's idle clocks start again. */
+  J.busy = () => T.board.dispatchEvent(new win.PointerEvent('pointermove', { bubbles: true, buttons: 1, pointerId: 9, pointerType: 'touch' }));
+  /**
+   * Every loose piece into its place, in passes (a piece still sliding ignores a finger), a second apart: a child's pace
+   * (faster, the table's random-tapping rule hears it: more than 9 taps in 3 s, taps under 0.6 s after his turn opens).
+   */
+  J.placeAll = () => { for (let pass = 0; pass < 4 && T.g?.pieces.some((x) => !x.placed); pass++) { step(1); for (const x of T.g.pieces) if (!x.placed && T.g) { T.palmUntil = 0; J.dragSlot(x.i, x.i); step(1); } } };
+  /** The loose pieces' outlines: none overlapping another, all on the board, none on the frame (the browser's layoutJs). */
+  J.layout = () => {
+    const l = J.L(), [bw, bh] = l.board, [fx, fy, F] = l.frame, Lo = l.loose, bad = [];
+    const ov = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+    for (let a = 0; a < Lo.length; a++) {
+      for (let b = a + 1; b < Lo.length; b++) if (ov(Lo[a], Lo[b]) > 0.5) bad.push(['overlap', Lo[a].i, Lo[b].i]);
+      if (Lo[a].x0 < 0 || Lo[a].y0 < 0 || Lo[a].x1 > bw || Lo[a].y1 > bh) bad.push(['off', Lo[a].i]);
+      if (ov(Lo[a], { x0: fx, y0: fy, x1: fx + F, y1: fy + F }) > 0) bad.push(['frame', Lo[a].i]);
+    }
+    return { side: l.side, want: l.want, n: l.n, loose: Lo.length, p: l.p, cells: l.cells, board: l.board.map(Math.round), frame: l.frame, bad };
+  };
+  /** The second hint now: the table's progress clock run out, then the 25 s after it, the walk done. The walked piece, or null. */
+  J.walk = () => {
+    T._sig.active = T._sig.lastRight + 46; // (45 s of active time without a piece placed: the table's progress clock)
+    if (!H.until(() => J.L().hint >= 1, 5)) return null;
+    J.g().since = J.g().next; // (and the 25 s after it: the footprints walk a piece over)
+    if (!H.until(() => J.L().hint >= 2, 5)) return null;
+    step(1.5); // (the walk: 0.4 s, then a 0.9 s slide)
+    return J.L().hintPiece;
+  };
+  return J;
+}
+
+// ---------------------------------------------------------------- the parts (each a new jigsaw on the seed's table)
+const parts = [];
+/** A part: name, the checks it feeds (their rows by seed), and run(P, seed) → { key: row }. */
+const part = (name, run) => parts.push({ name, run });
+
+part('start', (P) => {
+  const { T, J, doc } = P;
+  J.menu(); T.showMenu();
+  const btn = T.menu.querySelector('[data-game="jigsaw"]');
+  if (btn) { T.palmUntil = 0; btn.dispatchEvent(new P.win.PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch' })); P.step(0.1); }
+  const l = J.L();
+  if (!l) return { start: { missing: 'the jigsaw did not start from its picture in the menu', btn: !!btn } };
+  const rings = doc.querySelectorAll('.gprog > i').length, ghost = !!T.board.querySelector('.jghost');
+  const sidesOk = l.sides.every((q) => q.filter((v) => v === 0).length === 2 && q.filter((v) => v !== 0).length === 2);
+  return { start: { ok: !!btn && T.state.rung === 0 && l.rung === 0 && l.ghostOp === 0.35 && rings === 4 && l.n === 4 && l.side === 2 && l.p >= 44 && ghost && typeof l.pic === 'string' && l.cast.length >= 1 && sidesOk && T.board.querySelectorAll('.jpiece').length === 4,
+    rung: T.state.rung, ghostOp: l.ghostOp, rings, n: l.n, side: l.side, p: l.p, ghost, pic: l.pic, sides: l.sides } };
+});
+
+part('frame', (P) => {
+  const { T, J, step } = P;
+  J.fresh();
+  J.dragSlot(0, 3); step(0.8); // (piece 0 dropped on the frame, in the middle of piece 3's place)
+  const fr = J.layout(), m = J.L();
+  return { frame: { ok: !m.placed[0] && fr.bad.length === 0 && fr.loose === 4 && m.sig.miss === 1 && T.state.sig.wrong === 1 && m.sig.drops === 1 && J.off(0) > 1, placed: m.placed, bad: fr.bad, miss: m.sig.miss, wrong: T.state.sig.wrong, drops: m.sig.drops, off: r2(J.off(0)) } };
+});
+
+part('hand', (P) => {
+  const { T, J, step, clock } = P;
+  J.fresh();
+  const g = J.g(), p = J.p(), at = (i) => [g.pieces[i].x, g.pieces[i].y, g.pieces[i].el.style.left, g.pieces[i].el.style.top].join(' ');
+  // (a) the second finger lands together with the first (the table's palm guard arms too), as in the browser
+  J.dragSlot(1, 1, { dx: 0.3, dy: -0.1, id: 7, up: false });
+  const held = J.mid(1), h1 = J.home(1), there = Math.abs(held[0] - (h1[0] + 0.3 * p)) < 1 && Math.abs(held[1] - (h1[1] - 0.1 * p)) < 1;
+  const was2 = at(2);
+  J.dragSlot(2, 2, { id: 8 });
+  const a = { drag: J.L().drag, placed2: g.pieces[2].placed, same2: at(2) === was2, still1: J.mid(1).every((v, k) => Math.abs(v - held[k]) < 0.5) };
+  J.lift(1, 7); step(0.3);
+  a.in1 = g.pieces[1].placed; a.after = J.L().drag;
+  // (b) a hand that lands later, the piece held a while (no palm: only the one-finger rule stops it)
+  step(1);
+  J.dragSlot(0, 0, { dx: 0.3, dy: 0.1, id: 7, up: false });
+  const held0 = J.mid(0);
+  clock.t += 300; // (longer apart than a palm's fingers landing together: 150 ms)
+  const was3 = at(3);
+  J.dragSlot(3, 3, { id: 8 });
+  const b = { drag: J.L().drag, palm: T._palm(), placed3: g.pieces[3].placed, same3: at(3) === was3, still0: J.mid(0).every((v, k) => Math.abs(v - held0[k]) < 0.5) };
+  J.lift(0, 7); step(0.3);
+  b.in0 = g.pieces[0].placed; b.after = J.L().drag;
+  return { hand: { ok: there && a.drag === 1 && !a.placed2 && a.same2 && a.still1 && a.in1 && a.after === null && b.drag === 0 && !b.palm && !b.placed3 && b.same3 && b.still0 && b.in0 && b.after === null, there, a, b } };
+});
+
+part('alone', (P) => {
+  const { G, T, J, until, doc } = P;
+  J.fresh();
+  const t0 = G.time;
+  const early = until(() => T._nudged === true || J.L().hint > 0, 19); // (nothing before 20 s untouched)
+  const came = until(() => T._nudged === true, 3);
+  const slot = [...doc.querySelectorAll('.jslot.hint')].map((e) => +e.dataset.i), wiggle = [...doc.querySelectorAll('.jpiece.wiggle')].map((e) => +e.dataset.i), l = J.L();
+  return { alone: { ok: !early && came && slot.length === 1 && JSON.stringify(wiggle) === JSON.stringify(slot) && !l.placed[slot[0]] && l.hintPiece === slot[0] && l.hint === 1 && l.sig.hints === 1 && T.state.sig.hints === 1,
+    early, came, t: r2(G.time - t0), slot, wiggle, hint: l.hint, piece: l.hintPiece, sig: l.sig.hints, table: T.state.sig?.hints } };
+});
+
+part('end', (P) => {
+  const { G, T, J, step, until, doc } = P;
+  // (a) as the browser played it: a drop on the frame, one piece in, the idle hint, the rest in
+  J.fresh();
+  J.dragSlot(0, 3); step(1);
+  J.dragSlot(1, 1, { dx: 0.3, dy: -0.1 }); step(0.5);
+  const nudged = until(() => T._nudged === true, 30);
+  for (const i of [0, 2, 3]) { T.palmUntil = 0; J.dragSlot(i, i, { dx: -0.2, dy: 0.25 }); step(1); }
+  const ended = until(() => T.state.phase === 'end', 5);
+  const rec = G.save.games.jigsaw, sig = T.state.lastSig, lv = G.save.games.lv.jigsaw, log0 = rec.log?.at(-1);
+  const e = { nudged, ended, last: T.state.last, result: T.root.dataset.result, glow: !!doc.querySelector('.jframe')?.classList.contains('done'), done: rec.done,
+    rings: [...doc.querySelectorAll('.gprog > i')].map((r) => r.classList.contains('on')), sig, lv: r2(lv.lv), log0, keys: Object.keys(rec) };
+  const end = { ok: nudged && ended && e.last?.game === 'jigsaw' && e.last.r === 1 && e.result === 'together' && e.glow && e.done === 1 && e.rings.length === 4 && e.rings.every(Boolean)
+    && sig?.done && sig.rung === 0 && sig.right === 4 && sig.err === 1 && sig.hints === 1 && sig.y <= 0 && Math.round(lv.lv) === 0 && !('level' in rec)
+    && log0?.done === true && log0.left === false && log0.n === 4 && log0.placed === 4 && log0.hints === 1 && log0.miss === 1 && log0.drops >= 5 && log0.t > 0 && !('_sig' in rec), ...e };
+  // (b) a clean, quick game but for the idle hint: still not up (the hint alone holds him; the browser's game had a mistake too)
+  J.fresh();
+  const n2 = until(() => T._nudged === true, 30);
+  for (let i = 0; i < 4; i++) { T.palmUntil = 0; J.dragSlot(i, i, { dx: 0.1, dy: -0.1 }); step(0.3); }
+  const e2 = until(() => T.state.phase === 'end', 5), s2 = T.state.lastSig, lv2 = G.save.games.lv.jigsaw;
+  const hinted = { ok: n2 && e2 && s2?.done && s2.err === 0 && s2.hints === 1 && !s2.random && s2.y <= 0 && lv2.lv <= 1e-9, t: s2?.t, err: s2?.err, hints: s2?.hints, random: s2?.random, why: s2?.why, y: s2?.y, lv: r2(lv2.lv) };
+  return { end, hinted };
+});
+
+part('up', (P) => {
+  const { G, T, J, step, until, doc } = P;
+  J.fresh();
+  const c0 = { rung: T.state.rung, n: J.L().n };
+  for (let i = 0; i < 4; i++) { T.palmUntil = 0; J.dragSlot(i, i, { dx: 0.1, dy: -0.1 }); step(1); }
+  const ended = until(() => T.state.phase === 'end', 5), sig = T.state.lastSig, lv = G.save.games.lv.jigsaw.lv;
+  const menu = until(() => T.state.phase === 'menu', 30);
+  J.start();
+  const nx = { rung: T.state.rung, n: J.L().n, ghost: J.L().ghostOp, rings: doc.querySelectorAll('.gprog > i').length };
+  return { up: { ok: c0.rung === 0 && c0.n === 4 && ended && menu && sig?.done && sig.err === 0 && sig.hints === 0 && sig.y > 0.3 && !sig.random && lv > 0.5 && nx.rung === 1 && nx.n === 9 && nx.ghost === 0.35 && nx.rings === 9,
+    c0, ended, menu, sig: sig && { t: sig.t, err: sig.err, hints: sig.hints, y: sig.y, random: sig.random, why: sig.why }, lv: r2(lv), nx } };
+});
+
+part('down', (P) => {
+  const { G, T, J, until } = P;
+  J.fresh(3);
+  const l0 = J.L(), slow0 = { rung: T.state.rung, n: l0.n, side: l0.side, ghost: l0.ghostOp, snap: l0.snap };
+  const q = J.walk(); // (the two hints: the progress clock's, then the walk)
+  T._sig.active += 300; // (a very slow game: 5 minutes more of active time)
+  J.placeAll();
+  const ended = until(() => T.state.phase === 'end', 10), sig = T.state.lastSig, lv = G.save.games.lv.jigsaw.lv;
+  const menu = until(() => T.state.phase === 'menu', 30);
+  J.start();
+  const dn = { rung: T.state.rung, n: J.L().n, ghost: J.L().ghostOp };
+  return { down: { ok: slow0.rung === 3 && slow0.n === 16 && slow0.ghost === 0.3 && slow0.snap === 0.4 && q != null && ended && menu && sig?.done && sig.hints === 2 && sig.right === 16 && !sig.random && sig.y < 0 && lv < 2.5 && dn.rung === 2 && dn.n === 9 && dn.ghost === 0.15,
+    slow0, walked: q, ended, menu, sig: sig && { t: sig.t, hints: sig.hints, right: sig.right, y: sig.y, random: sig.random, why: sig.why }, lv: r2(lv), down: dn } };
+});
+
+part('mash', (P) => {
+  const { G, T, J, step, until } = P;
+  J.fresh(1);
+  const lv0 = G.save.games.lv.jigsaw.lv;
+  for (let k = 0; k < 4; k++) { for (let i = 0; i < 9; i++) { T.palmUntil = 0; J.dragSlot(i, (i + 4) % 9); } step(0.5); }
+  const mash = { wrong: T.state.sig.wrong, placed: J.L().placed.filter(Boolean).length, drops: J.L().sig.drops };
+  J.placeAll();
+  const ended = until(() => T.state.phase === 'end', 10), sig = T.state.lastSig, lv = G.save.games.lv.jigsaw.lv;
+  return { mash: { ok: mash.wrong >= 27 && mash.placed === 0 && ended && sig?.done && sig.err >= 27 && sig.y <= 0 && lv <= lv0 + 1e-9, lv0, mash, ended, sig: sig && { err: sig.err, y: sig.y, random: sig.random }, lv: r2(lv) } };
+});
+
+part('pics', (P, seed) => {
+  const { G, T, J, step } = P;
+  const go = () => { const pics = []; for (let k = 0; k < 10; k++) { J.start(); pics.push(J.L().pic); T._leaveGame(); step(0.1); } return pics; };
+  J.menu();
+  const pics = go(), kept = G.save.games.jigsaw.pics, kinds = new Set(pics.map((p) => p.split(':')[0])), places = new Set(pics.map((p) => p.split(':')[2]));
+  // (again with the table's dice cut down to a few values: only a handful of pictures can come, so without the record's
+  // last ten one would come twice; the jigsaw draws its picture with the table's dice, T.rnd)
+  J.menu();
+  const vals = Array.from({ length: 14 }, (_, k) => ((seed * 7919 + k * 104729) % 1000) / 1000);
+  let n = 0; T.rnd = () => vals[n++ % vals.length];
+  const pics2 = go(), kept2 = G.save.games.jigsaw.pics;
+  J.menu();
+  return { pics: { ok: new Set(pics).size === 10 && JSON.stringify(kept) === JSON.stringify(pics) && kinds.size >= 5 && places.size >= 3, pics, kept, kinds: kinds.size, places: places.size },
+    tight: { ok: new Set(pics2).size === 10 && JSON.stringify(kept2) === JSON.stringify(pics2), pics: pics2 } };
+});
+
+part('stuck', (P) => {
+  const { T, J, step, until, doc } = P;
+  J.fresh(1);
+  const p = J.p();
+  // (a finger moving about on the board every 3 s, never placing a piece: busy, so the table's idle nudge never comes)
+  const stuck = (lvl) => { for (let k = 0; k < 40; k++) { J.busy(); if (until(() => J.L().hint >= lvl, 3)) return true; } return false; };
+  const ok1 = stuck(1), l1 = J.L(), q = l1.hintPiece;
+  const h1 = { hint: l1.hint, since: r2(l1.since), piece: q, nudged: T._nudged, slot: [...doc.querySelectorAll('.jslot.hint')].map((e) => +e.dataset.i), wiggle: [...doc.querySelectorAll('.jpiece.wiggle')].map((e) => +e.dataset.i) };
+  if (!ok1 || q == null) return { stuck: { missing: 'no first hint', h1 } };
+  const far = () => { const a = J.drawn(q), b = J.home(q); return Math.hypot(a[0] - b[0], a[1] - b[1]) / p; };
+  const d1 = far(), ok2 = stuck(2);
+  step(0.7);
+  const feet = doc.querySelectorAll('.jfoot').length;
+  step(1.2);
+  const l2 = J.L(), d2 = far(), off = J.off(q);
+  const h2 = { hint: l2.hint, since: r2(l2.since), hints: l2.sig.hints, placed: l2.placed[q], d1: r2(d1), d2: r2(d2), off: r2(off), feet };
+  return { stuck: { ok: ok2 && h1.hint === 1 && h1.since >= 45 && h1.since < 49 && !h1.nudged && h1.slot.length === 1 && h1.slot[0] === q && h1.wiggle.includes(q)
+    && h2.hint === 2 && h2.since >= 70 && h2.since < 75 && feet > 0 && d2 < d1 && d2 >= 0.45 && Math.abs(d2 - off) < 0.02 && !h2.placed && h2.hints === 2, h1, h2 } };
+});
+
+part('taps', (P) => {
+  const { T, J, step } = P;
+  J.fresh(1);
+  let q = J.walk();
+  let taps, later;
+  if (q == null) taps = { missing: 'no walk' };
+  else {
+    const g = J.g(), at = (i) => [g.pieces[i].x, g.pieces[i].y, g.pieces[i].el.style.left, g.pieces[i].el.style.top].join(' ');
+    const snapOut = J.off(q) > g.snap, other = J.L().placed.findIndex((v, i) => !v && i !== q), L = g.lay, [cx, cy] = J.mid(q);
+    const onFrame = cx > L.fx && cx < L.fx + L.F && cy > L.fy && cy < L.fy + L.F, walkedOff = r2(J.off(q));
+    const p0 = at(other), miss0 = J.L().sig.miss, wrong0 = T.state.sig.wrong;
+    T.palmUntil = 0; J.tap(other); step(0.6);
+    const p1 = at(other), miss1 = J.L().sig.miss, wrong1 = T.state.sig.wrong;
+    T.palmUntil = 0; J.tap(q); step(0.5);
+    const tapIn = J.L().placed[q];
+    taps = { ok: other >= 0 && snapOut && p0 === p1 && miss1 === miss0 && wrong1 === wrong0 && tapIn, q, other, walkedOff, onFrame, snapOut, p0, p1, miss0, miss1, tapIn };
+  }
+  // the piece the friend walked over, once another piece went in (no longer the one it helps with), still lying by its
+  // place: a tap leaves it there and is no mistake (before the fix: a mistake that slid it away)
+  J.fresh(1);
+  q = J.walk();
+  if (q == null) later = { missing: 'no walk' };
+  else {
+    const g = J.g(), y = J.L().placed.findIndex((v, i) => !v && i !== q);
+    T.palmUntil = 0; J.dragSlot(y, y); step(1);
+    const at = () => [g.pieces[q].x, g.pieces[q].y, g.pieces[q].el.style.left, g.pieces[q].el.style.top].join(' ');
+    const a0 = at(), m0 = J.L().sig.miss, hint = J.L().hint, off = r2(J.off(q));
+    T.palmUntil = 0; J.tap(q); step(0.6);
+    const a1 = at(), m1 = J.L().sig.miss;
+    later = { ok: J.L().placed[y] && hint === 0 && off > g.snap && a0 === a1 && m1 === m0 && !J.L().placed[q], q, y, hint, off, a0, a1, m0, m1 };
+  }
+  return { taps, later };
+});
+
+// ---------------------------------------------------------------- run them: one table per seed
+const CHECKS = [
+  ['start', 'start', 'jigsaw: in the menu; it starts at rung 0 of the shared level rule: 4 big pieces with a picture of its own and its strong ghost in the frame, a ring a piece in the shared row; real jigsaw pieces (a knob or a hole on every inner side, the border flat; how they are drawn: the browser)'],
+  ['frame', 'frame', 'jigsaw: a piece dropped on the frame, not on its place, slides off to a free cell (none on the frame, none overlapping); the mistake is counted (T.wrong)'],
+  ['hand', 'hand', 'jigsaw: a second finger (a whole hand) is ignored while one piece is dragged, landing with the first finger or later (its moves never move the held piece); dropped near its place (30 % off) the piece snaps in'],
+  ['alone', 'alone', 'jigsaw: left alone (20 s untouched), the frame\'s spot of a loose piece glows and that piece wiggles (a hint, counted)'],
+  ['end', 'end', 'jigsaw: all pieces in: the party for both, the picture glows, every ring filled; with a hint in it the game does not move him up (rung 0 again); its signals are in its log and the table\'s (4 right, a wrong, a hint)'],
+  ['end', 'hinted', 'jigsaw: a game he needed a hint in never moves him up, even with no mistake and quick otherwise (the idle hint, then all 4 straight in)'],
+  ['up', 'up', 'jigsaw: a clean, fast game moves him up: the next puzzle is rung 1, 9 pieces with the strong ghost (9 rings)'],
+  ['down', 'down', 'jigsaw: the rung says the size and the ghost (rung 3: 16 pieces, ghost 0.3); a slow game with two hints moves him down: the next is rung 2, 9 pieces with the faint ghost'],
+  ['mash', 'mash', 'jigsaw: random drags (36 drops on the frame, none in place), then finished: his level does not go up'],
+  ['pics', 'pics', 'jigsaw: a different picture every game (ten in a row, none twice, the record remembers the last ten); many kinds of dinosaur and places'],
+  ['pics', 'tight', 'jigsaw: none of the last ten pictures comes back, also when the dice could give only a handful'],
+  ['stuck', 'stuck', 'jigsaw: stuck while moving about (no piece placed): after 45 s (the table\'s progress clock) a piece that fits wiggles and its place glows; 25 s later the friend\'s footprints walk it most of the way (not in: he does the last bit)'],
+  ['taps', 'taps', 'jigsaw: a tap on a loose piece leaves it where it was, no mistake; a tap on the piece the friend walked over (on the frame or half on it, out of its snap: before, a mistake that slid it away) puts it in, so a child who taps but never drags is never stuck'],
+  ['taps', 'later', 'jigsaw: a tap on the piece the friend walked over, once another piece went in, leaves it where it lies by its place, no mistake'],
+];
+const got = Object.fromEntries(CHECKS.map(([, k]) => [k, []]));
+const todo = parts.filter((x) => ON(x.name));
+if (todo.length) {
+  for (const seed of S) {
+    const P = await lab({ seed });
+    for (const { name, run } of todo) {
+      let res;
+      if (P.err) res = null;
+      else { try { res = run(P, seed); } catch (e) { res = { threw: String(e?.stack ?? e).split('\n').slice(0, 2).join(' | ') }; } } // (a part that throws is a failed row, the next part still runs)
+      for (const [pn, k] of CHECKS) if (pn === name) got[k].push(res && res[k] ? { seed, ...res[k] } : { seed, missing: P.err ?? res?.threw ?? 'no row' });
+    }
+  }
+  if (process.env.DUMP) for (const k of process.env.DUMP.split(',')) console.log(k, JSON.stringify(got[k]));
+  for (const [pn, k, name] of CHECKS) if (ON(pn)) check(`${name} (${nS} parks)`, got[k].length === nS && got[k].every((x) => x.ok), { bad: got[k].filter((x) => !x.ok) });
+}
+
+// ---------------------------------------------------------------- the 44 px rule on the bigger boards (pure)
+if (ON('boards')) {
+  const M = (await import('../../src/scenes/games/jigsaw.js')).default;
+  const wide = [[578, 371, 5], [776, 779, 6], [755, 814, 6], [398, 371, 6]].map(([w, h, s]) => { const l = M._choose(w, h, s); return { w, h, side: l.side, p: l.p, cells: l.free.length, F: l.F }; });
+  check('jigsaw: on the bigger boards of the table for games he plays alone, 5 × 5 fits a phone and 6 × 6 a tablet, pieces at least 44 px; today\'s phone board plays 4 × 4',
+    wide[0].side === 5 && wide[1].side === 6 && wide[2].side === 6 && wide[3].side === 4 && wide.every((x) => x.p >= 44 && x.cells >= x.side * x.side), wide);
+}
+
+// ---------------------------------------------------------------- every screen: 16 and 36 pieces
+if (ON('screens')) {
+  const screens = [], t36 = [], phone = [];
+  for (const seed of S) {
+    // (one park a seed, the window turned to each screen: the table lays the board out for the new size, as on a page
+    // opened at that size; checked once: the same boards, frames and pieces as three new pages, a third of the time)
+    const P = await lab({ seed });
+    for (const [w, h, name] of [[844, 390, 'phone'], [1180, 820, 'tablet'], [820, 1180, 'upright']]) {
+      if (P.err) { screens.push({ seed, name, missing: P.err }); continue; }
+      const { T, J, step } = P;
+      resize(P, w, h);
+      for (const lv of [4, 6]) {
+        try {
+          J.fresh(lv === 4 ? 3 : 7);
+          const s = J.layout(), l = J.L(), rung = { t: T.state.rung, g: l.rung, sig: l.sig.rung, ghost: l.ghostOp };
+          screens.push({ seed, name, lv, ...s, rung, ok: s.bad.length === 0 && s.loose === s.n && s.p >= 44 && s.side <= lv && (name === 'phone' || s.side === lv) });
+          if (name === 'phone' && lv === 6) phone.push({ seed, ok: s.want === 6 && s.side === 5 && s.p >= 44 && rung.t === 6 && rung.g === 6 && rung.sig === 6 && rung.ghost === 0.1 && l.n === 25 && rung.g === BEST[s.side]?.[0] && rung.ghost === BEST[s.side]?.[1],
+            want: s.want, side: s.side, p: s.p, rung, n: l.n });
+          if (name === 'tablet' && lv === 6) {
+            // 36 pieces: knobs and holes both, the border flat, each knob in its neighbour's hole; on the bare table a piece
+            // stays where it is put, on another piece it slides off to a free cell
+            const all = l.sides.flat(), n = l.side;
+            const border = l.sides.every((q, i) => { const r = Math.floor(i / n), c = i % n; return (q[0] === 0) === (r === 0) && (q[2] === 0) === (r === n - 1) && (q[3] === 0) === (c === 0) && (q[1] === 0) === (c === n - 1); });
+            const fit = l.sides.every((q, i) => { const r = Math.floor(i / n), c = i % n; return (c === n - 1 || q[1] === -l.sides[i + 1][3]) && (r === n - 1 || q[2] === -l.sides[i + n][0]); });
+            const ov = (a, b) => Math.min(a.x1, b.x1) > Math.max(a.x0, b.x0) && Math.min(a.y1, b.y1) > Math.max(a.y0, b.y0);
+            const spare = l.free.map((c) => ({ x0: c.x, y0: c.y, x1: c.x + l.cell, y1: c.y + l.cell })).find((b) => !l.loose.some((q) => ov(q, b)));
+            // (the mover: a piece whose knobs differ left and right, and top and bottom, so a slide to the cell's own place would show)
+            const mover = l.loose.find((q) => (l.sides[q.i][1] > 0) !== (l.sides[q.i][3] > 0) && (l.sides[q.i][0] > 0) !== (l.sides[q.i][2] > 0))?.i ?? l.loose[0].i;
+            if (!spare) t36.push({ seed, missing: 'no spare cell' });
+            else {
+              const sx = (spare.x0 + spare.x1) / 2, sy = (spare.y0 + spare.y1) / 2;
+              T.palmUntil = 0; J.drag(mover, sx, sy); step(0.6);
+              const stay = { placed: J.L().placed[mover], at: J.mid(mover).map(r2), want: [r2(sx), r2(sy)], drawn: J.drawn(mover).map(r2) };
+              const other = J.L().loose.find((q) => q.i !== mover), ox = (other.x0 + other.x1) / 2, oy = (other.y0 + other.y1) / 2;
+              T.palmUntil = 0; J.drag(mover, ox, oy); step(0.8);
+              const off = J.layout(), moved = Math.hypot(J.mid(mover)[0] - ox, J.mid(mover)[1] - oy) / J.p();
+              t36.push({ seed, ok: all.includes(1) && all.includes(-1) && border && fit && !stay.placed && Math.abs(stay.at[0] - sx) < 0.5 && Math.abs(stay.at[1] - sy) < 0.5 && Math.abs(stay.drawn[0] - sx) < 0.5 && Math.abs(stay.drawn[1] - sy) < 0.5 && off.bad.length === 0 && moved > 0.5 && J.L().sig.miss === 0,
+                border, fit, both: all.includes(1) && all.includes(-1), mover, stay, moved: r2(moved), bad: off.bad, miss: J.L().sig.miss });
+            }
+          }
+        } catch (e) { screens.push({ seed, name, lv, missing: String(e?.stack ?? e).split('\n').slice(0, 2).join(' | ') }); }
+      }
+    }
+  }
+  check(`jigsaw: 36 pieces have knobs and holes (both kinds; each knob meets its neighbour's hole; how they are drawn: the browser), the border flat; a piece put on the bare table stays there, one dropped on another piece slides off to a free cell (${nS} parks)`,
+    t36.length === nS && t36.every((x) => x.ok), { bad: t36.filter((x) => !x.ok) });
+  check(`jigsaw: on a phone the 6 × 6 puzzle (rung 7) is cut smaller (pieces at least 44 px), and played and scored as the rung of that size with the faint ghost (5 × 5: rung 6) (${nS} parks; the phone's real board: the browser)`,
+    phone.length === nS && phone.every((x) => x.ok), { bad: phone.filter((x) => !x.ok) });
+  check(`jigsaw: on a phone, a tablet and an upright tablet, at 16 and 36 pieces, every loose piece starts on the board, off the frame and on none of the others, none under 44 px (${nS} parks; the boards as node lays the table out: the real screens' boards, the browser)`,
+    screens.length === 6 * nS && screens.every((x) => x.ok), { bad: screens.filter((x) => !x.ok), sides: screens.map((s) => `${s.name}/${s.lv}:${s.side}@${s.p}`).slice(0, 6) });
+}
