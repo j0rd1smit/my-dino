@@ -110,7 +110,11 @@ first session).
   a new game from the egg, wishes, taps on a dinosaur or an element, a resize, a reload from the save). Alongside, the
   inline kite and toys sections went: `tools/sim/kite.test.mjs` (it found #202, a real bug: a runner held off the handle
   gave up and nobody flew) and `tools/sim/toys-cap.test.mjs`, each check failing on a mutant and passing on 10 seeds;
-  both found a browser step that passed whatever the game did (`notes/learnings.md`).
+  both found a browser step that passed whatever the game did (`notes/learnings.md`). Then the director (its section
+  and `smoke-director.mjs` gone: `tools/sim/director.test.mjs`), a box at bedtime (`smoke-nightbox.mjs` gone:
+  `nightbox.test.mjs`, its reload is `reloadFrom`) and the owned timers (`timers.test.mjs`; the browser keeps only the
+  picture that failed to draw, which needs real drawing). Two calls take a leaving dinosaur's timers back
+  (`Game._detach` and `Actor.dispose`): a mutant has to remove both.
 - Limits of node: no layout (`getBoundingClientRect` is zero), no pixels, no CSS animations (`animate` finishes at
   once), no sound, no real reload; `setTimeout` in game code runs on node's real timers, not the test's steps; games made
   one after another in one file share the modules' own state (`notes/learnings.md`). `untilAsync` waits for a module or

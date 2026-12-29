@@ -21,8 +21,6 @@ import { species2Steps } from './smoke-species2.mjs';
 import { species3Steps } from './smoke-species3.mjs';
 import { species4Steps } from './smoke-species4.mjs';
 import { gamesSteps } from './smoke-games.mjs';
-import { nightBoxSteps } from './smoke-nightbox.mjs';
-import { directorSteps } from './smoke-director.mjs';
 import { timerSteps } from './smoke-timers.mjs';
 import { recordSaid, runVoice } from './smoke-voice.mjs';
 import { placesSteps } from './smoke-places.mjs';
@@ -2036,9 +2034,9 @@ await section('species3', () => species3Steps({ browser, base, check }));
 await section('species4', () => species4Steps({ browser, base, check }));
 await section('games', () => gamesSteps({ browser, base, check })); // (#157, a lab: only in a test slot)
 // a gift box at bedtime (#128): the night puts a box, a nest or a big present out of sight, it lands again in the morning (a page of its own)
-await section('nightbox', () => nightBoxSteps({ browser, base, check }));
-await section('director', () => directorSteps({ browser, base, check })); // the director: when the stage is free, and moments from the save (#78)
-await section('timers', () => timerSteps({ browser, base, check })); // owned timers and the camera's owner (#80)
+// a box at bedtime (#128): in node, tools/sim/nightbox.test.mjs
+// the director (#78): when the stage is free, and moments from the save: in node, tools/sim/director.test.mjs
+await section('timers', () => timerSteps({ browser, base, check })); // a picture that failed to draw is not kept (the timers and the camera's owner, #80: tools/sim/timers.test.mjs)
 // a dinosaur never has no place (#144): a full place opens the next one for the nest, a box waiting there makes it skip that
 // place, a nest with nowhere to go waits until a box is opened, a loaded park of five in one place (pages of their own)
 await section('places', () => placesSteps({ browser, base, check }));

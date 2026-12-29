@@ -101,7 +101,7 @@ One answer to "is the stage free?", and the big moments worked out from the save
   director came every kind kept exactly the blockers its old hand-written test had, with these additions: moments wait
   under the album (`sheet`), while he carries food (`held`) and while they play a game (`playing`), and a box that has
   flown in lands only where `land` is free (else it waits in the save). A new big state is one row in `FACTS` and a
-  word in the kinds it blocks; `tools/smoke-director.mjs` has a copy of the table (`EXPECTED`) that must be changed
+  word in the kinds it blocks; `tools/sim/director.test.mjs` has a copy of the table (`EXPECTED`) that must be changed
   with it. Not every check asks it yet: the HUD's own ones (`hud.js`), the visitors' stay (`play` or `look`) and
   `openPresent` are still written out.
 - **Moments from the save**: `Director.update` (in `Game.step`, every 0.5 s of game time) calls `Game._checkMeter()`
@@ -118,7 +118,7 @@ One answer to "is the stage free?", and the big moments worked out from the save
   picture waits at its end point until the game takes it away (`flyPresent` returns that function; at most 8 s): on a
   slow tablet the game clock runs behind the wall clock (dt is clamped to 50 ms), and the box would otherwise vanish
   for a second between the picture and the park.
-- **Tests**: `tools/smoke-director.mjs` (the table, without a browser, and the moments). A test that hides a waiting
+- **Tests**: `tools/sim/director.test.mjs` (the table, and the moments, in node: `npm run test:node`). A test that hides a waiting
   present by setting `game.present = null` must also `game.director.hold(1e9)` (and set `holdUntil = 0` after): the
   director sees the box owed in the save and lands it again. A test that calls
 `game.step()` itself does not run the HUD. dt is clamped to 0–50 ms (never negative: see learnings, "Weather that fills the sky").
