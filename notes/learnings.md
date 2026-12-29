@@ -2501,3 +2501,14 @@ and #183. What it taught:
   that a mash is caught, so the false positives went unnoticed.
 - **`icons.snapshot(…, { size })` sizes the canvas, not the renderer.** Resize the renderer around it (as `whois-pics.js`
   does), or the 192 px icon is stretched.
+
+## Three flaky steps in one run (29 Dec 2026, #185)
+
+The full suite failed three steps that had passed ten times before. Each passed on its own, and the game code was the
+same. Two lessons, for every step that taps the park:
+- **Clear what a tap reads, not only what makes it.** `game.wishes.off` stops new wishes, but a wish the dinosaur already
+  had still turns one tap into the close-up (#135). A step that tests "one tap does not open it" must end that wish too.
+- **Aim and touch in the same page call.** Between two `state()` calls the game runs frames; on a loaded machine a
+  dinosaur or a ball shifts, and the touch lands on the other thing. Pick the spot and dispatch the pointer event in one
+  evaluate.
+The wider redesign of the tests is #184.

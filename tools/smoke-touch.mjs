@@ -126,7 +126,7 @@ export async function touchSteps({ page, state, until, check, cdp }) {
   // 4. a finger on its body beats the ball lying at its feet (a critic: "stroke me" with the ball there threw the ball)
   {
     await state('__t.quiet("stegosaurus")');
-    const at = await state(`(() => { const a = __t.by("stegosaurus"); game.wishes.start(a, "cuddle").actT = 1e9;
+    const hit = await state(`(() => { const a = __t.by("stegosaurus"); game.wishes.start(a, "cuddle").actT = 1e9;
       const b = game.items.spawnBall(); const c = game.camera.position, dx = c.x - a.pos.x, dz = c.z - a.pos.z, n = Math.hypot(dx, dz), s = a.radius + 0.1; // (at its feet, beside its chest: the ball's generous reach covers the chest)
       b.pos.set(a.pos.x + dx / n * 0.25 + dz / n * s, b.radius, a.pos.z + dz / n * 0.25 - dx / n * s); b.vel.set(0, 0, 0);
       game.items.update(0);
@@ -134,11 +134,14 @@ export async function touchSteps({ page, state, until, check, cdp }) {
       // as it should; seen when the park's layout put the ball in front of the chest from the camera)
       const V = a.pos.constructor, ce = a.centre(new V()), own = b.radius * 1.6 + 0.05;
       for (const dy of [0, 0.15, -0.1, 0.3, 0.45]) { const [x, y] = __t.xy(ce.clone().setY(ce.y + dy)); const r = game._ray(x, y);
-        if (__t.onPark(x, y) && game._pickActor(r) === a && game._ray(x, y).distanceToPoint(b.pos.clone().setY(Math.max(b.pos.y, 0.12))) > own) return [x, y]; }
+        if (__t.onPark(x, y) && game._pickActor(r) === a && game._ray(x, y).distanceToPoint(b.pos.clone().setY(Math.max(b.pos.y, 0.12))) > own) {
+          // (the finger goes down in this same frame: a frame between the aim and the touch let the dinosaur or the ball
+          // shift on a loaded machine, and the touch went to the ball; the full suite of 29 Dec)
+          const ballFirst = game.items.pick(r)?.kind === 'ball';
+          __t.ev('pointerdown', [x, y]);
+          return { at: [x, y], ballFirst, kind: [...game.pointers.values()].map((P) => P.kind).join() }; } }
       return null; })()`);
-    const ballFirst = at && await state(`game.items.pick(game._ray(${at[0]}, ${at[1]}))?.kind === 'ball'`);
-    if (at) await state(`(__t.ev('pointerdown', ${JSON.stringify(at)}), 1)`);
-    const kind = await state('[...game.pointers.values()].map((P) => P.kind).join()');
+    const at = hit?.at ?? null, ballFirst = hit?.ballFirst ?? null, kind = hit?.kind ?? null;
     if (at) await state(`(__t.ev('pointerup', ${JSON.stringify(at)}), 1)`);
     check('…a finger on the body of the one that wishes for a cuddle, with the ball at its feet, is for the dinosaur, not the ball', !!at && kind === 'dino' && await state('!game.items.balls[0].thrown'), JSON.stringify({ at, ballFirst, kind }));
   }
