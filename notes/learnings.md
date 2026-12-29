@@ -2696,3 +2696,19 @@ The re-review (a fourth fresh reviewer, of the fixes above) found that three of 
 - **The mutant runner counted a crash as a survivor**: a mutant that sent the wrong toy home made the next step crash
   on the missing toy, so no line said `FAIL`. A crash is caught too (a non-zero exit); the twins now record a missing
   toy as a failed row instead of crashing, so the report says what went wrong.
+
+## The holiday glow in node: a check that measured decorations no longer in the park (#184, 29 Dec 2026)
+
+- **The browser's "the tree, the pumpkin and the lanterns light up at night" passed for two wrong reasons.** It put 16
+  holiday decorations into a park that holds 10 (`MAX_DECOR` came down from 16 later), so the first six, the tree, the
+  pumpkin and the king's star among them, had already been pushed out when night came. And it read the highest
+  `emissiveIntensity` in each: a `MeshStandardMaterial` has an intensity of 1 by default, even with a black emissive
+  colour, so every decoration "glowed" at 1, removed or not, by day too. The node twin found it when the pumpkin's
+  mutant (no glow at night) survived.
+- **The rules for a glow check:** weigh the intensity by the emissive colour (`intensity × max(r, g, b)`); compare
+  with the same thing by day (and let a poke's flash fade first: it lights them by day too); and check that what you
+  measure is still in the park (`decor.list.includes(it)`) when you measure it. A cap (decorations, toys, copies) can
+  quietly change what a test is looking at long after the test was written.
+- **The holiday module reads the page's address once, when it is first loaded** (`src/holidays.js`, `params`). In node
+  the first game in a file decides it, so a test on a day (`?date=…`) makes its first game first and imports the
+  module after it.

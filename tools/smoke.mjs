@@ -16,7 +16,6 @@ import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
 import { giftsSteps } from './smoke-gifts.mjs';
 import { gifts3Steps } from './smoke-gifts3.mjs';
-import { holidaySteps } from './smoke-holiday.mjs';
 import { species2Steps } from './smoke-species2.mjs';
 import { species3Steps } from './smoke-species3.mjs';
 import { species4Steps } from './smoke-species4.mjs';
@@ -2018,8 +2017,7 @@ await section('scenarios', async () => {
   await ctx.close();
 });
 
-// visitors from the air and the water (#110): a Pteranodon on the perch, a plesiosaur in the pond (tools/smoke-visitors.mjs,
-// in a park of its own: it also switches areas and reloads)
+// the visitors (#110): the perch's picture and a real click on the Pteranodon (their rules: tools/sim/visitors.test.mjs)
 await section('visitors', () => runVisitors({ browser, base, check }));
 // the gift ladder's third block (#106): the pictures in the pockets, a new decoration's place on a phone (what they do: tools/sim/block3-*.test.mjs)
 await section('block3', () => block3Steps({ browser, base, check }));
@@ -2027,7 +2025,7 @@ await section('gifts', () => giftsSteps({ browser, base, check })); // (rungs 61
 await section('gifts3', () => gifts3Steps({ browser, base, check })); // (rungs 85–90: tools/smoke-gifts3.mjs; the island's own steps are in places)
 // the second five later sights (December 2026): on the clock, where they live, found and paid (a page of its own: tools/smoke-sights.mjs)
 await section('sights2', () => laterSightSteps({ browser, base, check }));
-await section('holiday', () => holidaySteps({ browser, base, check }));
+// (the holiday gifts: tools/sim/holiday.test.mjs, all of it game logic; the real reload is the story's)
 // the species after the first eight (#111 and December 2026): drawn in a real page, dressed, no page error (their logic: tools/sim/species*.test.mjs)
 await section('species2', () => species2Steps({ browser, base, check }));
 await section('species3', () => species3Steps({ browser, base, check }));

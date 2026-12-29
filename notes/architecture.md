@@ -170,7 +170,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   1.2× size; empty, never landing, if he has the thing by now), `_sweepEmptyBoxes` (keeps it) and `_emptyBox` (no stars
   back: `pending.id` is set). The sanitiser keeps a holiday box with any plain id (a thing of a later version: this copy empties it, no stars); `holT` is in `keepUnknown`'s
   SKIP (the sanitiser checks it). **Test pages have no holidays** (`today()` is null with `?seed`, `?fixed` or
-  `navigator.webdriver`) unless `?date=YYYY-MM-DD` names a day (`?date=0`: off); `tools/smoke-holiday.mjs` tests it.
+  `navigator.webdriver`) unless `?date=YYYY-MM-DD` names a day (`?date=0`: off); `tools/sim/holiday.test.mjs` tests it (in node the module reads the address once, when it is first loaded: a test makes its first game on its `?date` before it imports the module).
 - **Stars buy gift boxes only.** Meter full (`boxPrice` in ladder.js: `STAR_STEPS` 3, 5, 7 … 20 stars,
   indexed by `save.rewards`, 20 up to box 60, then one more every 4 boxes up to 30, by the smaller of boxes opened and
   ladder gifts owned) → a gift box flies out of the meter into the park. Gift boxes

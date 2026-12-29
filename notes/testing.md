@@ -120,7 +120,7 @@ first session).
   one after another in one file share the modules' own state (`notes/learnings.md`). `untilAsync` waits for a module or
   a file on the wall clock once its game time is spent, and a wait that runs out prints `WAIT-TIMEOUT` and fails the run.
   An error thrown in the game's own event handlers does reach the test: happy-dom hands it to the window's `error`
-  event, which the harness counts as a failure (`PAGE-ERROR` lines and a closing `FAIL`).
+  event, which the harness counts as a failure (`PAGE-ERROR` lines and a closing `FAIL`). The visitors (`tools/sim/visitors.test.mjs`: 13 checks, 10 mutants caught; the browser keeps the perch's picture and a real click on the Pteranodon, 50 s → 11 s) and the holiday gifts (`tools/sim/holiday.test.mjs`: 10 checks, 13 mutants caught; `tools/smoke-holiday.mjs`, 36 s, is gone) followed. Two survivors stay on purpose: a holiday box always has an id, so the stars rule's `kind !== 'holiday'` half cannot be told apart; with the tree's star dark its baubles still light the tree. The story's middle (`tools/sim/story-park.test.mjs`, helper J2, 57 checks) is in; its browser checks go with the rest of the story.
 
 ## Measures
 
