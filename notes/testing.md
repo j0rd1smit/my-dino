@@ -115,6 +115,17 @@ first session).
   `nightbox.test.mjs`, its reload is `reloadFrom`) and the owned timers (`timers.test.mjs`; the browser keeps only the
   picture that failed to draw, which needs real drawing). Two calls take a leaving dinosaur's timers back
   (`Game._detach` and `Actor.dispose`): a mutant has to remove both.
+- **Step 4, wave 3** (29 Dec 2026, under way): the games lab and the last modules. Who is it
+  (`tools/sim/whois-rules.test.mjs`, helper W1: 11 browser checks twinned, 25 mutants; found #204) and the jigsaw
+  (`jigsaw-lab.test.mjs`, W2: 15 → 18 checks, 30 mutants) are in; their browser files keep the pictures (pixels), the
+  boards on real screens, the dig's real sand and one drag by the drawn rectangles. The later sights
+  (`sights.test.mjs`, 25 checks: the story's `sightSteps` and the section `sights2`, which is gone; it added the rules no
+  test had: not at night, not while a box flies in, a drifting first find pays, the free-star half minute), the
+  "everything" park's rules (`everything.test.mjs`; the scenarios section keeps the test slot, a real reload, the
+  pocket's first handful and the bell's real audio), the finger floor (`finger.test.mjs`, a probe: the browser's check
+  could not fail) and the audience and the tent (`audience-tent.test.mjs`; both sections gone). A cap that guards a
+  case the parks never reach (the trees' edge for the audience) is proven with a double mutant: the cap off and the
+  spots pushed out (`notes/learnings.md`).
 - Limits of node: no layout (`getBoundingClientRect` is zero), no pixels, no CSS animations (`animate` finishes at
   once), no sound, no real reload; `setTimeout` in game code runs on node's real timers, not the test's steps; games made
   one after another in one file share the modules' own state (`notes/learnings.md`). `untilAsync` waits for a module or

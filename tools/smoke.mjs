@@ -1898,40 +1898,8 @@ await section('places', () => placesSteps({ browser, base, check }));
 await section('coach', () => coachSteps({ browser, base, check })); // the pointing hand: one owner, ready buttons only, re-aimed, never covered (#133)
 
 // a close-up's audience on a phone held sideways (#99): they may wait outside the fence (never in the trees), a tap on
-// one of them is a wave (only the faces switch the close-up), and afterwards everybody is back inside
-await section('audience', async () => {
-  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
-  const tp = await ctx.newPage();
-  const errs = []; tp.on('pageerror', (e) => errs.push(e.message));
-  await tp.goto(base + '/?try=valley-full&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0', { waitUntil: 'load' });
-  await gameWait(tp, 'window.game && game.started && game.actors.length === 4', 60000);
-  await tp.evaluate(() => { game._checkMeter = () => {}; game.wishes.off = true; [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)); for (const a of game.actors) a.data.ouch = null; game.select(game.actors[0], true); game.hud._cat('visit'); });
-  await gameWait(tp, 'game.mode === "visit"', 20000);
-  const g0 = await tp.evaluate(() => game.time);
-  await gameWait(tp, `(game.idle = 0, game.time - ${g0} > 8)`, 120000, 300); // (8 s of game time: they are on their way or sitting)
-  const spots = await tp.evaluate(() => game.actors.slice(1).map((o) => ({ sp: o.data.sp, w: !!o.watching, spot: o.watchSpot ? [o.watchSpot.x, o.watchSpot.z] : null, pos: [o.pos.x, o.pos.z] })));
-  const inTrees = (x, z) => (x * x) / (9.0 * 9.0) + ((z + 0.5) * (z + 0.5)) / (5.9 * 5.9) > 1; // (the scenery ring starts at 1.06 × (9.4, 6.2) round z = -0.5: World.build; a metre less for the leaves and a body)
-  check('in a close-up on a sideways phone the others watch, never from in the trees (#99)', spots.every((s) => s.w && !(s.spot && inTrees(...s.spot)) && !inTrees(...s.pos)), JSON.stringify(spots));
-  // a tap on a watcher: through the game's own touch handling, a finger that went down on it and lifted (where it stands
-  // on the screen does not matter here: on a phone it is often out of the picture, which is the point)
-  // (one that has got to its spot: one still on its way out of the picture does not wave, by design: game.js _up)
-  await gameWait(tp, '(game.idle = 0, game.actors.some((x) => x !== game.visit.actor && x.watching && !x.asleep && x.state !== "walk" && x.state !== "called"))', 120000, 300).catch(timedOut());
-  const wave = await tp.evaluate(() => {
-    const s = game.visit.actor, o = game.actors.find((x) => x !== s && x.watching && !x.asleep && x.state !== 'walk' && x.state !== 'called');
-    if (!o) return { none: true };
-    o.emote?.end?.(o); o.emote = null; o.emoteName = null; o.emoteQueue.length = 0;
-    const now = performance.now();
-    game.pointers.set(77, { x: 0, y: 0, t: 0, moved: 0, kind: 'dino', actor: o, petted: false, rippleT: 0, down: now, path: [{ x: 0, y: 0 }], t0: now });
-    game._up({ pointerId: 77, clientX: 0, clientY: 0 });
-    return { star: game.visit.actor === s, mode: game.mode, waved: o.emoteName === 'wave' };
-  });
-  check('…a tap on a watcher gets a wave, and the close-up stays with its star (#99)', wave.star && wave.mode === 'visit' && wave.waved, JSON.stringify(wave));
-  await tp.evaluate(() => game.closeVisit());
-  await gameWait(tp, 'game.mode === "play"', 20000);
-  const back = await gameWait(tp, 'game.actors.every((o) => !o.watching && game.world.clamp(o.pos.clone(), o.radius * 0.5).distanceTo(o.pos) < 0.1)', 120000, 300).then(() => true, () => false);
-  check('…and when the close-up ends everybody is back inside the fence', back && errs.length === 0, back ? JSON.stringify(errs) : await tp.evaluate(() => JSON.stringify(game.actors.map((o) => [o.data.sp, o.state, +o.pos.x.toFixed(1), +o.pos.z.toFixed(1), +(o.outside ?? 0).toFixed(1)]))));
-  await ctx.close();
-});
+// one of them is a wave (only the faces switch the close-up), and afterwards everybody is back inside; and the tent
+// (#106): all game rules, node tests now (tools/sim/audience-tent.test.mjs)
 
 // toys (#107): the toy cap (one toy too many: the one left untouched longest goes home into the toys tile, never one in
 // use, wished for or still sounding, never with a puff), the frisbee (a flick throws it, a dinosaur catches it and brings
@@ -1954,37 +1922,6 @@ await section('touch', () => runTouch({ browser, base, check, errors }));
 
 // the tent (#106): a baby crawls in, turns round and peeks its head out of the door, then hops out again; a tap on the tent
 // while it peeks is a "boo!" (it comes out giggling at once). Never stuck inside, never one in a game or asleep
-await section('tent', async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1024, height: 768 } });
-  const tp = await ctx.newPage();
-  const errs = []; tp.on('pageerror', (e) => errs.push(e.message));
-  await tp.goto(base + '/?try=play-together&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0', { waitUntil: 'load' });
-  await gameWait(tp, 'window.game && game.started && game.actors.some((a) => a.stage === 0) && game.mode === "play"', 60000);
-  const tent = await tp.evaluate(() => {
-    game._checkMeter = () => {}; game.wishes.off = true; [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true));
-    game.decor.load([]);
-    const it = game.decor.add('tent'), baby = game.actors.find((a) => a.stage === 0), F = game.favourites;
-    for (const a of game.actors) { a.data.ouch = null; if (a !== baby) a.frozen = true; }
-    baby.stop(); baby.setState('idle');
-    window.__baby = baby; window.__v0 = F.visits; window.__t0 = game.time; window.__in = 0;
-    window.__ti = game.every(() => { if (baby.fav && baby.fav.t > 1.2 && baby.fav.t < 1.8) window.__in++; });
-    return { ok: F._dropBy(baby, it), sp: baby.data.sp };
-  });
-  // the first visit plays to its end by itself
-  const peeked = await gameWait(tp, '(window.__baby.fav && window.__baby.fav.t > 3) || game.time > window.__t0 + 40', 240000, 50).then(() => tp.evaluate(() => !!window.__baby.fav), () => false);
-  const whole = await gameWait(tp, '(game.favourites.visits > window.__v0 && !window.__baby.fav) || game.time > window.__t0 + 60', 240000, 100)
-    .then(() => tp.evaluate(() => ({ visits: game.favourites.visits - window.__v0, state: window.__baby.state, hidden: window.__in > 0, open: game.decor.list[0].obj.userData.open ?? 0 })), () => null);
-  // again, and a tap on the tent while it peeks: out it comes, at once
-  await tp.evaluate(() => { const b = window.__baby; b.stop(); b.setState('idle'); b.cool.dropBy = 0; window.__ok2 = game.favourites._dropBy(b, game.decor.list[0]); window.__t0 = game.time; });
-  await gameWait(tp, '(window.__baby.fav && window.__baby.fav.t > 2.6) || game.time > window.__t0 + 40', 240000, 50);
-  await tp.evaluate(() => { game.decor.poke(game.decor.list[0]); window.__t1 = game.time; });
-  const boo = await gameWait(tp, '!window.__baby.fav || game.time > window.__t1 + 10', 120000, 50)
-    .then(() => tp.evaluate(() => ({ ok2: window.__ok2, out: !window.__baby.fav, t: +(game.time - window.__t1).toFixed(1), state: window.__baby.state })), () => null);
-  await tp.evaluate(() => game.unwatch(window.__ti));
-  check('the tent (#106): a baby crawls in, peeks out of the door and hops out again; a tap on the tent while it peeks brings it out at once',
-    tent.ok && peeked && !!whole && whole.visits === 1 && whole.state !== 'fav' && whole.hidden && whole.open === 0 && !!boo && boo.ok2 && boo.out && boo.t < 2 && errs.length === 0, JSON.stringify({ tent, peeked, whole, boo, errs }));
-  await ctx.close();
-});
 
 // the recorded voice (#140): every line said above has its clip; clips play, stop and keep quiet as they should (tools/smoke-voice.mjs)
 await section('voice', () => runVoice({ browser, base, check, said }));

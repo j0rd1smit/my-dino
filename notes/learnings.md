@@ -2742,3 +2742,16 @@ The re-review (a fourth fresh reviewer, of the fixes above) found that three of 
   files) or record the calls.
 - **Sand and other pixels:** node reads no pixels; the dig's bone samples were rebuilt from the drawing commands with
   the game's own transform. The real `getImageData` path keeps one browser step (the first dig).
+
+## A safety net the test parks never reach: prove the check with a double mutant (29 Dec 2026)
+
+The close-up's audience may wait outside the fence but never in the trees: World.clamp caps a watching spot at the
+trees' inner edge (8.6 × 5). Removing that cap changed nothing in any test park: each spot lies only a few metres from
+the star, so none reached the trees anyway, and the check "never from in the trees" passed with or without it. Such a
+guard is still worth keeping, and its check is still worth having, but a single mutant cannot prove the check sees
+anything. Two mutants at once can: the spots pushed three times as far (alone: survives, the cap clamps them) and the
+cap off as well (caught). Note it in the test's header, so nobody reads the lone survivor as a hollow check.
+Also from the sights' port: **a setup that changes the save (places unlocked, a reward counted) is "news" to the play
+clock**, whose quiet minutes then hold the next sight back for four minutes. In the browser the page had run a few
+frames between the setup and the check; in node nothing ran, so "not before its time" passed only because of the quiet
+window. Step a second or two after such a setup before reading a "nothing came yet".
