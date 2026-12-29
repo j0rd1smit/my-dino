@@ -139,6 +139,15 @@ first session).
   a file on the wall clock once its game time is spent, and a wait that runs out prints `WAIT-TIMEOUT` and fails the run.
   An error thrown in the game's own event handlers does reach the test: happy-dom hands it to the window's `error`
   event, which the harness counts as a failure (`PAGE-ERROR` lines and a closing `FAIL`). The visitors (`tools/sim/visitors.test.mjs`: 13 checks, 10 mutants caught; the browser keeps the perch's picture and a real click on the Pteranodon, 50 s → 11 s) and the holiday gifts (`tools/sim/holiday.test.mjs`: 10 checks, 13 mutants caught; `tools/smoke-holiday.mjs`, 36 s, is gone) followed. Two survivors stay on purpose: a holiday box always has an id, so the stars rule's `kind !== 'holiday'` half cannot be told apart; with the tree's star dark its baubles still light the tree. The story's middle (`tools/sim/story-park.test.mjs`, helper J2, 57 checks) is in; its browser checks go with the rest of the story. The rest of the story is in node too: `story-start` (J1, 55 checks), `story-play` and `story-play-saves` (J3, 54), `story-areas`, `story-time` and `story-phone` (J4, 61), each check caught by a mutant of the rule it claims and passing on 10 seeds (in main, with the harness's test flags: 7 files, 227 checks, 53 s at 3 seeds, 153 s at 10). What the helpers found on the way: the browser's 224 (food nobody gave) passed without testing anything, its 893 (a snack nobody may take) passed with a snack anybody could take, and 1676 (the smallest dinosaur easy to touch) cannot fail at that framing. The browser story is cut to what needs the page next.
+- **The browser story, cut** (29 Dec 2026): `section('story', …)` in `tools/smoke.mjs` keeps only what node cannot
+  see, in chapters that each open the park they need (a new game, a save put in localStorage before the page loads, or a
+  scenario) instead of playing up to it: the boot and the service worker, the egg and the food by real taps, real reloads
+  (a waiting present, a park in another place with a learned trick, a photo, Dutch on the start screen), the copy behind,
+  the transfer link and its QR pixels, version.json, rectangles (the close-up's edges, the clouds and the bubbles under
+  them, the area windows, the whistle, the hand at a nest's window, the phone framing with real insets), CSS by night and
+  in a close-up, the JPEG and the storage quota, full screen, the gear's ring, the double tap, a phone held upright and
+  the start screen. Three step modules with no node twin yet stay, each in its scenario park: the binoculars' handling,
+  the later sights, the games together. 656 s and 300 checks → about 280 s and 91 (local, the same machine).
 
 ## Measures
 
