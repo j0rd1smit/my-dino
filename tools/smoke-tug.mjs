@@ -1,9 +1,9 @@
 // Browser steps for the tug rope (#107) and tug of war (#21 slice 2). Everything else of tug of war runs in node now
 // (tools/sim/tug.test.mjs, #184 step 4: he brings the rope, a tap and a slow press join, anything he does lets go kindly,
-// they play by themselves, the toy cap, the rope by the fence, a trip, growing up, what a reload finds in the save). Two
-// steps stay here: the puppy shake with nobody to tug with (its node twin fails on seeds 5 and 7 with a game bug: the
-// one sent to shake the rope can be given a spot inside the personal space of one that stands still, runs in place for
-// 12 s and gives up), and a real page reload in the middle of a tug. Part of the full suite (tools/smoke.mjs calls
+// they play by themselves, the puppy shake with nobody to tug with, the toy cap, the rope by the fence, a trip, growing
+// up, what a reload finds in the save). One step stays here: a real page reload in the middle of a tug. (The puppy shake
+// stayed until the game bug its node twin found was fixed, 29 Dec 2026: the one sent to shake the rope could be given a
+// spot inside the personal space of one that stands still, ran in place for 12 s and gave up.) Part of the full suite (tools/smoke.mjs calls
 // runTug in a page of its own), and it runs alone too:
 //   node tools/smoke-tug.mjs            (BASE=http://localhost:8244 for another server; RUNS=5 for five pages in a row)
 // The park is dev/scenarios.json "play-together": a grown-up T. rex, a Triceratops kid and a Stegosaurus baby. The kid
@@ -63,16 +63,6 @@ export async function tugSteps({ page, state, until, check }) {
   // (the scenario may start with everybody called to the front: wait until the two can play)
   await state('__tu.quiet()');
   await wait('__tu.pair().every((a) => game.together.free(a))', 30000);
-
-  // 2b. nobody to tug with: he brings the rope, and the nearest free one comes and shakes it like a puppy (paid once), then lets go
-  // (kept in the browser until the game bug above is fixed: then tools/sim/tug.test.mjs's twin can be proven on 10 seeds)
-  await state('__tu.quiet()');
-  await wait('__tu.pair().every((a) => game.together.free(a))', 30000);
-  await state(`(() => { const [a, b] = __tu.pair(); b.frozen = true; window.__pb = b; window.__s0 = game.items.ropeShakes ?? 0; game.useItem('tugrope'); window.__t0 = game.time; return 1; })()`);
-  const shook = await wait('((game.items.ropeShakes ?? 0) > window.__s0 && __tu.rope()?.phase === "lie" && !__tu.rope().solo) || game.time - window.__t0 > 30', 240000)
-    && await state('({ shakes: (game.items.ropeShakes ?? 0) - window.__s0, game: !!game.together.game, pays: window.__pays.filter((p) => p[1] === "play").length, clear: __tu.clear(), lies: __tu.lies() })');
-  await state('(window.__pb.frozen = false, 1)');
-  check('…with nobody to tug with, one comes and shakes the rope like a puppy (paid once), then lets go', !!shook && shook.shakes === 1 && !shook.game && shook.pays === 1 && shook.clear && shook.lies === true, JSON.stringify(shook) + (shook ? '' : await dump()));
 
   // 9. a real reload in the middle of a tug: nothing of it is left (no game, no rope: nothing is saved), everybody is free.
   // (What the save holds and the park it opens are checked in node, tools/sim/tug.test.mjs; this is the page itself.)

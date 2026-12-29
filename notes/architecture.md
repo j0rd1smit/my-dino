@@ -1535,7 +1535,7 @@ by a held trampoline. `Game._dropPointers` (a scene, a trip) puts a carried toy 
 `TIDY_TOYS` (the kite, the tug rope) use the same path to be tidied away: `_down` makes the pointer a `toy` only when
 `Items.playing(t)` was false *before* the tap's answer (no run, tug, shaker, one on its way, `tugWait`, `wantRun`), and
 `grabToy` takes only a lying one and undoes what that tap started (the runner turns back, the new tug ends). Let go
-elsewhere, the kite floats down (phase `down` from the hand) and the rope `drop`s there. Tests: `tools/smoke-toysaway.mjs`.
+elsewhere, the kite floats down (phase `down` from the hand) and the rope `drop`s there. Tests: `tools/sim/toysaway.test.mjs` (node, #184; the browser module `tools/smoke-toysaway.mjs` and its section are gone).
 
 **The big ball and the sandpit** (December 2026, gifts; first the last two rungs, since #143 rungs 27 and 8; all in `items.js`, no new files).
 `BigBall extends Ball` with its own mesh (a gore-by-gore beach ball: `goreBall`, which the small ball uses too; both patterns go round twice so every side shows every colour of the pocket picture, #147) and flight (`bigStep`: g 9, bounce 0.72,

@@ -101,11 +101,13 @@ for (const seed of seeds()) {
     const fav = (a, id) => {
       const it = G.decor.list.find((o) => o.id === id), r0 = it.obj.userData.rocks ?? 0, food0 = a.data.needs.food, seen = { fav: false, cone: false };
       a.stop(); a.setState('idle');
-      const r = favourite(H, a, id, () => { if (a.state === 'fav') seen.fav = true; if (a.fav?.cone) seen.cone = true; }, 45);
+      const r = favourite(H, a, id, () => { if (a.state === 'fav') seen.fav = true; if (a.fav?.cone) { seen.cone = true; if (a.fav.cone !== seen.last) { seen.last = a.fav.cone; seen.cones = (seen.cones ?? 0) + 1; } } }, 45);
+      delete seen.last;
       return { ...r, ...seen, rocks: (it.obj.userData.rocks ?? 0) - r0, ate: r2(a.data.needs.food - food0), props: props(G) };
     };
     const stone = fav(P, 'bonkstone'), cones = fav(I, 'cones');
-    R.fav.push({ seed, ok: stone.went && stone.done && stone.rocks >= 1 && cones.went && cones.done && cones.cone && cones.ate > 0 && cones.props === 0, stone, cones });
+    R.fav.push({ seed, ok: stone.went && stone.done && stone.rocks >= 1 && cones.went && cones.done && cones.cone && cones.cones === 1 && cones.ate > 0 && cones.props === 0, stone, cones });
+    // (one cone an act: before 29 Dec 2026 a second came up, tiny, the frame after the first was eaten, with its pop)
   }
 
   // the ball thrown to the Pachycephalosaurus: its kick is a bonk with the dome (in the open, a little left of the middle: a
@@ -127,7 +129,7 @@ if (process.env.V) console.log(JSON.stringify(R)); // (V=1: the numbers of a pas
 check(`…they walk across the park, babies and grown-ups (${parks(R.walk.length)})`, !bad('walk').length && !errs.length, { bad: bad('walk').slice(0, 2), errs });
 check(`…in the close-up the Pachycephalosaurus bows, sits, and bonks a ball up high with its dome (the ball goes again afterwards) (${parks(R.pachy.length)})`, !bad('pachy').length && !errs.length, { bad: bad('pachy').slice(0, 2), errs });
 check(`…the Iguanodon gives a paw and two thumbs up: both front feet up high at once (${parks(R.igu.length)})`, !bad('igu').length && !errs.length, { bad: bad('igu').slice(0, 2), errs });
-check(`…the Pachycephalosaurus goes to its round stone and bonks it: the stone rocks; the Iguanodon cracks a cone with a stamp and eats the nuts (nothing left behind) (${parks(R.fav.length)})`, !bad('fav').length && !errs.length, { bad: bad('fav').slice(0, 2), errs });
+check(`…the Pachycephalosaurus goes to its round stone and bonks it: the stone rocks; the Iguanodon cracks a cone with a stamp and eats the nuts (one cone, nothing left behind) (${parks(R.fav.length)})`, !bad('fav').length && !errs.length, { bad: bad('fav').slice(0, 2), errs });
 check(`…a ball thrown to the Pachycephalosaurus: it lowers its dome and bonks it away (${parks(R.ball.length)})`, !bad('ball').length && !errs.length, { bad: bad('ball').slice(0, 2), errs });
 
 // ---- an old save with the first eight, all grown up: it opens with nobody lost, and a nest is due again, with only the

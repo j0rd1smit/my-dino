@@ -1,10 +1,9 @@
 // Smoke steps for the last two toys (December 2026): what is left of them for the browser. The big ball's game of pass, the
 // sandpit (taps, finds, digs, the Ankylosaurus's sand bath, a decoration on it, the night) and the toy wishes moved to node
 // (#184, notes/testing.md): tools/sim/toys2-ball.test.mjs and tools/sim/toys2-sand.test.mjs, 10 seeds, each check proven
-// against a broken game; so did the ball's colours on the ball itself. Left here: the ball's picture in the pocket (its
-// pixels: an icon drawn by WebGL), and the toy cap (a fourth toy sends the one left untouched longest home), kept while a
-// stick lying in the park counts as in use for good (its landing speed is never cleared: Items._inUse; reported with #184's
-// port). Part of the full suite (tools/smoke.mjs calls runToys2 in a page of its own), and it runs alone too:
+// against a broken game; so did the ball's colours on the ball itself, and the toy cap (kept here until a stick lying in
+// the park stopped counting as in use for good: its landing speed is cleared now). Left here: the ball's picture in the
+// pocket (its pixels: an icon drawn by WebGL). Part of the full suite (tools/smoke.mjs calls runToys2 in a page of its own), and it runs alone too:
 //   node tools/smoke-toys2.mjs          (BASE=http://localhost:8244 for another server; RUNS=5 for five pages in a row)
 // The park is dev/scenarios.json "play-together": a grown-up T. rex, a Triceratops kid and a Stegosaurus baby. The game's
 // own games are off at boot; every wait is on the game's own clock or log, never on the wall clock.
@@ -41,23 +40,7 @@ export async function toys2Steps({ state, until, check }) {
     return 1;
   })()`);
 
-  // 1. the toy cap holds with the new toys: three at most; a fourth sends the oldest unused one home (kept in the browser
-  // while a lying stick counts as in use for good: see the head of this file; its node twin, tools/sim/toys2-sand.test.mjs,
-  // compares the big ball and the sandpit)
-  await state('__t2.quiet()');
-  await state('(game.actors.forEach((a) => (a.frozen = true)), 1)'); // (nobody plays with them meanwhile)
-  await state(`(() => { const I = game.items; window.__h0 = I.homed; const b = I.spawnBigBall(__t2.open()); b.wantPlay = null; const s = I.spawnSand(__t2.open()); s.wantDig = false; I.spawnStick(); return 1; })()`);
-  await wait('game.items.sticks[0] && !game.items.sticks[0].flying && __t2.pit().phase === "lie" && __t2.ball().landed', 30000);
-  await state(`(() => { const I = game.items, h0 = I.goHome.bind(I); window.__home = []; // (which one went home, and was it the one left untouched longest?)
-    I.goHome = (t) => { const rest = I.toysOut().filter((x) => x !== I.newest && x !== t && !I._inUse(x)); window.__home.push({ type: t.type, idle: +t.idle.toFixed(1), oldest: rest.every((x) => x.idle <= t.idle), others: rest.map((x) => x.type + ':' + x.idle.toFixed(1)) }); return h0(t); };
-    window.__goHome0 = h0; I.spawnDrum(); window.__t0 = game.time; return 1; })()`);
-  await wait('game.items.homed > window.__h0 || game.time - window.__t0 > 8', 60000);
-  const cap = await state(`(() => { const I = game.items; I.goHome = window.__goHome0; return { out: I.toysOut().map((t) => t.type).sort().join(' '), homed: I.homed - window.__h0, home: window.__home }; })()`);
-  await state('(game.actors.forEach((a) => (a.frozen = false)), 1)');
-  check('the toy cap holds with the big ball and the sandpit: a fourth toy sends the one left untouched longest home', cap.homed === 1 && cap.out.split(' ').length === 3 && cap.out.includes('drum') && cap.home.length === 1 && cap.home[0].type !== 'drum' && cap.home[0].oldest && !cap.out.includes(cap.home[0].type), JSON.stringify(cap));
-  await state('__t2.quiet()');
-
-  // 2. a ball and its picture in the pocket match (#147): the picture shows every colour of the ball (before, the small
+  // a ball and its picture in the pocket match (#147): the picture shows every colour of the ball (before, the small
   // ball's picture was mostly white and yellow). The colours of the ball itself, whichever way it rolls, are node's
   // (tools/sim/toys2-ball.test.mjs); the picture is pixels.
   const match = await state(`import('./src/world/items.js').then(({ makeItemMesh }) => {

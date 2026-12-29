@@ -9,8 +9,6 @@ const { chromium } = require('playwright');
 import { togetherSteps } from './smoke-together.mjs';
 import { runTug } from './smoke-tug.mjs';
 import { runToys2 } from './smoke-toys2.mjs';
-import { runSeesaw } from './smoke-seesaw.mjs';
-import { runToysAway } from './smoke-toysaway.mjs';
 import { runTouch } from './smoke-touch.mjs';
 import { sightSteps, laterSightSteps } from './smoke-sights.mjs';
 import { binocSteps } from './smoke-binoc.mjs';
@@ -2025,16 +2023,15 @@ await section('scenarios', async () => {
 // visitors from the air and the water (#110): a Pteranodon on the perch, a plesiosaur in the pond (tools/smoke-visitors.mjs,
 // in a park of its own: it also switches areas and reloads)
 await section('visitors', () => runVisitors({ browser, base, check }));
-// the gift ladder's third block (#106): six outfits on every species and stage, four decorations that do their thing (a page of its own)
+// the gift ladder's third block (#106): the pictures in the pockets, a new decoration's place on a phone (what they do: tools/sim/block3-*.test.mjs)
 await section('block3', () => block3Steps({ browser, base, check }));
 await section('gifts', () => giftsSteps({ browser, base, check })); // (rungs 61–84: tools/smoke-gifts.mjs)
 await section('gifts3', () => gifts3Steps({ browser, base, check })); // (rungs 85–90: tools/smoke-gifts3.mjs; the island's own steps are in places)
 // the second five later sights (December 2026): on the clock, where they live, found and paid (a page of its own: tools/smoke-sights.mjs)
 await section('sights2', () => laterSightSteps({ browser, base, check }));
 await section('holiday', () => holidaySteps({ browser, base, check }));
-// the two species after the first eight (#111): built, walking, their tricks, their favourite things, an old save (own pages)
+// the species after the first eight (#111 and December 2026): drawn in a real page, dressed, no page error (their logic: tools/sim/species*.test.mjs)
 await section('species2', () => species2Steps({ browser, base, check }));
-// the four species after the first ten (December 2026): built, their own tricks, their favourite things, the seesaw, an old save (own pages)
 await section('species3', () => species3Steps({ browser, base, check }));
 await section('species4', () => species4Steps({ browser, base, check }));
 await section('games', () => gamesSteps({ browser, base, check })); // (#157, a lab: only in a test slot)
@@ -2246,11 +2243,8 @@ await section('kite', async () => {
 await section('tug', () => runTug({ browser, base, check, errors }));
 // the last two toys (the big ball and its game of pass, the sandpit) and the toy-wish rule: in a page of its own (tools/smoke-toys2.mjs)
 await section('toys2', () => runToys2({ browser, base, check, errors }));
-// the seesaw (a pair rides it, or one alone with him as the other rider): in a page of its own (tools/smoke-seesaw.mjs)
-await section('seesaw', () => runSeesaw({ browser, base, check, errors }));
-// the big toys moved and put away like decorations (#127): in a page of its own (tools/smoke-toysaway.mjs)
-await section('toysaway', () => runToysAway({ browser, base, check, errors }));
-// touching (play test with parents, #130–#132): food let go beside a dinosaur, pats, a dinosaur that holds still
+// (the seesaw and the big toys put away (#127) have no browser steps left: tools/sim/seesaw.test.mjs, toysaway.test.mjs)
+// touching (play test with parents, #130–#132): what is left for a real finger (tools/smoke-touch.mjs; the rules: tools/sim/touch*.test.mjs)
 await section('touch', () => runTouch({ browser, base, check, errors }));
 
 // the tent (#106): a baby crawls in, turns round and peeks its head out of the door, then hops out again; a tap on the tent

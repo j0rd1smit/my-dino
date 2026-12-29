@@ -5,8 +5,8 @@
 //   node tools/smoke-species3.mjs            (BASE=http://localhost:8243 for another server)
 // Their logic runs in node (tools/sim/species3.test.mjs, #184): built at every stage, the close-up's own tricks, their
 // favourite things, the seesaw, an old save with the first ten. What stays here: they are drawn in a real page (WebGL),
-// dressed, with no page error; and the chew bone (in node too), until the act no longer picks the bone up again right after
-// putting it back. It opens a page of its own (the "four-more" scenario in its test slot). Every wait is on the game's own
+// dressed, with no page error. (The chew bone stayed here until the act stopped picking the bone up again right after
+// putting it back, 29 Dec 2026: node checks that now.) It opens a page of its own (the "four-more" scenario in its test slot). Every wait is on the game's own
 // clock (game.time), never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
@@ -31,46 +31,6 @@ export async function species3Steps({ browser, base, check }) {
     game.together && (game.together.off = true), game.learning && (game.learning.nextAt = 1e9),
     window.__s3 = Object.fromEntries(${JSON.stringify(SPECIES3)}.map((sp) => [sp, game.actors.find((a) => a.data.sp === sp)])),
     game.actors.forEach((a) => { a.stop(); a.setState('idle'); a.idleFor = 1e4; a.cool.fav = 1e4; }), 1)`);
-
-  // a favourite thing: the Allosaurus picks up its bone and gnaws it lying down (and puts it back), nothing left behind (the
-  // stump, the leaf pile and the blossom tree: tools/sim/species3.test.mjs)
-  const fav = (sp, id) => state(`new Promise((ok) => {
-    const a = window.__s3.${sp}, G = game, it = G.decor.list.find((o) => o.id === '${id}'), v0 = G.favourites.visits;
-    // (a statue near the thing or on the way blocked the walk now and then: the Allosaurus, left lying where it gnawed its
-    // bone, stood at the stump; #168. Each of the others stands still on the free spot farthest from the thing, the way
-    // there and each other)
-    const keep = [it.pos.clone(), it.pos.clone().setZ(it.pos.z + 1.25), it.pos.clone().setZ(it.pos.z + 2.5)];
-    for (const o of G.actors) if (o !== a) {
-      o.stop(); o.setState('idle'); o.idleFor = 1e4; o.cool.fav = 1e4;
-      let best = null, bd = -1;
-      for (let x = -8; x <= 8; x += 1) for (let z = -6; z <= 6; z += 1) {
-        const p = o.pos.clone().set(x, 0, z); G.world.clamp(p, o.radius + 0.4);
-        const d = Math.min(...keep.map((k) => Math.hypot(k.x - p.x, k.z - p.z)));
-        if (d > bd) { bd = d; best = p; }
-      }
-      o.pos.copy(best); keep.push(best.clone());
-    }
-    // (it starts 2.5 m in front of its thing: this step is about the act, not the way there; a friend standing still as a
-    // statue on the straight line made the walk give up after 16 s, as it is meant to, and the next try is a minute later)
-    a.stop(); a.setState('idle'); a.pos.set(it.pos.x, 0, it.pos.z + 2.5); G.world.clamp(a.pos, a.radius + 0.2); a.favNow = true; a.cool.fav = 0;
-    const burst = G.fx.burst, seen = { fav: false, bone: false, held: false, crouch: 0, wob: 0, swish: 0, leaves: 0, shake: 0, achoo: false };
-    G.fx.burst = function (kind, p, n, o) { if (a.state === 'fav' && kind === 'crumb') seen.leaves += n; return burst.call(this, kind, p, n, o); }; // (bark, leaves, petals)
-    const went = G.favourites.go(a), t0 = G.time;
-    const i = setInterval(() => {
-      if (a.state === 'fav') { seen.fav = true; seen.wob = Math.max(seen.wob, it.wob); seen.crouch = Math.max(seen.crouch, a.model.pose.crouch ?? 0); seen.swish = Math.max(seen.swish, Math.abs(a.model.pose.swish ?? 0)); seen.shake = Math.max(seen.shake, it.obj.userData.shake ?? 0); }
-      if (a.fav?.bone) seen.bone = true;
-      if (it.obj.userData.held) seen.held = true;
-      if (a.emote && a.emoteName === 'achoo') seen.achoo = true;
-      if (a.state !== seen.st) { seen.st = a.state; (seen.trace ??= []).push([+(G.time - t0).toFixed(1), a.state, +a.pos.x.toFixed(1), +a.pos.z.toFixed(1), a.frozen ? 'frozen' : '']); }
-      seen.last = [a.state, +a.pos.x.toFixed(2), +a.pos.z.toFixed(2), a.fav?.spot ? [+a.fav.spot.x.toFixed(2), +a.fav.spot.z.toFixed(2)] : null, [+it.pos.x.toFixed(2), +it.pos.z.toFixed(2)]]; // (where it got stuck, if it did)
-      if (G.favourites.visits > v0 || G.time > t0 + 60) { clearInterval(i); G.fx.burst = burst; let props = 0; G.scene.traverse((o) => { if (o.userData?.own) props++; });
-        a.cool.fav = 1e4; const r = (x) => +x.toFixed(2);
-        ok({ went: !!went, ...seen, wob: r(seen.wob), crouch: r(seen.crouch), swish: r(seen.swish), shake: r(seen.shake), done: G.favourites.visits > v0, props, heldAfter: !!it.obj.userData.held, secs: r(G.time - t0) }); }
-    }, 50);
-  })`);
-  const bone = await fav('allosaurus', 'bone');
-  check('…at its chew bone the Allosaurus picks it up and gnaws it lying down, then puts it back (nothing left behind)',
-    bone.went && bone.done && bone.bone && bone.held && bone.crouch > 0.8 && !bone.heldAfter && bone.props === 0 && !errs.length, JSON.stringify({ bone, page: errs }));
 
   // drawn: the four dressed in the park, a few seconds of play, frames drawn, no page error
   const f0 = await state(`(async () => {

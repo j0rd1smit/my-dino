@@ -172,3 +172,8 @@ jobs:
           node tools/serve.mjs > serve.log 2>&1 &
           for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8123/ && break; sleep 0.25; done
           npm test
+      # every node test on 10 parks (the gate runs 3; hide and seek four times its own parks): a rule broken on some
+      # parks only shows here (about 2 min)
+      - name: The real game in node on 10 seeds
+        if: ${{ !cancelled() && steps.fresh.outputs.run == 'yes' }}
+        run: SEEDS=10 npm run test:node

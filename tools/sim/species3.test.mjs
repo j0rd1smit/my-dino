@@ -103,6 +103,7 @@ for (const seed of seeds()) {
     const r = favourite(H, a, id, () => {
       if (a.state === 'fav') { seen.fav = true; seen.wob = Math.max(seen.wob, it.wob); if (it.obj.userData.held && !seen.back) seen.crouch = Math.max(seen.crouch, a.model.pose.crouch ?? 0); seen.swish = Math.max(seen.swish, Math.abs(a.model.pose.swish ?? 0)); seen.shake = Math.max(seen.shake, it.obj.userData.shake ?? 0); }
       if (a.fav?.bone) seen.bone = true;
+      if (seen.back && (a.fav?.bone || it.obj.userData.held)) seen.again = true; // (picked up again once put back)
       if (it.obj.userData.held) seen.held = true; else if (seen.held) seen.back = true; // (put back: the first time)
       if (a.emote && a.emoteName === 'achoo') seen.achoo = true;
     });
@@ -112,9 +113,9 @@ for (const seed of seeds()) {
   {
     const bone = fav(S3.allosaurus, 'bone'), stump = fav(S3.styracosaurus, 'stump'), leaves = fav(S3.diplodocus, 'leafpile'), blossom = fav(S3.corythosaurus, 'blossom');
     // (crouch: lying down while it holds the bone, until it first puts it back; the browser's read it all along, and the
-    // stretch after it, a crouch of 0.98, let a gnaw half lying down pass. The browser step stays for now: one frame after
-    // it puts the bone back, the act picks it up again and carries it through the stretch until the act ends.)
-    R.bone.push({ seed, ok: bone.went && bone.done && bone.bone && bone.held && bone.crouch > 0.8 && !bone.heldAfter && bone.props === 0, bone });
+    // stretch after it, a crouch of 0.98, let a gnaw half lying down pass. Once put back it stays there: before 29 Dec
+    // 2026 the act picked it up again one frame later and carried it through the stretch, found by this port)
+    R.bone.push({ seed, ok: bone.went && bone.done && bone.bone && bone.held && bone.back && !bone.again && bone.crouch > 0.8 && !bone.heldAfter && bone.props === 0, bone });
     R.others.push({ seed, ok: [stump, leaves, blossom].every((x) => x.went && x.done && x.props === 0) && stump.wob > 0.1 && stump.leaves > 0 && leaves.swish > 0.6 && leaves.leaves >= 30
       && blossom.shake > 0.5 && blossom.leaves >= 20 && blossom.achoo, stump, leaves, blossom });
   }
@@ -145,7 +146,7 @@ const bad = (k) => R[k].filter((x) => !x.ok);
 if (process.env.V) console.log(JSON.stringify({ hands, ...R })); // (V=1: the numbers of a pass too)
 check(`…in the close-up the Allosaurus claps (its hands meet), the Styracosaurus' crown lights up (and goes out again), the Diplodocus swishes its tail far to the side (whoosh, no crack), notes come out of the Corythosaurus' crest (${parks(R.tricks.length)})`,
   !bad('tricks').length && Object.values(hands).every((k) => k < 0.6) && !errs.length, { hands, bad: bad('tricks').slice(0, 2), errs });
-check(`…at its chew bone the Allosaurus picks it up and gnaws it lying down, then puts it back (nothing left behind) (${parks(R.bone.length)})`, !bad('bone').length && !errs.length, { bad: bad('bone').slice(0, 2), errs });
+check(`…at its chew bone the Allosaurus picks it up and gnaws it lying down, then puts it back and leaves it there (nothing left behind) (${parks(R.bone.length)})`, !bad('bone').length && !errs.length, { bad: bad('bone').slice(0, 2), errs });
 check(`…the Styracosaurus rubs its side on the stump (it wobbles, bark flies); the Diplodocus swishes its tail through the leaf pile (leaves fly); the Corythosaurus shakes its blossom tree (petals fall) and sneezes (${parks(R.others.length)})`,
   !bad('others').length && !errs.length, { bad: bad('others').slice(0, 2), errs });
 check(`…two of them ride the seesaw together, both seated in a tub (their hips above the grass) (${parks(R.seesaw.length)})`, !bad('seesaw').length && !errs.length, { bad: bad('seesaw').slice(0, 2), errs });

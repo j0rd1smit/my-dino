@@ -8,6 +8,9 @@ import { Window } from 'happy-dom';
 import { readFileSync } from 'node:fs';
 
 const ROOT = new URL('../../', import.meta.url);
+/** Errors the game threw in its event handlers, in any game this process made (each fails the file at its end). */
+export const pageErrors = [];
+process.on('exit', () => { if (pageErrors.length) console.log(`FAIL  the game threw no error in its event handlers (${pageErrors.length}: ${pageErrors[0].slice(0, 200)})`); });
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
 
 // a 2-D context that draws nothing but answers what the game asks of one
@@ -31,12 +34,19 @@ const GLOBALS = ['window', 'document', 'navigator', 'localStorage', 'sessionStor
 const seeded = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
 /**
- * A new game. save: a save object, or scenario: an id of dev/scenarios.json (its save, as `?try=` opens it). params: the
+ * A new game. save: a save object, or scenario: an id of dev/scenarios.json (its save, as `?try=` opens it); edit(save)
+ * changes either before the game reads it. params: the
  * page's query (the test flags; ?fixed=1 is implied: only the test steps the game).
  */
-export async function makeGame({ save = null, scenario = null, seed = 1, w = 1024, h = 768, params = 'calm=weather,games&still=0' } = {}) {
+export async function makeGame({ save = null, scenario = null, edit = null, seed = 1, w = 1024, h = 768, params = 'calm=weather,games&still=0' } = {}) {
   const html = read('index.html').replace(/<script[\s\S]*?<\/script>/g, '');
   const win = new Window({ url: `http://localhost:8123/?${params}&fixed=1`, width: w, height: h });
+  // an error thrown in the game's event handlers (a tap, a drag, a timer): happy-dom catches it and tells only its own
+  // console and the window, so the file fails here (#184's review: a pointerup that threw passed every check)
+  win.addEventListener('error', (e) => {
+    const m = String(e.error?.stack ?? e.error?.message ?? e.message ?? e).split('\n').slice(0, 3).join(' | ').slice(0, 400);
+    pageErrors.push(m); process.exitCode = 1; console.log('PAGE-ERROR ' + m);
+  });
   win.document.write(html);
   const mk = win.document.createElement.bind(win.document);
   win.document.createElement = (tag, ...r) => {
@@ -59,6 +69,7 @@ export async function makeGame({ save = null, scenario = null, seed = 1, w = 102
     if (!sc) throw new Error(`no scenario "${scenario}" in dev/scenarios.json`);
     save = JSON.parse(JSON.stringify(sc.save)); save.unlocked = expandLadder(save.unlocked);
   }
+  if (save && edit) edit(save); // (a scenario with a change: one more dinosaur, another place …)
   const G = new Game({ canvas: stage, hudRoot: win.document.getElementById('hud'), save: save ? S.sanitize(S.migrate(save)) : S.freshSave(), params: new URLSearchParams(`${params}&fixed=1`) });
   G.start();
   const tick = () => { G.step(1 / 60); clock.t += 1000 / 60; };

@@ -108,9 +108,13 @@ for (let seed = 1; seed <= SEEDS; seed++) {
   const h0 = I.homed;
   { const b = I.spawnBigBall(K.open()); b.wantPlay = null; const s = I.spawnSand(K.open()); s.wantDig = false; I.spawnStick(); }
   until(() => I.sticks[0] && !I.sticks[0].flying && pit().phase === 'lie' && ball().landed, 30);
-  // (the big ball and the sandpit at rest, one of them left untouched longer, by the seed. The stick is no candidate:
-  // a stick lying in the park keeps the speed it landed with, so Items._inUse counts it as rolling for good; reported,
-  // and the browser step stays for that: smoke-toys2.mjs)
+  // (the big ball and the sandpit at rest, one of them left untouched longer, by the seed; the stick just landed)
+  // a stick that has come to rest is not in use (it kept the speed it landed with, so Items._inUse counted it as
+  // rolling for good and the toy cap never sent it home: found by this port, #184)
+  until(() => I.sticks[0] && !I.sticks[0].flying, 10); { const t0 = G.time; until(() => G.time > t0 + 0.5, 2); }
+  const st = I.sticks[0];
+  note('a stick that has come to rest is not in use any more: no speed left, so the toy cap can send it home',
+    !!st && !st.flying && st.vel.length() === 0 && !I._inUse(st), { seed, flying: st?.flying, vel: st && +st.vel.length().toFixed(3), inUse: st && I._inUse(st) });
   const rested = until(() => ball().idle > 1 && pit().idle > 1 && !I._inUse(ball()) && !I._inUse(pit()), 20); // (the ball settled: still for a second)
   const older = seed % 2 ? ball() : pit();
   ball().idle = pit().idle = 10; older.idle = 25;

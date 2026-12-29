@@ -1,10 +1,13 @@
-// Hide and seek in the park (#176, the games lab; owner, 27–28 Dec 2026). He only seeks: the dinosaur he played with
-// covers its eyes and counts, the screen goes dark for a few moments while he HEARS the others run and rustle into their
-// spots, the light comes back and they are gone. He taps where he thinks one is: a wrong spot wiggles and something funny
+// Hide and seek in the park (#176, the games lab; owner, 27–28 Dec 2026). He is the seeker; every dinosaur in the place
+// hides (owner's play test 3: "the player is the searcher, not the dino"; until then the one he played with counted). They
+// gather at the front, the screen goes dark and a voice counts to five while he HEARS them run and rustle into their
+// spots; the light comes back and they are gone. He taps where he thinks one is: a wrong spot wiggles and something funny
 // flies out (butterflies, a bird) with a giggle from somewhere else; a found one jumps out ("boo!", a giggle) and runs
-// back to the counter; all found: everyone cheers, and the next one counts; three rounds make a game. Stuck: the hint
-// ladder (no words; LADDER below): the hardest-hidden one's cover rustles, it giggles with its tail up, it peeks its head
-// over the cover (measured to show), peeks longer with a wave, then pops up by itself. The red ✕, 2½ minutes without a tap
+// home to the front; the first one found helps him look (it looks where he taps, sniffs towards the hardest one). All
+// found: everyone cheers; three rounds make a game. At the top of the screen: the rounds as three dots, and a face for
+// each hider, grey until found. Stuck: the hint ladder (no words; LADDER below): the hardest-hidden one's cover rustles,
+// it giggles with its tail up, it peeks its head over the cover (measured to show), peeks longer with a wave, then pops
+// up by itself. Nobody gets stuck on its way (behind a rock: play test 3): no nearer for a while, it hops there. The red ✕, 2½ minutes without a tap
 // or five minutes in all end it kindly: whoever is still hidden comes out and waves. His level: the shared rule
 // (dino/skill.js), moved once a game from his finds, wrong spots, time and the peeks he needed (`_end`).
 //
@@ -41,20 +44,23 @@ const TOP = SHOW.length - 1; // his rungs: 0 … TOP (the shared level rule, din
 const SHOW_MIN = 0.04, SHOW_MAX = 0.45; // never all hidden (unfair at three); a spot that leaves more than this out is no spot for it (a little one far away may show more: PX_MIN)
 const PX_MIN = 0.0005; // and at least this share of the screen shows (a baby far away: a few pixels are not "a bit of tail"; about 22 × 22 px on a tablet)
 const FAR_BEHIND = 4.5; // m behind the fence: scenery further back is too far to hide in
-const DARK = 3.2; // seconds the screen is dark while they hide
+const DARK = 4.4; // seconds the screen is dark while they hide and the voice counts to five
+const COUNT_AT = 0.5, COUNT_GAP = 0.7; // the voice: one … five, from COUNT_AT, one every COUNT_GAP s (in the dark)
+const STUCK_T = 1.5, STUCK_D = 0.25; // on its way but no STUCK_D m nearer in STUCK_T s: it hops to where it was going
 const IDLE_END = 150; // seconds without a tap: it ends kindly (a minute until play test 3: "only on really long periods without interaction")
 const ROUNDS = 3; // a game: three rounds, then a party and back to the park (owner's play test 2: "it seems to go on forever")
 const GAME_MAX = 300; // seconds in all (the owner, play test 3: "I think 5 was fine here"): then whoever is still hidden comes out and waves, and the game ends kindly
 /**
  * The hint ladder (owner's play test 2: "a graceful fallback in case he cannot find one, e.g. some hints, peeking out";
  * pt2/emotions.md 3), aimed at the hardest-hidden one (the smallest share showing), timed from the last find, each step
- * louder than the one before: its cover rustles (the counter looks there) → a giggle and its tail goes up (the counter
- * sniffs a step towards it) → it peeks its head over the cover and ducks back → a longer peek with a wave and a sparkle
- * (the counter walks most of the way and sniffs right at it) → it pops up and runs to the counter (a helped find).
+ * louder than the one before: its cover rustles (the helper looks there) → a giggle and its tail goes up (the helper
+ * sniffs towards it) → it peeks its head over the cover and ducks back → a longer peek with a wave and a sparkle
+ * (the helper walks most of the way and sniffs right at it) → it pops up and runs home (a helped find). The helper is the
+ * first one found this round (none before: the hider's own rustle, giggle and peeks are the hints then).
  * Seconds from the last find at rung 0, and LADDER_LV more for every rung (rung 3: 17, 24, 31, 39, 47 s).
  */
 const LADDER = [8, 15, 22, 30, 38], STEPS = ['rustle', 'giggle', 'peek', 'peekwave', 'pop'], LADDER_LV = 3;
-const PEEK_TOP = [0.45, 0.25, 0], PEEK_K = 0.5; // (and rises further while less than PEEK_K of the head is in sight, where it can) // how low the crouch goes at the top of a peek: the first that lifts its head over the cover from the camera
+const PEEK_TOP = [0.45, 0.25, 0], PEEK_K = 0.5, PEEK_SURE = 0.45; // (and rises further while less than PEEK_K of the head is in sight, where it can) // how low the crouch goes at the top of a peek: the first that lifts its head over the cover from the camera
 const GAP_MAX = 15; // s: a gap without a tap counts at most this much active time (as at the table: skill.md 1.3)
 /** Per hider (skill.md 2.4): the expected active seconds of a find at a rung, and the wrong spots allowed. */
 const T_HIDER = (r) => 10 + 4 * r, E_HIDER = (r) => 2 + r / 2;
@@ -72,28 +78,66 @@ function ndc(G, x, y, z) { return new V3(x, y, z).project(G.camera); }
 /** Is a spot (its foot and its top) in the safe part of the picture (not under the ✕, not off an edge)? */
 function inView(G, s) {
   const a = ndc(G, s.pos.x, 0, s.pos.z), b = ndc(G, s.pos.x, s.h, s.pos.z), x = xRect(G);
-  const under = (v) => x && v.x > x.x0 && v.y > x.y0; // (the ✕ is in the top right corner; this said top left until the owner's play test 2)
+  const st = stripRect(G);
+  const under = (v) => (x && v.x > x.x0 && v.y > x.y0) || inStrip(st, v); // (the ✕ is in the top right corner; this said top left until the owner's play test 2; and the strip at the top)
   const ok = (v) => v.z < 1 && Math.abs(v.x) < 0.9 && v.y > -0.82 && v.y < 0.86 && !under(v);
   return ok(a) && ok(b);
 }
 
 /** The red ✕ (and the full-screen button under it) with a finger's margin round it, in the picture's own units (-1 … 1), or null. */
-function xRect(G) {
-  const r = G.hud?.xBtn?.getBoundingClientRect?.();
-  if (!r || !r.width || !innerWidth) return null;
-  const f = G.hud.fullBtn, fr = f && !f.hidden && getComputedStyle(f).visibility !== 'hidden' ? f.getBoundingClientRect() : null; // (table-ux.md 4)
+export function xRect(G) {
+  let r = G.hud?.xBtn?.getBoundingClientRect?.();
+  if (!r || !innerWidth || !innerHeight) return null;
+  const f = G.hud.fullBtn;
+  let fr = f && !f.hidden && getComputedStyle(f).visibility !== 'hidden' ? f.getBoundingClientRect() : null; // (table-ux.md 4)
+  if (!r.width && !G.hud.root?.getBoundingClientRect?.().width) {
+    // (no layout at all, as in node: the sizes css/style.css gives them, the ✕ at the top right and the full-screen button
+    // centred under it; review: without this the node checks "nobody under the ✕" checked nothing)
+    const vm = Math.min(innerWidth, innerHeight) / 100, cl = (a, v, b) => Math.min(b, Math.max(a, v)), phone = innerHeight <= 500 || innerWidth <= 500;
+    const xb = phone ? cl(50, 10 * vm, 64) : cl(64, 10 * vm, 80), pad = cl(8, 2 * vm, 18), gap = cl(6, 1.8 * vm, 16), tiny = cl(44, 6.4 * vm, 48);
+    r = { left: innerWidth - pad - xb, right: innerWidth - pad, top: pad, bottom: pad + xb, width: xb };
+    fr = f && !f.hidden ? { left: innerWidth - pad - xb / 2 - tiny / 2, bottom: pad + xb + gap + tiny, width: tiny } : null;
+  }
+  if (!r.width) return null;
   const m = 24, left = fr?.width ? Math.min(r.left, fr.left) : r.left, bottom = fr?.width ? Math.max(r.bottom, fr.bottom) : r.bottom;
   return { x0: ((left - m) / innerWidth) * 2 - 1, y0: 1 - ((bottom + m) / innerHeight) * 2 };
 }
 
-/** A hider lying where it is: does any of it sit under the ✕ (or is its middle off the picture)? (owner's play test 2) */
-function covered(G, a) {
-  const box = new THREE.Box3().setFromObject(a.model.group), x = xRect(G);
-  let mx = 0, n = 0, under = false;
+/**
+ * The strip at the top (the rounds and the faces) with a little margin, in the picture's units, or null: the strip's own
+ * rectangle where the page has one, else from the sizes in this file's CSS (node has no layout). On a phone it covered up
+ * to 97 % of a peeking T. rex's head (review, 29 Dec 2026).
+ */
+export function stripRect(G) {
+  const el = G.hud?.root?.querySelector?.('.hidehud');
+  if (!el || !innerWidth || !innerHeight) return null;
+  let r = el.getBoundingClientRect();
+  if (!r.width) {
+    const n = el.querySelectorAll('.hface').length, small = innerHeight <= 500, F = small ? 36 : 46, D = small ? 11 : 13; // (sizes as css/style.css draws them: border-box)
+    const w = Math.max(3 * D + 18, n * F + Math.max(0, n - 1) * 6), h = D + 5 + F;
+    r = { left: innerWidth / 2 - w / 2, right: innerWidth / 2 + w / 2, bottom: 8 + h, width: w };
+  }
+  const m = 8;
+  return { x0: ((r.left - m) / innerWidth) * 2 - 1, x1: ((r.right + m) / innerWidth) * 2 - 1, y0: 1 - ((r.bottom + m) / innerHeight) * 2 };
+}
+export const inStrip = (st, v) => !!st && v.z < 1 && v.x > st.x0 && v.x < st.x1 && v.y > st.y0;
+
+/**
+ * A hider where it is: does any of it sit under the ✕ (owner's play test 2), a quarter of its picture under the strip at
+ * the top, or its head there (risen to peek), or is its middle off the picture?
+ */
+export function covered(G, a) {
+  const box = new THREE.Box3().setFromObject(a.model.group), x = xRect(G), st = stripRect(G);
+  let mx = 0, n = 0, under = false, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let i = 0; i < 8; i++) {
     const v = ndc(G, i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
     mx += v.x; n++;
     if (x && v.x > x.x0 && v.y > x.y0 && v.z < 1) under = true;
+    if (v.z < 1) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+  }
+  if (st && x1 > x0 && y1 > y0 && x1 > st.x0 && x0 < st.x1 && y1 > st.y0) { // (its box reaches the strip: what of it shows there, in pixels)
+    if (inStrip(st, a.model.boneWorld('head', new V3()).project(G.camera))) under = true;
+    else { const r = measure(G, a.model.group, 128, null, st); if (r.vis && r.masked > 0.1 * r.vis) under = true; } // (re-review: a box a quarter under it could show mostly there)
   }
   return under || Math.abs(mx / n) > 0.92;
 }
@@ -229,10 +273,25 @@ const _M = { rt: null, buf: null, black: null, white: null };
  * probe (optional, { x, y, r }: a point in the picture's own units, -1 … 1, and a radius in the small picture's pixels):
  * also counts the target's visible pixels round that point (`near`) and how many it has there when alone (`nearAll`).
  */
-export function measure(G, target, w = 256, probe = null) {
+export function measure(G, target, w = 256, probe = null, mask = null) {
+  // the park's passing creatures (a turtle crawling by, a bird) are no cover: where one is now says nothing about later
+  // (a turtle in front when a hider was put there left it showing half as much once it had crawled on: node tests)
+  const by = (G.sights?.movers?.() ?? []).filter((o) => o.visible);
+  for (const o of by) o.visible = false;
+  try { return _measureWith(G, target, w, probe, mask); } finally { for (const o of by) o.visible = true; }
+}
+let _measureWith = gpuMeasure;
+/** Tests in node (no GPU: tools/sim/lib-hide.mjs) count what shows another way; null puts the pixels back. */
+export function setMeasure(f) { _measureWith = f ?? gpuMeasure; }
+
+function gpuMeasure(G, target, w = 256, probe = null, mask = null) {
   const R = G.renderer, S = G.scene, C = G.camera;
   const h = Math.max(32, Math.round(w / (C.aspect || 1.5)));
-  if (!_M.rt || _M.rt.width !== w || _M.rt.height !== h) { _M.rt?.dispose(); _M.rt = new THREE.WebGLRenderTarget(w, h); _M.buf = new Uint8Array(w * h * 4); }
+  // (one target per size, kept: the strip's check measures at 128 and the rest at 256, and rebuilding at every change made
+  // a hundred and more targets in one frame behind the dark: review)
+  const key = `${w}x${h}`; _M.rts ??= new Map();
+  if (!_M.rts.has(key)) _M.rts.set(key, { rt: new THREE.WebGLRenderTarget(w, h), buf: new Uint8Array(w * h * 4) });
+  ({ rt: _M.rt, buf: _M.buf } = _M.rts.get(key));
   _M.black ??= new THREE.MeshBasicMaterial({ color: 0x000000, fog: false });
   _M.white ??= new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
   const own = new Set(); target.traverse((o) => own.add(o));
@@ -256,16 +315,25 @@ export function measure(G, target, w = 256, probe = null) {
     for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, Math.ceil(cy + r)); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, Math.ceil(cx + r)); x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r && _M.buf[(y * w + x) * 4] > 127) n++;
     return n;
   };
-  let vis = 0, total = 0, near = 0, nearAll = 0;
+  const inMask = () => { // (of what shows, the pixels inside `mask`, a rectangle on the picture reaching its top: the strip)
+    if (!mask) return 0;
+    let n = 0;
+    for (let y = Math.max(0, Math.floor((mask.y0 + 1) / 2 * h)); y < h; y++) for (let x = Math.max(0, Math.floor((mask.x0 + 1) / 2 * w)); x <= Math.min(w - 1, Math.ceil((mask.x1 + 1) / 2 * w)); x++) {
+      const nx = (x + 0.5) / w * 2 - 1, ny = (y + 0.5) / h * 2 - 1;
+      if (nx > mask.x0 && nx < mask.x1 && ny > mask.y0 && _M.buf[(y * w + x) * 4] > 127) n++;
+    }
+    return n;
+  };
+  let vis = 0, total = 0, near = 0, nearAll = 0, masked = 0;
   try {
-    vis = count(); near = round();
+    vis = count(); near = round(); masked = inMask();
     for (const [o] of saved) if (!own.has(o)) o.visible = false;
     total = count(); nearAll = round();
   } finally {
     for (const [o, m, v] of saved) { if (m) o.material = m; o.visible = v; }
     S.background = bg; S.fog = fog; R.setClearColor(cc, ca); R.shadowMap.autoUpdate = sm; R.setRenderTarget(rt0);
   }
-  return { vis, total, px: w * h, near, nearAll };
+  return { vis, total, px: w * h, near, nearAll, masked };
 }
 
 /**
@@ -299,12 +367,12 @@ export function placeBehind(G, body, spot, { show = SHOW[0], side = 1, crouch = 
   m.pose.crouch = crouch; m.snap(); m.update(0.016);
   const at = (sl) => { const c = sl - mid; body.set(bx + p.x * c, bz + p.z * c, heading); };
   at(0);
-  const tot = measure(G, m.group), total = Math.max(1, tot.total);
+  const tot = measure(G, m.group);
   // the share it should show: `show`, but never fewer pixels than PX_MIN (a baby far away shows a bigger part of itself)
   const want = Math.min(0.6, Math.max(show, (PX_MIN * 1.15) / Math.max(1e-6, tot.total / tot.px))), most = Math.max(SHOW_MAX, want + 0.08);
   const probe = (sl) => {
     at(sl);
-    const r = measure(G, m.group), f = r.vis / total, px = r.vis / r.px;
+    const r = measure(G, m.group), f = r.vis / Math.max(1, r.total), px = r.vis / r.px; // (of all of it there: slid along, it is a different size on the screen than where it started)
     const fair = f >= SHOW_MIN && px >= PX_MIN;
     return { slide: sl, f, px, score: Math.abs(f - want) + (fair ? 0 : 1) + (f > most ? 1 : 0) + (Math.abs(sl) / reach) * 0.02 };
   };
@@ -344,15 +412,9 @@ export function gatherSpots(G, rnd = Math.random) {
 }
 
 // ------------------------------------------------------------------------------------------------------------ the game
-/** The counter covers its eyes: head down, eyes shut, front paws up to its face (the 'paw' trick's arm, both). */
-function coverPose(P, k = 1, nod = 0) {
-  P.lidU = Math.max(P.lidU, k); P.lidL = Math.max(P.lidL, 0.4 * k); P.headDown = Math.max(P.headDown, 0.35 * k + nod * 0.15);
-  P.lookPitch += 0.25 * k; P.armWave = Math.max(P.armWave, 0.0); P.paw = Math.max(P.paw, 0.6 * k); P.tailWag = 0.2;
-}
-
 export class HideSeek {
-  constructor(G, counter, rec) {
-    this.game = G; this.rec = rec; this.counter = counter;
+  constructor(G, friend, rec) {
+    this.game = G; this.rec = rec; this.friend = friend; this.helper = null; // (the one he played with hides too; the first found helps)
     this.phase = 'start'; this.t = 0; this.idle = 0; this.round = 0;
     this.spots = []; this.props = []; this.hiders = []; this.found = 0; this.findT = 0; this.waits = [];
     this.touched = new Set(); this.taps = 0; this.wrong = 0;
@@ -383,6 +445,8 @@ export class HideSeek {
     this.rung = p.rung; this.explore = p.explore;
     this._dark = document.createElement('div'); this._dark.className = 'hidedark';
     G.hud.root.append(this._dark);
+    this._hud = document.createElement('div'); this._hud.className = 'hidehud'; // (the rounds and the hiders' faces: play test 3)
+    G.hud.root.append(this._hud);
     for (const a of this.here) this._own(a);
     this._round();
   }
@@ -400,20 +464,21 @@ export class HideSeek {
 
   _after(s, fn) { this.waits.push({ t: s, fn }); }
 
-  /** A round: who counts, everybody else hides, the spots, the counting. */
+  /** A round: everybody hides (he seeks), the spots, the counting. */
   _round() {
     const G = this.game, here = this.here;
-    if (!here.includes(this.counter)) this.counter = here[0] ?? null;
-    if (!this.counter) { this.leave(); return; }
-    const others = here.filter((a) => a !== this.counter);
-    if (!others.length) { this.leave(); return; } // (nobody to hide: alone in the place, it waves and the game ends kindly; break review)
-    // everybody hides (owner's play test 2: "sometimes not all dinos hide, that feels strange"); the rung only says how much sticks out
-    const hiders = others.sort(() => Math.random() - 0.5);
-    this.helped = false;
+    if (!here.length) { this.leave(); return; } // (nobody here any more: the game ends kindly)
+    for (const a of here) this._own(a); // (one that came back in meanwhile plays along)
+    // everybody hides (owner's play test 2: "sometimes not all dinos hide, that feels strange"; play test 3: the one he
+    // played with too, he is the seeker); the rung only says how much sticks out
+    const hiders = [...here].sort(() => Math.random() - 0.5);
+    this.helped = false; this.helper = null;
     this.rungNow = this.round === 0 ? Math.max(0, this.rung - 1) : this.rung; // (the first round a rung easier: a warm-up)
     this.round++; this.found = 0; this.findT = 0; this.step = 0; this.target = null; this.tapped = new Set();
-    this.hiders = hiders.map((a) => ({ a, spot: null, found: false, place: null, side: Math.random() < 0.5 ? 1 : -1 }));
+    this.hiders = hiders.map((a) => ({ a, spot: null, found: false, place: null, checked: false, side: Math.random() < 0.5 ? 1 : -1 }));
+    this.moved = 0; // (hiders placed again this round: _recheck)
     this.show = SHOW[this.rungNow];
+    this._drawHud(); // (its faces first: the spots keep clear of the strip, stripRect)
     // the spots of this round (props grow out of the ground while it counts)
     this._clearProps();
     const { real, props } = gatherSpots(G);
@@ -431,14 +496,44 @@ export class HideSeek {
     const n = this.hiders.length, S = this.sig;
     S.T += n * T_HIDER(this.rungNow) * (this.round === 1 ? 0.8 : 1); S.E += n * E_HIDER(this.rungNow); S.n += n;
     if (this.spots.length) S.chance.push(n / this.spots.length); // (what a blind tap on a spot would find)
-    // everybody to the front: the counter in the middle facing him, the others around it
-    const B = G.world.bounds, front = new V3(0, 0, B.rz * 0.45);
-    this.home = front;
-    const c = this.counter;
-    c.goTo(front, { arrive: 0.3, then: () => c.faceCamera() });
-    here.filter((a) => a !== c).forEach((a, i) => { const k = (i % 2 ? 1 : -1) * (1 + Math.floor(i / 2)); a.goTo(new V3(front.x + k * (c.radius + a.radius + 0.5), 0, front.z - 0.3), { arrive: 0.3, run: true, then: () => a.faceCamera() }); });
+    // everybody to the front, in a row facing him (home: where the found ones come back to)
+    const B = G.world.bounds;
+    this.home = new V3(0, 0, B.rz * 0.45);
+    this.gap = Math.max(...here.map((a) => a.radius)) * 2 + 0.45;
+    hiders.forEach((a, i) => { const p = this._homeAt(i); a.goTo(p, { arrive: 0.3, run: true, then: () => a.faceCamera() }); });
     this.phase = 'gather'; this.t = 0;
+    this._drawHud();
   }
+
+  /**
+   * The i-th place in the row at the front (filled from the middle out: right, left, right …), the row centred and never
+   * wider than the fence (four grown-ups with a whole gap each reached past it).
+   */
+  _homeAt(i) {
+    const n = Math.max(1, this.hiders.length), half = (n - 1) / 2, rx = this.game.world.bounds.rx;
+    const gap = half > 0 ? Math.min(this.gap, (rx * 0.8) / half) : this.gap;
+    const k = (i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2)) - (n % 2 ? 0 : 0.5);
+    return new V3(this.home.x + k * gap, 0, this.home.z - (i ? 0.2 : 0));
+  }
+
+  /** The strip at the top: three dots for the rounds (done ones filled, this one a ring), a face for every hider (grey until found). */
+  _drawHud() {
+    const el = this._hud; if (!el) return;
+    el.textContent = '';
+    const dots = document.createElement('div'); dots.className = 'hdots';
+    for (let i = 1; i <= ROUNDS; i++) { const d = document.createElement('i'); d.className = i < this.round || (i === this.round && this.phase === 'cheer') ? 'done' : i === this.round ? 'now' : ''; dots.append(d); }
+    const faces = document.createElement('div'); faces.className = 'hfaces';
+    for (const h of this.hiders) {
+      const f = document.createElement('div'); f.className = 'hface' + (h.found ? ' found' : ''); f.dataset.id = h.a.data.id;
+      const src = this.game.icons?.dino?.(h.a.data.sp, h.a.data.seed, h.a.stage);
+      if (src) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); f.append(c); }
+      faces.append(f);
+    }
+    el.append(dots, faces);
+  }
+
+  /** Looks at a point: the helper (the first found), if there is one yet. */
+  _look(p) { if (this.helper && !this.helper.removed) c0(this.helper, p); }
 
   _clearProps() {
     for (const o of this.props) { o.removeFromParent(); o.userData.mesh?.geometry.dispose(); }
@@ -450,21 +545,26 @@ export class HideSeek {
     this.t += dt; this.idle += dt; this.played = (this.played ?? 0) + dt;
     for (const w of [...this.waits]) { w.t -= dt; if (w.t <= 0) { this.waits.splice(this.waits.indexOf(w), 1); w.fn(); } }
     for (const s of this.spots) if (s.obj && s.grow != null && s.grow < 1) { s.grow = Math.min(1, s.grow + dt * 2.2); const e = s.grow; s.obj.scale.setScalar(Math.max(0.01, e < 1 ? 1 + Math.sin(e * Math.PI) * 0.12 - (1 - e) * (1 - e) : 1)); }
-    for (const s of this.spots) if (s.wig > 0 && s.obj) { s.wig -= dt; const k = Math.max(0, s.wig) / 0.6; s.obj.rotation.z = Math.sin(s.wig * 40) * 0.06 * k; s.obj.scale.set(1 + 0.05 * k * Math.sin(s.wig * 30), 1, 1); }
+    for (const s of this.spots) if (s.wig > 0 && s.obj) { s.wig -= dt; const k = Math.max(0, s.wig) / 0.6, B = s.base; s.obj.rotation.z = B.rz + Math.sin(s.wig * 40) * 0.06 * k; s.obj.scale.set(B.x * (1 + 0.05 * k * Math.sin(s.wig * 30)), B.y, B.z); } // (round its own size and lean: the big ball is drawn at 0.55, review)
     if (G.night) { this.leave(true); return; }
+    this._unstick(dt);
     if (this.phase === 'gather') {
-      const c = this.counter;
-      if (this.t > 1.2 && (!c.target || this.t > 4)) {
-        c.stop(); c.faceCamera();
+      if (this.t > 1.2 && (this.hiders.every((h) => !h.a.target) || this.t > 4)) {
+        for (const h of this.hiders) { h.a.stop(); h.a.faceCamera(); }
+        // ready? they look at him with a giggle, then the dark, and the voice counts while they run off and hide
         this.phase = 'count'; this.t = 0;
-        for (let i = 1; i <= 5; i++) this._after(0.3 + i * 0.75, () => { G.speech.say(t('n' + i), { rate: 1 }); this.nod = 0.25; });
-        this._after(0.3 + 5 * 0.75 + 0.7, () => this._goDark());
+        this.hiders.forEach((h, i) => this._after(i * 0.12, () => h.a.play('giggle', true)));
+        this._after(0.9, () => {
+          this._goDark();
+          for (let i = 1; i <= 5; i++) this._after(COUNT_AT + (i - 1) * COUNT_GAP, () => G.speech.say(t('n' + i), { rate: 1 }));
+        });
       }
     } else if (this.phase === 'dark') {
-      // one hider a frame finds its place (measuring takes a few draws of the scene)
-      const h = this.hiders.find((x) => !x.place);
+      // one hider a frame finds its place (measuring takes a few draws of the scene), the biggest first: it needs the big covers
+      const size = (x) => x.a.model.dims.height * x.a.model.scale;
+      const h = this.hiders.filter((x) => !x.place).reduce((m, x) => (!m || size(x) > size(m) ? x : m), null);
       if (h) this._hide(h);
-      else if (this.t > DARK) this._light();
+      else if (!this._recheck() && this.t > DARK) this._light();
     } else if (this.phase === 'home') {
       if (this.t > 1.6 && (this.hiders.every((x) => !x.a.target) || this.t > 5)) this._allFound();
     } else if (this.phase === 'seek') {
@@ -474,18 +574,33 @@ export class HideSeek {
       if (this.played > GAME_MAX) { this.leave(false, 'long'); return; }
       this._ladder();
     }
-    if (this.nod > 0) this.nod -= dt;
+  }
+
+  /**
+   * Nobody gets stuck on its way (owner's play test 3: "stuck behind rocks"): one that is walking or running somewhere but
+   * has not come STUCK_D m nearer in STUCK_T s hops there with a puff, and does what it was going to do there.
+   */
+  _unstick(dt) {
+    const G = this.game;
+    for (const a of this.touched) {
+      const T = a.target;
+      if (a.removed || !T) { a._hsk = null; continue; }
+      const d = Math.hypot(a.pos.x - T.x, a.pos.z - T.z), k = a._hsk;
+      if (!k || k.x !== T.x || k.z !== T.z || a.emote) { a._hsk = { t: 0, d, x: T.x, z: T.z }; continue; } // (an emote holds it still on purpose: not stuck)
+      if ((k.t += dt) < STUCK_T) continue;
+      if (k.d - d >= STUCK_D) { k.t = 0; k.d = d; continue; }
+      G.fx?.puff?.(new V3(a.pos.x, 0.3, a.pos.z), 5, 0xffffff, 0.45);
+      a.pos.x = T.x; a.pos.z = T.z;
+      G.fx?.puff?.(new V3(T.x, 0.3, T.z), 5, 0xffffff, 0.45);
+      const then = a.onArrive; a.stop(); a.setState('idle'); a._hsk = null; a.speed = 0; a.turnRate = 0; // (no slide on from its running: it stands where it hopped to)
+      this.unstuck = (this.unstuck ?? 0) + 1;
+      then?.();
+    }
   }
 
   _pose(a, P, dt) {
     void dt;
-    if (a === this.counter && (this.phase === 'count' || this.phase === 'dark')) { coverPose(P, 1, this.nod > 0 ? 1 : 0); return; }
     const h = this.hiders.find((x) => x.a === a);
-    if (!h && a !== this.counter && !a.target && !a.emote && this.phase !== 'out') { // not hiding this round: it sits beside the counter, counts along with its eyes covered, then watches
-      P.sit = 1;
-      if (this.phase === 'count' || this.phase === 'dark') coverPose(P, 0.9, this.nod > 0 ? 0.6 : 0);
-      return;
-    }
     if (h && h.place && !h.found && (this.phase === 'dark' || this.phase === 'seek')) { // lying low behind its spot, eyes open, a tail that cannot keep still (a peek lifts it over this: emotes.js peekout)
       P.crouch = 1; P.tailWag = h.wag > 0 ? 1 : 0.18;
       if (h.lift > 0) { P.tailLift = 1; h.lift -= dt; } // (the ladder's giggle and a warmer: its tail goes up over the cover)
@@ -513,8 +628,37 @@ export class HideSeek {
    * taken only when no other is about as good.
    */
   _hide(h) {
+    // the ones still in the row out of the way while it is measured (inside this one call, so never drawn like that):
+    // standing in front of a spot they made it look better hidden than it was once they had gone to hide themselves
+    const away = this.hiders.filter((x) => x !== h && !x.place && x.a.model.group.visible);
+    for (const x of away) x.a.model.group.visible = false;
+    try { this._hideAt(h); } finally { for (const x of away) x.a.model.group.visible = true; }
+  }
+
+  /**
+   * All placed: one a frame measured again as it lies now, everybody in place. One that a later hider lies in front of
+   * shows much less than it was put there to show, and finds a new place (a few times a round at most; the node tests,
+   * ten seeds: as little as half of it showed).
+   */
+  _recheck() {
+    const h = this.hiders.find((x) => x.place && !x.checked);
+    if (!h) return false;
+    h.checked = true;
+    const r = measure(this.game, h.a.model.group), now = r.vis / Math.max(1, r.total);
+    if (now < 0.75 * h.place.f && this.moved < this.hiders.length) {
+      this.moved++;
+      h.place = null; h.spot = null; h.peek = null;
+      for (const x of this.hiders) x.checked = false; // (where it goes now may lie in front of another: all once more)
+    }
+    return true;
+  }
+
+  /** The placing itself (_hide: the row out of the way meanwhile). */
+  _hideAt(h) {
     const G = this.game, a = h.a, used = new Set(this.hiders.map((x) => x.spot).filter(Boolean));
-    const body = { model: a.model, set: (x, z, hd) => { a.pos.set(x, 0, z); a.heading = hd; a.faceTo = null; a.target = null; a._place(); } };
+    // (on the ground, as it will lie: still up in the air from the giggle before the dark, every spot was measured a hop
+    // too high, and it showed as little as half of that once it came down: found by the node tests on ten seeds)
+    const body = { model: a.model, set: (x, z, hd) => { a.pos.set(x, 0, z); a.heading = hd; a.faceTo = null; a.target = null; a.hopY = 0; a.lunge = 0; a._place(); } };
     a.stop(); if (a.emote) { a.emote.end?.(a); a.emote = null; }
     const free = this.spots.filter((s) => !used.has(s));
     // big hiders first try big spots; a little one may use any
@@ -522,7 +666,8 @@ export class HideSeek {
     const cam = G.camera.position, small = 1 - a.stage / 2; // (a little one rather near: far away it is a few pixels)
     const order = free.map((s) => ({ s, k: Math.abs(Math.min(s.h, 2.2) - hl * 1.3) + small * Math.hypot(s.pos.x - cam.x, s.pos.z - cam.z) / 12 + Math.random() * 0.6 })).sort((x, y) => x.k - y.k).map((x) => x.s);
     let best = null;
-    for (const s of order.slice(0, 6)) {
+    for (const [i, s] of order.entries()) {
+      if (i >= 6 && best?.r.ok && best.peek.shows) break; // (the six likeliest; the rest only when none of them fits, or none lets its peek show: four grown-ups on a phone)
       const r = placeBehind(G, body, s, { show: this.show, side: h.side });
       if (!r) continue;
       body.set(r.x, r.z, r.heading); a.model.group.updateMatrixWorld(true);
@@ -535,7 +680,10 @@ export class HideSeek {
       if (!best || score < best.score) best = { s, r, k, score, peek };
       if (r.ok && Math.abs(r.f - this.show) < 0.06 && peek.shows) break;
     }
-    if (!best) { const s = free[0] ?? this.spots[0]; best = { s, r: { x: s.pos.x, z: s.pos.z - 1, heading: 0, f: 1, ok: false }, peek: { top: 1, shows: false } }; }
+    if (!best) {
+      const s = free[0] ?? this.spots[0] ?? null; // (no spot at all: it lies down where it stands, in plain sight)
+      best = { s, r: s ? { x: s.pos.x, z: s.pos.z - 1, heading: 0, f: 1, ok: false } : { x: a.pos.x, z: a.pos.z, heading: a.heading, f: 1, ok: false }, peek: { top: 1, shows: false } };
+    }
     h.spot = best.s; h.place = best.r; h.peek = best.peek;
     body.set(best.r.x, best.r.z, best.r.heading);
     for (const k in a.model.pose) a.model.pose[k] = 0;
@@ -553,8 +701,8 @@ export class HideSeek {
       for (const k in m.pose) m.pose[k] = 0;
       m.pose.crouch = top; m.snap(); m.update(0.016); m.group.updateMatrixWorld(true);
       if (covered(G, a)) break; // (higher would not help)
-      const hs = headShows(G, a), f = { top, shows: hs.shows, covered: false, k: hs.k };
-      if (!fit || hs.k > fit.k + 0.05) fit = f;
+      const hs = headShows(G, a), f = { top, shows: hs.shows && hs.k >= PEEK_SURE, covered: false, k: hs.k }; // (a margin over headShows' own 0.35: the real peek turns its head to him, and showed 0.33 where this measured 0.39)
+      if (!fit || (f.shows && !fit.shows) || (f.shows === fit.shows && hs.k > fit.k + 0.05)) fit = f; // (one that shows first: review, a 0.42 kept over a 0.46)
       if (hs.k >= PEEK_K) break; // (with a margin: in the real peek its head turns to the camera, which shows a little less of it)
     }
     fit ??= { top: PEEK_TOP[0], shows: false, covered: true, k: 0 };
@@ -566,8 +714,7 @@ export class HideSeek {
   _light() {
     this.phase = 'seek'; this.t = 0; this.findT = 0; this.idle = 0; this.readyAt = this.game.time;
     this._dark.classList.remove('on');
-    const c = this.counter;
-    c.play('peek', true); // ("ready or not!": eyes open, a curious look at him)
+    this.game.audio.sfx('twinkle', { gain: 0.5 }); // ("ready or not!")
   }
 
   /** A finger on the park while the game runs. */
@@ -575,7 +722,7 @@ export class HideSeek {
     const G = this.game, S = this.sig;
     this.idle = 0; this.taps++;
     if (this.phase === 'seek') S.taps.push({ t: G.time, ready: true }); // (taps while they count, hide or cheer are a keen child, not random play: review 3, 4)
-    if (this.phase !== 'seek') { if (this.phase === 'cheer' || this.phase === 'home') return; G.audio.sfx('boop', { gain: 0.25 }); return; }
+    if (this.phase !== 'seek') { G.audio.sfx('boop', { gain: this.phase === 'cheer' || this.phase === 'home' ? 0.15 : 0.25 }); return; } // (every tap answers)
     if (this.readyAt != null) { S.reacts.push(G.time - this.readyAt); this.readyAt = null; } // (how soon after the light came back)
     const open = this.hiders.filter((h) => !h.found);
     // on a hider (what sticks out), or on the spot a hider is behind
@@ -585,11 +732,14 @@ export class HideSeek {
     if (s) this.tapped.add(s);
     if (!h && s) h = open.find((q) => q.spot === s) ?? null;
     if (h) { this._found(h); return; }
+    // one he found already (a double tap on a find, or a tap on one walking home): it is glad, and it is no wrong spot
+    const done = this.hiders.filter((q) => q.found), hitDone = G._pickActor(ray, done.map((q) => q.a)) ?? (s ? done.find((q) => q.spot === s)?.a : null);
+    if (hitDone) { hitDone.say('happy', 0.1); G.audio.sfx('tap', { gain: 0.35 }); this.again = (this.again ?? 0) + 1; return; }
     if (s) { this._wrong(s); return; }
-    // the grass: a little ripple where he tapped, the counter looks there, and the nearest hider giggles (a "warmer")
+    // the grass: a little ripple where he tapped, the helper looks there, and the nearest hider giggles (a "warmer")
     S.grass++;
     const g = G._ground(ray, false);
-    if (g) { G.fx.ripple(g.setY(0.05), 0xffffff, 0.8); c0(this.counter, g); this._warmer(g); }
+    if (g) { G.fx.ripple(g.setY(0.05), 0xffffff, 0.8); this._look(g); this._warmer(g); }
     G.audio.sfx('tap', { gain: 0.4 });
   }
 
@@ -627,12 +777,15 @@ export class HideSeek {
     a.play('hop', true); a.say('chirp'); // ("boo!": a bright chirp, never a roar at a three-year-old)
     this._after(0.5, () => a.say('giggle'));
     G.audio.sfx('find');
-    this._after(1.1, () => { // and back to the one who counted
-      const c = this.counter, k = this.found % 2 ? 1 : -1, i = Math.ceil(this.found / 2);
-      a.goTo(new V3(c.pos.x + k * i * (c.radius + a.radius + 0.4), 0, c.pos.z - 0.2), { run: true, arrive: 0.35, then: () => { a.faceCamera(); a.play('giggle', true); } });
+    const slot = this.found - 1, first = !this.helper;
+    if (first) this.helper = a; // (the first one found helps him look for the others)
+    this._after(1.1, () => { // and home to the front
+      a.goTo(this._homeAt(slot), { run: true, arrive: 0.35, then: () => { a.faceCamera(); a.play('giggle', true); } });
     });
-    if (this.hiders.every((x) => x.found)) { this.phase = 'home'; this.t = 0; } // (the cheer once they are back with the counter)
-    else { c0(this.counter, a.pos); this.counter.play('ooh', true); }
+    this._drawHud();
+    const f = this._hud?.querySelector(`.hface[data-id="${a.data.id}"]`); if (f) { f.classList.add('pop'); }
+    if (this.hiders.every((x) => x.found)) { this.phase = 'home'; this.t = 0; } // (the cheer once they are all home)
+    else if (!first) { this._look(a.pos); this.helper.play('ooh', true); }
   }
 
   _wrong(s) {
@@ -644,7 +797,7 @@ export class HideSeek {
     if (this.wrong % 2) { G.fx.butterflies(top, 3); G.audio.sfx('flutter'); }
     else { G.fx.puff(top, 5, 0x9ad06a, 0.5); G.audio.sfx('tweet'); G.fx.notes(top, 2); }
     this._warmer(s.pos);
-    c0(this.counter, top);
+    this._look(top);
   }
 
   /** A wrong tap: the hider nearest to it giggles and lifts its tail ("warmer": pt2/emotions.md 3; it used to be one at random). */
@@ -659,6 +812,7 @@ export class HideSeek {
 
   _wiggle(s, rustle = false) {
     const G = this.game;
+    if (s.obj && !(s.wig > 0)) s.base = { x: s.obj.scale.x, y: s.obj.scale.y, z: s.obj.scale.z, rz: s.obj.rotation.z }; // (what it goes back to)
     s.wig = 0.6;
     G.audio.sfx('sand', { gain: 0.9 });
     if (rustle) for (let i = 1; i < 3; i++) G.audio.sfx('sand', { gain: 0.7, delay: i * 0.16 }); // (a rustle: shh-shh-shh)
@@ -668,7 +822,10 @@ export class HideSeek {
   /** The hider the ladder is about: the one he found hardest so far stays it; else the one that shows least. */
   _aim() {
     if (this.target && !this.target.found) return this.target;
-    const open = this.hiders.filter((h) => !h.found && h.place);
+    const all = this.hiders.filter((h) => !h.found && h.place), seen = all.filter((h) => h.peek?.shows);
+    // (of those whose peek he can see, if any: a peek that never shows over a fern is no hint, and the hints went on it
+    // while the others waited: review, seed 3 on a phone)
+    const open = seen.length ? seen : all;
     this.target = open.length ? open.reduce((m, h) => ((h.place.f ?? 1) < (m.place.f ?? 1) ? h : m)) : null;
     return this.target;
   }
@@ -679,30 +836,34 @@ export class HideSeek {
     const h = this._aim(); if (!h) return;
     const G = this.game, a = h.a, k = STEPS[this.step++], S = this.sig;
     this.ladder.push({ k, t: +this.findT.toFixed(2), id: a.data.id, round: this.round, rung: this.rungNow });
-    if (k === 'rustle') { this._wiggle(h.spot, true); c0(this.counter, new V3(h.spot.pos.x, h.spot.h * 0.6, h.spot.pos.z)); } // (its cover rustles; the counter looks there)
-    else if (k === 'giggle') { a.say('giggle'); h.wag = 2.5; h.lift = 2.5; this._sniff(h, false); } // (a giggle, its tail up over the cover; the counter turns to it and sniffs)
+    if (k === 'rustle') { if (h.spot) { this._wiggle(h.spot, true); this._look(new V3(h.spot.pos.x, h.spot.h * 0.6, h.spot.pos.z)); } else this._look(a.pos); } // (its cover rustles; the helper looks there. No cover: it lies in plain sight)
+    else if (k === 'giggle') { a.say('giggle'); h.wag = 2.5; h.lift = 2.5; this._sniff(h, false); } // (a giggle, its tail up over the cover; the helper turns to it and sniffs)
     else if (k === 'peek' || k === 'peekwave') { // its head comes up over the cover, a look at him, and it ducks back (with a wave and a sparkle the second time)
       a.peekTop = h.peek?.top ?? PEEK_TOP[0];
       a.play(k === 'peek' ? 'peekout' : 'peekwave', true);
       this._after(k === 'peek' ? 1.5 : 2.5, () => { if (!h.found && h.spot) this._wiggle(h.spot); });
       if (k === 'peekwave') this._sniff(h, true);
-      S.hints++; S.ev.push({ t: S.active, k: 'hint' }); // (these two count: he needed to see it)
-    } else { this.helped = true; S.pops++; this._found(h, true); } // (still not found: it pops up by itself and runs to the counter)
+      if (h.peek?.shows) { S.hints++; S.ev.push({ t: S.active, k: 'hint' }); } // (these two count: he needed to see it; one he could not see does not)
+    } else { this.helped = true; S.pops++; this._found(h, true); } // (still not found: it pops up by itself and runs home)
   }
 
   /**
-   * The counter sniffs (no words), turned towards a hider; `far`: it walks to beside its cover first, on a side where it
-   * stands in front of no hider still hidden (measured in the first runs: a step straight towards one put the counter in
-   * front of it, and the peek that followed showed a tenth of its head instead of half). Nowhere free: it sniffs where it is.
+   * The helper sniffs (no words), turned towards a hider; `far`: it walks to beside its cover first, on a side where it
+   * stands in front of no hider still hidden (measured in the first runs: a step straight towards one put the counter, as
+   * it was then, in front of it, and the peek that followed showed a tenth of its head instead of half). Nowhere free: it
+   * sniffs where it is. No helper yet (nobody found this round): the hider's own hints are enough.
    */
   _sniff(h, far) {
-    const c = this.counter, s = h.spot; if (!c || !s) return;
+    const c = this.helper, s = h.spot; if (!c || c.removed || !s) return;
     c.say('sniff'); c.play('sniff', true); c.facePoint(h.a.pos); c0(c, h.a.pos);
     if (!far) return;
     const d = viewDir(this.game, s.pos), off = (s.w ?? s.r) + c.radius + 0.35, near = Math.sign((c.pos.x - s.pos.x) * -d.z + (c.pos.z - s.pos.z) * d.x) || 1;
-    const to = [near, -near, near * 1.7, -near * 1.7].map((k) => new V3(s.pos.x - d.z * k * off - d.x * 0.3, 0, s.pos.z + d.x * k * off - d.z * 0.3)).find((p) => !this._blocks(c, p)); // (beside it, else a little further out)
-    this.sniffTo = to ?? null;
-    if (to) this._after(1.1, () => c.goTo(to, { arrive: 0.2, then: () => { c.facePoint(h.a.pos); c.play('sniff', true); } }));
+    // (beside it, else a little further out; each where its walk really ends: goTo keeps it inside the fence, and a point
+    // moved in from beyond it was never checked and could stand right in front of the hardest one: review, seed 11)
+    const cands = [near, -near, near * 1.7, -near * 1.7].map((k) => c._reachable(new V3(s.pos.x - d.z * k * off - d.x * 0.3, 0, s.pos.z + d.x * k * off - d.z * 0.3), 'walk'));
+    const to = cands.find((p) => !this._blocks(c, p));
+    this.sniffTo = to ?? null; this.sniffBlocked = cands.filter((p) => this._blocks(c, p)).length; // (tests: all four blocked, it sniffs where it stands)
+    if (to) this._after(1.1, () => { if (!h.found && this.phase === 'seek' && this.helper === c && !c.removed) c.goTo(to, { arrive: 0.2, then: () => { c.facePoint(h.a.pos); c.play('sniff', true); } }); }); // (found meanwhile: no walk to an empty cover; review)
   }
 
   /** Would `c` standing at p hide any hider still hidden from the camera (its box on the screen over the hider's, and nearer)? */
@@ -724,24 +885,21 @@ export class HideSeek {
     const G = this.game;
     this.phase = 'cheer'; this.t = 0;
     G.audio.sfx('twinkle');
-    const all = [this.counter, ...this.hiders.map((h) => h.a)];
+    const all = this.hiders.map((h) => h.a).filter((a) => !a.removed);
     all.forEach((a, i) => this._after(i * 0.15, () => { a.faceCamera(); a.play(i % 2 ? 'hop' : 'cheer', true); }));
-    G.fx.confetti(this.counter.bubbleAnchor().add(new V3(0, 0.5, 0)), 50);
+    const top = () => { const m = all.reduce((p, a) => Math.max(p, a.model.dims.height * a.model.scale), 1); return this.home.clone().setY(m + 0.5); };
+    G.fx.confetti(top(), 50);
+    this._drawHud();
     this.rec.rounds = (this.rec.rounds ?? 0) + 1; // (his level moves once a game, at its end: _end)
     G.persistSoon?.();
     // three rounds make a game: a bigger party, then back to the park
     if (this.round >= ROUNDS) {
-      this._after(1.2, () => { G.fx.confetti(this.counter.bubbleAnchor().add(new V3(0, 0.8, 0)), 70); G.audio.sfx('chime'); all.forEach((a) => a.play('hop', true)); });
+      this._after(1.2, () => { G.fx.confetti(top().add(new V3(0, 0.3, 0)), 70); G.audio.sfx('chime'); all.forEach((a) => a.play('hop', true)); });
       this._after(4.2, () => this.leave(false, 'done'));
       return;
     }
-    // and another one counts
-    this._after(3.4, () => {
-      const here = this.here;
-      const next = this.hiders[0]?.a ?? here[(here.indexOf(this.counter) + 1) % here.length];
-      if (next && !next.removed) this.counter = next;
-      this._round();
-    });
+    // and the next round (everybody hides again)
+    this._after(3.4, () => this._round());
   }
 
   /**
@@ -784,13 +942,14 @@ export class HideSeek {
     this._dark?.classList.remove('on');
     if (now) { this._release(); return; }
     let late = 0;
+    const home = this.hiders.filter((h) => h.found || !h.place); // (the ones already home, or not hidden yet)
     for (const h of this.hiders) if (!h.found && h.place) {
       const a = h.a;
       h.found = true; a.peekTop = null; a.model.pose.crouch = 0; a.faceCamera();
       this._after(0.2 + late * 0.2, () => { a.play('wave', true); a.say('giggle'); if (h.spot) this._wiggle(h.spot); });
       late++;
     }
-    this.counter?.play('wave', true);
+    for (const h of home) if (!h.a.removed) h.a.play('wave', true); // (the ones home wave too)
     this._after(1.8 + late * 0.2, () => this._release());
   }
 
@@ -799,6 +958,7 @@ export class HideSeek {
     const G = this.game;
     if (this.phase === 'done') return;
     this.phase = 'done'; this.waits = [];
+    for (const s of this.spots) if (s.wig > 0 && s.obj && s.base) { s.wig = 0; s.obj.rotation.z = s.base.rz; s.obj.scale.set(s.base.x, s.base.y, s.base.z); } // (a wiggle cut off by the night: its own size and lean back)
     for (const a of this.touched) {
       a.poseHook = null; a.frozen = false; a.peekTop = null;
       if (a.removed) continue;
@@ -811,6 +971,7 @@ export class HideSeek {
     this._clearProps();
     this.spots = [];
     this._dark?.remove(); this._dark = null;
+    this._hud?.remove(); this._hud = null;
     if (G.parkGame === this) G.parkGame = null;
     if (G.mode === 'hide') G.setMode('play');
   }
@@ -819,7 +980,8 @@ export class HideSeek {
     const S = this.sig;
     return {
       phase: this.phase, round: this.round, rounds: ROUNDS, helped: !!this.helped, level: this.rung, rung: this.rung, rungNow: this.rungNow, explore: this.explore, show: this.show,
-      counter: this.counter?.data.id ?? null, taps: this.taps, wrong: this.wrong, found: this.found, findT: +this.findT.toFixed(2),
+      helper: this.helper?.data.id ?? null, friend: this.friend?.data.id ?? null, unstuck: this.unstuck ?? 0, moved: this.moved ?? 0, again: this.again ?? 0, taps: this.taps, wrong: this.wrong, found: this.found, findT: +this.findT.toFixed(2),
+      hud: this._hud ? { dots: [...this._hud.querySelectorAll('.hdots i')].map((d) => d.className), faces: [...this._hud.querySelectorAll('.hface')].map((f) => ({ id: +f.dataset.id, found: f.classList.contains('found') })) } : null,
       step: this.step, target: this.target?.a.data.id ?? null, ladder: this.ladder, warm: this.warm,
       sig: { active: +S.active.toFixed(1), finds: S.finds, wrong: S.wrong, grass: S.grass, hints: S.hints, pops: S.pops, T: +S.T.toFixed(1), E: S.E, elim: S.elim }, lastSig: this.lastSig ?? null,
       spots: this.spots.map((s) => ({ kind: s.kind, src: s.src, x: +s.pos.x.toFixed(2), z: +s.pos.z.toFixed(2), h: +s.h.toFixed(2) })),
@@ -830,7 +992,7 @@ export class HideSeek {
   }
 }
 
-/** The counter looks at a point (a turn of the head; the body follows when it is far round). */
+/** A dinosaur looks at a point (a turn of the head; the body follows when it is far round). */
 function c0(c, p) { if (!c) return; c.lookTarget = new V3(p.x, (p.y ?? 0) + 0.4, p.z); c.lookTime = 1.6; }
 
 // ------------------------------------------------------------------------------------------------- the table's plugin
@@ -875,5 +1037,19 @@ export default {
 #hud[data-mode="hide"] .banner, #hud[data-mode="hide"] .games { opacity: 0; pointer-events: none; visibility: hidden; }
 .hidedark { position: absolute; inset: 0; background: #0b0f1e; opacity: 0; pointer-events: none; transition: opacity .6s ease; z-index: 2; }
 .hidedark.on { opacity: 0.94; }
+/* the rounds and who is still hidden (play test 3: "no round or missing counter"): at the top in the middle, in the sky,
+   nothing to touch; a face grey until its dinosaur is found, then in colour with a little pop */
+.hidehud { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; }
+.hidehud .hdots { display: flex; gap: 9px; }
+.hidehud .hdots i { width: 13px; height: 13px; border-radius: 50%; border: 2.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.hidehud .hdots i.now { background: rgba(255,255,255,.45); }
+.hidehud .hdots i.done { background: #ffd23d; border-color: #ffd23d; }
+.hidehud .hfaces { display: flex; gap: 6px; }
+.hidehud .hface { width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,.8); box-shadow: 0 2px 6px rgba(0,0,0,.25); display: grid; place-items: center; overflow: hidden; }
+.hidehud .hface canvas { width: 88%; height: 88%; object-fit: contain; filter: grayscale(1) opacity(.45); transition: filter .4s; }
+.hidehud .hface.found canvas { filter: none; }
+.hidehud .hface.pop { animation: hface-pop .5s ease; }
+@keyframes hface-pop { 40% { transform: scale(1.35); } }
+@media (max-height: 500px) { .hidehud .hface { width: 36px; height: 36px; } .hidehud .hdots i { width: 11px; height: 11px; } }
 `,
 };

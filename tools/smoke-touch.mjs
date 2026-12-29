@@ -5,7 +5,9 @@
 // (tools/sim/touch-feed-pet.test.mjs), and a finger on a body before the ball at its feet (tools/sim/touch.test.mjs).
 // Left here: a real finger (touch events through the browser) drags a food picture out of the pocket and lets go over the
 // park, and the HUD hands the game the food at the finger's point (the pocket's picture, the browser's hit test and touch
-// events: ui/hud.js _endDrag → game.useItem(id, x, y), what the node tests call).
+// events: ui/hud.js _endDrag → game.useItem(id, x, y), what the node tests call). And a big toy carried by a real finger
+// onto the toy box as the browser draws it, on a tablet and two phones (#127: the box's place is CSS, the strip the game
+// puts toys away in is hud.bottomInset; node fixes that strip at 100 px, tools/sim/toysaway.test.mjs).
 // Part of the full suite (tools/smoke.mjs calls runTouch in a page of its own), and it runs alone too:
 //   node tools/smoke-touch.mjs          (BASE=http://localhost:8244 for another server)
 // The park is dev/scenarios.json "play-together": a grown-up T. rex, a kid Triceratops and a baby Stegosaurus.
@@ -68,6 +70,42 @@ export async function touchSteps({ page, state, until, check, cdp }) {
     check('a food picture dragged out of the pocket with a real finger and let go over the park is put down where the finger let go, and the park under it gets no touch of its own (#130, #155)',
       !!from && !!to && got.use.length === 1 && at[0] === 'fern' && Math.hypot(at[1] - to[0], at[2] - to[1]) < 3 && got.downs === 0, JSON.stringify({ from, to, got }));
   }
+  // 2. #127: a big toy carried with a real finger onto the toy box where the browser draws it is put away, on a tablet and
+  // on two phones. What the box does is node's (tools/sim/toysaway.test.mjs, with a strip fixed at 100 px); here the
+  // layout: the box the child sees shows up while the toy is carried, lies in the strip the game treats as "put away"
+  // (below innerHeight − bottomInset: hud.js), and nothing over it takes the finger.
+  for (const [w, h] of [[1024, 768], [844, 390], [667, 375]]) {
+    if (w !== 1024) { await page.setViewportSize({ width: w, height: h }); await state('new Promise((ok) => setTimeout(() => ok(1), 400))'); }
+    await state('__t.quiet("nobody")');
+    await state(`(() => { const G = game, I = G.items; if (!I.isOut('trampoline')) G.useItem('trampoline', null, null, true); return 1; })()`);
+    await wait('(() => { const t = game.items.tramps[0]; return t && t.landed && !t.held; })()', 15000);
+    // a point on the trampoline where the game gives the finger to it (no dinosaur in front: Game._down's own rule)
+    const from = await state(`(() => { const G = game, I = G.items, t = I.tramps[0], V = t.pos.constructor;
+      for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) { const q = new V(t.pos.x + i * 0.3, 0.3, t.pos.z + k * 0.3).project(G.camera), x = (q.x + 1) / 2 * innerWidth, y = (1 - q.y) / 2 * innerHeight;
+        if (document.elementFromPoint(x, y) !== G.canvas) continue; const ray = G._ray(x, y); if (I.pick(ray)?.item === t && !G._pickActor(ray)) return [x, y]; }
+      return null; })()`);
+    const R = { w, h, from };
+    if (from) {
+      const mid = [from[0], from[1] - 40];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from[0], y: from[1], id: 8 }] });
+      for (let i = 1; i <= 6; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from[0], y: from[1] - 40 * i / 6, id: 8 }] }); await state('new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(1))))'); }
+      // the box as drawn now (it shows while a toy is carried): its middle, and how much of it the game's strip holds
+      Object.assign(R, await state(`(() => { const r = game.hud.box.getBoundingClientRect(), top = innerHeight - game.hud.bottomInset, cx = r.left + r.width / 2, cy = r.top + r.height / 2, el = document.elementFromPoint(cx, cy);
+        return { carry: document.getElementById('hud').dataset.carry ?? '-', box: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], strip: Math.round(top),
+          inStrip: r.height ? +Math.max(0, Math.min(1, (r.bottom - top) / r.height)).toFixed(2) : 0, under: el ? (el === game.canvas ? 'canvas' : el.closest('.toybox') ? 'box' : (el.id || el.className || el.tagName)) : null, c: [cx, cy] }; })()`));
+      const to = R.c;
+      for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: mid[0] + (to[0] - mid[0]) * i / 10, y: mid[1] + (to[1] - mid[1]) * i / 10, id: 8 }] }); await state('new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(1))))'); }
+      R.over = await state('document.getElementById("hud").dataset.carry ?? "-"');
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      R.away = await wait('!game.items.isOut("trampoline") && !document.getElementById("hud").dataset.carry', 10000);
+      R.owned = await state('game.toysOwned.includes("trampoline")');
+    }
+    // (the box's middle may show the canvas through it: the box takes no finger of its own, pointer-events none; what
+    // matters is that no button or pocket is there)
+    check(`a big toy carried with a real finger onto the toy box as it is drawn is put away, the box in the strip the game puts toys away in and nothing over it (#127, ${w} × ${h})`,
+      !!from && R.carry === '1' && R.inStrip >= 0.75 && ['canvas', 'box'].includes(R.under) && R.over === 'over' && R.away && R.owned, JSON.stringify(R));
+  }
+  if (page.viewportSize().width !== 1024) await page.setViewportSize({ width: 1024, height: 768 });
   await state('(game.actors.forEach((a) => { a.frozen = false; }), game.wishes.off = false, 1)');
 }
 

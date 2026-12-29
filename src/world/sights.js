@@ -1129,6 +1129,12 @@ export class Sights {
   }
 
   // ---------------------------------------------------------------- every frame
+  /** The creatures that move about (no cover for hide and seek: scenes/games/hide.js measure). */
+  movers() {
+    return [this.flyer, this.bug, ...this.herd, this.plesio, this.bird, this.chick, this.turtle, this.lizard, this.snail, this.mammal, this.quetzal, ...(this.gallis ?? []),
+      ...(this.flies ?? []), this.compy, this.croc, ...(this.family ?? [])].filter(Boolean);
+  }
+
   update(dt) {
     const G = this.game, W = G.world, night = W.night; // 0 day … 1 night
     this.t += dt;

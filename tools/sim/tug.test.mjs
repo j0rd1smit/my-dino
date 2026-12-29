@@ -5,8 +5,7 @@
 // outside the park. The park is dev/scenarios.json "play-together": a grown-up T. rex, a Triceratops kid and a
 // Stegosaurus baby; the kid and the baby are about the same size (they may tug), the grown-up is not. Every step runs on
 // each seed's own park, in the browser module's order; each check line covers all seeds (SEEDS=10 for ten; V=1 prints
-// what each step saw). What stays in the browser (tools/smoke-tug.mjs): a real page reload in the middle of a tug, and the
-// puppy shake (2b) until the game bug it shows on seeds 5 and 7 is fixed (below).
+// what each step saw). What stays in the browser (tools/smoke-tug.mjs): a real page reload in the middle of a tug.
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { playKit, seeds } from './lib-play.mjs';
@@ -114,10 +113,10 @@ async function steps() {
   }
 
   // 2b. nobody to tug with: he brings the rope, and the nearest free one comes and shakes it like a puppy (paid once), then lets go
-  // (a game bug, 29 Dec 2026: on seeds 5 and 7 the one sent (the T. rex) is given a spot at the rope's end that lies in the
-  // personal space of the frozen one, which does not move (Items._ropeSolo; Actor's personal space pushes the walker
-  // back): it runs in place for 12 s, gives up (Items.ropeStep, stateT > 12), and nobody plays with the rope he brought.
-  // A sleeping one is the same in a real park. Green on the default seeds; SEEDS=10 shows it)
+  // (found by this port, fixed 29 Dec 2026: on seeds 5 and 7 the one sent was given a spot at the rope's end inside the
+  // personal space of the frozen one, which does not move; it ran in place for 12 s and gave up. Items._ropeSolo now
+  // takes the other end when that one is free, and Items.ropeStep takes the rope from where it stands once it has come
+  // no nearer for 2 s. Here only SEEDS=10 shows it, and only the 2 s rule: 2d builds both cases on purpose)
   {
     C.ready();
     const [, b] = C.pair(); b.frozen = true; const s0 = I.ropeShakes ?? 0;
@@ -141,6 +140,37 @@ async function steps() {
     const waited = { tug: T.game?.kind === 'tug', byChild: !!T.game?.opts?.byChild, shakes: (I.ropeShakes ?? 0) - s0 };
     note('…one of the two busy for a moment when the rope lands: it waits for them, and they tug (no puppy shake)', waited.tug && waited.shakes === 0, waited.tug ? waited : { waited, dump: C.dump() });
     T.end('test');
+  }
+
+  // 2d. the puppy shake when where it would stand is taken (#184's review), built on purpose (2b shows the bug on two
+  // seeds of ten only). The one sent is the grown-up T. rex: its personal space holds it the furthest off. (i) A held-still
+  // one (it does not make room) at the near end, one standing about (it does) by the far end: it runs to the far end and
+  // takes the rope there, at its spot, though how near it came on an earlier trip is left over and the frames are a slow
+  // tablet's (1/20 s). (ii) Both ends taken by held-still ones: once it comes no nearer for 2 s it takes the rope from
+  // where it stands, long before it would give up (12 s).
+  for (const both of [false, true]) {
+    C.ready();
+    const rex = K.by('trex'), tri = K.by('triceratops'), steg = K.by('stegosaurus'), Vc = rex.pos.constructor;
+    const r = C.lay(); K.wait(() => r.phase === 'lie', 30, 'the rope lies');
+    const fwd = Math.max(0.2, rex.model.dims.front * rex.model.scale * 0.85);
+    const spot = (k) => { const o = r.lie[k].clone().sub(r.pos).setY(0).normalize(); return r.lie[k].clone().setY(0).addScaledVector(o, fwd); };
+    const s0 = spot(0), s1 = spot(1);
+    tri.stop(); tri.setState('idle'); tri.pos.copy(s0); tri.frozen = true;
+    steg.stop(); steg.setState('idle'); steg.idleFor = 30;
+    if (both) { steg.pos.copy(s1); steg.frozen = true; } else steg.pos.copy(s1).add(new Vc(0, 0, 1.6));
+    rex.stop(); rex.setState('idle'); rex.idleFor = 30; rex.pos.copy(r.lie[0]).add(new Vc(0, 0, -1.2)); G.world.clamp(rex.pos, rex.radius);
+    rex._ropeNear = 0.3; rex._ropeNearT = -100; // (left over from an earlier trip)
+    const sh0 = I.ropeShakes ?? 0, t0 = G.time, a = I._ropeSolo(r);
+    const aimed = a === rex && a.target ? (a.target.distanceTo(s1) < a.target.distanceTo(s0) ? 1 : 0) : null;
+    let took = null;
+    while (G.time - t0 < 14 && (I.ropeShakes ?? 0) === sh0 && a?.state === 'torope') { const tg = a.target?.clone(); G.step(1 / 20); K.H.clock.t += 50; if ((I.ropeShakes ?? 0) > sh0 && tg) took = +Math.hypot(tg.x - a.pos.x, tg.z - a.pos.z).toFixed(2); }
+    const got = { both, sent: a?.data.sp, aimed, shakes: (I.ropeShakes ?? 0) - sh0, after: +(G.time - t0).toFixed(1), took, end: r.hold.indexOf(rex) };
+    tri.frozen = false; steg.frozen = false;
+    for (let i = 0; i < 80 && a?.state === 'rope'; i++) K.H.step(0.1);
+    if (!both) note('…the near end taken by one held still, the far end by one that makes room: the grown-up T. rex runs to the far end and takes the rope at its spot (also on a slow tablet, with an earlier trip left over)',
+      got.sent === 'trex' && got.aimed === 1 && got.shakes === 1 && got.end === 1 && got.took !== null && got.took <= 0.4, got);
+    else note('…both ends taken by ones held still: once it comes no nearer for 2 s the grown-up T. rex takes the rope from where it stands (at most 2 m off: the rope\'s end comes to its mouth), long before it would give up',
+      got.sent === 'trex' && got.shakes === 1 && got.after < 9 && got.took !== null && got.took < 2, got);
   }
 
   // 3. a tap joins: a tap on one gives its side a big heave (paid as a tap); a tap on the middle knot joins too; on it goes

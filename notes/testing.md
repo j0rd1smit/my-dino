@@ -90,17 +90,36 @@ first session).
   `xy`, `quiet(keep)`, `spotOn(a)`; `run.mjs` runs every `*.test.mjs` in its own process, 4 at a time) and
   `npm run test:node`, in the CI gate. First two ports, the #185 steps: the ball at its feet (60 placements, 1.8 s) and
   the double-tap rhythms (8 seeds × 6 rhythms, 5 s). Each was checked against a broken game (the ball rule switched off;
-  a third tap no longer calling the close-up off): both fail as they should. The browser steps stay until these have
-  been green for a week.
+  a third tap no longer calling the close-up off): both fail as they should. (Their browser steps went under the
+  deletion rule above.)
+- **Step 4, wave 1** (29 Dec 2026): the modules after the story moved to node, by the deletion rule: species 2/3/4,
+  tug and the seesaw, the gift ladder's blocks (block3, gifts, gifts3), the toys put away (#127), the last two toys, touch,
+  and hide and seek (`tools/sim/*.test.mjs`, 22 files, 3 seeds in the gate in about a minute, 10 seeds nightly in about
+  two). Emptied in the browser: `smoke-seesaw.mjs` and `smoke-toysaway.mjs` are gone (their sections too); what stays of
+  the others is what node cannot see: the models drawn in a real page, the pictures in the pockets, a new decoration's
+  place on a phone, a real reload in a tug, real fingers (a food picture out of the pocket; a big toy onto the toy box as
+  drawn, on a tablet and two phones), hide and seek's strip and table layout. **The full browser suite went from 39.8 to
+  29.4 minutes** (local, 29 Dec 2026: the modules ported went from 626 s to 49 s; the games section 635 → 529 s). The
+  story (552 s), the games lab (529 s) and the voice (146 s) are now most of what is left: the story is wave 2.
+  The ports' review (fresh reviewers on the diff) found real holes, fixed: an error thrown in a game handler was
+  invisible (happy-dom catches it: the harness now fails the run on any, `PAGE-ERROR`), the nightly ran only 3 seeds,
+  and a few twins had gone weaker than the step they replaced. Twins still weaker than their browser step, on purpose:
+  the toy cap's idle time is set by hand (not waited for), the old-save twins run `migrate` and the load, not the page's
+  `loadSave` from storage, and the toy box strip is fixed at 100 px in node (its real place: the touch step above).
 - Limits of node: no layout (`getBoundingClientRect` is zero), no pixels, no CSS animations (`animate` finishes at
   once), no sound, no real reload; `setTimeout` in game code runs on node's real timers, not the test's steps; games made
   one after another in one file share the modules' own state (`notes/learnings.md`). `untilAsync` waits for a module or
   a file on the wall clock once its game time is spent, and a wait that runs out prints `WAIT-TIMEOUT` and fails the run.
+  An error thrown in the game's own event handlers does reach the test: happy-dom hands it to the window's `error`
+  event, which the harness counts as a failure (`PAGE-ERROR` lines and a closing `FAIL`).
 
 ## Measures
 
 Before and after each step: minutes per full run (local and CI), checks per minute, and failures per 100 runs that were
 not bugs. Baseline: 41.6 min local, 26 min CI, about 53 noise causes against 24 real ones per 100 local runs.
+- 29 Dec 2026, after wave 1 (step 4): 29.4 min local (from 39.8 that morning), 559 browser checks (from 684); the node
+  tests 175 checks in 49 s at 3 seeds (the gate), 254 in 110 s with SEEDS=10 (the nightly; hide and seek, which builds
+  its own parks, runs four times there: `@seeds-by-offset` in tools/sim/run.mjs).
 
 ## Decisions for the owner
 

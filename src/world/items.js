@@ -945,7 +945,7 @@ class Stick {
       if (this.pos.y <= 0.02) {
         this.pos.y = 0.02;
         if (this.vel.y < -3) { this.vel.y *= -0.3; this.vel.x *= 0.5; this.vel.z *= 0.5; this.spin *= 0.4; g.audio.sfx('plop', { gain: 0.6 }); }
-        else { this.flying = false; this.mesh.rotation.z = 0; g.world.clamp(this.pos, 0.6); }
+        else { this.flying = false; this.vel.set(0, 0, 0); this.mesh.rotation.z = 0; g.world.clamp(this.pos, 0.6); } // (lying still: with its landing speed kept it looked rolling for ever, so the toy cap never took it home: #184's port)
       }
     } else this.idle += dt;
     if (this.claimedBy && (this.claimedBy.removed || this.claimedBy.toy !== this)) this.claimedBy = null;
@@ -2242,17 +2242,23 @@ export class Items {
     const free = G.actors.filter((x) => this._ropeFree(x)), fan = r.fan; r.fan = null;
     const a = fan && free.includes(fan) ? fan : free.reduce((m, o) => (!m || o.distTo(r.pos) < m.distTo(r.pos) ? o : m), null); // (the one that wished for it first)
     if (!a) return null;
-    const i = a.distTo(r.lie[0]) <= a.distTo(r.lie[1]) ? 0 : 1, end = r.lie[i];
-    const out = _v.subVectors(end, r.pos).setY(0);
-    if (out.lengthSq() < 1e-4) out.set(i ? 1 : -1, 0, 0);
-    out.normalize();
+    // the nearer end, unless where it would stand there is inside the personal space of one that will not make room
+    // (asleep, held still or bouncing: Actor's personal space moves only the others; it ran in place for 12 s and gave up,
+    // found by #184's port): then the other end, if that one is free
+    const fwd = Math.max(0.2, a.model.dims.front * a.model.scale * 0.85);
+    const at = (k) => { const o = new V3().subVectors(r.lie[k], r.pos).setY(0); if (o.lengthSq() < 1e-4) o.set(k ? 1 : -1, 0, 0); o.normalize(); return r.lie[k].clone().setY(0).addScaledVector(o, fwd); };
+    const still = (o) => o.asleep || o.frozen || o.state === 'bounce';
+    const crowded = (p) => G.actors.some((o) => o !== a && !o.removed && still(o) && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < (a.sepR + a.sepOff + o.sepR + o.sepOff) * 0.9);
+    let i = a.distTo(r.lie[0]) <= a.distTo(r.lie[1]) ? 0 : 1;
+    if (crowded(at(i)) && !crowded(at(1 - i))) i = 1 - i;
+    const end = r.lie[i], spot = at(i);
     r.claimedBy = a; a.toy = r;
     a.stop();
     if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; }
     a.lookTarget = end; a.lookTime = 3;
     a.say('chirp');
-    const fwd = Math.max(0.2, a.model.dims.front * a.model.scale * 0.85);
-    a.goTo(end.clone().setY(0).addScaledVector(out, fwd), { run: true, arrive: 0.25, state: 'torope', then: () => this._ropeUp(r, a, i) });
+    a._ropeNear = null; // (ropeStep: how near it has come, a new trip)
+    a.goTo(spot, { run: true, arrive: 0.25, state: 'torope', then: () => this._ropeUp(r, a, i) });
     return a;
   }
 
@@ -2273,7 +2279,16 @@ export class Items {
     const r = a.toy;
     P.tailWag = 1;
     if (a.state === 'torope') {
-      if (!r || r.gone || r.type !== 'tugrope' || r.claimedBy !== a || a.stateT > 12) { if (r?.claimedBy === a) r.claimedBy = null; a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; }
+      if (!r || r.gone || r.type !== 'tugrope' || r.claimedBy !== a || a.stateT > 12) { if (r?.claimedBy === a) r.claimedBy = null; a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; return; }
+      // both ends crowded (one that will not make room stands there): near enough and no nearer for 2 s, it takes the
+      // rope from where it stands. Near enough grows with its size (a grown T. rex is held 1.8 m off by its personal space),
+      // up to 2 m (the rope's end comes to its mouth: from further it would stretch; held off further, by a rock, it gives
+      // up kindly after 12 s); a roar or a sneeze on the way is no standing still
+      const T = a.target, d = T ? Math.hypot(T.x - a.pos.x, T.z - a.pos.z) : 0;
+      if (T && d < 1.2 + Math.min(0.8, a.sepR + a.sepOff)) {
+        if (a._ropeNear == null || d < a._ropeNear - 0.1 || a.emote) { a._ropeNear = Math.min(d, a._ropeNear ?? d); a._ropeNearT = a.stateT; }
+        else if (a.stateT - a._ropeNearT > 2) { const cb = a.onArrive; a._ropeNear = null; a.stop(); cb?.(); }
+      }
       return;
     }
     if (!r || r.gone || r.type !== 'tugrope' || r.solo !== a) { a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; return; }

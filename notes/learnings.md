@@ -2573,3 +2573,108 @@ The wider redesign of the tests is #184.
 - **An element with `pointer-events: none` is never `e.target`.** Who is it's mystery picture lets taps through to the
   board, so `closest('[data-look]')` never matched; a node test that dispatches straight to the element passes anyway.
   Find such elements by their rectangle.
+
+## Hide and seek in node: what ten seeds found that one did not (#190, #184, 29 Dec 2026)
+
+The reworked hide and seek got its rules checked in node (`tools/sim/hide.test.mjs`, 8 parks), with the pixels the game
+measures drawn by a small software z-buffer (`tools/sim/lib-hide.mjs`, through `hide.js` `setMeasure`): about 2 s to
+the first seek, where three.js rays took two minutes. Green on the first seed; ten seeds (`SEED=0,10,…,90`) found four
+real game bugs and two test bugs, and a check against what the game measured found three more:
+- **A hider measured a hop too high.** The giggle before the dark leaves `hopY` up; every spot was measured with the
+  dinosaur in the air and it showed about 0.6 of that once it came down. `_hide` now puts it on the ground first.
+- **The share was divided by the wrong size.** `placeBehind` slid the hider along and divided what showed by its size
+  at the first slide, not at that slide: a long neck slid sideways showed up to 1.4 × the share asked.
+- **A turtle is no cover.** The park's sights wander through; one in front at placement made a hider show half as much
+  once it had crawled on. `measure` leaves `Sights.movers()` out.
+- **A hider placed later can lie in front of one placed earlier.** Biggest first (it needs the big covers) plus a
+  second measuring of each once all are placed (`_recheck`).
+- A row of four grown-ups could stand past the fence; a dinosaur held on its way hopped and then slid on 0.45 m.
+- Test bugs: a tap aimed at one hider's cover landed on another hider standing in front (the game was right: the test
+  now taps only where the game itself would find the one it means, `tapPoint`); a check that a mash "had six wrong
+  taps" broke when a hider lay in front of an empty spot (the guard is one wrong tap a round).
+
+Lessons:
+- **Check what the game promised against what the screen shows later**, not only what it measured when it decided:
+  "the share it measured" against "the share that shows a few seconds into the seek" found the last three bugs, which
+  every check of the game's own numbers passed.
+- **Ten seeds before a check counts.** One seed passed every check of the first version of this file.
+- **Mutants show which checks are blind.** 22 mutants of the rules (the friend not hiding, the dark too short, the row
+  not fitted, no helper, no unstuck hop, the ladder out of order, …): six survived at first. Two were redundant guards
+  (night ends the game in two places; only both together can be caught), the rest were checks that read the game's own
+  state instead of the page (the strip's class) or the home points instead of where they stood. Each became a stricter
+  check. The measuring fixes added 11 more (each probe's own size, sights no cover, the row out of the way, the second
+  measuring, …): 7 of those 33 survived the first try, because a fix nobody can see on a normal park is caught only by a
+  park built to show it (part 6: a turtle blown up right in front of the camera, a brachiosaurus moved in front of a
+  spot). Now 32 of 33 are caught; the one left is the redundant night guard, and the pair of both is caught.
+- **A built park must be built to fail, on every seed.** Part 6's first setups (a turtle at 4 ×, a dinosaur set in
+  front) covered on six seeds out of ten, so the mutant "caught" looked fine and the honest game failed on four. Where
+  putting a thing in the way depends on the park, test the rule directly instead (here: while one is placed, the ones
+  still in the row are never drawn in any measuring of it).
+- **A threshold needs both sides measured.** "Its head rises at least 0.15 of its height in the peek" held on nine
+  seeds at 0.4–0.52 and failed on one at 0.13 (a hider half sunk in a bush); the broken peek rises 0.01–0.02. The
+  line went to 0.06, between the two, with both ranges written beside it.
+- A single quote inside a single-quoted check name (`game's`) is a syntax error that makes a background run print
+  nothing at all: `node --check` the test before starting a long run.
+
+## The reviews of the node ports and of hide and seek (#184 wave 1, #190, 29 Dec 2026)
+
+Three fresh reviewers had the diff of the ports, of the items fixes and of the hide and seek rework, with the task "break
+it". What they found that every green check had missed:
+- **An error in a game handler was invisible in node.** happy-dom catches what a listener throws and hands it to the
+  window's `error` event, never to `console.error`: a `pointerup` broken on purpose threw 54 times in the seesaw file
+  and every check passed. The harness now counts every such error as a failure (`PAGE-ERROR`, and a closing `FAIL`).
+  Lesson: a new harness needs a mutant that *crashes*, not only one that misbehaves.
+- **A point moved after it was checked.** The helper's sniff walk chose a free side by `_blocks(c, p)`, then `goTo`
+  clamped the point inside the fence, and from there it hid the hider (a share 0.209 → 0.014). Check a point where the
+  walk really ends (`_reachable` first). Same shape as "every push needs a clamp after it" (above): the clamp comes
+  first, the check after it, on the clamped point.
+- **The HUD covers the park too.** The strip of faces at the top hid a peeking grown T. rex's head 84–97 % on a 667 ×
+  375 phone: a hider under it was covered for the child but counted as showing. The cover rule now counts the strip
+  (`stripRect`, from the element's rectangle in a page and from its CSS sizes in node).
+- **The nightly ran 3 seeds, not 10.** The notes said "nightly with 10 seeds"; no workflow did it. A plan line in the
+  notes is not a job: the step is in `deploy.yml` now (`SEEDS=10 npm run test:node`, about 2 minutes).
+- **A twin can be weaker than the step it replaced** without failing on anything: a real drag onto the drawn toy box
+  became a pointer at a fixed 100 px strip, a real finger on a pocket became a call to `useItem`. Write down which twins
+  are weaker (`notes/testing.md`) and keep the layout half in the browser (`tools/smoke-touch.mjs` step 2).
+- **A check name promises what the test must show.** "Night ends it at once" allowed 10 s, "faces him there" never
+  looked at the heading: both now measure what they say (≤ 0.1 s; within 0.6 rad of the camera).
+- What a share means on the hardest park: four grown-ups on a phone, with the strip kept clear, find fewer good covers
+  (their middle share 0.29 for an asked 0.18). The per-park bound went to 0.12 off the asked share, the bound over all
+  parks stayed at 0.03, and a share fixed at 0.4 (the mutant) still fails both.
+- 42 mutants of hide and seek now (the 33 before, plus the review's 9: no strip rule, no clamp before the check, a
+  double tap counted wrong, a tap at home that says nothing, a wiggle that resets the toy's size, a crash with no spot,
+  a fixed share, night ending it kindly, no turn to the camera at home): 40 caught. Left: the redundant night guard (the
+  pair is caught), and the hop's height left in at one seed set of four, where the second measuring (`_recheck`) now
+  places the hider again (its worst share 0.75 of the asked one, the honest game's worst on 80 parks 0.79: too close to
+  draw a line between). "Faces him there" first passed its mutant: the hider ran home towards the camera anyway, so the
+  test now turns it sideways while it is held.
+
+The re-review (a fourth fresh reviewer, of the fixes above) found that three of them were half done:
+- **A fix for "no spot" that only covered the line the review named.** The ladder's rustle read `h.spot` a few calls
+  later and would have thrown; the test called only `_hide`. A crash fix needs its test to run what comes *after* the
+  fixed line too (here: the whole hint ladder for that hider).
+- **A flag that is true whenever the case it guards happens is no check.** `sniffBlocked = to ? 0 : 4` made "nowhere
+  free only when all four block" a tautology, and a `_blocks` that always says yes passed every check. It now counts
+  what `_blocks` really says, and the test asks the rule itself (between the camera and a hider: blocks; behind them all:
+  does not). "It walks at least once" was the first try, and was false: on one park in four every side blocks.
+- **The nightly's "10 seeds" did not reach the file that needed them.** hide.test.mjs builds its own parks and reads
+  `SEED` (an offset), not `SEEDS`; the runner now runs a file marked `@seeds-by-offset` again at SEED=10, 20, 30.
+- **The same trap twice**: an inline `//` comment swallowed `moved:` and `peeks:` in a check's report. Put a comment on
+  its own line inside object literals.
+- **A strip rule on the box was not a rule on what shows**: a box a quarter under the strip could show mostly there.
+  The measure now takes a mask (`measure(G, target, w, probe, mask)`) and counts what shows inside it.
+- The live server serves the working tree: edits made while the full suite ran were tested by its later sections (the
+  hide and seek phone step ran on the new code and failed: a peek accepted at 0.39 of its head showed 0.33 with the
+  head turned; the game now wants 0.45, `PEEK_SURE`). Re-run the sections a change touches once the code is final.
+- **The test kit's own drawing had its faces backwards** (tools/sim/lib-hide.mjs, found while building a park for the
+  strip's test): it took a mesh's mirroring from the whole view-projection matrix, whose determinant is always negative
+  for a perspective camera, so every one-sided mesh drew only its back faces and a wall facing the camera drew nothing.
+  Closed bodies (dinosaurs, rocks) look the same from either side, so every check had passed and kept passing; one
+  check moved (a recheck margin) once it was right. A test tool needs its own small test of a known picture: a plane in
+  front of the camera must hide what is behind it.
+- **The fourth review (of the fixes) found three more**, each now a node check that fails on the old code: a label
+  changed where the choice should have (`PEEK_SURE` marked a crouch "not showing" but still kept it over one that
+  showed), the hints aimed at a hider whose peek could never be seen, and a delayed walk that did not ask whether its
+  reason still held (found meanwhile). And one that made a whole check empty: in node the ✕ has no rectangle, so "nobody
+  under the ✕" never looked; the ✕ now has the place its CSS gives it, as the strip had. A rule that reads the page's
+  layout needs a node fallback *and* a check that the fallback is used, or the node twin passes by checking nothing.

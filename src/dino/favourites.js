@@ -479,6 +479,7 @@ const ACTS = {
     spot: (M, a, it, F) => standBeside(M.game, a, it, F, 0.62 + a.reach * 0.55 + 0.35),
     act(M, a, F, dt, P) {
       const G = M.game, it = F.it, t = F.t, m = a.model, PW = m.pawPose;
+      if (F.ate) { P.jaw = 0.2; P.lidL = 0.6; P.tailWag = 1; return t > 4.9; } // (eaten: no new cone after it, #184's review)
       if (!F.cone) { // where the paw will come down: the paw foot as it stands now
         const L = m.legs.find((l) => l.kind === (PW.leg === 'arm' ? 'fore' : PW.leg) && l.side === PW.side) ?? m.legs[0];
         const fw = L.footBone.getWorldPosition(new V3());
@@ -522,7 +523,7 @@ const ACTS = {
         return false;
       }
       if (once(F, 'yum', 4.6)) {
-        M.drop(F, 'cone');
+        M.drop(F, 'cone'); F.ate = true;
         a.data.needs.food = Math.min(1, a.data.needs.food + 0.15);
         G.fx.hearts(a.bubbleAnchor(), 2);
         a.play(Math.random() < 0.5 ? 'burp' : 'giggle', true);
@@ -546,12 +547,12 @@ const ACTS = {
         P.headDown = 0.9 * ramp(t, 0, 0.5); P.tailWag = 0.8;
         return false;
       }
-      if (!F.bone) { // … and up it comes (the bone on the ground goes: the one in its mouth is its own)
+      if (!F.bone && !F.put) { // … and up it comes (the bone on the ground goes: the one in its mouth is its own; once put back it stays there)
         F.bone = makeBoneMesh(); F.k = [0.42, 0.55, 0.68][a.stage]; F.bone.scale.setScalar(F.k);
         G.scene.add(F.bone); it.obj.userData.held = 1;
         G.audio.sfx('boop', { gain: 0.6 }); a.say('happy', 0.1);
       }
-      F.bone.position.copy(mouth); F.bone.position.y -= BONE.r0 * F.k * 0.6; F.bone.rotation.set(0, a.heading, 0.12 * Math.sin(t * 5));
+      if (F.bone) { F.bone.position.copy(mouth); F.bone.position.y -= BONE.r0 * F.k * 0.6; F.bone.rotation.set(0, a.heading, 0.12 * Math.sin(t * 5)); }
       if (t < 6.4) { // down it lies, the bone between its jaws, gnaw gnaw, and the tail goes thump thump
         P.crouch = ramp(t, 0.9, 1.6); P.tailWag = 1; P.lidL = 0.55;
         const u = (t - 1.8) / 0.55, n = Math.floor(u);
@@ -562,7 +563,7 @@ const ACTS = {
         if (once(F, 'purr', 4.6)) a.say('purr');
         return false;
       }
-      if (once(F, 'back', 6.4)) { M.drop(F, 'bone'); it.obj.userData.held = 0; it.wob = Math.max(it.wob, 0.4); G.audio.sfx('tap', { gain: 0.5 }); a.play('wake', true); } // put back, a good stretch
+      if (once(F, 'back', 6.4)) { M.drop(F, 'bone'); F.put = true; it.obj.userData.held = 0; it.wob = Math.max(it.wob, 0.4); G.audio.sfx('tap', { gain: 0.5 }); a.play('wake', true); } // put back, a good stretch
       P.tailWag = 1; P.jaw = 0.25;
       return t > 8.2;
     },
