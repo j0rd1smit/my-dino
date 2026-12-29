@@ -99,4 +99,5 @@ not bugs. Baseline: 41.6 min local, 26 min CI, about 53 noise causes against 24 
 
 - **The CI gate.** CLAUDE.md says a new feature gets a full-suite step, not a gate step; that rule was made for slow
   browser steps. With level 1 and 2 in node, most new checks could run at every push in a few minutes. Change the rule?
-- **A new dev dependency**, happy-dom (tests only; nothing is shipped to the game).
+- **A new dev dependency**, happy-dom (tests only; nothing is shipped to the game). *Taken on 29 Dec 2026* (the owner:
+  "i leave it up to you to decide"): added, with `npm run test:node` in the CI gate (5 s); easy to take out again.
