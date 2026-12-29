@@ -520,7 +520,8 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
    in `end`); the decoration hides its own while `userData.held` is set, and `end` clears it too.
    The second wave (December 2026): the stepping stones hop the dinosaur along five spots of one decoration
    (`stoneAt(it, i)` from `stoneXZ` in decor.js; each landing `F.spot.copy(a.pos)`, or `behave` pulls it back to
-   the spot it started from), and the fruit tree's act drives the decoration (`userData.pull` 0 … 1 bends the
+   the spot it started from; a nest or a gift box on a stone means no visit now, at one end it starts from the other,
+   and the hop off the far end goes on or to a side, never into one: `stonesOff`, #203), and the fruit tree's act drives the decoration (`userData.pull` 0 … 1 bends the
    branch down; `null` lets it spring back, so `end` clears it). A decoration of several parts in a row can list
    `userData.spots` ([x, z] in its own space): `Decor.pick` tests a ball round each instead of one round the middle
    (one big ball for the row stole taps meant for its neighbours). The tap passes its ray on (`Decor.poke(it, ray)`,
@@ -887,7 +888,8 @@ offers. `coach.log` (the last 200 shows) and `coach.stats` (hand-seconds) are fo
 
 **Feeding and the bubble as "show me" (#134).** (`Coach.poke` is "show me": a hand on the screen for something else
 ends at once, so the one he asked for comes within a second; `G.hint`'s poke for a waiting box passes `tap = false` and
-takes nobody's screen. Found by the coach's node port, December 2026.) A park food wish with its pocket open: the cue is a
+takes nobody's screen, and a tap asking for a hand that cannot come (learned, or resting this visit) leaves the one on
+the screen alone. Found by the coach's node port and its review, December 2026.) A park food wish with its pocket open: the cue is a
 `glide` from `.pocket .item.want` (`_pocketItems('food')` puts the food a park wish asks for first and
 rings it) to `{actor}`; with food in his hand a `move` glide from the food on the palm (`heldPoint`:
 `hud.heldEl`'s canvas; the palm takes no touch, so it is never "on top") to the asker. `hud.setHeld`

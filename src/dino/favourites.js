@@ -88,6 +88,20 @@ function passingOf(G, a, p) {
     && !(G.items?.tramps ?? []).some((o) => !o.gone && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.radius + a.radius * 0.7 + 0.1);
 }
 
+/**
+ * Where the Dilophosaurus hops off the far end of its stones (dir: +1 along the row's own x): on along the row, else off to
+ * either side; the first that is not in a nest or a gift box. null: nowhere free (#203, its review: the last hop landed
+ * in a nest past the end).
+ */
+function stonesOff(G, a, it, dir) {
+  const ax = axisOf(it), last = stoneAt(it, dir > 0 ? STONES.n - 1 : 0), side = new V3(ax.z, 0, -ax.x);
+  for (const [d, k] of [[ax, dir * (STONES.gap + a.radius)], [side, STONES.r + a.radius], [side, -(STONES.r + a.radius)]]) {
+    const q = G.world.clamp(last.clone().addScaledVector(d, k), a.radius * 0.6);
+    if (passingOf(G, a, q)) return q;
+  }
+  return null;
+}
+
 function standBeside(G, a, it, F, dist) {
   const c = it.pos, sx = a.pos.x <= c.x ? -1 : 1;
   const dirs = [[sx, -0.3], [-sx, -0.3], [sx, 0.3], [-sx, 0.3], [0, 1], [-c.x, -c.z], [sx, -1], [-sx, -1]]; // (the last two, in front of it, only when every other side is taken)
@@ -663,7 +677,10 @@ const ACTS = {
       const ax = axisOf(it), G = M.game, back = STONES.gap + a.radius * 0.4;
       const ends = [-1, 1].map((sd) => { const p = stoneAt(it, sd < 0 ? 0 : STONES.n - 1).addScaledVector(ax, sd * back); const q = G.world.clamp(p.clone(), a.radius * 0.6); return { sd, p, q, d: a.distTo(p), out: q.distanceTo(p) }; });
       ends.sort((x, y) => (x.out > 0.15) - (y.out > 0.15) || x.d - y.d);
-      const e = ends.find((x) => passingOf(G, a, x.q)); // (a nest or a gift box at an end: the other end; at both, no visit now, later: #126, #203)
+      // (a nest or a gift box at an end: the other end, so long as the hop off past its far end is free too; on a stone, or
+      // at both ends: no visit now, later. #126, #203)
+      for (let i = 0; i < STONES.n; i++) if (!passingOf(G, a, stoneAt(it, i))) return null;
+      const e = ends.find((x) => passingOf(G, a, x.q) && stonesOff(G, a, it, -x.sd));
       if (!e) return null;
       F.dir = -e.sd; // (+1: it hops along the row's own x)
       F.face = Math.atan2(ax.x * F.dir, ax.z * F.dir);
@@ -698,7 +715,7 @@ const ACTS = {
         a.say('happy', 0.3); G.fx.stars(a.bubbleAnchor(), 3);
       }
       if (t < tEnd + 0.9) { P.jaw = 0.35; P.lidL = 0.6; P.tailWag = 1; return false; }
-      if (once(F, 'off', tEnd + 0.9)) { F.from = a.pos.clone(); F.to = G.world.clamp(a.pos.clone().addScaledVector(axisOf(it), F.dir * (STONES.gap + a.radius)), a.radius * 0.6); }
+      if (once(F, 'off', tEnd + 0.9)) { F.from = a.pos.clone(); F.to = stonesOff(G, a, it, F.dir) ?? G.world.clamp(a.pos.clone().addScaledVector(axisOf(it), F.dir * (STONES.gap + a.radius)), a.radius * 0.6); } // (on, or to a side: something set down meanwhile)
       const k = ramp(t, tEnd + 0.9, tEnd + 1.35);
       leap(a, F.from, F.to, k, H, 0, a.hopHeight * 0.5);
       F.spot.copy(a.pos);

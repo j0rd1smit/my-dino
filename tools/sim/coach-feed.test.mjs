@@ -175,6 +175,39 @@ part('bubble-over', async () => {
     { tile, was, open: G.hud.open, t: t == null ? null : r2(t - t0), L });
 });
 
+// ---- but when the hand he asked for cannot come (feeding learned: no glide any more), the hand on the screen stays: a
+// pile's hand was cut and nothing came in its place for 8 s (the review of the poke fix)
+part('learned-keeps', async () => {
+  const H = await open(), { G } = H, C = G.coach;
+  G.save.learn.feed = 3;
+  const { a } = hungry(G);
+  const p = G.items.spawnPoop(a.pos.clone().setX(a.pos.x - 1.8)); if (p) { p.phase = 'sit'; p.age = 6; }
+  const showing = H.until(() => /^poop#/.test(C.showing?.key ?? '') && !!bubbleOf(G, a) && !a.busy, 15);
+  const was = C.showing?.key ?? null, b = bubbleOf(G, a);
+  if (b) tap(H, b.sx, b.sy);
+  H.step(0.05);
+  const after = C.showing?.key ?? null;
+  note('…"with feeding learned, a tap on a hungry one\'s bubble leaves a pile\'s hand on the screen" (no glide would come in its place)',
+    showing && !!b && /^poop#/.test(was ?? '') && after === was, { showing, was, after, open: G.hud.open });
+});
+
+// ---- the same with the present learned and a box waiting: the bubble tap asks for the box, whose hand cannot come
+part('present-learned-keeps', async () => {
+  const H = await open(), { G } = H, C = G.coach;
+  G.save.learn.present = 2;
+  const { a } = hungry(G);
+  G.openPresent = () => {};
+  G.here.pending = { kind: 'gift', sp: [] };
+  G._landPresent(G.here.pending, false, a.pos.clone().setX(a.pos.x + 2.2));
+  H.until(() => G.present?.prop.landed, 4);
+  const tile = H.until(() => /^feed:tile/.test(C.showing?.key ?? '') && !!bubbleOf(G, a), 20);
+  const was = C.showing?.key ?? null, b = bubbleOf(G, a);
+  if (b) tap(H, b.sx, b.sy);
+  H.step(0.05);
+  note('…"with the present learned and a box waiting, a tap on the bubble leaves the food tile\'s hand on the screen"',
+    tile && !!b && /^feed:tile/.test(was ?? '') && C.showing?.key === was, { tile, was, after: C.showing?.key ?? null });
+});
+
 // ---- but the game's own poke (a care wish acting out while a box is on its way: G.hint) leaves a showing hand alone
 part('hint-keeps', async () => {
   const H = await open(), { G } = H, C = G.coach, { a } = hungry(G);

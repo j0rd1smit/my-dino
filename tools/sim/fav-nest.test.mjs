@@ -48,8 +48,13 @@ for (const seed of seeds()) {
         else {
           // (on the ground: a spot up on its thing has a height, and the distance in space once hid a spot in the nest)
           const gap = s2 ? r2(Math.hypot(s2.x - s1.x, s2.z - s1.z)) : null, clear = !!s2 && gap > 0.8 + a.radius * 0.6;
-          const went = clear && until(() => FV.visits > v1, 60);
-          r = { ...r, s1: f2(s1), s2: s2 && f2(s2), gap, need: r2(0.8 + a.radius * 0.6), clear, went, ok: clear && went };
+          // (and the whole visit watched, not only where it stands: the stones' last hop landed in the nest past the far end,
+          // the review of #203. Closest ground distance from its middle to the nest's, while it plays with its thing)
+          let near = 1e9;
+          const went = clear && until(() => { if (a.state === 'fav') near = Math.min(near, Math.hypot(a.pos.x - nest.pos.x, a.pos.z - nest.pos.z)); return FV.visits > v1; }, 60);
+          // (a nest put on the thing itself, as this test puts it where the T. rex stands at its rock: it plays on its thing)
+          const overlap = Math.hypot(nest.pos.x - thing.pos.x, nest.pos.z - thing.pos.z) < 0.8 + (thing.solid ?? 0);
+          r = { ...r, s1: f2(s1), s2: s2 && f2(s2), gap, need: r2(0.8 + a.radius * 0.6), clear, went, near: r2(near), overlap, ok: clear && went && (overlap || near >= 0.8) };
         }
         G.obstacles.splice(G.obstacles.indexOf(nest), 1);
       }
@@ -57,6 +62,37 @@ for (const seed of seeds()) {
     rows.push(r);
   }
 }
+// The stepping stones (#203 and its review) in two more parks a seed: a nest just past the near end (the stones are free,
+// it may stand there, so it goes from the far end and hops off to a side, never into the nest), and a nest on the middle
+// stones (no visit now). Its closest ground distance to the nest while it plays: at least the nest's radius.
+const stones = [];
+for (const seed of seeds()) {
+  for (const where of ['past the end', 'on the stones']) {
+    const sp = 'dilophosaurus', F = SPECIES[sp].favourite;
+    const H = await makeGame({ save: save(sp, seed), seed, params: 'calm=weather,games' }), { G, until } = H, a = G.actors[0];
+    G.wishes.off = true; G._checkMeter = () => {};
+    until(() => G.mode === 'play' && !G.rewards.active && G.arrivals.length === 0, 20);
+    const it = G.decor.has(F) ? G.decor.list.find((d) => d.id === F) : G.decor.add(F);
+    until(() => it.pop >= 0.9, 5);
+    const FV = G.favourites;
+    a.stop(); a.setState('idle'); a.idleFor = 1e9; a.favNow = true; a.cool.fav = 0;
+    FV.go(a); const s1 = a.fav?.spot?.clone(); FV._end(a.fav); a.fav = null; a.stop(); a.setState('idle'); a.idleFor = 1e9;
+    if (!s1) { stones.push({ seed, where, s1: null }); continue; }
+    const ax = new (s1.constructor)(Math.cos(it.obj.rotation.y), 0, -Math.sin(it.obj.rotation.y));
+    const out = Math.sign(ax.x * (s1.x - it.pos.x) + ax.z * (s1.z - it.pos.z)) || 1; // (which way the near end lies)
+    const pos = where === 'on the stones' ? it.pos.clone().setY(0) : s1.clone().setY(0).addScaledVector(ax, out * 0.9);
+    const nest = { pos, radius: 0.8, test: true }; G.obstacles.push(nest);
+    a.favNow = true; a.cool.fav = 0;
+    const v1 = FV.visits, g2 = FV.go(a);
+    let near = 1e9;
+    const went = !!g2 && until(() => { if (a.state === 'fav' || a.state === 'tofav') near = Math.min(near, Math.hypot(a.pos.x - pos.x, a.pos.z - pos.z)); return FV.visits > v1; }, 60);
+    G.obstacles.splice(G.obstacles.indexOf(nest), 1);
+    stones.push({ seed, where, go: !!g2, went, near: r2(near), ok: where === 'on the stones' ? !g2 : went && near >= 0.8 + a.radius * 0.6 });
+  }
+}
+check(`the stepping stones (#203): with a nest just past the near end it goes from the far end and hops off to a side, never within the nest's reach; with a nest on the stones it does not go now (${stones.length} parks)`,
+  stones.length === 2 * seeds().length && stones.every((r) => r.ok), stones);
+
 const bad = rows.filter((r) => !r.ok);
 check(`favourite things (#126, #203): with a nest where it would stand, every species (${SPECIES_IDS.length}) stands on another side and still uses its thing, or does not go now; never into the nest (${rows.length} parks; ${rows.filter((r) => r.noSpot).length} with no other side)`,
   rows.length === SPECIES_IDS.length * seeds().length && !bad.length, bad.length ? bad : rows.filter((r) => r.noSpot));
