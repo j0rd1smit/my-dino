@@ -133,6 +133,17 @@ first session).
   head where the camera draws it, the dressed card's pixels, the sounds, the menu and boards on a phone and a tablet,
   the rings row's place and hide and seek's buttons; `smoke-games-connect4.mjs` keeps the drawn counters and badge
   (the games section: 53 s with connect four). `tools/skill-sim.mjs` runs in `npm run check`, not here.
+  - The pointing hand (29 Dec 2026): `tools/sim/coach.test.mjs` (16 checks), `coach-feed.test.mjs` (10) and
+    `coach-screens.test.mjs` (21), each check failing on a mutant of its rule (48 mutants, none survived) and passing
+    on 10 seeds (about 11 s in `run.mjs` at 3 seeds). `tools/smoke-coach.mjs` went from 492 to 185 lines and from 44 to
+    17 checks, 65 s → 23 s (local): it keeps the drawn places (the hand at a button as it pops in and its glow, at the
+    food picture and the palm, inside the door, the binoculars' button, their ring, the ✕ and the sun), the ✕ itself
+    (red, its size and place on a tablet and a phone, the album's) and real taps on the drawn ✕, a tile and the park.
+    Four of its old checks could not fail on the rule they named (lines of the old file): 113 (no hand once feeding is
+    learned: the leftover food ended the wish within a second), 277 (at most three slide hands a look: the way-out
+    rule stopped it after one), 424 (the pile does not hold back the moon: it allowed 30 s, and a hold is 25) and 391
+    (the sun's hand after 10 s untouched: held back by the sun not being ready yet). Their node twins can fail: each
+    is caught by its mutant.
 - Limits of node: no layout (`getBoundingClientRect` is zero), no pixels, no CSS animations (`animate` finishes at
   once), no sound, no real reload; `setTimeout` in game code runs on node's real timers, not the test's steps; games made
   one after another in one file share the modules' own state (`notes/learnings.md`). `untilAsync` waits for a module or
