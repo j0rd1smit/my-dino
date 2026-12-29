@@ -167,6 +167,11 @@ not bugs. Baseline: 41.6 min local, 26 min CI, about 53 noise causes against 24 
 - 29 Dec 2026, after wave 1 (step 4): 29.4 min local (from 39.8 that morning), 559 browser checks (from 684); the node
   tests 175 checks in 49 s at 3 seeds (the gate), 254 in 110 s with SEEDS=10 (the nightly; hide and seek, which builds
   its own parks, runs four times there: `@seeds-by-offset` in tools/sim/run.mjs).
+- 29 Dec 2026, after waves 2–4 (the story's modules, the games lab, the coach, the last flaky steps: #179, #197): **13.1 min
+  local** for the full browser suite (from 29.4 that morning and 41.6 at the start), 175 browser checks (from 684),
+  no waits that ran out. Per section: story 228 s, games 214, voice 165, touch 43, places 31, coach 22, scenarios 21,
+  the rest under 15 each. The node tests: 50 files, 592 checks in about 3 minutes at 3 seeds. What stays in the browser:
+  what is drawn (pixels, layout on phone and tablet shapes) and one end-to-end walk per feature with real pointer events.
 
 ## Decisions for the owner
 
