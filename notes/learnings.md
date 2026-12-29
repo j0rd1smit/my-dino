@@ -2678,3 +2678,21 @@ The re-review (a fourth fresh reviewer, of the fixes above) found that three of 
   reason still held (found meanwhile). And one that made a whole check empty: in node the ✕ has no rectangle, so "nobody
   under the ✕" never looked; the ✕ now has the place its CSS gives it, as the strip had. A rule that reads the page's
   layout needs a node fallback *and* a check that the fallback is used, or the node twin passes by checking nothing.
+
+## The kite and the toy cap in node: two browser steps that checked nothing (#184, #202, 29 Dec 2026)
+
+- **"By itself it pays nothing" passed whatever the game paid** (the kite, #107). The test ran the self-flight right
+  after the brought one, by the same dinosaur, whose cool-down for play pay was still running: a game that paid every
+  flight passed too. A mutant (pay every flight) survived until the twin cleared the cool-down first. A "nothing
+  happens" check needs one setup in which the thing *would* happen without the rule it tests.
+- **"Never one still sounding (the drum)" passed only because of the drum's idle clock**, which stands at 0 while it
+  sounds, so "untouched longest" alone kept it. The beat rule in `_inUse` matters only when the drum is the one toy free
+  to go; the twin now builds that case (the others wished for). A guard that is backed up by another rule needs a case
+  in which the other rule does not help.
+- **The kite flake (#202) was a real bug**, found at the tenth seed in node: a dinosaur on its way to the kite's
+  handle was held off by one standing still there, came no nearer, gave up after 12 s, and nobody flew. The tug rope
+  had the rule already (near enough and no nearer for 2 s: take it from where you stand); the kite now has it too. A
+  rule written once for one toy's walk is worth looking for in the others.
+- **The mutant runner counted a crash as a survivor**: a mutant that sent the wrong toy home made the next step crash
+  on the missing toy, so no line said `FAIL`. A crash is caught too (a non-zero exit); the twins now record a missing
+  toy as a failed row instead of crashing, so the report says what went wrong.

@@ -106,6 +106,11 @@ first session).
   and a few twins had gone weaker than the step they replaced. Twins still weaker than their browser step, on purpose:
   the toy cap's idle time is set by hand (not waited for), the old-save twins run `migrate` and the load, not the page's
   `loadSave` from storage, and the toy box strip is fixed at 100 px in node (its real place: the touch step above).
+- **Step 4, wave 2** (29 Dec 2026, started): the story's game logic to node, in four stretches (lib-story.mjs is its kit:
+  a new game from the egg, wishes, taps on a dinosaur or an element, a resize, a reload from the save). Alongside, the
+  inline kite and toys sections went: `tools/sim/kite.test.mjs` (it found #202, a real bug: a runner held off the handle
+  gave up and nobody flew) and `tools/sim/toys-cap.test.mjs`, each check failing on a mutant and passing on 10 seeds;
+  both found a browser step that passed whatever the game did (`notes/learnings.md`).
 - Limits of node: no layout (`getBoundingClientRect` is zero), no pixels, no CSS animations (`animate` finishes at
   once), no sound, no real reload; `setTimeout` in game code runs on node's real timers, not the test's steps; games made
   one after another in one file share the modules' own state (`notes/learnings.md`). `untilAsync` waits for a module or

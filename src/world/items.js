@@ -2118,7 +2118,7 @@ export class Items {
 
   _kiteSend(k, a) {
     k.claimedBy = a; k.fan = null;
-    a.stop(); a.toy = k;
+    a.stop(); a.toy = k; a._kiteNear = null;
     if (a.emote) { a.emote.end?.(a); a.emote = null; a.emoteQueue.length = 0; } // (straight off: no hop first)
     const dir = _v.set(a.pos.x - k.spoolAt.x, 0, a.pos.z - k.spoolAt.z);
     if (dir.lengthSq() < 0.01) dir.copy(k.dir);
@@ -2153,7 +2153,15 @@ export class Items {
     const G = this.game, k = a.toy;
     P.tailWag = 1;
     if (a.state === 'tokite') {
-      if (!k || k.gone || k.type !== 'kite' || k.claimedBy !== a || a.stateT > 12) { if (k?.claimedBy === a) k.claimedBy = null; a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; }
+      if (!k || k.gone || k.type !== 'kite' || k.claimedBy !== a || a.stateT > 12) { if (k?.claimedBy === a) k.claimedBy = null; a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; return; }
+      // held off the spool (one standing still there keeps it at its personal space's edge): near enough and no nearer
+      // for 2 s, it takes the spool from where it stands, as the tug rope's runner does (#202: a grown T. rex stopped
+      // 0.45 m short, gave up after 12 s, and nobody flew); a roar or a sneeze on the way is no standing still
+      const T = a.target, d = T ? Math.hypot(T.x - a.pos.x, T.z - a.pos.z) : 0;
+      if (T && d < 1.2 + Math.min(0.8, a.sepR + a.sepOff)) {
+        if (a._kiteNear == null || d < a._kiteNear - 0.1 || a.emote) { a._kiteNear = Math.min(d, a._kiteNear ?? d); a._kiteNearT = a.stateT; }
+        else if (a.stateT - a._kiteNearT > 2) { const cb = a.onArrive; a._kiteNear = null; a.stop(); cb?.(); }
+      }
       return;
     }
     if (!k || k.gone || k.type !== 'kite' || k.carrier !== a || !a.kiteLoop) { a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; return; }
