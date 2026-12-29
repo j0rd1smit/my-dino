@@ -2699,6 +2699,11 @@ The re-review (a fourth fresh reviewer, of the fixes above) found that three of 
   while it still gets nearer, at its spot when nothing is in the way. One case is left on purpose: the zone is sized by
   the runner, so a big one frozen on the spot of a big runner (a grown T. rex on a grown Triceratops's) holds it just
   outside and it gives up after 12 s; by day nothing stands still that long, and the next tap sends one again.
+- **A check that sees one case a seed reaches only as many cases as seeds** (#203): the story's #126 check ("a nest where
+  it would stand") took the species from the seed, so ten seeds saw ten of the sixteen favourite things, and the
+  Dilophosaurus' stepping stones, the one that ignored the rule, were never tried. `tools/sim/fav-nest.test.mjs` tries
+  every species on every seed (8 s). The same check measured "clear of the nest" with `distanceTo`, in space: a spot up
+  on its thing has a height, which can hide a spot inside the nest on the ground. Distances on the ground are `hypot(x, z)`.
 - **The mutant runner counted a crash as a survivor**: a mutant that sent the wrong toy home made the next step crash
   on the missing toy, so no line said `FAIL`. A crash is caught too (a non-zero exit); the twins now record a missing
   toy as a failed row instead of crashing, so the report says what went wrong.

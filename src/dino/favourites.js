@@ -663,7 +663,8 @@ const ACTS = {
       const ax = axisOf(it), G = M.game, back = STONES.gap + a.radius * 0.4;
       const ends = [-1, 1].map((sd) => { const p = stoneAt(it, sd < 0 ? 0 : STONES.n - 1).addScaledVector(ax, sd * back); const q = G.world.clamp(p.clone(), a.radius * 0.6); return { sd, p, q, d: a.distTo(p), out: q.distanceTo(p) }; });
       ends.sort((x, y) => (x.out > 0.15) - (y.out > 0.15) || x.d - y.d);
-      const e = ends[0];
+      const e = ends.find((x) => passingOf(G, a, x.q)); // (a nest or a gift box at an end: the other end; at both, no visit now, later: #126, #203)
+      if (!e) return null;
       F.dir = -e.sd; // (+1: it hops along the row's own x)
       F.face = Math.atan2(ax.x * F.dir, ax.z * F.dir);
       return e.q;

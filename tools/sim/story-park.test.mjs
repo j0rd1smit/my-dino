@@ -397,7 +397,7 @@ for (const seed of seeds()) {
           const g2 = FV.go(a), s2 = a.fav?.spot;
           if (!g2 && !a.fav) r = { s1: f2(s1), noSpot: true, went: true }; // (every side taken, as near the fence: it does not go now, never into the nest)
           else {
-            const clear = !!s2 && s2.distanceTo(s1) > 0.8 + a.radius * 0.6;
+            const clear = !!s2 && Math.hypot(s2.x - s1.x, s2.z - s1.z) > 0.8 + a.radius * 0.6; // (on the ground: a spot up on its thing has a height)
             r = { s1: f2(s1), s2: s2 && f2(s2), clear, went: clear && until(() => FV.visits > v1, 60) };
           }
           G.obstacles.splice(G.obstacles.indexOf(nest), 1);
