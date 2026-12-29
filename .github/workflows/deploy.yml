@@ -75,6 +75,8 @@ jobs:
           # the runner image ships Google Chrome; only if it ever does not, download Playwright's
           if command -v google-chrome >/dev/null; then echo "PW_CHANNEL=chrome" >> "$GITHUB_ENV"
           else npx playwright install --with-deps chromium; fi
+      - name: The real game in node (no browser, seeded, stepped by the test; seconds) – notes/testing.md
+        run: npm run test:node
       - name: Play the game (short smoke test; no second chance – a flaky step is a bug in the test)
         run: |
           node tools/serve.mjs > serve.log 2>&1 &

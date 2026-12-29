@@ -9,9 +9,11 @@
     "check": "node tools/check-site.mjs && node tools/opponent-sim.mjs && node tools/skill-sim.mjs && node tools/whois-sim.mjs && node tools/check-outfits.mjs && node tools/make-meta.mjs --check && node tools/save-compat.mjs && node tools/make-guide.mjs --check && node tools/make-voice.mjs --check",
     "test": "node tools/smoke.mjs",
     "test:quick": "node tools/quick-smoke.mjs",
+    "test:node": "node tools/sim/run.mjs",
     "shot": "node tools/shot.mjs"
   },
   "devDependencies": {
+    "happy-dom": "^15.11.7",
     "playwright": "^1.63.0"
   }
 }

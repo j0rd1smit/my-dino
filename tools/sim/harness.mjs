@@ -1,0 +1,98 @@
+// The node harness (#184, notes/testing.md): the real Game in plain node, no browser. happy-dom is the page, a stub
+// renderer draws nothing (tools/sim/hooks.mjs), a 2-D canvas that draws nothing. The game only moves when the test steps
+// it (no animation loop runs), Math.random is seeded, and performance.now is the test's clock: the same seed is the same
+// run, every time. What node cannot see stays a browser step: layout (no rectangles), pixels, CSS animations, sound,
+// the service worker, a real reload.
+//   const { G, step, until, ev, xy, clock } = await makeGame({ scenario: 'play-together', seed: 3 });
+import { Window } from 'happy-dom';
+import { readFileSync } from 'node:fs';
+
+const ROOT = new URL('../../', import.meta.url);
+const read = (p) => readFileSync(new URL(p, ROOT), 'utf8');
+
+// a 2-D context that draws nothing but answers what the game asks of one
+const ctx2d = () => new Proxy({}, {
+  get: (t, k) => {
+    if (k in t) return t[k];
+    if (k === 'getImageData' || k === 'createImageData') return (...a) => ({ data: new Uint8ClampedArray(4 * (a[2] || 64) * (a[3] || 64)), width: a[2] || 64, height: a[3] || 64 });
+    if (k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createPattern') return () => ({ addColorStop() {} });
+    if (k === 'measureText') return () => ({ width: 10 });
+    return typeof k === 'string' ? () => {} : undefined;
+  },
+  set: (t, k, v) => { t[k] = v; return true; },
+});
+
+const GLOBALS = ['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'location', 'history', 'HTMLElement', 'Element', 'Node', 'PointerEvent',
+  'MouseEvent', 'Event', 'CustomEvent', 'KeyboardEvent', 'getComputedStyle', 'innerWidth', 'innerHeight', 'devicePixelRatio', 'requestAnimationFrame',
+  'cancelAnimationFrame', 'Image', 'HTMLCanvasElement', 'DOMParser', 'matchMedia', 'screen', 'visualViewport', 'addEventListener', 'removeEventListener',
+  'dispatchEvent', 'Blob'];
+
+/** The seeded generator of src/engine/testflags.js's kind (mulberry32). */
+const seeded = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+
+/**
+ * A new game. save: a save object, or scenario: an id of dev/scenarios.json (its save, as `?try=` opens it). params: the
+ * page's query (the test flags; ?fixed=1 is implied: only the test steps the game).
+ */
+export async function makeGame({ save = null, scenario = null, seed = 1, w = 1024, h = 768, params = 'calm=weather,games&still=0' } = {}) {
+  const html = read('index.html').replace(/<script[\s\S]*?<\/script>/g, '');
+  const win = new Window({ url: `http://localhost:8123/?${params}&fixed=1`, width: w, height: h });
+  win.document.write(html);
+  const mk = win.document.createElement.bind(win.document);
+  win.document.createElement = (tag, ...r) => {
+    const el = mk(tag, ...r);
+    if (String(tag).toLowerCase() === 'canvas') { const c = ctx2d(); el.getContext = (k) => (k === '2d' ? c : null); el.toDataURL = () => 'data:,'; el.toBlob = (cb) => cb(null); }
+    return el;
+  };
+  for (const k of GLOBALS) Object.defineProperty(globalThis, k, { value: k === 'window' ? win : typeof win[k] === 'function' && /^[a-z]/.test(k) ? win[k].bind(win) : win[k], configurable: true, writable: true });
+  globalThis.self = win;
+  const stage = win.document.getElementById('stage');
+  stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: w, height: h, right: w, bottom: h, x: 0, y: 0 });
+  Math.random = seeded(seed);
+  const clock = { t: 1000 }; // (performance.now is the test's: a double tap is two numbers)
+  globalThis.performance.now = () => clock.t;
+  const { Game } = await import(new URL('src/game.js', ROOT).href);
+  const S = await import(new URL('src/engine/save.js', ROOT).href);
+  const { expandLadder } = await import(new URL('src/ladder.js', ROOT).href);
+  if (scenario) {
+    const sc = JSON.parse(read('dev/scenarios.json')).find((x) => x.id === scenario);
+    if (!sc) throw new Error(`no scenario "${scenario}" in dev/scenarios.json`);
+    save = JSON.parse(JSON.stringify(sc.save)); save.unlocked = expandLadder(save.unlocked);
+  }
+  const G = new Game({ canvas: stage, hudRoot: win.document.getElementById('hud'), save: save ? S.sanitize(S.migrate(save)) : S.freshSave(), params: new URLSearchParams(`${params}&fixed=1`) });
+  G.start();
+  const tick = () => { G.step(1 / 60); clock.t += 1000 / 60; };
+  /** The game goes on for `sec` game seconds. */
+  const step = (sec) => { for (let i = 0; i < Math.round(sec * 60); i++) tick(); G.hud.update(sec); };
+  /** Step until f() is true or `sec` game seconds have gone; returns whether it holds. */
+  const until = (f, sec) => { for (let i = 0; i < sec * 60; i++) { if (f()) return true; tick(); if (i % 8 === 7) G.hud.update(8 / 60); } return !!f(); };
+  /** A pointer event on the park at screen point (x, y). */
+  const ev = (type, x, y, id = 61) => stage.dispatchEvent(new win.PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: id, isPrimary: true, pointerType: 'touch', button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
+  /** A world point → screen point. */
+  const xy = (v) => { const c = v.clone().project(G.camera); return [(c.x + 1) / 2 * w, (1 - c.y) / 2 * h]; };
+  /**
+   * The park at rest for a test: no gifts, moments, games together, new wishes, squabbles or ouches; nothing lying about;
+   * every dinosaur idle, all but `keep` frozen. (What the browser steps each copy by hand; one place here.)
+   */
+  const quiet = (keep = null) => {
+    G._checkMeter = () => {}; G.save.settings.ouch = false; G.director.hold(1e9); G.fx.bubbleAt = () => null;
+    G.together.off = true; G.wishes.off = true; G.items.clear(); G._clearHeld(); G.squabble?.cancel(); G._visitDue = null;
+    for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
+    for (const x of G.actors) { x.data.ouch = null; if (x.emote) { x.emote.end?.(x); x.emote = null; } x.emoteQueue.length = 0; x.stop(); x.setState('idle'); x.idleFor = 30; x.frozen = !!keep && x !== keep; }
+    if (G.mode === 'visit') G.closeVisit?.();
+  };
+  /** A screen point on `a` that the game's own picking gives to `a` (aim and touch in the same frame), or null. */
+  const spotOn = (a) => {
+    const c = a.centre(new a.pos.constructor()), [x0, y0] = xy(c);
+    for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, -28], [0, 12], [20, -20], [-20, -20]]) if (G._pickActor(G._ray(x0 + dx, y0 + dy)) === a) return [x0 + dx, y0 + dy];
+    return null;
+  };
+  return { G, win, clock, step, until, ev, xy, quiet, spotOn, settle: () => { until(() => !G.presentFlying, 20); G.present = null; if (G.here) G.here.pending = null; } };
+}
+
+/** Silence the noise of a page without pictures (no icon renders in node). */
+export function hushConsole() {
+  const e0 = console.error;
+  console.error = (...x) => { if (!/icon render failed/.test(String(x[0]))) e0(...x); };
+  console.warn = () => {};
+}
