@@ -54,7 +54,12 @@ reaching a state, so every step that can should open the game already in that st
 `tools/fixtures/`), and later an official test hook that puts the park in a known, quiet state directly. A fixed seed
 mostly buys repeatability (fewer flaky checks); the speed comes from skipping the setup and from running in node.
 
-Each step keeps every existing case covered: a browser step stays until its node twin has been green for a week.
+Each step keeps every existing case covered. **A browser step is deleted as soon as its node twin is proven**: the node
+check fails on a mutant (the game rule it guards switched off or broken by hand, then put back) and passes on 10 seeds.
+(Until 29 Dec 2026 the rule was a week of green nightlies; the owner then asked to move #184 up: "browser suite only for
+layout and end to end — this is becoming more and more pressing".) What stays in the browser: layout and rectangles,
+pixels, CSS animations, sound, the service worker, a real reload, and a few end-to-end walks (boot, hatch, feed, the
+first session).
 
 1. **Waits that run out say so; seconds per check; a JSON result per run.** *Tests only.* A wait that runs out prints
    `WAIT-TIMEOUT` and fails the step (or is counted in the summary where the wait is optional by design). Budgets in
