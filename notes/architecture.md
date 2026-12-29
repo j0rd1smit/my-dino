@@ -2075,7 +2075,7 @@ A new game shows the star meter, the gear and the food button (why and when: `no
   `PERCH` a broad flat stone), side on (`yaw + 1.35`) so the sail shows; its head is a child group that turns.
   Tested in node by tools/sim/sights.test.mjs (part 2; it was the browser section `sights2`, ~50 s): each comes on its
   time where it lives (valley → Dimetrodon only; jungle, beach, snow), not at night nor while a box flies in, is found
-  and pays its first star. Part 1 has the first five and the clock's rules (the story's `sightSteps` until it goes).
+  and pays its first star. Part 1 has the first five and the clock's rules (they were the story's `sightSteps`, `tools/smoke-sights.mjs`, gone).
 - **A repeat find pays only on the free-play clock** (#112 §4): `_found` gives a star for a
   sight he found before only when `G.freeStarT <= 0`, and restarts it (`FREE_STAR`, 30 s), so
   panning between two known sights is no star farm. A first find pays as before.

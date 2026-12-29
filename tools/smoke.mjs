@@ -9,7 +9,6 @@ import { togetherSteps } from './smoke-together.mjs';
 import { runTug } from './smoke-tug.mjs';
 import { runToys2 } from './smoke-toys2.mjs';
 import { runTouch } from './smoke-touch.mjs';
-import { sightSteps } from './smoke-sights.mjs';
 import { binocSteps } from './smoke-binoc.mjs';
 import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
@@ -83,7 +82,7 @@ await section('story', async () => {
 // everything on the way; its game rules are node tests now (tools/sim/story-*.test.mjs and finger.test.mjs, each failing
 // on a mutant of its rule). What stays here is what node cannot see: the boot, a child's fingers on what is drawn, layout
 // and rectangles, CSS, pixels, real reloads, the transfer link, the service worker, full screen, a phone held upright, the
-// start screen; and the steps that have no node twin yet (the binoculars' handling, the later sights, the games together).
+// start screen; and the steps that have no node twin yet (the binoculars' handling, the games together).
 // Each chapter opens the park it needs (a new game, a save of its own put in localStorage before the page loads, or a
 // scenario of dev/scenarios.json) instead of playing up to it. Every wait is on the game's clock, except where a comment
 // says it is about the page.
@@ -178,8 +177,9 @@ await until('window.game && window.game.started');
 check('transfer link restores the park', await state('game.actors.length') === before && await state('game.decor.has("nest")') && await state(`game.save.sights.join() === ${JSON.stringify(sights)}`), `(${sights})`);
 lap('a new game, its reloads and the transfer link');
 
-// ---- the binoculars' handling (#138, #136) and the later sights (#109): logic with no node twin yet, in a park of their
-// own (dev/scenarios.json "new-sight": a grown T. rex and a Triceratops kid; tools/smoke-binoc.mjs, tools/smoke-sights.mjs)
+// ---- the binoculars' handling (#138, #136): logic with no node twin yet, in a park of its own (dev/scenarios.json
+// "new-sight": a grown T. rex and a Triceratops kid; tools/smoke-binoc.mjs). The later sights (#109) are all game rules:
+// tools/sim/sights.test.mjs.
 await openTry('new-sight');
 await until('window.game && game.started && game.actors.length === 2', 30000);
 // (no later sight arrives while the binoculars are handled: the sights' steps set the play clock themselves)
@@ -187,9 +187,6 @@ await state('(game.save.settings.ouch = false, game.wishes.off = true, game._che
 await until('game.mode === "play"', 30000);
 await binocSteps({ page, state, until, check });
 lap('binoculars');
-await state('(game.save.playT = 0, game.save.sightAt = 0, 1)');
-await sightSteps({ page, state, until, check, alone: true }); // (alone: in a park of its own, with a real reload at its end)
-lap('sights');
 
 // ---- two dinosaurs (a T. rex kid and a Triceratops baby) on the page's 1024 × 768
 {
