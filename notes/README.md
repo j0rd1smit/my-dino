@@ -13,6 +13,7 @@ re-discovered. Update them in the same commit as the change they describe.
 | [dino-builder.md](dino-builder.md) | How the procedural dinosaurs are generated, rigged and animated; how to add a species |
 | [engine-review.md](engine-review.md) | The December 2026 review of time, events and ordering: why gifts landed in the close-up, the plan for a director and a story clock (line numbers are of commit 2129c02) |
 | [learnings.md](learnings.md) | Gotchas and things that were tried and did not work |
+| [testing.md](testing.md) | **How the tests are being rebuilt** (#184): where the minutes and the flakes go, the test pyramid, the steps; the three reviews in `tests-review/` |
 | [games/README.md](games/README.md) | Games with the dinosaurs (#157): a LAB (only in a test slot, `/?try=games`): the games table, memory and tic-tac-toe, the adaptive opponent; the design, its critique and the reviews |
 
 House rules:

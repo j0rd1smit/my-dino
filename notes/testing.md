@@ -1,0 +1,84 @@
+# Testing: the plan to make the tests fast and trustworthy (#184)
+
+The owner (29 Dec 2026): the tests "are just too flaky and slow", a bottleneck. Keep the test cases, but get "fast and
+high signal-to-noise" results from them. This file is the design. Three fresh reviewers looked at it first (read-only):
+their reports are in `tests-review/` (1: where the minutes and the flakes go, 2: which level each check belongs at,
+3: what in the game's own architecture makes it hard to test).
+
+## What they found (numbers of 29 Dec 2026)
+
+- **The full suite takes 41.6 min locally (median of 17 runs, `CPU=4`) and 26 min on CI.** The checks themselves are
+  almost free: half the steps take under a second and add up to 5 % of a run. The time goes into reaching states:
+  about 99 page loads (about 20 %), playing the long story up to a point, behaviour sampled at frame pace, and the game
+  simulating at the speed software WebGL can draw it.
+- **The full suite is mostly noise.** It was red in 20 of 27 runs since it got sections. About 1 failure cause in 5
+  was a real game bug. The rest: timing (about 40 %: aiming in one page call and acting in the next, wall-clock waits,
+  load), leftovers from earlier steps (about 16 %), wrong assertions, exact counts broken by new content. The one-minute
+  CI gate is healthy: 61 of 62 push runs green.
+- **Some checks pass for the wrong reason.** A wait that runs out is silent: `smoke-tug.mjs:270` waits 120 s for a tug
+  that never starts on CI, every night, and "a reload in the middle of a tug" then passes with no tug. About 198 other
+  `await wait()` calls and 28 `until(…).catch(() => {})` drop their timeout the same way.
+- **About 84 % of the checks need no browser.** By what they assert: pure rules 4 %, the game loop without drawing 63 %,
+  touch and camera geometry 17 %, layout and pixels 9 %, the real page end to end 6 %.
+- **The real game already runs in plain node**, with no game code change: happy-dom for the page, a stub renderer
+  (a loader hook), a 2-D canvas that draws nothing. Boot and a hatch in under a second; 300 game seconds in 1–1.7 s
+  (180–400× real time). Real pointer events on its canvas work. The ball-at-its-feet step that failed on 29 Dec ran 120
+  times in 2 s and never failed: the game's rule was right, the long page was not.
+- **What makes the game hard to test** (game code):
+  - One random stream for everything. `?seed=1` does not make a browser run repeatable: 58 % of the draws are three.js
+    object ids, 38 % particles, about 3.5 % gameplay, and some are drawn on the wall clock (the music, the album).
+    Doubling the particles moved the baby 3 m and changed its 5th wish.
+  - The game runs free between two test calls (0–0.4 game seconds per frame, depending on load).
+  - There is no official way to put the park at rest: the tests stub it by hand (`_checkMeter` 36×, 8 copies of a
+    `quiet()`, `.frozen` 87×, 257 reaches into private members). A copy that misses one thing is a flake (#185, #179).
+  - Input timing (double tap, pats, flicks) reads `performance.now()` and cannot be given a test clock.
+  - Some logic still ends on the wall clock: a trip ends on a page animation, the grown-ups' page closes after 60 s,
+    `SK.today()` reads the real date.
+
+## The target: a test pyramid
+
+| Level | What | Checks (est.) | Time (est.) | When |
+| --- | --- | ---: | --- | --- |
+| 1. Rules in node | pure functions: the level rule, deals, saves, the director's table, holidays | ~70 | < 30 s | on save, before push, CI gate |
+| 2. The real game in node | the game loop, wishes, walking, touch rules; each test its own fixture and seed | ~550 | ~1–2 min | before push, CI gate; nightly with 10 seeds |
+| 3. Browser, page opened in a known state | layout, what is on screen, buttons, pixels | ~75 | ~3–5 min | changed files before push, nightly |
+| 4. End to end | boot, hatch, a reload, the offline copy, sound | ~60 | ~6 min | the quick smoke at CI, the rest nightly |
+
+A full run would take about 12 minutes instead of 42, and the CI gate could hold some 600 checks in about 3 minutes
+instead of 11 in one. No retries; at night a failure is re-run 10 times alone, to tell a bug from a flake.
+
+## The steps, in order
+
+Each step keeps every existing case covered: a browser step stays until its node twin has been green for a week.
+
+1. **Waits that run out say so; seconds per check; a JSON result per run.** *Tests only.* A wait that runs out prints
+   `WAIT-TIMEOUT` and fails the step (or is counted in the summary where the wait is optional by design). Budgets in
+   game seconds. Fixes the tug false pass and gives the plan its before/after measure.
+2. **The node harness** (`tools/sim/`: happy-dom, the renderer stub, the canvas stub, a game-time clock for page
+   animations) and `npm run test:node`. *Tests only (one dev dependency: happy-dom).* First ports: the open flaky steps
+   (#179) and the #185 steps, then the pure checks out of the browser.
+3. **The story in chapters** cut at its 9 save reloads (about 104 of its checks already load their own save), and one
+   shared kit in `smoke-lib.mjs`: quiet the park, aim and touch in one call, the clock. *Tests only.*
+4. **Port module by module to node**, slowest and flakiest first (species2/3/4 sample on the wall clock; the games
+   lab's logic after the owner's play-test feedback has landed). *Tests only.*
+5. **Game seams**, small and behind test flags, nothing a child sees changes. *Game code: after the play-test feedback.*
+   - `?hold=1`: a frame never steps the game; only the test does.
+   - A random stream per system (gameplay apart from looks), with named dice a test can force.
+   - `game.quiet()` / `game.test.only()` instead of the hand-written stubs.
+   - One input clock, and the tap rhythm as a pure function.
+   - The trip and the page's idle close on game time; `SK.today()` honours `?date=`.
+   - `whatIsAt(x, y)` split out of the pointer handler, so aim and touch are one call (needs its own review).
+6. **The gates.** *Tests only, needs the owner.* The node tiers join the CI gate; the quick smoke runs with the seed and
+   fixed-step flags; `npm run test:changed` runs the steps that touch the changed files; the nightly re-runs failures
+   alone to classify them.
+
+## Measures
+
+Before and after each step: minutes per full run (local and CI), checks per minute, and failures per 100 runs that were
+not bugs. Baseline: 41.6 min local, 26 min CI, about 53 noise causes against 24 real ones per 100 local runs.
+
+## Decisions for the owner
+
+- **The CI gate.** CLAUDE.md says a new feature gets a full-suite step, not a gate step; that rule was made for slow
+  browser steps. With level 1 and 2 in node, most new checks could run at every push in a few minutes. Change the rule?
+- **A new dev dependency**, happy-dom (tests only; nothing is shipped to the game).
