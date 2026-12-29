@@ -1,12 +1,15 @@
 // How long does it take? A scripted child plays the real game (no drawing, twenty steps a
 // frame) and the minutes of play to every milestone are printed. Needs the dev server.
-//   node tools/pace.mjs [minutes=30] [runs=2] [profiles=keen,casual,ignoring]
+//   node tools/pace.mjs [minutes=30] [runs=2] [profiles=keen,casual,ignoring,watcher]
 //   SESSION=0 node tools/pace.mjs … ← one long session (default SESSION=5: the play is cut into sessions of five
 //                                      minutes; only the counting of empty sessions uses it since the areas)
 // The children:
 //   keen      answers every wish after about 5 s, opens presents at once, scoops, makes peace
 //   casual    answers half of the wishes, after about 12 s; taps and plays in between
 //   ignoring  never answers a wish: taps dinosaurs, pours food on the ground, throws the ball
+//   watcher   keen for 3 minutes, then hands off for 5 (no touch at all: he watches), and again (#154)
+// The dinosaurs' own games (tag, follow the leader, tug, pass, the seesaw: notes/game-loop.md "They play together")
+// are counted: how many a child sees, and for the watcher how soon the first comes after he lets go (#154).
 // Areas (notes/game-loop.md): a window that beckons (a nest waits there, or the baby lives there)
 // is followed like a wish (`travel`: how likely, after `react` seconds); now and then a child also
 // taps a window just to look (`wander`: minutes between such trips).
@@ -17,7 +20,7 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const [, , minutesArg = '30', runsArg = '2', profilesArg = 'keen,casual,ignoring'] = process.argv;
+const [, , minutesArg = '30', runsArg = '2', profilesArg = 'keen,casual,ignoring,watcher'] = process.argv;
 const MINUTES = +minutesArg, RUNS = +runsArg;
 const SKILL_N = (await import('../src/engine/save.js')).SKILL_IDS.length;
 const SPECIES_N = (await import('../src/dino/species.js')).SPECIES_IDS.length, { XP_ADULT } = await import('../src/dino/growth.js');
@@ -27,6 +30,7 @@ const PROFILES = {
   keen: { answer: 1, react: 5, present: 3, tapEvery: 25, pour: 0, travel: 1, wander: 5 },
   casual: { answer: 0.5, react: 12, present: 6, tapEvery: 12, pour: 60, travel: 0.5, wander: 4 },
   ignoring: { answer: 0, react: 0, present: 15, tapEvery: 6, pour: 35, travel: 0.25, wander: 2.5 },
+  watcher: { answer: 1, react: 5, present: 3, tapEvery: 25, pour: 0, travel: 1, wander: 5, watch: [180, 300] }, // (seconds keen, seconds hands off)
 };
 
 /** Runs inside the page: wraps game.step with a child that plays. */
@@ -34,7 +38,7 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
   const G = window.game;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  const B = (window.__bot = { t: 0, marks: {}, log: [], done: false, events: [] });
+  const B = (window.__bot = { t: 0, marks: {}, log: [], done: false, events: [], games: [], offs: [] });
   const mark = (name) => { if (B.marks[name] === undefined) { B.marks[name] = +(B.t / 60).toFixed(2); B.events.push(B.t); } };
   let tapT = 5, pourT = P.pour, actT = 0, presentT = 0, nightT = 0, visitT = 0, hatched = 0;
   const decided = new WeakMap(); // wish → will this child answer it?
@@ -45,6 +49,12 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
   void session;
   B.trips = 0; // (trips to another area: following a beckoning window, or just looking)
   let beckonT = 0, wanderT = P.wander * 60;
+  // the dinosaurs' own games: every one that starts (by the park's director, or because he put out the rope or the ball)
+  const tg = G.together, start0 = tg.start.bind(tg);
+  tg.start = (...a) => { const g = start0(...a); if (g) B.games.push({ t: B.t, kind: g.kind, byChild: !!g.opts?.byChild }); return g; };
+  // the watcher: keen for watch[0] s, then hands off for watch[1] s (from the first moment the park is just the park:
+  // nothing open, no show, no night: that is where he puts the tablet down), and again
+  let phase = 'on', phaseT = 0;
   const go = (id) => { if (G.canTravel?.(id)) { touch(); B.trips++; G._swapArea(id); G._greet(); G.after(1.5, () => G._checkMeter()); } }; // (the swap without the window's animation: nobody draws here)
   G.step = (dt) => {
     step(dt);
@@ -71,6 +81,15 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
     }
     for (const m of [5, 10, 15, 20, 30]) if (B.t >= m * 60 && !B.marks['@' + m]) { B.marks['@' + m] = 1; B.log.push({ min: m, stars: S.stars, gifts: S.rewards, wishes: S.wishes, dinos: S.dinos.map((d) => d.sp + ':' + Math.round(d.xp) + ':' + d.area).join(' ') }); }
     if (B.t >= minutes * 60) { B.done = true; return; }
+    if (P.watch) {
+      phaseT += dt;
+      if (phase === 'on' && phaseT >= P.watch[0] && G.mode === 'play' && !G.rewards.active && !G.growShow && !G.night && !G.present && !G.presentFlying && !G.held && !G.hud.open) { phase = 'off'; phaseT = 0; B.offs.push(B.t); }
+      else if (phase === 'off' && phaseT >= P.watch[1]) { phase = 'on'; phaseT = 0; }
+      if (phase === 'off') { // (hands off: he only watches. What holds their games back meanwhile, a second at a time)
+        if (!tg.on && (B.heldT = (B.heldT ?? 0) + dt) >= 1) { B.heldT = 0; const w = tg.why || (tg.nextT > 0 ? 'waiting' : 'free'); (B.held ??= {})[w] = (B.held[w] ?? 0) + 1; }
+        return;
+      }
+    }
     // ---- the child
     actT -= dt;
     if (G.rewards.active) { if (actT < 0) { actT = 0.7; touch(); G.rewards.pointer({ distanceSqToPoint: () => Math.random() }); } return; }
@@ -129,7 +148,7 @@ for (const name of profilesArg.split(',')) {
     if (nSpecies !== SPECIES_N) console.warn(`note: ${base} plays ${nSpecies} species, this checkout has ${SPECIES_N}: BASE serves another checkout`);
     await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES}, ${SESSION}, ${nSpecies}, ${XP_ADULT})`);
     await page.waitForFunction('window.__bot.done', null, { timeout: (30 + MINUTES * 0.2) * 60000, polling: 1000 } /* (600 minutes of play take about 40 real ones, an hour on a busy machine; 30 took over 13 there) */);
-    const out = await page.evaluate(`({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events, still: Math.round(window.__bot.still ?? 0), trips: window.__bot.trips,
+    const out = await page.evaluate(`({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events, still: Math.round(window.__bot.still ?? 0), trips: window.__bot.trips, games: window.__bot.games, offs: window.__bot.offs, held: window.__bot.held ?? null,
       hand: game.coach ? { perMin: Array.from(game.coach.stats.perMin, (x) => x ?? 0), n: Object.entries(game.save.learn ?? {}).filter(([k]) => game.coach.learned(k)).length, bySkill: game.coach.stats.bySkill } : null })`);
     // the longest stretch without any event, and how many sessions (SESSION minutes, else 5) had none
     const ev = [0, ...out.events.sort((a, b) => a - b), MINUTES * 60];
@@ -153,6 +172,18 @@ console.log(`| longest stretch without an event (min) | ${results.map((r) => r.g
 console.log(`| ${SESSION || 5}-minute sessions without an event | ${results.map((r) => r.empty).join(' | ')} |`);
 console.log(`| seconds time stood still (no touch for a minute, #64) | ${results.map((r) => r.still).join(' | ')} |`);
 console.log(`| trips to another area | ${results.map((r) => r.trips).join(' | ')} |`);
+// the dinosaurs' own games (#154; targets: the keen child about one every 3–4 minutes; the watcher the first within about
+// 2½ minutes of letting go, then one every 2–3 minutes)
+const own = (r) => r.games.filter((g) => !g.byChild);
+console.log(`| games they played (their own + started by his rope or ball) | ${results.map((r) => `${own(r).length} + ${r.games.length - own(r).length}`).join(' | ')} |`);
+console.log(`| games per 5 minutes (all) | ${results.map((r) => (r.games.length / (MINUTES / 5)).toFixed(1)).join(' | ')} |`);
+const offs = (r) => (r.offs ?? []).map((o) => { const end = Math.min(o + 300, MINUTES * 60), g = r.games.filter((x) => x.t >= o && x.t < end).map((x) => x.t); return { o, end, g }; });
+if (results.some((r) => r.offs?.length)) {
+  console.log(`| hands off: first game after letting go (s), each time | ${results.map((r) => (r.offs?.length ? offs(r).map((w) => (w.g.length ? Math.round(w.g[0] - w.o) : '–')).join(', ') : '–')).join(' | ')} |`);
+  console.log(`| hands off: games per 5 minutes off | ${results.map((r) => { if (!r.offs?.length) return '–'; const w = offs(r), n = w.reduce((a, x) => a + x.g.length, 0), m = w.reduce((a, x) => a + (x.end - x.o), 0) / 60; return (n / (m / 5)).toFixed(1); }).join(' | ')} |`);
+  console.log(`| hands off: what held a game back (s) | ${results.map((r) => (r.held ? Object.entries(r.held).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') : '–')).join(' | ')} |`);
+  console.log(`| hands off: seconds between games | ${results.map((r) => { if (!r.offs?.length) return '–'; const d = offs(r).flatMap((w) => w.g.slice(1).map((t, i) => t - w.g[i])); return d.length ? d.map(Math.round).join(', ') : '–'; }).join(' | ')} |`);
+}
 // the pointing hand (#133, notes/game-loop.md "Pace"): seconds of hand per minute of play, and the skills learned by the end
 const perMin = (r, a, b) => { const m = r.hand?.perMin ?? []; let t = 0, n = 0; for (let i = a; i < Math.min(b, MINUTES); i++) { t += m[i] ?? 0; n++; } return n ? (t / n).toFixed(1) : '–'; };
 for (const [a, b] of [[0, 5], [5, 15], [15, 30]]) if (a < MINUTES) console.log(`| hand seconds per minute, minutes ${a}–${b} | ${results.map((r) => perMin(r, a, b)).join(' | ')} |`);

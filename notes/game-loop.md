@@ -865,6 +865,16 @@ between wishes, and a child who ignores every wish (one lives 90 s, the next com
 after) sees few games. Bigger families play more. (Open: should one with an old wish join a
 game, its bubble along? Not built: the bubble would run about the park.)
 
+**How often he sees one** (#154, `node tools/pace.mjs 30 2`, which counts every game that starts, and a fourth child,
+the *watcher*: keen for 3 minutes, then hands off for 5, again and again; 29 Dec 2026). Games in 30 minutes: keen 7–8
+(one every 4 minutes: the target was 3–4), casual 4–6, ignoring 1–2 (its wishes keep its dinosaurs busy), watcher 6–10.
+While the watcher's hands are off: one every 2–2¾ minutes (target 2–3), and the first one after he lets go 0–140 s in 14
+of 19 stretches (target about 2½ minutes); in the other five it came after 160–300 s or not in the 5 minutes. What held
+them back then (seconds, three watchers' 30 minutes): a gift box waiting unopened (0–321 s a run: "never during a gift",
+#66), fewer than two free dinosaurs (89–302 s: with two or three, one with a wish, even an old one, cannot play), a fresh
+wish (70–141 s); the rest was the wait between games. Tuning `FIRST`/`EVERY` cannot help those two; whether an unopened
+box or an old wish may stop holding a game back is the owner's (#206).
+
 **While a game runs no new wish starts** (wishes.js waits), no squabble or cold. Wishes and
 games take turns: a game is at most about 45 s (tag) or 50 s (follow), and the next wish comes
 after it.
