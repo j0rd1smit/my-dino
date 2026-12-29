@@ -113,9 +113,8 @@ export default {
       const p = el('div', 'sdpic'); p.dataset.p = k;
       p.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        if (!T.touched() || T.busy) return;
-        const r = p.getBoundingClientRect();
-        tapAt(T, k, e.clientX - r.left, e.clientY - r.top);
+        const r = p.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+        T.tap(e, () => !T.busy && tapAt(T, k, x, y)); // (a palm finds none: table.js tap(), #193)
       });
       T.board.append(p);
       return p;

@@ -398,7 +398,7 @@ function round(T) {
     const glow = el('div', 'wfill'), inner = el('div', 'in');
     inner.append(copyCanvas(G.icons.dino(sp, seed, stage, false, wear))); // (his own in what he dressed them in)
     b.append(glow, inner);
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (T.touched()) tap(T, i); });
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); T.tap(e, () => g.cur === c && tap(T, i)); }); // (a palm picks none: table.js tap(), #193)
     b.addEventListener('animationend', (e) => { if (e.animationName === 'gnope') b.classList.remove('wiggle'); if (e.animationName === 'wno') b.classList.remove('no'); });
     return b;
   });

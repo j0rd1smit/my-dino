@@ -74,8 +74,16 @@ the child's own park can never show it, whatever a save or the address carries (
     Moods end the moment he moves. All of it: `pt2/emotions.md` ("What was built").
   Still open (nice to have): small life while he thinks, a goodbye wave, nods while his pile is counted.
 - **Every tap answers:** a card or square that cannot be used now wiggles; during its turn it holds up a paw; a tap on the
-  dinosaur is a hello. A palm (two fingers within 150 ms): its second finger does nothing, but its first finger has already acted (a move in
-  tic-tac-toe or memory: review pt3 T3, open); a finger resting on the table blocks nothing.
+  dinosaur is a hello. **A palm or a whole hand makes no move** (#193, review pt3 T3; two fingers within 150 ms are a palm,
+  a finger resting on the table blocks nothing). A tap that makes a move goes through `T.tap(e, fn)`: it acts when its
+  finger lifts, or 90 ms after it landed (`GRACE`) if the finger stays down, unless more fingers land first; then none of
+  them acts (a whole hand lands within about 60 ms). Memory, tic-tac-toe, connect four, who is it's pictures, the song's
+  stones and spot the difference's paintings use it. *Why this one* (the issue offered a hold or an undo): a hold is one
+  rule in one place for every game, a quick tap still acts the moment it lifts (so it feels immediate; only a finger held
+  down waits up to 90 ms), and nothing is shown and taken back; an undo would need its own undo in every game (a card
+  turned back, a counter lifted out, a head shake and a name said unsaid). What must follow the finger at once does not
+  wait: the jigsaw's drag (a hand on a piece at most lifts it and puts it down where it was) and the dig's sand (a hand
+  digs: play). Checked in node: `tools/sim/table-palm.test.mjs`.
 - **The opponent** (`src/dino/opponent.js`, pure): one skill `s` per game. His loss: `s −= step`; his win: `s += step/2`
   (so it settles where he wins about two in three); a draw nothing. **The step finds his level fast** (owner: "he should not
   get bored by always winning before he loses sometimes, same the other way around"): it starts at 0.3, shrinks ×0.6 each

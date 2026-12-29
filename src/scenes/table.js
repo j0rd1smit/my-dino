@@ -40,6 +40,9 @@ const NUDGE = 20, SWEEP = 150; // his turn untouched: a card wiggles; then the g
 const GAP_MAX = 15; // s: a gap without a touch counts at most this much active time (his signals: skill.md 1.3)
 const SHOW_MISS = 1.6, SHOW_DINO_MISS = 2.0, SHOW_PAIR = 1.1; // seconds two turned cards stay up
 const PALM_MS = 150; // two fingers down this close together: a palm (neither counts); a finger resting longer blocks nothing
+// a tap that makes a move waits for its lift, or this long, before it acts: a palm's other fingers land within it, and then
+// none of them acts (#193; a whole hand lands within about 60 ms). A quick tap acts as it lifts, so it feels immediate.
+const GRACE = 90; // ms
 const END_T = 4.6; // seconds the end of a game shows (the winner's side, his pile counted out loud) before the menu
 const FACE_MIN = 0.4, FACE_MAX = 0.6; // its face's share of its box at the table (the larger of width and height), #188
 const TABLE_HOP = 0.5; // the friend at the table hops this much of its usual height (a cheer still reads: arms, mouth, tail), so its head stays in its column (#188 review)
@@ -139,6 +142,7 @@ export class Table {
     this.game = game;
     this.actor = null; this.via = null; this.kind = null; this.g = null;
     this.idle = 0; this.waits = []; this.downs = []; this.held = new Set(); this.palmUntil = 0; this.waveT = 0; this.waitT = 0;
+    this.pend = []; // (taps that make a move, waiting for their lift or GRACE: tap())
     this.rnd = Math.random;
   }
 
@@ -162,19 +166,21 @@ export class Table {
     this.root.append(this.fade, this.mine, this.board, this.theirs, this.menu, this.faces, this.marker);
     const me = this.mine.querySelector('.who'); // his badge: a tap changes his mark
     me.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this._palm()) this._nextMark(); });
-    // a palm: two fingers that land together count for nothing; a finger resting on the table blocks nothing
+    // a palm: two fingers that land together count for nothing (the first one's move is still waiting: tap(), #193); a
+    // finger resting on the table blocks nothing
     this.root.addEventListener('pointerdown', (e) => {
       const now = performance.now();
       this.downs = this.downs.filter((d) => now - d.t < PALM_MS);
-      if (this.downs.some((d) => d.id !== e.pointerId)) this.palmUntil = now + 400;
+      if (this.downs.some((d) => d.id !== e.pointerId)) { this.palmUntil = now + 400; this.pend.length = 0; }
       this.downs.push({ id: e.pointerId, t: now }); this.held.add(e.pointerId);
       this.idle = 0; G.idle = 0; this._nudged = false; this.waitT = 0;
       this._tapSig(e);
     }, true);
     // (the fingers resting on the table: a finished picture stays under one held still, review pt3 T5)
     // (heard on the window: a finger lifted after the table closed under it, or off the table, never stays held: review pt3 #1)
-    this.held.clear();
-    this._lift ??= (e) => this.held.delete(e.pointerId);
+    this.held.clear(); this.pend.length = 0;
+    // (a lift lets that finger's waiting move act at once; a cancelled finger's never acts: tap())
+    this._lift ??= (e) => { this.held.delete(e.pointerId); this._lifted(e); };
     addEventListener('pointerup', this._lift, true); addEventListener('pointercancel', this._lift, true);
     // (a finger moving on the table is play too: digging, dragging a piece; the games need not touch the idle clocks)
     this.root.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { this.idle = 0; G.idle = 0; } }, true);
@@ -238,7 +244,7 @@ export class Table {
     removeEventListener('resize', this._resize);
     removeEventListener('pointerup', this._lift, true); removeEventListener('pointercancel', this._lift, true); this.held.clear();
     this.root.remove();
-    this.root = null; this.actor = null; this.g = null; this.kind = null; this.waits = [];
+    this.root = null; this.actor = null; this.g = null; this.kind = null; this.waits = []; this.pend.length = 0;
   }
 
   /** Point the camera: the dinosaur big in the left column, chest up, its head near the top (the table hides the rest). */
@@ -495,6 +501,26 @@ export class Table {
   /** A tap of his on the board: the idle clock starts again. False while a palm rests on the table (the tap does nothing). */
   touched() { if (this._palm()) return false; this.idle = 0; this._nudged = false; this.waitT = 0; return true; } // (another 20 s untouched: another nudge)
   /**
+   * A tap of his that makes a move (turns a card, sets his mark, drops a counter, picks a picture, sings a stone): `fn`
+   * acts when this finger lifts, or GRACE ms after it landed, whichever comes first, unless more fingers land meanwhile (a
+   * palm, a whole hand: then none of them acts, #193; the first finger used to act at once). A drag or a smear must follow
+   * the finger at once (the jigsaw's pieces, the dig's sand): those call touched(). False while a palm rests on the table.
+   */
+  tap(e, fn) {
+    if (!this.touched()) return false;
+    this.pend.push({ id: e?.pointerId, at: performance.now(), fn, g: this.g, kind: this.kind });
+    return true;
+  }
+  /** A finger lifted (heard on the window): its waiting move acts now; a cancelled finger's never acts. */
+  _lifted(e) {
+    if (!this.pend.some((p) => p.id === e.pointerId)) return;
+    const mine = this.pend.filter((p) => p.id === e.pointerId);
+    this.pend = this.pend.filter((p) => p.id !== e.pointerId);
+    if (e.type === 'pointerup') for (const p of mine) this._act(p);
+  }
+  /** A waiting move acts, if its game is still the one on the table. */
+  _act(p) { if (this.root && p.g === this.g && p.kind === this.kind) p.fn(); }
+  /**
    * Its feelings during a game, from the table and the games (play test 2, notes/games/pt2/emotions.md). One place for
    * the caps: one reaction a move (the first one wins), each 1.5 s at most (the end is the only long feeling), the gulp's and the foiled's sound at
    * most twice a game, the same one again within SAME_GAP seconds silent, moods silent after they start. Any call but a
@@ -610,7 +636,7 @@ export class Table {
         const [sp, seed, st, wear] = this.cardPics[f];
         front.append(copy(G.icons.dino(sp, seed, st, false, wear))); // (in what he dressed it in: owner, 28 Dec 2026)
         inner.append(back, front); c.append(inner);
-        c.addEventListener('pointerdown', (e) => { e.preventDefault(); this._tapCard(i); });
+        c.addEventListener('pointerdown', (e) => { e.preventDefault(); this.tap(e, () => this._tapCard(i)); }); // (a palm turns none: #193)
         this.board.append(c);
         return c;
       });
@@ -620,7 +646,7 @@ export class Table {
       this.lines = [0, 1, 2, 3].map(() => { const l = el('div', 'gline'); this.board.append(l); return l; });
       this.cells = this.g.b.map((_, i) => {
         const c = el('div', 'gcell'); c.dataset.i = i;
-        c.addEventListener('pointerdown', (e) => { e.preventDefault(); this._tapCell(i); });
+        c.addEventListener('pointerdown', (e) => { e.preventDefault(); this.tap(e, () => this._tapCell(i)); });
         this.board.append(c);
         return c;
       });
@@ -1009,6 +1035,8 @@ export class Table {
   update(dt) {
     if (!this.root) return;
     const G = this.game;
+    if (this.pend.length) { const now = performance.now(); for (const p of this.pend.splice(0)) if (now - p.at >= GRACE) this._act(p); else this.pend.push(p); } // (a tap held past GRACE with no other finger: it acts)
+    if (!this.root) return;
     for (const w of this.waits.splice(0)) { w.t -= dt; if (w.t > 0) this.waits.push(w); else if (w.kind === this.kind || w.kind == null || this.root.dataset.phase === 'end') w.fn(); }
     this.idle += dt;
     const D = this.dart; // a mood's look: nervous between the danger and him, eager one flick to its square (his turn only)

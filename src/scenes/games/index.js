@@ -37,7 +37,9 @@
 //   tapDino(T) optional: a tap on the friend during the game; return true when the game took it (else it says hello)
 // What the table gives it (T): T.game, T.actor (the dinosaur), T.board, T.mine / T.theirs (the badges with their piles),
 // T.rnd(), T.after(s, fn) (dropped when the game ends), T.lookAt(el), T.lookAtHim(), T.nope(el) (a tap that cannot do
-// anything now: it wiggles), T.touched() (a tap of his: the idle clock starts again; false while a palm rests on the table),
+// anything now: it wiggles), T.tap(e, fn) (a tap of his that makes a move, from its pointerdown: fn acts at its lift or
+// 90 ms later, never when more fingers land with it: a palm, #193), T.touched() (a drag or a smear that must follow the
+// finger at once: the idle clock starts again; false while a palm rests on the table),
 // T.turn (0 his, 1 its), T.busy, T.pass() (the other's turn), T.finish() (the end: the feelings, the star, the menu),
 // T.myMarkPic() (his mark, a canvas), T.footSvg() (its footprint), T.pics(n) (n pictures of dinosaurs, his own first),
 // T.dinoPic(sp, seed, stage) (a picture of one), T.rec (its record). A finger moving on the table resets the idle clock
