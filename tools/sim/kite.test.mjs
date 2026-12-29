@@ -92,7 +92,7 @@ for (const seed of seeds()) {
   }
 }
 
-// 5. held off the spool on its way to it (as by one standing still there): it takes the spool from where it stands, within
+// 5. held off the spool on its way to it (as by others in its way, walking or still): it takes the spool from where it stands, within
 // about 2 s of coming no nearer, instead of giving up after 12 s with nobody flying (#202, seed 8 after seed 7)
 const held = [];
 for (const seed of seeds()) {
@@ -108,8 +108,66 @@ for (const seed of seeds()) {
   H.until(() => { if (a.state === 'tokite') { a.pos.x = back.x; a.pos.z = back.z; } return I.kiteFlights > f0 || a.state !== 'tokite'; }, 14);
   held.push({ seed, a: a.data.sp, flew: I.kiteFlights > f0, t: r2(G.time - t0), state: a.state, phase: k.phase });
 }
-check('…held off the spool on its way (as by one standing still there), it takes the spool from where it stands within about 2 s, and flies (#202: it gave up after 12 s and nobody flew)',
-  held.every((r) => r.a && r.flew && r.t < 3.5 && r.phase === 'fly'), held);
+check('…held off the spool on its way (as by others in its way), it takes the spool from where it stands after about 2 s of coming no nearer (not at once), and flies (#202: it gave up after 12 s and nobody flew)',
+  held.every((r) => r.a && r.flew && r.t >= 1.9 && r.t < 3.5 && r.phase === 'fly'), held);
+
+// 6. the rule's edges (review of #202): with nobody in its way it takes the spool at its spot (and a stale count from an
+// earlier run does not make it take it early); while it keeps getting nearer it waits; a roar on the way starts the 2 s
+// again. (Everybody else stands far off; the runner is the nearest free one.)
+const edge = [];
+for (const seed of seeds()) {
+  const { H, G } = await park(seed), I = G.items;
+  G.useItem('kite');
+  H.until(() => { const k = I.kites[0]; return !!k && k.phase === 'lie' && !k.carrier && !k.claimedBy && I.kiteFlights >= 1; }, 45);
+  const k = I.kites[0], bd = G.world.bounds, side = -Math.sign(k.spoolAt.x || 1);
+  const a = G.actors.find((x) => I._kiteFree(x));
+  if (!a) { edge.push({ seed, a: null }); continue; }
+  for (const x of G.actors) if (x !== a && !x.removed) { x.stop(); x.pos.set(side * 0.9 * bd.rx, 0, (x.data.id % 2 ? 0.8 : -0.8) * bd.rz); x._place?.(); x.setState('idle'); x.idleFor = 1e3; x.frozen = true; }
+  let took = null;
+  const up = I._kiteUp.bind(I);
+  I._kiteUp = (kk, aa) => { if (aa === a && took == null && a.target0) took = { d: r2(Math.hypot(a.target0.x - a.pos.x, a.target0.z - a.pos.z)), t: r2(a.stateT) }; return up(kk, aa); };
+  const send = () => { took = null; I._kiteSend(k, a); a.target0 = a.target.clone(); return G.time; };
+  const settle = () => { // (the kite back on the grass, the runner free again)
+    H.until(() => k.phase === 'lie' && !k.carrier && !k.claimedBy, 40);
+    a.stop(); a.setState('idle'); a.idleFor = 1; a.cool.play = 0; H.step(0.5);
+  };
+  const row = { seed, a: a.data.sp };
+  // (a) nobody in the way, with a stale count planted from an earlier run (near at 0, long ago)
+  a._kiteNear = 0; a._kiteNearT = -10;
+  const t0 = send();
+  H.until(() => took != null || a.state !== 'tokite', 14);
+  row.clear = took; row.clearState = a.state;
+  settle();
+  // (b) creeping in: 1.5 m short of its spot (or just inside the zone), 0.15 m nearer every 1.5 s for 7.5 s, then held
+  {
+    send(); const T = a.target0, zone = 1.2 + Math.min(0.8, a.sepR + a.sepOff), from = Math.min(1.5, zone - 0.1);
+    const dir = new (T.constructor)(a.pos.x - T.x, 0, a.pos.z - T.z).normalize(), ts = G.time;
+    const pin = (d) => { if (a.state === 'tokite') { a.pos.x = T.x + dir.x * d; a.pos.z = T.z + dir.z * d; } };
+    H.until(() => { pin(from - 0.15 * Math.min(5, Math.floor((G.time - ts) / 1.5))); return took != null || a.state !== 'tokite' || G.time - ts >= 7.5; }, 8);
+    row.creep = { early: took, at: r2(from - 0.75), state: a.state };
+    const th = G.time;
+    H.until(() => { pin(from - 0.75); return took != null || a.state !== 'tokite'; }, 6);
+    row.creep.held = took ? r2(G.time - th) : null;
+    settle();
+  }
+  // (c) held 0.7 m short; a roar 1 s into the hold: the 2 s count from the roar's end
+  {
+    send(); const T = a.target0, dir = new (T.constructor)(a.pos.x - T.x, 0, a.pos.z - T.z).normalize();
+    const pin = () => { if (a.state === 'tokite') { a.pos.x = T.x + dir.x * 0.7; a.pos.z = T.z + dir.z * 0.7; } };
+    const th = G.time; let roared = null;
+    H.until(() => { pin(); if (roared == null && G.time - th >= 1) { a.play('roar', true); roared = G.time; } return took != null || a.state !== 'tokite'; }, 10);
+    row.roar = { after: took && roared != null ? r2(G.time - roared) : null, dur: 1.7 };
+    settle();
+  }
+  I._kiteUp = up;
+  edge.push(row);
+}
+check('…with nobody in its way the runner takes the spool at its spot, even with a stale count left from an earlier run (within 0.3 m)',
+  edge.every((r) => r.a && r.clear && r.clear.d <= 0.3), edge.map((r) => ({ seed: r.seed, a: r.a, clear: r.clear, state: r.clearState })));
+check('…while it keeps getting nearer (0.15 m every 1.5 s) it waits; held, it takes the spool about 2 s later',
+  edge.every((r) => r.a && r.creep && r.creep.early == null && r.creep.held != null && r.creep.held >= 1.9 && r.creep.held < 3.5), edge.map((r) => ({ seed: r.seed, a: r.a, creep: r.creep })));
+check('…a roar on the way is no standing still: the 2 s count from its end (roar 1.7 s)',
+  edge.every((r) => r.a && r.roar?.after != null && r.roar.after >= 1.7 + 1.9 && r.roar.after < 1.7 + 3.5), edge.map((r) => ({ seed: r.seed, a: r.a, roar: r.roar })));
 
 check('toys: the kite brought, a dinosaur runs a loop with it high on its string and puts it down on the grass; paid once, for the bringing (#107)',
   rows.brought.every((r) => r.ok && r.flights === 1 && r.runners.length === 1 && r.top > 1.5 && r.phase === 'lie' && r.holding === 0 && r.pays === 1 && r.payer === r.runners[0]), rows.brought);

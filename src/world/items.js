@@ -2154,7 +2154,7 @@ export class Items {
     P.tailWag = 1;
     if (a.state === 'tokite') {
       if (!k || k.gone || k.type !== 'kite' || k.claimedBy !== a || a.stateT > 12) { if (k?.claimedBy === a) k.claimedBy = null; a.toy = null; a.stop(); a.setState('idle'); a.idleFor = 0.5; return; }
-      // held off the spool (one standing still there keeps it at its personal space's edge): near enough and no nearer
+      // held off the spool (others near it keep it at their personal space's edge, walking or still): near enough and no nearer
       // for 2 s, it takes the spool from where it stands, as the tug rope's runner does (#202: a grown T. rex stopped
       // 0.45 m short, gave up after 12 s, and nobody flew); a roar or a sneeze on the way is no standing still
       const T = a.target, d = T ? Math.hypot(T.x - a.pos.x, T.z - a.pos.z) : 0;

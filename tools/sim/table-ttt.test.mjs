@@ -14,7 +14,6 @@ async function lab(seed) {
   const H = await makeGame({ scenario: 'games', seed, w: 1000, h: 640, params: PARAMS });
   const { G, win, clock, step } = H;
   // (the page's test flags, as main.js applies them, unless the harness did: no shower, no game of their own)
-  if (!G.calm) (await import('../../src/engine/testflags.js')).applyTestFlags(G, new URLSearchParams(`${PARAMS}&fixed=1`));
   // (node draws no pictures: a portrait that comes out empty is not kept by the game's icon cache, and the next call builds
   // the dinosaur again, some 40 ms each. Kept here per game: the same blank picture, at once; nothing a check reads)
   const dino = G.icons.dino.bind(G.icons), pics = new Map();

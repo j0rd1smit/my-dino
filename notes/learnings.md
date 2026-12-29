@@ -1361,8 +1361,8 @@ A fresh reviewer read #21, #107 and #108 together, after both were merged. What 
   starts at −∞ and the first tick only records the key.
 - **A sight-arrival test can run its clock by hand.** The release reads `save.playT`; the step sets
   `playT` just before / after `sightDue(n)` and waits a couple of game seconds for the once-a-second
-  check, so it needs no fast-forward of real time (`tools/smoke-sights.mjs`, also runnable alone on
-  `?try=new-sight`).
+  check, so it needs no fast-forward of real time (it was `tools/smoke-sights.mjs`; now `tools/sim/sights.test.mjs`
+  sets `playT` the same way).
 
 ## Flakes after the second gift block and the sights (December 2026)
 
@@ -2690,9 +2690,15 @@ The re-review (a fourth fresh reviewer, of the fixes above) found that three of 
   to go; the twin now builds that case (the others wished for). A guard that is backed up by another rule needs a case
   in which the other rule does not help.
 - **The kite flake (#202) was a real bug**, found at the tenth seed in node: a dinosaur on its way to the kite's
-  handle was held off by one standing still there, came no nearer, gave up after 12 s, and nobody flew. The tug rope
-  had the rule already (near enough and no nearer for 2 s: take it from where you stand); the kite now has it too. A
-  rule written once for one toy's walk is worth looking for in the others.
+  handle was held off by others near it, came no nearer, gave up after 12 s, and nobody flew. (The review traced the
+  natural cases: nobody there stood still; two dinosaurs walking 2.2–2.5 m away kept it off by their personal space
+  while it ran on the spot.) The tug rope had the rule already (near enough and no nearer for 2 s: take it from where
+  you stand); the kite now has it too. A rule written once for one toy's walk is worth looking for in the others.
+  The first twin only said "it takes it in the end": three mutants passed (take it at once, a roar not restarting the
+  wait, a stale count from the last run). A wait-then-act rule needs checks for each edge: not before the wait, not
+  while it still gets nearer, at its spot when nothing is in the way. One case is left on purpose: the zone is sized by
+  the runner, so a big one frozen on the spot of a big runner (a grown T. rex on a grown Triceratops's) holds it just
+  outside and it gives up after 12 s; by day nothing stands still that long, and the next tap sends one again.
 - **The mutant runner counted a crash as a survivor**: a mutant that sent the wrong toy home made the next step crash
   on the missing toy, so no line said `FAIL`. A crash is caught too (a non-zero exit); the twins now record a missing
   toy as a failed row instead of crashing, so the report says what went wrong.

@@ -4,15 +4,14 @@
 // on the game's clock), the ladder, his signals and level, the star. What stays in the browser: the sound itself, and
 // the real rectangles (the board here has no ✕ beside it, so the stones' sizes below are the game's own numbers on a
 // board a little wider than a real phone's).
-// The browser opened its park with ?calm=weather,games, which only main.js applies (applyTestFlags): here each park gets
-// it too, so no shower and no game of the dinosaurs starts by itself, and the lab page's quiet (no meter, no wishes).
+// The browser opened its park with ?calm=weather,games: the harness applies the test flags from PARAMS once, as main.js
+// does, so no shower and no game of the dinosaurs starts by itself; here the lab page's quiet too (no meter, no wishes).
 import { makeGame, hushConsole, seeds } from './lib-story.mjs';
 import { check } from './t.mjs';
 hushConsole();
 const PARAMS = 'try=games&calm=weather,games&still=0';
 const SEEDS = seeds();
 
-let applyTestFlags = null;
 /**
  * The lab's park (the browser's labPage): the test flags, no meter, no wishes, no games of their own, no tricks to learn;
  * the table open with the T. rex (id 1) at its menu, the lab's games loaded, every call of the shared row recorded
@@ -21,8 +20,6 @@ let applyTestFlags = null;
 async function labTable(seed, { w = 844, h = 390 } = {}) {
   const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS });
   const { G } = H;
-  applyTestFlags ??= (await import('../../src/engine/testflags.js')).applyTestFlags;
-  applyTestFlags(G);
   G._checkMeter = () => {}; G.wishes.off = true; G.together.off = true;
   for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
   if (G.learning) G.learning.nextAt = 1e9;

@@ -14,7 +14,6 @@ const save = () => ({ v: 7, area: 'valley', intro: 9, open: Object.fromEntries([
 const rows = [];
 for (const seed of seeds()) {
   const H = await makeGame({ save: save(), seed, params: PARAMS }), { G, step } = H;
-  if (!G.calm) (await import('../../src/engine/testflags.js')).applyTestFlags(G, new URLSearchParams(`${PARAMS}&fixed=1`));
   H.settle(); G._checkMeter = () => {}; G.wishes.off = true; step(0.5);
   G.openVisit(G.actors[0]); step(0.3);
   const pocket = G.mode === 'visit' && G.hud.openPocket('play') ? [...G.hud.pocket.querySelectorAll('.item')].map((b) => b.dataset.id) : null;
