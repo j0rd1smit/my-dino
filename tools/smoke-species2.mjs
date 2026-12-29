@@ -6,7 +6,7 @@
 // the game's own clock (game.time), never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 export const SPECIES2 = ['pachycephalosaurus', 'iguanodon'];
 
@@ -21,7 +21,7 @@ export async function species2Steps({ browser, base, check }) {
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
   const until = (js, ms = 60000) => gameWait(tp, js, ms, 100);
-  const wait = (js, ms = 60000) => until(js, ms).then(() => true, () => false);
+  const wait = soft((js, ms = 60000) => until(js, ms));
   await tp.goto(base + '/?try=new-species&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length === 4 && game.mode === "play"');
   // (a stage of its own: no gift box, no wishes, no ouches; the dinosaurs stand where the steps put them)

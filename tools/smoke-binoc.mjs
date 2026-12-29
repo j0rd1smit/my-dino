@@ -9,7 +9,7 @@
 // speed does not depend on how fast the machine draws; every wait is on the game's clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 /**
  * A finger on the canvas, in one task of the page: down at (x, y), moves by (dx, dy) in `n` steps `ms` apart (a busy
@@ -29,7 +29,7 @@ const GESTURE = `window.__finger = ({ x, y, dx = 0, dy = 0, n = 6, ms = 15, up =
 
 /** ctx: { page, state, until, check, alone }. The binoculars must be closed and the park in play when it starts. */
 export async function binocSteps({ page, state, until, check, alone = false }) {
-  const wait = (js, ms = 30000) => until(js, ms).then(() => true, () => false);
+  const wait = soft((js, ms = 30000) => until(js, ms));
   const gameSeconds = async (sec) => { await state('(window.__bT = game.time, 1)'); await until(`game.time > window.__bT + ${sec}`, 60000); };
   await state(GESTURE);
   await state('(game.night && game.setNight(false), game.hud.closeTray?.(), 1)');

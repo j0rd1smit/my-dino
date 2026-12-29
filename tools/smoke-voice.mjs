@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { spokenLines } from './voice-lines.mjs';
 import { voiceKey } from '../src/engine/speech.js';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 const VOICES = JSON.parse(readFileSync(new URL('../assets/voice/voices.json', import.meta.url), 'utf8'));
 const manifest = (lang) => { try { return JSON.parse(readFileSync(new URL(`../assets/voice/${lang}/manifest.json`, import.meta.url), 'utf8')); } catch { return null; } };
@@ -74,7 +74,7 @@ export async function runVoice({ browser, base, check, said = [] }) {
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
   await recordSaid(page, here);
   const state = (js) => page.evaluate(js);
-  const until = (js, ms = 30000) => gameWait(page, js, ms, 50).then(() => true, () => false);
+  const until = soft((js, ms = 30000) => gameWait(page, js, ms, 50));
   // a clip (or a manifest) being fetched and decoded: real time, so waited for on the wall clock while the game plays at its
   // frame pace. A wait in game time steps the game in long runs that keep the page's thread busy: the clip then missed its
   // 2.5 s (speech.js LATE) and the device voice said the line, and the 40 game seconds spent waiting for a clip that never

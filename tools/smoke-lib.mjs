@@ -38,6 +38,54 @@ export async function gameWait(page, js, ms = 60000, polling = 100) {
   return page.waitForFunction(js, null, { timeout: left, polling });
 }
 
+// Waits that ran out (#184, notes/testing.md). A step may let a wait run out on purpose (it then checks what it found),
+// but it must never be silent: a silent one let "a reload in the middle of a tug" pass every night on CI with no tug to
+// reload. Each one is printed at once (WAIT-TIMEOUT file:line) and counted in the run's summary.
+export const waitsOut = [];
+const callSite = () => {
+  const l = new Error().stack.split('\n').slice(1).find((x) => /tools\/[\w-]+\.mjs:\d+/.test(x) && !/smoke-lib\.mjs/.test(x));
+  const m = l?.match(/tools\/([\w-]+\.mjs):(\d+)/);
+  return m ? `${m[1]}:${m[2]}` : '?';
+};
+const noteOut = (js, ms, at) => {
+  const what = String(js ?? '').replace(/\s+/g, ' ').slice(0, 140);
+  waitsOut.push({ at, ms: ms ?? null, what });
+  console.log(`WAIT-TIMEOUT ${at}${ms ? ` (${ms} ms)` : ''} ${what}`);
+};
+/** A wait that may run out: resolves true or false, and one that ran out is printed and counted. `soft(fn)` wraps a wait. */
+export const soft = (fn) => (js, ms, ...rest) => { const at = callSite(); return Promise.resolve().then(() => fn(js, ms, ...rest)).then(() => true, () => { noteOut(js, ms, at); return false; }); };
+/** For `.catch(timedOut())` on a wait whose timeout a step allows: printed and counted, never silent. */
+export const timedOut = (what = '') => { const at = callSite(); return () => noteOut(what, null, at); };
+
+// Seconds per check, and a JSON record of every run (#184, notes/testing.md): where the minutes go, the before/after
+// measure, and which waits ran out. A check's seconds are the time since the check before it (in its section: the
+// section's start), so they include the setup it needed.
+const rec = { checks: [], sections: [], section: null, t: Date.now(), t0: Date.now() };
+/** Wrap a check's printer: `print(name, ok, extra, seconds)`. Returns check(name, ok, extra). */
+export function timedCheck(print) {
+  return (name, ok, extra = '') => {
+    const now = Date.now(), s = (now - rec.t) / 1000;
+    rec.t = now;
+    rec.checks.push({ section: rec.section, name: String(name).slice(0, 200), ok: !!ok, s: +s.toFixed(1) });
+    print(name, ok, extra, s);
+  };
+}
+/** The run's summary (the slowest checks, the waits that ran out) and its JSON (test-results/, or RESULTS=path; RESULTS=0: none). */
+export async function finishRun(label) {
+  const slow = [...rec.checks].sort((a, b) => b.s - a.s).slice(0, 8);
+  console.log(`--- slowest checks: ${slow.map((c) => `${c.s} s ${c.section ?? ''} · ${c.name.slice(0, 60)}`).join('\n    ')}`);
+  console.log(`--- waits that ran out: ${waitsOut.length}${waitsOut.length ? '\n    ' + waitsOut.map((w) => `${w.at} ${w.what.slice(0, 80)}`).join('\n    ') : ''}`);
+  if (process.env.RESULTS === '0') return;
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const file = process.env.RESULTS || `test-results/${label}-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.json`;
+  try {
+    if (!process.env.RESULTS) mkdirSync('test-results', { recursive: true });
+    writeFileSync(file, JSON.stringify({ label, at: new Date().toISOString(), minutes: +((Date.now() - rec.t0) / 60000).toFixed(2), ok: rec.checks.filter((c) => c.ok).length,
+      failed: rec.checks.filter((c) => !c.ok).length, sections: rec.sections, waitsOut, checks: rec.checks }, null, 1));
+    console.log(`--- results: ${file}`);
+  } catch (e) { console.log(`--- results not written: ${e.message}`); }
+}
+
 /** The page's game goes on for `sec` game seconds (stepped, not waited for). */
 export async function advance(page, sec) {
   const ok = await page.evaluate(async (sec) => { const G = window.game; if (!G?.advanceUntil || !G.fixed) return false; await G.advanceUntil(() => false, sec); return true; }, sec);
@@ -53,12 +101,13 @@ export function sections(check, only = [], browser = null) {
   const run = async (name, fn) => {
     if (only.length && !only.includes(name)) return;
     const T0 = Date.now(), had = new Set(browser?.contexts() ?? []);
+    rec.section = name; rec.t = T0;
     console.log(`--- ${name}`);
     try { await fn(); } catch (e) { check(`section "${name}" ran to its end`, false, (e?.stack ?? String(e)).split('\n').slice(0, 6).join('\n   ')); }
     // (pages a failed section left open would go on drawing, and slow down every section after it)
     for (const c of browser?.contexts() ?? []) if (!had.has(c)) await c.close().catch(() => {});
     const s = (Date.now() - T0) / 1000;
-    times.push([name, s]);
+    times.push([name, s]); rec.sections.push({ name, s: +s.toFixed(1) });
     console.log(`--- ${name}: ${s.toFixed(0)} s`);
   };
   run.report = () => {

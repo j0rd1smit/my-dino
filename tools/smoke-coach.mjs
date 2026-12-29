@@ -9,7 +9,7 @@
 // the palm, 15 s for a learner, a tap on a bubble shows where; #150 the gift box first) and the red ✕ (#137).
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 /** ctx: { browser, base, check }. */
 export async function coachSteps({ browser, base, check }) {
@@ -20,7 +20,7 @@ export async function coachSteps({ browser, base, check }) {
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
-  const wait = (js, ms = 30000) => gameWait(tp, js, ms, 100).then(() => true, () => false);
+  const wait = soft((js, ms = 30000) => gameWait(tp, js, ms, 100));
   // game seconds, stepped in the page (the coach runs in Game.step)
   const run = (sec, until = 'false') => state(`(() => { for (let i = 0; i < ${sec} * 20; i++) { game.step(0.05); if (${until}) return +game.time.toFixed(2); } return null; })()`);
   // nothing asks for anything, nothing of its own accord; the hand's log starts empty

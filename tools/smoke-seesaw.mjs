@@ -8,11 +8,11 @@
 // (nobody its size). The game's own games are off at boot; every wait is on the game's own clock or log, never the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 /** ctx: { page, state, until, check }. */
 export async function seesawSteps({ state, until, check }) {
-  const wait = (js, ms = 60000) => until(js, ms).then(() => true, () => false);
+  const wait = soft((js, ms = 60000) => until(js, ms));
   await state('(game._checkMeter = () => {}, game.save.unlocked.includes("seesaw") || game.save.unlocked.push("seesaw"), 1)');
   await wait('!game.presentFlying', 20000);
   await state('(game.present = null, game.here.pending = null, game.obstacles = game.obstacles.filter((o) => !o.present), 1)');

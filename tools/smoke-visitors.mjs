@@ -7,7 +7,7 @@
 // Every wait is on the game's own clock (game.time) or its state, never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 /** Opens its own page in `browser`, runs the steps, closes it. check(name, ok, extra) as in smoke.mjs. */
 export async function runVisitors({ browser, base, check }) {
@@ -19,7 +19,7 @@ export async function runVisitors({ browser, base, check }) {
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
   // (as in the full suite: no games of their own, no shower of its own: calm=weather,games in the address, src/engine/testflags.js)
   const state = (js) => page.evaluate(js);
-  const until = (js, ms = 30000) => gameWait(page, js, ms, 100).then(() => true, () => false);
+  const until = soft((js, ms = 30000) => gameWait(page, js, ms, 100));
   const gameSeconds = async (sec) => { await state('(window.__vT = game.time, 1)'); await until(`game.time > window.__vT + ${sec}`, 60000); };
   const ready = async () => {
     await until('window.game && game.started && game.actors.length === 3 && game.mode === "play"', 60000);

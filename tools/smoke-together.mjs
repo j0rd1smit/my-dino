@@ -6,14 +6,14 @@
 // wait on the game's own log (romp.log) and its clock, never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 /**
  * ctx: { page, state, until, check, alone }. alone: a park of its own (the steps that change the park for good,
  * growing up and a reload, run only then).
  */
 export async function togetherSteps({ page, state, until, check, alone = false }) {
-  const wait = (js, ms) => until(js, ms).then(() => true, () => false);
+  const wait = soft((js, ms) => until(js, ms));
   // (a present that earlier play earned may wait in the park: no game while one waits. Put aside, given back at the end,
   // as the rain section does)
   // (first: nothing new lands meanwhile. A grown-up without its favourite thing gets a big present from the next look

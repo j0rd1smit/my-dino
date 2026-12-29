@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { readFileSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { gameWait } from './smoke-lib.mjs';
+import { gameWait, timedOut, timedCheck, finishRun } from './smoke-lib.mjs';
 
 /** ctx: { browser, base, check }. */
 export async function gamesSteps({ browser, base, check }) {
@@ -168,7 +168,7 @@ export async function gamesSteps({ browser, base, check }) {
   await until(hisTurn, 30000);
   nerv.board = await state(T('board')); nerv.mood = await state(T('mood'));
   await state(`(() => { const T = game.table, A = T.actor, c = T.cells[2]; window.__lk = { dart: 0, him: 0 }; window.__lw = game.every(() => { const t = A.lookTarget; if (!t) return; if (t === game.camera.position) __lk.him++; else __lk.dart++; }); })()`);
-  await until(`game.fx.sweats > ${nerv.sweat0}`, 6000).catch(() => {});
+  await until(`game.fx.sweats > ${nerv.sweat0}`, 6000).catch(timedOut());
   await state(`game.time`).then((t) => until(`game.time > ${t} + 2`, 6000));
   nerv.sweats = await state(`game.fx.sweats - ${nerv.sweat0}`); nerv.look = await state(`(game.unwatch(__lw), __lk)`);
   await tap('.gcell[data-i="5"]'); // (he misses his win)
@@ -227,7 +227,7 @@ export async function gamesSteps({ browser, base, check }) {
     for (const id of ids) {
       if (await st2(`!!game.table.constructor && game.mode !== 'table'`)) break; // (a park game closed the table: the last one)
       await st2(`(game.table.showMenu(), game.table.palmUntil = 0, game.table.start(${JSON.stringify(id)}), 1)`);
-      await un2(`game.table.state.kind === ${JSON.stringify(id)} || game.mode !== 'table'`, 10000).catch(() => {});
+      await un2(`game.table.state.kind === ${JSON.stringify(id)} || game.mode !== 'table'`, 10000).catch(timedOut());
       got[id] = await st2(`game.mode !== 'table' ? 'park' : game.table.state.kind === ${JSON.stringify(id)} && !!game.table.state.lab`);
     }
     check('games lab: after a game of memory every lab game still starts in the same page (none stuck, no page errors)', ids.length >= 1 && Object.values(got).every(Boolean) && !e2.length, JSON.stringify({ got, page: e2 }));
@@ -378,11 +378,12 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { chromium } = require('playwright');
   const base = process.env.BASE || 'http://localhost:8123';
   let failed = false;
-  const check = (name, ok, extra = '') => { console.log(`${ok ? '  ok ' : 'FAIL '} ${name} ${ok && !process.env.V ? '' : extra}`); if (!ok) failed = true; };
+  const check = timedCheck((name, ok, extra, s) => { console.log(`${ok ? '  ok ' : 'FAIL '} ${name} ${ok && !process.env.V ? '' : extra} [${s.toFixed(1)} s]`); if (!ok) failed = true; });
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const T0 = Date.now();
   await gamesSteps({ browser, base, check });
   console.log(`games: ${((Date.now() - T0) / 1000).toFixed(0)} s`);
+  await finishRun('games');
   await browser.close();
   process.exit(failed ? 1 : 0);
 }

@@ -49,6 +49,11 @@ instead of 11 in one. No retries; at night a failure is re-run 10 times alone, t
 
 ## The steps, in order
 
+**First principle (the owner, 29 Dec 2026): inject state instead of playing up to it.** Almost all the minutes go into
+reaching a state, so every step that can should open the game already in that state: a fixture save (`?try=`,
+`tools/fixtures/`), and later an official test hook that puts the park in a known, quiet state directly. A fixed seed
+mostly buys repeatability (fewer flaky checks); the speed comes from skipping the setup and from running in node.
+
 Each step keeps every existing case covered: a browser step stays until its node twin has been green for a week.
 
 1. **Waits that run out say so; seconds per check; a JSON result per run.** *Tests only.* A wait that runs out prints

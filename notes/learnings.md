@@ -513,6 +513,13 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   ms over all 52 runs, per `…/actions/runs/<id>/timing`). The reasons to stay lean are latency,
   false alarms and session time, not the bill.
 
+- **A wait that runs out is never silent** (#184, 29 Dec 2026). A step may let a wait run out on purpose and then check
+  what it found, but it must say so: wrap a step's `wait` in `soft(…)` (resolves true/false) or end an optional
+  `until(…)` with `.catch(timedOut())`, both from `tools/smoke-lib.mjs`. Each prints `WAIT-TIMEOUT file:line` and is
+  counted in the run's summary. A bare `.catch(() => {})` let "a reload in the middle of a tug" pass every night on CI
+  with no tug to reload. Every check line ends with its seconds, and each run writes `test-results/<label>-<time>.json`
+  (the measure for `notes/testing.md`).
+
 ## The menu redesign's review (#52, December 2026)
 
 - **A button that shows a face must open that face.** The door drew whoever stood nearest

@@ -14,7 +14,7 @@
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { SPECIES } from '../src/dino/species.js';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft, timedOut } from './smoke-lib.mjs';
 
 const OPEN = Object.fromEntries(['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'whistle'].map((k) => [k, true]));
 const SLOT = 'my-dino-save-v1';
@@ -29,7 +29,7 @@ export async function placesSteps({ browser, base, check }) {
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
-  const wait = (js, ms = 60000) => gameWait(tp, js, ms, 100).then(() => true, () => false);
+  const wait = soft((js, ms = 60000) => gameWait(tp, js, ms, 100));
   const gameSeconds = async (sec) => { await state('(window.__plT = game.time, 1)'); await wait(`game.time > window.__plT + ${sec}`, 90000); };
   // (nothing asks for anything, nobody gets a bump or a pile, no favourite thing of its own accord: only nests)
   const calm = '(game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), 1)';
@@ -138,8 +138,8 @@ export async function placesSteps({ browser, base, check }) {
     await pp.goto(base + '/?try=everything&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&lang=en', { waitUntil: 'load' });
     await gameWait(pp, 'window.game && game.started && game.mode === "play"', 60000, 100);
     await pp.evaluate(() => { game.applyUnlock('island'); for (const d of game.save.dinos) if (d.area === 'island') d.area = 'valley'; game.save.dinos[0].area = game.save.dinos[1].area = 'island'; game.goToArea('island'); });
-    await gameWait(pp, 'game.save.area === "island" && !game.travelling && game.actors.length === 2', 60000, 100).catch(() => {});
-    await gameWait(pp, 'game.world.view.left === game.hud.leftInset', 10000, 100).catch(() => {});
+    await gameWait(pp, 'game.save.area === "island" && !game.travelling && game.actors.length === 2', 60000, 100).catch(timedOut());
+    await gameWait(pp, 'game.world.view.left === game.hud.leftInset', 10000, 100).catch(timedOut());
     const r = JSON.parse(await pp.evaluate(`(() => {
       const wins = [...document.querySelectorAll('.areas .win')].map((e) => e.getBoundingClientRect());
       const right = Math.max(...wins.map((b) => b.right)), cols = new Set(wins.map((b) => Math.round(b.left))).size, bottom = Math.max(...wins.map((b) => b.bottom));
@@ -151,18 +151,18 @@ export async function placesSteps({ browser, base, check }) {
       r.n === 6 && r.bottom <= r.door && (two ? r.cols === 2 && r.left > 0 && r.rim >= r.right - 4 && r.size >= 50 : r.cols === 1 && r.left === 0), JSON.stringify(r));
     if (!two) { // 7. a decoration this copy cannot build (a newer game's) is kept in the save through a trip, never dropped (review 26 Dec 2026)
       await pp.evaluate(() => game.goToArea('valley'));
-      await gameWait(pp, 'game.save.area === "valley" && !game.travelling', 60000, 100).catch(() => {});
+      await gameWait(pp, 'game.save.area === "valley" && !game.travelling', 60000, 100).catch(timedOut());
       await pp.evaluate(() => { game.save.areas.island.decor.push({ id: 'notyetadecor', u: 0.4, v: 0.5 }); game.goToArea('island'); });
-      await gameWait(pp, 'game.save.area === "island" && !game.travelling', 60000, 100).catch(() => {});
+      await gameWait(pp, 'game.save.area === "island" && !game.travelling', 60000, 100).catch(timedOut());
       await pp.evaluate(() => game.goToArea('valley'));
-      await gameWait(pp, 'game.save.area === "valley" && !game.travelling', 60000, 100).catch(() => {});
+      await gameWait(pp, 'game.save.area === "valley" && !game.travelling', 60000, 100).catch(timedOut());
       const kept = await pp.evaluate(() => game.save.areas.island.decor.filter((d) => d.id === 'notyetadecor').length);
       check('…a decoration this copy does not know (a newer game\'s) stays in the save through two trips', kept === 1, String(kept));
       // 8. the volcano island (the sixth place, December 2026): the sea and a volcano in one place, the volcano near and big
       //    (the binoculars' volcano and its lava sit on it), dark volcanic sand, its own window painting and puddle; every
       //    sight of the sea and of the volcano can be found there (the geyser cannot: not by the water)
       await pp.evaluate(() => game.goToArea('island'));
-      await gameWait(pp, 'game.save.area === "island" && !game.travelling', 60000, 100).catch(() => {});
+      await gameWait(pp, 'game.save.area === "island" && !game.travelling', 60000, 100).catch(timedOut());
       const isl = await pp.evaluate(async () => {
         const { SIGHTS } = await import('./src/world/sights.js'), { makePuddle } = await import('./src/world/decor.js');
         const W = game.world, T = W.theme, S = game.sights, V = W.volcanoTop;

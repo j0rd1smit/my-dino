@@ -8,7 +8,7 @@
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { Director, FACTS, STAGE, PAUSE } from '../src/engine/director.js';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 // The table as it is meant to be (a copy on purpose: a fact that drops out of a row, or a new one, fails here until it
 // is changed in both places, deliberately). Every row kept the blockers of the hand-written test it replaced; moment
@@ -61,7 +61,7 @@ export async function directorSteps({ browser, base, check }) {
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
-  const wait = (js, ms = 60000) => gameWait(tp, js, ms, 100).then(() => true, () => false);
+  const wait = soft((js, ms = 60000) => gameWait(tp, js, ms, 100));
   const gameSeconds = async (sec) => { await state('(window.__drT = game.time, 1)'); await wait(`game.time > window.__drT + ${sec}`, 90000); };
   // nothing of their own accord (no nest, no favourite thing, no wishes, no ouches); the moment a present starts to fly is recorded in game time
   const calm = `(game._eggDue = () => false, game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false, game.wishes.off = true,

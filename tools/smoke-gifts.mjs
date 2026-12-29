@@ -7,7 +7,7 @@
 // in its test slot). Every wait is on the game's own clock (game.time), never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 export const GIFT_OUTFITS = { duckhat: 'hat', mask: 'eyes', balloon: 'neck', umbrellahat: 'hat', clownnose: 'eyes' };
 export const GIFT_TOYS = ['sprinkler', 'hulahoop'];
@@ -27,7 +27,7 @@ export async function giftsSteps({ browser, base, check }) {
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
   const until = (js, ms = 30000) => gameWait(tp, js, ms, 100);
-  const wait = (js, ms = 30000) => until(js, ms).then(() => true, () => false);
+  const wait = soft((js, ms = 30000) => until(js, ms));
   await tp.goto(base + '/?try=play-together&autostart=1&q=1&seed=1&fixed=1&calm=weather,games,favourites&nosw=1&still=0', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length && game.mode === "play"', 60000);
   // (a stage of its own: no gift box, no wishes, no ouches, nobody plays by itself)

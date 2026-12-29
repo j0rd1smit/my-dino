@@ -7,7 +7,7 @@
 // Every wait is on the game's own state or clock (game.time), never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 /** ctx: { browser, base, check }. */
 export async function nightBoxSteps({ browser, base, check }) {
@@ -19,7 +19,7 @@ export async function nightBoxSteps({ browser, base, check }) {
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
-  const wait = (js, ms = 60000) => gameWait(tp, js, ms, 100).then(() => true, () => false);
+  const wait = soft((js, ms = 60000) => gameWait(tp, js, ms, 100));
   const gameSeconds = async (sec) => { await state('(window.__nbT = game.time, 1)'); await wait(`game.time > window.__nbT + ${sec}`, 90000); };
   const moon = async () => { if (await state('game.night')) await wait('game.sunReady', 60000); const [x, y] = await state('(() => { const r = game.hud.cats.sleep.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()'); await tp.mouse.click(x, y); };
   // (no nest and no favourite thing of their own accord: only the boxes the steps send; nothing asks for anything)

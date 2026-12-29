@@ -9,11 +9,11 @@
 // off at boot; every wait is on the game's own clock or log, never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 /** ctx: { page, state, until, check }. A page of its own (it changes the park: a trip, growing up, a reload). */
 export async function tugSteps({ page, state, until, check }) {
-  const wait = (js, ms = 60000) => until(js, ms).then(() => true, () => false);
+  const wait = soft((js, ms = 60000) => until(js, ms));
   const gameSeconds = async (sec) => { await state('(window.__gs0 = game.time, 1)'); await until(`game.time > window.__gs0 + ${sec}`, 120000); };
   // (the stage and the helpers in the page: again after a reload)
   const setup = async () => {
@@ -266,14 +266,17 @@ export async function tugSteps({ page, state, until, check }) {
   await wait('__tu.pair().every((a) => game.together.free(a))', 30000);
   await state('__tu.lay()');
   await wait('__tu.rope()?.phase === "lie"', 30000);
-  await state(`(() => { const [a, b] = __tu.pair(); window.__k0 = JSON.stringify(Object.keys(game.save)); game.together.start('tug', [a, b], { pull: 30 }); return 1; })()`);
-  await wait('game.together.game?.beat === "pull"', 120000);
+  await state(`(() => { const [a, b] = __tu.pair(); window.__k0 = JSON.stringify(Object.keys(game.save)); window.__g = game.together.start('tug', [a, b], { pull: 30 }); window.__t0 = game.time; return 1; })()`);
+  // (the reload must come while they really pull: this wait ran out silently every night on CI, and the step then
+  // reloaded a park with no tug in it and passed: #184)
+  await wait('!window.__g || window.__g.done || window.__g.beat === "pull" || game.time - window.__t0 > 20', 120000);
+  const mid = await state('({ started: !!window.__g, pulling: window.__g?.beat === "pull" && !window.__g.done && game.together.game === window.__g, beat: window.__g?.beat ?? null, log: window.__g?.log?.slice(-4) ?? null })');
   const keys = await state('(game.persist(), JSON.stringify(Object.keys(game.save)) === window.__k0)');
   await page.reload({ waitUntil: 'load' });
   await wait('window.game && game.started && game.actors.length > 1', 30000);
   await setup();
   const re = await state('({ game: game.together.game, inGame: game.actors.filter((a) => ["game", "rope", "torope"].includes(a.state) || a.script).length, rope: game.items.ropes.length })');
-  check('a reload in the middle of a tug: no game, no rope, everybody free, and nothing new in the save', keys && re.game === null && re.inGame === 0 && re.rope === 0, JSON.stringify({ keys, re }));
+  check('a reload in the middle of a tug (they really pull when it comes): no game, no rope, everybody free, and nothing new in the save', mid.pulling && keys && re.game === null && re.inGame === 0 && re.rope === 0, JSON.stringify({ mid, keys, re }));
 
   // 10. growing up in the middle of a tug: the game makes way at once, the show is the kid's
   await state('__tu.quiet()');

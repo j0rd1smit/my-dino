@@ -7,7 +7,7 @@
 // page has no holidays otherwise. Every wait is on the game's own clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 /** ctx: { browser, base, check }. */
 export async function holidaySteps({ browser, base, check }) {
@@ -19,7 +19,7 @@ export async function holidaySteps({ browser, base, check }) {
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
   const until = (js, ms = 60000) => gameWait(tp, js, ms, 100);
-  const wait = (js, ms = 60000) => until(js, ms).then(() => true, () => false);
+  const wait = soft((js, ms = 60000) => until(js, ms));
   const flags = '&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4&date=2026-12-24';
   const quiet = `(game.save.settings.ouch = false, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), 1)`;
   await tp.goto(base + '/?try=everything' + flags, { waitUntil: 'load' });

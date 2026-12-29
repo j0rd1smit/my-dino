@@ -6,7 +6,7 @@
 // (game.time), never on the wall clock; the outfit checks drive the models by hand, in one go.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 export const BLOCK3_OUTFITS = { beanie: 'hat', snorkel: 'eyes', firehelmet: 'hat', sombrero: 'hat', swimring: 'neck', unicorn: 'hat' };
 export const BLOCK3_DECOR = ['sunflowers', 'fountain', 'train', 'minivolcano'];
@@ -22,7 +22,7 @@ export async function block3Steps({ browser, base, check }) {
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
   const until = (js, ms = 60000) => gameWait(tp, js, ms, 100);
-  const wait = (js, ms = 60000) => until(js, ms).then(() => true, () => false);
+  const wait = soft((js, ms = 60000) => until(js, ms));
   const gameSeconds = async (sec) => { await state('(window.__b3T = game.time, 1)'); await until(`game.time > window.__b3T + ${sec}`, 90000); };
   await tp.goto(base + '/?try=everything&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
   await until('window.game && game.started && game.actors.length && game.mode === "play"');

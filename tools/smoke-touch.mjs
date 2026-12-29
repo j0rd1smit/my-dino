@@ -10,11 +10,11 @@
 // Every wait is on the game's own clock or state, never the wall clock alone.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 /** ctx: { page, state, until, check, cdp }. */
 export async function touchSteps({ page, state, until, check, cdp }) {
-  const wait = (js, ms = 30000) => until(js, ms).then(() => true, () => false);
+  const wait = soft((js, ms = 30000) => until(js, ms));
   await state('(game._checkMeter = () => {}, game.save.settings.ouch = false, 1)');
   await wait('!game.presentFlying', 20000);
   await state('(game.present = null, game.here.pending = null, game.obstacles = game.obstacles.filter((o) => !o.present), 1)');

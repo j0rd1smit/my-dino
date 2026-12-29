@@ -8,7 +8,7 @@
 // Every wait is on the game's own state or clock (game.time), never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 /** ctx: { browser, base, check }. */
 export async function timerSteps({ browser, base, check }) {
@@ -20,7 +20,7 @@ export async function timerSteps({ browser, base, check }) {
   tp.on('pageerror', (e) => errs.push(e.message));
   tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => tp.evaluate(js);
-  const wait = (js, ms = 60000) => gameWait(tp, js, ms, 100).then(() => true, () => false);
+  const wait = soft((js, ms = 60000) => gameWait(tp, js, ms, 100));
   const gameSeconds = async (sec) => { await state('(window.__tmT = game.time, 1)'); await wait(`game.time > window.__tmT + ${sec}`, 90000); };
   const calm = '(game._eggDue = () => false, game.favourites.pay = () => false, game.save.settings.ouch = false, game.save.settings.poop = false, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), 1)';
 

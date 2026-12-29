@@ -7,11 +7,11 @@
 // Every wait is on the game's own clocks (game.time, save.playT), never on the wall clock.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { gameWait, advance } from './smoke-lib.mjs';
+import { gameWait, advance, soft } from './smoke-lib.mjs';
 
 /** ctx: { page, state, until, check, alone }. alone: a park of its own (then it also reloads the page). */
 export async function sightSteps({ page, state, until, check, alone = false }) {
-  const wait = (js, ms = 30000) => until(js, ms).then(() => true, () => false);
+  const wait = soft((js, ms = 30000) => until(js, ms));
   const gameSeconds = async (sec) => { await state('(window.__sT = game.time, 1)'); await until(`game.time > window.__sT + ${sec}`, 60000); };
   const twinkle = 'game.hud.lookBtn.classList.contains("new")';
   // (a stage of its own: nothing new lands meanwhile, a waiting present is put aside and given back at the end)
@@ -147,7 +147,7 @@ export async function laterSightSteps({ browser, base, check }) {
   page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
   const state = (js) => page.evaluate(js);
   const until = (js, ms = 30000) => gameWait(page, js, ms, 100);
-  const wait = (js, ms = 30000) => until(js, ms).then(() => true, () => false);
+  const wait = soft((js, ms = 30000) => until(js, ms));
   const gameSeconds = async (sec) => { await state('(window.__sT = game.time, 1)'); await until(`game.time > window.__sT + ${sec}`, 60000); };
   const twinkle = 'game.hud.lookBtn.classList.contains("new")';
   await page.goto(base + '/?try=new-sight&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&fast=8&still=0&nosw=1', { waitUntil: 'load' });
