@@ -204,6 +204,9 @@ Not built yet (skill.md): the dev panel and log, "played again at once", the opp
 - Before a third game: split table.js into one object per game (deal, tap, dino move, over, result, layout, picture).
   Hide and seek is not a table game (it belongs in the park, like the games they play themselves, #21).
 
+## Play test 3 (29 Dec 2026)
+The owner's feedback, grouped, and the plan: `notes/games/playtest-3.md` (issues #186–#191).
+
 ## Play test 2: the plan (28 Dec 2026)
 The owner's feedback: `notes/games/playtest-2.md`. Four specialists brainstormed it (their proposals, kept:
 `notes/games/pt2/`): **who-is-it.md** (the shadow and fossil games), **table-ux.md** (the table for games he plays
