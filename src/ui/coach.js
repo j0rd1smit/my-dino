@@ -115,7 +115,8 @@ export class Coach {
   poke(skill, key = skill, tap = true) {
     if (tap && this.cur && this.cur.key !== key && !this.learned(skill) && (this.sess[skill] ?? 0) < SESSION_CAP) this._end();
     const K = this.keys.get(key);
-    if (K) { K.shows = 0; K.since = this.clock - 99; K.asked = true; K.askedAt = this.clock; } else this.keys.set(key, { shows: 0, since: this.clock - 99, endAt: -1e9, seen: this.clock, asked: true, askedAt: this.clock });
+    if (K) { K.shows = 0; K.since = this.clock - 99; K.asked = true; } else this.keys.set(key, { shows: 0, since: this.clock - 99, endAt: -1e9, seen: this.clock, asked: true });
+    if (tap && this.cur?.key !== key) this.keys.get(key).askedAt = this.clock; // (his tap, not the game's own poke, nor a tap again on the hand already showing)
     this.endAt = Math.min(this.endAt, this.clock - APART);
   }
 
@@ -186,7 +187,9 @@ export class Coach {
     if (this.clock - this.endAt < (c.move ? 0.6 : APART)) return false;
     if (this.finger || this.clock - this.liftAt < (c.move ? 0.5 : 1)) return false;
     if (c.move) return true; // (the food is in his hand now: the hand that shows where it goes is not counted against the minute's budget)
-    if (K && this.clock - (K.askedAt ?? -1e9) < 5) return true; // (he asked for it a moment ago: it comes whatever the minute's budget, once; a hand on the screen went for it: the review of the poke fix)
+    // (he tapped to ask for it a moment ago: it comes whatever the minute's budget, at most once a minute (a mashing finger
+    // gets the budget as before); a hand on the screen went for it. The reviews of the poke fix)
+    if (K && this.clock - (K.askedAt ?? -1e9) < 5 && this.clock - (K.freeAt ?? -1e9) >= 60) return true;
     let used = 0; for (const x of this.ring) used += x;
     return used + (c.secs ?? SECS[c.gesture] ?? 2.6) <= BUDGET; // (the whole cue must fit: a hand is not cut short)
   }
@@ -238,7 +241,7 @@ export class Coach {
     const G = this.game, secs = c.secs ?? SECS[c.gesture] ?? 2.6;
     this.cur = { ...c, t: 0, secs, lost: 0 };
     const K = this.keys.get(c.key);
-    if (K) { K.shows++; K.askedAt = null; }
+    if (K) { K.shows++; if (K.askedAt != null) { K.freeAt = this.clock; K.askedAt = null; } }
     this.sess[c.skill] = (this.sess[c.skill] ?? 0) + 1;
     G.hud.handShow(c.gesture, !!c.over);
     this._place(p);

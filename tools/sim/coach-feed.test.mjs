@@ -188,6 +188,31 @@ part('bubble-budget', async () => {
     tile && !!b && t != null && t - t0 <= 1.2, { tile, t: t == null ? null : r2(t - t0) });
 });
 
+// ---- a finger mashing the bubble (a tap every 1.2 s for 90 s) keeps the minute's budget: one asked hand a minute may go
+// over it, no more (without that limit: 35 s of hand in a minute, and feeding resting for the visit after 74 s)
+part('bubble-mash', async () => {
+  const H = await open(), { G } = H, C = G.coach, a = G.actors[0], food = a.spec.likes[0];
+  idle(a); const w = G.wishes.start(a, 'food', food); w.actT = 1e9; w.ttl = 1e9;
+  const secs = Array(200).fill(0);
+  for (let i = 0; i < 900; i++) {
+    if (i % 12 === 0 && G.wishes.of(a)) { finger(H, 'pointerdown'); G.wishes.showMe(a); H.step(0.08); finger(H, 'pointerup'); }
+    H.step(0.1);
+    if (C.cur) secs[Math.floor(C.clock)] += 0.1;
+  }
+  let worst = 0; for (let t = 0; t + 60 <= secs.length; t++) { let u = 0; for (let k = t; k < t + 60; k++) u += secs[k]; worst = Math.max(worst, u); }
+  const shows = keys(G, 'feed').length;
+  note('…"a finger mashing a hungry one\'s bubble for 90 s: at most the minute\'s 15 s of hand and one asked glide over it, and feeding never rests"',
+    worst <= 15 + 3.2 + 0.2 && shows >= 3 && shows < 15, { worst: r2(worst), shows, sess: C.sess.feed });
+});
+
+// ---- the game's own poke (tap = false: a wish acting out while a box waits, every 8–12 s) never goes past the budget
+part('hint-budget', async () => {
+  const H = await open(), { G } = H, C = G.coach;
+  C.poke('present', 'present', false); const K1 = C.keys.get('present');
+  C.poke('feed', 'feed:x', true); const K2 = C.keys.get('feed:x');
+  note('…"only his tap asks past the budget: the game\'s own poke for the box does not"', K1 && K1.askedAt == null && K2 && K2.askedAt != null, { game: K1?.askedAt ?? null, tap: K2?.askedAt ?? null });
+});
+
 // ---- but when the hand he asked for cannot come (feeding learned: no glide any more), the hand on the screen stays: a
 // pile's hand was cut and nothing came in its place for 8 s (the review of the poke fix)
 part('learned-keeps', async () => {
