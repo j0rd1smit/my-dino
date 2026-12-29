@@ -105,6 +105,7 @@ export default {
   start(T, rec) {
     const rung = Math.max(0, Math.min(RUNGS.length - 1, T.rung ?? 0));
     const scene = deal(rung, pool(T), rec.pics, T.rnd);
+    if (scene.rung != null) T.rung = scene.rung; // (no place had a painting for his rung: the lower one played is the one scored, as the jigsaw's smaller board)
     rec.pics = [...rec.pics, scene.sig].slice(-RECENT);
     prepare(scene, T.game.icons);
     const g = { rec, rung: scene.rung ?? rung, scene, found: 0, misses: 0, nudges: 0, over: false, lay: null, drawn: null };

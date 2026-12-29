@@ -103,13 +103,15 @@ const px = (v) => parseFloat(v) || 0;
     }
   }
   const per = deals / M.RUNGS.length, cv = cover.map((c) => +(c / per).toFixed(3)), chance = M.RUNGS.map((_, r) => SD.skill.chance(r));
-  check(`spot the difference: dealt on every rung at six picture sizes, no two hit circles overlap (nor a found ring another's circle), each is at least 64 px across, the rung's rules hold (how many, how hard, how many small; a rung lower in the rare deal where 40 tries found no painting: ${fallback.length} of ${deals}), and the differences are spread out`,
+  check(`spot the difference: dealt on every rung at six picture sizes, no two hit circles overlap (nor a found ring another's circle), each is at least 64 px across, the rung's rules hold (how many, how hard, how many small; a rung lower only if no place had a painting for it in 60 tries each: ${fallback.length} of ${deals}), and the differences are spread out`,
     deals === SEEDS.length * 40 * M.RUNGS.length && bad.length === 0 && fallback.length === 0, { n: bad.length, bad: bad.slice(0, 6), fallback });
-  // every place about a sixth of the paintings on every rung (#205: the snow was 30 % on the upper rungs): over all the
-  // seeds' deals, no place under half or over one and a half times its share
-  const share = placesAt.map((m) => { const n = Object.values(m).reduce((a, b) => a + b, 0); return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, +(v / n).toFixed(2)])); });
-  check('spot the difference: on every rung the six places come about evenly (none under half or over one and a half times a sixth)',
-    share.every((m) => Object.keys(m).length === 6 && Object.values(m).every((v) => v >= 1 / 12 && v <= 1 / 4)), share);
+  // every place about a sixth of the paintings (#205: the snow was 27–30 % on the upper rungs). Pooled over rungs 2–6, where
+  // the bias was (200 deals a seed), each place within 0.11–0.23: a perfectly even dealer fails that 0.03 % of the time at
+  // 3 seeds, the old dealer every time. Per rung at 40 deals it was chance: an even dealer failed 1 run in 2 (review of #205).
+  const up = {}; for (const m of placesAt.slice(2)) for (const [k, v] of Object.entries(m)) up[k] = (up[k] ?? 0) + v;
+  const nUp = Object.values(up).reduce((a, b) => a + b, 0), share = Object.fromEntries(Object.entries(up).map(([k, v]) => [k, +(v / nUp).toFixed(3)]));
+  check('spot the difference: the six places come about evenly on the upper rungs (each 11–23 % of the paintings, a sixth is 17 %)',
+    Object.keys(share).length === 6 && Object.values(share).every((v) => v >= 0.11 && v <= 0.23), { share, deals: nUp });
   check('spot the difference: the paintings use many kinds of thing and of difference (missing, colour, another thing, a hat, facing the other way, big and small, a number, moved)',
     things.size >= 25 && ['gone', 'colour', 'swap', 'hat', 'flip', 'size', 'count', 'moved'].every((k) => kinds.has(k)), { things: things.size, kinds: [...kinds].sort() });
   check('spot the difference: what a blind tap would hit (the share of a square picture the hit circles cover) is never more than the chance the level rule is told, on every rung',

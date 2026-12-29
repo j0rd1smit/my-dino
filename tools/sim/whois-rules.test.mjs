@@ -451,10 +451,14 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
       const learned0 = G.coach.learned('dig');
       if (alone) {
         // he never touches the sand: the friend's big pawfuls when he is stuck (the table's nudge) dig it open
-        let n = 0;
-        for (; n < 40 && !c.on; n++) { G.table.plugin.nudge(G.table); H.step(0.4); }
+        // (and from the moment the pictures start to come, no rub hand over the open patch for 4 s: the review of #204 found
+        // one coming up to 2 s after they were all there, from an offer still waiting)
+        let n = 0, late = null;
+        for (; n < 40 && !c.opening && !c.on; n++) { G.table.plugin.nudge(G.table); H.step(0.4); }
+        const t1 = G.table.g.clock;
+        H.until(() => { if (late == null && (c.opening || c.on) && G.coach.cur?.key === 'dig') late = +(G.table.g.clock - t1).toFixed(2); return G.table.g.clock - t1 >= 4; }, 6);
         H.until(() => c.on, 5);
-        list.push(row(seed, { ok: !learned0 && c.on && d.digs === 0 && (G.save.learn?.dig ?? 0) === 0 && !G.coach.learned('dig') && !K.bad.length, n, on: c.on, digs: d.digs, learn: G.save.learn?.dig ?? 0, gate: K.gates[0], bad: K.bad }));
+        list.push(row(seed, { ok: !learned0 && c.on && d.digs === 0 && late == null && (G.save.learn?.dig ?? 0) === 0 && !G.coach.learned('dig') && !K.bad.length, n, on: c.on, digs: d.digs, late, learn: G.save.learn?.dig ?? 0, gate: K.gates[0], bad: K.bad }));
         continue;
       }
       // (the friend's pawful comes 1.6 s in; the hand from 2.8 s, while little shows or he has not dug yet: whois.js tick)
@@ -481,6 +485,6 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
   const big = rows.first.filter((r) => r.bug).length;
   check(`who is it: the first dig shows how: the friend digs a big pawful off the sand, the hand rubs the sand while he does not dig and goes when he digs; the gate after his own strokes counts once for the lesson (${rows.first.length} parks; in ${big} the pawful alone uncovered 12 % or more, #204; the hand on the patch as drawn: the browser)`,
     rows.first.length && rows.first.every((r) => r.ok) && big >= 1, report(rows.first));
-  check(`who is it: a dig the friend opened alone (he never touched the sand) shows the pictures but does not count for the lesson (${rows.alone.length} parks)`,
+  check(`who is it: a dig the friend opened alone (he never touched the sand) shows the pictures but does not count for the lesson, and no rub hand comes over the open patch once the pictures come (${rows.alone.length} parks)`,
     rows.alone.length && rows.alone.every((r) => r.ok), report(rows.alone));
 }

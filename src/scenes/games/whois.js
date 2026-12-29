@@ -252,7 +252,7 @@ function digClue(T, c) {
       // the hand rubs the sand while he is not digging and little shows, or he has not dug at all yet (the coach's 'dig':
       // learned after two digs). (After the friend's pawful: it shows first, 1.6 s in, then the hand; on some dinosaurs
       // that pawful alone uncovers more than 12 % of the bone, and the hand never came on a first dig, #204.)
-      if (!d.downs.size && !c.on && (d.frac < 0.12 || !d.digs) && T.g.clock - c.t0 > 2.8) G.coach?._want('dig', { key: 'dig', at: { el: frame }, gesture: 'rub', prio: 90 });
+      if (!d.downs.size && !c.on && !c.opening && (d.frac < 0.12 || !d.digs) && T.g.clock - c.t0 > 2.8) G.coach?._want('dig', { key: 'dig', at: { el: frame }, gesture: 'rub', prio: 90 });
       // it digs along: every ~5 s while he digs, a pawful near the telling part (never on its own, never past the gate)
       if (d.downs.size && !c.on && (d.pawT -= dt) <= 0) { d.pawT = 4.5 + T.rnd() * 1.5; paw(T, c, d, false); }
       if ((d.measureT -= dt) > 0 || !d.dirty) return;
@@ -418,6 +418,7 @@ function round(T) {
 /** The choices pop in one by one (after rushing: slower, each with its name said, so his eyes go over each one). */
 function showChoices(T, c) {
   const g = T.g; if (c.on || c.opening) return;
+  if (c.dig) T.game.coach?.hide('dig'); // (the pictures come: the rub hand, and one still waiting to come, go: review of #204)
   c.opening = true; T.busy = true; // (his turn starts when the pictures are all there: the table's reaction time counts from then)
   const slow = g.extra > 0, step = slow ? 0.9 : 0.25;
   c.sig.gate = +(g.clock - c.t0).toFixed(2); // (how long he looked before the choices came; the dig: how much showed)
