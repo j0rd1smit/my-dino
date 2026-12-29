@@ -3,8 +3,8 @@
 A game at the games table, only in the lab (`/?try=games`, the picture with two little parks, a hat in one). Played
 **together** (`turns: false`, a game alone: no opponent on the screen): he looks, the dinosaur at the table cheers each
 find and helps when he is stuck; the end is the table's party for both. Code: `src/scenes/games/spotdiff.js` (the game)
-and `src/scenes/games/spotdiff-pic.js` (the paintings and their differences: `deal`, `prepare`, `draw`, `spot`); test:
-`tools/smoke-games-spotdiff.mjs`.
+and `src/scenes/games/spotdiff-pic.js` (the paintings and their differences: `deal`, `prepare`, `draw`, `spot`); its rules
+are node tests: `tools/sim/spotdiff-table.test.mjs` (and `spotdiff-sleep`); what needs a page: `tools/smoke-games-spotdiff.mjs`.
 
 **Play test 2** (owner, 28 Dec 2026): "the found circle can obscure other small things that still need to be found (a
 small flower)" (fixed: 71ef0c4, the ring is tight round the thing, a tap goes to one still to find first); "the
@@ -84,6 +84,26 @@ The game reports `T.right()` per find, `T.wrong()` per puff, `T.progress(found, 
 rung, less on wide ones; `chance` is set just above). A child tapping all over finds them all (the circles are
 generous), but with two to ten puffs per find: the puffs alone keep the game from rating up, and fast taps all over are
 seen as random (no star, never a level up; checked).
+
+**The game's own random sign, its darts (#194, the play-test-3 review S1).** At a toddler's 1–2 taps a second all over
+the pictures a game was won at every rung, the top too, in 7–90 s, and paid a star every time: of the table's signs only
+the hit rate at chance (`chance`) could hold (it is always his turn, so no taps "early" or "fast", and 1–2 a second is
+under the `rate` sign's 3). The game now logs his taps (`g.taps`: time, place in the picture, find / bump / puff) and gives
+the table one more sign (`skill.signs`, as who is it's rushing): **`dart`, at least 3 darts in a game**; a dart is a puff
+that comes less than 1.5 s after his last tap and more than 0.15 of the picture's short side away from it (a tap that did
+not look). With the hit rate at chance that is two signs: random, so the party plays but there is no star and no level up.
+Measured in node (20 games a player at rungs 0, 3 and 6; `tools/sim/spotdiff-table.test.mjs` keeps 2 × SEEDS of each):
+random tapping at 1–2 a second flagged in 120 of 120 games (at least 4 darts, mostly 10–150); a calm aimed child, one who
+taps three or six in 3–7 s with a near miss now and then, and one who pats one wrong spot five times never (0–3 darts and
+no hit rate at chance together); a superhuman sloppy one (six in 7 s with five near misses) in 3 of 20 at the top rung.
+A random game won by luck within its first few taps (fewer than 3 puffs, or fewer than 6 answers for the hit-rate sign)
+cannot be told from a good one and pays: up to about 6 % of random games at rung 0 by the odds of a square picture, 1 in
+60 in the node runs (the tablet's wide pictures are covered less), well under 1 % at the top rung.
+
+**Not built (the levels work, #189; owner's decision):** the rest of #194's ideas for a wider range from easy to hard:
+smaller hit circles on the higher rungs (the 64 px floor matters only at rung 0), wrong taps counted towards something a
+child sees, and a short calm-down (the pictures "blink" closed for a breath) after a burst of misses. Each changes what a
+child sees or how hard the top is, so it waits for the owner's levels decision.
 
 ## Cut / not done
 - The real 3-D park rendered twice (the issue's idea): a flat painting instead.

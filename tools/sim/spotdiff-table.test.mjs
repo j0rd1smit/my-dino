@@ -251,6 +251,49 @@ const px = (v) => parseFloat(v) || 0;
     rows.every((r) => !r.missing && r.rung === 2 && r.found === r.n && r.ended && r.random === true && r.done && r.stars === 0 && r.left === null && r.lv <= 2.0001 && r.next <= 2), rows);
 }
 
+// ------------------------------------------------------------------ random tapping at a toddler's pace, and a calm aimed game (#194)
+// (the play-test-3 review's spot-rand: 1–2 taps a second at random points of either picture, rung 0 and the top rung. The
+// circles are generous, so it is won; until #194 the table's signs saw only the hit rate at chance, and a star was paid
+// every time. Now the game's own sign, its darts, makes two: the party, no star, never a level up. Children who look pay
+// as before: a calm aimed game (a look of 2–5 s before each find, now and then a puff near one); one who first pats one
+// wrong spot five times quickly (not darting: the same spot); one who guesses two wrong places before each find, a few
+// seconds apart (not darting: he looked between them; his hit rate is at chance, which alone is one sign, not two))
+{
+  const rows = [];
+  for (const seed of SEEDS) for (const rung of [0, 6]) for (const who of ['random', 'calm', 'patter', 'guesser']) {
+    const H = await labTable(seed, { lv: { lv: rung, sd: 0.5, last: rung, ys: [], n: 9 } });
+    if (!H) { rows.push({ seed, rung, who, missing: 'table' }); continue; }
+    const { G, T } = H;
+    G.save.games.stars = null;
+    T.start('spotdiff');
+    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { rows.push({ seed, rung, who, missing: 'game' }); continue; }
+    const s = lab(T), stars0 = G.save.stars, lv0 = G.save.games.lv.spotdiff.lv, t0 = G.time;
+    let z = 7 + seed * 977 + rung * 31; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    const live = () => phase(T) === 'spotdiff' && T.g && !T.g.over;
+    let taps = 0;
+    if (who === 'random') while (live() && G.time - t0 < 150) { at(H, rnd() < 0.5 ? 0 : 1, rnd() * s.W, rnd() * s.H); taps++; H.step(0.5 + rnd() * 0.5); }
+    else while (live() && G.time - t0 < 150) {
+      const L = lab(T), d = L.diffs.find((x) => !x.found); if (!d) break;
+      const free = () => { for (let k = 0; k < 200; k++) { const x = 8 + rnd() * (L.W - 16), y = 8 + rnd() * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + 6)) return [x, y]; } return [4, 4]; };
+      if (who === 'patter' && !taps) { const [x, y] = free(); H.step(2); for (let k = 0; k < 5; k++) { at(H, 0, x + (rnd() - 0.5) * 10, y + (rnd() - 0.5) * 10); taps++; H.step(0.35); } }
+      if (who === 'guesser') for (let k = 0; k < 2; k++) { H.step(2 + rnd()); const [x, y] = free(); at(H, rnd() < 0.5 ? 0 : 1, x, y); taps++; }
+      H.step(2 + rnd() * 3);
+      if (who === 'calm' && rnd() < 0.3) { const a = rnd() * 6.28, q = d.r * (1.3 + rnd() * 0.6); at(H, rnd() < 0.5 ? 0 : 1, Math.min(L.W - 2, Math.max(2, d.x + Math.cos(a) * q)), Math.min(L.H - 2, Math.max(2, d.y + Math.sin(a) * q))); taps++; H.step(0.5 + rnd()); }
+      if (live()) { at(H, rnd() < 0.5 ? 0 : 1, d.x + (rnd() - 0.5) * d.r * 0.6, d.y + (rnd() - 0.5) * d.r * 0.6); taps++; }
+    }
+    const darts = T.g?.taps ? lab(T).darts : null;
+    const ended = H.until(() => phase(T) === 'menu', 30);
+    const sig = T.state.lastSig;
+    rows.push({ seed, rung, who, played: s.rung, n: s.n, taps, darts, secs: +(G.time - t0).toFixed(1), ended, result: T.state.last?.game === 'spotdiff' ? T.state.last.r : null, random: sig?.random, why: sig?.why, done: sig?.done,
+      lv0, lv: G.save.games.lv.spotdiff.lv, stars: G.save.stars - stars0, left: G.save.games.stars });
+  }
+  const R = rows.filter((r) => r.who === 'random'), C = rows.filter((r) => r.who !== 'random');
+  check('spot the difference: random taps at 1–2 a second all over the pictures, on the bottom and the top rung, win the game (the party) but are seen as random (its darts and a hit rate at chance): no star, and his level does not go up (#194)',
+    R.length === SEEDS.length * 2 && R.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.result === 1 && r.random === true && r.why?.includes('dart') && r.why.includes('chance') && r.stars === 0 && r.left === null && r.lv <= r.lv0 + 1e-9), R);
+  check('spot the difference: children who look are not random, on the bottom and the top rung, and are paid a star: a calm aimed game (now and then a puff near one), one who first pats a wrong spot five times, one who guesses two wrong places a few seconds apart before each find (#194)',
+    C.length === SEEDS.length * 6 && C.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.random === false && !r.why?.includes('dart') && r.stars === 1), C);
+}
+
 // ------------------------------------------------------------------ a phone (landscape) at the top rung
 {
   const rows = [];

@@ -7,7 +7,8 @@
 // circle round it, at least 64 px across): a ring sparkles round it in both pictures, a chime, the dinosaur at the table
 // cheers, a ring fills in the table's row at the top (how many are left, without numbers). A tap on nothing: a tiny puff
 // where he tapped, nothing else (counted, never shown as a mistake). Stuck (the table's nudge): the place of one
-// difference glows in both pictures.
+// difference glows in both pictures. Tapping all over at random finds them too (the circles are generous): the game tells
+// the table's random-tapping rule what it sees (`darts`, #194), so such a game ends in the party but pays no star.
 import { SPECIES_IDS } from '../../dino/species.js';
 import { deal, prepare, draw, spot, RUNGS, RECENT, ASPECT } from './spotdiff-pic.js';
 
@@ -20,17 +21,35 @@ function pool(T) {
   return [...mine, ...SPECIES_IDS.filter((sp) => !mine.some((o) => o.sp === sp)).map((sp) => ({ sp, seed: 1, stage: 2, outfit: null, own: false }))];
 }
 
+// Random tapping (#194, the play-test-3 review S1): at 1–2 taps a second all over the pictures a game is won at every rung,
+// and the table's own signs see only one thing (a hit rate at chance): it is always his turn, so no early or fast taps, and
+// 1–2 a second is under its 3 a second. This game's own sign (as who is it's rushing): a DART is a puff on nothing that
+// comes less than DART_S after his last tap and lands more than DART_D (of the picture's short side) away from it: a tap
+// that did not look. A child who looks taps seconds apart; one who pats the same wrong spot is not darting.
+const DART_S = 1.5, DART_D = 0.15, DARTS = 3;
+/** His darts in a game's taps ([{ t, x, y, o: 'find' | 'bump' | 'puff' }], x and y in a picture's own px; U: its short side). */
+export function darts(taps, U) {
+  let n = 0;
+  for (let i = 1; i < taps.length; i++) {
+    const a = taps[i - 1], b = taps[i];
+    if (b.o === 'puff' && b.t - a.t < DART_S && Math.hypot(b.x - a.x, b.y - a.y) > DART_D * U) n++;
+  }
+  return n;
+}
+
 /** A tap on picture p at (x, y) in its own px. */
 function tapAt(T, p, x, y) {
   const g = T.g, L = g.lay; if (!L || g.over) return;
+  const log = (o) => g.taps.push({ t: +T.game.time.toFixed(2), x: Math.round(x), y: Math.round(y), o }); // (for his signs: darts)
   let best = null;
   for (const d of g.scene.diffs) {
     const s = spot(d, g.scene, L.W, L.H), dist = Math.hypot(s.x - x, s.y - y);
     // one still to be found beats a found one in reach (a found ring never swallows a tap meant for its neighbour)
     if (dist <= s.r && (!best || (best.d.found && !d.found) || (best.d.found === d.found && dist < best.dist))) best = { d, dist };
   }
-  if (best && !best.d.found) return found(T, best.d);
-  if (best) { const r = best.d.rings[p]; r.classList.remove('again'); void r.offsetWidth; r.classList.add('again'); return; } // (found already: its ring bumps)
+  if (best && !best.d.found) { log('find'); return found(T, best.d); }
+  if (best) { log('bump'); const r = best.d.rings[p]; r.classList.remove('again'); void r.offsetWidth; r.classList.add('again'); return; } // (found already: its ring bumps)
+  log('puff');
   g.misses++;
   T.wrong(); // (a puff on nothing: only counted, for his level)
   const puff = el('div', 'sdpuff'); Object.assign(puff.style, { left: `${x}px`, top: `${y}px` });
@@ -81,6 +100,8 @@ export default {
     E: (r) => [3, 3, 4, 4, 5, 5, 6][r] ?? 6,
     chance: (r) => CHANCE[r] ?? 0.4,
     stuck: 35, // (no find for 35 s of looking: the place of one glows, as after 20 s untouched)
+    // (his darts: one more sign for the table's "two of"; with a hit rate at chance, the table's own sign, it is random play)
+    signs: (T) => { const g = T.g, L = g?.lay; return g && L && darts(g.taps, Math.min(L.W, L.H)) >= DARTS ? ['dart'] : []; },
   },
   // the record: games played and the last paintings (none of them comes back soon)
   clean: (raw) => ({ played: Number.isFinite(raw?.played) ? raw.played : 0, pics: Array.isArray(raw?.pics) ? raw.pics.filter((x) => typeof x === 'string').slice(-RECENT) : [] }),
@@ -108,7 +129,7 @@ export default {
     if (scene.rung != null) T.rung = scene.rung; // (no place had a painting for his rung: the lower one played is the one scored, as the jigsaw's smaller board)
     rec.pics = [...rec.pics, scene.sig].slice(-RECENT);
     prepare(scene, T.game.icons);
-    const g = { rec, rung: scene.rung ?? rung, scene, found: 0, misses: 0, nudges: 0, over: false, lay: null, drawn: null };
+    const g = { rec, rung: scene.rung ?? rung, scene, found: 0, misses: 0, nudges: 0, over: false, lay: null, drawn: null, taps: [] };
     g.pics = [0, 1].map((k) => {
       const p = el('div', 'sdpic'); p.dataset.p = k;
       p.addEventListener('pointerdown', (e) => {
@@ -154,7 +175,7 @@ export default {
   },
   state: (T) => {
     const g = T.g, L = g.lay, sc = g.scene;
-    return { rung: g.rung, n: sc.diffs.length, found: g.found, misses: g.misses, nudges: g.nudges, over: g.over, side: L?.side, W: L?.W, H: L?.H,
+    return { rung: g.rung, n: sc.diffs.length, found: g.found, misses: g.misses, nudges: g.nudges, over: g.over, side: L?.side, W: L?.W, H: L?.H, darts: L ? darts(g.taps, Math.min(L.W, L.H)) : 0,
       sig: sc.sig, place: sc.place, time: sc.time, things: sc.things,
       diffs: sc.diffs.map((d) => ({ kind: d.kind, k: sc.items[d.i].k, to: d.alt?.k, d: d.d, small: d.small, side: d.side, found: d.found, ...(L ? spot(d, sc, L.W, L.H) : {}) })) };
   },

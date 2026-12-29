@@ -155,7 +155,8 @@ against nine simulated children with the pass criteria of skill.md section 4; it
    `T.state.lastSig` shows the last game's signals (for tests and the owner's calibration).
 4. Optional, for what the table cannot know (added for who is it, wave 2): `skill.start` may be a function of
    `save.games` (the first rung from an older record); `skill.signs(T)` returns a game's own signs of random play (each
-   counts as one more of the "two of": who is it's rushed picks); a surface he smears carries `data-smear` (its touches are
+   counts as one more of the "two of": who is it's rushed picks; spot the difference's darts, #194: puffs on nothing
+   less than 1.5 s after his last tap and far from it); a surface he smears carries `data-smear` (its touches are
    never counted as taps: the dig). A game whose look comes before the answers keeps `T.busy` on during the look, so his
    active time and the reaction time start when the answers are there. `tapDino(T)`: a tap on the friend during the game,
    returning true when the game took it.
