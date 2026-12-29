@@ -1862,158 +1862,17 @@ await section('scenarios', async () => {
   await tp.reload({ waitUntil: 'load' });
   await gameWait(tp, 'window.game && game.started', 60000);
   check('…a reload plays on in the test slot', await tp.evaluate(() => game.save.dinos.length === 6 && game.save.area === 'beach') && errs.length === 0, JSON.stringify(errs));
-  // everything unlocked: no gift box at all (never one with nothing in it); the stars stay in the meter, for whatever a later version adds
+  // everything unlocked (its game rules are node tests: tools/sim/everything.test.mjs). What needs the page: the
+  // dress-up pocket's first handful, whose size comes from the layout, and the bell collar's tinkle, which is the audio's
   await tp.goto(base + '/?try=everything&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0', { waitUntil: 'load' });
   await gameWait(tp, 'window.game && game.started && game.actors.length', 60000);
-  // the gifts of milestone 4's first block (#106): every outfit on every dinosaur here (each slot, then a frame), and every decoration
-  // put out, by day and by night (the lanterns glow), with no error
-  const block = await tp.evaluate(async () => {
-    const { applyOutfit } = await import('/src/dino/outfits.js'), errs = [], O = { cape: 'neck', chef: 'hat', hearts: 'eyes', viking: 'hat', wings: 'neck' };
-    for (const a of game.actors) for (const [id, slot] of Object.entries(O)) { try { a.data.outfit[slot] = id; applyOutfit(a.model, a.data.outfit); a.model.update(0.016); } catch (e) { errs.push(`${a.data.sp}/${id}: ${e.message}`); } }
-    const D = ['lanterns', 'fossil', 'swing', 'waterfall', 'hedge'];
-    for (const id of D) { try { game.decor.add(id); } catch (e) { errs.push(`${id}: ${e.message}`); } }
-    for (const it of game.decor.list) if (D.includes(it.id)) game.decor.poke?.(it);
-    return { errs, out: D.filter((id) => game.decor.has(id)).length, unlocked: ['cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge'].every((id) => game.save.unlocked.includes(id)) };
-  });
-  await tp.evaluate(() => game.setNight(true));
-  const night = await gameWait(tp, 'game.night && game.world.night > 0.9', 60000, 200).then(() => true, () => false); // (the lanterns lit)
-  await tp.evaluate(() => game.setNight(false));
-  await gameWait(tp, '!game.night && game.actors.some((a) => !a.asleep && a.state !== "sleep" && a.state !== "drowsy")', 60000, 200);
-  check('the first block of new gifts (#106): five outfits on every dinosaur, five decorations out and tapped, by day and night, no error', block.errs.length === 0 && block.out === 5 && block.unlocked && night && errs.length === 0, JSON.stringify({ ...block, night, page: errs }));
-  // the second block's outfits (#106): each on every dinosaur here (with a frame); the bell collar rings as it walks in the park (the
-  // game asks once a step, the sound plays at most one every 0.7 s), never standing in a close-up; the headphones' head bop nods.
-  // The game's own clock is held: the steps drive one dinosaur by hand, in one go (no frame of the game in between).
-  const block2 = await tp.evaluate(async () => {
-    const { applyOutfit } = await import('/src/dino/outfits.js'), errs = [], O = { wizard: 'hat', bellcollar: 'neck', bunnyears: 'hat', headphones: 'hat', bowtie: 'neck' };
-    const before = game.actors.map((a) => ({ ...a.data.outfit }));
-    for (const a of game.actors) for (const [id, slot] of Object.entries(O)) { try { a.data.outfit[slot] = id; applyOutfit(a.model, a.data.outfit); a.model.update(0.016); } catch (e) { errs.push(`${a.data.sp}/${id}: ${e.message}`); } }
-    game.actors.forEach((a, i) => { a.data.outfit = before[i]; applyOutfit(a.model, a.data.outfit); });
-    const a = game.actors.find((x) => !x.asleep && !x.frozen), A = game.audio, asked = [], sfx = A.sfx;
-    a.data.outfit = { hat: null, eyes: null, neck: 'bellcollar' }; applyOutfit(a.model, a.data.outfit);
-    A.sfx = function (n, o) { if (n === 'jingle') asked.push(game.mode); return sfx.call(this, n, o); };
-    const played0 = A.jingles ?? 0, t0 = performance.now();
-    const b = game.world.bounds, far = a.pos.clone().set(-Math.sign(a.pos.x || 1) * b.rx * 0.6, 0, -Math.sign(a.pos.z || 1) * b.rz * 0.5);
-    a.stop(); a.goTo(far, { run: true });
-    let walked = 0;
-    for (let i = 0; i < 150 && a.target; i++) { a.update(1 / 30); walked = Math.max(walked, a.speed); }
-    const walking = asked.length, wall = (performance.now() - t0) / 1000, played = (A.jingles ?? 0) - played0;
-    a.stop(); a.setState('idle'); a.idleFor = 30;
-    const shown = game.openVisit(a);
-    for (let i = 0; i < 60; i++) a.update(1 / 30);
-    const closeUp = asked.length - walking;
-    if (game.mode === 'visit') game.closeVisit();
-    A.sfx = sfx;
-    a.data.outfit = { hat: 'headphones', eyes: null, neck: null }; applyOutfit(a.model, a.data.outfit);
-    a.play('bop', true);
-    let nod = 0;
-    for (let i = 0; i < 40; i++) { a.update(1 / 30); nod = Math.max(nod, a.model.cur.nod); }
-    a.data.outfit = before[game.actors.indexOf(a)]; applyOutfit(a.model, a.data.outfit);
-    return { errs, walked: +walked.toFixed(2), walking, played, wall: +wall.toFixed(2), shown, closeUp, nod: +nod.toFixed(2) };
-  });
-  check('the second block\'s outfits (#106): on every dinosaur; the bell rings as it walks, softly rate-limited, not in a close-up; the headphones bop',
-    block2.errs.length === 0 && block2.walking >= 3 && block2.played <= 1 + block2.wall / 0.7 && block2.shown && block2.closeUp === 0 && block2.nod > 0.5 && errs.length === 0, JSON.stringify({ ...block2, page: errs }));
-  // neck wear that shows (#145): on a Triceratops a bow hangs from its throat in front of the frill like a bib (it moves with
-  // the head; before, it sat on the neck under the frill, 0.12 head lengths behind the head joint), and a grown T. rex's
-  // binoculars are a size bigger (0.66 head lengths across before, about 0.8 now)
-  const bib = await tp.evaluate(async () => {
-    const { applyOutfit } = await import('/src/dino/outfits.js'), THREE = await import('/src/three.js'), out = {};
-    const tri = game.actors.find((a) => a.data.sp === 'triceratops'), rex = game.actors.find((a) => a.data.sp === 'trex');
-    const keep = [tri, rex].map((a) => ({ ...a.data.outfit }));
-    // (standing still with its head up: measured against the head while it grazed, the bow was "behind" it, 0.09, seen once)
-    for (const a of [tri, rex]) { a.stop(); a.setState('idle'); a.idleFor = 30; if (a.emote) { a.emote.end?.(a); a.emote = null; } a.emoteQueue.length = 0; }
-    await game.advanceUntil(() => false, 2);
-    const wear = (a, id) => { a.data.outfit = { hat: null, eyes: null, neck: id }; applyOutfit(a.model, a.data.outfit); a.model.update(0.016); a.model.group.updateMatrixWorld(true); return a.model.attachments[0]; };
-    const local = (a, p) => a.model.group.worldToLocal(p.clone()); // (in the dinosaur's own frame: +z its snout)
-    { const p = wear(tri, 'bow'), c = local(tri, new THREE.Box3().setFromObject(p).getCenter(new THREE.Vector3())), head = local(tri, tri.model.boneWorld('head', new THREE.Vector3()));
-      out.tri = { onHead: p.parent === tri.model.bones[tri.model.built.anchors.neckAt(1.5).bone], ahead: +((c.z - head.z) / (tri.model.dims.headLen * tri.model.scale)).toFixed(2) }; }
-    { const p = wear(rex, 'binocs'), b = new THREE.Box3(); p.traverse((m) => { if (m.isMesh && !m.userData.ring) b.expandByObject(m); });
-      out.rex = { size: +(b.getSize(new THREE.Vector3()).length() / (rex.model.dims.headLen * rex.model.scale)).toFixed(2), stage: rex.stage }; }
-    [tri, rex].forEach((a, i) => { a.data.outfit = keep[i]; applyOutfit(a.model, a.data.outfit); });
-    return out;
-  });
-  check('neck wear shows (#145): a Triceratops wears a bow under its chin in front of the frill, like a bib; a grown T. rex\'s binoculars are a size bigger',
-    bib.tri.onHead && bib.tri.ahead > 0.1 && bib.rex.stage === 2 && bib.rex.size > 0.72, JSON.stringify(bib));
-  // the gift ladder's second block (#106): the bird bath (birds come and go, a grown-up drinks), the windmill (a poke spins
-  // it fast) and the tent (a baby crawls in and peeks out: see the tent step), put out, tapped, by day and night, no error
-  const block2d = await tp.evaluate(() => {
-    const errs = [], D = ['birdbath', 'windmill', 'tent'], W = () => game.decor.list.find((o) => o.id === 'windmill');
-    for (const id of D) { try { game.decor.add(id); } catch (e) { errs.push(`${id}: ${e.message}`); } }
-    const r0 = W()?.obj.children.find((c) => c.name === 'sails')?.rotation.z ?? null;
-    for (const it of game.decor.list) if (D.includes(it.id)) { try { game.decor.poke(it); } catch (e) { errs.push(`poke ${it.id}: ${e.message}`); } }
-    window.__w0 = { r0, t: game.time };
-    // a grown-up stops by the bird bath for a drink (asked now and then by itself; here at once)
-    const F = game.favourites, bath = game.decor.list.find((o) => o.id === 'birdbath');
-    for (const a of game.actors) { a.data.ouch = null; a.stop(); a.setState('idle'); }
-    const a = game.actors.find((x) => F._dropBy(x, bath)); window.__v0 = F.visits; window.__drinker = a ?? null;
-    return { errs, out: D.filter((id) => game.decor.has(id)).length, drinker: a?.data.sp ?? null };
-  });
-  const drank = await gameWait(tp, '(window.__drinker && !window.__drinker.fav && game.favourites.visits > window.__v0) || game.time > window.__w0.t + 40', 240000, 200)
-    .then(() => tp.evaluate(() => game.favourites.visits > window.__v0 && !!window.__drinker && window.__drinker.state !== 'fav'), () => false);
-  const spun = await tp.evaluate(() => { const s = game.decor.list.find((o) => o.id === 'windmill')?.obj.children.find((c) => c.name === 'sails'); return s ? Math.abs(s.rotation.z - window.__w0.r0) : 0; });
-  await tp.evaluate(() => game.setNight(true));
-  const night2 = await gameWait(tp, 'game.night && game.world.night > 0.9', 60000, 200).then(() => true, () => false);
-  const birdsAway = await gameWait(tp, '(() => { const b = game.decor.list.find((o) => o.id === "birdbath"); return !b || !b.obj.userData.birds || b.obj.userData.birds.every((x) => x.st === "away"); })()', 60000, 200).then(() => true, () => false);
-  await tp.evaluate(() => game.setNight(false));
-  await gameWait(tp, '!game.night && game.actors.some((a) => !a.asleep && a.state !== "sleep" && a.state !== "drowsy")', 60000, 200);
-  check('the second block of gifts (#106): bird bath, windmill and tent out and tapped (the sails spin), a grown-up drinks at the bird bath, by day and night (the birds have gone to bed), no error',
-    block2d.errs.length === 0 && block2d.out === 3 && !!block2d.drinker && drank && spun > 3 && night2 && birdsAway && errs.length === 0, JSON.stringify({ ...block2d, drank, spun: +spun.toFixed(1), night2, birdsAway, page: errs }));
-  // a full park (MAX_DECOR, 10 decorations) and a new kind: a copy of the kind with the most copies goes home (its picture flies into the
-  // decorations tile), never the only one of somebody's favourite thing, and never silently (#115)
-  await tp.evaluate(() => { game.wishes.off = true; for (const w of [...game.wishes.list]) game.wishes._end(w, false, true); }); // (no "where is my pond?" wish in front of the pocket: review)
-  const home = await tp.evaluate(() => {
-    const D = game.decor, F = game.favourites, ids = ['balloons', 'nest', 'flowerbed', 'mushrooms', 'pond', 'pinwheel', 'snowman', 'sandcastle', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log'];
-    const fav = ids.find((id) => F.wanted(id)), others = ids.filter((id) => !F.wanted(id)), fresh = others.pop();
-    const arr = fav ? [{ id: fav, u: 0, v: -0.6 }] : [];
-    for (let k = 0; arr.length < 10 && k < 40; k++) { const id = others[k < 6 ? Math.floor(k / 3) : 2 + ((k - 6) % (others.length - 2))]; if (id) arr.push({ id, u: ((arr.length % 6) - 2.5) * 0.25, v: -0.9 + Math.floor(arr.length / 6) * 0.4 }); }
-    D.load(arr);
-    const favIt = D.list.find((o) => o.id === fav) ?? null, victim = D.list.find((o) => o.id === others[0]), h0 = D.homed ?? 0;
-    D.add(fresh);
-    return { n0: arr.length, n: D.list.length, fav: fav ?? null, favKept: !favIt || D.list.includes(favIt), victimGone: !D.list.includes(victim), homed: (D.homed ?? 0) - h0, fly: !!game.hud.layer.querySelector('.fly canvas'), fresh: D.has(fresh) };
-  });
-  check('a full park and a new decoration: one of the three of a kind goes home, its picture flies into the tile, a favourite thing stays (#115)', home.n0 === 10 && home.n === 10 && home.favKept && home.victimGone && home.homed === 1 && home.fly && home.fresh, JSON.stringify(home));
-  // an older save with 16 out (the cap was 16 until 28 Dec 2026, #167): it opens with 10, a favourite thing among them
-  const old16 = await tp.evaluate(() => {
-    const D = game.decor, F = game.favourites, ids = ['balloons', 'nest', 'flowerbed', 'mushrooms', 'pond', 'pinwheel', 'snowman', 'sandcastle', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'stump'];
-    const fav = ids.find((id) => F.wanted(id)) ?? null, arr = ids.map((id, i) => ({ id, u: ((i % 8) - 3.5) * 0.25, v: -0.9 + Math.floor(i / 8) * 0.4 }));
-    if (fav) arr.unshift(arr.splice(arr.findIndex((d) => d.id === fav), 1)[0]); // (the favourite first, the oldest of all: only the favourite rule keeps it)
-    D.load(arr);
-    return { n: D.list.length, fav, favKept: !fav || D.has(fav) };
-  });
-  check('an older save with 16 decorations out opens with 10 (the rest wait in the pocket), a favourite thing stays', old16.n === 10 && old16.favKept, JSON.stringify(old16));
-  // something new (#106): first in its pocket with a twinkle, and its tile twinkles too, until he has used it; "nothing" in the
-  // dress-up pocket always sits at the end of the first handful
-  const fresh = await tp.evaluate(() => {
-    const H = game.hud; game.save.fresh = ['log']; H.refreshNew(); H.foldPocket?.();
-    const tile0 = H.cats.place.classList.contains('new');
-    H.openPocket('place');
-    const first = H.pocket.querySelector('.item'), out = { tile0, first: first?.dataset.id, firstNew: first?.classList.contains('new') };
-    H._use('log'); H.refreshTray();
-    Object.assign(out, { after: [...game.save.fresh], tile1: H.cats.place.classList.contains('new'), stillNew: !!H.pocket.querySelector('.item.new') });
-    H.foldPocket?.();
-    return out;
-  });
-  check('…a new thing is first in its pocket with a twinkle on it and on its tile, and loses it once used', fresh.tile0 && fresh.first === 'log' && fresh.firstNew && !fresh.after.includes('log') && !fresh.tile1 && !fresh.stillNew, JSON.stringify(fresh));
   await gameWait(tp, 'game.mode === "visit" || (game.openVisit(game.actors.find((x) => !x.asleep) ?? null), false)', 60000, 500); // (tries until somebody is awake)
   const nothing = await tp.evaluate(() => { const H = game.hud; H.openPocket('dress'); const ids = [...H.pocket.querySelectorAll('.item')].map((b) => b.dataset.id); return { ids, N: H._pocketN() }; });
-  check('…in a full dress-up pocket "nothing" is the last picture of the first handful, then the box', nothing.ids.length === nothing.N + 1 && nothing.ids[nothing.N - 1] === 'none' && nothing.ids[nothing.N] === '#box', JSON.stringify(nothing));
+  check('everything unlocked: in a full dress-up pocket "nothing" is the last picture of the first handful, then the box', nothing.ids.length === nothing.N + 1 && nothing.ids[nothing.N - 1] === 'none' && nothing.ids[nothing.N] === '#box', JSON.stringify(nothing));
   await tp.evaluate(() => game.closeVisit());
-  const st0 = await tp.evaluate(() => (game.wishes.off = true, game.save.stars = game.starsNeeded * 2, game._checkMeter(), game.save.stars));
-  await advance(tp, 10);
-  const none = await tp.evaluate(() => ({ present: !!game.present, flying: !!game.presentFlying, pending: game.here.pending, stars: game.save.stars }));
-  // an old save's dance-party box, here and waiting in another place: it never lands, its stars come back
-  await tp.evaluate(() => { game.save.areas.valley.pending = { kind: 'party', sp: [] }; game.save.areas.beach.pending = { kind: 'gift', sp: [] }; game.save.stars = 0; game.save.rewards = 30; game.persist(); });
-  await tp.reload({ waitUntil: 'load' });
-  await gameWait(tp, 'window.game && game.started && game.actors.length', 60000);
-  await advance(tp, 10);
-  const old = await tp.evaluate(() => ({ present: !!game.present, pend: Object.values(game.save.areas).filter((A) => A?.pending).length, stars: game.save.stars, rewards: game.save.rewards, need: game.starsNeeded }));
-  check('with everything unlocked a full meter sends no gift box (never an empty one) and keeps its stars; an old empty box never lands and gives its stars back', !none.present && !none.flying && none.pending === null && none.stars === st0 && !old.present && old.pend === 0 && old.rewards === 28 && old.stars === 2 * old.need /* (everything still unlocked: the stars are kept, #112) */, JSON.stringify({ st0, none, old }));
-  // a newer version brings one more thing to an old save that kept a big pile of stars: one gift box, then the usual pace (no flood, #112)
-  await tp.evaluate(() => { game.save.unlocked = game.save.unlocked.filter((u) => u !== 'pirate'); game.save.stars = 1000; game.persist(); });
-  await tp.reload({ waitUntil: 'load' });
-  await gameWait(tp, 'window.game && game.started && game.actors.length', 60000);
-  await gameWait(tp, 'game.present || game.presentFlying || game.time > 8', 60000, 200); // (game time: the meter looks 2.5 s after the start)
-  const back = await tp.evaluate(() => ({ box: !!game.present || !!game.presentFlying || !!game.here.pending, stars: game.save.stars, need: game.starsNeeded }));
-  check('…an old save with 1,000 stars and one new thing gets one gift box, not a flood of them', back.box && back.stars < back.need, JSON.stringify(back));
+  // (the bell collar, #106: however many dinosaurs wearing it walk, at most one tinkle every 0.7 s; asked forty times at once)
+  const bell = await tp.evaluate(() => { const A = game.audio, n0 = A.jingles ?? 0; for (let i = 0; i < 40; i++) A.sfx('jingle'); return { ready: !!A.ready, played: (A.jingles ?? 0) - n0 }; });
+  check('…the bell collar\'s tinkle: asked forty times at once, it rings once at most (the audio is on)', bell.ready && bell.played <= 1 && bell.played >= 0 && errs.length === 0, JSON.stringify({ bell, errs }));
   await ctx.close();
 });
 
