@@ -46,6 +46,11 @@ const GRACE = 90; // ms
 const END_T = 4.6; // seconds the end of a game shows (the winner's side, his pile counted out loud) before the menu
 const FACE_MIN = 0.4, FACE_MAX = 0.6; // its face's share of its box at the table (the larger of width and height), #188
 const TABLE_HOP = 0.5; // the friend at the table hops this much of its usual height (a cheer still reads: arms, mouth, tail), so its head stays in its column (#188 review)
+// …and its swish (who is it's armour mime) swings its body this much, its tail sweeping on its own instead (emotes.js: the
+// whole body's swing took a long neck's head out of its column; up to 0.3 kept every head in), and its sniff (who is it's
+// dig) dips its head this much (the whole dip took it behind the table; up to 0.5 kept every head in). A spin ("found
+// it!") stays whole: its head leaves the column for a moment of the turn and is back by its end (#200)
+const TABLE_SWISH = 0.25, TABLE_DIP = 0.4;
 const RISE = 0.75; // at the table its head rises at most this many (full) hop heights in a cheer or a hop (measured, all species, both stages: 0.40–0.74; the cheer tips its head up too)
 const SINK = 0.3; // …and it sinks at most this share of its head's height (the head bone's) when it is sad (he won: 6.6 s; measured 0.19–0.28) or bumps its head (0.21)
 const NEAR_GAP = 1.05; // the camera stays this far in front of its snout (the camera's near plane is 0.5 m; it leans and hops: at 0.9 a baby's cheer came to 0.42 m)
@@ -212,7 +217,7 @@ export class Table {
     const G = this.game;
     if (this.actor && this.actor !== a) this._release(this.actor);
     if (this.itLostBy !== a.data.id) { this.itLost = 0; this.itLostBy = a.data.id; } // (its losses in a row are this friend's, a closed table between or not: review 1 I)
-    this.actor = a; a.hopK = TABLE_HOP;
+    this.actor = a; a.hopK = TABLE_HOP; a.swishK = TABLE_SWISH; a.dipK = TABLE_DIP;
     a.stop(); a.setState('idle'); a.idleFor = 1.5;
     if (a.emote) { a.emote.end?.(a); a.emote = null; }
     a.emoteQueue.length = 0;
@@ -234,7 +239,7 @@ export class Table {
     this.showMenu();
   }
 
-  _release(a) { a.hopK = 1; a.setMood?.(null); a.hush = false; a.frozen = false; a.lookTime = 1; a.setState('idle'); a.idleFor = 1.2; a.askT = Math.max(a.askT ?? 0, 4); }
+  _release(a) { a.hopK = 1; a.swishK = 1; a.dipK = 1; a.setMood?.(null); a.hush = false; a.frozen = false; a.lookTime = 1; a.setState('idle'); a.idleFor = 1.2; a.askT = Math.max(a.askT ?? 0, 4); }
 
   close() {
     if (!this.root) return;

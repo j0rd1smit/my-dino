@@ -138,7 +138,8 @@ it or after he leaves. The game reports, and the table measures the rest (README
 2. **Charades:** after 8 s without a pick once the pictures are all there (12 s from level 3), once a round on its own,
    or whenever he taps it once the pictures are there (at most every 2.5 s; before that a tap is its hello), it acts out
    the mystery's family: big meat-eaters `roar`; horned faces `huff` (a stamp and a shake); long necks `stretch` (new: the
-   head up high, a slow sway); armour `swish` (new: the tail up, swinging side to side); crests a honk (`ooh` and its call);
+   head up high, a slow sway); armour `swish` (new: the tail up, swinging side to side; at the table the body swings a
+   quarter as far and the tail sweeps on its own, so a long neck's head stays in its column: #200, playtest-3.md); crests a honk (`ooh` and its call);
    the dome `bonk`; the small two-legged ones two `hop`s; Therizinosaurus `wave` (the long claws). At level 0 that gives it
    away (he waited 8 s); later it narrows three to two; at level 4 it says only "a crested one". The two new emotes are one
    delimited block in `src/dino/emotes.js`.

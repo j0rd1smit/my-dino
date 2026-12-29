@@ -131,12 +131,12 @@ export const EMOTES = {
     },
   },
 
-  sniff: {
+  sniff: { // (at the games table, a.dipK as a.hopK: its head dips that much of it, so it stays above the table, #200)
     dur: 1.4,
     start(a) { a.say('sniff'); },
     tick(a, u) {
       const P = a.model.pose;
-      P.headDown = 0.75 * bump(u, 0, 1); P.nod = 0.5;
+      P.headDown = 0.75 * (a.dipK ?? 1) * bump(u, 0, 1); P.nod = 0.5;
     },
   },
 
@@ -248,13 +248,16 @@ export const EMOTES = {
     },
   },
   swish: { // a tail swish: the tail up, the body swinging so the tail sweeps side to side (Stegosaurus, Ankylosaurus)
+    // (at the games table, a.swishK as a.hopK: the body swings that much of it and the tail sweeps on its own instead, the
+    // Diplodocus trick's sweep: turning the whole body took a long neck's head out of the friend's column, #200)
     dur: 1.6,
     start(a) { a.say('hmpf', 0.2); a._swishFrom = a.heading; },
     tick(a, u) {
-      const P = a.model.pose;
-      const on = bump(u, 0, 1);
-      a.heading = a._swishFrom + 0.38 * Math.sin(u * TAU * 2) * on;
-      P.tailLift = 0.9 * on; P.tailWag = 1; P.bodyRoll = -0.08 * Math.sin(u * TAU * 2) * on; P.brow = 0.4 * on; P.lookPitch = 0.08 * on;
+      const P = a.model.pose, k = a.swishK ?? 1;
+      const on = bump(u, 0, 1), s = Math.sin(u * TAU * 2) * on;
+      a.heading = a._swishFrom + 0.38 * k * s;
+      P.swish = (1 - k) * s;
+      P.tailLift = 0.9 * on; P.tailWag = 1; P.bodyRoll = -0.08 * k * s; P.brow = 0.4 * on; P.lookPitch = 0.08 * on;
     },
     end(a) { a.heading = a._swishFrom; },
   },
