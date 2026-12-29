@@ -26,9 +26,9 @@ if (params.has('seed')) { // (mulberry32, as in dino/skin.js; copied, not import
 export const CALM_KINDS = ['weather', 'ouch', 'piles', 'wishes', 'favourites', 'games'];
 
 /** The test flags that need the game: ?calm (below) and, with ?fixed=1, game.every / game.unwatch. */
-export function applyTestFlags(G) {
-  applyCalm(G);
-  if (!params.has('fixed')) return;
+export function applyTestFlags(G, P = params) { // (P: the node harness passes the address its game was made with, tools/sim/harness.mjs)
+  applyCalm(G, P);
+  if (!P.has('fixed')) return;
   const watch = new Set(), step = G.step.bind(G);
   G.step = (dt) => { step(dt); for (const f of watch) f(); };
   G.every = (fn) => { watch.add(fn); return fn; };
@@ -36,8 +36,8 @@ export function applyTestFlags(G) {
 }
 
 /** ?calm=1 (everything) or ?calm=weather,ouch (only those): wrap the few places where these start by themselves. */
-function applyCalm(G) {
-  const v = params.get('calm');
+function applyCalm(G, P) {
+  const v = P.get('calm');
   if (v === null) return;
   const on = v === '' || v === '1' ? CALM_KINDS : v.split(',').filter((k) => CALM_KINDS.includes(k));
   const C = (G.calm = Object.fromEntries(CALM_KINDS.map((k) => [k, on.includes(k)])));

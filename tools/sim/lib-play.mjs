@@ -4,7 +4,6 @@
 // every game started recorded, the park's dinosaurs by name, a tap where the game's own picking puts it, and waits that
 // print WAIT-TIMEOUT (which fails the run, tools/sim/run.mjs) when what must come never does.
 //   const K = await playKit(await makeGame({ scenario: 'play-together', seed }), seed, ['tugrope']);
-const SRC = new URL('../../src/', import.meta.url);
 
 /** The seeds a test file plays (SEEDS=10 for the nightly's ten; default `n`). */
 export const seeds = (n = 3) => Array.from({ length: Math.max(1, Number(process.env.SEEDS) || n) }, (_, i) => i + 1);
@@ -13,10 +12,7 @@ export const seeds = (n = 3) => Array.from({ length: Math.max(1, Number(process.
 export async function playKit(H, seed = null, unlock = []) {
   const { G, until, ev, xy } = H, T = G.together, I = G.items;
   const V = G.actors[0].pos.constructor;
-  // (what main.js does to the page right after the Game is built: ?calm=weather,games, and with ?fixed=1 game.every. The
-  // module reads the address when it first loads, so it is imported here, after the harness set the page up)
-  const { applyTestFlags } = await import(new URL('engine/testflags.js', SRC).href);
-  applyTestFlags(G);
+  // (the page's test flags, ?calm=weather,games and game.every, are the harness's own now: tools/sim/harness.mjs)
   // (what the browser steps did on opening the park: no meter, no ouch, the first-session hand long done, no gift lying there)
   G._checkMeter = () => {};
   G.save.settings.ouch = false; G.save.playT = -1e9;

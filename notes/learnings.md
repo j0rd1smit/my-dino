@@ -2712,3 +2712,16 @@ The re-review (a fourth fresh reviewer, of the fixes above) found that three of 
 - **The holiday module reads the page's address once, when it is first loaded** (`src/holidays.js`, `params`). In node
   the first game in a file decides it, so a test on a day (`?date=…`) makes its first game first and imports the
   module after it.
+
+## The node harness did not apply the test flags (#184, 29 Dec 2026)
+
+- **`calm=weather,games` in `makeGame`'s params did nothing until now.** The page applies its test flags in
+  `src/main.js` (`applyTestFlags(game)`), and the harness builds the Game itself, so in node a shower or a game of
+  the dinosaurs could start by itself in the middle of a check, and `game.every` was missing (lib-play.mjs applied
+  them for its own two files only). Found by the story's helper J3, whose park had a shower at 186 s.
+- **Now the harness applies them right after the Game is built, from the game's own params**
+  (`applyTestFlags(G, params)`; the module's own `params` is read from the window's address only once, when it is
+  first loaded, so in node it would be the first game's). All 31 node files passed with it at once.
+- The same once-per-module reading caught the holidays (`src/holidays.js`): a module-level `new URLSearchParams(
+  location.search)` in node belongs to whichever game loaded the module first. Pass the params in, or load the module
+  after the game that names them.

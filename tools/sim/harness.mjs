@@ -71,6 +71,10 @@ export async function makeGame({ save = null, scenario = null, edit = null, seed
   }
   if (save && edit) edit(save); // (a scenario with a change: one more dinosaur, another place …)
   const G = new Game({ canvas: stage, hudRoot: win.document.getElementById('hud'), save: save ? S.sanitize(S.migrate(save)) : S.freshSave(), params: new URLSearchParams(`${params}&fixed=1`) });
+  // (what main.js does next: the page's test flags, ?calm=weather,games and with ?fixed=1 game.every, from this game's
+  // own address; the module reads the window's address only once, when it is first loaded)
+  const { applyTestFlags } = await import(new URL('src/engine/testflags.js', ROOT).href);
+  applyTestFlags(G, new URLSearchParams(`${params}&fixed=1`));
   G.start();
   const tick = () => { G.step(1 / 60); clock.t += 1000 / 60; };
   /** The game goes on for `sec` game seconds. */
