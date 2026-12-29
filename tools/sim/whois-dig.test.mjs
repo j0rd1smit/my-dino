@@ -1,6 +1,7 @@
 // Who is it?: the digs come at random rounds and in a random number (owner's play test 3: "always 2 shadows first and
 // then 1 dig: this should be random … not just a random location also a random amount, sometimes 1/3 sometimes 2/3").
-// (The dig's tutorial is a browser step, tools/smoke-games-whois.mjs: node's canvas draws nothing, so sand is not measured.)
+// (The dig's rules are in tools/sim/whois-rules.test.mjs, with the sand rebuilt from the drawing; the real sand's pixels stay a
+// browser step, tools/smoke-games-whois.mjs.)
 import { check } from './t.mjs';
 const D = await import('../../src/scenes/games/whois-deal.js');
 let r = 1; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;

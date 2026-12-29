@@ -2725,3 +2725,20 @@ The re-review (a fourth fresh reviewer, of the fixes above) found that three of 
 - The same once-per-module reading caught the holidays (`src/holidays.js`): a module-level `new URLSearchParams(
   location.search)` in node belongs to whichever game loaded the module first. Pass the params in, or load the module
   after the game that names them.
+
+## Node traps the games port found (#184 wave 3, 29 Dec 2026)
+
+- **`tapEl` taps at (0, 0), and at the games table that is "looking", not a tap.** In node every element's rectangle is
+  zero-sized at (0, 0), so the table's `_tapSig` (src/scenes/table.js) takes a tap there for a look at a `[data-look]`
+  picture and never counts it, though the card is picked. Tap inside the element's style box (`tapOn` in
+  tools/sim/whois-rules.test.mjs).
+- **A lift on an element that its own press removed is lost.** When `pointerdown` removes the element (the menu
+  button), a `pointerup` dispatched on it never reaches the window's listeners; the coach's finger stays down and no hand
+  ever shows. Send the lift to `body`.
+- **happy-dom reports `opacity` as `''` when no CSS rule sets it**, and the coach's `_elPoint` reads that as 0: a node
+  test of a hand on an element gives it a box and an inline opacity.
+- **Pictures drawn from 3-D models are never cached in node** (nothing renders): `G.icon(x)` is a new canvas every call,
+  so an identity check (`w.icon === G.icon('sponge')`) is always false. Tag them (`tagIcons`/`keepIcons` in the story's
+  files) or record the calls.
+- **Sand and other pixels:** node reads no pixels; the dig's bone samples were rebuilt from the drawing commands with
+  the game's own transform. The real `getImageData` path keeps one browser step (the first dig).
