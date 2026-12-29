@@ -10,7 +10,7 @@ import { togetherSteps } from './smoke-together.mjs';
 import { runTug } from './smoke-tug.mjs';
 import { runToys2 } from './smoke-toys2.mjs';
 import { runTouch } from './smoke-touch.mjs';
-import { sightSteps, laterSightSteps } from './smoke-sights.mjs';
+import { sightSteps } from './smoke-sights.mjs';
 import { binocSteps } from './smoke-binoc.mjs';
 import { runVisitors } from './smoke-visitors.mjs';
 import { block3Steps } from './smoke-block3.mjs';
@@ -1882,8 +1882,7 @@ await section('visitors', () => runVisitors({ browser, base, check }));
 await section('block3', () => block3Steps({ browser, base, check }));
 await section('gifts', () => giftsSteps({ browser, base, check })); // (rungs 61–84: tools/smoke-gifts.mjs)
 await section('gifts3', () => gifts3Steps({ browser, base, check })); // (rungs 85–90: tools/smoke-gifts3.mjs; the island's own steps are in places)
-// the second five later sights (December 2026): on the clock, where they live, found and paid (a page of its own: tools/smoke-sights.mjs)
-await section('sights2', () => laterSightSteps({ browser, base, check }));
+// (the second five later sights, December 2026, were the section 'sights2': all game rules, now tools/sim/sights.test.mjs)
 // (the holiday gifts: tools/sim/holiday.test.mjs, all of it game logic; the real reload is the story's)
 // the species after the first eight (#111 and December 2026): drawn in a real page, dressed, no page error (their logic: tools/sim/species*.test.mjs)
 await section('species2', () => species2Steps({ browser, base, check }));
