@@ -2035,8 +2035,7 @@ await section('games', () => gamesSteps({ browser, base, check })); // (#157, a 
 // a box at bedtime (#128): in node, tools/sim/nightbox.test.mjs
 // the director (#78): when the stage is free, and moments from the save: in node, tools/sim/director.test.mjs
 await section('timers', () => timerSteps({ browser, base, check })); // a picture that failed to draw is not kept (the timers and the camera's owner, #80: tools/sim/timers.test.mjs)
-// a dinosaur never has no place (#144): a full place opens the next one for the nest, a box waiting there makes it skip that
-// place, a nest with nowhere to go waits until a box is opened, a loaded park of five in one place (pages of their own)
+// six places on a sideways phone and a tablet, the island's window picture (what the places do, #144: tools/sim/places.test.mjs)
 await section('places', () => placesSteps({ browser, base, check }));
 await section('coach', () => coachSteps({ browser, base, check })); // the pointing hand: one owner, ready buttons only, re-aimed, never covered (#133)
 
