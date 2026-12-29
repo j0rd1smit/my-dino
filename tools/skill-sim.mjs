@@ -28,7 +28,8 @@ const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(
   check('two weeks away: one rung lower, less sure, the tired cap forgotten', Math.abs(d.lv - 2) < 1e-9 && d.sd > 0.5 && d.cap == null && d.day === 114, JSON.stringify(d));
   const spec = { top: 6, T: () => 30, E: () => 3 };
   check('nothing played and left: no information', S.score({ done: false, acts: 1, t: 60 }, spec).w === 0 && S.score({ done: false, acts: 9, t: 60, left: 'night' }, spec).w === 0);
-  check('left within 10 s of play, not stuck: no information; stuck: too hard (#183)', S.score({ done: false, acts: 6, t: 8 }, spec).w === 0 && S.score({ done: false, acts: 6, t: 12 }, spec).w === 1 && S.score({ done: false, acts: 6, t: 8, struggle: true }, spec).y === -0.7);
+  check('left within 10 s of play, not stuck: no information; stuck: too hard (#183)', S.score({ done: false, acts: 6, t: 8 }, spec).w === 0 && S.score({ done: false, acts: 6, t: 12 }, spec).w === 1 && S.score({ done: false, acts: 6, t: 8, struggle: true }, spec).y === -0.7
+    && S.score({ done: false, acts: 6, t: 8, active: 18 }, spec).w === 1); // (a game that scaled its t, who is it's digs: the real seconds count)
   check('left while struggling: too hard; left late: tired', S.score({ done: false, acts: 9, t: 60, struggle: true }, spec).y === -0.7 && S.score({ done: false, acts: 9, t: 60, progress: 0.8 }, spec).tired);
   const fast = S.score({ done: true, rung: 2, t: 10, err: 0, hints: 0 }, spec), helped = S.score({ done: true, rung: 2, t: 10, err: 0, hints: 1 }, spec);
   check('fast and clean scores up; a game with a hint never above 0', fast.y > 0.6 && helped.y <= 0, JSON.stringify({ fast, helped }));

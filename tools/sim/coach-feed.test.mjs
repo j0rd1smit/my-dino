@@ -175,6 +175,19 @@ part('bubble-over', async () => {
     { tile, was, open: G.hud.open, t: t == null ? null : r2(t - t0), L });
 });
 
+// ---- the same tap with the minute's budget of hand nearly used (13 of 15 s): the glide he asked for comes all the same
+// (the tile's hand went and nothing came in its place for 8 s: the review of the poke fix)
+part('bubble-budget', async () => {
+  const H = await open(), { G } = H, C = G.coach, { a } = hungry(G);
+  const tile = H.until(() => !!bubbleOf(G, a) && !a.busy && /^feed:tile/.test(C.showing?.key ?? ''), 10);
+  const sec = Math.floor(C.clock); for (let i = 1; i <= 13; i++) C.ring[(sec - i + 600) % 60] += 1; // (13 s of hand in the minute before)
+  const b = bubbleOf(G, a), t0 = C.clock;
+  if (b) tap(H, b.sx, b.sy);
+  const t = when(H, () => keys(G, 'feed').some((e) => e.t >= t0 && e.gesture === 'glide'), 6);
+  note('…"the same tap when the minute\'s hand budget is nearly used: the glide he asked for comes at once all the same"',
+    tile && !!b && t != null && t - t0 <= 1.2, { tile, t: t == null ? null : r2(t - t0) });
+});
+
 // ---- but when the hand he asked for cannot come (feeding learned: no glide any more), the hand on the screen stays: a
 // pile's hand was cut and nothing came in its place for 8 s (the review of the poke fix)
 part('learned-keeps', async () => {

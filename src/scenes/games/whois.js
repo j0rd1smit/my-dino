@@ -560,7 +560,7 @@ export default {
     // (a game with more than one dig took longer for that alone: its time is scaled to a one-dig game's, play test 3)
     adjust: (T, sig) => {
       const k = T.g?.rounds?.filter((x) => x.kind === 'dig').length ?? 1;
-      if (k > 1 && Number.isFinite(sig.t)) { const one = SKILL.T(sig.rung); sig.t = +(sig.t * one / (one + DIG_T * (k - 1))).toFixed(1); }
+      if (k > 1 && Number.isFinite(sig.t)) { const one = SKILL.T(sig.rung); sig.active ??= sig.t; sig.t = +(sig.t * one / (one + DIG_T * (k - 1))).toFixed(1); } // (active: his real seconds, for "left early": skill.js score)
     },
   },
   /** Its own record: the last game's mysteries (not dealt first again), games played, rounds since he last rushed one
