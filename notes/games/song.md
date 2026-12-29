@@ -1,7 +1,8 @@
 # Copy the song (#173)
 
 **Status: a lab game, only at the games table in a test slot (`/?try=games`).** Code: `src/scenes/games/song.js`;
-smoke steps: `tools/smoke-games-song.mjs` (`GAME=song node tools/smoke-games.mjs`, on a phone 844 × 390).
+its rules are node tests: `tools/sim/song-table.test.mjs`; what needs a page (the stones on a real phone's board, the hand
+drawn on the first stone): `tools/smoke-games-song.mjs` (`GAME=song node tools/smoke-games.mjs`, on a phone 844 × 390).
 First version 28 Dec 2026; reworked the same day after the owner's play test 2 (`playtest-2.md` section G; the
 brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
 
@@ -19,6 +20,10 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
   pick"): the table's one shared row (`T.progress`), one dot a note of the tune. While the stones sing, each dot fills in
   the colour of its stone (he sees the length before his turn); at his turn they empty and the first breathes; each tap
   fills the next one in the colour of the stone he picked (right or wrong). The row grows a dot with each tune.
+- **The first tunes show how** (#195, the play-test-3 review G1: no "now you"): until he has copied two tunes (the coach's
+  skill `song`, `save.learn.song`, as who is it's dig), his turn opens with the pointing hand tapping the first stone of
+  the tune (at once, then 5, 8, 12, 16 s after the last show while he waits; `ui/coach.js` SKILLS). It goes when he taps
+  a stone; each tune he copies counts once (`coach.done('song')`). After two it never comes again.
 - His turn: each tap lights and sings that stone. A right note: the dinosaur gives a small nod (`yes`, 0.4 s, new in
   emotes.js). Right all the way: a twinkle, a cheer or a hop, the stones echo his tune fast (0.22 s a note: "that was
   your song!"), and the stones play **the same tune with one note more**.
@@ -29,8 +34,16 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
   once low to high and the first one glows a moment longer; 2.4 s the tune again, 35 % slower (the first note 0.25 s
   later). The second miss of the same tune: `headshake2` (two swings), the replay at 2.0 s. The third: no head shake (it
   never escalates), a curious `tilt`, and the game ends kindly (the same party). Nothing is lost: same tune, same dots.
-- While the tune plays (and in the first frame before it), a tap only boops softly; the table counts it as "not his
-  turn" (`T.busy`), which is one of the random-tapping signs.
+- **Before he has copied a tune in this game a wrong note is a try, not a miss** (#195: a first-timer who tapped around
+  was out after three misses in about 20 s, 4 games in 6 with no tune copied): the same wah-wah, head shake (`headshake2`
+  from the second), "listen!" and replay, any number of times (each replay no slower than the second), never the kind
+  ending, not counted for his level (`T.wrong()` only for a miss; `g.tries` counts the tries, and the song's own mash
+  sign counts them as answers). A game therefore ends only once he has copied a tune (or when he leaves: the ✕, the 2½
+  minute sweep, the night).
+- While the tune plays (and in the first frame before it), a tap boops softly and **its stone glows softly** (a white
+  ring that grows and fades, 0.55 s, on `::after` so it never takes a singing stone's light; #195, review G2: "a toddler
+  tapping along thinks the stones are broken"): nothing that reads as wrong. The table counts it as "not his turn"
+  (`T.busy`), which the song ignores as a random sign on its own (a keen child taps along).
 - **The end** (owner: "as reward the dino does a dance on his music"; emotions.md 2b): after the table's cheer and hop
   (2.25 s) the dinosaur `groove`s while the stones play his whole last tune at 0.5 s a note, a bounce and a lean
   towards each stone as it sings (`a._beatT = 0`, `a._beatSide` from the stone's side of the board), then a run up all
@@ -50,16 +63,22 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
 - The game reports `T.right()` per right note, `T.wrong()` per wrong one, and `T.progress(done, len, { colors, frac })`
   with `frac` = tunes done ÷ 3 (leaving during the third tune after two copied = tired, skill.md). Its own level moves
   are gone; `save.games.song` keeps only `played` (an old `level` is dropped), the level is `save.games.lv.song`.
-- A game of random fast taps (the smoke step taps a random stone every 0.2 s of game time) is flagged by the table (taps
-  while the tune plays and too fast to look): the party plays, no star, never a level up. A clean game levels up.
+- A game of random fast taps (the node check copies the first tune, then taps a random stone every 0.2 s of game time)
+  is flagged by the table (taps while the tune plays and too fast to look): the party plays, no star, never a level up.
+  A clean game levels up. A mash from the very start goes on until he copies a tune or leaves (his tries do not end it).
 
 ## Shared files touched (small, delimited)
 - `table.js` `progress(done, total, opts)`: optional `colors` and `frac` (README "His level and signals").
 - `css/style.css` `.gprog > i.on`: `background: var(--c, #ffd53d)` (a ring's own colour).
 - `engine/audio.js` `note`: an optional `o.f` frequency (the park's stones keep `n` 0 … 5).
 - `dino/emotes.js`: `yes` (a 0.4 s nod).
+- `ui/coach.js` SKILLS and `engine/save.js` SKILL_IDS: `song` (#195; append only: the transfer link carries the counts in
+  that order).
 
 ## Not done (yet)
+- The review's other ideas for a first-timer (G1): a tune made one note shorter after two misses; the friend tapping
+  along with him. And G2's "shh, listen" ear tilt from the friend when he taps while it sings. The top for an adult (G3:
+  an open-ended tune, a faster tempo) is the levels work (#189).
 - The dinosaur modelling slowing down after random taps (skill.md 2.3: a mash during the tune makes it cover its ears).
 - No rhythm: every note is the same length. Not a park game on his own stepping stones.
 - The lean direction of `groove` was not checked by eye on every species (it follows the stone's side of the board).

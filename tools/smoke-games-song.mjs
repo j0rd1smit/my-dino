@@ -22,6 +22,18 @@ export async function steps({ browser, base, check, labPage }) {
   }
   check('games lab · copy the song: on a phone, on every rung, every stone is at least 64 px and inside the real board (the rules: tools/sim/song-table.test.mjs)',
     rungs.length === 8 && rungs.every((x, r) => x.rung === r && x.n >= 4 && x.min >= 64 && !x.out) && !errs.length, JSON.stringify({ rungs, page: errs }));
+  // the first tunes show how (#195): his turn opens with the coach's hand drawn on the first stone of the tune (the real
+  // stone's box, nothing over it: node has no rectangles), and it goes when he taps it
+  await state(`(game.save.learn && delete game.save.learn.song, game.coach.ready(), 1)`);
+  await startAt(0);
+  await until(`game.table.g?.phase === 'his' && !game.table.busy && game.coach.cur?.skill === 'song'`, 20000);
+  const hand = await state(`(() => { const s = document.querySelector('.sstone[data-i="' + game.table.g.tune[0] + '"]').getBoundingClientRect(), h = game.hud.hand.getBoundingClientRect(), c = game.coach.log.at(-1);
+    return { at: c && [c.x, c.y], mid: [Math.round(s.left + s.width / 2), Math.round(s.top + s.height / 2)], shown: game.hud.hand.classList.contains('show') && h.width > 20, tip: [Math.round(parseFloat(game.hud.hand.style.left)), Math.round(parseFloat(game.hud.hand.style.top))] }; })()`);
+  await state(`(() => { const e = document.querySelector('.sstone[data-i="' + game.table.g.tune[0] + '"]'), r = e.getBoundingClientRect(), o = { bubbles: true, pointerId: 7, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+    e.dispatchEvent(new PointerEvent('pointerdown', o)); e.dispatchEvent(new PointerEvent('pointerup', o)); return 1; })()`);
+  const gone = await state(`game.coach.cur?.skill !== 'song'`);
+  check('games lab · copy the song: the first time, his turn opens with the hand drawn on the first stone of the tune (its middle, on a phone), and it goes when he taps (the rules: tools/sim/song-table.test.mjs)',
+    !!hand.at && hand.shown && Math.abs(hand.at[0] - hand.mid[0]) <= 2 && Math.abs(hand.at[1] - hand.mid[1]) <= 2 && Math.abs(hand.tip[0] - hand.mid[0]) <= 2 && gone && !errs.length, JSON.stringify({ hand, gone, page: errs }));
   await state(`(game.table.showMenu(), 1)`);
   await ctx.close();
 }
