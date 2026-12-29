@@ -1,0 +1,266 @@
+// Spot the difference at the games table (#171, the games lab), in node: the game rules of tools/smoke-games-spotdiff.mjs
+// (#184 wave 3). The paintings' recipe (deal, spot: pure) on every rung at six picture sizes; a game at the table in the
+// lab's park (dev/scenarios.json `games`, the test save slot): a puff on nothing, a find and its rings, the nudge, the end
+// and his level, ten games in a row, random taps, the top rung on a phone. What stays in the browser: the paintings'
+// pixels (node's canvas draws nothing: "drawn, the two pictures differ inside every hit circle"), and the real rectangles
+// (the board here has no ✕ beside it, so it is wider than a real one: the pictures' and rings' places below are the
+// game's own numbers).
+// The browser opened its park with ?calm=weather,games, which only main.js applies (applyTestFlags): here each park gets
+// it too, so no shower and no game of the dinosaurs starts by itself, and the lab page's quiet (no meter, no wishes).
+import { makeGame, hushConsole, seeds } from './lib-story.mjs';
+import { check } from './t.mjs';
+import { readFileSync } from 'node:fs';
+hushConsole();
+const M = await import('../../src/scenes/games/spotdiff-pic.js');
+const SD = (await import('../../src/scenes/games/spotdiff.js')).default;
+const { SPECIES_IDS } = await import('../../src/dino/species.js');
+const PARAMS = 'try=games&calm=weather,games&still=0';
+const SEEDS = seeds();
+const r1 = (x) => +(+x).toFixed(1);
+
+let applyTestFlags = null;
+/**
+ * The lab's park (the browser's labPage): the test flags, no meter, no wishes, no games of their own, no tricks to learn;
+ * the table open with the T. rex (id 1) at its menu, the lab's games loaded. lv: his spot the difference record
+ * (save.games.lv.spotdiff) before the table opens. → the harness handles and T, or null (said why).
+ */
+async function labTable(seed, { w = 1180, h = 820, lv = null } = {}) {
+  const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS, edit: lv ? (s) => { s.games = { ...(s.games ?? {}), lv: { spotdiff: lv } }; } : null });
+  const { G } = H;
+  applyTestFlags ??= (await import('../../src/engine/testflags.js')).applyTestFlags;
+  applyTestFlags(G);
+  G._checkMeter = () => {}; G.wishes.off = true; G.together.off = true;
+  for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
+  if (G.learning) G.learning.nextAt = 1e9;
+  H.settle();
+  if (!G.calm?.weather || !G.calm?.games) { console.log(`FAIL  the lab's park is calm (seed ${seed}: ${JSON.stringify(G.calm)})`); process.exitCode = 1; }
+  if (!G.openTable(G.actors.find((a) => a.data.id === 1), 'park')) { console.log(`WAIT-TIMEOUT the games table opens (seed ${seed}, mode ${G.mode})`); return null; }
+  const T = G.table;
+  if (!(await H.untilAsync(() => T.root?.dataset.phase === 'menu' && T.actor?.data.id === 1 && T.state.all.includes('spotdiff'), 20))) return null;
+  T.palmUntil = 0;
+  return { ...H, T };
+}
+
+/** A finger on picture p at (x, y) in the picture's own px (node has no rectangles: the picture's left and top are 0). */
+function at(H, p, x, y, { up = true, id = 7 } = {}) {
+  const e = H.T.root.querySelector(`.sdpic[data-p="${p}"]`);
+  if (!e) return false;
+  const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: id, isPrimary: true, pointerType: 'touch', button: 0 };
+  e.dispatchEvent(new H.win.PointerEvent('pointerdown', { ...o, buttons: 1 }));
+  if (up) { H.clock.t += 80; e.dispatchEvent(new H.win.PointerEvent('pointerup', { ...o, buttons: 0 })); }
+  return true;
+}
+/** A button of the page (a picture in the table's menu): pressed and lifted. */
+function press(H, e, id = 7) {
+  const o = { bubbles: true, cancelable: true, clientX: 0, clientY: 0, pointerId: id, isPrimary: true, pointerType: 'touch', button: 0 };
+  e.dispatchEvent(new H.win.PointerEvent('pointerdown', { ...o, buttons: 1 }));
+  H.clock.t += 80;
+  e.dispatchEvent(new H.win.PointerEvent('pointerup', { ...o, buttons: 0 }));
+}
+const lab = (T) => T.state.lab;
+const phase = (T) => T.root?.dataset.phase;
+const px = (v) => parseFloat(v) || 0;
+
+// ------------------------------------------------------------------ the paintings (the module alone, no game)
+// (the browser's PURE: the lab save's own dinosaurs first, then every other kind; 40 deals a rung a seed)
+{
+  const save = JSON.parse(readFileSync(new URL('../../dev/scenarios.json', import.meta.url), 'utf8')).find((x) => x.id === 'games').save;
+  const own = save.dinos.map((d) => ({ sp: d.sp, seed: d.seed, stage: 2, outfit: d.outfit ?? null, own: true }));
+  const pool = [...own, ...SPECIES_IDS.filter((s) => !own.some((o) => o.sp === s)).map((sp) => ({ sp, seed: 1, stage: 2, outfit: null, own: false }))];
+  const sizes = [[283, 335], [598, 352], [214, 278], [325, 423], [400, 400], [520, 351]];
+  const bad = [], fallback = [], cover = M.RUNGS.map(() => 0), kinds = new Set(), things = new Set();
+  let deals = 0;
+  for (const seed of SEEDS) {
+    let z = 12345 + seed * 7919; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    for (let rung = 0; rung < M.RUNGS.length; rung++) {
+      const R = M.RUNGS[rung];
+      for (let k = 0; k < 40; k++) {
+        const sc = M.deal(rung, pool, [], rnd); deals++;
+        sc.diffs.forEach((d) => kinds.add(d.kind)); sc.things.forEach((t) => things.add(t));
+        // the rung's rules; or, when 40 tries found no painting for it, deal's fallback: the rules of a rung below (the top
+        // rung, about 1 deal in 400: reported as a game finding; counted, at most 1 % of the deals)
+        const holds = (Q) => sc.diffs.length === Q.n && !sc.diffs.some((d) => d.d > Q.maxD) && sc.diffs.filter((d) => d.small).length <= Q.small && sc.diffs.filter((d) => d.small).length >= Q.minSmall;
+        if (!holds(R)) {
+          if (M.RUNGS.slice(0, rung).some(holds)) fallback.push({ seed, rung, n: sc.diffs.length });
+          else bad.push({ seed, rung, rule: sc.diffs.map((d) => d.kind + d.d + (d.small ? 's' : '')) });
+        }
+        if (new Set(sc.diffs.map((d) => d.i)).size !== sc.diffs.length) bad.push({ seed, rung, twice: true });
+        // spread: the differences are not all in one part of the picture
+        const xs = sc.diffs.map((d) => M.spot(d, sc, 400, 400).x);
+        if (Math.max(...xs) - Math.min(...xs) < 120) bad.push({ seed, rung, spread: xs.map(Math.round) });
+        for (const [W, H] of sizes) {
+          const S = sc.diffs.map((d) => M.spot(d, sc, W, H));
+          for (let i = 0; i < S.length; i++) {
+            if (S[i].r < 32) bad.push({ seed, rung, W, H, small: S[i].r });
+            for (let j = 0; j < i; j++) { const dd = Math.hypot(S[i].x - S[j].x, S[i].y - S[j].y); if (dd < S[i].r + S[j].r || dd < S[j].ring + S[i].r) bad.push({ seed, rung, W, H, overlap: [sc.diffs[i].kind, sc.diffs[j].kind, Math.round(dd), Math.round(S[i].r + S[j].r)] }); }
+          }
+          if (W === 400) { // (the share of a square picture the circles cover, on a 4 px grid)
+            let hit = 0, all = 0;
+            for (let y = 2; y < H; y += 4) for (let x = 2; x < W; x += 4) { all++; if (S.some((s) => Math.hypot(s.x - x, s.y - y) <= s.r)) hit++; }
+            cover[rung] += hit / all;
+          }
+        }
+      }
+    }
+  }
+  const per = deals / M.RUNGS.length, cv = cover.map((c) => +(c / per).toFixed(3)), chance = M.RUNGS.map((_, r) => SD.skill.chance(r));
+  check(`spot the difference: dealt on every rung at six picture sizes, no two hit circles overlap (nor a found ring another's circle), each is at least 64 px across, the rung's rules hold (how many, how hard, how many small; a rung lower in the rare deal where 40 tries found no painting: ${fallback.length} of ${deals}), and the differences are spread out`,
+    deals === SEEDS.length * 40 * M.RUNGS.length && bad.length === 0 && fallback.length <= deals * 0.01, { n: bad.length, bad: bad.slice(0, 6), fallback });
+  check('spot the difference: the paintings use many kinds of thing and of difference (missing, colour, another thing, a hat, facing the other way, big and small, a number, moved)',
+    things.size >= 25 && ['gone', 'colour', 'swap', 'hat', 'flip', 'size', 'count', 'moved'].every((k) => kinds.has(k)), { things: things.size, kinds: [...kinds].sort() });
+  check('spot the difference: what a blind tap would hit (the share of a square picture the hit circles cover) is never more than the chance the level rule is told, on every rung',
+    cv.every((c, r) => c > 0.05 && c <= chance[r]), { cover: cv, chance });
+}
+
+// ------------------------------------------------------------------ the first game, on a tablet (one game a seed)
+// (the browser's story of one game: the first game on the bottom rung, a puff on nothing, a find and the same one again,
+// the nudge, the rest found and the end; each later step reads what the earlier ones left, as a child's game does)
+{
+  const rows = [];
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
+    const { G, T } = H, row = { seed };
+    rows.push(row);
+    // (a step that needs the game still going says so in its row when an earlier one ended it, instead of crashing)
+    const on = () => (T.kind === 'spotdiff' && T.g && !T.g.over ? T.g : null);
+    const menu = !!T.menu.querySelector('.ggame[data-game="spotdiff"]');
+    T.start('spotdiff');
+    if (!(await H.untilAsync(() => lab(T)?.W > 0, 5))) { row.missing = 'game'; continue; }
+    const s0 = lab(T), L = T.g.lay;
+    const pics = [...T.root.querySelectorAll('.sdpic')].map((e) => ({ x: px(e.style.left), y: px(e.style.top), w: px(e.style.width), h: px(e.style.height) }));
+    row.first = { menu, rung: s0.rung, tRung: T.state.rung, n: s0.n, diffs: s0.diffs.map((d) => ({ small: d.small, d: d.d, r: Math.round(d.r) })),
+      pics: pics.length, inside: pics.every((p) => p.x >= -0.5 && p.y >= -0.5 && p.x + p.w <= L.w + 0.5 && p.y + p.h <= L.h + 0.5), sized: pics.every((p) => p.w === s0.W && p.h === s0.H),
+      rings: T.root.querySelectorAll('.gprog > i').length, on: T.root.querySelectorAll('.gprog > i.on').length, own: T.root.querySelectorAll('.sdstar').length };
+    // a tap on nothing (at least 6 px outside every hit circle): a puff there, counted as a miss, nothing found
+    const free = (() => { for (let y = 8; y < s0.H; y += 12) for (let x = 8; x < s0.W; x += 12) if (s0.diffs.every((d) => Math.hypot(d.x - x, d.y - y) > d.r + 6)) return [x, y]; return null; })();
+    if (!free) { row.missing = 'a free spot'; continue; }
+    const g = T.g;
+    at(H, 0, free[0], free[1]);
+    const puffs = [...T.root.querySelectorAll('.sdpuff')];
+    row.miss = { puff: puffs.length, where: puffs.map((p) => [px(p.style.left), px(p.style.top)]), inPic0: puffs.every((p) => p.parentNode?.dataset.p === '0'), free, misses: g.misses, found: g.found };
+    if (!on()) { row.missing = 'the game, after the tap on nothing'; continue; }
+    // a difference tapped in the first picture, a little off its middle: rings in both, a ring of the row, a cheer
+    const A = T.actor, played = [];
+    const play0 = A.play.bind(A); A.play = (n, ...r) => { played.push(n); return play0(n, ...r); };
+    const d0 = s0.diffs[0], dd0 = g.scene.diffs[0], tF = G.time;
+    at(H, 0, d0.x + d0.r * 0.3, d0.y);
+    H.until(() => played.includes('cheer'), 2);
+    row.find = { found: g.found, rings: dd0.rings.filter((r) => r.isConnected && r.classList.contains('on')).length, row: T.root.querySelectorAll('.gprog > i.on').length, played: [...played], after: r1(G.time - tF),
+      ringW: dd0.rings[0].classList.contains('on') ? px(dd0.rings[0].style.width) : null, r: d0.r };
+    if (!on()) { row.missing = 'the game, after the first find'; continue; }
+    // the same one again, in the other picture, right on its middle: its ring bumps, nothing counts twice
+    at(H, 1, d0.x, d0.y);
+    row.twice = { found: g.found, misses: g.misses, bumped: dd0.rings[1].classList.contains('again') };
+    if (!on()) { row.missing = 'the game, after the same one again'; continue; }
+    // stuck: 20 s untouched, the place of one still to find glows in both pictures
+    const t1 = G.time;
+    H.until(() => T._nudged === true || !on(), 40);
+    row.nudge = { glow: [...T.root.querySelectorAll('.sdhint.wiggle')].map((e) => [+e.dataset.d, e.parentNode?.dataset.p]), nudges: g.nudges, after: r1(G.time - t1), found: g.scene.diffs.map((d) => d.found) };
+    if (!on()) { row.missing = 'the game, after the nudge'; continue; }
+    // the rest, in the second picture: the end is a party for both
+    const stars0 = G.save.stars;
+    for (const [j, d] of s0.diffs.entries()) if (j > 0) at(H, 1, d.x, d.y);
+    H.until(() => phase(T) === 'end', 15);
+    const rec = G.save.games.spotdiff;
+    row.end = { last: T.state.last, result: T.root.dataset.result, played: rec?.played, pics: rec?.pics, sig0: s0.sig, sig: T.state.lastSig, lv: G.save.games.lv?.spotdiff?.lv, stars: G.save.stars - stars0 };
+  }
+  check('spot the difference: in the menu; two paintings on the board, each the size the game gives and inside it; a first game is on the bottom rung: 3 big, easy differences, each with a hit circle at least 64 px across; the table\'s one row of rings shows how many (no row of its own)',
+    rows.every(({ first: f }) => f && f.menu && f.rung === 0 && f.tRung === 0 && f.n === 3 && f.diffs.every((d) => !d.small && d.d === 0 && d.r >= 32) && f.pics === 2 && f.inside && f.sized && f.rings === 3 && f.on === 0 && f.own === 0),
+    rows.map((r) => ({ seed: r.seed, missing: r.missing, first: r.first })));
+  check('spot the difference: a tap on no difference makes a little puff there and nothing else (counted as a miss, nothing found)',
+    rows.every(({ miss: m }) => m && m.puff === 1 && m.inPic0 && m.where[0][0] === m.free[0] && m.where[0][1] === m.free[1] && m.misses === 1 && m.found === 0), rows.map((r) => ({ seed: r.seed, missing: r.missing, miss: r.miss })));
+  check('spot the difference: the ring round a found one is tight round the thing (smaller than where a finger counts), so it hides no neighbour still to be found',
+    rows.every(({ find: f }) => f && f.ringW > 20 && f.ringW < f.r * 2 - 4), rows.map((r) => ({ seed: r.seed, missing: r.missing, ringW: r.find?.ringW, r: r.find?.r })));
+  check('spot the difference: a difference tapped (near its middle) sparkles in both pictures, a ring of the row fills, the dinosaur cheers; tapped again (in the other picture) it does not count twice',
+    rows.every(({ find: f, twice: t }) => f && t && f.found === 1 && f.rings === 2 && f.row === 1 && f.played.includes('cheer') && t.found === 1 && t.misses === 1 && t.bumped),
+    rows.map((r) => ({ seed: r.seed, missing: r.missing, find: r.find, twice: r.twice })));
+  check('spot the difference: stuck for 20 s, the place of a difference not found yet glows in both pictures (the dinosaur helps)',
+    rows.every(({ nudge: n }) => n && n.glow.length === 2 && n.glow.every(([d]) => d === 1 && !n.found[d]) && new Set(n.glow.map((g) => g[1])).size === 2 && n.nudges === 1 && n.after >= 19.5 && n.after <= 21),
+    rows.map((r) => ({ seed: r.seed, missing: r.missing, nudge: r.nudge })));
+  check('spot the difference: all found (in either picture): a party for both; his signals counted (3 right, 1 puff, 1 hint) and, helped once, his level does not go up; the painting is remembered',
+    rows.every(({ end: e }) => e && e.last?.game === 'spotdiff' && e.last.r === 1 && e.result === 'together' && e.played === 1 && e.pics?.length === 1 && e.pics[0] === e.sig0
+      && e.sig?.right === 3 && e.sig.err === 1 && e.sig.hints >= 1 && e.sig.done && e.lv <= 0.01),
+    rows.map((r) => ({ seed: r.seed, missing: r.missing, end: r.end && { ...r.end, sig: r.end.sig && { right: r.end.sig.right, err: r.end.sig.err, hints: r.end.sig.hints, y: r.end.sig.y, t: r.end.sig.t } } })));
+}
+
+// ------------------------------------------------------------------ ten games in a row, each found cleanly and quickly
+{
+  const runs = [];
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { runs.push({ seed, missing: 'table' }); continue; }
+    const { G, T } = H, games = [], run = { seed, games };
+    runs.push(run);
+    for (let k = 0; k < 10; k++) {
+      if (!H.until(() => phase(T) === 'menu', 30)) { run.missing = `the menu before game ${k}`; break; }
+      const b = T.menu.querySelector('.ggame[data-game="spotdiff"]');
+      if (!b) { run.missing = `the picture in the menu before game ${k}`; break; }
+      T.palmUntil = 0; press(H, b);
+      if (!H.until(() => lab(T)?.W > 0 && !T.busy && phase(T) === 'spotdiff', 5)) { run.missing = `game ${k}`; break; }
+      const s = lab(T);
+      games.push({ sig: s.sig, place: s.place, time: s.time, things: s.things, rung: s.rung, kinds: s.diffs.map((d) => d.kind) });
+      for (const d of s.diffs) { at(H, 0, d.x, d.y); H.step(0.6); }
+      if (!H.until(() => phase(T) === 'end', 15)) { run.missing = `the end of game ${k}`; break; }
+    }
+    run.rec = G.save.games.spotdiff;
+  }
+  const R = runs.filter((r) => !r.missing);
+  // (the same place twice running: deal takes one only when 40 tries found no other, which happens on the upper rungs,
+  // where a painting with 5 or 6 differences is hard to make: measured 2 % of the top rung's games, 0.2–0.4 % at rungs 4
+  // and 5, never below; a game finding. Allowed there, at most one in twenty games over all seeds; a deal without the
+  // place rule repeats about one game in six, on every rung)
+  const repeats = R.flatMap(({ seed, games: g }) => g.slice(1).map((x, i) => ({ seed, k: i + 1, rung: x.rung, place: x.place, same: x.place === g[i].place })).filter((x) => x.same));
+  const pairs = R.reduce((n, r) => n + r.games.length - 1, 0);
+  check('spot the difference: ten games in a row give ten different paintings (the record remembers the last ten), never the same place twice running (bar the rare top rungs\' fallback), other things each time',
+    R.length === runs.length && R.every(({ games: g, rec }) => g.length === 10 && new Set(g.map((x) => x.sig)).size === 10
+      && g.slice(1).every((x, i) => x.things.join() !== g[i].things.join()) && rec.pics.length === 10 && g.every((x) => rec.pics.includes(x.sig)) && rec.played === 10)
+      && repeats.every((x) => x.rung >= 4) && repeats.length <= Math.floor(pairs / 20),
+    { repeats, pairs, runs: runs.map((r) => ({ seed: r.seed, missing: r.missing, games: r.games.map((g) => `${g.place}/${g.time}/${g.things.length}/r${g.rung}`), pics: r.rec?.pics?.length })) });
+  check('spot the difference: clean games move his level up (3 big ones on the bottom rung, more and harder ones later), and over ten games at least five kinds of difference come up',
+    R.length === runs.length && R.every(({ games: g }) => g[0].rung === 0 && g[9].rung > g[0].rung && g.every((x, i) => !i || x.rung >= g[i - 1].rung) && new Set(g.flatMap((x) => x.kinds)).size >= 5),
+    runs.map((r) => ({ seed: r.seed, missing: r.missing, rungs: r.games.map((g) => g.rung), kinds: [...new Set(r.games.flatMap((g) => g.kinds))] })));
+}
+
+// ------------------------------------------------------------------ random taps all over a picture
+// (fast, all in one moment, as the browser's: the game ends, the circles are generous, but it was not played: no star, no
+// level up. The stars games may pay are reset first, so an honest game here would pay one)
+{
+  const rows = [];
+  for (const seed of SEEDS) {
+    const H = await labTable(seed, { lv: { lv: 2, sd: 0.6, last: 2, ys: [], n: 3 } });
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
+    const { G, T } = H;
+    G.save.games.stars = null;
+    T.start('spotdiff');
+    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { rows.push({ seed, missing: 'game' }); continue; }
+    const s = lab(T), stars0 = G.save.stars;
+    let taps = 0;
+    for (let y = 6; y < s.H; y += 22) for (let x = 6; x < s.W; x += 22) { at(H, 0, x, y); taps++; }
+    const found = lab(T).found;
+    const ended = H.until(() => phase(T) === 'menu', 30);
+    const sig = T.state.lastSig, lv = G.save.games.lv.spotdiff;
+    T.palmUntil = 0; T.start('spotdiff'); H.step(0.1);
+    rows.push({ seed, rung: s.rung, n: s.n, taps, found, ended, random: sig?.random, why: sig?.why, done: sig?.done, lv: lv?.lv, stars: G.save.stars - stars0, left: G.save.games.stars, next: lab(T)?.rung });
+  }
+  check('spot the difference: random taps all over a picture (it ends: the circles are generous) are seen as random: no star, and his level does not go up',
+    rows.every((r) => !r.missing && r.rung === 2 && r.found === r.n && r.ended && r.random === true && r.done && r.stars === 0 && r.left === null && r.lv <= 2.0001 && r.next <= 2), rows);
+}
+
+// ------------------------------------------------------------------ a phone (landscape) at the top rung
+{
+  const rows = [];
+  for (const seed of SEEDS) {
+    const H = await labTable(seed, { w: 844, h: 390, lv: { lv: 6, sd: 0.6, last: 6, ys: [], n: 9 } });
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
+    const { T } = H;
+    T.start('spotdiff');
+    if (!H.until(() => lab(T)?.W > 0, 5)) { rows.push({ seed, missing: 'game' }); continue; }
+    const p = lab(T), ov = p.diffs.some((a, i) => p.diffs.some((b, j) => j < i && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r));
+    for (const [j, d] of p.diffs.entries()) { at(H, j % 2, d.x, d.y, { up: false }); H.step(0.4); } // (a finger down is enough: the pictures listen to pointerdown)
+    const ended = H.until(() => phase(T) === 'end', 15);
+    rows.push({ seed, side: p.side, W: p.W, H: p.H, rung: p.rung, n: p.n, diffs: p.diffs.map((d) => [d.kind, d.k, Math.round(d.r), d.small ? 's' : '']), ov, ended, last: T.state.last?.game });
+  }
+  check('spot the difference: on a phone the pictures are side by side; the top rung has 6 differences, some small, each still at least 64 px to hit, none overlapping; all found ends it',
+    rows.every((r) => !r.missing && r.side === true && r.rung === 6 && r.n === 6 && r.diffs.some((d) => d[3] === 's') && r.diffs.every((d) => d[2] >= 32) && !r.ov && r.ended && r.last === 'spotdiff'), rows);
+}
