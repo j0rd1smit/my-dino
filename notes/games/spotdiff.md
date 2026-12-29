@@ -29,7 +29,10 @@ becomes boring; keep him engaged" (wave 2, below).
 
 ## The paintings (spotdiff-pic.js, wave 2 of play test 2)
 Every game a new one, from a seeded recipe; the record keeps the last ten (`save.games.spotdiff.pics`) and none of them
-comes back, nor the last one's place.
+comes back, nor the last one's place. The place is chosen first, evenly among the six (never the last one's), and
+paintings are tried there until one works (#205: keeping the first whole painting that worked made the snow, with the
+most things to change, a third of the top rungs' paintings, and let the last place come back after 40 tries); only if
+no place at all had one would a lower rung's painting come, and the game then counts that rung.
 - **A place:** the park's six themes (valley, beach with the sea, snow, desert, jungle, the volcano island): their sky,
   far mountains, hills, ground and plant colours. **A time of day:** day, morning, evening, night (a dark sky with stars,
   the moon, fireflies; things a little darker, still clear). **Weather:** clear, more clouds, a rainbow, snow falling.

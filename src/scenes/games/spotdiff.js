@@ -107,7 +107,7 @@ export default {
     const scene = deal(rung, pool(T), rec.pics, T.rnd);
     rec.pics = [...rec.pics, scene.sig].slice(-RECENT);
     prepare(scene, T.game.icons);
-    const g = { rec, rung, scene, found: 0, misses: 0, nudges: 0, over: false, lay: null, drawn: null };
+    const g = { rec, rung: scene.rung ?? rung, scene, found: 0, misses: 0, nudges: 0, over: false, lay: null, drawn: null };
     g.pics = [0, 1].map((k) => {
       const p = el('div', 'sdpic'); p.dataset.p = k;
       p.addEventListener('pointerdown', (e) => {

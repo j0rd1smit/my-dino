@@ -162,20 +162,24 @@ const order = (q) => q.o;
  */
 export function deal(rung, pool, recent = [], rnd = Math.random) {
   const last = recent[recent.length - 1]?.split(':')[0];
-  let best = null;
-  for (let k = 0; k < 40; k++) {
-    const s = make(rung, pool, Math.floor(rnd() * 2 ** 31));
-    if (!s || recent.includes(s.sig)) continue;
-    if (s.place === last) { best ??= s; continue; }
-    return s;
+  // the place first, evenly and never the last one's; then paintings there until one works. (Drawing whole paintings and
+  // keeping the first that worked favoured the places with the most things that can carry a difference: the snow came
+  // twice as often as the others on the higher rungs, and after 40 tries the last one's place came back, #205.)
+  const left = THEME_IDS.filter((p) => p !== last), places = [];
+  while (left.length) places.push(left.splice(Math.floor(rnd() * left.length), 1)[0]);
+  for (const place of places) {
+    for (let k = 0; k < 60; k++) {
+      const s = make(rung, pool, Math.floor(rnd() * 2 ** 31), place);
+      if (s && !recent.includes(s.sig)) return s;
+    }
   }
-  if (best) return best;
-  for (let k = 0; ; k++) { const s = make(Math.max(0, rung - Math.floor(k / 20)), pool, Math.floor(rnd() * 2 ** 31)); if (s) return s; }
+  // (nothing anywhere on this rung: a lower rung's painting, and it says so: the table counts its rings from the painting)
+  for (let k = 0; ; k++) { const r = Math.max(0, rung - 1 - Math.floor(k / 20)), s = make(r, pool, Math.floor(rnd() * 2 ** 31)); if (s) { s.rung = r; return s; } }
 }
 
-function make(rung, pool, seed) {
+function make(rung, pool, seed, at = null) {
   const R = RUNGS[Math.max(0, Math.min(RUNGS.length - 1, rung | 0))], rnd = seeded(seed), F = (a, b) => a + rnd() * (b - a);
-  const place = pick(rnd, THEME_IDS), time = pick(rnd, TIMES), night = time === 'night';
+  const p0 = pick(rnd, THEME_IDS), place = at ?? p0, time = pick(rnd, TIMES), night = time === 'night'; // (the draw is made either way: a seed paints the same picture)
   let weather = pick(rnd, ['clear', 'clouds', 'clouds', 'rainbow']);
   if (place === 'snow' && rnd() < 0.5) weather = 'snow';
   if (night && weather === 'rainbow') weather = 'clear';

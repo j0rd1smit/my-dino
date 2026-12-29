@@ -70,15 +70,17 @@ const px = (v) => parseFloat(v) || 0;
   const sizes = [[283, 335], [598, 352], [214, 278], [325, 423], [400, 400], [520, 351]];
   const bad = [], fallback = [], cover = M.RUNGS.map(() => 0), kinds = new Set(), things = new Set();
   let deals = 0;
+  const placesAt = M.RUNGS.map(() => ({}));
   for (const seed of SEEDS) {
     let z = 12345 + seed * 7919; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
     for (let rung = 0; rung < M.RUNGS.length; rung++) {
       const R = M.RUNGS[rung];
       for (let k = 0; k < 40; k++) {
         const sc = M.deal(rung, pool, [], rnd); deals++;
+        placesAt[rung][sc.place] = (placesAt[rung][sc.place] ?? 0) + 1;
         sc.diffs.forEach((d) => kinds.add(d.kind)); sc.things.forEach((t) => things.add(t));
-        // the rung's rules; or, when 40 tries found no painting for it, deal's fallback: the rules of a rung below (the top
-        // rung, about 1 deal in 400: reported as a game finding; counted, at most 1 % of the deals)
+        // the rung's rules (a rung below only if no place at all has a painting for it: never seen since #205; counted, and
+        // then the painting says its rung)
         const holds = (Q) => sc.diffs.length === Q.n && !sc.diffs.some((d) => d.d > Q.maxD) && sc.diffs.filter((d) => d.small).length <= Q.small && sc.diffs.filter((d) => d.small).length >= Q.minSmall;
         if (!holds(R)) {
           if (M.RUNGS.slice(0, rung).some(holds)) fallback.push({ seed, rung, n: sc.diffs.length });
@@ -105,7 +107,12 @@ const px = (v) => parseFloat(v) || 0;
   }
   const per = deals / M.RUNGS.length, cv = cover.map((c) => +(c / per).toFixed(3)), chance = M.RUNGS.map((_, r) => SD.skill.chance(r));
   check(`spot the difference: dealt on every rung at six picture sizes, no two hit circles overlap (nor a found ring another's circle), each is at least 64 px across, the rung's rules hold (how many, how hard, how many small; a rung lower in the rare deal where 40 tries found no painting: ${fallback.length} of ${deals}), and the differences are spread out`,
-    deals === SEEDS.length * 40 * M.RUNGS.length && bad.length === 0 && fallback.length <= deals * 0.01, { n: bad.length, bad: bad.slice(0, 6), fallback });
+    deals === SEEDS.length * 40 * M.RUNGS.length && bad.length === 0 && fallback.length === 0, { n: bad.length, bad: bad.slice(0, 6), fallback });
+  // every place about a sixth of the paintings on every rung (#205: the snow was 30 % on the upper rungs): over all the
+  // seeds' deals, no place under half or over one and a half times its share
+  const share = placesAt.map((m) => { const n = Object.values(m).reduce((a, b) => a + b, 0); return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, +(v / n).toFixed(2)])); });
+  check('spot the difference: on every rung the six places come about evenly (none under half or over one and a half times a sixth)',
+    share.every((m) => Object.keys(m).length === 6 && Object.values(m).every((v) => v >= 1 / 12 && v <= 1 / 4)), share);
   check('spot the difference: the paintings use many kinds of thing and of difference (missing, colour, another thing, a hat, facing the other way, big and small, a number, moved)',
     things.size >= 25 && ['gone', 'colour', 'swap', 'hat', 'flip', 'size', 'count', 'moved'].every((k) => kinds.has(k)), { things: things.size, kinds: [...kinds].sort() });
   check('spot the difference: what a blind tap would hit (the share of a square picture the hit circles cover) is never more than the chance the level rule is told, on every rung',
@@ -206,16 +213,14 @@ const px = (v) => parseFloat(v) || 0;
     run.rec = G.save.games.spotdiff;
   }
   const R = runs.filter((r) => !r.missing);
-  // (the same place twice running: deal takes one only when 40 tries found no other, which happens on the upper rungs,
-  // where a painting with 5 or 6 differences is hard to make: measured 2 % of the top rung's games, 0.2–0.4 % at rungs 4
-  // and 5, never below; a game finding. Allowed there, at most one in twenty games over all seeds; a deal without the
-  // place rule repeats about one game in six, on every rung)
+  // (the same place twice running: never since #205, which picks the place first; a deal without the place rule repeats
+  // about one game in six)
   const repeats = R.flatMap(({ seed, games: g }) => g.slice(1).map((x, i) => ({ seed, k: i + 1, rung: x.rung, place: x.place, same: x.place === g[i].place })).filter((x) => x.same));
   const pairs = R.reduce((n, r) => n + r.games.length - 1, 0);
-  check('spot the difference: ten games in a row give ten different paintings (the record remembers the last ten), never the same place twice running (bar the rare top rungs\' fallback), other things each time',
+  check('spot the difference: ten games in a row give ten different paintings (the record remembers the last ten), never the same place twice running, other things each time',
     R.length === runs.length && R.every(({ games: g, rec }) => g.length === 10 && new Set(g.map((x) => x.sig)).size === 10
       && g.slice(1).every((x, i) => x.things.join() !== g[i].things.join()) && rec.pics.length === 10 && g.every((x) => rec.pics.includes(x.sig)) && rec.played === 10)
-      && repeats.every((x) => x.rung >= 4) && repeats.length <= Math.floor(pairs / 20),
+      && repeats.length === 0 && pairs > 0,
     { repeats, pairs, runs: runs.map((r) => ({ seed: r.seed, missing: r.missing, games: r.games.map((g) => `${g.place}/${g.time}/${g.things.length}/r${g.rung}`), pics: r.rec?.pics?.length })) });
   check('spot the difference: clean games move his level up (3 big ones on the bottom rung, more and harder ones later), and over ten games at least five kinds of difference come up',
     R.length === runs.length && R.every(({ games: g }) => g[0].rung === 0 && g[9].rung > g[0].rung && g.every((x, i) => !i || x.rung >= g[i - 1].rung) && new Set(g.flatMap((x) => x.kinds)).size >= 5),
