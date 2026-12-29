@@ -1431,7 +1431,7 @@ export class Game {
     const cat = need === 'food' ? 'food' : need === 'fun' ? 'toys' : need === 'care' || need === 'dress' ? 'visit' : need === 'sleep' ? 'sleep' : need === 'place' ? 'place' : null;
     if (!cat) return;
     // a present waiting shuts the close-up (#66): what helps first is opening it, so the hand shows the present now
-    if (cat === 'visit' && (this.present || this.presentFlying)) { this.coach.poke('present'); return; }
+    if (cat === 'visit' && (this.present || this.presentFlying)) { this.coach.poke('present', 'present', false); return; }
     // (an open pocket stays open: the tiles never hide, so the one that helps can wiggle beside it – review of #52)
     this.hud.nudge(cat);
   }

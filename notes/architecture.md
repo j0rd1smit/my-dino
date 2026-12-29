@@ -885,7 +885,9 @@ offers. `coach.log` (the last 200 shows) and `coach.stats` (hand-seconds) are fo
 `tools/pace.mjs`. The HUD only draws: `handShow(gesture, over)`, `handMove(x, y, press, up)`,
 `handHide()`.
 
-**Feeding and the bubble as "show me" (#134).** A park food wish with its pocket open: the cue is a
+**Feeding and the bubble as "show me" (#134).** (`Coach.poke` is "show me": a hand on the screen for something else
+ends at once, so the one he asked for comes within a second; `G.hint`'s poke for a waiting box passes `tap = false` and
+takes nobody's screen. Found by the coach's node port, December 2026.) A park food wish with its pocket open: the cue is a
 `glide` from `.pocket .item.want` (`_pocketItems('food')` puts the food a park wish asks for first and
 rings it) to `{actor}`; with food in his hand a `move` glide from the food on the palm (`heldPoint`:
 `hud.heldEl`'s canvas; the palm takes no touch, so it is never "on top") to the asker. `hud.setHeld`

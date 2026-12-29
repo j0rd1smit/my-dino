@@ -108,8 +108,11 @@ export class Coach {
     G.persistSoon?.();
   }
 
-  /** He asked for it (a tap that can only mean "show me"): this reason's hand comes now, its back-off starts again. */
-  poke(skill, key = skill) {
+  /** He asked for it (a tap that can only mean "show me"): this reason's hand comes now, its back-off starts again. A hand
+   *  on the screen for something else goes (it went on for its 2.6 s, and the one he asked for came 5.6 s later); not when
+   *  the game pokes by itself (tap = false: a wish acting out while a box waits). */
+  poke(skill, key = skill, tap = true) {
+    if (tap && this.cur && this.cur.key !== key) this._end();
     const K = this.keys.get(key);
     if (K) { K.shows = 0; K.since = this.clock - 99; K.asked = true; } else this.keys.set(key, { shows: 0, since: this.clock - 99, endAt: -1e9, seen: this.clock, asked: true });
     this.endAt = Math.min(this.endAt, this.clock - APART);

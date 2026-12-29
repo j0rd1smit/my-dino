@@ -161,6 +161,31 @@ part('bubble', async () => {
     { drawn, was, showMe, t: t == null ? null : r2(t - t0), L });
 });
 
+// ---- the same tap while the food tile's hand is on the screen: he asked, the glide comes at once all the same (the
+// tile's hand went on for its 2.6 s and the glide came 5.6 s after the tap: found by the port, fixed in Coach.poke)
+part('bubble-over', async () => {
+  const H = await open(), { G } = H, C = G.coach, { a, food } = hungry(G);
+  const tile = H.until(() => !!bubbleOf(G, a) && !a.busy && /^feed:tile/.test(C.showing?.key ?? ''), 10);
+  const b = bubbleOf(G, a), was = C.showing?.key ?? null, t0 = C.clock;
+  if (b) tap(H, b.sx, b.sy);
+  const t = when(H, () => keys(G, 'feed').some((e) => e.t >= t0 && e.gesture === 'glide'), 6);
+  const L = keys(G, 'feed').find((e) => e.t >= t0 && e.gesture === 'glide') ?? null;
+  note('…"a tap on the bubble while the food tile\'s hand is showing: the tile\'s hand goes, the pocket opens with the food ringed, and the glide comes at once" (1 s)',
+    tile && /^feed:tile/.test(was ?? '') && G.hud.open === 'food' && G.hud.pocket.querySelector('.item.want')?.dataset.id === food && t != null && t - t0 <= 1.2 && /^feed:glide#/.test(L?.key),
+    { tile, was, open: G.hud.open, t: t == null ? null : r2(t - t0), L });
+});
+
+// ---- but the game's own poke (a care wish acting out while a box is on its way: G.hint) leaves a showing hand alone
+part('hint-keeps', async () => {
+  const H = await open(), { G } = H, C = G.coach, { a } = hungry(G);
+  const tile = H.until(() => /^feed:tile/.test(C.showing?.key ?? ''), 10), was = C.showing?.key ?? null;
+  const poke = spy(C, 'poke');
+  G.presentFlying = true; G.hint('care'); const still = C.showing?.key ?? null; G.presentFlying = false;
+  const asked = poke.calls.map((c) => c[0]); poke.off();
+  note('…"a wish acting out while a box is on its way asks for the box\'s hand, but does not take the screen from a hand already showing" (only his taps do)',
+    tile && asked.includes('present') && still === was, { tile, was, still, asked, a: a.data.sp });
+});
+
 // ---- a tap on the bubble of a teeth wish (smoke-coach.mjs 169–177)
 part('teeth', async () => {
   const H = await open(), { G } = H, a = G.actors[0], door = G.save.learn.door ?? 0;
