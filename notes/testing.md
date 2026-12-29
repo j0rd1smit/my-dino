@@ -125,7 +125,14 @@ first session).
   pocket's first handful and the bell's real audio), the finger floor (`finger.test.mjs`, a probe: the browser's check
   could not fail) and the audience and the tent (`audience-tent.test.mjs`; both sections gone). A cap that guards a
   case the parks never reach (the trees' edge for the audience) is proven with a double mutant: the cap off and the
-  spots pushed out (`notes/learnings.md`).
+  spots pushed out (`notes/learnings.md`). Spot the difference (`spotdiff-table.test.mjs`, 14 checks; found #205) and
+  copy the song (`song-table.test.mjs`, 8), W3; their browser files keep the pictures, the stones on a phone and the
+  boards on real screens. The games table and its two-player games (W4: `table-lab`, 17 checks; `table-ownpark`, 1, its
+  own process because the test slot is a module constant; `memory-play`, 3; `table-ttt`, 2; `connect4-play`, 4; about
+  60 mutants caught): `tools/smoke-games.mjs` went from 389 to 186 lines and keeps the park's buttons hiding (CSS), the
+  head where the camera draws it, the dressed card's pixels, the sounds, the menu and boards on a phone and a tablet,
+  the rings row's place and hide and seek's buttons; `smoke-games-connect4.mjs` keeps the drawn counters and badge
+  (the games section: 53 s with connect four). `tools/skill-sim.mjs` runs in `npm run check`, not here.
 - Limits of node: no layout (`getBoundingClientRect` is zero), no pixels, no CSS animations (`animate` finishes at
   once), no sound, no real reload; `setTimeout` in game code runs on node's real timers, not the test's steps; games made
   one after another in one file share the modules' own state (`notes/learnings.md`). `untilAsync` waits for a module or
