@@ -249,9 +249,10 @@ function digClue(T, c) {
         d.lookT = 1.3; const [cx, cy] = toCss(d, ...d.last);
         Object.assign(d.focus.style, { left: `${cx}px`, top: `${cy}px` }); T.lookAt(d.focus);
       }
-      // the hand rubs the sand while he is not digging and little shows (the coach's 'dig': learned after two digs)
-      // (after the friend's pawful: it shows first, 1.6 s in, then the hand)
-      if (!d.downs.size && !c.on && d.frac < 0.12 && T.g.clock - c.t0 > 2.8) G.coach?._want('dig', { key: 'dig', at: { el: frame }, gesture: 'rub', prio: 90 });
+      // the hand rubs the sand while he is not digging and little shows, or he has not dug at all yet (the coach's 'dig':
+      // learned after two digs). (After the friend's pawful: it shows first, 1.6 s in, then the hand; on some dinosaurs
+      // that pawful alone uncovers more than 12 % of the bone, and the hand never came on a first dig, #204.)
+      if (!d.downs.size && !c.on && (d.frac < 0.12 || !d.digs) && T.g.clock - c.t0 > 2.8) G.coach?._want('dig', { key: 'dig', at: { el: frame }, gesture: 'rub', prio: 90 });
       // it digs along: every ~5 s while he digs, a pawful near the telling part (never on its own, never past the gate)
       if (d.downs.size && !c.on && (d.pawT -= dt) <= 0) { d.pawT = 4.5 + T.rnd() * 1.5; paw(T, c, d, false); }
       if ((d.measureT -= dt) > 0 || !d.dirty) return;

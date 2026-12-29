@@ -5,8 +5,9 @@
 // and the sand's pixels as drawn (here the bone samples come from the skeleton's drawing commands, `bones` below, where
 // build() reads them from the drawn bones in a page). Taps land inside their element's box (`tapOn`): at (0, 0) a tap
 // falls in every zero-sized rectangle of node, the mystery's `[data-look]` too, and the table then never counts it.
-// Found here (reported, not fixed): on some first digs the friend's opening pawful alone uncovers 12 % of the bone or
-// more, and the hand that shows how to rub never comes (whois.js tick: only while less than 12 % shows).
+// Found here and fixed (#204): on some first digs the friend's opening pawful alone uncovered 12 % of the bone or more,
+// and the hand that shows how to rub never came (whois.js tick: only while less than 12 % showed; now also while he has
+// not dug at all).
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { seeds } from './lib-story.mjs';
@@ -428,9 +429,16 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
 // ============================================================================ 10–11. the first dig shows how; a dig the friend opened alone
 {
   const rows = { first: [], alone: [] };
-  for (const seed of seeds()) {
-    for (const alone of [false, true]) {
-      const K = await game({ seed, deal: 'first' });
+  // (and one park more whose first dig is a Pachycephalosaurus: its pawful alone uncovers more than 12 % of the bone, the
+  // case of #204, which seeds 1–3 do not deal: 0.134 of the bone in park 2)
+  const pachy = (lv, own, rnd) => {
+    const rs = D.deal(lv, own, rnd, [], { digs: 1, at: 'first' }), r = rs.find((x) => x.kind === 'dig'), P = ['pachycephalosaurus', 1, 2, null];
+    if (r && r.target[0] !== P[0]) { const old = r.target; r.choices = r.choices.filter((x) => x[0] !== P[0]).map((x) => (x === old ? P : x)); if (!r.choices.includes(P)) r.choices[0] = P; r.target = P; }
+    return rs;
+  };
+  for (const { seed, rounds } of [...seeds().map((seed) => ({ seed, rounds: null })), { seed: 2, rounds: pachy }]) {
+    for (const alone of rounds ? [false] : [false, true]) {
+      const K = await game({ seed, deal: 'first', rounds });
       const { G, H } = K, list = alone ? rows.alone : rows.first;
       if (G.save.learn) delete G.save.learn.dig;
       G.coach.ready();
@@ -449,7 +457,7 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
         list.push(row(seed, { ok: !learned0 && c.on && d.digs === 0 && (G.save.learn?.dig ?? 0) === 0 && !G.coach.learned('dig') && !K.bad.length, n, on: c.on, digs: d.digs, learn: G.save.learn?.dig ?? 0, gate: K.gates[0], bad: K.bad }));
         continue;
       }
-      // (the friend's pawful comes 1.6 s in; the hand from 2.8 s, while less than 12 % of the bone shows: whois.js tick)
+      // (the friend's pawful comes 1.6 s in; the hand from 2.8 s, while little shows or he has not dug yet: whois.js tick)
       let hand = null;
       H.until(() => { if (G.coach.cur?.key === 'dig') hand = { t: +G.table.g.clock.toFixed(2), frac: +d.frac.toFixed(3) }; return !!hand || G.table.g.clock >= 2.6; }, 5);
       const paw = +d.frac.toFixed(3);
@@ -464,15 +472,15 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
       for (let k = 0; k < 16 && !c.on; k++) { K.pass(k); H.step(0.4); }
       H.until(() => c.on, 10);
       const learn1 = G.save.learn?.dig ?? 0;
-      // (a game bug, reported: where the friend's pawful alone uncovers 12 % of the bone or more, the hand never comes on
-      // the first dig; those parks check the rest)
+      // (#204: where the friend's pawful alone uncovers 12 % of the bone or more the hand came never; it must come in
+      // every park now, and those parks are counted: they are the ones that tested the fix)
       const bug = paw >= 0.12;
-      list.push(row(seed, { ok: !learned0 && paw > 0 && (bug || (!!hand && hand.t <= 8 && showing && gone)) && digs > 0 && c.on && learn1 === 1 && !K.bad.length, bug, learned0, paw, hand, showing, gone, digs, learn1, gate: K.gates[0], bad: K.bad }));
+      list.push(row(seed, { ok: !learned0 && paw > 0 && !!hand && hand.t <= 8 && showing && gone && digs > 0 && c.on && learn1 === 1 && !K.bad.length, bug, learned0, paw, hand, showing, gone, digs, learn1, gate: K.gates[0], bad: K.bad }));
     }
   }
-  const hands = rows.first.filter((r) => !r.missing && !r.bug).length;
-  check(`who is it: the first dig shows how: the friend digs a big pawful off the sand, the hand rubs the sand while he does not dig and goes when he digs; the gate after his own strokes counts once for the lesson (${rows.first.length} parks, the hand on ${hands}: on ${rows.first.filter((r) => r.bug).length} the pawful alone uncovered 12 % or more and no hand came, a game bug; the hand on the patch as drawn: the browser)`,
-    rows.first.length && rows.first.every((r) => r.ok) && hands >= rows.first.length / 2, report(rows.first));
+  const big = rows.first.filter((r) => r.bug).length;
+  check(`who is it: the first dig shows how: the friend digs a big pawful off the sand, the hand rubs the sand while he does not dig and goes when he digs; the gate after his own strokes counts once for the lesson (${rows.first.length} parks; in ${big} the pawful alone uncovered 12 % or more, #204; the hand on the patch as drawn: the browser)`,
+    rows.first.length && rows.first.every((r) => r.ok) && big >= 1, report(rows.first));
   check(`who is it: a dig the friend opened alone (he never touched the sand) shows the pictures but does not count for the lesson (${rows.alone.length} parks)`,
     rows.alone.length && rows.alone.every((r) => r.ok), report(rows.alone));
 }
