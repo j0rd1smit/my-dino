@@ -14,8 +14,8 @@ const freshBox = (o) => { o.traverse((m) => { if (m.isSkinnedMesh) m.boundingBox
 hushConsole();
 // (the games lab is loaded before any game: tools/sim/harness.mjs, and tools/sim/same-park.test.mjs for why)
 const M = await useSoftPixels();
-const SHOW = [0.22, 0.18, 0.14, 0.11, 0.09]; // (hide.js's rungs: the share of a hider that shows)
-const PX_MIN = 0.0005, INNER = { x0: -0.94, x1: 0.94, y0: -0.94, y1: 0.94 }; // (hide.js's: the least share of the screen a hider shows, and the picture less its edges)
+// (the game's own rungs: the share of a hider that shows; the least share of the screen a hider shows; the picture less its edges)
+const { SHOW, PX_MIN, INNER } = await import('../../src/scenes/games/hide-spots.js');
 // SEED=k plays every park k seeds further on (the 10-seed proof: notes/testing.md); PART=2,5 runs only those parts.
 // @seeds-by-offset: with SEEDS=10 (the nightly) tools/sim/run.mjs runs this file again at SEED=10, 20 and 30.
 const BASE = +(process.env.SEED ?? 0), ON = (k) => !process.env.PART || process.env.PART.split(',').includes(String(k));

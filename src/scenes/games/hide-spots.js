@@ -76,7 +76,7 @@ export function stripRect(G) {
   if (!el || !innerWidth || !innerHeight) return null;
   let r = el.getBoundingClientRect();
   if (!r.width) {
-    const n = el.querySelectorAll('.hface').length, small = innerHeight <= 500, F = small ? 36 : 46, D = small ? 11 : 13; // (sizes as css/style.css draws them: border-box)
+    const n = el.querySelectorAll('.hface').length, small = innerHeight <= 500, F = small ? 36 : 46, D = small ? 11 : 13; // (sizes as hide.js's plugin css draws them: border-box; change both together)
     const w = Math.max(3 * D + 18, n * F + Math.max(0, n - 1) * 6), h = D + 5 + F;
     r = { left: innerWidth / 2 - w / 2, right: innerWidth / 2 + w / 2, bottom: 8 + h, width: w };
   }

@@ -72,7 +72,6 @@ export class HideSeek {
   /** Start: the park in its own mode, the camera on the overview, his rung, the first round. */
   begin() {
     const G = this.game;
-    G.parkGame = this;
     G.hud.closeTray?.();
     // the park's own view at once (the table's close-up would glide back for seconds: the spots are chosen for this view)
     G.world.resetZoom(); G.world.release();
@@ -88,7 +87,7 @@ export class HideSeek {
     };
     addEventListener('pointerdown', this._onDown, true);
     G.select?.(null);
-    G.setMode('hide');
+    G.parkGame = this; G.setMode('hide'); // (together: the park's taps come here exactly while the mode is 'hide', game.js)
     // his rung: the shared level rule (save.games.lv.hide, like the table's games alone); a save from before it starts at its old level
     const S = (G.save.games = G.save.games && typeof G.save.games === 'object' ? G.save.games : {}), lv = (S.lv = S.lv && typeof S.lv === 'object' ? S.lv : {});
     this.lv = lv.hide = SK.clean(lv.hide, Math.max(0, Math.min(TOP, Math.floor(+this.rec.level || 0))));
