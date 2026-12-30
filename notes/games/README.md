@@ -113,7 +113,8 @@ the child's own park can never show it, whatever a save or the address carries (
   column that helps (`connect4.js` `C.hint`: his four, its block, a safe middle) and his counter drops. The friend's step
   is never his own for the first-time hands (a song tune it helped with teaches no hand, nor a difference it found).
   Checked in node: `tools/sim/table-ladder.test.mjs`, `tools/sim/table-help.test.mjs`.
-- **The opponent** (`src/dino/opponent.js`, pure): one skill `s` per game. His loss: `s −= step`; his win: `s += step/2`
+- **The opponent** (`src/dino/opponent.js`, pure; its successors on a ladder of rungs, `memory-bot.js`, `ttt-bot.js` and
+  `c4-bot.js`, are built and node-tested but not played yet: `pt3/levels.md` section 8, #189): one skill `s` per game. His loss: `s −= step`; his win: `s += step/2`
   (so it settles where he wins about two in three); a draw nothing. **The step finds his level fast** (owner: "he should not
   get bored by always winning before he loses sometimes, same the other way around"): it starts at 0.3, shrinks ×0.6 each
   time the result turns (a win after a loss or the other way round), never below 0.1, and grows ×1.5 after three wins in

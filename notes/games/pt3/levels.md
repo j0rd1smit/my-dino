@@ -1,6 +1,8 @@
 # Play test 3: levels. Opponents that know the rules, a longer ladder in every game, a level for a 3-year-old and for his grandfather
 
-A proposal (29 Dec 2026) for #189 and play test 3 groups II and III (`../playtest-3.md`). Nothing in it is built. The
+A proposal (29 Dec 2026) for #189 and play test 3 groups II and III (`../playtest-3.md`). **Built so far (30 Dec 2026):
+steps 1–3 of section 4, the three opponents as pure modules with node checks, not wired into the table yet: section 8.**
+The owner's answers to section 6 are there too. The
 numbers come from simulations in plain node, kept next to this note as `levels-*.mjs` (how to run them: section 7). The
 simulated players are made-up models, so the numbers compare rules with each other; they are not a promise about a real
 child. The owner's play tests set the real numbers.
@@ -564,7 +566,10 @@ Notes:
 ---
 
 ## 4. What to build, in order
-Each step is node-tested before it touches the table.
+Each step is node-tested before it touches the table. **Steps 1–3 are built** (30 Dec 2026, section 8: the modules are
+`src/dino/memory-bot.js`, `ttt-bot.js` and `c4-bot.js`; step 3's file is not `connect4.js`, a name already used twice).
+Their wiring into the games (the `src/scenes/games/` parts of steps 1–3) waits for step 4. **Step 7 is dropped**
+(owner: no pace logging).
 
 1. **`src/dino/memory-bot.js`** (pure, new; from `levels-mem.mjs`):
    - `MEM_RUNGS`;
@@ -597,6 +602,10 @@ Each step is node-tested before it touches the table.
    `end(rec, { r, bl, dec, big }, rung, now)`. It replaces `playSkill` and `endGame`'s staircase in `opponent.js` for all
    three games. The `open` option switches between one level (99) and two levels by sitting (2), after the owner's answer
    (6.4).
+   **Connect four needs a quicker way down** (30 Dec 2026, `tools/sim/connect4-opponent.test.mjs`): with today's steps a
+   child at q 0.3 loses 4 games in a row 1 time in 10 (the owner's rule says 3). Tic-tac-toe's draws break such a run;
+   connect four almost never draws. So the finder should step down faster in a game without draws, for example a full
+   extra rung down after two losses in a row. The owner chose one level per save (answer 4): the `open` option stays 99.
    **Save:** `games.memory | ttt | connect4` become `{ v: 2, lo: { lv, step, dir, wins }, hi?, t, S?, last }`.
    **Migration:** an old `{ s, … }` record starts fresh: the new floor with a 2-rung step, found again in 2–5 games.
    Today's bot at a given s is far weaker than any proposed rung, so no s maps to a rung of the same strength. The games
@@ -673,6 +682,23 @@ Each step is node-tested before it touches the table.
 phone-sized page (jigsaw caps at 5×5; who is it with 6 choices fits).
 
 ## 6. What the owner must decide
+**Answered (30 Dec 2026):**
+1. Take turns on memory's first two rungs: yes.
+2. Memory's mistake at rungs 0 and 2: "maybe let it remember longer for harder modes. or even more fancy use belief
+   system that gives probabilities for each card what it could be, where forgetting slowly increases these probabilities
+   back to uniform. he then does not always pick the highest probability but samples based on those probabilities, then
+   you get believable mistakes." Built that way (8.1).
+3. Connect four: it always takes its own plain win and always stops his plain threats, especially in the early game,
+   where it is very obvious that he can win. Later in a game the easy rungs may make a few more mistakes, the hard rungs
+   not (8.3).
+4. One level per save; no two-player detection.
+5. A proven grown-up gets a fair fight (one in two), not two in three: the top rungs were tuned to about half for the
+   strongest grown-up model (8.4).
+6. Tic-tac-toe: a draw at the top is fine. At the easiest rungs a game should not end in a draw (8.2).
+7. The gallop in the solo games: fine.
+8. No pace logging (step 7 dropped).
+
+The questions as they were put:
 1. **Memory's floor**: is "take turns" (a pair does not play again, for both) fine for the first two rungs? It keeps the
    two-pair endgame rule at every rung while the youngest still wins about two in three. Without it, the endgame rule puts
    a toddler at about a third at the floor.
@@ -718,3 +744,195 @@ Limits:
 - The adult models play without the hints a real adult does not need, and none of them tires.
 - The solo-game player model comes from `skill-sim.mjs`, which shares the score's ideas (its own note says so), so 2.5
   shows the rule is fast and stable, not that each game's T and E fit a real adult.
+
+## 8. Built: the three opponents (30 Dec 2026, steps 1–3)
+
+Three pure modules, not wired into the table yet (the table still plays `opponent.js` and `connect4.js`; the wiring and
+the level finder come after the table's level rule changes, step 4):
+
+| Module | API | Rungs |
+|---|---|---|
+| `src/dino/memory-bot.js` | `MEM_RUNGS`, `mind(n)`, `look(mind, i, face, turn)`, `choose(game, mind, rung, rnd) → [a, b]`, `blunders(game, mind, a, b)`, `again(rung, pair)`, `belief()` | 14 |
+| `src/dino/ttt-bot.js` | `TTT_RUNGS`, `move(board, rung, rnd)`, `value()`, `perfect()`, `blunders(board, cell)` | 10 |
+| `src/dino/c4-bot.js` | `C4_RUNGS`, `think(b, rung, rnd, { now, slice, ms })` (a generator), `move(b, rung, rnd)`, `blunders(b, col)` | 13 |
+
+The checks are `tools/sim/opponents.test.mjs` (in `npm run test:node`, about 10 s; `SEEDS=10` about 90 s, with the deep
+connect four rungs' bands), with the sketches' player models in `tools/sim/lib-bots.mjs`
+(`node tools/sim/lib-bots.mjs memory|ttt|c4 N` prints a band table). The numbers below are his points in % (a win 1, a
+draw ½), from the `SEEDS=10` run. The never-rules are counted by the test's own reading of 1.1, not by the modules'
+`blunders`.
+
+### 8.1 Memory: a belief that fades, sampled
+**The owner's idea, and how it is built.** The bot's mind keeps, for every card, the face it saw there and the turn it
+was last face up (the table shows it every card turned). From that it has a belief per face-down card: the face it saw
+gets a *strength*, the rest is spread evenly over the faces still on the table (`belief()`). The strength is 1 in the
+turns the never-rules make sure (`sure`: the last turn, or the last two), then it fades by `keep` a turn:
+`keep^(age − sure)`. So forgetting moves the belief back towards even, slowly at the high rungs (keep 0.97 at the top: a
+card 10 turns old is still 78 % sure) and fast at the floor (keep 0.1: a card two turns old 10 %).
+
+It plays by sampling, not by taking the likeliest card. A pair it half remembers is tried with the chance it remembers
+both cards (`strength × strength`); after its first card the partner is turned with the chance it remembers the
+partner. Otherwise its first card is one nobody has turned (when every card has been turned, the one it knows least is
+likeliest), and its second a guess among the cards it does not know, each weighted by how little it knows it (a card
+nobody turned weighs 1, a faded one less, one in the sure window nothing). This is sampling from the belief: it acts as if it
+remembers with exactly the chance it does. `sharp` (1 at the low rungs, 1.5–3 at the top) makes it more decisive: a
+strength above ½ is pushed up, below ½ down, as a grown-up goes for what he is fairly sure of. `slip`: reaching for a
+faded card it may turn a neighbour instead, with chance `slip × (1 − strength)` ("it was about there").
+
+Why this and not a full table of probabilities per card and face: with each face on exactly two cards, a real Bayesian
+mind would also reason "the last two unknown cards must be a pair". That is the endgame never-rule (N2), which holds
+anyway; elsewhere the even spread is close enough, and nothing needs storing but a turn and a face per card.
+
+**The never-rules come first** and are code of their own (the belief would keep N1 and N3 by itself, as the sure window's
+strength is 1; a mutant must remove both to break them): N1 a pair face up in the last turn (the last two from `sure` 2),
+N2 every card seen and two pairs left (also when its first card was the last unseen one), N3 never a card it knows is
+wrong, N4 never the two cards just shown. Then the belief, then the levers (`unlucky`, `hide`, `give`, as in the sketch).
+
+**Verdict: the mistakes look like a person's.** Where the partner was seen before the sure window and it missed (the
+`SEEDS=10` run), it turned a card nobody had turned (55 471: it forgot), an old card of another face (55 699: it
+mixed them up), or the right card's neighbour (28 320, half again as often as chance would put a neighbour there).
+Never a card it knew was wrong (0). How often it finds such a pair, by rung (%):
+
+| Rung | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| seen 1–3 turns before the window | 14 | 27 | 18 | 36 | 51 | 65 | 61 | 73 | 81 | 79 | 85 | 95 | 98 | 100 |
+| seen longer ago | 0 | 0 | 0 | 1 | 10 | 20 | 24 | 40 | 49 | 55 | 62 | 76 | 81 | 96 |
+
+**The ladder and the bands** (1333 games a cell):
+
+| Rung | What changes | no memory | toddler | older toddler | child | adult | sharp adult |
+|---|---|---|---|---|---|---|---|
+| 0 | 4 pairs, take turns; sure of the last turn, keep 0.1 | 36 | 59 | 79 | 91 | 95 | 94 |
+| 1 | 6 pairs; sure of two turns, keep 0.15 | 11 | 32 | 67 | 91 | 99 | 98 |
+| 2 | 5 pairs, the real rule (a pair plays again); the last turn | 13 | 34 | 60 | 84 | 94 | 95 |
+| 3 | 6 pairs; two turns, keep 0.25 | 4 | 18 | 47 | 78 | 92 | 95 |
+| 4 | older cards: keep 0.55, slip 0.6 | 4 | 15 | 42 | 73 | 90 | 94 |
+| 5 | 8 pairs, keep 0.68 | 1 | 10 | 35 | 74 | 95 | 98 |
+| 6 | the levers at about half | 1 | 7 | 28 | 62 | 89 | 97 |
+| 7 | keep 0.75, slip 0.4 | 1 | 6 | 21 | 51 | 83 | 94 |
+| 8 | 10 pairs, keep 0.82 | 0 | 3 | 12 | 42 | 83 | 95 |
+| 9 | no levers, slip 0.3 | 0 | 2 | 6 | 26 | 67 | 85 |
+| 10 | 12 pairs, keep 0.86 | 0 | 0 | 2 | 15 | 58 | 88 |
+| 11 | keep 0.92, sharp 1.5 | 0 | 0 | 1 | 7 | 39 | 75 |
+| 12 | 15 pairs, keep 0.94, sharp 2 | 0 | 0 | 0 | 1 | 23 | 66 |
+| 13 | the top: keep 0.97, sharp 3, no slip | 0 | 0 | 0 | 0 | 9 | 43 |
+
+**Different from the sketch (`levels-mem.mjs`):**
+- A card's life was drawn once when seen (`span` + a `fade` tail); now its strength follows from its age each turn and
+  the chance is drawn when it acts. A card it missed once can come back the next turn, as with people.
+- `first` is gone (the sampling decides whether it goes for a pair it half remembers); `span` became `sure` (the
+  never-rules' window, 1 or 2) and `keep`.
+- A slip depends on how faded the card is, not a flat chance for every old card.
+- A blind guess may also be an old card it has forgotten, not only one nobody turned.
+- N2 also holds when its own first card was the last one nobody had seen.
+- Rungs 0–1 (take turns) are part of the ladder, numbered as in 1.3.
+- **The top is near perfect, not perfect** (owner, answer 5: a fair fight). Perfect recall gives the sharp adult 33 %;
+  keep 0.97 with sharp 3 gives him 43 %.
+
+### 8.2 Tic-tac-toe
+As the sketch (`levels-ttt.mjs`), with three changes:
+- **Rungs 0–1 steer away from a draw** (owner, answer 6). Each square's outlook is worked out exactly over the rest of
+  the game (memoised), with him taking a win in one half the time and otherwise any square, as a
+  toddler: the chance of a draw, and of its own win. It plays only squares whose outlook (a draw counting 1, its own win
+  0.25: lower is better) is within `tol` of the best (0.05 at rung 0, 0.25 at rung 1); the levers pick among those. So it keeps a line
+  open for him, and a block that would head for a draw is not made: he gets the win. It still always takes its own
+  win in one. Draws: 0–2 % at rung 0 and 5–8 % at rung 1 (the sketch: 11–25 % at rung 0), 11–16 % at rung 2.
+- A block it did not see is not made by accident (its free square is never his winning one).
+- **The trap is memoised**: 48 quick games against the casual grown-up for each perfect square, with a die of the
+  position's own, so a position always gets the same counts; it picks among the squares within 2 lost games of the most.
+
+| Rung | What changes | random | toddler | older toddler | child | adult | sharp adult |
+|---|---|---|---|---|---|---|---|
+| 0 | takes its wins; blocks 15 % (diagonals 5 %); tame; no draws | 68 | 81 | 93 | 98 | 100 | 100 |
+| 1 | blocks 35 %, steers more loosely | 55 | 67 | 79 | 90 | 95 | 96 |
+| 2 | blocks 45 %; draws allowed | 46 | 58 | 72 | 86 | 92 | 92 |
+| 3 | blocks 60 %, likes the middle | 30 | 43 | 59 | 76 | 85 | 87 |
+| 4 | blocks 75 % | 20 | 30 | 44 | 64 | 75 | 78 |
+| 5 | blocks 90 % | 12 | 17 | 29 | 49 | 64 | 69 |
+| 6 | every row and column; half its forks | 6 | 9 | 18 | 37 | 51 | 60 |
+| 7 | every block and fork; guards half | 5 | 7 | 16 | 33 | 47 | 57 |
+| 8 | perfect, the quicker win | 6 | 7 | 14 | 30 | 39 | 49 |
+| 9 | perfect, the trap | 7 | 8 | 12 | 23 | 28 | 49 |
+
+The floor is much easier than the sketch's (the toddler 81 against 65): its draws became his wins. Nobody wins a game at
+rungs 8–9; the sharp adult draws (49 %), a fair fight as far as the game allows.
+
+### 8.3 Connect four
+**The never-rules** (owner, answer 3): at every rung it takes its own win straight up or along a row and stops his
+tower; **in the early game (up to 12 counters on the board) it also stops every row of his**. Later the easy rungs may
+miss his row (`block.h`), the hard rungs never. A block it did not see is not made by accident.
+
+**The search** (`think`, a generator): negamax with alpha-beta and a Zobrist table, the sketch's evaluation. It looks at
+the clock before every move it tries above the last 4 plies and yields when its slice (8 ms) is spent, so one `next()` is
+the slice plus at most one plain 4-ply search (at most 891 positions, about 1 ms here; measured over 400 positions).
+Rungs 8–11 search a fixed depth (the same moves on any tablet). The top rung searches 6 plies, then 8 while its 0.4 s
+last (counted from the first `next()`; the first depth always finishes). It goes 6, then 8: stopping at 7 instead gave
+the strong adult (who searches 6) 18 %, 8 gave him 36 %, and noise 4 brings that to 46 %. Times here, over 168
+positions from play: depth 6 alone 2 ms in the middle (at most 14), the whole think 11 ms in the middle (90 % under 31,
+at most 95), so a tablet four times slower still reaches depth 8 nearly always.
+
+| Rung | What changes | random | toddler | older toddler | child | adult | sharp adult | strong adult |
+|---|---|---|---|---|---|---|---|---|
+| 0 | the rules; its own diagonal 30 %; builds nothing, spoils nothing (tame, kind) | 85 | 87 | 92 | 95 | 100 | | |
+| 1 | his later rows 10 %; tame and kind 0.8 | 54 | 74 | 80 | 91 | 99 | | |
+| 2 | its diagonal 40 %, his later rows 20 %; tame 0.6, kind 0.5, the middle 0.1 | 35 | 49 | 68 | 86 | 98 | | |
+| 3 | its diagonal 50 %; his rows 40 %, diagonals 10 %; tame 0.3, kind 0.2 | 17 | 36 | 46 | 76 | 95 | | |
+| 4 | 70 %; his rows 60 %, diagonals 20 %; does not hand him a four 30 % | 7 | 18 | 32 | 54 | 91 | | |
+| 5 | 90 %; his rows 80 %, diagonals 40 %; does not hand one 60 % | 2 | 11 | 24 | 49 | 86 | | |
+| 6 | every four of its own; his rows 95 %, diagonals 70 %; 85 % | 1 | 5 | 14 | 36 | 75 | | |
+| 7 | his rows always, diagonals 90 %; never hands him one; half the time a look ahead | 0 | 2 | 4 | 15 | 55 | 92 | |
+| 8 | searches 2 plies, noise 10 | | | | 1 | 26 | 82 | 91 |
+| 9 | 3 plies, noise 4 | | | | 2 | 9 | 64 | 85 |
+| 10 | 4 plies, noise 2 | | | | 0 | 5 | 50 | 68 |
+| 11 | 6 plies, noise 1 | | | | 1 | 3 | 19 | 51 |
+| 12 | the top: 6, then 8 plies in 0.4 s, noise 4 | | | | 0 | 4 | 23 | 46 |
+
+(Rungs 0–7: 500 games a cell; 8–9: 167; 10–12: 80. The child at 8–12, the adult at 10–12, the sharp adult at 10 and the
+strong adult at 8–9 from a run of 120 games a cell, the adult at 12 before the top got its noise.)
+
+**Different from the sketch:** the early-game rule; rung 7 looks ahead half the time (with the sketch's look every move
+the grown-up scored 77 % at rung 6 and 41 % at rung 7 here; now 75 → 55 → 26 % over rungs 6–8); the search rungs are 2,
+3, 4 and 6 plies with the top at 6–8 (the sketch: 2, 4, 6, 8 and 10), because the owner asked for **a fair fight at the
+top**: the strong adult now scores 46 % there (at the sketch's top he won 8 % and lost 85 %). A real player stronger than
+the model has no rung above; one could be added (6 then 8 plies without noise: about 36 % for the strong adult).
+
+### 8.4 What the checks show, and what they caught
+- **The never-rules hold at every rung**: memory over 1333 games a rung and player (80 394 chances of a pair from the
+  last turn, 152 034 from the last two, 109 556 endgames): 0 broken. Tic-tac-toe takes its win in one in every position
+  that can come up (4 520 with its turn, three dice each). Connect four over 400 positions from play and every rung
+  (10 101 of its own plain wins, 2 730 towers, 3 549 early rows) and in all the band games: 0 missed.
+- **Tic-tac-toe's top**: every move of rungs 8–9 has the best value by the test's own minimax (which prefers the quicker
+  win), and over the whole game tree, either starting, no perfect move of theirs loses. The trap's square has the best
+  value and the most lost games of the casual grown-up.
+- **Connect four's search** gives every column the same value as the sketch's slow search (200 positions, depths 1–6);
+  the sliced top rung picks within its noise of the best; one `next()` does at most 8 000 positions plus one plain
+  search (checked on a clock that counts positions, so a busy machine cannot fail it; on the real clock the middle step
+  is about 8 ms, the worst printed); the deadline stops a deeper search when it runs out, and on a slow clock it plays
+  depth 6.
+- **The bands**: the floors (an older toddler 79 / 67 % at memory 0–1, 93 % at tic-tac-toe 0, 92 / 80 % at connect
+  four 0–1), the tops (about half for the strongest grown-up model of each game: memory 43 %, tic-tac-toe 49 % in draws,
+  connect four 46 %), and no rung easier than the one below by more than 5 points (6 in connect four's smaller cells)
+  where the game is in play for a player (10–90 %; far below his level a small board's luck decides: the sharp adult
+  94 → 98 % at memory's 4- and 6-pair rungs). The drops are larger where a player's level is (the child at memory
+  8 → 9: 42 → 26 %; at connect four 6 → 7 → 8: 36 → 15 → 1 %).
+- **Mutants** (each rule broken by hand, the file run, the rule put back): 26 tried, 26 caught. Memory: no sure window
+  (the explicit rule removed and the window 90 % sure), the window one turn short, no endgame rule, the endgame not
+  counting its own first card, a guess that may be a known wrong card, a pair always playing again, no fading, argmax
+  instead of sampling, a slip to anywhere. Tic-tac-toe: no win in one, the trap among all squares, the trap ignoring its
+  counts, a minimax without the quicker win, no steering. Connect four: its row win by chance, his tower by chance, no
+  early-game rule, the early game one or two counters short (one short survived until a hand-made position with 12
+  counters was added), no early game at all, a table that trusts a
+  bound, an evaluation a hair off, slices that never yield, the clock looked at only once a node (13 280 positions a
+  step), the deadline ignored inside the deeper search, the deadline cutting the first depth (a crash). Four of these
+  survived the first version of the checks and made them better: the quicker win, the coarser clock, the deadline
+  inside the search, the slip to anywhere, the early game's last counter.
+
+### 8.5 Open
+- Memory's top is near perfect, not perfect, for the fair fight. Tic-tac-toe's floor is very easy (random taps win
+  68 %, a toddler 81 %), because its draws became his wins.
+- A plain grown-up (the "adult" model) is at his 50 % around memory rung 10, tic-tac-toe 6 and connect four 7; the tops
+  are tuned for the strongest model. If the grandfather is stronger than the strong adult at connect four, the ladder
+  needs one more rung.
+- The finder (step 4): the quicker way down in connect four (above, step 4), and the cliffs (connect four 6–8 for a
+  child).
+

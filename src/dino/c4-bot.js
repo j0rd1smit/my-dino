@@ -210,7 +210,7 @@ export const C4_RUNGS = [
   { depth: 3, noise: 4 }, // 9
   { depth: 4, noise: 2 }, // 10
   { depth: 6, noise: 1 }, // 11
-  { depth: 6, deep: 8, ms: 400, noise: 3 }, // 12: the top: 6 plies, 8 while 0.4 s last (here and on a slow tablet), a slip now and then
+  { depth: 6, deep: 8, ms: 400, noise: 4 }, // 12: the top: 6 plies, 8 while 0.4 s last (here and on a slow tablet), a slip now and then
 ];
 export const TOP = C4_RUNGS.length - 1;
 const rungOf = (r) => C4_RUNGS[Math.max(0, Math.min(TOP, Math.round(+r) || 0))];

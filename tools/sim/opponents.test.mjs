@@ -200,6 +200,7 @@ function rises(table, max) {
     { name: 'his early row', want: [0], b: board(['.......', '.......', '.......', '.......', '....o..', '.xxxo..']) },
     { name: 'his early row, open at both ends (one stopped)', want: [1, 5], b: board(['.......', '.......', '.......', '.......', 'o......', 'o.xxx..']) },
     { name: 'his early row up the board', want: [2], b: board(['.......', '.......', '.......', '.......', 'xx.xoo.', 'oxoxox.']) },
+    { name: 'his row at the last counter of the early game (12)', want: [2], b: board(['.......', '.......', '.......', '.......', 'xx.xoo.', 'oxoxoxo']) },
     { name: 'its row win before his tower', want: [5], b: board(['.......', '.......', '.......', '.x.....', '.x.....', '.xooo..']) },
   ];
   const dice = [() => 0, () => 0.999999, L.rng(9), L.rng(10)];
