@@ -23,6 +23,9 @@
 //   glance(T)  optional (turns): the things it may glance at as its turn starts (the table looks at one of them at random a
 //              moment before its move: it weighs them up; memory's cards, tic-tac-toe's free squares)
 //   hisTurn(T) optional (turns): his turn starts (memory: a close finish makes it eager)
+//   tells(rung) optional (turns): whether its looks give a square away at that rung (the eye flick when it can win, the
+//              nervous darts when he can: T.feel); without it they always do. The three against the dinosaur: the lower
+//              60 % of their ladder (dino/ladder.js TELL)
 //   result(T)  null while it goes on; else the result (see turns). A game against the dinosaur may give the score so far
 //              instead (memory): a game he leaves while behind then counts as a loss (endGame's left)
 //   nudge(T, rung) the table's hint ladder (#192: his turn untouched for 20 s, or stuck), rungs 1 to 3: the element to show
@@ -37,8 +40,8 @@
 //              his pairs are counted out loud)
 //   endGame(rec, r, {left, hold}, T)  optional: its own counts, and a turn game's level by the result (left: he walked away
 //              in the middle; hold: the table's level rule says this ending moves nothing, dino/skill.js `ending`; T the
-//              table: memory and tic-tac-toe read the skill the game was played at, T.g.s). Called once a game, from the
-//              table's _level (#181)
+//              table: memory, tic-tac-toe and connect four read the rung the game was played at and his blunders, T.g.rung
+//              and T.g.his, for dino/ladder.js `end`). Called once a game, from the table's _level (#181)
 //   markChanged(T)  optional: he tapped his badge for another mark; redraw his pieces already on the board (only before his
 //              first piece is down: then the mark locks, T.locked; T.placed() locks it at once, pass() at the end of his turn)
 //   stop(T)    optional: the game is put away (ended, left, the table closed): remove what it put outside T.board

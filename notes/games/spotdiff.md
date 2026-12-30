@@ -27,9 +27,11 @@ becomes boring; keep him engaged" (wave 2, below).
   his to play) the pointing hand taps on the middle of the easiest difference still to find (its kind, then the biggest
   circle), in the picture that shows the thing (a missing one: the other picture), and the dinosaur looks at it. Again
   8, 12, 16 and 24 s after it ends while he waits; it goes when he taps a picture (`coach.hide('spot')`), and every find
-  counts towards learning it (`coach.done('spot')`), shown or not: a child who finds them himself never sees it. It gives
-  one away, so a show counts as help (the table's hint of the idle kind, `T.hint('nudge')`): that game does not move his
-  level up, which for a first game on the bottom rung changes nothing. Nothing points while something covers the spot.
+  counts towards learning it (`coach.done('spot')`), shown or not: a child who finds them himself never sees it. It is
+  never a hint for his level (owner, #211 2b: it teaches the game; `spotdiff.js` and `spotdiff-table.test.mjs`; before
+  that it counted as help, `T.hint('nudge')`, which this note said until #191's phase 2). Nothing points while
+  something covers the spot. (#191: when spot the difference comes in a gift box later, the menu's one hand on its
+  picture is `spot`'s: none once learned.)
 - **Stuck:** 20 s untouched (the table's nudge) or 35 s of looking without a find (`skill.stuck`): the place of the next
   difference glows softly in both pictures and the dinosaur looks at it (a hint: that game does not move his level up).
   2½ minutes untouched: the table puts the game away (45 s until play test 3).

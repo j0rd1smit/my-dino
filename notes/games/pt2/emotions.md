@@ -75,7 +75,7 @@ moment). The table decides which moment it is. Plugins (connect four) report mom
 | **Its mistake: "he can win next move"** | `gulp` (eyes wide, a swallow dip, a gulp sound, **one sweat drop flicked off the top of the head**), then the **`nervous` mood** for his whole turn: wide worried eyes (`brow −0.7`, `lidU 0`), a small fast fidget (`bodyRoll ±0.05` at 3 Hz, a little `squash` bob), the head **darting** between the dangerous square or column and him (the table moves the look target every 0.8 s), and another sweat drop every 2.5 s (3 at most). Silent after the gulp. | Until he moves | Its move is done and `finishing(b,0) >= 0` (tic-tac-toe) or `winning(b,0) >= 0` (connect four). Connect four also: its piece made a landing for him right on top (that is the same test after its move). |
 | **…he takes it (he wins)** | The nervous mood ends into the end's `lose` (below). | | |
 | **…he misses it** | `phew`: an exhale puff from the mouth, shoulders sink (`squash −0.05`, `crouch 0.1`), lids soften (`lidU 0.4`), a new `sigh` voice at low gain. **No smile, no hop** (it must never look pleased that he failed). | 0.9 s | He moved, and the square or column from before was not his move. |
-| **It can win next move** | The **`eager` mood** while he thinks: smiling eyes (`lidL 0.55`), mouth a little open (`jaw 0.18`), a tiny bounce (`hopY` 6 % of the hop height at 2.5 Hz), it leans in (`lookPitch +0.1` at the board). At s < 0.6 its eyes flick once to its winning square or column (a tell: the child learns to look there). At s ≥ 0.6 no flick, only the face. | Until he moves | His turn, and `finishing(b,1) >= 0` or `winning(b,1) >= 0`. When **both** sides can win, `nervous` wins (it is the more useful signal for him). |
+| **It can win next move** | The **`eager` mood** while he thinks: smiling eyes (`lidL 0.55`), mouth a little open (`jaw 0.18`), a tiny bounce (`hopY` 6 % of the hop height at 2.5 Hz), it leans in (`lookPitch +0.1` at the board). On the lower rungs its eyes flick once to its winning square or column (a tell: the child learns to look there); on the upper 40 % of its ladder no flick, only the face (rule 5). | Until he moves | His turn, and `finishing(b,1) >= 0` or `winning(b,1) >= 0`. When **both** sides can win, `nervous` wins (it is the more useful signal for him). |
 | **It is about to win (its move wins)** | A 0.4 s "ooh!" hold before it drops (`lidU 0`, `jaw 0.3`, `squash −0.04`), then the drop. Never a look at him first. | +0.4 s | Its chosen move `=== finishing(b,1)` or `winning(b,1)`. |
 | **Its miss** (memory) | `oops`, `giggle` or `hmpf` in turn (exists). Plus, when it **showed him a pair**: `gulp` and the `nervous` mood on his turn, eyes on the card it just showed. | 1.0 s, then the mood | See "Memory" below. |
 | **He wins** | **`sad`** (new `lose`, 6.0 s, the timeline below), then warm. | 6.0 s | `_end`, r > 0. |
@@ -161,8 +161,9 @@ middle, and the menu's "again?" hop moved away from right after it.
    pose and drop only). `hmm` every other turn. `foiled` with sound at most twice a game, silent after that.
 4. **Moods are silent after they start.** At most 1 sweat drop per 2.5 s and 3 per mood. A mood ends the instant he
    touches the board (whatever he does).
-5. **Tells are graded by skill:** the eye flick to a square (eager, nervous) at s < 0.6; at s ≥ 0.6 the face only. So
-   the help fades as he grows, like the opponent.
+5. **Tells are graded by rung:** the eye flick to a square (eager, nervous) on the lower 60 % of its ladder (`tells(rung)`, `ladder.js` `TELL`: memory rungs 0–7, tic-tac-toe 0–5, connect four 0–7); above, the face only. So
+   the help fades as he grows, like the opponent, and the fair fight at the top gives nothing away. (It read the old
+   skill `s` until the review of #189 step 4 found that no game sets it any more: it told at every rung.)
 6. **No "phew" smile.** Relief is a deflate and a sigh, never a happy face at his miss.
 7. **Cooldown for the same emote:** the same mid-game emote not twice within 6 s (`foiled`, `gulp`, `envy`): the second
    time it drops to its silent pose-only version.
@@ -420,7 +421,7 @@ Small table-side helpers (all in `table.js`, one place for the caps):
 - `feel(kind, elm)`: sets or clears `a.mood`, plays the starting emote (`gulp` before `nervous`), applies the caps
   (sound counts per game, cooldowns, priority), and runs the **look dart** for `nervous` and `eager`: alternate
   `lookTarget` between `elm` and the camera every 0.8 s (head turns at RATE 7 read better than eyes alone), skipping
-  the flick at s ≥ 0.6. Clears on his next touch (`touched()`; memory's and tic-tac-toe's taps, `tapCard` and `tapCell` in `src/scenes/games/`).
+  the flick on the upper rungs (rule 5). Clears on his next touch (`touched()`; memory's and tic-tac-toe's taps, `tapCard` and `tapCell` in `src/scenes/games/`).
 - `_think(cands, chosen)`: plays `think`, looks at one or two candidates for 0.35 s each, then at the chosen one.
 - In `_end`: `sad` (or `swoon` and then `sad` from its 5.0 s mark on the 3rd loss in a row (the sketch said 4.4: #183)), `glad` and the existing
   draw. The end time for r > 0 becomes 6.6 s. After a sad end, `showMenu` plays `peek`, not `hop`.
@@ -481,8 +482,7 @@ pose, before the emotes), `fx.sweat()` (fx.js, its own `sweat` picture), the voi
   connect four's `drop`, memory's first card). Nervous: worried brows, wide eyes, a small fast fidget and tremble, a
   sweat drop at 1.6 s and then every 2.5 s, 3 at most with the gulp's own drop (or a fork's two) counted, the next 2.5 s
   after it (it could make 4 before #183); the table darts its look between the
-  danger (every square or column of a fork) and him every 0.8 s while the opponent's skill is under 0.6 (`TELL_S`; at
-  0.6 and up the face alone). Eager: one flick of its eyes to its own winning square.
+  danger (every square or column of a fork) and him every 0.8 s on the lower 60 % of its ladder (`tells(rung)`, `ladder.js` `TELL`: memory rungs 0–7, tic-tac-toe 0–5, connect four 0–7); above, the face alone. Eager: one flick of its eyes to its own winning square.
 - **Reactions**, all through `feel()`: `gulp` (+ nervous; two drops for a fork), `foiled`, `phew`, `aha` (memory, it
   remembered: then the partner briskly; a guess waits 0.25 s longer), memory's `gave` (its miss showed him a pair whose
   partner was face up in the last 3 turns: the gulp and nervous on the card it showed; his miss then is `phew`), the

@@ -73,6 +73,7 @@ export class Director {
     this.game = game;
     this.t = 0;
     this.holdUntil = 0; // (game time) no moment before then
+    this.holds = {}; // why → { t: (game time) its end, area: the place it holds }, let go early with let(why): after a games box (#191)
     this.ticks = 0; // (tests)
   }
 
@@ -90,12 +91,29 @@ export class Director {
   /** No moment for the next `sec` game seconds (a moment already owed waits; it is never lost: it is in the save). */
   hold(sec) { this.holdUntil = Math.max(this.holdUntil, this.game.time + sec); }
 
+  /**
+   * The same, under a name that can let it go early (`let`), and in one place (`area`, a save.areas key): a games box
+   * holds the next moment in its place until he opens the table (#191). Its end is a game time: a trip away does not stop
+   * its clock, and in another place it holds nothing (a nest waiting there lands; back here it holds again, #191's reviews).
+   */
+  holdFor(why, sec, area) { this.holds[why] = { t: Math.max(this.holds[why]?.t ?? 0, this.game.time + sec), area }; }
+  let(why) { delete this.holds[why]; }
+  /** Is a named hold on here? (an ended one goes) */
+  held() {
+    const here = this.game.save?.area;
+    for (const [k, h] of Object.entries(this.holds)) {
+      if (this.game.time >= h.t) { delete this.holds[k]; continue; }
+      if (h.area === here) return true;
+    }
+    return false;
+  }
+
   /** Once per Game.step: now and then, a moment that is owed and may come, comes. */
   update(dt) {
     if ((this.t -= dt) > 0) return;
     this.t = TICK;
     const G = this.game;
-    if (G.time < this.holdUntil || !this.free('moment')) return;
+    if (G.time < this.holdUntil || this.held() || !this.free('moment')) return;
     this.ticks++;
     const before = this._sig();
     G._checkMeter();

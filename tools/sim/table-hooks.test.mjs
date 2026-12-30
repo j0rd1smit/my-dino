@@ -9,15 +9,19 @@
 //   count runs past the 7 s its sad needs) before the menu comes;
 // - memory, a close finish (two pairs left, the score within one, its miss showed him nothing new): his turn starts and
 //   the friend is eager; his move ends it;
-// - memory: a win at an eased skill (two losses in a row play 0.15 easier) adds no pair: the next game deals as many
-//   cards; the same win at the full skill (0.5 or more) adds one.
+// - memory: his level decides the deal (its rung's pairs), and the table hands the game to endGame (the rung it was
+//   played at and his blunders): the same win climbs a rung more when it was clean (no blunder), so the next game deals
+//   more cards.
 // One lab park per seed; the games one after another at its table.
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { seeds } from './lib-play.mjs';
 hushConsole();
 const PARAMS = 'try=games&calm=weather,games&still=0';
-const O = await import('../../src/dino/opponent.js');
+const TB = await import('../../src/dino/ttt-bot.js');
+const MB = await import('../../src/dino/memory-bot.js');
+const LD = await import('../../src/dino/ladder.js');
+const finishing = (b, who) => TB.wins(b, who)[0]?.i ?? -1;
 const { t } = await import('../../src/engine/i18n.js');
 
 /** A lab park at the games table, the T. rex seated (the browser's labPage); tap(el): a finger down and up on an element. */
@@ -42,8 +46,8 @@ async function lab(seed) {
   return { ...H, ev, tap, said, T: ok ? G.table : null };
 }
 
-/** His record for a game before it starts (the rest a fresh one): pairs, skill, losses in a row, who starts. */
-const setRec = (L, k, o) => { L.G.save.games[k] = { ...(k === 'ttt' ? O.freshTtt() : O.freshMem()), childFirst: true, ...o }; };
+/** His record for a game before it starts (the rest a fresh one): his level (lv, step), who starts. */
+const setRec = (L, k, { lv = 0, step = 2 } = {}) => { const m = LD.fresh(); m.lo = { ...m.lo, lv, step }; L.G.save.games[k] = { ...m, childFirst: true }; };
 /** He taps a game's picture at the menu; true once that game is on. */
 function open(L, k) {
   const { T, tap, step, until } = L;
@@ -94,8 +98,9 @@ for (const seed of seeds()) {
   // ------------------------------------------------- memory, 15 pairs: he misses twice (its turns), then finds every pair
   {
     const r = { seed };
-    setRec(L, 'memory', { pairs: 15 });
+    setRec(L, 'memory', { lv: MB.MEM_RUNGS.findIndex((R) => R.pairs === 15) });
     r.started = open(L, 'memory');
+    r.cards = T.g?.faces.length ?? null; // (15 pairs: the rung that deals them)
     const W = looks(L, () => (T.kind === 'memory' && T.turn === 1 && T.g ? T.board.querySelectorAll('.gcard.up').length : 0), () => down(T).length);
     let misses = 2, tEnd = null, K = null;
     const watch = () => { W.frame(); if (tEnd == null && T.state.phase === 'end') { tEnd = G.time; K = T.g.score[0]; } };
@@ -110,20 +115,20 @@ for (const seed of seeds()) {
     r.counted = counted.map((x) => x.text); r.lastCount = counted.length ? +(counted.at(-1).t - tEnd).toFixed(2) : null;
     r.want = Array.from({ length: K ?? 0 }, (_, n) => t('n' + ((n % 10) + 1)));
     // (a long count: past the 7 s its sad needs, so the end's length is the game's own, endT)
-    r.ok = r.started && !r.stuck && K >= 10 && r.counted.join() === r.want.join() && r.end - r.lastCount >= 0.5;
+    r.ok = r.started && r.cards === 30 && !r.stuck && K >= 10 && r.counted.join() === r.want.join() && r.end - r.lastCount >= 0.5;
     count.push(r);
     glance.memory.push({ seed, turns: W.turns, ok: W.turns.length >= 2 && W.turns.every(glanced) });
   }
 
   // ------------------------------------------------- tic-tac-toe: he takes his win, else blocks, else the first free square
   {
-    setRec(L, 'ttt', {});
+    setRec(L, 'ttt');
     const started = open(L, 'ttt'), W = looks(L, () => (T.kind === 'ttt' && T.g ? T.board.querySelectorAll('.gcell.it').length : 0), () => T.g.b.filter((v) => v == null).length);
     let stuck = false;
     for (let k = 0; k < 10 && started; k++) {
       if (!until(() => { W.frame(); return T.state.phase !== 'ttt' || (T.state.turn === 0 && !T.state.busy); }, 30)) { stuck = true; break; }
       if (T.state.phase !== 'ttt') break;
-      const b = T.g.b, w = O.finishing(b, 0), x = O.finishing(b, 1);
+      const b = T.g.b, w = finishing(b, 0), x = finishing(b, 1);
       tap(T.g.cells[w >= 0 ? w : x >= 0 ? x : b.findIndex((v) => v == null)]);
       until(() => { W.frame(); return T.state.turn === 1 || T.state.phase !== 'ttt'; }, 5);
     }
@@ -132,21 +137,21 @@ for (const seed of seeds()) {
   }
 
   // ------------------------------------------------- memory, a close finish: two pairs left, 2–1 to him
-  // (the game as it stands two pairs from the end, every card seen long ago; he misses with the two cards its fixed die
-  // turns next (T.rnd 0.99: it remembers nothing, takes the last card, then misses with the last other one), so its miss
-  // shows him nothing new: no gulp, no nervous; then his turn starts)
+  // (the game as it stands two pairs from the end, its mind empty; he misses, so it has just seen one card of each pair
+  // left: it takes a pair (its first card one it has not seen, the second its partner, face up in the last turn: the
+  // never-rule), no miss, no gulp, no nervous; 2–2, and at the floor (take turns) the turn passes: his turn starts with
+  // the last pair, the score within one)
   {
     const r = { seed }, rnd = T.rnd;
-    setRec(L, 'memory', { pairs: 5 });
+    setRec(L, 'memory');
     r.started = open(L, 'memory');
     if (r.started && until(() => T.state.turn === 0 && !T.state.busy, 10)) {
       const g = T.g, keep = [...new Set(g.faces)].slice(0, 2), gone = g.faces.map((f, i) => [f, i]).filter(([f]) => !keep.includes(f));
       const its = [...new Set(gone.map(([f]) => f))][2]; // (two of the three pairs gone are his, one is its)
       for (const [f, i] of gone) { g.gone[i] = true; g.cards[i].classList.add('piled'); (f === its ? T.theirs : T.mine).querySelector('.pile').append(g.cards[i]); }
-      g.score = [2, 1]; g.seen = g.faces.map(() => true); g.seenAt = g.faces.map(() => -9);
+      g.score = [2, 1]; g.seenAt = g.faces.map(() => -9);
       T.layout();
       const left = down(T).map(([, i]) => i), x = Math.max(...left), y = Math.max(...left.filter((i) => g.faces[i] !== g.faces[x]));
-      T.rnd = () => 0.99;
       tap(g.cards[x]); tap(g.cards[y]);
       r.itsTurn = until(() => T.state.turn === 1, 10);
       r.hisTurn = until(() => T.state.turn === 0 && !T.state.busy, 15);
@@ -157,30 +162,35 @@ for (const seed of seeds()) {
     }
     T.rnd = rnd;
     for (let k = 0; k < 6 && T.state.phase === 'memory'; k++) if (until(() => T.state.phase !== 'memory' || (T.state.turn === 0 && !T.state.busy), 20) && T.state.phase === 'memory') cards(L, true);
-    r.ok = r.started && r.itsTurn && r.hisTurn && r.left === 4 && r.score?.join() === '2,1' && !r.gave && r.mood === 'eager' && r.after === null;
+    r.ok = r.started && r.itsTurn && r.hisTurn && r.left === 2 && r.score?.join() === '2,2' && !r.gave && r.mood === 'eager' && r.after === null;
     eager.push(r);
   }
 
-  // ------------------------------------------------- memory: a win at an eased skill adds no pair; at the full skill one
+  // ------------------------------------------------- memory: his rung deals; the same win climbs more when clean
+  // (a record at rung 3, a step of 1 rung: he finds every pair; his blunders as the game counted them, set at its start to
+  // one, or to none with one moment for one: a win climbs ½ a rung, a clean win 1½, so the next game deals rung 4's or
+  // rung 5's cards. The table hands endGame the game: the rung it was played at, his blunders.)
   {
     const r = { seed };
-    for (const [name, streak] of [['eased', 2], ['full', 0]]) {
-      setRec(L, 'memory', { pairs: 5, s: 0.55, streak });
+    for (const [name, his] of [['blunder', { bl: 1, dec: 1 }], ['clean', { bl: 0, dec: 1 }]]) {
+      setRec(L, 'memory', { lv: 3, step: 1 });
       const q = { started: open(L, 'memory') };
-      q.s = T.g?.s;
+      q.cards = T.g?.faces.length; q.rung = T.g?.rung;
+      if (q.started) T.g.his = { ...his };
       for (let k = 0; k < 10 && q.started; k++) {
         if (!until(() => T.state.phase !== 'memory' || (T.state.turn === 0 && !T.state.busy), 30)) { q.stuck = true; break; }
         if (T.state.phase !== 'memory') break;
         cards(L, true);
       }
       until(() => T.state.phase === 'menu', 30);
-      q.last = T.state.last?.r; q.pairs = G.save.games.memory.pairs;
+      q.last = T.state.last; q.lv = G.save.games.memory.lo.lv;
       q.next = open(L, 'memory') ? T.board.querySelectorAll('.gcard').length : null; // (the next game: how many cards he sees)
       T.showMenu();
       r[name] = q;
     }
-    r.ok = r.eased.started && !r.eased.stuck && Math.abs(r.eased.s - 0.4) < 1e-9 && r.eased.last === 1 && r.eased.pairs === 5 && r.eased.next === 10
-      && r.full.started && !r.full.stuck && Math.abs(r.full.s - 0.55) < 1e-9 && r.full.last === 1 && r.full.pairs === 6 && r.full.next === 12;
+    const P = (k) => 2 * MB.MEM_RUNGS[k].pairs;
+    r.ok = ['blunder', 'clean'].every((k) => r[k].started && !r[k].stuck && r[k].rung === 3 && r[k].cards === P(3) && r[k].last?.r === 1 && r[k].last.rung === 3)
+      && r.blunder.lv === 3.5 && r.blunder.next === P(4) && r.clean.lv === 4.5 && r.clean.next === P(5) && P(5) > P(4);
     eased.push(r);
   }
 }
@@ -189,4 +199,4 @@ check('games lab · its turn: before its move it glances at the board, then at t
 check('games lab · its turn: before its move it glances at the board, then at the square it takes (tic-tac-toe: every turn of its with a choice)', all(glance.ttt), glance.ttt);
 check('games lab · memory\'s end: his pairs are counted out loud, one number each (a long count: 10 or more), and the end waits for the whole count before the menu (the game\'s own end and endT)', all(count), count);
 check('games lab · memory: a close finish (two pairs left, the score within one) makes the friend eager as his turn starts; his move ends it (the table calls the game\'s hisTurn)', all(eager), eager);
-check('games lab · memory: a win at an eased skill (two losses in a row: played 0.15 easier) adds no pair, the next game deals as many cards; a win at the full skill adds one (the table hands the game to endGame)', all(eased), eased);
+check('games lab · memory: his rung decides the deal; a win with a blunder climbs ½ a rung and a clean one 1½ (the table hands the game to endGame: the rung it was played at, his blunders), so the next game deals that rung\'s cards', all(eased), eased);

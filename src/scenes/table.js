@@ -6,8 +6,8 @@
 // one of them at random, not the last one when others are here, sits down at once; the faces on the table swap who plays). (A picture in the close-up's play pocket was tried
 // and dropped: "an odd fit alongside the tricks", the owner.) At the table: the games as pictures, always in the same
 // order; a tap starts one. Every game is a module of its own in scenes/games/ (the interface: games/index.js): memory
-// and tic-tac-toe (games/memory.js, games/ttt.js: real rules, a real winner; the dinosaur goes easy and finds his level,
-// fast, dino/opponent.js) come with the table; the lab's own games load when it first opens. Turn and turn about who
+// and tic-tac-toe (games/memory.js, games/ttt.js: real rules, a real winner; the dinosaur plays at his rung and finds his
+// level, fast: dino/memory-bot.js, ttt-bot.js, ladder.js) come with the table; the lab's own games load when it first opens. Turn and turn about who
 // starts. His mark: binoculars; a tap on his badge changes it (an apple, a heart, a star, a flower).
 // Whose turn shows on the board itself: his turn, the cards breathe; its turn, the board dims and the dinosaur leans over
 // to the card it picks. Every tap answers (a card that cannot be turned now wiggles; during its turn it holds up a paw).
@@ -21,9 +21,11 @@ import { EMOTES } from '../dino/emotes.js';
 import memory from './games/memory.js';
 import ttt from './games/ttt.js';
 import { el } from '../ui/dom.js';
+import { GAME_GIFTS, isGame } from '../ladder.js';
 // Memory and tic-tac-toe come with the table (#181: plugins like the lab's, games/index.js says what a game gives and
-// gets). The lab's own games load only when the table first opens (only in a test slot): a child's game never loads them,
-// and an error in one cannot touch his park (structure review, 28 Dec 2026)
+// gets). The other games load when the table first opens, or (#191) as soon as his park has any game (Game._gamesUp,
+// _gameArrived): a park without one never loads them, and an error in one cannot touch his park (structure review,
+// 28 Dec 2026). In a test slot that asks for the lab, the menu has every game; in his park, the games he has (games())
 const OWN = { memory, ttt };
 let LAB_GAMES = [], PLUGINS = { ...OWN }, labLoad = null;
 /** (exported for the node harness, which loads them once before any game: tools/sim/harness.mjs) */
@@ -38,6 +40,8 @@ const GAMES = ['memory', 'ttt']; // (the order never changes: a child who cannot
 // order (table-ux.md 3: he finds a game by its place; a new game never moves the others of another kind)
 const kindOf = (id) => (!PLUGINS[id] || PLUGINS[id].turns ? 0 : PLUGINS[id].park ? 2 : 1);
 const allGames = () => [...GAMES, ...LAB_GAMES.filter((id) => PLUGINS[id])].map((id, i) => [id, kindOf(id) * 1000 + i]).sort((a, b) => a[1] - b[1]).map(([id]) => id);
+/** The gift id (ladder.js GAME_ORDER: the one `unlocked` and `fresh` carry) of a game of the table. */
+const giftOf = (k) => Object.keys(GAME_GIFTS).find((g) => GAME_GIFTS[g] === k) ?? k;
 const MENU_MAX = 240, MENU_MIN = 72; // px: a menu picture (the grid gives the biggest that fit, never a scroll)
 // (owner, play test 3, 29 Dec 2026: "the auto exits are slightly too fast; only on really long periods without interaction":
 // the menu was 30 s, a game 45 s)
@@ -85,8 +89,7 @@ const SOLO_W = 0.22, SOLO_W43 = 0.26, SOLO_BAND = 0.26;
 const SAD_END = 7.0, SWOON_END = 4.6; // seconds the end waits when he won: the whole sad (6.6 s), or the 3rd loss in a row's comic swoon and good sport
 const SOUND_CAP = { gulp: 2, foiled: 2 }; // its sound at most this often a game; then the pose alone
 const SAME_GAP = 6; // the same reaction again within this many seconds: silent
-const DART = 0.8; // nervous: its look goes between the danger and him every so often (a tell: only below TELL_S)
-const TELL_S = 0.6;
+const DART = 0.8; // nervous: its look goes between the danger and him every so often (a tell: the plugin's tells(rung), ladder.js TELL)
 const MARKS = ['binoc', 'apple', 'heart', 'star', 'flower']; // his mark: a tap on his badge goes round them; binoculars first (owner, play tests of 27 and 28 Dec 2026)
 /** Round feet (an elephant's print); everybody else walks on three toes. */
 const ROUND_FEET = new Set(['triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'styracosaurus', 'diplodocus']);
@@ -171,6 +174,14 @@ export class Table {
   }
 
   get active() { return !!this.root; }
+  /**
+   * The first-game lessons that change a game (#191, notes/games/pt3/release.md 3: memory's first turn, who is it's look,
+   * the line hands of tic-tac-toe and connect four, hide and seek's earlier ladder) come in his own park only: the lab is
+   * a lab, its tests play the games as they are.
+   */
+  get teach() { return !this.game.labOn?.('games'); }
+  /** The game the friend at the table wishes to play (a game wish, #217): it glows on the menu, and finishing it is the wish. */
+  get asked() { const w = this.actor ? this.game.wishes?.of(this.actor) : null; return w?.kind === 'game' && this.games().includes(w.item) ? w.item : null; }
 
   // ------------------------------------------------------------------ open, close
   /** via: 'park' (the button: one of those here sits down, at random, not the last one); 'visit' (with that dinosaur, no faces to swap: unused since the close-up door went). */
@@ -236,6 +247,9 @@ export class Table {
   _partner(tapped = null) {
     const G = this.game, here = G.actors.filter((x) => !x.removed && !x.asleep && x.data.area === G.save.area);
     if (tapped && here.includes(tapped)) return tapped;
+    // (one that wishes to play a game he has: it comes, its game glows, #217; the button answers the wish as its bubble does)
+    const asker = here.find((x) => { const w = G.wishes?.of(x); return w?.kind === 'game' && this.games().includes(w.item); });
+    if (asker) return asker;
     const fresh = here.length > 1 ? here.filter((a) => a.data.id !== G.save.games?.with) : here;
     return fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : null;
   }
@@ -420,6 +434,7 @@ export class Table {
     this._mood(null);
     this.kind = null; this.g = null; this.idle = 0; this.busy = false; this.locked = false;
     this.board.innerHTML = ''; this.root.dataset.phase = 'menu';
+    G.hud?.xBtn?.classList.toggle('learn', !G.coach?.learned('close')); // (the ✕ breathes on the menu while he has not used it; not in a game, #191)
     this.marker.classList.remove('on');
     this._sides(null);
     this.menu.innerHTML = ''; this.faces.innerHTML = '';
@@ -435,13 +450,15 @@ export class Table {
     }
     if (this.actor) {
       const row = el('div', 'ggames');
-      const ks = allGames();
+      const ks = this.games();
       row.dataset.n = ks.length; // (more than two: smaller pictures, in rows)
+      const fresh = G.save.fresh ?? [], ask = this.asked;
       for (const k of ks) {
-        const b = el('button', `ggame${k === last ? ' again' : ''}`);
+        // (new: a game that came in a box, until he picks it: #191; ask: the one the friend wishes to play, the only glow then, #217)
+        const b = el('button', `ggame${k === ask ? ' ask' : k === last && !ask ? ' again' : ''}${fresh.includes(giftOf(k)) ? ' new' : ''}`);
         b.dataset.game = k;
         b.append(PLUGINS[k].pic(this));
-        b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this._palm()) return; G.audio.sfx('pop'); this.start(k); });
+        b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this._palm()) return; G.audio.sfx('pop'); G.coach?.done('gamePick'); G.notNew(giftOf(k)); this.start(k); });
         row.append(b);
       }
       this.menu.append(row);
@@ -579,12 +596,16 @@ export class Table {
     return true;
   }
 
-  /** A held feeling (emotes.js MOODS) with its look: nervous darts between the danger and him; eager flicks once to its square. Below TELL_S only. */
+  /**
+   * A held feeling (emotes.js MOODS) with its look: nervous darts between the danger and him; eager flicks once to its
+   * square. Those looks are tells: only where the game says so for the rung it plays (`tells(rung)`: the lower rungs,
+   * ladder.js TELL; it read the old skill `s`, which no game sets since #189, so it told at every rung).
+   */
   _mood(name, els = []) {
     const A = this.actor;
     if (!A) return;
     A.setMood?.(name);
-    const tell = (this.g?.s ?? 0) < TELL_S && els.length > 0;
+    const P = this.plugin, tell = els.length > 0 && (P?.tells ? !!P.tells(this.g?.rung ?? 0) : true);
     this.dart = name ? { els, k: 0, t: 0.5, flicks: tell ? (name === 'nervous' ? 1e9 : 1) : 0 } : null;
   }
 
@@ -621,15 +642,50 @@ export class Table {
   /** A dinosaur's picture (a canvas copy, safe to put in the page). */
   dinoPic(sp, seed = 1, stage = 2) { return copy(this.game.icons.dino(sp, seed, stage)); }
 
+  /**
+   * The games on the menu. The lab (a test slot, Game.labOn): every game, by kind. His own park (#191): the games he has,
+   * in the order they came (`unlocked`: a new one always comes last, the others never move; he finds a game by its
+   * place), each once its module is in; an id the table does not know is skipped.
+   */
+  games() {
+    const G = this.game;
+    if (G.labOn('games')) return allGames();
+    return [...new Set(G.save.unlocked.filter(isGame).map((id) => GAME_GIFTS[id]))].filter((k) => PLUGINS[k]);
+  }
+
+  /**
+   * A game's picture, for the gift box it came in and its flight to the button (#191): its menu picture, drawn with one of
+   * the dinosaurs here (a stand-in table: the pictures ask for the one at the table); the table's own picture when its
+   * module is not in (yet).
+   */
+  giftPic(id, redrawn = null) {
+    const P = PLUGINS[GAME_GIFTS[id] ?? id], G = this.game, a = G.actors.find((x) => !x.removed && !x.asleep) ?? G.actors.find((x) => !x.removed) ?? null;
+    let pic = null;
+    try { if (P && a) pic = P.pic(Object.create(this, { actor: { value: a } })); } catch (e) { console.warn('games: a picture', e); }
+    pic ??= this.menuPic();
+    // (on a tile like the menu's button: a picture of white lines would vanish against the sky)
+    const c = document.createElement('canvas'); c.width = c.height = 224;
+    const g = c.getContext('2d');
+    const paint = () => {
+      g.clearRect(0, 0, 224, 224);
+      g.fillStyle = '#3d6b8f'; g.strokeStyle = '#fff'; g.lineWidth = 10;
+      g.beginPath(); g.roundRect?.(8, 8, 208, 208, 46); g.fill(); g.stroke();
+      try { g.drawImage(pic, 16, 16, 192, 192); } catch { /* (not drawable: the tile alone) */ }
+    };
+    paint();
+    G.after(0.5, () => { paint(); redrawn?.(); }); // (a picture may finish later: tic-tac-toe's footprint is an image)
+    return c;
+  }
+
   start(k) {
-    if (!this.actor || !allGames().includes(k)) return; // (a lab game not loaded yet: nothing, never another game)
+    if (!this.actor || !this.games().includes(k)) return; // (a lab game not loaded yet, or not his: nothing, never another game)
     if (PLUGINS[k]?.park) { const a = this.actor, rec = this._rec(k), G = this.game; G.closeTable(); PLUGINS[k].play(G, a, rec); return; } // (a game played in the park: the table closes, games/hide.js)
     const G = this.game, m = this._rec(k);
     this.rec = m; // (cleaned once here: the end and leaving move this same object, never a fresh copy)
     this.kind = k; this.idle = 0; this.waits = []; this.busy = false; this.locked = false;
     this.moveNo = 0; this.felt = { n: {}, at: {}, log: [], slot: -1 }; this._mood(null); // (its feelings: feel())
     this.menu.innerHTML = ''; this.board.innerHTML = '';
-    this.root.dataset.phase = k;
+    this.root.dataset.phase = k; G.hud?.xBtn?.classList.remove('learn');
     for (const p of this.root.querySelectorAll('.pile')) p.innerHTML = '';
     this._showMark(); // (his badge: his mark, in every game; a tap changes it)
     const P = PLUGINS[k];
@@ -638,7 +694,7 @@ export class Table {
     this.board.className = `gboard g-${k}`;
     this.root.classList.toggle('solo', this.solo);
     this.g = P.start(this, m) ?? {};
-    // turn and turn about who starts: a record with childFirst (the staircase of opponent.js flips it in endGame), else the table flips its own
+    // turn and turn about who starts: a record with childFirst (ladder.js flips it in endGame), else the table flips its own
     const cf = typeof m.childFirst === 'boolean';
     this.turn = !P.turns ? 0 : (cf ? m.childFirst : (m._first ?? 0) === 0) ? 0 : 1;
     if (P.turns && !cf) m._first = 1 - (m._first ?? 0);
@@ -716,7 +772,7 @@ export class Table {
   _end() {
     const G = this.game, A = this.actor, r = this._score(), k = this.kind, m = this.rec, P = this.plugin;
     const sig = this._level('finished', r);
-    this.last = { game: k, r, s: m.s };
+    this.last = { game: k, r, rung: this.g?.rung ?? null, lv: m.lo?.lv ?? null }; // (the rung it played at; his level after the game)
     if (P && !P.turns) return this._endTogether(P, r, sig);
     this._sides(null);
     this._mood(null);
@@ -742,7 +798,7 @@ export class Table {
     // done: wishes.js _pay). Stars without a cap piled up at the table into a shower of presents on the way out, "unearned";
     // a boost to the park's stars afterwards was tried and dropped (owner, 27 and 28 Dec 2026). Not for a game tapped
     // through at random (#214: the table's "two of" signs; the party still plays)
-    if (sig?.star !== false) this._payStar();
+    if (sig?.star !== false) this._payGame();
     const extra = P?.end?.(this, r) ?? 0; // (memory: his pairs counted out loud)
     // (long enough for its whole feeling, and for the game's own end (endT): the menu cuts what is still waiting)
     const T = extra + Math.max(P.endT ? P.endT(this) : END_T - 1, r > 0 ? (swoon ? SWOON_END : SAD_END) : r === 0 ? 4.2 : 0);
@@ -764,7 +820,7 @@ export class Table {
     G.audio.sfx('twinkle'); A.play('cheer', true); this._after(1.3, () => A.play('hop', true));
     const extra = P.end?.(this, r) ?? 0;
     // (a game tapped at random, or not played well, pays no star and no growth: the party still plays, #180, #214)
-    if (sig?.star !== false) this._payStar();
+    if (sig?.star !== false) this._payGame();
     // a game that ends on a picture (`linger`: the jigsaw) stays while he touches it, and for a few seconds after (owner's
     // play test 3: "I want to look a little longer at the image; if I press, it should not go yet"), a minute at most
     let waited = 0;
@@ -775,9 +831,21 @@ export class Table {
     this._after(Math.max(END_T - 1, 2.6 + extra), go);
   }
 
+  /**
+   * A finished game played well pays (#217, notes/games/rewards.md): the friend asked for this very game (a game wish) →
+   * the wish is done, a star and 2 growth for it (wishes.js _pay, which refills the cap), instead of the game's own star;
+   * else the capped star. Below the threshold nothing is paid (the callers' sig.star) and a wish runs on in the park.
+   */
+  _payGame() {
+    const G = this.game, a = this.actor;
+    if (a && this.kind && G.wishes?.did(a, 'game', this.kind)) { G.persist?.(); return; }
+    this._payStar();
+  }
+
+  /** The game's own star and its growth, GAME_STARS of them until he takes care of a dinosaur again (the cap covers the growth too, #217: an hour at the table grows nobody). */
   _payStar() {
     const G = this.game, S = G.save.games, left = Number.isFinite(S.stars) ? S.stars : GAME_STARS;
-    G.reward(this.actor, 'game', 1, left > 0 ? 1 : 0);
+    if (left > 0) G.reward(this.actor, 'game', 1, 1);
     S.stars = Math.max(0, left - 1);
     G.persist?.();
   }
@@ -806,22 +874,26 @@ export class Table {
     if (!this.kind || !this.g || this.root?.dataset.phase === 'end') return;
     const sig = this._level(why, this.plugin?.result(this) ?? 0);
     this._stopPlugin();
-    if (sig?.done && sig.star) this._payStar();
+    if (sig?.done && sig.star) this._payGame();
     this.kind = null; this.g = null;
   }
 
   /**
    * Where the level moves (#181): every game's end, finished or left, comes here once. His signals (_sigEnd) say how it
    * ended (dino/skill.js `ending`, #216) and whether it was played well (#214); a game alone's record moves there
-   * (skill.js adapt), a turn game's staircase here (its endGame, dino/opponent.js; `hold`: the ending moves nothing), and
+   * (skill.js adapt), a turn game's staircase here (its endGame, dino/ladder.js; `hold`: the ending moves nothing), and
    * every game keeps its own counts in its endGame. Returns the signals (sig.star: it pays a star), or null.
    */
   _level(why, r) {
     const P = this.plugin, sig = this._sigEnd(why, r);
     const done = sig ? sig.done : why === 'finished';
     // (#216; the friend's step never moves him up: a game it helped him win holds, one he was stuck in and lost counts, #219)
-    const hold = !!(P?.turns && sig && ((sig.how !== 'finished' && sig.how !== 'struggled') || (sig.helped && r > 0)));
+    // (and a game in which he took what a first-game lesson's hand showed him, `shown`: it held his level, #191; and a win
+    // tapped at random never moves him up, as in the games alone (skill.md: "random tapping (no step up)"); a random loss
+    // may still step down, as skill.js's half step does: the pre-push reviews of the integration)
+    const hold = !!(P?.turns && sig && ((sig.how !== 'finished' && sig.how !== 'struggled') || (sig.helped && r > 0) || sig.shown || (sig.random && r > 0)));
     P?.endGame?.(this.rec, r, { left: !done, hold }, this);
+    if (done && P?.lesson) this.game.coach?.done(P.lesson); // (a finished game: its first-game lesson counts, learned after two, #191)
     return sig;
   }
 
@@ -982,6 +1054,16 @@ export class Table {
   }
 
   /**
+   * He took what a first-game lesson's hand showed him (#191; the coordinator's decision on the review of phase 2): who
+   * is it's right picture, tic-tac-toe's third square, connect four's fourth column (hide and seek's hider: its own
+   * `S.shown`). Such a hand teaches the game but shows the answer, so that game holds his level: a turn game's rung does
+   * not move (`_level`'s hold, dino/ladder.js `end`: counted, who starts turns), a game alone never moves up (`noUp`). Not
+   * a hint: the star and the lesson still count.
+   * The one flag of it: `sig.shown`.
+   */
+  shown() { if (this._sig) this._sig.shown = true; }
+
+  /**
    * The game ended or he left (_level): his signals, how it ended (skill.js ending), whether he played it well
    * (playedWell), and a game alone's level moves (adapt). Returns the signals (sig.star: it pays a star) or null. r: the
    * result (a turn game left while behind: struggled).
@@ -1003,7 +1085,8 @@ export class Table {
     const ev = seenEv(s);
     const sig = { game: s.k, rung: this.rung, explore: this.explore, done, t: +s.active.toFixed(1), active: +s.active.toFixed(1), err: s.wrong, tries: s.tries ?? 0, right: s.right, hints: s.hints - unseenN(s), acts: s.right + s.wrong + s.moves,
       progress: prog, unit: s.unit ?? 0, left: why, struggle: SK.struggling(ev, s.active), quit: SK.gaveUp(ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length, helped: s.helped, helpStruggled: s.helpStruggled,
-      behind: !!P?.turns && !done && r < 0, turns: !!P?.turns, span: +(this.game.time - s.t0).toFixed(1) }; // (span: the game's seconds, its turns too: D3)
+      behind: !!P?.turns && !done && r < 0, turns: !!P?.turns, span: +(this.game.time - s.t0).toFixed(1), shown: !!s.shown }; // (span: the game's seconds, its turns too: D3; shown: Table.shown)
+    if (sig.shown) sig.noUp = true;
     P?.skill?.adjust?.(this, sig); // (a game's own correction of its signals: who is it's extra digs)
     SK.playedWell(sig, P?.skill, this); // (#214: sig.well, its number; sig.good)
     if (P?.skill && !P.turns) sig.quitBefore = SK.quitAt(this.game.save.games.lv?.[s.k], sig.rung); // (his last game of this kind, today, at this rung, ended with the quit sign: a pattern, skill.js tooHard)
@@ -1248,9 +1331,9 @@ export class Table {
   get state() {
     return { via: this.via, kind: this.kind, actor: this.actor?.data.id ?? null, turn: this.turn, busy: !!this.busy, phase: this.root?.dataset.phase,
       last: this.last ?? null, games: this.game.save.games ?? null,
-      lab: this.plugin && this.g ? this.plugin.state(this) : null, all: allGames(), kinds: Object.fromEntries(allGames().map((id) => [id, kindOf(id)])),
+      lab: this.plugin && this.g ? this.plugin.state(this) : null, all: this.games(), kinds: Object.fromEntries(this.games().map((id) => [id, kindOf(id)])),
       mood: this.actor?.mood ?? null, felt: this.felt?.log ?? [], moveNo: this.moveNo ?? 0, itLost: this.itLost ?? 0,
-      solo: this.solo, locked: !!this.locked, rung: this.rung ?? null, lastSig: this.lastSig ?? null,
+      solo: this.solo, locked: !!this.locked, rung: this.rung ?? null, lastSig: this.lastSig ?? null, ask: this.root ? this.asked : null,
       sig: this._sig ? { active: +this._sig.active.toFixed(2), right: this._sig.right, wrong: this._sig.wrong, hints: this._sig.hints, done: this._sig.done, total: this._sig.total, taps: this._sig.taps.length } : null };
   }
 }

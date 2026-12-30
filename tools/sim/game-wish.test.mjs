@@ -1,0 +1,332 @@
+// Game wishes and the games' cap (#217, notes/games/rewards.md, notes/games/pt3/economy.md R1 "What to test (with the
+// release)"), in his own park (his-park: three dinosaurs, memory, who is it and hide and seek). A dinosaur asks for a game
+// he has, at most once per 10 minutes of park play, never in a visit's first 2 minutes (a visit starts again after ten
+// minutes away), at night, with a box flying or waiting, on the way elsewhere, with a nest waiting, before the games
+// button or in the games lab, one wish pick in 10 when it may (never over a sleepy wish), never the game asked for last;
+// a tap on its bubble opens the table with that dinosaur seated and that game glowing; the wish rests at the table and in
+// the asker's close-up; finished and played well, the wish is done (a star and 2 growth for the one that asked, the cap
+// refilled) instead of the game's own star; another game, left early, played at random or badly, nothing, and the wish
+// runs on in the park. Free games pay a star and a growth point three times, then nothing (growth too) until a wish is done;
+// two hours at the table bring no egg closer (every egg clock is park play).
+import { makeGame, hushConsole } from './harness.mjs';
+import { check } from './t.mjs';
+import { seeds } from './lib-play.mjs';
+import { boxes, press, quickFirst, right } from './lib-lessons.mjs';
+import { useSoftPixels } from './lib-hide.mjs';
+hushConsole();
+await useSoftPixels();
+const { GAME_WISH_GAP, GAME_WISH_IN } = await import('../../src/dino/wishes.js');
+const { stageForXp } = await import('../../src/dino/growth.js');
+const show = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
+const r2 = (x) => +(+x).toFixed(2);
+const ON = (k) => !process.env.PART || process.env.PART.split(',').includes(String(k));
+const BABY_RATE = [1.5, 0.8, 0.6, 0.5]; // (src/game.js: a baby's growth, by how many came before it)
+
+/** His park, the game's own wishes off (a test asks by hand), everything that could come in between switched off. */
+async function park(seed) {
+  const H = await makeGame({ scenario: 'his-park', seed, w: 1000, h: 640, edit: (s) => { s.games = {}; s.fresh = []; s.learn = { table: 2, gamePick: 2, card: 2, gWhois: 2, gHide: 2 }; } });
+  const { G } = H;
+  const dino = G.icons.dino.bind(G.icons), pics = new Map(); // (node draws no pictures: one blank picture per call, kept)
+  G.icons.dino = (...a) => { const k = JSON.stringify(a); if (!pics.has(k)) pics.set(k, dino(...a)); return pics.get(k); };
+  H.settle();
+  G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
+  G.together.off = true; if (G.learning) G.learning.nextAt = 1e9;
+  H.step(0.5); G.coach.ready();
+  return H;
+}
+const dino = (G, id) => G.actors.find((a) => a.data.id === id);
+const xps = (G) => Object.fromEntries(G.actors.map((a) => [a.data.id, a.data.xp]));
+/** What one growth point is worth for this dinosaur now (G.reward: a baby's rate). */
+const rate = (G, a) => (stageForXp(a.data.xp ?? 0) === 0 ? BABY_RATE[Math.min(3, G.save.dinos.filter((d) => d.id < a.data.id).length)] : 1);
+/** Dinosaur a asks for game k, by hand (the wish never acts by itself meanwhile); its picture made first, as the park does. */
+function ask(H, a, k) {
+  const { G } = H, W = G.wishes;
+  for (const x of [...W.list]) W._end(x, false, true);
+  a.stop(); a.pos.set(0, 0, -0.2); a.setState('idle'); a.idleFor = 30;
+  const w = W.start(a, 'game', k); if (w) w.actT = 1e9;
+  return w;
+}
+/** A finger on its bubble (where the page draws it): "show me". Returns whether the bubble was there to tap. */
+function tapBubble(H, a) {
+  const { G } = H;
+  if (!H.until(() => G.fx.bubbles.some((b) => b.actor === a && b.sr > 0), 4)) { G.wishes.showMe(a); return false; }
+  const b = G.fx.bubbles.find((q) => q.actor === a && q.sr > 0);
+  H.ev('pointerdown', b.sx, b.sy, 51); H.clock.t += 80; H.ev('pointerup', b.sx, b.sy, 51);
+  return true;
+}
+const atMenu = async (H) => (await H.untilAsync(() => H.G.table.root?.querySelector('.ggame') && H.G.table.root.dataset.phase === 'menu', 10)) && (boxes(H.G.table), true);
+/** Who is it played through, the right picture each round (the dig opened by the friend's pawful). */
+function whoisThrough(H) {
+  const { G, until, step } = H, T = G.table;
+  for (let k = 0; k < 8; k++) {
+    until(() => T.kind !== 'whois' || T.g.over || !T.g.cur?.done, 10);
+    if (T.kind !== 'whois' || T.g.over) break;
+    const c = T.g.cur;
+    if (c.dig && !c.on) until(() => !T.busy && T.plugin.help(T), 10);
+    if (!until(() => T.g.cur === c && c.on && T.g.clock >= c.lockUntil, 20)) break;
+    boxes(T); T.palmUntil = 0; press(H, right(T)); step(0.3);
+    until(() => T.g.cur !== c || T.g.over, 10);
+  }
+  return until(() => T.root?.dataset.phase === 'menu', 30);
+}
+const whoisGame = (H) => { quickFirst(); H.G.table.palmUntil = 0; H.G.table.start('whois'); return whoisThrough(H); };
+/** Memory with a card a second and a half into each of his turns, remembering every card (a calm game), or mashed (a card every 0.15 s, its turns too). */
+function memoryGame(H, how) {
+  const { G } = H, T = G.table, phase = () => T.root?.dataset.phase;
+  T.palmUntil = 0; T.start('memory'); boxes(T);
+  const pick = () => { const g = T.g, up = g.up[0], i = up == null ? g.cards.findIndex((_, j) => !g.gone[j]) : g.faces.findIndex((f, j) => j !== up && !g.gone[j] && f === g.faces[up]); return g.cards[i]; };
+  let z = 7; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 2000 && phase() === 'memory'; k++) {
+    if (how === 'mash') { const d = T.g.cards.filter((_, i) => !T.g.gone[i]); if (d.length) { T.palmUntil = 0; press(H, d[Math.floor(rnd() * d.length)]); } H.step(0.15); continue; }
+    if (!H.until(() => phase() !== 'memory' || (T.turn === 0 && !T.busy), 20) || phase() !== 'memory') break;
+    H.step(1.5); const c = pick(); if (c) { T.palmUntil = 0; press(H, c); } H.step(0.3);
+  }
+  return H.until(() => phase() === 'menu', 30);
+}
+
+// ---------------------------------------------------------------------------------------------------- 1. when one may come
+if (ON(1)) {
+  const rows = [];
+  for (const seed of seeds()) {
+    const H = await park(seed), { G } = H, W = G.wishes, S = G.save, a = dino(G, 2), r = { seed };
+    for (let i = 0; i < 5; i++) { W._games(); H.step(1.1); } // (the bubbles' pictures, one a call)
+    W.sessT = GAME_WISH_IN + 60; S.games.wishAt = null;
+    r.can = W._can('game');
+    W.sessT = GAME_WISH_IN - 5; r.early = W._can('game'); W.sessT = GAME_WISH_IN + 60;
+    G.night = true; r.night = W._can('game'); G.night = false;
+    const P = G.present; G.present = { box: true }; r.box = W._can('game'); G.present = P;
+    G.presentFlying = true; r.flying = W._can('game'); G.presentFlying = null;
+    G.travelling = true; r.away = W._can('game'); G.travelling = false;
+    G.here.pending = { kind: 'egg', sp: ['triceratops'] }; r.nest = W._can('game'); G.here.pending = null;
+    const ob = S.open.games; delete S.open.games; r.noButton = W._can('game'); S.open.games = ob;
+    // back after ten minutes away: a new visit, its first 2 minutes again (after one minute: the same visit)
+    try { H.win.location.reload = () => {}; } catch { /* (the page's own) */ }
+    G.hiddenAt = Date.now() - 60e3; H.win.document.dispatchEvent(new H.win.Event('visibilitychange')); r.short = W._can('game');
+    G.hiddenAt = Date.now() - 11 * 60e3; H.win.document.dispatchEvent(new H.win.Event('visibilitychange')); r.resumed = W._can('game'); W.sessT = GAME_WISH_IN + 60;
+    const L = G.labOn; G.labOn = (k) => k === 'games' || L.call(G, k); r.lab = W._can('game'); G.labOn = L;
+    // one starts: its game, its picture in the bubble; the next waits GAME_WISH_GAP of play
+    const w = ask(H, a, null);
+    r.kind = w?.kind; r.item = w?.item; r.pic = !!w?.icon && w.icon === W.pics.get(w.item)?.pic; r.at = S.games.wishAt === S.playT;
+    W._end(w, false, true);
+    S.playT += GAME_WISH_GAP - 1; r.soon = W._can('game');
+    S.playT += 2; r.later = W._can('game');
+    // one wish pick in ten: a low die gives a game wish, a high one not
+    const R = Math.random, pickWith = (v) => { for (const x of [...W.list]) W._end(x, false, true); for (const d of G.actors) d.wishAt = -1e9; S.games.wishAt = null; Math.random = () => v; const q = W._next(); Math.random = R; const k = q?.kind; if (q) W._end(q, false, true); return k; };
+    r.low = pickWith(0.05); r.high = pickWith(0.5);
+    // a sleepy wish that may come comes (the game wish never takes its place)
+    const sl = [W.dayT, W.slept]; W.dayT = 300; W.slept = false; r.sleepy = pickWith(0.05); [W.dayT, W.slept] = sl;
+    // not the same game twice in a row (he has three)
+    const ks = []; for (let i = 0; i < 6; i++) { S.games.wishAt = null; const q = ask(H, a, null); ks.push(q?.item); if (q) W._end(q, false, true); }
+    r.ks = ks.join(' '); r.twice = ks.some((k, i) => i > 0 && k === ks[i - 1]);
+    // (the die on the middle one, and that one asked last: another)
+    const all = W._games(), R1 = Math.random; S.games.wishAt = null; S.games.wishK = all[1]; Math.random = () => 0.5;
+    const q2 = ask(H, a, null); Math.random = R1; r.mid = { last: all[1], got: q2?.item }; if (q2) W._end(q2, false, true);
+    // the only picture ready is the game asked for last (a page's first minute: one picture a call): no game wish this time
+    W.pics = undefined; W._games(); H.step(1.1); const one = W._games();
+    S.games.wishK = one[0]; S.games.wishAt = null;
+    r.only = { ready: one.join(' '), can: W._can('game'), pick: pickWith(0.05) };
+    r.ok = r.can && !r.early && !r.night && !r.box && !r.flying && !r.away && !r.nest && !r.noButton && r.short && !r.resumed && !r.lab && r.kind === 'game' && G.table.games().includes(r.item) && r.pic && r.at && !r.soon && r.later
+      && r.low === 'game' && r.high !== 'game' && r.sleepy === 'sleepy' && !r.twice && all.length === 3 && r.mid.got && r.mid.got !== r.mid.last && one.length === 1 && !r.only.can && r.only.pick !== 'game';
+    rows.push(r);
+  }
+  check('game wishes (#217): one may come in his park after 2 minutes of the visit (again after ten minutes away), with a game picture in its bubble; never at night, with a box flying or waiting, on the way elsewhere, with a nest waiting here, before the games button, or in the games lab; the next not within 10 minutes of play; one wish pick in ten, never over a sleepy wish; never the same game twice in a row (with only that one ready: none)',
+    rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 2. the bubble, the table, the pay
+if (ON(2)) {
+  const rows = [];
+  for (const seed of seeds()) {
+    const H = await park(seed), { G } = H, W = G.wishes, S = G.save, T = G.table, a = dino(G, 3), r = { seed };
+    S.games.stars = 0; // (the cap spent on free games: a wish pays all the same)
+    const w = ask(H, a, 'whois'), x0 = xps(G), s0 = S.stars, n0 = S.wishes ?? 0, k = rate(G, a);
+    r.bubble = tapBubble(H, a);
+    r.menu = await atMenu(H);
+    r.mode = G.mode; r.seated = T.actor === a;
+    r.asks = [...T.root.querySelectorAll('.ggame.ask')].map((e) => e.dataset.game).join(' '); r.again = T.root.querySelectorAll('.ggame.again').length;
+    // it rests at the table: half a minute at the menu, the wish as it was
+    const age = w.age; H.until(() => { T.idle = 0; return false; }, 30);
+    r.rests = W.of(a) === w && w.age === age;
+    r.fin = whoisGame(H); r.star = T.lastSig?.star;
+    const x1 = xps(G);
+    r.stars = S.stars - s0; r.grew = r2(x1[3] - x0[3]); r.want = r2(2 * k); r.others = x1[1] === x0[1] && x1[2] === x0[2];
+    r.cap = S.games.stars; r.gone = !W.of(a); r.wishes = (S.wishes ?? 0) - n0;
+    // the next game, no wish now: the cap is full again, its own star
+    const s1 = S.stars; whoisGame(H); r.next = S.stars - s1;
+    // the games button answers a game wish too: another one asks (memory); the button, not its bubble: that one sits down, its game glows
+    G.closeTable(); H.until(() => G.mode === 'play', 5); H.step(1);
+    const b = dino(G, 2); ask(H, b, 'memory'); G.save.games.with = 2; // (the last one he played with: never the button's random pick)
+    G.hud.gamesBtn.hidden = false; G.openTable(null, 'park'); await atMenu(H);
+    r.button = { seated: T.actor === b, asks: [...T.root.querySelectorAll('.ggame.ask')].map((e) => e.dataset.game).join(' ') };
+    r.ok = r.bubble && r.menu && r.mode === 'table' && r.seated && r.asks === 'whois' && r.again === 0 && r.rests && r.fin && r.star && r.stars === 1 && r.grew === r.want && r.others && r.cap === null && r.gone && r.wishes === 1 && r.next === 1
+      && r.button.seated && r.button.asks === 'memory';
+    rows.push(r);
+  }
+  check('a game wish: a tap on its bubble opens the table with that dinosaur seated and its game glowing (no other); the wish rests there; finished, played well: exactly a star and 2 growth for it (a baby\'s rate), nobody else, the cap refilled (the cap was spent: paid all the same), the wish done; the next game pays its own star; the games button seats one that asks for a game, its game glowing',
+    rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 3. left early, at random: nothing
+if (ON(3)) {
+  const rows = [];
+  for (const seed of seeds()) {
+    const H = await park(seed), { G } = H, W = G.wishes, S = G.save, T = G.table, a = dino(G, 2), r = { seed };
+    const w = ask(H, a, 'memory'), x0 = xps(G), s0 = S.stars;
+    tapBubble(H, a); await atMenu(H);
+    T.palmUntil = 0; T.start('memory'); H.step(5);
+    G.hud.xPress(); r.menu = H.until(() => !T.kind, 3); // (the game left: its menu, or the park)
+    if (G.mode === 'table') G.closeTable(); H.until(() => G.mode === 'play', 5); H.step(1);
+    r.left = { stars: S.stars - s0, xp: xps(G)[2] - x0[2], wish: W.of(a) === w, mode: G.mode, bubble: G.fx.bubbles.some((b) => b.actor === a) };
+    // again from its bubble: memory mashed through (random play): the party, nothing paid, the wish still on
+    tapBubble(H, a); await atMenu(H);
+    r.seated = T.actor === a;
+    r.mashed = memoryGame(H, 'mash'); r.random = !!T.lastSig?.random;
+    r.mash = { stars: S.stars - s0, xp: xps(G)[2] - x0[2], wish: W.of(a) === w };
+    // a calm game: paid
+    r.calm = memoryGame(H, 'calm');
+    r.paid = { stars: S.stars - s0, xp: r2(xps(G)[2] - x0[2]), wish: !W.of(a) };
+    r.ok = r.menu && r.left.stars === 0 && r.left.xp === 0 && r.left.wish && r.left.mode === 'play' && r.left.bubble && r.seated && r.mashed && r.random && r.mash.stars === 0 && r.mash.xp === 0 && r.mash.wish
+      && r.calm && r.paid.stars === 1 && r.paid.xp === r2(2 * rate(G, a)) && r.paid.wish;
+    rows.push(r);
+  }
+  check('a game wish left early (the ✕ a few seconds in, the table closed): nothing paid, the wish on in the park with its bubble; from its bubble again, the game mashed through (random play): nothing, the wish on; a calm game: the wish done',
+    rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 4. hide and seek asked for
+if (ON(4)) {
+  const rows = [];
+  for (const seed of seeds()) {
+    const H = await park(seed), { G } = H, W = G.wishes, S = G.save, T = G.table, a = dino(G, 2), r = { seed };
+    const w = ask(H, a, 'hide'), x0 = xps(G), s0 = S.stars;
+    const P = () => G.parkGame, tap = ([x, y]) => { H.ev('pointerdown', x, y); H.ev('pointerup', x, y); };
+    const paid = () => ({ stars: S.stars - s0, xp: r2(xps(G)[2] - x0[2]), wish: W.of(a) === w });
+    const start = async () => { tapBubble(H, a); await atMenu(H); T.palmUntil = 0; T.start('hide'); return H.until(() => P()?.phase === 'seek', 60); };
+    // (each round: a tap on a hider a tap finds, 0.6 s apart, as a child who sees them; one nobody can find yet: a second's wait.
+    // Played badly: first a dozen taps on the bare grass, slowly (not random tapping: more than 4 taps a find, hide.js well))
+    const finds = (g, h, x, y) => g._finds(h, x, y);
+    const point = (g, h) => { const s = H.spotOn(h.a); if (s && finds(g, h, ...s)) return s; const b = g._bit(h); return b ? [b.x, b.y] : null; };
+    const grass = (g) => { for (let y = 600; y > 200; y -= 37) for (let x = 60; x < 940; x += 43) if (!g._spotAt(x, y) && !G.pickActor(G._ray(x, y), G.actors)) return [x, y]; return null; };
+    const play = (bad) => {
+      for (let round = 1; round <= 3; round++) {
+        if (!H.until(() => P()?.round === round && P().phase === 'seek', 60)) break;
+        H.step(1);
+        if (bad) for (let i = 0; i < 12 && P()?.phase === 'seek'; i++) { const p = grass(P()); if (p) tap(p); H.step(0.7); }
+        for (let i = 0; i < 90 && P()?.round === round && P().phase === 'seek'; i++) {
+          const g = P(), p = g.hiders.filter((q) => !q.found).map((h) => point(g, h)).find(Boolean);
+          if (p) { tap(p); H.step(0.6); } else H.step(1);
+        }
+      }
+      return H.until(() => !P(), 60);
+    };
+    // left in round 1 (the ✕): nothing, the wish on in the park
+    r.seek = await start(); H.step(2); G.hud.xPress(); H.until(() => !P(), 30); H.step(1);
+    r.left = { ...paid(), done: T.lastSig?.done };
+    // played through badly: nothing, the wish on
+    await start(); r.asks = [...(T.root?.querySelectorAll('.ggame.ask') ?? [])].length;
+    r.badEnd = play(true); H.step(1);
+    r.bad = { ...paid(), done: T.lastSig?.done, star: T.lastSig?.star, well: T.lastSig?.well, random: T.lastSig?.random };
+    // played through well: the wish done
+    tapBubble(H, a); await atMenu(H);
+    r.asks = [...(T.root?.querySelectorAll('.ggame.ask') ?? [])].map((e) => e.dataset.game).join(' ');
+    T.palmUntil = 0; T.start('hide');
+    r.end = play(false);
+    const s = T.lastSig; r.done = s?.done; r.star = s?.star; r.sigWish = s?.wish;
+    r.stars = S.stars - s0; r.grew = r2(xps(G)[2] - x0[2]); r.gone = !W.of(a); r.wishW = w.kind;
+    r.ok = r.seek && r.left.done === false && r.left.stars === 0 && r.left.xp === 0 && r.left.wish && r.badEnd && r.bad.done && r.bad.star === false && !r.bad.random && r.bad.stars === 0 && r.bad.xp === 0 && r.bad.wish
+      && r.asks === 'hide' && r.end && r.done && r.star && r.sigWish === true && r.stars === 1 && r.grew === r2(2 * rate(G, a)) && r.gone;
+    rows.push(r);
+  }
+  check('a game wish for hide and seek: left in round 1, nothing (the wish on); played through badly (a dozen taps on the grass each round), nothing (the wish on); the table glows it; played through in the park, well: the wish done (a star and 2 growth for the one that asked)',
+    rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 5. the cap
+if (ON(5)) {
+  const rows = [];
+  for (const seed of seeds()) {
+    const H = await park(seed), { G } = H, W = G.wishes, S = G.save, T = G.table, a = dino(G, 1), b = dino(G, 3), r = { seed };
+    S.games.stars = null;
+    G.openTable(a, 'park'); await atMenu(H);
+    r.seated = T.actor === a;
+    const pays = [];
+    for (let i = 0; i < 4; i++) { const s0 = S.stars, x0 = xps(G); whoisGame(H); const x1 = xps(G); pays.push(`${S.stars - s0}/${r2(x1[1] - x0[1])}/${r2(x1[2] + x1[3] - x0[2] - x0[3])}`); }
+    r.pays = pays.join(' ');
+    // a wish done in the park (a cuddle): the cap is full again
+    G.closeTable(); H.until(() => G.mode === 'play', 5);
+    const w = W.start(b, 'cuddle'); r.cuddle = !!w && W.did(b, 'cuddle'); r.refilled = S.games.stars === null;
+    G.openTable(a, 'park'); await atMenu(H);
+    const s0 = S.stars, x0 = xps(G)[1]; whoisGame(H); r.after = `${S.stars - s0}/${r2(xps(G)[1] - x0)}`;
+    r.ok = r.seated && r.pays === '1/1/0 1/1/0 1/1/0 0/0/0' && r.cuddle && r.refilled && r.after === '1/1';
+    rows.push(r);
+  }
+  check('the cap (#217): free games played well pay a star and a growth point to the friend three times, the fourth nothing (no star, no growth); a wish done in the park refills it',
+    rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 6. two hours at the table
+if (ON(6)) {
+  const rows = [];
+  for (const seed of seeds()) {
+    const H = await park(seed), { G } = H, S = G.save, T = G.table, a = dino(G, 1), r = { seed };
+    S.games.stars = null;
+    const clocks = () => ({ playT: S.playT, eggAt: S.eggAt ?? null, growAt: S.growAt ?? null, babyAt: S.dinos.map((d) => d.babyAt ?? null).join(','), sessT: G.wishes.sessT, dayT: G.wishes.dayT });
+    const c0 = clocks(), x0 = xps(G), s0 = S.stars, t0 = G.time;
+    G.openTable(a, 'park'); await atMenu(H);
+    let games = 0;
+    for (let i = 0; i < 6; i++) games += whoisGame(H) ? 1 : 0;
+    // and the rest of two hours at the menu, touched now and then (the table never closes by itself)
+    while (G.time - t0 < 7200) { T.idle = 0; G.step(1); H.clock.t += 1000; }
+    r.mode = G.mode; r.games = games;
+    const c1 = clocks(), x1 = xps(G);
+    r.clocks = JSON.stringify(c0) === JSON.stringify(c1) ? 'same' : { c0, c1 };
+    r.grew = r2(Object.keys(x1).reduce((s, k) => s + (x1[k] - x0[k]), 0)); r.stars = S.stars - s0; r.present = !!G.present;
+    r.ok = r.mode === 'table' && games === 6 && r.clocks === 'same' && r.grew === 3 && r.stars === 3 && !r.present;
+    rows.push(r);
+  }
+  check('two hours at the table (six games played well, the rest at the menu): every egg clock as it was (park play, the babies\' clocks, the visit\'s), 3 growth and 3 stars in all, no box',
+    rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 7. another game
+if (ON(7)) {
+  // a dinosaur asks for memory; at the table he plays who is it, well: that game pays its own star (the cap), the wish
+  // runs on; then memory, well: the wish done
+  const rows = [];
+  for (const seed of seeds()) {
+    const H = await park(seed), { G } = H, W = G.wishes, S = G.save, T = G.table, a = dino(G, 2), r = { seed };
+    S.games.stars = null;
+    const w = ask(H, a, 'memory'), x0 = xps(G), s0 = S.stars;
+    tapBubble(H, a); await atMenu(H);
+    r.seated = T.actor === a;
+    r.fin = whoisGame(H); r.star = T.lastSig?.star;
+    r.other = { stars: S.stars - s0, xp: r2(xps(G)[2] - x0[2]), cap: S.games.stars, wish: W.of(a) === w };
+    r.calm = memoryGame(H, 'calm');
+    r.paid = { stars: S.stars - s0, xp: r2(xps(G)[2] - x0[2]), cap: S.games.stars, wish: !W.of(a) };
+    const k = rate(G, a);
+    r.ok = r.seated && r.fin && r.star && r.other.stars === 1 && r.other.xp === r2(k) && r.other.cap === 2 && r.other.wish && r.calm && r.paid.stars === 2 && r.paid.xp === r2(3 * k) && r.paid.cap === null && r.paid.wish;
+    rows.push(r);
+  }
+  check('a game wish for memory, and he plays who is it, well: that game pays its own star (one from the cap), the wish runs on; then memory, well: the wish done (the cap refilled)',
+    rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 8. in its close-up
+if (ON(8)) {
+  // a game wish cannot be answered in the asker's close-up (no games button there): it rests there, no bubble, its time
+  // standing still (#135, as a sleepy wish); back in the park it runs on
+  const rows = [];
+  for (const seed of seeds()) {
+    const H = await park(seed), { G } = H, W = G.wishes, a = dino(G, 2), r = { seed };
+    const w = ask(H, a, 'memory');
+    H.step(2); const age0 = w.age;
+    G.select?.(a, true); r.open = G.openVisit(a); H.step(20);
+    r.visit = { mode: G.mode, age: r2(w.age - age0), bubble: G.fx.bubbles.some((b) => b.actor === a && b.sr > 0), wish: W.of(a) === w };
+    G.closeVisit(); H.until(() => G.mode === 'play', 5); const age1 = w.age; H.step(5);
+    r.park = { age: r2(w.age - age1), wish: W.of(a) === w };
+    r.ok = r.open && r.visit.mode === 'visit' && r.visit.age === 0 && !r.visit.bubble && r.visit.wish && r.park.age > 4 && r.park.wish;
+    rows.push(r);
+  }
+  check('a game wish in the asker\'s close-up: it rests there (no bubble, its time standing still); back in the park it runs on',
+    rows.every((x) => x.ok), show(rows));
+}

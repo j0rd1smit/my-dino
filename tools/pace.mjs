@@ -1,8 +1,12 @@
 // How long does it take? A scripted child plays the real game (no drawing, twenty steps a
-// frame) and the minutes of play to every milestone are printed. Needs the dev server.
+// frame) and the minutes of play to every milestone are printed. Needs the dev server (not with SIM=1).
 //   node tools/pace.mjs [minutes=30] [runs=2] [profiles=keen,casual,ignoring,watcher]
 //   SESSION=0 node tools/pace.mjs … ← one long session (default SESSION=5: the play is cut into sessions of five
 //                                      minutes; only the counting of empty sessions uses it since the areas)
+//   SIM=1 node tools/pace.mjs …     ← the same child in plain node (tools/sim/harness.mjs: no browser, no server, seeded
+//                                      per run, steps of 1/20 s as the browser's fast=20 takes them; no holiday boxes).
+//                                      About ten times quicker: 240 minutes of play in about a minute or two (#191)
+//   SIM=1 FROM=save.json node tools/pace.mjs … ← the child plays on from that park (a save as the game stores it)
 // The children:
 //   keen      answers every wish after about 5 s, opens presents at once, scoops, makes peace
 //   casual    answers half of the wishes, after about 12 s; taps and plays in between
@@ -21,7 +25,10 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const [, , minutesArg = '30', runsArg = '2', profilesArg = 'keen,casual,ignoring,watcher'] = process.argv;
-const MINUTES = +minutesArg, RUNS = +runsArg;
+const MINUTES = +minutesArg, RUNS = +runsArg, SIM = !!process.env.SIM && process.env.SIM !== '0';
+// (node: the game's modules as the node checks load them, three.js without a GPU: before the first of them is imported)
+if (SIM) (await import('node:module')).register(new URL('./sim/hooks.mjs', import.meta.url));
+const { GAME_ORDER } = await import('../src/ladder.js');
 const SKILL_N = (await import('../src/engine/save.js')).SKILL_IDS.length;
 const SPECIES_N = (await import('../src/dino/species.js')).SPECIES_IDS.length, { XP_ADULT } = await import('../src/dino/growth.js');
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
@@ -34,7 +41,7 @@ const PROFILES = {
 };
 
 /** Runs inside the page: wraps game.step with a child that plays. */
-function installBot(P, minutes, session, nSpecies, xpAdult) {
+function installBot(P, minutes, session, nSpecies, xpAdult, games = []) {
   const G = window.game;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -55,6 +62,17 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
   // the watcher: keen for watch[0] s, then hands off for watch[1] s (from the first moment the park is just the park:
   // nothing open, no show, no night: that is where he puts the tablet down), and again
   let phase = 'on', phaseT = 0;
+  // game wishes (#217): every one that starts; the child who answers it opens the table from its bubble and plays there
+  // for 60–120 s, then the game's end is a stub (the wish done, as a game finished well pays it: scenes/table.js _payGame)
+  B.gw = [];
+  const ws0 = G.wishes.start.bind(G.wishes);
+  G.wishes.start = (...a) => { const w = ws0(...a); if (w?.kind === 'game') B.gw.push({ t: B.t, k: w.item, ans: null }); return w; };
+  let tableT = 0, tableFor = 0;
+  // free games (#191's review: they grow the friend too, three paid a refill, scenes/table.js _payStar): a child who
+  // answers wishes opens the table himself when its button arrives (with its hand), and one table visit in three after
+  // that (after every second game wish he answered), at the next quiet moment at least 3 minutes after his last visit:
+  // one game there, its end a stub as above
+  B.fg = 0; let freeDue = 0, wishVisits = 0, lastTable = -1e9, tableFree = false, btnSeen = false;
   const go = (id) => { if (G.canTravel?.(id)) { touch(); B.trips++; G._swapArea(id); G._greet(); G.after(1.5, () => G._checkMeter()); } }; // (the swap without the window's animation: nobody draws here)
   G.step = (dt) => {
     step(dt);
@@ -73,8 +91,10 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
     if (S.flowers > 0) mark('first pile scooped');
     { let n = 0; for (const d of S.dinos) n += (d.tricks ?? []).filter((t) => t !== 'jump').length; for (let i = 1; i <= n; i++) mark('trick learned ' + i); } // (#108: the jump comes with growing up; flop, roll … are learned by care)
     for (let i = 1; i <= (S.sights ?? []).length; i++) mark('sight ' + i + ' arrived'); // (#109: the later sights, on the play clock)
-    // everything unlocked (not events, just how long it takes: a parent asks "how long until he has it all?")
-    if (G._nextUnlock() === null) B.marks['every gift unlocked'] ??= +(B.t / 60).toFixed(2);
+    // the games (#191: a second track beside the ladder, each in a gift box: an event like any gift)
+    for (const g of games) if (S.unlocked.includes(g)) mark('game: ' + g);
+    // everything unlocked (not events, just how long it takes: a parent asks "how long until he has it all?"), every game too
+    if (G._nextUnlock() === null && games.every((g) => S.unlocked.includes(g))) B.marks['every gift unlocked'] ??= +(B.t / 60).toFixed(2);
     if (new Set(S.dinos.map((d) => d.sp)).size >= nSpecies) {
       B.marks['every species hatched'] ??= +(B.t / 60).toFixed(2);
       if (S.dinos.every((d) => (d.xp ?? 0) >= xpAdult)) B.marks['every dinosaur grown up'] ??= +(B.t / 60).toFixed(2); // (in every area)
@@ -107,6 +127,16 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
     if (G.growShow) return;
     if (G.night) { nightT += dt; if (nightT > 10 && G.sunReady) { nightT = 0; touch(); G.setNight(false); } return; }
     if (G.mode === 'visit') { visitT += dt; touch(); if (G.visit.wash) G.visit.scrub(); if (G.visit.brush) G.visit.takeBrush(); if (visitT > (G.visit.wash || G.visit.brush ? 25 : 7)) { visitT = 0; G.closeVisit(); } return; } // (washing: rub, rub, rub)
+    if (G.mode === 'table') { // (at the table for a game wish: a finger on it all along; then the game's end)
+      tableT += dt; touch(); G.table.idle = 0;
+      if (tableT > tableFor) {
+        const T = G.table, a = T.actor, k = T.asked;
+        if (tableFree) { if (a) { T._payStar(); B.fg++; } }
+        else if (a && k && G.wishes.did(a, 'game', k)) { const e = B.gw.find((x) => x.ans == null && x.k === k); if (e) e.ans = B.t; if (++wishVisits % 2 === 0) freeDue++; }
+        G.closeTable(); tableT = 0; tableFree = false; lastTable = B.t;
+      }
+      return;
+    }
     if (G.mode !== 'play') return;
     if (G.present?.prop?.landed) { presentT += dt; if (presentT > P.present) { presentT = 0; touch(); G.openPresent(); } return; }
     presentT = 0;
@@ -128,7 +158,13 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
         else if (w.kind === 'sleepy') { nightT = 0; G.setNight(true); } else if (w.kind === 'outfit') { if (G.openDress()) { G.wear(w.item); G.closeDress(); G.hud.closeTray(); } } else if (w.kind === 'place') G.usePlace?.(w.item);
         else if (w.kind === 'wash') { G.select?.(a, true); if (G.openVisit()) { visitT = 0; G.visit.sponge(); } }
         else if (w.kind === 'teeth' || w.kind === 'trick') { G.select?.(a, true); if (G.openVisit() && G.visit.actor === a) { visitT = 0; if (w.kind === 'teeth') G.visit.takeBrush(); else G.visit.trick(w.item); } } // (the toothbrush: scrub, scrub; a trick: its picture)
+        else if (w.kind === 'game') { G.wishes.showMe(a); if (G.mode === 'table') { tableT = 0; tableFor = rnd(60, 120); } } // (its bubble: the table, #217)
         actT = 2; break;
+      }
+      // (nothing else to do) a free game: the games button (the table's own menu: one game, the friend whoever sits down)
+      if (!btnSeen && !G.hud.gamesBtn.hidden && G.opened('games')) { btnSeen = true; freeDue++; }
+      if (actT < 0 && freeDue > 0 && B.t - lastTable > 180 && !G.wishes.list.some((w) => w.kind === 'game') && !G.hud.gamesBtn.hidden && G.openTable?.(null, 'park')) {
+        touch(); freeDue--; tableFree = true; tableT = 0; tableFor = rnd(60, 120); actT = 2; return;
       }
       if (actT < 0) actT = 1;
     }
@@ -147,8 +183,44 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
   };
 }
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const results = [];
+/** What a run measured (in the page, or in node). */
+const collect = (B, G) => ({ marks: B.marks, log: B.log, events: B.events, still: Math.round(B.still ?? 0), trips: B.trips, games: B.games, offs: B.offs, held: B.held ?? null, alone: B.alone ?? null, gw: B.gw ?? [], fg: B.fg ?? 0,
+  hand: G.coach ? { perMin: Array.from(G.coach.stats.perMin, (x) => x ?? 0), n: Object.entries(G.save.learn ?? {}).filter(([k]) => G.coach.learned(k)).length, bySkill: G.coach.stats.bySkill } : null });
+const finish = (name, r, out, errors) => {
+  // the longest stretch without any event, and how many sessions (SESSION minutes, else 5) had none
+  const ev = [0, ...out.events.sort((a, b) => a - b), MINUTES * 60];
+  let gap = 0; for (let i = 1; i < ev.length; i++) gap = Math.max(gap, ev[i] - ev[i - 1]);
+  const W = (SESSION || 5) * 60; let empty = 0; for (let s = 0; s + W <= MINUTES * 60; s += W) if (!out.events.some((e) => e >= s && e < s + W)) empty++;
+  results.push({ name: `${name} ${r + 1}`, ...out, gap: +(gap / 60).toFixed(1), empty, errors });
+  console.error(`  ${name} ${r + 1}: done${errors.length ? ' — PAGE ERRORS: ' + errors.join(' | ') : ''}`);
+};
+if (SIM) {
+  // (plain node: the real game on the harness of the node checks, tools/sim/harness.mjs; the child is the same function)
+  const { readFileSync } = await import('node:fs');
+  const { makeGame, hushConsole, pageErrors } = await import('./sim/harness.mjs');
+  hushConsole();
+  const from = process.env.FROM ? JSON.parse(readFileSync(process.env.FROM, 'utf8')) : null;
+  const DT = 1 / 20;
+  let n = 0;
+  for (const name of profilesArg.split(',')) {
+    for (let r = 0; r < RUNS; r++) {
+      const H = await makeGame({ save: from ? JSON.parse(JSON.stringify(from)) : null, seed: 101 + n++, params: 'pace=1' }), G = H.G;
+      window.game = G;
+      const e0 = pageErrors.length;
+      installBot(PROFILES[name], MINUTES, SESSION, SPECIES_N, XP_ADULT, GAME_ORDER);
+      const B = window.__bot;
+      for (let k = 1; !B.done; k++) {
+        G.step(DT); H.clock.t += DT * 1000;
+        if (k % 4 === 0) G.hud.update(4 * DT);
+        if (k % 2000 === 0) await new Promise((res) => setTimeout(res, 0)); // (the page's promises: a module, a picture)
+      }
+      finish(name, r, collect(B, G), pageErrors.slice(e0));
+    }
+  }
+} else {
+if (process.env.FROM) console.warn('note: FROM works with SIM=1 only');
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 for (const name of profilesArg.split(',')) {
   for (let r = 0; r < RUNS; r++) {
     const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
@@ -159,20 +231,15 @@ for (const name of profilesArg.split(',')) {
     // (the species count comes from the game being played, not from this checkout: BASE may serve another one)
     const nSpecies = await page.evaluate(`import('./src/dino/species.js').then((m) => m.SPECIES_IDS.length)`);
     if (nSpecies !== SPECIES_N) console.warn(`note: ${base} plays ${nSpecies} species, this checkout has ${SPECIES_N}: BASE serves another checkout`);
-    await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES}, ${SESSION}, ${nSpecies}, ${XP_ADULT})`);
+    await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES}, ${SESSION}, ${nSpecies}, ${XP_ADULT}, ${JSON.stringify(GAME_ORDER)})`);
     await page.waitForFunction('window.__bot.done', null, { timeout: (30 + MINUTES * 0.2) * 60000, polling: 1000 } /* (600 minutes of play take about 40 real ones, an hour on a busy machine; 30 took over 13 there) */);
-    const out = await page.evaluate(`({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events, still: Math.round(window.__bot.still ?? 0), trips: window.__bot.trips, games: window.__bot.games, offs: window.__bot.offs, held: window.__bot.held ?? null, alone: window.__bot.alone ?? null,
-      hand: game.coach ? { perMin: Array.from(game.coach.stats.perMin, (x) => x ?? 0), n: Object.entries(game.save.learn ?? {}).filter(([k]) => game.coach.learned(k)).length, bySkill: game.coach.stats.bySkill } : null })`);
-    // the longest stretch without any event, and how many sessions (SESSION minutes, else 5) had none
-    const ev = [0, ...out.events.sort((a, b) => a - b), MINUTES * 60];
-    let gap = 0; for (let i = 1; i < ev.length; i++) gap = Math.max(gap, ev[i] - ev[i - 1]);
-    const W = (SESSION || 5) * 60; let empty = 0; for (let s = 0; s + W <= MINUTES * 60; s += W) if (!out.events.some((e) => e >= s && e < s + W)) empty++;
-    results.push({ name: `${name} ${r + 1}`, ...out, gap: +(gap / 60).toFixed(1), empty, errors });
+    const out = await page.evaluate(`(${collect.toString()})(window.__bot, window.game)`);
     await page.close();
-    console.error(`  ${name} ${r + 1}: done${errors.length ? ' — PAGE ERRORS: ' + errors.join(' | ') : ''}`);
+    finish(name, r, out, errors);
   }
 }
 await browser.close();
+}
 
 const keys = [...new Set(results.flatMap((r) => Object.keys(r.marks).filter((k) => !k.startsWith('@'))))];
 const first = (k) => Math.min(...results.map((r) => r.marks[k] ?? 1e9));
@@ -203,6 +270,16 @@ const perMin = (r, a, b) => { const m = r.hand?.perMin ?? []; let t = 0, n = 0; 
 for (const [a, b] of [[0, 5], [5, 15], [15, 30]]) if (a < MINUTES) console.log(`| hand seconds per minute, minutes ${a}–${b} | ${results.map((r) => perMin(r, a, b)).join(' | ')} |`);
 console.log(`| hand seconds in the busiest minute | ${results.map((r) => Math.max(0, ...(r.hand?.perMin ?? [])).toFixed(1)).join(' | ')} |`);
 console.log(`| skills learned at the end (of ${SKILL_N}) | ${results.map((r) => r.hand?.n ?? '–').join(' | ')} |`);
+// the games (#191; notes/game-loop.md "The games"): the first between the second and the third dinosaur, then one about every
+// 15–30 minutes of play. Minutes of play each came at, and the minutes since the one before
+const gameAt = (r) => GAME_ORDER.map((g) => r.marks['game: ' + g]).filter((x) => x != null);
+console.log(`| games: 2nd hatch → first game → 3rd hatch (min) | ${results.map((r) => `${r.marks['dinosaur 2 hatched'] ?? '–'} → ${r.marks['game: ' + GAME_ORDER[0]] ?? '–'} → ${r.marks['dinosaur 3 hatched'] ?? '–'}`).join(' | ')} |`);
+console.log(`| games: minutes between one and the next | ${results.map((r) => { const t = gameAt(r); return t.length > 1 ? t.slice(1).map((x, i) => (x - t[i]).toFixed(1)).join(', ') : '–'; }).join(' | ')} |`);
+// game wishes (#217: at most one per 10 minutes of park play): how many came, how many he answered, per hour of play, and
+// the minutes of play they came at
+console.log(`| game wishes asked / answered (per hour) | ${results.map((r) => `${r.gw.length} / ${r.gw.filter((x) => x.ans != null).length} (${(r.gw.length / (MINUTES / 60)).toFixed(1)} / ${(r.gw.filter((x) => x.ans != null).length / (MINUTES / 60)).toFixed(1)})`).join(' | ')} |`);
+console.log(`| free games (table visits he started himself) | ${results.map((r) => r.fg ?? 0).join(' | ')} |`);
+console.log(`| game wishes: minutes they came at | ${results.map((r) => (r.gw.length ? r.gw.map((x) => (x.t / 60).toFixed(0) + (x.ans != null ? '' : '×')).join(', ') : '–')).join(' | ')} |`);
 console.log('');
 for (const r of results) for (const l of r.log) console.log(`${r.name} @${l.min} min: ${l.stars} stars on the meter, ${l.gifts} gift boxes, ${l.wishes} wishes answered · ${l.dinos}`);
 if (results.some((r) => r.errors.length)) { console.log('\nPAGE ERRORS'); for (const r of results) for (const e of r.errors) console.log(r.name, e); process.exit(1); }

@@ -15,6 +15,7 @@ import { qrcode } from '../../vendor/qrcode.mjs';
 import { photoOf, allPhotos, setPhotos, clearPhotos } from '../engine/photos.js';
 import { isPhone, canFullscreen, holdToAct, HOLD_RING, toggleFullscreen, isFullscreen } from '../engine/screen.js';
 import { ARRIVE_SKILL } from './coach.js';
+import { isGame } from '../ladder.js';
 import { el } from './dom.js';
 
 /** The picture of each game in the close-up's play row. */
@@ -95,7 +96,7 @@ export class Hud {
     // binoculars: the view narrows to a pair of field glasses (scenes/lookout.js)
     this.lookBtn = el('button', 'round small look', svgIcon('binoculars'));
     onPress(this.lookBtn, () => (this._rested(this.lookBtn) || game.toggleLook()));
-    // the games table (#157, a lab: only in a test slot): a button beside the binoculars opens it; he picks who plays there
+    // the games table (#157; #191: it arrives with the first game, Game.gamesOn): a button beside the binoculars opens it; he picks who plays there
     this.gamesBtn = el('button', 'round small games');
     this.gamesBtn.hidden = true;
     onPress(this.gamesBtn, () => (this._rested(this.gamesBtn) || game.openTable(null, 'park')));
@@ -258,7 +259,8 @@ export class Hud {
   setMode(mode) {
     const was = this.root.dataset.mode;
     this.root.dataset.mode = mode;
-    if (mode !== was && (mode === 'visit' || mode === 'look')) this.xBtn.classList.toggle('learn', !this.game.coach?.learned('close')); // (it breathes while he has not used it)
+    // (it breathes while he has not used it; at the games table only on its menu: Table.showMenu, #191)
+    if (mode !== was && (mode === 'visit' || mode === 'look' || mode === 'hide')) this.xBtn.classList.toggle('learn', !this.game.coach?.learned('close'));
     if (mode === 'look') this.layoutGlass();
     if (was !== mode) this.foldPocket(); // every room starts with its pockets folded
     if (mode === 'visit') this.enterVisit();
@@ -282,8 +284,6 @@ export class Hud {
   /** Rebuild every picture that depends on the save (after unlocks, growth, language…). */
   refresh() {
     const G = this.game, I = G.icons;
-    this.gamesBtn.hidden = !G.labOn?.('games'); // (#157, a lab)
-    if (!this.gamesBtn.hidden && !this.gamesBtn.firstChild) this.gamesBtn.append(G.table.menuPic());
     const food = el('canvas'); food.width = food.height = 192;
     const g = food.getContext('2d');
     g.drawImage(I.item('fern'), 0, 4, 124, 124);
@@ -309,7 +309,7 @@ export class Hud {
   }
 
   /** The button that belongs to a key of the release schedule (save.js OPEN_KEYS). */
-  _openBtn(key) { return key === 'look' ? this.lookBtn : key === 'album' ? this.albumBtn : key === 'whistle' ? this.whistle : key === 'call' ? null : this.cats[key === 'night' ? 'sleep' : key]; }
+  _openBtn(key) { return key === 'look' ? this.lookBtn : key === 'album' ? this.albumBtn : key === 'whistle' ? this.whistle : key === 'games' ? this.gamesBtn : key === 'call' ? null : this.cats[key === 'night' ? 'sleep' : key]; }
 
   /**
    * Only the buttons that have arrived are there: the ledge grows with the child. A tile that
@@ -321,6 +321,8 @@ export class Hud {
     this.refreshNew();
     for (const key of OPEN_KEYS) { const b = this._openBtn(key); if (b && key !== 'visit') b.hidden = !G.opened(key); }
     this.cats.dress.hidden = !G.opened('dress') || !G.outfitsOwned.length;
+    this.gamesBtn.hidden = !G.gamesOn?.(); // (the lab in a test slot, or a game he has: #191)
+    if (!this.gamesBtn.hidden && !this.gamesBtn.firstChild) this.gamesBtn.append(G.table.menuPic());
     this._ledge();
     this.refreshVisit();
     this.refreshWater();
@@ -986,6 +988,13 @@ export class Hud {
     b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
   }
 
+  /** The games button wiggles: a dinosaur wishes to play a game (#217), the button is the way to the table. */
+  nudgeGames() {
+    const b = this.gamesBtn;
+    if (!b || b.hidden || this.game.mode !== 'play') return;
+    b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
+  }
+
   // ---------------------------------------------------------------- the hand
   // The pointing hand is drawn here and owned by the coach (ui/coach.js): it decides what it shows,
   // when and where; these only draw it. It never takes a touch (`.hand` has pointer-events: none).
@@ -1097,6 +1106,7 @@ export class Hud {
     const nw = G.mode === 'visit' ? this._trickNew(G.visit?.actor) : null; // (a trick it has just learned: until it has been done once, #108)
     this.cats.play?.classList.toggle('new', !!nw);
     this.lookBtn.classList.toggle('new', !!G.sights?.unseen().length); // (a later sight has arrived and is not found yet, #109)
+    this.gamesBtn.classList.toggle('new', F.some(isGame)); // (a game came and he has not picked it at the table yet, #191)
     if (this.open) for (const b of this.pocket.querySelectorAll('.item')) b.classList.toggle('new', this.open === 'play' && TRICKS.includes(b.dataset.id) ? b.dataset.id === nw : F.includes(b.dataset.id));
   }
 
@@ -1123,7 +1133,7 @@ export class Hud {
    * tile it lives in (outfits: the door, the close-up is where dress-up is), which pops: "the new thing lives in there".
    */
   flyNew(id, pic, from = null) {
-    const G = this.game, tile = TRICKS.includes(id) ? this.door : G.decorOwned.includes(id) ? this.cats.place : G.toysOwned.includes(id) ? this.cats.toys : this.door; // (a trick: from the dinosaur to the door, #108)
+    const G = this.game, tile = TRICKS.includes(id) ? this.door : isGame(id) ? this.gamesBtn : G.decorOwned.includes(id) ? this.cats.place : G.toysOwned.includes(id) ? this.cats.toys : this.door; // (a trick: from the dinosaur to the door, #108; a game: to the table's button, #191)
     const r = tile?.getBoundingClientRect();
     this.refreshNew();
     if (!r?.width || !pic) return;
@@ -1562,7 +1572,7 @@ export class Hud {
 
     // 3. the pictures a dinosaur can show
     body.append(el('h3', '', t('guide_pics')));
-    const tilePics = [I.item('meat'), I.symbol('pet'), I.item('ball'), I.symbol('moon'), I.symbol('cloud'), I.item('plaster'), I.item('poop'), I.item('sponge'), I.item('can'), 'gift'];
+    const tilePics = [I.item('meat'), I.symbol('pet'), I.item('ball'), I.symbol('moon'), I.symbol('cloud'), I.item('plaster'), I.item('poop'), I.item('sponge'), this.game.table?.giftPic?.('memory') ?? 'gift', I.item('can'), 'gift']; // (a game wish: the picture its bubble shows, wishes.js)
     const tiles = el('div', 'pg-tiles');
     pairs('guide_tiles').forEach(([a, b], i) => {
       const pic = el('div', 'pg-tp');
@@ -1576,6 +1586,7 @@ export class Hud {
     const chains = [
       box('pg-chain', svg('star'), el('u', '', '›'), svg('gift')),
       box('pg-chain', baby(), el('u', '', '›'), svg('nest')),
+      box('pg-chain', svg('gift'), el('u', '', '›'), Object.assign(this.game.table?.menuPic?.() ?? el('i'), { className: 'flat' })), // (the games, #191: in a gift box, the games button's picture)
       box('pg-chain', copyCanvas(I.outfit('orangecrown')), copyCanvas(I.decor('lampion')), copyCanvas(I.outfit('santahat'))), // (holiday gifts, src/holidays.js)
     ];
     const earn = el('div', 'pg-earn');

@@ -22,6 +22,7 @@
 //   it; `npm run check` says so if you forget);
 // - every later gift costs the last of STAR_STEPS (20 stars) up to box 60, then a little more (`boxPrice` below): each one adds a few minutes.
 // The test scenario "everything" (dev/scenarios.json) unlocks the whole ladder with "*": nothing to update there.
+import { TOY_IDS } from './world/items.js';
 
 /**
  * Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed).
@@ -76,5 +77,79 @@ export const boxPrice = (rewards, owned = rewards) => {
   return Math.min(RAMP_TOP, STAR_STEPS[STAR_STEPS.length - 1] + Math.floor(Math.max(0, n - RAMP_FROM) / RAMP_EVERY));
 };
 
-/** A scenario's unlock list: "*" stands for the whole ladder (dev/scenarios.json), the rest as written. */
-export const expandLadder = (list) => (Array.isArray(list) && list.includes('*') ? [...new Set([...UNLOCK_ORDER, ...list.filter((u) => u !== '*')])] : list);
+// THE GAMES (#191, owner 30 Dec 2026): a second track beside the gift ladder, not rungs in it. Each game still comes in
+// an ordinary gift box, paid with stars like any box (the reveal shows its picture), but WHEN is set by the park and the
+// play clock, not by a rung (notes/game-loop.md, "The games"):
+// - the first game (memory, and with it the table's button) comes in the first gift box that opens once the park has
+//   GAME_DINOS dinosaurs: between the second and the third dinosaur, also in a park that was already playing (its next box);
+// - every next one is due once GAME_EVERY minutes of play (`save.playT`) have passed since the last game came
+//   (`save.gameAt`, a playT; a save without it waits for nothing) AND at least GAME_GAP other gifts came after the last
+//   game (`save.unlocked` is in the order things came), while any other gift is still missing; it rides the next box.
+//   With nothing else left (`allDone` before the release), only the play clock: the meter waits full until a game is due.
+// Pure (`nextGift`): Game._nextUnlock, tools/pace.mjs and the checks (tools/save-compat.mjs) all ask this one function.
+
+/** The games in the order they arrive (owner, 30 Dec 2026: memory first, then who is it, hide and seek, tic-tac-toe,
+ *  jigsaw, spot the difference, copy the song, connect four). Gift ids: lower-case letters only (`save.fresh` carries
+ *  them), never an outfit's, a toy's, a place's … (save-compat checks); appended to LINK_IDS. Taking one out later is
+ *  fine: its id stays in `unlocked`, the table skips it, and it no longer counts as a game here. */
+export const GAME_ORDER = ['memory', 'whois', 'hideseek', 'tictactoe', 'jigsaw', 'spotdiff', 'song', 'fourrow'];
+/** A game gift → the table's own id for it (src/scenes/table.js, src/scenes/games/). */
+export const GAME_GIFTS = { memory: 'memory', whois: 'whois', hideseek: 'hide', tictactoe: 'ttt', jigsaw: 'jigsaw', spotdiff: 'spotdiff', song: 'song', fourrow: 'connect4' };
+/** The first game comes once the park has this many dinosaurs (hatched): between the second and the third (answer 1). */
+export const GAME_DINOS = 2;
+/** Minutes of play at least between two games (answer 1: "roughly every 15–30 m"). */
+export const GAME_EVERY = 15;
+/** Other gifts at least between two games while any other gift is still missing (answer 6). */
+export const GAME_GAP = 2;
+export const isGame = (id) => GAME_ORDER.includes(id);
+
+/**
+ * The gift ladder's own next gift (null: he has every one): the first rung he has not got; but never a third toy in a
+ * row (#143): when his last two gifts were toys (`unlocked` is in the order they came) the first missing outfit,
+ * decoration or place comes first. A new game never needs that (no two toys stand side by side in the ladder); a park
+ * from before the reorder catches up on the toys it missed two at a time.
+ */
+export function nextLadder(unlocked) {
+  const U = Array.isArray(unlocked) ? unlocked : [], missing = UNLOCK_ORDER.filter((u) => !U.includes(u));
+  if (!missing.length) return null;
+  const toy = (u) => TOY_IDS.includes(u);
+  if (toy(missing[0]) && U.length >= 2 && toy(U[U.length - 1]) && toy(U[U.length - 2])) return missing.find((u) => !toy(u)) ?? missing[0];
+  return missing[0];
+}
+/** The next game he has not got, or null. */
+export const nextGame = (unlocked) => GAME_ORDER.find((g) => !(unlocked ?? []).includes(g)) ?? null;
+
+/**
+ * Is a game due now? (The park: `dinos` hatched, `playT` seconds of play, `gameAt` the playT the last game came at, or
+ * null.) The first: once the park has GAME_DINOS. Every next one: GAME_EVERY minutes of play after the last, and GAME_GAP
+ * other gifts after it while the ladder still has some (`giftsLeft`).
+ */
+export function gameDue(unlocked, { dinos = 0, playT = 0, gameAt = null } = {}, giftsLeft = true) {
+  const U = Array.isArray(unlocked) ? unlocked : [];
+  let last = -1;
+  for (let i = U.length - 1; i >= 0; i--) if (isGame(U[i])) { last = i; break; }
+  if (last < 0) return dinos >= GAME_DINOS;
+  if (typeof gameAt === 'number' && Number.isFinite(gameAt) && !((playT ?? 0) - gameAt >= GAME_EVERY * 60)) return false; // (written so that a NaN play clock waits)
+  return !giftsLeft || U.length - 1 - last >= GAME_GAP;
+}
+
+/**
+ * What the next gift box holds: a game when one is due (gameDue), else the ladder's next gift; null when there is nothing
+ * to give now (the meter then waits full: Game._checkMeter). `park`: { dinos, playT, gameAt } (none: no game, today's
+ * ladder alone, as the tests that ask the ladder by itself call it).
+ */
+export function nextGift(unlocked, park = {}) {
+  const U = Array.isArray(unlocked) ? unlocked : [], gift = nextLadder(U), game = nextGame(U);
+  if (game && gameDue(U, park, !!gift)) return game;
+  return gift;
+}
+
+/** The gifts of his that count for the price of a box (boxPrice's `owned`): the ladder's and the games' (a game's box is a
+ *  box like any: the price goes by the count, never down because a game came, #191). */
+export const giftCount = (unlocked) => (unlocked ?? []).filter((u) => UNLOCK_ORDER.includes(u) || isGame(u)).length;
+
+/** Has he got everything there is, the gift ladder and every game? (`save.allDone`: Game.start, Game._checkMeter, #112.) */
+export const hasAll = (unlocked) => [...UNLOCK_ORDER, ...GAME_ORDER].every((u) => (unlocked ?? []).includes(u));
+
+/** A scenario's unlock list: "*" stands for the whole ladder and every game (dev/scenarios.json), the rest as written. */
+export const expandLadder = (list) => (Array.isArray(list) && list.includes('*') ? [...new Set([...UNLOCK_ORDER, ...GAME_ORDER, ...list.filter((u) => u !== '*')])] : list);

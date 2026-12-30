@@ -1,5 +1,5 @@
 // Tic-tac-toe: today's dinosaur (opponent.js tttMove) and the proposed ladder (ttt.mjs) against simulated players.
-import * as O from '../../../src/dino/opponent.js';
+import * as O from './levels-old.mjs';
 import * as T from './levels-ttt.mjs';
 
 // Players (assumptions): win / winD his chance to see his own row-or-column / diagonal win; block / blockD the same for

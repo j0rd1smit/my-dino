@@ -3040,6 +3040,25 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   play clock: ask "under a sheet?" and "during a trip?".
 
 
+## The games' release: a second track by time, not rungs (#191, 30 Dec 2026)
+
+- The owner answered in minutes ("between the 2nd and 3rd dino, then roughly every 15–30 m"), and the proposal had
+  rungs. A rung's minute differs three-fold between a keen and an ignoring child, and the ladder grows: a track paced
+  by the play clock plus a count of other gifts (`nextGift` in `src/ladder.js`) gives the asked minutes for every child
+  and every old park with one rule, no migration and one optional saved number (`gameAt`). When the owner's words are
+  about time, look for a rule on `playT`, not a place in a list.
+- A pure function for "what comes next" pays three times: `_nextUnlock`, `pace.mjs` and the save checks ask the same
+  one, so save-compat can play a park at every depth of the ladder in milliseconds (15 mutants, all caught there).
+- Named holds in the director (`holdFor(why)`, `let(why)`): a hold "until he does X, at most N s" needs a name to be let
+  go early; `hold(sec)` alone cannot be shortened. A test that waits for the next moment after a box (places.test.mjs's
+  nest in the snow) must allow that minute: its box now held memory.
+- `SIM=1 node tools/pace.mjs` is the old trick of the two babies' review (installBot on the harness) made a mode of the
+  tool: 240 minutes of play in about a minute and a half a child, seeded. The hooks must be registered before the first
+  game module loads (`src/ladder.js` now imports `world/items.js`, so three.js comes in with it).
+- `allDone` used to mean "nothing to give now". With a track on a clock, "nothing now" and "nothing ever" differ: a park
+  waiting for its next game is not done, and its stars must stop at one box's price meanwhile, or a later version (whose
+  start trusts `allDone` to cut them) would pay a row of boxes.
+
 ## Two babies, the last reviews: a gate checked once, and a harness step that updates the page once (#186, #220, 30 Dec 2026)
 
 - **A gate checked when something starts does not cover what happens while it runs.** `STAGE.travel` waiting for
@@ -3160,3 +3179,113 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   of heap, then the abort above. `makeGame(...).close()` lets one go (the window's timers stop; never use that game
   after it); level-rule's `labTable` closes the game before. A file that makes many games one after another does the
   same; a file that holds two at once (two devices and a link) closes each when it is done with both.
+
+## The opponents at the table and his rung: what the checks taught (#189 step 4, 30 Dec 2026)
+
+- **Count his blunders before the bot sees his cards.** Memory's `blunders` reads the bot's mind; shown his two cards
+  first, every pair he turned looked like a pair he knew, and every miss like a blunder. The check that pins it counts
+  on the board itself (the table's `seenAt`, before each tap) and compares with what the game hands the ladder.
+- **"Clean" needs a moment to be clean in.** A toddler's win at rung 0 had no blunder because no moment for one ever
+  came; with the extra rung for a clean win he left the floor too fast. Clean now also needs a decision (`dec ≥ 1`).
+- **A draw is not a soft result at the floor.** Memory at 4 pairs with take turns drew 45 % of the toddler's games,
+  which the owner does not want at the easiest levels; an odd number of pairs cannot draw.
+- **A test that times "within 2 s of its turn" fails for reasons that have nothing to do with the bot.** The drop came
+  at 2.35 s whenever its feeling about his move delayed the "hmm". Measured from the "hmm" (the event that releases
+  the move), the bound is tight and the mutants of other files stopped "failing" it.
+- **A guard for a slow machine needs a test on a slow machine.** "One slice a frame" and "the thinking face past the
+  hmm" never fired on this fast clock: the top rung is done in 0.08 s. A scripted search of 150 frames (the plugin's
+  `think` replaced) runs past the "hmm" and catches both. A clock that counts positions (1000 or 100 a ms) makes the
+  slice check independent of the machine.
+- **A bot's run of pairs at 15 pairs is longer than a 30 s wait.** A test that waits for his turn must wait for a whole
+  run of the opponent at the top (150 s of game time), or it stops playing and the game never ends.
+- **Its winning move is no decision** (the review of step 4). "A moment for a blunder" counted the move that ends the
+  game with his win, so every won game had one and every blunder-free win was clean: 41–74 % of the toddler's wins at
+  rung 0 by that alone. A rule that adds "and something happened" must not count the thing that always happens.
+- **A field nobody sets any more reads as its default everywhere.** The tells read `g.s`, the old skill; after the
+  ladder no game set it, `undefined ?? 0` was under 0.6 at every rung, and the top rungs' fair fight gave its squares
+  away. When a field goes, grep for its readers; a check at the floor and at the top of each ladder now pins the rule.
+- **"Memoised" is not "cheap the first time".** Tic-tac-toe's memo made every move after the first a lookup, so the
+  first one (the whole game: 15–35 ms here, several times that on a tablet) went unnoticed in every test that timed a
+  warm module. A check on a module loaded afresh (`import('…?fresh=…')` gives a new instance with empty memos) and a
+  count of work, not milliseconds, catches it on any machine.
+- **A hand case pins only the side it reaches.** `Math.min(STEP0, …)` and `DOWN2` survived because no case had three
+  wins in a row at a step of 2 or a second loss at those games, and "a loss after a win" passed because a draw earlier
+  had already reset the run. Each constant needs a case that would move if it changed in either direction.
+- **A record made by opening a game is not a level.** The link sent rung 0 for a game opened and left at once, which
+  arrived with a 1-rung step instead of a new record's 2 and made the longer link; "never played" in the notes meant
+  "no record", which the code did not.
+- **A state flag needs a check where it bites.** `wait` not cleared made the dinosaur mark its own square every frame
+  after a waited move; every check counted moves, wins and work, none looked at the marks themselves. Check the effect
+  (each mark on an empty square, on its turn, one a turn), not only the counts around it.
+
+## The games' first-game lessons and game wishes (#191 phase 2, #217; 30 Dec 2026)
+
+- **A hand must point where a tap does what it shows.** Hide and seek's lesson hand first went on the most visible
+  hider's hit sphere farthest out of its cover; in his park another hider stood in front of it there, and a tap on the
+  hand found that one instead. The hand's point is now checked with the game's own picking (`HideSeek._finds`, the same
+  as `tap`), and the lesson aims at the most visible hider a tap can find. A node check that taps at the hand's point
+  (`hide-lesson.test.mjs`) found it; one that tapped "the hider" by the test's own picking would not have.
+- **One thing pointing at a time, also against a game's own hints.** A lesson hand and the table's hint ladder (the
+  glow, the footprints, the friend's step) on the board together tell a toddler two things. Every lesson hand hides while
+  `T.lad.on`, and hide and seek's stops once its peeks start; the "ignoring child" checks count frames with both.
+- **A game's modules come late in the browser.** `Table.games()` lists only the games whose plugin is loaded; on a fresh
+  page that is memory alone for a few seconds (the lab's module loads in the background, `_gamesUp`). Game wishes pick
+  from `games()`, so they are never for a game the table cannot open yet; a node test does not see this (the harness
+  loads the games first), a browser screenshot did.
+- **A test slot is one per process** (as `table-ownpark` found): the park's lessons and the lab's "no lessons" checks
+  are two files (`games-lessons.test.mjs`, `games-lessons-lab.test.mjs`); a second `makeGame` with the other slot in the
+  same process quietly got no table.
+- **A hand that shows the answer is help, for his level too** (the review of phase 2). The lessons were "never a hint"
+  (#211) and so moved his level like any game: following who is it's hand, the third square or the fourth's column
+  stepped the friend up (0.2 → 0.35). A lesson hand that shows a move (memory's card, connect four's first middle) is no
+  help; one that shows the answer is: one flag on the ending (`shown`, `Table.shown`) that the level step reads as a hold.
+  Ask of every new hand: does it show a move or this game's answer?
+- **A guard twice is a guard no test can reach.** `Wishes._can('game')` checked night, a box and a flying box, and then
+  `director.free('table')`, which checks all three again: a mutant dropping either survived every possible test. The
+  doubled ones went (one rule in one place: `STAGE.table`), and each fact has a check that fails without the one left;
+  the same for hide and seek's `done && res.star` (`res.star` is only for a finished game).
+- **"Not the same twice" with one choice is "none".** Game wishes skipped the last game asked for only when another was
+  ready; on a page's first minute (one picture made a call) the only ready one could be the last one: the same game
+  twice in a row. A rule against repeating must say what happens when the repeat is all there is.
+- **A visit's clocks start again together.** Back after ten minutes away the coach's per-visit caps started again, but
+  the wishes' visit clock (`sessT`: no game wish in the first 2 minutes, no sleepy wish in the first) ran on from the
+  last visit. One `Game.newVisit` now starts both; a new per-visit clock goes there.
+- **A named hold belongs to a place.** The minute a games box holds the next moment back is for the table here; it held
+  a nest waiting in another place too (59 s instead of 3). Letting it go on travel was the wrong fix: a trip there and
+  straight back dropped it, and a nest due here landed 5 s later, under the table's first hand (#187's case again). The
+  hold now names its place (`holdFor(why, sec, area)`, its end a game time): off elsewhere, on again back here. A hold
+  for "until he does X" has two questions: where it holds, and what ends it; travel answers the first, not the second.
+- **Two hands that each wait only for the other's gap take turns.** The coach's "one new thing at a time" lets the way
+  out (`close`) through, as a way out is never held back; at the table's menu the ✕'s hand and the picture's lesson hand
+  alternated (a picture at 1.5 s, the ✕ at 10, the picture at 15.6, the ✕ at 21 …): two lessons at once for a child who
+  has not picked yet. "Never held back" is for a child stuck in a screen; the menu closes itself at 90 s, so there the ✕
+  waits for the menu's own lessons (`gamePick`, a newly come game's picture). A rule that exempts something says where.
+- **"All caught" covers only the mutants tried.** Round 1's mutants flipped whole conditions; the second review dropped
+  one clause of an `a && b` (the move check, the square match) or swapped a narrow field for a wider one (`h.taught` →
+  `this.lesson`), and those survived: no check played another square, a later turn, or a find before the hand. For each
+  clause of a guard, a check where the rest holds and that clause alone fails.
+- **A check of "unchanged" passes when the field is gone.** The lessons' hold was checked as the old staircase's `s`
+  before and after; merged with the ladder (#189), `s` is undefined on both sides and the check still passed. A check
+  that something did not move also checks that it is there (a number), or reads the field its own code writes.
+- **A premise in a note goes stale when the order changes.** release.md said the ✕ needs no hand at the table because
+  `close` is learned long before rung 22; the release moved memory to the second box, and the note's reason with it. A
+  note that argues from "by then" names what it depends on, so a later change can find it.
+- **A back-off mutant needs enough repeats.** The jigsaw glide's key per piece only differs from one key for the game
+  at the fourth hand (gaps 8, 8, 12): a check that stops at the third cannot tell them apart.
+
+## The integration's pre-push reviews: a lesson's free point, and a gate one path missed (#191, #189; 30 Dec 2026)
+
+- **A lesson that scores changes the game it teaches.** Memory's first-game demo turned a pair for the dinosaur and
+  scored it. Against the old opponent that was harmless: its catch-up saw the score and gave the point back. The bots
+  of #189 cannot see the score, so the child's first game started 0–1 with four pairs left, and a toddler's first game
+  went from 71 to 45 %. That is against the owner's answer 3 ("early on it must be obvious he can win"). Now the pair is
+  set aside, as no one's, and one more pair is dealt so the pairs played stay odd. When a lesson acts in a game, ask
+  whose point it is, and whether whatever balanced it before is still there.
+- **A sim that leaves out the lesson checks a different game.** `ladder.test`'s first-game check passed because
+  `lib-bots` `memGame` had no demo: it measured a game no child gets. The sim now plays the first game as the table
+  does (`memGame(…, demo)`; the table's `childFirst = false` before it). A check of "his first game" has to play the
+  first game, lessons included.
+- **A rule in the notes must be in every code path.** skill.md says turn games get "random tapping (no step up)".
+  skill.js keeps that rule for the games alone, but the table's `_level` hold never read `sig.random`, so mashing at
+  tic-tac-toe or connect four moved the rung 0 → 1. A rule the notes give "to every game" needs a check in each place
+  that applies it.

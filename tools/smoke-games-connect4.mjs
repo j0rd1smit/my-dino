@@ -27,8 +27,8 @@ export async function steps({ browser, base, check, labPage }) {
   // (the drawn rings' pixels: Lab ΔE, normal and simulated deuteranopia and protanopia, Machado 2009); four in a row: a
   // white line through them (inside his four counters, where the light middle and his mark showed); his turn: the open
   // columns breathe and a finger down shows the ghost of his counter; its turn: no breathing. (He plays 0 1 2 3 on the
-  // bottom row; the dinosaur, its easiest with a fixed die, up column 6.)
-  await state(`(game.table.showMenu(), game.save.games.connect4 = { ...(game.save.games.connect4 ?? {}), childFirst: true }, game.table.palmUntil = 0, game.table.start('connect4'), game.table.rnd = () => 0.99, game.table.g.s = 0, 1)`);
+  // bottom row; the dinosaur up column 6: its thinking scripted, as even its floor blocks a row of three early, #189.)
+  await state(`(game.table.showMenu(), game.save.games.connect4 = { ...(game.save.games.connect4 ?? {}), childFirst: true }, game.table.palmUntil = 0, game.table.start('connect4'), game.table.plugin.think = function* () { return 6; }, 1)`);
   const at = (c, r = 0) => state(`(() => { const L = game.table.g.lay, B = game.table.board.getBoundingClientRect(); return [B.left + L.x + (${c} + 0.5) * L.cell, B.top + L.y + (5 - ${r} + 0.5) * L.cell, L.cell]; })()`);
   const finger = (type, c) => at(c).then(([x, y]) => state(`document.querySelector('.c4col[data-c="${c}"]').dispatchEvent(new PointerEvent('${type}', { bubbles: true, pointerId: 7, clientX: ${x}, clientY: ${y} }))`));
   // (the breathing is set by the table's frame, plugin.tick: read it only after a frame of the game has run since the

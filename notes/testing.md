@@ -153,6 +153,59 @@ first session).
   head where the camera draws it, the dressed card's pixels, the sounds, the menu and boards on a phone and a tablet,
   the rings row's place and hide and seek's buttons; `smoke-games-connect4.mjs` keeps the drawn counters and badge
   (the games section: 53 s with connect four). `tools/skill-sim.mjs` runs in `npm run check`, not here.
+  - The games' release (#191, 30 Dec 2026): the rule alone in `npm run check` (`tools/save-compat.mjs`: the order, the
+    ids, a park at every depth of the ladder with and without time passing, a park with everything, one dinosaur, the
+    prices, `gameAt`; 15 mutants, all caught) and the real game in `tools/sim/games-release.test.mjs` (12 checks, about
+    20 s; no test slot in its process, so the lab can never be on: memory and the button with the hand, the minute's
+    hold, the menu with one twinkling picture and its hand, the next game's two gates, one dinosaur, every old fixture,
+    an older copy's save, the lab outside a slot, the link, a park with everything, reloads, the night; 21 mutants, all
+    caught). `SIM=1 node tools/pace.mjs` plays pace.mjs's children in node (about ten times quicker; `FROM=save.json`
+    starts from a park); its "hand seconds" count mostly the hands on the park's own things (node has no layout for the buttons).
+  - The release's phase 2 (#191, #217, 30 Dec 2026): `games-lessons.test.mjs` (7 checks in his park: memory's show and
+    hands, never the pair of his first card, who is it's first round, tic-tac-toe's and connect four's line hands, the
+    new game's hand, an ignoring child never held up, the hand never with the hint ladder), `games-lessons-lab.test.mjs`
+    (1: none of them in the lab; its own process, as the test slot is a module constant), `hide-lesson.test.mjs` (3:
+    hide and seek's first round, with the software pixels), `game-wish.test.mjs` (6: when a game wish may come, the
+    bubble to the table to the pay, left early and mashed, hide and seek asked for, the cap, two hours at the table),
+    `jigsaw-lab`'s part `again`; the shared kit in `lib-lessons.mjs`. 40 single mutants: 33 caught (one by a crash),
+    6 equivalent (a guard twice: the cue's own `when`, `coach._want`'s learned check, the director's `free('table')`;
+    each pair taken out together is caught, 7 double mutants), 1 left: the jigsaw glide's key a piece (it resets the
+    back-off after each piece; no check reaches a long enough game).
+  - Its review (30 Dec 2026): two reviewers' mutants left nine of `game-wish.test.mjs`'s guards and five lesson lines
+    untested. Now: `games-lessons.test.mjs` 8 checks (a hand that shows the answer holds the level: the friend's
+    staircase in tic-tac-toe and connect four (and the same win without the hand moves it up), who is it's `noUp`; a left
+    game never counts; connect four's fourth up the first column, not the middle; memory's show not for a child who knows
+    it; the way out at the menu), `hide-lesson.test.mjs` 5 (the hold, a left game, the ✕'s breath, a linked park,
+    seeds 44 and 45 where the most visible hider cannot be tapped), `game-wish.test.mjs` 8 (every guard of `_can('game')`
+    on its own, the visit clock after ten minutes away, never over a sleepy wish, the last game when it is the only one
+    ready, hide and seek left and played badly, another game, the close-up), `games-release.test.mjs` (a nest elsewhere
+    after a games box), `jigsaw-lab`'s `again` (the same piece's next hand: 8 s, not the fourth hand's 12). Guards that
+    another guard already covered were taken out of the code instead (`_can('game')`'s night and boxes: `STAGE.table`;
+    hide and seek's `done &&`). 35 single mutants on the new lines were caught (three only after a change to the test:
+    the last game's pick pinned with the die, hide and seek's breath set by the game itself rather than carried over from
+    the menu, and the hide and seek wish's part failing instead of crashing). That was not "all": the second review's
+    own mutants left six (at SEEDS=1): tic-tac-toe's and connect four's "the square/column it showed, the turn it
+    showed it" (no other square or later turn was ever played), hide and seek's `if (h.taught)` (no find before the
+    hand), the ✕ cue's `when` (no game started while the hand was up or due), and nothing checked the ✕'s hand in the lab.
+  - The second review (30 Dec 2026): `games-lessons.test.mjs` 9 checks (another square or column than the one shown,
+    and the shown one a turn later, hold nothing; a game started while the ✕'s hand is up sends it away, one started a
+    second before the next is due keeps it away; one lesson at a time at the menu: before his first pick only the
+    picture's hand, a newly come game's hand before the ✕'s, its lesson known the ✕'s alone), `games-lessons-lab` (the
+    ✕'s hand at the lab's menu, and no other), `hide-lesson` (a lesson game found before the hand does not hold the
+    level), `games-release` (the games hold after a trip there and straight back: off there, on again here, a nest due
+    here lands only after its minute). 22 single mutants on the new and the reviewed lines: 19 caught (three of the lab's
+    only once the check listed every hand there, not only the ✕'s), 3 equivalent or nearly: an ended hold deleted or
+    kept (it never holds again), the ✕ cue's `!fresh` (the new picture's hand has the higher prio and comes 1.5 s in,
+    long before the ✕'s 10 s; the guard matters only if it cannot show) and `menu() &&` in its `when` (a game starts
+    the table's idle clock again, so `T.idle > EXIT_IDLE` alone already fails). A hold with no place (`area == null`:
+    everywhere) survived too, as no caller used it: taken out.
+  - With #189's bots (the integration, 30 Dec 2026): the turn games' level checks read the ladder's `lo.lv` (the old
+    staircase's `s` is gone; `s0 === s1` with both undefined held "the hold" for the wrong reason), and a held game is
+    still counted, turns who starts and pays its star. Memory's first-game pair is set aside (no one's, one pair more
+    dealt; the pre-push reviews: it was the dinosaur's free point), then the turn is his at any rung; `lib-bots`
+    `memGame(…, demo)` plays that game, so ladder.test's first-game check measures what the child gets. A probe (not kept) played tic-tac-toe and connect
+    four against the bots at rungs 0 and 3, seeds 1–4: every line hand shown pointed at his winning square or column,
+    and the first-turn hand at the middle column.
   - The pointing hand (29 Dec 2026): `tools/sim/coach.test.mjs` (16 checks), `coach-feed.test.mjs` (10) and
     `coach-screens.test.mjs` (21), each check failing on a mutant of its rule (48 mutants, none survived) and passing
     on 10 seeds (about 11 s in `run.mjs` at 3 seeds). `tools/smoke-coach.mjs` went from 492 to 185 lines and from 44 to

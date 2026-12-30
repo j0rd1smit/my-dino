@@ -115,7 +115,11 @@ One answer to "is the stage free?", and the big moments worked out from the save
   waits `PAUSE` (5 s; a nest sent elsewhere was followed by a box 0.5 s later in the review). The old call sites
   became pauses: `hold(2.5)` after the start, `hold(1.5)` after a trip or the first touch after time stood still,
   `hold(1)` after every star (the box flies once the star is in the meter), `hold(1.6)` after a growing-up show,
-  `hold(3)` after a gift's scene, `hold(3.5)` in the morning.
+  `hold(3)` after a gift's scene, `hold(3.5)` in the morning. A **named hold** can be let go early: `holdFor(why, sec)`
+  and `let(why)` (`held()` asks), in one place (`holdFor(why, sec, area)`: its end a game time, it holds nothing
+  elsewhere and holds again back there); a games box holds the next moment in its place 60 s,
+  `holdFor('games', 60, area)`, and `openTable` lets it go (#191: a nest landing under the hand would put the table's
+  button to sleep, #187). Holds are not saved.
 - **Logic on game time**: `hud.flyStar` and `hud.flyPresent` are pictures; the present's landing is
   `G.after(1.7, _presentArrived)`, which still lands it only in the park (else it waits in the save). The present's
   picture waits at its end point until the game takes it away (`flyPresent` returns that function; at most 8 s): on a
@@ -237,6 +241,8 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
   sights: [sight ids], sightAt, // the later sights that have arrived (LATER_SIGHTS order) and the playT of the last (#109, optional, no version)
   eggAt, twoBabies?,            // the playT of the last hatch (the late eggs' wait); the park keeps two babies (#186: only true; both optional, no version)
+  games?, labs?,                // the games and the lab (notes/games/README.md "Saved"): his level and counts per game, his mark, the stars; kept by keepUnknown, cleaned by cleanGames
+  gameAt?,                      // the playT the last game came at (#191, src/ladder.js gameDue; optional, no version, not in the link)
   settings: { lang, sound, music, voice, mic, ouch, poop, sideways }, t /* ms timestamp */, w /* id of the write: two copies of the game, below */,
   dinos: [{ id, sp, seed, xp, area, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster, shown?, babyAt? }] }
 ```
@@ -249,6 +255,14 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   `twoBabies` (`Game._checkMeter` sets it when it sends a second-baby nest, eggRule `'second'`; never because two
   happen to be babies, which old saves have) is kept only as `true`. Both are in `keepUnknown`'s SKIP (this copy checks them itself); an older copy keeps them as unknown
   fields (#117) and plays the park by its own rule (no nest while anybody is a baby).
+
+- `gameAt` (optional, #191) = the `playT` the last game (ladder.js `GAME_ORDER`) came at: the next waits `GAME_EVERY`
+  minutes of play after it (and `GAME_GAP` other gifts, read from the order of `unlocked`). `Game._gameArrived` sets it;
+  `sanitize` keeps only a finite number, put within 0 … `playT`; it is in `keepUnknown`'s SKIP. A save without it (from
+  before the games, or from a transfer link, which does not carry it) waits for nothing: its next game comes with the
+  next box the gift rule allows. The games themselves are ids in `unlocked` (in `LINK_IDS`), the table's button is
+  `open.games` (`OPEN_KEYS`); an older copy that writes the save back drops `open.games` (it does not know the key) and
+  keeps the rest, and `Game._gamesUp` puts the flag back at the next start, quietly.
 
 - `shown` (optional, #40) = the stage he has seen the dinosaur at. `Game.reward` writes it (the
   old stage) when xp crosses a stage, before the 1.4 s wait and the show; `Actor.growTo` writes
@@ -304,9 +318,18 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   neck), learned (#108, one per dinosaur in the same order: [the tricks it learned as ids, ⌊learn·10⌋]),
   [the later sights that arrived as ids, sightAt rounded] (#109), allDone (#117: 1, 0 or null),
   learn as one count per `SKILL_IDS` id (#133: moving the park to a new tablet must not bring the
-  hands back)]`
+  hands back), and only when the park has either: [twoBabies (1, else 0), his level per game in `LEVEL_IDS` order]
+  (#189, #191 answer 7: his level travels with him; `LEVEL_IDS` append only like `LINK_IDS`: memory, ttt, connect4,
+  whois, jigsaw, song, spotdiff, hide; a rung for the three against the dinosaur, `ladder.js`, his level of the shared
+  rule rounded for the others, null for a game whose level never moved (never played; or a record as new, made the
+  moment a game opened: left for the wrong game, draws, held endings; it then arrives as new, a 2-rung step), trailing
+  nulls dropped; a rung arrives with a one-rung step, counts and the rest of the record start fresh; a level past the
+  end of `LEVEL_IDS` is skipped. An older cached copy of the game (from before the release: #191 and #189 step 4 went
+  out together) keeps a `{ v: 2, lo }` record it is given (its `cleanGames` copies plain data), and opens the games
+  table only in a test slot (its `Game.labOn` needs `?try` or `?slot`, a slot with a save of its own): in his park it
+  never plays a game, so it can never rebuild an `{ s, … }` record there (checked in its code, 30 Dec 2026))]`
   (a field added at the end: an older game reads the list without it; a link without it gives a kid
-  or grown-up the jump through `sanitize`). The text is `sum|list`: `sum` is a 24-bit FNV-1a of the list's text in base 36, and a
+  or grown-up the jump through `sanitize`; a park with neither two babies nor a level makes the same link as before). The text is `sum|list`: `sum` is a 24-bit FNV-1a of the list's text in base 36, and a
   code whose sum does not match is refused (#97: deflate has no checksum, and most one-letter
   damage used to open as a slightly different park). xp travels to a tenth, rounded down, so a
   link never pushes a dinosaur over a stage it has not grown to. Left out (they are this device's, or come back by themselves): needs, ouches,
@@ -2002,7 +2025,8 @@ least 44 px high.
 
 A new game shows the star meter, the gear and the food button (why and when: `notes/game-loop.md`,
 "When things arrive"). `save.open` holds the buttons that have arrived (`OPEN_KEYS` in
-`src/engine/save.js`: food, visit, toys, night, look, dress, place, album, call, wash, whistle; `call` is kept but has no button since #52).
+`src/engine/save.js`: food, visit, toys, night, look, dress, place, album, call, wash, whistle, games; `call` is kept but has no button since #52;
+`games`, the games table's button, comes with the first game, #191, and shows only while he has a game: `Game.gamesOn()`).
 
 - `Game.opened(key)` asks; `Game.openUp(key)` sets the flag and queues the key in
   `game.arrivals`. `Game.step` hands one arrival every 1.6 s to `hud.arrive(key)`, but only while

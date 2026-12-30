@@ -1,7 +1,7 @@
 // How a game at the games table ends, and what it pays, in node (#181 one place for the level, #216 how it ended, #211
 // the friend's step and the first-time hands, #214 a star only for a game played well): the table's _level, with
 // src/dino/skill.js `ending` and `playedWell`. Spot the difference (a game alone), copy the song (its own "played well"),
-// tic-tac-toe and memory (the turn games' staircase, dino/opponent.js `hold`). Who is it's act-out under the pause rule
+// tic-tac-toe and memory (the turn games' ladder, dino/ladder.js `hold`). Who is it's act-out under the pause rule
 // is in whois-rules.test.mjs, hide and seek's in hide.test.mjs, the pure cases in tools/skill-sim.mjs.
 //   node --import ./tools/sim/register.mjs tools/sim/level-rule.test.mjs      (SEEDS=10: ten parks a case; V=1: every row;
 //   ONLY=ended,pause,friend,spot,quit,slip,song,turns,memory: those sections)
@@ -34,6 +34,13 @@ async function labTable(seed, { lv = null, w = 1180, h = 820 } = {}) {
   return { ...H, T };
 }
 const sure = (r) => ({ lv: r, sd: 0.5, last: r, ys: [], n: 9 });
+/**
+ * A turn game's record above the floor (rung 3, a step of 1: a loss would move it down, so "nothing moves" is checked
+ * where something would; at the floor a loss stays at 0), set before it starts. still(m, m0): his level and its
+ * staircase as they were.
+ */
+const lift = (G, k) => { G.save.games[k] = { v: 2, lo: { lv: 3, step: 1, dir: 0, wins: 0 }, t: null, last: null, streak: 0, won: 2, lost: 1, tied: 0, left: 0, childFirst: true }; };
+const still = (m, m0) => JSON.stringify(m.lo) === JSON.stringify(m0.lo) && m.streak === m0.streak;
 const phase = (T) => T.root?.dataset.phase;
 const lab = (T) => T.state.lab;
 /** A finger down and up on an element (at x, y). */
@@ -622,6 +629,7 @@ if (on('turns')) {
       const H = await labTable(seed);
       if (!H) { rows.push({ seed, how, ok: false, missing: 'table' }); continue; }
       const { G, T } = H;
+      lift(G, 'memory');
       T.start('memory');
       H.until(() => T.kind === 'memory' && T.turn === 0 && !T.busy, 30);
       const m0 = { ...G.save.games.memory }, down = () => T.g.cards.filter((_, i) => !T.g.gone[i] && !T.g.up.includes(i));
@@ -632,7 +640,7 @@ if (on('turns')) {
         H.until(() => T.turn === 0 && !T.busy, 20); T.g.score = [0, 1]; G.setNight(true); H.step(0.2);
       }
       const s = T.lastSig, m = G.save.games.memory, want = { wrong: 'wrong', sweep: 'away', night: 'away' }[how];
-      rows.push({ seed, how, ok: s?.how === want && s.behind && m.s === m0.s && m.step === m0.step && m.lost === m0.lost && m.left === m0.left + 1 && m.childFirst === !m0.childFirst, sig: s?.how, left: s?.left, behind: s?.behind, s0: m0.s, s: m.s, lost0: m0.lost, lost: m.lost });
+      rows.push({ seed, how, ok: s?.how === want && s.behind && still(m, m0) && m.lost === m0.lost && m.left === m0.left + 1 && m.childFirst === !m0.childFirst, sig: s?.how, left: s?.left, behind: s?.behind, lo0: m0.lo, lo: m.lo, lost0: m0.lost, lost: m.lost });
     }
     // the friend's step: tic-tac-toe untouched until it sets his mark (80 s), then he plays on to the end: the result
     // counts (won, lost or tied), who starts turns, his level does not move (not stuck: a minute untouched is not a try)
@@ -641,6 +649,7 @@ if (on('turns')) {
       if (!H) { rows.push({ seed, how: 'helped', ok: false, missing: 'table' }); continue; }
       const { G, T } = H;
       G.save.games.stars = null;
+      lift(G, 'ttt');
       T.start('ttt');
       H.until(() => hisTurn(T), 20);
       const m0 = { ...G.save.games.ttt }, n0 = (m0.won | 0) + (m0.lost | 0) + (m0.tied | 0);
@@ -648,7 +657,7 @@ if (on('turns')) {
       for (let k = 0; k < 12 && T.kind === 'ttt' && phase(T) === 'ttt'; k++) { H.until(() => hisTurn(T) || phase(T) !== 'ttt', 15); if (!hisTurn(T)) break; H.step(1.2); press(H, freeCell(T)); H.step(0.5); }
       H.until(() => phase(T) === 'menu', 20);
       const s = T.lastSig, m = G.save.games.ttt, n = (m.won | 0) + (m.lost | 0) + (m.tied | 0);
-      rows.push({ seed, how: 'helped', ok: s?.done && s.helped && s.how === 'helped' && m.s === m0.s && m.step === m0.step && n === n0 + 1 && m.childFirst === !m0.childFirst && G.save.games.stars === 2, sig: s?.how, helped: s?.helped, s0: m0.s, s: m.s, n0, n, first0: m0.childFirst, first: m.childFirst, stars: G.save.games.stars });
+      rows.push({ seed, how: 'helped', ok: s?.done && s.helped && s.how === 'helped' && still(m, m0) && n === n0 + 1 && m.childFirst === !m0.childFirst && G.save.games.stars === 2, sig: s?.how, helped: s?.helped, lo0: m0.lo, lo: m.lo, n0, n, first0: m0.childFirst, first: m.childFirst, stars: G.save.games.stars });
     }
     // the friend's step in a game he was stuck in (#219 1b), as the table's _level sees its end: won with its help, the
     // staircase holds (never up); lost, it steps down (a loss). The signals set as a stuck game's at the step
@@ -656,13 +665,32 @@ if (on('turns')) {
       const H = await labTable(seed);
       if (!H) { rows.push({ seed, how: `stuck${r}`, ok: false, missing: 'table' }); continue; }
       const { G, T } = H;
+      lift(G, 'ttt');
       T.start('ttt');
       H.until(() => hisTurn(T), 20);
       const m0 = { ...G.save.games.ttt };
       Object.assign(T._sig, { helped: true, helpStruggled: true });
       const s = T._level('finished', r), m = G.save.games.ttt;
-      const ok = s?.how === 'struggled' && m.childFirst === !m0.childFirst && (r > 0 ? m.s === m0.s && m.won === m0.won + 1 : m.s < m0.s && m.lost === m0.lost + 1);
-      rows.push({ seed, how: `stuck${r}`, ok, sig: s?.how, s0: m0.s, s: m.s, won: m.won, lost: m.lost });
+      const ok = s?.how === 'struggled' && m.childFirst === !m0.childFirst && (r > 0 ? still(m, m0) && m.won === m0.won + 1 : m.lo.lv === m0.lo.lv - m0.lo.step && m.lost === m0.lost + 1);
+      rows.push({ seed, how: `stuck${r}`, ok, sig: s?.how, lo0: m0.lo, lo: m.lo, won: m.won, lost: m.lost });
+      T._stopPlugin?.();
+    }
+    // a game tapped at random (its signs: taps through the dinosaur's turns and fast reactions, as the table counts them):
+    // won, his level holds (a random tapper never moves up, skill.md; the reviews of the integration found mashing at the
+    // table moved the rung 0 → 1); lost, it steps down as any loss (skill.js's half step down for a game alone). Counted,
+    // who starts turns, both ways
+    for (const r of [1, -1]) {
+      const H = await labTable(seed);
+      if (!H) { rows.push({ seed, how: `random${r}`, ok: false, missing: 'table' }); continue; }
+      const { G, T } = H;
+      lift(G, 'ttt');
+      T.start('ttt');
+      H.until(() => hisTurn(T), 20);
+      const m0 = { ...G.save.games.ttt };
+      Object.assign(T._sig, { taps: [0.5, 1, 1.5, 2].map((t) => ({ t, ready: false })), reacts: [0.2, 0.25, 0.3] });
+      const s = T._level('finished', r), m = G.save.games.ttt;
+      const ok = s?.random === true && s.how === 'finished' && m.childFirst === !m0.childFirst && (r > 0 ? still(m, m0) && m.won === m0.won + 1 : m.lo.lv === m0.lo.lv - m0.lo.step && m.lost === m0.lost + 1);
+      rows.push({ seed, how: `random${r}`, ok, sig: s?.how, random: s?.random, why: s?.why, lo0: m0.lo, lo: m.lo, won: m.won, lost: m.lost });
       T._stopPlugin?.();
     }
     // memory mashed through (a card every 0.15 s, all through its turns too: the table's signs, random) pays no star; a calm
@@ -686,7 +714,7 @@ if (on('turns')) {
       rows.push({ seed, how, ok: s?.done && (how === 'mash' ? s.random && !paid : !s.random && paid), random: s?.random, why: s?.why, paid });
     }
   }
-  check('the turn games (#216, #211, #219): memory left behind a pair within a few seconds (the wrong game), put away by the sweep or the night while behind (called away), tic-tac-toe finished with the friend\'s step: the game is counted, who starts turns, but the staircase does not move; one he was stuck in before the step: won, it holds (never up), lost, a loss',
+  check('the turn games (#216, #211, #219): memory left behind a pair within a few seconds (the wrong game), put away by the sweep or the night while behind (called away), tic-tac-toe finished with the friend\'s step: the game is counted, who starts turns, but the staircase does not move; one he was stuck in before the step: won, it holds (never up), lost, a loss; one tapped at random: won, it holds (never up), lost, a loss',
     rows.filter((r) => r.how !== 'mash' && r.how !== 'calm').every((r) => r.ok), show(rows.filter((r) => r.how !== 'mash' && r.how !== 'calm')));
   const mc = rows.filter((r) => r.how === 'mash' || r.how === 'calm');
   check('the turn games (#214): memory mashed through (a card every 0.15 s, its turns too) is random play: the party, no star; a calm game pays its star',
@@ -701,6 +729,7 @@ if (on('memory')) {
     const H = await labTable(seed);
     if (!H) { rows.push({ seed, how, ok: false, missing: 'table' }); continue; }
     const { G, T } = H;
+    lift(G, 'memory');
     T.start('memory');
     H.until(() => T.kind === 'memory' && T.turn === 0 && !T.busy, 30);
     const m0 = { ...G.save.games.memory };
@@ -711,9 +740,9 @@ if (on('memory')) {
     T.g.score = [0, 1]; // (behind: it has a pair more)
     xPress(H);
     const s = T.lastSig, m = G.save.games.memory;
-    const lost = s?.how === 'struggled' && s.behind && m.s < m0.s && m.lost === m0.lost + 1;
-    const ok = how === 'soon' ? s?.how === 'wrong' && m.s === m0.s && m.lost === m0.lost : how === 'late' ? lost : lost && s.active < 10 && s.span >= 10;
-    rows.push({ seed, how, ok, sig: s?.how, acts: s?.acts, active: s?.active, span: s?.span, turned, s0: m0.s, s: m.s, lost0: m0.lost, lost: m.lost });
+    const lost = s?.how === 'struggled' && s.behind && m.lo.lv === m0.lo.lv - m0.lo.step && m.lost === m0.lost + 1;
+    const ok = how === 'soon' ? s?.how === 'wrong' && still(m, m0) && m.lost === m0.lost : how === 'late' ? lost : lost && s.active < 10 && s.span >= 10;
+    rows.push({ seed, how, ok, sig: s?.how, acts: s?.acts, active: s?.active, span: s?.span, turned, lo0: m0.lo, lo: m.lo, lost0: m0.lost, lost: m.lost });
   }
   check('the turn games (#216): memory left while behind: within a few seconds after one card, the wrong game (nothing moves); after six cards and some play, a loss (too hard for now, as before); six quick cards (his own seconds under 10, the game\'s with its turns over): a loss too (the review\'s D3)', rows.every((r) => r.ok), show(rows));
   // never touched: the friend's step turns a pair with him (80 s), then the ✕ while behind: under two steps of his own,
@@ -723,6 +752,7 @@ if (on('memory')) {
     const H = await labTable(seed);
     if (!H) { own.push({ seed, ok: false, missing: 'table' }); continue; }
     const { G, T } = H;
+    lift(G, 'memory');
     T.start('memory');
     H.until(() => T.kind === 'memory' && T.turn === 0 && !T.busy, 30);
     const m0 = { ...G.save.games.memory };
@@ -731,7 +761,7 @@ if (on('memory')) {
     T.g.score = [T.g.score[0], T.g.score[0] + 1];
     xPress(H);
     const s = T.lastSig, m = G.save.games.memory;
-    own.push({ seed, ok: helped && s?.how === 'wrong' && s.acts === 0 && m.s === m0.s && m.lost === m0.lost, helped, how: s?.how, acts: s?.acts, s0: m0.s, s: m.s });
+    own.push({ seed, ok: helped && s?.how === 'wrong' && s.acts === 0 && still(m, m0) && m.lost === m0.lost, helped, how: s?.how, acts: s?.acts, lo0: m0.lo, lo: m.lo });
   }
   check('the turn games (#216): memory never touched, the friend\'s step turned a pair with him, the ✕ while behind: its cards are not his steps, so the wrong game: nothing moves', own.every((r) => r.ok), show(own));
 }
