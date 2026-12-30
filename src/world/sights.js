@@ -1135,6 +1135,21 @@ export class Sights {
       ...(this.flies ?? []), this.compy, this.croc, ...(this.family ?? [])].filter(Boolean);
   }
 
+  /**
+   * Has the park changed (its place, its size, the decorations, the sights he found)? Then what stands round the rim
+   * settles again (_settle). Every 0.5 s from update, and at once when asked: hide and seek measures its hiders the frame
+   * the screen turns, and a rim rebuilt up to 0.5 s later left one a sliver behind it (#210's second review).
+   */
+  relayout() {
+    const G = this.game, W = G.world, b = W.bounds;
+    if (!W.theme) return;
+    this.keyT = 0.5;
+    let sig = 0;
+    for (const d of G.decor?.list ?? []) if (!d.far && !d.held) sig += d.pos.x * 13.7 + d.pos.z * 7.1 + 1;
+    const key = `${W.themeId}|${b.rx.toFixed(2)}|${b.rz.toFixed(2)}|${W.camBase.z.toFixed(1)}|${sig.toFixed(1)}|${(G.save.sights ?? []).length}`;
+    if (key !== this.key) { this.key = key; this._settle(); }
+  }
+
   update(dt) {
     const G = this.game, W = G.world, night = W.night; // 0 day … 1 night
     this.t += dt;
@@ -1167,13 +1182,7 @@ export class Sights {
     this._clock(dt); // (the later sights arrive on the play clock, #109)
     // has the park changed? (not while somebody is looking: nothing may hop away under the glass)
     this.keyT -= dt;
-    if (!this.key || (this.keyT < 0 && G.mode !== 'look')) {
-      this.keyT = 0.5;
-      let sig = 0;
-      for (const d of G.decor?.list ?? []) if (!d.far && !d.held) sig += d.pos.x * 13.7 + d.pos.z * 7.1 + 1;
-      const key = `${W.themeId}|${b.rx.toFixed(2)}|${b.rz.toFixed(2)}|${W.camBase.z.toFixed(1)}|${sig.toFixed(1)}|${(G.save.sights ?? []).length}`;
-      if (key !== this.key) { this.key = key; this._settle(); }
-    }
+    if (!this.key || (this.keyT < 0 && G.mode !== 'look')) this.relayout();
     const S = this.spot, cam = W.camBase;
 
     // the long-necks: up the far hill, along its back, down the other side; then a rest out of sight

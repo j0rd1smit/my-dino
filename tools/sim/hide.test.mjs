@@ -455,6 +455,20 @@ if (ON(6)) {
     }
     check('hide and seek: wherever the helper walks to sniff at a hider\'s cover (or sniffs where it stands: nowhere free), it hides none of the ones still hidden (each keeps at least 0.6 of what showed)',
       rows2.length >= 2 && rows2.every((r) => r.worst >= 0.6 && (r.to ? r.at < 0.8 : r.blocked === 4)) && rule.front && !rule.behind, { rows: rows2, rule });
+
+    // nowhere free on purpose (every place beside the cover would stand in front of one): it sniffs where it stands, as it
+    // stands, side-on to the hider here: its body not turned (turned round, a long one stood across another one's cover;
+    // #210, a node park), its head to the hider
+    {
+      const t = g.hiders.find((x) => !x.found), keepB = g._blocks, p0 = c.pos.clone();
+      c.faceTo = null; c.heading = Math.atan2(t.a.pos.x - c.pos.x, t.a.pos.z - c.pos.z) + Math.PI / 2; c._place?.();
+      const h0 = c.heading;
+      g._blocks = () => true;
+      try { g._sniff(t, true); for (let i = 0; i < 20; i++) { g.findT = 0; H.step(0.1); } } finally { g._blocks = keepB; }
+      const d = c.heading - h0, r = { to: !!g.sniffTo, blocked: g.sniffBlocked, turn: +Math.abs(Math.atan2(Math.sin(d), Math.cos(d))).toFixed(2), moved: +c.pos.distanceTo(p0).toFixed(2) };
+      check('hide and seek: with nowhere free beside a cover the helper sniffs where it stands, as it stands (no whole-body turn: a long one turned round stood across another one\'s cover, #210)',
+        !r.to && r.blocked === 4 && r.turn < 0.15 && r.moved < 0.2, r);
+    }
   }
 
   // a double tap on a find: the second tap is no wrong spot (the found one is glad); every tap answers, also at home
@@ -556,7 +570,7 @@ if (ON(6)) {
         const r = M.placeBehind(G, body, s0, { show: SHOW[2], side });
         if (!r) continue;
         a.model.group.updateMatrixWorld(true);
-        const m = softMeasure(G, a.model.group, 256, null, INNER);
+        const m = M.measure(G, a.model.group, 256, null, INNER); // (as the game measures: the passing creatures are no cover)
         edge.push({ X, sp: a.data.sp, side, ok: r.ok, f: +r.f.toFixed(3), inner: +(m.masked / m.px / PX_MIN).toFixed(2), all: +(m.vis / m.px / PX_MIN).toFixed(2) });
       }
     }
@@ -725,10 +739,12 @@ if (ON(9)) {
       const bb = freshBox(x.a.model.group), vs = [];
       for (let i = 0; i < 8; i++) vs.push(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).project(C));
       const mx = vs.reduce((m, v) => m + v.x, 0) / 8, my = vs.reduce((m, v) => m + v.y, 0) / 8;
-      const m = softMeasure(G, x.a.model.group, 256, null, INNER); // (what shows inside the picture less its edges: a sliver at the edge comes and goes with the camera's sway)
+      const m = M.measure(G, x.a.model.group, 256, null, INNER); // (as the game measures, the passing creatures no cover; what shows inside the picture less its edges: a sliver at the edge comes and goes with the camera's sway)
       return { id: x.a.data.id, mx: +mx.toFixed(2), my: +my.toFixed(2), underX: vs.some((v) => v.z < 1 && v.x > xr.x0 && v.y > xr.y0), vis: m.vis, inner: +(m.masked / m.px / PX_MIN).toFixed(2), placed: !!x.place };
     }); };
-  const fine = (x) => x.placed && Math.abs(x.mx) < 0.95 && Math.abs(x.my) < 0.95 && !x.underX && x.vis > 0 && x.inner >= 0.5;
+  // (inner: the game keeps one with half the least a place shows inside the edges, as it measured it the frame the screen
+  // turned; 2.5 s later the camera's sway has moved it: one kept at 0.50 measured 0.44–0.53, seed 8, #210's second review)
+  const fine = (x) => x.placed && Math.abs(x.mx) < 0.95 && Math.abs(x.my) < 0.95 && !x.underX && x.vis > 0 && x.inner >= 0.35;
   for (const [seed, w, h, w2, h2, four] of [[1, 1024, 768, 768, 1024], [2, 1024, 768, 768, 1024], [3, 1180, 820, 820, 1180, true], [4, 820, 1180, 1180, 820], [5, 1024, 768, 768, 1024, true], [1, 844, 390, 390, 844], [2, 844, 390, 390, 844, true], [3, 390, 844, 844, 390]]) {
     const H = await park({ seed, w, h, four }), { G, step } = H;
     setRung(G, 2);
@@ -751,6 +767,23 @@ if (ON(9)) {
   }
   check('hide and seek: the screen turns while he seeks (a tablet or a phone upright, or back, four grown-ups too): every hider still hidden ends up on the picture, none under the ✕ (as css/style.css places it at the new size), some of each showing inside the picture\'s edges, and he can still find them all',
     rows.every((r) => r.ok), { bad: rows.filter((r) => !r.ok), redone: rows.map((r) => r.redone) });
+
+  // the rim's things (sights._settle) settle for the new size before a hider is measured again: they settled up to 0.5 s
+  // later, and one measured before stood a sliver behind them (#210's second review: 1.24 of the least a place shows inside
+  // the edges at its recheck, 0.50 six frames later, never placed again)
+  {
+    const H = await park({ seed: 2 }), { G, step } = H; setRung(G, 2);
+    const R = { started: !!(await start(H)) }, log = [];
+    if (R.started) {
+      const g = P(G), S = G.sights, set0 = S._settle, rc0 = g._recheck;
+      S._settle = function (...x) { log.push('settle'); return set0.apply(this, x); };
+      g._recheck = function (...x) { const h = this.hiders.find((y) => y.place && !y.checked && !y.found); if (h) log.push('recheck'); return rc0.apply(this, x); };
+      try { resize(H, 768, 1024); step(0.5); } finally { S._settle = set0; g._recheck = rc0; }
+      R.order = log.slice(0, 4); R.settles = log.filter((x) => x === 'settle').length; R.rechecks = log.filter((x) => x === 'recheck').length;
+    }
+    check('hide and seek: the screen turns while he seeks: what stands round the rim settles for the new size before any hider is measured again (#210\'s second review)',
+      R.started && R.order?.[0] === 'settle' && R.settles === 1 && R.rechecks >= 2, R);
+  }
 
   // and turned while they count (#210's review): the spots were found for the old picture, and nobody is placed yet
   {
@@ -778,14 +811,23 @@ if (ON(9)) {
       const g = P(G); g.moved = g.hiders.length;
       resize(H, 768, 1024); step(2.5);
       const open = g.hiders.filter((x) => !x.found), vis = open.map((x) => softMeasure(G, x.a.model.group).vis), ti = vis.indexOf(Math.max(...vis)), t = open[ti], spot0 = t.spot;
+      for (const x of g.hiders) x.redo = 0; // (a turn starts its count afresh, as _resized does: the turn above may have used both)
       s.was = open.map((x) => x.redo ?? 0); s.vis = vis[ti];
+      // (and another one with 0.7 of the least a place may show inside the edges: more than half of it, so it stays, #210's
+      // review: one in the middle that shows a little less is no sliver at the edge)
+      const u = open.find((x) => x !== t); s.half = u ? open.indexOf(u) : -1;
       let n = 0;
-      M.setMeasure((G2, o, w, probe, mask) => { const r = softMeasure(G2, o, w, probe, mask); return o === t.a.model.group && mask?.x0 === -0.94 && !n++ ? { ...r, masked: 0 } : r; });
+      M.setMeasure((G2, o, w, probe, mask) => {
+        const r = softMeasure(G2, o, w, probe, mask);
+        if (mask?.x0 !== -0.94) return r;
+        if (o === t.a.model.group && !n++) return { ...r, masked: 0 };
+        return u && o === u.a.model.group ? { ...r, masked: 0.7 * PX_MIN * r.px } : r;
+      });
       try { g.recheck = true; g.turned = true; for (const x of open) x.checked = false; step(1); } finally { M.setMeasure(softMeasure); }
       Object.assign(s, { asked: n, redo: open.map((x) => x.redo ?? 0), ti, placed: !!t.place, spot: t.spot === spot0 ? 'the same' : 'another', phase: g.phase });
     }
-    check('hide and seek: after a turn, one of which only a sliver at the picture\'s edge shows (where the camera\'s sway takes it in and out of sight) is placed again; the others stay',
-      s.started && s.vis > 0 && s.asked >= 1 && s.placed && s.phase === 'seek' && s.redo.every((k, i) => k === s.was[i] + (i === s.ti ? 1 : 0)), s);
+    check('hide and seek: after a turn, one of which only a sliver at the picture\'s edge shows (where the camera\'s sway takes it in and out of sight) is placed again; the others stay (also one with 0.7 of the least a place shows inside the edges)',
+      s.started && s.vis > 0 && s.asked >= 1 && s.placed && s.phase === 'seek' && s.half >= 0 && s.redo.every((k, i) => k === s.was[i] + (i === s.ti ? 1 : 0)), s);
     // and lost beats "shows more" (#210's review): a turn in the dark, the round's re-placements used up, one that shows
     // far more than its record but only a sliver inside the edges is placed again, its record not just made what shows
     if (s.started) {
@@ -797,8 +839,17 @@ if (ON(9)) {
       // (the dark's own frames, as update() runs them but without the light: one placed a frame, else one measured again)
       try { g.phase = 'dark'; g.turned = true; g.moved = g.hiders.length; for (const x of open) x.checked = false; for (let k = 0; k < 60; k++) { const u = open.find((x) => !x.place); if (u) g._hide(u); else if (!g._recheck()) break; } } finally { M.setMeasure(softMeasure); }
       const L = { asked: n, redo: (t.redo ?? 0) - redo0, kept: t.place?.f > 0.8 };
+      // (and with its two re-placements used up: it keeps its place and its record, not what shows of the sliver, #210's
+      // second review: the ladder and the helper took it for an easy one)
+      if (t.place) {
+        const f0 = t.place.f, spot0 = t.spot; t.redo = 2; let n2 = 0;
+        M.setMeasure((G2, o, w, probe, mask) => { const r = softMeasure(G2, o, w, probe, mask); return o === t.a.model.group && mask?.x0 === -0.94 && !n2++ ? { ...r, vis: Math.round(r.total * 0.9), masked: 0 } : r; });
+        try { g.phase = 'dark'; g.turned = true; for (const x of open) x.checked = false; for (let k = 0; k < 60; k++) { const u = open.find((x) => !x.place); if (u) g._hide(u); else if (!g._recheck()) break; } } finally { M.setMeasure(softMeasure); }
+        Object.assign(L, { capped: { asked: n2, same: t.spot === spot0, f: t.place?.f, f0, redo: t.redo } });
+      }
       g.phase = 'seek';
-      check('hide and seek: one lost after a turn in the dark is placed again even when it shows far more than its record (lost comes first)', L.asked >= 1 && L.redo === 1 && !L.kept, L);
+      check('hide and seek: one lost after a turn in the dark is placed again even when it shows far more than its record (lost comes first); with its re-placements used up it keeps its place and its record',
+        L.asked >= 1 && L.redo === 1 && !L.kept && !!L.capped && L.capped.asked >= 1 && L.capped.same && L.capped.f === L.capped.f0 && L.capped.redo === 2, L);
     }
   }
 }
@@ -882,6 +933,37 @@ if (ON(10)) {
       third: B && { room: +B.mine.toFixed(4), most: +B.most.toFixed(4), last: +B.last.toFixed(4), inside: G.world.clamp(B.got.clone(), 0).distanceTo(B.got) < 0.05 } };
     check('hide and seek: walking back in with nowhere free along the fence, it goes where there is most room of all it tries, not to the spot another one walks to (nor to the last one tried, where a third walks)',
       R.started && R.from >= 2 && R.inside && A.mine >= A.most - 1e-9 && !!B && B.mine >= B.most - 1e-9 && B.last < B.most - 0.01 && R.third.inside, R);
+  }
+
+  // a baby with a boo-boo hidden far out walks slower (Actor._move: 0.62): the walk-in waits for it too, it is not let go
+  // on its way (#210's second review: the wait counted its walk at its full pace); and the ✕ in the frame between a
+  // re-placement's two (its place given up, the new one not yet chosen: in the dark one a frame) finds it hidden, not home
+  {
+    const H = await park({ seed: 2 }), { G, step } = H; setRung(G, 1);
+    const R = { started: !!(await start(H)) };
+    if (R.started) {
+      const g = P(G), b = g.hiders.find((x) => !x.found && x.place).a, rz = G.world.bounds.rz;
+      b.data.ouch = 'bump'; b.pos.set(0, 0, -(rz + 6)); step(0.1);
+      const from = b.pos.clone();
+      G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })); G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerup', { bubbles: true, pointerId: 7 }));
+      let k = 0; for (; k < 60 * 14 && G.parkGame; k++) { step(1 / 60); if (!R.walking && (g.walking ?? []).includes(b)) { R.walking = true; R.cap = +(g.walkCap ?? 0).toFixed(2); } }
+      R.let = +(k / 60).toFixed(2); R.slow = !!b.data.ouch; R.dist = +from.distanceTo(b.pos).toFixed(2);
+      R.atLine = +(b.inside?.() ?? b.pos).distanceTo(b.pos).toFixed(2); R.still = !b.target;
+    }
+    check('hide and seek: the ✕ with a baby with a boo-boo hidden far out: the walk-in waits for its slower walk; it gets to its line before the game lets go (#210\'s second review)',
+      R.started && R.walking && R.slow && R.dist > 3 && R.atLine <= 0.15 && R.still, R);
+  }
+  {
+    const H = await park({ seed: 3 }), { G } = H; setRung(G, 1);
+    const R = { started: !!(await start(H)) };
+    if (R.started) {
+      const g = P(G), h = g.hiders.find((x) => !x.found && x.place);
+      h.place = null; h.spot = null; h.peek = null; // (as _recheck gives it up; the same frame or the next places it again)
+      g.leave(false, 'x');
+      R.cameOut = !!h.cameOut; R.found = !!h.found;
+    }
+    check('hide and seek: the ✕ in the frame where a hider\'s place was given up and not yet chosen again: it counts as hidden (comes out from where it is), not as already home (#210\'s second review)',
+      R.started && R.cameOut && R.found, R);
   }
 }
 

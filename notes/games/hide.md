@@ -93,7 +93,8 @@ the measuring and the game). Tests: `tools/sim/hide.test.mjs` (the rules in node
 - **Leaving**: the red ✕, or 2½ minutes without a tap: whoever is still hidden stands up, waves and giggles, the ones
   already home wave, and after about 2 s everything is as before (the dinosaurs free and walking back inside the fence, the props gone,
   mode `'play'`). Night ends it at once. One that hid outside the fence first walks back in, still the game's,
-  and the game lets go once they are there (after the longest walk and 1.5 s, 5 to 10 s: `_walkIn`; #210: one 5.8 m out
+  and the game lets go once they are there (after the longest walk at its own pace, a boo-boo's slower one too (0.62,
+  `Actor._move`; #210's second review), and 1.5 s, 5 to 10 s: `_walkIn`; #210: one 5.8 m out
   let go at 5 s, still walking beside another, and they shoved apart; #183: let go far out, the fence slid it in at up to
   18 times walking speed). Its walk ends on the line it would come back in to once let go (`Actor.inside`, comeBackIn's:
   its body's width and a step inside the fence; it arrives within 0.1 m of it, comeBackIn walks on only above 0.3: #210,
@@ -309,11 +310,23 @@ most per hider per change), also while he seeks (the picture jumped anyway). Bef
 left a hider's middle at −1.04 (off the left edge), a phone turned upright two at −1.86 and −2.12 with nothing of them
 showing; he could not find them but by the hints. `tools/sim/hide.test.mjs` part 9. "A sliver at the edge": less than
 half of the least a place may show (rule 5) lies inside the picture less its outer 3 % each side (`INNER`; the strip and
-the ✕ at the top have their own rule, `covered()`). The camera sways ±0.12 m across and ±0.06 m up all the time, so a
-sliver there comes and goes (#210, a node park: 82 px when measured, none 2.5 s later; the rule used to be "nothing
-shows"). Half, not all of it: a small hider in the middle that shows a little less is no sliver, and moving it in full
-view while he seeks would be worse (#210's review). The placing counts only what shows inside `INNER` too, so one placed
-again goes where it shows. A turn while they gather or count needs nothing more: the camera snaps to the new view, and
-they are placed in the dark for that picture (the spots were found for the old one, so one off the new picture shows
-nothing inside `INNER` and is passed over; node part 9, four screens turned while they count). No park has the case since the node parks changed, so
-part 9 checks the rule with a measure that says so.
+the ✕ at the top have their own rule, `covered()`). The rule used to be "nothing shows" (#210, a node park: 82 px when
+measured, none 2.5 s later). In the one case traced since (#210's second review, seed 8, a tablet turned upright) the
+drop came from what stands round the rim (`sights._settle`): it settled for the new size up to 0.5 s after the turn,
+when its every-0.5 s check came round, and a hider measured before stood a sliver behind it (1.24 of the least a place
+shows inside `INNER` at its recheck, 0.50 six frames later, never placed again). Now `_resized` asks it to settle at
+once (`sights.relayout()`), before anybody is measured again; node part 9 checks the order. The camera's sway (±0.12 m
+across, ±0.06 m up) moves a sliver by about ±0.1 of that least share (0.44–0.53 over 1.5 s for one kept at 0.50).
+Half, not all of it: a small hider in the middle that shows a little less is no sliver, and moving it in full view while
+he seeks would be worse (#210's review). Lost comes before "shows more" in the dark; and one whose two re-placements are
+used up keeps its place and its record, not what shows of the sliver, which says nothing of how hard it is (#210's
+second review: the ladder and the helper took it for an easy one).
+In the placing (rule 5) only the pixel floor counts inside `INNER` (`pin`); the share itself (`f`, the aim, `SHOW_MIN`,
+the "shows more" rule) counts everything that shows. So a place where the floor's pixels lie only in the outer band is
+not fair, and one placed again goes where its floor shows. A turn while they gather or count needs nothing more: the
+camera snaps to the new view and they are placed in the dark for that picture; a spot whose middle is off the new
+picture only scores worse (+1), and the recheck's `covered()` passes over a hider whose middle is off it. Node part 9
+turns four screens while they count and checks the outcome; it passes without the `INNER` floor too, so part 6's
+"cover at the picture's edge" is what tests that floor (a prop moved to the picture's edge, every hider placed by it).
+No park has a sliver after a turn since the node parks changed, so part 9 checks the rule with a measure that says so
+(also one with 0.7 of the least share inside the edges, which stays).

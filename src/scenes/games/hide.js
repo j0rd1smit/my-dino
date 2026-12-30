@@ -492,6 +492,7 @@ export class HideSeek {
    */
   _resized() {
     this._snapCam();
+    this.game.sights?.relayout?.(); // (the rim's things settle for the new size now, before anybody is measured again: #210's second review)
     if (this.phase !== 'dark' && this.phase !== 'seek') return; // (before: they hide in spots in view; after: nobody hides)
     for (const h of this.hiders) { h.checked = false; h.redo = 0; }
     this.recheck = true; this.turned = true;
@@ -706,8 +707,10 @@ export class HideSeek {
     // later); twice at most)
     // (half the least a place may show there: one in the middle that shows a little less than that is no sliver at the edge,
     // and moving it in full view would be worse; #210's review)
-    const lost = this.turned && (covered(this.game, h.a) || r.masked < 0.5 * PX_MIN * r.px) && (h.redo ?? 0) < 2;
-    const more = !lost && this.phase === 'dark' && now > 1.25 * h.place.f; // (lost first: one under the ✕ that shows more keeps no place; #210's review)
+    const sliver = this.turned && (covered(this.game, h.a) || r.masked < 0.5 * PX_MIN * r.px), lost = sliver && (h.redo ?? 0) < 2;
+    // (lost first: one under the ✕ that shows more keeps no place, #210's review; and one its re-placements used up keeps its
+    // place and its record: what shows of a sliver at the edge is no measure of how hard it is, #210's second review)
+    const more = !sliver && this.phase === 'dark' && now > 1.25 * h.place.f;
     if (more && (Math.abs(now - this.show) <= 0.06 || this.moved >= this.hiders.length)) h.place.f = now;
     else if (lost || ((now < 0.75 * h.place.f || more) && this.moved < this.hiders.length)) {
       if (lost) h.redo = (h.redo ?? 0) + 1; else this.moved++;
@@ -752,7 +755,7 @@ export class HideSeek {
       const [s, at] = tries.find(([, q]) => { body.set(q.x, q.z, q.heading); a.model.group.updateMatrixWorld(true); return !covered(G, a); }) ?? [null, stand];
       best = { s, r: { ...at, f: 1, ok: false }, peek: { top: 1, shows: false } };
     }
-    h.spot = best.s; h.place = best.r; h.peek = best.peek;
+    h.spot = best.s; h.place = best.r; h.peek = best.peek; h.hid = true;
     body.set(best.r.x, best.r.z, best.r.heading);
     for (const k in a.model.pose) a.model.pose[k] = 0;
     a.model.pose.crouch = 1; a.model.snap();
@@ -1056,8 +1059,11 @@ export class HideSeek {
     this._dark?.classList.remove('on');
     if (now) { this._release(); return; }
     let late = 0;
-    const home = this.hiders.filter((h) => h.found || !h.place); // (the ones already home, or not hidden yet)
-    for (const h of this.hiders) if (!h.found && h.place) {
+    // (hid: placed once this round; one between a re-placement's two frames has no place, and is no one at home: #210's
+    // second review)
+    const hidden = (h) => !h.found && (h.place || h.hid);
+    const home = this.hiders.filter((h) => !hidden(h)); // (the ones already home, or not hidden yet)
+    for (const h of this.hiders) if (hidden(h)) {
       const a = h.a;
       h.found = true; h.cameOut = true; a.peekTop = null; a.model.pose.crouch = 0; a.faceCamera(); // (cameOut: from its cover, not the row: _walkIn)
       this._after(0.2 + late * 0.2, () => { a.play('wave', true); a.say('giggle'); if (h.spot) this._wiggle(h.spot); });
@@ -1091,7 +1097,8 @@ export class HideSeek {
       // looked for at a spot that was not its last, #210)
       const p = a.inside?.() ?? W.clamp(a.pos.clone(), a.radius + 0.6);
       const back = this._roomy(a, p);
-      if (back.distanceTo(a.pos) > 0.05) { far.push(a); cap = Math.max(cap, a.pos.distanceTo(back) / Math.max(0.3, a.walkSpeed ?? 1) + 1.5); a.goTo(back, { arrive: 0.1, then: () => a.setState('idle') }); }
+      // (cap: the longest walk at its own pace, a boo-boo's slower one too (Actor._move: 0.62), and 1.5 s; #210's second review)
+      if (back.distanceTo(a.pos) > 0.05) { far.push(a); cap = Math.max(cap, a.pos.distanceTo(back) / Math.max(0.3, (a.walkSpeed ?? 1) * (a.data?.ouch ? 0.62 : 1)) + 1.5); a.goTo(back, { arrive: 0.1, then: () => a.setState('idle') }); }
     }
     if (!far.length) { this._release(); return; }
     this.walking = far; this.walkT = 0; this.walkCap = Math.min(10, cap);
