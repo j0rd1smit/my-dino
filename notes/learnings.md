@@ -3100,15 +3100,27 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   mistake". A node check of the real game with that child failed; a sign for it (`gaveUp`, QUIT) fixed it (the tests'
   review B), at first too broadly: it beat the owner's "wrong game" in the first 10 s, and moved a child doing well
   down for one last puff. A new sign must be checked against every rule it can override, not only the case it was made
-  for; and the sim must model the narrowed sign too (criterion 5 then failed: 12.7 %).
+  for; and the sim must model the narrowed sign too (criterion 5 then failed; its 12.7 % was one noisy seed, below).
 - **A sim criterion must measure what the game can promise.** Criterion 5 counted every leave; the leaves that kept it
-  red (11.7 % with the back-to-back rule) carried no sign the game can see, and by the owner's rule a leave with no sign
+  red carried no sign the game can see, and by the owner's rule a leave with no sign
   is bored. Narrowing a rule further to pass it would have broken that rule. The criterion now counts leaves with a
   visible sign that did not move him down, and prints the all-leaves number beside it. Such a guard can be near
   unbreakable (0–1 % with parts of the rule switched off): name the checks that pin the parts (skill.md "The quitter").
 - **A guard that cannot fail measures the wrong thing** (the review of 537a271). "His level not lower" counted the
   smallest move, so mutants that made a struggled game move him 5 % as far stayed green. Count what the child meets (the
   rung he plays next), add a regression limit on the raw number, and run the mutants against the criterion itself.
+- **A limit on a simulated number needs its noise measured first** (the review of 858cfa6). The quitter's "three
+  leaves in a row" at 300 runs has an sd of about 2 points, and every simulated child drew from one stream, so any change
+  before him redrew his games: unchanged code read 8.0–17.0 % over seeds 1–20, and a 15 % limit set from one reading
+  (14.0 %) was a coin toss in CI. The stories told with it (12.7 → 11.7 % "from the back-to-back rule", "the limit
+  catches every mutant") were seed artifacts. Now each child has its own stream, the quitter runs 3000 times, and the
+  limit is the mean of 20 seeds plus three sd: a coarse alarm, which says which parts it guards and which a node check
+  pins instead. Before quoting a sim number or a mutant's effect, run it on several seeds.
+- **"So far" misses the step he is on.** Mistakes allowed for the steps done made one slip after his first right step
+  "too hard" (who is it, the jigsaw, a hide-and-seek search): his first right step had earned one allowance, the slip
+  belonged to the next. Count the step he is on too (E × min(1, progress + unit); hide and seek: the hider he seeks).
+  And an allowance per success in a window ("three wrong beyond those of the finds in 30 s") grows with how well he does
+  until it never fires: count the burst since the last success instead.
 - **"Doing well" must be the game's own expectation, not a share.** "Under 60 % done or as many misses as hits" called a
   normal hide-and-seek search (empty covers are how he searches) and any song before its third tune (progress moves a
   tune at a time) too hard. The level rule already knows what a rung allows (`spec.E`); use it, per game where the game
