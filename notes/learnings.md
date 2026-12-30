@@ -2264,6 +2264,15 @@ renderer next time), and never cache a picture that is empty or has the same pix
 A failure is drawn blank (better nothing than the wrong thing) and tried again on the next ask. Checked in the full
 suite (section `timers`) and by rendering all 194 pictures without a false alarm.
 
+**Every render that ends up on screen goes through the guard (#183, 30 Dec 2026).** The guard is only as wide as its
+key: `snapshot` checks for a stale copy only when `_key` is set, so a game that calls `icons.snapshot` itself (spot the
+difference's dinosaurs, the jigsaw's pictures) was unguarded. Set `_key` (a name for what the picture shows) around each
+call, check `icons.failed` and retry once, as `_cached` does. A node check can fake the pixels: give each render of the
+stub renderer a name that a copy carries and a clear empties, and fill `getImageData` from it, with a well-mixed colour
+per name: with neighbouring colours ("render 1", "render 2") spot the difference's hat-size loop saw "no hat" and drew
+again, which hid the stale copy the check was meant to catch (the old code passed). An unguarded render that comes
+just after another unguarded one is still unseen: the guard compares with the last keyed picture only.
+
 ## Cosmetic leftovers: the balloon, the tutu, the hoop, the volcano (#159, #165–#167, 28 Dec 2026)
 
 - **Behind the head, seen from the front, reads as through it** (#159). The balloon's string on a Brachiosaurus was

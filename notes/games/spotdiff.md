@@ -4,7 +4,7 @@ A game at the games table, only in the lab (`/?try=games`, the picture with two 
 **together** (`turns: false`, a game alone: no opponent on the screen): he looks, the dinosaur at the table cheers each
 find and helps when he is stuck; the end is the table's party for both. Code: `src/scenes/games/spotdiff.js` (the game)
 and `src/scenes/games/spotdiff-pic.js` (the paintings and their differences: `deal`, `prepare`, `draw`, `spot`); its rules
-are node tests: `tools/sim/spotdiff-table.test.mjs` (and `spotdiff-sleep`); what needs a page: `tools/smoke-games-spotdiff.mjs`.
+are node tests: `tools/sim/spotdiff-table.test.mjs` (and `spotdiff-sleep`, `spotdiff-render`); what needs a page: `tools/smoke-games-spotdiff.mjs`.
 
 **Play test 2** (owner, 28 Dec 2026): "the found circle can obscure other small things that still need to be found (a
 small flower)" (fixed: 71ef0c4, the ring is tight round the thing, a tap goes to one still to find first); "the
@@ -55,6 +55,15 @@ no place at all had one would a lower rung's painting come, and the game then co
   trumpet, stomp, sit up, look, paw, sleep: asleep it lies in a low wicker basket under its body and tail, its head over the rim, with "z z Z" by its head, and no hat, balloon or wings (each made its picture taller and the basket hid a low head; no hat difference on a sleeper either), since play test 3,
   where lying flat it looked legless) as 3-D models rendered flat; one of his own about half the time, in what he
   gave it to wear; the others plain; babies and grown-ups.
+  **Their renders go through the icons' stale-picture guard** (#183, as `_cached` and who is it's side views do): each
+  snapshot is keyed (`spot:<sp, seed, stage, pose, outfits>#<picture>[@<hat size>]`), so a render with the same pixels
+  as the last, different picture (a GPU that silently drew nothing: the copy holds the last one) is a failure. A failed
+  one is drawn once more; failed twice, the dinosaur is drawn in neither picture and not kept (the next painting with it
+  tries again): better nothing than a stale copy that hides a hat difference (the plain one a copy of the dinosaur
+  before) or shows one kind twice in a swap, and never one picture of a pair alone. Checked with pretend pixels in node
+  (`tools/sim/spotdiff-render.test.mjs`); in a page 40 paintings (109 dinosaurs, 8 hat differences) gave no false
+  alarm. If every render keeps failing (a broken renderer), that painting has no dinosaurs, and a dinosaur's difference
+  then cannot be seen (its circle still counts a tap). The jigsaw's pictures still skip the guard (`jigsaw-pic.js`).
 
 ## The kinds of difference
 Each has a difficulty: the kind (missing, colour 0; hat, another thing, big/small 1; facing the other way, a number 2;
