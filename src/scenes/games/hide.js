@@ -650,7 +650,9 @@ export class HideSeek {
     const h = this.hiders.find((x) => x.a === a);
     if (h && h.place && !h.found && (this.phase === 'dark' || this.phase === 'seek')) { // lying low behind its spot, eyes open, a tail that cannot keep still (a peek lifts it over this: emotes.js peekout)
       P.crouch = 1; P.tailWag = h.wag > 0 ? 1 : 0.18;
-      if (h.lift > 0) { P.tailLift = 1; h.lift -= dt; } // (the ladder's giggle and a warmer: its tail goes up over the cover)
+      // (the ladder's giggle and a warmer: its tail goes up over the cover; not while it peeks: the peek's check under the ✕,
+      // _peekUnderX, measures it with its tail down (#210; a probe of 72 hiders found none under it either way))
+      if (h.lift > 0) { if (!(a.emote && (a.emoteName === 'peekout' || a.emoteName === 'peekwave'))) P.tailLift = 1; h.lift -= dt; }
       if (h.wag > 0) h.wag -= dt;
     }
   }

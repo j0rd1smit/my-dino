@@ -792,20 +792,20 @@ if (ON(12)) {
     if (!(await start(H))) { rows.push({ seed, w, failed: true }); continue; }
     const g = P(G), xr = big ? { x0: ((xbig.left - 24) / w) * 2 - 1, y0: 1 - ((xbig.bottom + 24) / h) * 2 } : cssX(w, h), C = G.camera, open = g.hiders.filter((x) => !x.found);
     const r = { seed, w, big: !!big, hiders: open.map((x) => ({ id: x.a.data.id, sp: x.a.data.sp, n: 0, under: 0 })) };
-    open.forEach((x) => { x.a.peekTop = x.peek?.top ?? null; x.a.play('peekwave', true); });
+    open.forEach((x) => { x.a.peekTop = x.peek?.top ?? null; x.lift = 2.5; x.wag = 2.5; x.a.play('peekwave', true); }); // (its tail up just before, as after a giggle or a warmer: it comes down for the peek, #210)
     for (let k = 0; k < 60 * 4; k++) {
       step(1 / 60);
       open.forEach((x, i) => {
         if (x.a.emoteName !== 'peekwave' || !x.a.emote) return;
-        const o = r.hiders[i]; o.n++;
+        const o = r.hiders[i]; o.n++; o.lift = Math.max(o.lift ?? 0, x.a.model.pose.tailLift ?? 0);
         const bb = freshBox(x.a.model.group);
         for (let j = 0; j < 8; j++) { const v = new THREE.Vector3(j & 1 ? bb.max.x : bb.min.x, j & 2 ? bb.max.y : bb.min.y, j & 4 ? bb.max.z : bb.min.z).project(C); o.x1 = Math.max(o.x1 ?? -9, +v.x.toFixed(2)); o.y1 = Math.max(o.y1 ?? -9, +v.y.toFixed(2)); if (v.z < 1 && v.x > xr.x0 && v.y > xr.y0) { o.under++; break; } }
       });
     }
-    r.ok = r.hiders.length >= 3 && r.hiders.every((o) => o.n > 30 && o.under === 0); r.xr = xr;
+    r.ok = r.hiders.length >= 3 && r.hiders.every((o) => o.n > 30 && o.under === 0 && o.lift === 0); r.xr = xr;
     rows.push(r);
   }
-  check('hide and seek: the long peek with a wave (the ladder\'s fourth step), every frame of it, on two phones and a tablet with four grown-ups: no hider reaches under the ✕ (as css/style.css places it; and one three times its size)',
+  check('hide and seek: the long peek with a wave (the ladder\'s fourth step), every frame of it, on two phones and a tablet with four grown-ups: no hider reaches under the ✕ (as css/style.css places it; and one three times its size), and a tail raised just before comes down for it (the peek is measured with it down, #210)',
     rows.every((r) => r.ok), { bad: rows.filter((r) => !r.ok) });
 }
 
