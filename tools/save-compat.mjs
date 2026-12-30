@@ -271,6 +271,29 @@ for (const file of files) {
     `an old level does not land on its rung of the longer ladder: ${JSON.stringify({ a, b, c, kept, newer, plain, fresh })}`);
 }
 
+// a park from before the longer ladders (#189 step 6; tools/fixtures/save-v7-levels.json: his levels of the games alone
+// on their first ladders, with no version): each game alone's record opens on the rung its OLD_TO_NEW gives (the table's
+// clean, with the game's own spec, as the table and the park's hide and seek do), its last rung, cap and quit rung too;
+// its next game is dealt from there (the gallop: at most his last rung + 2 after one clean game); a second clean keeps it.
+// Who is it's own record (the lab's level, on the first ladder) stays as it was, and its start maps it
+{
+  const SK = await import(resolve(root, 'src/dino/skill.js'));
+  const old = JSON.parse(readFileSync(resolve(root, 'tools/fixtures/save-v7-levels.json'), 'utf8')), now = sanitize(migrate(JSON.parse(JSON.stringify(old))));
+  const W = (await import(resolve(root, 'src/scenes/games/whois.js'))).default;
+  const games = { whois: { spec: W.skill, map: [1, 3, 5, 6, 9, 10, 11] } };
+  const rnd = ((z) => () => ((z = (z * 16807) % 2147483647) / 2147483647))(7), bad = [];
+  for (const [k, { spec, map }] of Object.entries(games)) {
+    const was = old.games.lv[k], a = SK.clean(now.games.lv[k], 0, spec), want = SK.remap(was.lv, map);
+    const ok = spec.v >= 2 && Math.abs(a.lv - want) < 1e-3 && a.lv > was.lv && a.last === map[was.last] && (was.cap == null || a.cap === map[was.cap]) && (was.quit == null || a.quit === map[was.quit])
+      && a.v === spec.v && a.n === was.n && same(a.ys, was.ys) && same(SK.clean(JSON.parse(JSON.stringify(a)), 0, spec), a);
+    const r = SK.pick(JSON.parse(JSON.stringify(a)), spec, was.day, rnd).rung;
+    if (!ok || r < a.last - 1 || r > a.last + SK.upTo(a.run)) bad.push({ k, was, a, want, r });
+  }
+  const wr = W.clean(old.games.whois);
+  check(!bad.length && wr.level === 3 && W.skill.start(now.games) === 6 && W.skill.start({}) === 0 && W.clean({ level: 12 }).level === 6,
+    `an old level of a game alone does not land on its rung of the longer ladder: ${JSON.stringify({ bad, wr, start: W.skill.start(now.games) })}`);
+}
+
 // the later sights (#109): which have arrived (known ids only, once each, in their order) and when the last came are kept and
 // travel with a link; a park from before has none, and its clock starts at its own play time (not at 0: no flood of arrivals)
 {

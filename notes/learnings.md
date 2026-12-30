@@ -3289,3 +3289,23 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   skill.js keeps that rule for the games alone, but the table's `_level` hold never read `sig.random`, so mashing at
   tic-tac-toe or connect four moved the rung 0 → 1. A rule the notes give "to every game" needs a check in each place
   that applies it.
+
+## The longer ladders, game by game: what the checks taught (#189 step 6, 30 Dec 2026)
+
+- **A sim that leaves out the game's own adjust measures a different game** (again, as memory's lesson above).
+  `tools/whois-sim.mjs` never applied who is it's `SKILL.adjust` (a game with two digs scaled to one dig's time, a wrong
+  pick never up) nor its played well. On 7 rungs it did not matter; on 15 the detail child stalled at rung 11, its
+  two-dig games "slow". With the table's own steps in the sim he reaches 14 by game 18. A sim of a game alone has to
+  run `adjust` and `playedWell` as `table.js` does.
+- **Two seeded generators can line up.** The slow random picker of `whois-rules.test` drew his picks from a minstd
+  stream (`z × 16807 mod 2³¹ − 1`) while the game dealt from the harness's mulberry32. With the floor at 2 pictures,
+  park 3's picks fell on the right picture in 12 rounds of 13, and the "random" picker climbed to rung 3. Nothing in
+  the game was wrong. A test's "random" child gets its own mulberry32 seeded apart from the park, and a check that
+  fails because a model player got lucky is a test bug.
+- **A test that draws with the game's own helper cannot see that helper drop a knob.** The dig's bone count in node
+  rebuilds the drawing with `whois.js` `digArgs`; a mutant that drew every skeleton grown-up and facing right passed,
+  because the test's copy did the same. The test now takes the mirror and the stage from the deal itself, and the box's
+  size is checked on its own in `whois-sim.mjs`.
+- **Moving every old rung to a new number moves every test that named one.** "Rung 5 has 4 pictures", "a new save
+  plays 3 pictures", "four = [5, 6]": each was a fact about the first ladder. Checks now say what they mean (the rungs
+  with 4 rounds, the first rung with a look-alike) or name the rung through `OLD_TO_NEW`.

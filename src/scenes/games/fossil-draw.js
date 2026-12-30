@@ -6,10 +6,11 @@
 // under it, the sand over it and the soft brush that digs. Every drawing command carries the body part it belongs to
 // (head, neck, back, tail, legs, arms, feet), so a game can ask how much of the telling part shows, leave bones out, or
 // put a boulder over a part that does not tell.
-import { SPECIES } from '../../dino/species.js';
+import { SPECIES, applyAge } from '../../dino/species.js';
 import { mulberry32 } from '../../engine/rng.js';
 
 const DEG = Math.PI / 180;
+const AGE = [0, 0.5, 1]; // (a stage's age: baby, kid, grown-up, as dino/model.js STAGE_AGE)
 export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -32,10 +33,12 @@ function curve(st, sub = 6) {
  * The bones of a species as drawing commands: { back, front } (back: the far legs and the far row of plates, drawn a shade
  * darker behind the rest). Each: { k: 'cap', a, b, r, r2 } a tapered rod; { k: 'bone', a, b, r } a long bone with knobbly
  * ends; { k: 'ell', x, y, rx, ry, rot }; { k: 'poly', pts }; { k: 'rib', p0, p1, p2, w } a curved rod; cut: true cuts a hole.
+ * stage: 2 a grown-up's, 1 a kid's, 0 a baby's (#189: the body's own shape at that age, species.js applyAge: a bigger
+ * skull, a shorter neck and tail, thicker bones, the horns, crests and plates still growing).
  */
-export function skeleton(sp) {
+export function skeleton(sp, stage = 2) {
   const tag = (arr, from, part) => { for (let i = from; i < arr.length; i++) arr[i].part ??= part; };
-  const S = SPECIES[sp] ?? SPECIES.trex;
+  const base = SPECIES[sp] ?? SPECIES.trex, S = stage === 0 || stage === 1 ? applyAge(base, AGE[stage]) : base;
   const st = S.spine.map((s) => [s[0], s[1], s[2], s[3], s[4] ?? s[3]]);
   const sp5 = curve(st);
   const ring = (f) => { const [z, y, w, ht, hb] = sp5.at(f); return { z, y, w, ht, hb }; };
@@ -292,12 +295,14 @@ const TONE_BACK = { edge: '#5a3d22', fill: ['#d9c89f', '#c3ad80'], shade: '#9c80
  *   drop    the share of the bones (drawing commands) left out ("an old broken fossil"); never the skull's outline, and
  *           of the key part only keepKey of it may go (0: none);
  *   key     the telling part ('head' | 'neck' | 'back' | 'tail' | 'legs' | 'arms' | 'feet'): its bones are also drawn
- *           white into keyMask (the same size), so a game can count how much of THAT part shows.
+ *           white into keyMask (the same size), so a game can count how much of THAT part shows;
+ *   mirror  the other way round, head to the left (turned about the box's middle; #189);
+ *   stage   a kid's (1) or a baby's (0) skeleton instead of a grown-up's (2; #189).
  * Returns { canvas, keyMask, head: [x, y] (the skull, px), box: the bones' bounding box in px [x0, y0, x1, y1], scale, xf }.
  */
 export function drawSkeleton(sp, W, H, box, o = {}) {
-  const { tilt = 0, upside = false, crop = false, drop = 0, key = null, keepKey = 1, rnd = Math.random } = o;
-  const sk = skeleton(sp), b = boundsOf(sk), out = canvas(W, H);
+  const { tilt = 0, upside = false, crop = false, drop = 0, key = null, keepKey = 1, rnd = Math.random, mirror = false, stage = 2 } = o;
+  const sk = skeleton(sp, stage), b = boundsOf(sk), out = canvas(W, H);
   if (drop > 0) { // (whole bones go, never the skull's outline (the biggest poly of the head) or a hole without its bone)
     const skull = sk.front.filter((c) => c.part === 'head' && c.k === 'poly').sort((x, y) => y.pts.length - x.pts.length)[0];
     const gone = (c) => !c.cut && c !== skull && rnd() < (c.part === key ? drop * keepKey : drop);
@@ -311,6 +316,7 @@ export function drawSkeleton(sp, W, H, box, o = {}) {
   const ox = cut ? box[0] + box[2] / 2 + s * (bw / 2) - s * b.x1 : cx - s * (b.x0 + b.x1) / 2, oy = cy + fy * -s * (b.y0 + b.y1) / 2;
   // (x, y) → scaled, y flipped (or not), then turned by tilt about the box's middle: [a b c d e f] of setTransform
   const xf = [c * s, si * s, -si * fy * s, c * fy * s, cx + c * (ox - cx) - si * (oy - cy), cy + si * (ox - cx) + c * (oy - cy)];
+  if (mirror) { xf[0] = -xf[0]; xf[2] = -xf[2]; xf[4] = 2 * cx - xf[4]; } // (x → 2·cx − x after it all: the same bones, head to the left)
   paintBone(out, sk.back, xf, TONE_BACK, rnd);
   paintBone(out, sk.front, xf, TONE_FRONT, rnd);
   const P = (x, y) => [xf[0] * x + xf[2] * y + xf[4], xf[1] * x + xf[3] * y + xf[5]];

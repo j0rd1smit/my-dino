@@ -19,7 +19,7 @@ the same model, turned and not trimmed: `dinoSide()`), so he has to know the fri
 round: one mystery, three colour pictures he knows (his own first, in their outfits), not one colour picture and four shadows.
 
 ## How it plays
-- A game is **3 rounds** (4 at levels 5–6): quick clues and **digs**: one to all of the rounds are digs, at random rounds (play test 3: "the order seems fixed … this should be random … not just a random location also a random amount, sometimes 1/3 sometimes 2/3"; it was two quick clues, then the dig). The table's
+- A game is **3 rounds** (4 from rung 10): quick clues and **digs**: one to all of the rounds are digs, at random rounds (play test 3: "the order seems fixed … this should be random … not just a random location also a random amount, sometimes 1/3 sometimes 2/3"; it was two quick clues, then the dig). The table's
   **shared row of rings** at the top of the board counts the rounds (`T.progress(found, rounds)`, the same row in every game
   alone; wave 1 had a row of its own with the found dinosaur's picture in its ring and a bone on the last: dropped for the
   one shared look).
@@ -38,7 +38,8 @@ round: one mystery, three colour pictures he knows (his own first, in their outf
   gets a little easier (the bush slides aside, the peeker comes further out, the close-up zooms out, a mirrored shadow turns
   the right way; in the dig a sparkle and a pawful on the telling part); and the wrong one's own side shadow pops up small in
   the corner for 1.7 s ("that one has plates, this one has none"). The friend looks at the dimmed one, back at the clue, and
-  tilts its head ("look again"): never a head shake at him. With 3 pictures he is always done in 3 taps.
+  tilts its head ("look again"): never a head shake at him. With 3 pictures he is always done in 3 taps (2 at the floor's
+  2 pictures).
 - **Stuck** (the table's hint ladder, #192, README "Hints": 20 s untouched, or 40 s of his time without a find): the right
   picture glows and wiggles and the friend looks at it; 15 s later it peeks at it; 20 s later its footprints walk there;
   25 s later it picks it with him (its footprint on it: a helped round). In the dig before the pictures each rung is the
@@ -52,8 +53,8 @@ round: one mystery, three colour pictures he knows (his own first, in their outf
 | `shadow` | the whole animal side on, dark, standing on the grass in a sunny frame | (its own shadow beside it) |
 | `mirror` | the same, head to the left | turns the right way |
 | `baby` | a baby's shadow (stage 0: big head, short legs, the same horns and plates) | – |
-| `bush` | a shadow with a painted bush in front: light (level 2–3) over the part farthest from the telling one; heavy (4+) up to the telling part, a little over it | the bush slides aside |
-| `peek` / `peekTail` | the dinosaur in the shade behind a rock (grey, shaded: colour would give it away), sliding out head first (level 3) or tail first (4+: the telling part comes last) | it comes 20 % further out |
+| `bush` | a shadow with a painted bush in front: light (rungs 4–8) over the part farthest from the telling one; heavy (9+) up to the telling part, a little over it, and either side of it; bigger at the top rung | the bush slides aside |
+| `peek` / `peekTail` | the dinosaur in the shade behind a rock (grey, shaded: colour would give it away), sliding out head first (rungs 6–8) or tail first (9+: the telling part comes last) | it comes 20 % further out |
 | `close` | a close-up of the telling part only (2.5×) | zooms out |
 | `dig` | the skeleton under sand (below) | a sparkle and a pawful on the telling part |
 A sheet of all 16 side views, shadows and baby shadows was checked before building (lab session scratchpad,
@@ -77,43 +78,65 @@ projected with the snapshot's camera and kept with it, for the bush, the close-u
   sand (0.21 a dab at the brush's middle: three or four rubs a spot; the fossil dig had 0.27 to 70 %). Measured with random
   finger strokes a third of the patch long (lab scratchpad `whois-tools/digtime.mjs`): 13–19 strokes to the pictures on a
   tablet and a phone, so about 15–25 s of digging, and the round with the pick and the 4 s finale about 25–35 s. Not yet
-  timed with a real child. Harder levels make it a question of looking: tilted (±8°, ±15°, ±35°), 15 % then 25 % of the bones missing ("an
-  old broken fossil"; never the skull's outline; of the telling part at most a third as much), **on its back** with the
-  legs up, or a **boulder** over a part that does not tell (it cannot be dug: its bones are not counted).
-- The choices of a dig are dealt **one level easier** (a skeleton has no body outline; the plain two-legged ones look alike).
+  timed with a real child. Harder levels make it a question of looking: tilted (±8°, ±15°, ±35°), 15 % then 25 % then
+  35 % of the bones missing ("an old broken fossil"; never the skull's outline; of the telling part at most a third as
+  much), **on its back** with the legs up, or a **boulder** over a part that does not tell (it cannot be dug: its bones are
+  not counted). From rung 2 (#189) **anywhere in the patch** (its middle up to 12 % of the patch off centre, 85–100 % of
+  the size, never out of the patch: `whois.js` `digArgs`) and **either way round** (head left or right: the same bones
+  turned about the box's middle, `fossil-draw.js` `drawSkeleton({ mirror })`); from rung 7 a **kid's skeleton**, from 12 a
+  **baby's** (`skeleton(sp, stage)`: the body's own shape at that age, `species.js` `applyAge`, as the 3-D bodies grow: a
+  bigger skull, a shorter neck and tail, thicker bones). At rung 0 the dig is whole, upright and in the middle.
+- The choices of a dig are dealt **a rung easier** (a skeleton has no body outline; the plain two-legged ones look alike):
+  each rung names the rung whose pictures its dig deals (`dig.choices`; the first ladder's "one level easier", kept for its
+  rungs where they went).
 
-## The ladder (whois-deal.js `LEVELS`; one new difficulty per step)
-| Lv | Pictures | Look-alikes | Quick clues | Dig |
+## The ladder (whois-deal.js `LEVELS`; one new difficulty per step; 15 rungs since #189)
+From a 3-year-old's first game to a grown-up's (notes/games/pt3/levels.md 3.1). The first ladder's 7 rungs (0–6) are rungs
+1, 3, 5, 6, 9, 10 and 11, each as it was but for the new knobs below it (`OLD_TO_NEW`; a record of the first ladder keeps
+its difficulty: dino/skill.js `clean`).
+| Rung | Pictures | Look-alikes | Quick clues | Dig (its pictures: the rung's in brackets) |
 | --- | --- | --- | --- | --- |
-| 0 | 3 | none (all three from different families) | full shadow | tilt ±8° |
-| 1 | 3 | one near | full shadow | tilt ±15° |
-| 2 | 3 | one near | a light bush (first), shadow | 15 % missing |
-| 3 | 3 | one near | a baby's shadow, peek head first, mirrored, a light bush | tilt ±35° |
-| 4 | 3 | two near (a whole family where it has three) | a close-up, peek tail first, a heavy bush, a baby | on its back or a boulder; 25 % missing |
-| 5 | 4 (4 rounds) | the family + a far one | as 4, mirrored too | as 4 |
-| 6 | 4 (4 rounds) | a **close** pair (T. rex–Allosaurus, Velociraptor–Dilophosaurus, Corythosaurus–Pachycephalosaurus, Allosaurus–Dilophosaurus, Iguanodon–Pachycephalosaurus) | as 5, but never a heavy cover with a close pair | as 4 |
+| 0 | **2** | none (far apart) | full shadow | whole, upright, in the middle (0) |
+| 1 (first 0) | 3 | none (all three from different families) | full shadow | tilt ±8° (1) |
+| 2 | 3 | none | full shadow | ±8°, **anywhere in the patch, either way round** (1) |
+| 3 (first 1) | 3 | one near | full shadow | ±15° (1) |
+| 4 | 3 | one near | **a light bush** (first), shadow | ±15° (1) |
+| 5 (first 2) | 3 | one near | a light bush, shadow | ±12°, 15 % missing (3) |
+| 6 (first 3) | 3 | one near | a baby's shadow, peek head first, mirrored, a light bush | ±35° (5) |
+| 7 | 3 | one near | as 6 | ±35°, **a kid's skeleton** (5) |
+| 8 | 3 | **two near** | as 6 | as 7 (5) |
+| 9 (first 4) | 3 | two near (a whole family where it has three) | a close-up, peek tail first, a heavy bush (either side), a baby | on its back or a boulder; 25 % missing (6) |
+| 10 (first 5) | 4 (4 rounds) | the family + a far one | as 9, mirrored too | as 9 (9) |
+| 11 (first 6) | 4 (4 rounds) | a **close** pair (T. rex–Allosaurus, Velociraptor–Dilophosaurus, Corythosaurus–Pachycephalosaurus, Allosaurus–Dilophosaurus, Iguanodon–Pachycephalosaurus) | as 10, but never a heavy cover with a close pair | as 9 (10) |
+| 12 | 4 (4 rounds) | as 11 | as 10 | **a baby's skeleton**, 35 % missing (10) |
+| 13 | **5** (4 rounds) | **up to three**: both close ones where the mystery has two (Allosaurus, Dilophosaurus, Pachycephalosaurus), else its family | as 10 | as 12 (11) |
+| 14 | **6** (4 rounds) | as 13 | as 10, **bigger bushes** (60 %) | as 12 (13) |
+Every rung of the first ladder plays as it did (`tools/whois-sim.mjs` compares them knob by knob). 5 and 6 pictures lie in
+a column of two or three beside the clue, or in two rows of three under it on an upright phone (`arrange`; at least 79 px
+on a phone, 111 on an upright tablet: `whois-sim.mjs`).
 Families: long necks, horned faces, armour, big meat-eaters, crests (with Iguanodon), small two-legged ones, the dome.
 The telling part per species (`KEY`): head, neck (long necks), back (Stegosaurus, Spinosaurus), tail (Ankylosaurus), arms
 (Therizinosaurus, Iguanodon); the Velociraptor's head (the design said its sickle claw: only ~15 bone samples in the dig and a few pixels in a shadow). In the skeleton every drawing command carries its part, so the gate,
 the missing bones and the boulder use it exactly; on a side view it is the projected bone.
 The mystery is one of his own kinds in about half the rounds; never the same kind twice in a game; the last game's
-targets are not dealt first. Never the same clue kind twice in a row where the level has two (levels 0–1 have only the
-shadow); the level's newest kind comes first. A dig's choices are dealt a level easier, so a dig on level 5 or 6 has 3
-pictures, not 4.
+targets are not dealt first. Never the same clue kind twice in a row where the level has two (rungs 0–3 have only the
+shadow); the level's newest kind comes first. A dig's choices are dealt a rung easier, so a dig on rung 10 has 3
+pictures, not 4, and one on rung 14 has 5.
 The side views' part places (the close-up's zoom, the hand at a part) are kept per look only from a render that worked: a
 failed one (a lost context, an empty or stale picture) uses its own for that picture and keeps none (#183,
 `tools/sim/whois-pics.test.mjs`).
 
 ## His level: the shared rule (src/dino/skill.js; wave 2, 28 Dec 2026)
-The rungs are the ladder above (0–6); which rung he plays is the table's: `skill.pick` before the game (`T.rung`, kept in
-`save.games.lv.whois`; never more than one rung from the last game; now and then one up to explore), `skill.adapt` after
+The rungs are the ladder above (0–14); which rung he plays is the table's: `skill.pick` before the game (`T.rung`, kept in
+`save.games.lv.whois`; one rung up from the last game, two or three after clean fast games (the gallop, #189 step 5); now
+and then one up to explore), `skill.adapt` after
 it or after he leaves. The game reports, and the table measures the rest (README "His level and signals"):
 - `T.right()` a found one (the friend's pick at the ladder's last rung only `T.stepped()`: the ladder ends and the
   progress clock starts again, but it is not his right answer, as in spot the difference and the song: #210),
   `T.wrong()` every wrong pick (a tap on a dimmed one only wiggles: not counted), `T.hint('nudge', picture)` when the
   friend acts the mystery out, `T.progress(found, rounds)`. The act-out is a hint for a pause (#216, `pt2/skill.md` 2.5),
   and comes at twice a round's look (`HESITATE` = PAUSE_X × `SKILL.pause`: 3 + 1.5 × pictures, so 15 s with 3 pictures,
-  18 s with 4; owner, #219 2b; until then 8 s, 12 s from level 3, and free below the pause): his look is that long, so it
+  18 s with 4; 12 s with the floor's 2, 21 and 24 s with 5 and 6, #189; owner, #219 2b; until then 8 s, 12 s from level 3, and free below the pause): his look is that long, so it
   counts. If he touched the table meanwhile it waits for his next pick: the right one took it (a hint, the review of #216
   B1), a wrong one drops it, and so does the friend's pick (the tests' review of #216, D: else it counted at his next
   long look). A pat on the friend neither counts nor drops it (#215). A child who looks 12 s (16 s with 4 pictures) and
@@ -121,11 +144,13 @@ it or after he leaves. The game reports, and the table measures the rest (README
   up), and a game the friend's pick helped finish never moves him up: down when he was stuck at its pick or at the end,
   else nothing (#211 1c, #219 1b).
 - The skill spec (`whois-deal.js` `SKILL`): expected active seconds `rounds × (3 + 1.5 × pictures) + 20` (the dig's digging
-  is active; 42.5 s at rung 0, 56 s at rung 6); mistakes allowed 2 for 3 rounds, 3 for 4 (about one wrong round in three is
-  his level); **chance `2/(pictures + 1)`**: a blind tapper never taps a dimmed one twice, so with 3 pictures he is right on
-  half his picks, not a third (1/n is the first pick only; with 1/3 the "right at chance" sign would catch a random tapper
-  in 37 % of games, with 1/2 in 63 %). `start(save.games)`: the first rung of an old lab save, the higher of wave 1's own
-  level, whose shadow's level and `floor(fossil digs / 2) − 1` (only when there is no record yet).
+  is active; 38 s at rung 0, 42.5 s at rung 1, 56 s at rung 10, 68 s at rung 14); mistakes allowed 2 for 3 rounds, 3 for 4
+  (about one wrong round in three is his level; 3 with 5 and 6 pictures too); **chance `2/(pictures + 1)`**: a blind tapper
+  never taps a dimmed one twice, so with 3 pictures he is right on half his picks, not a third (1/n is the first pick only;
+  with 1/3 the "right at chance" sign would catch a random tapper in 37 % of games, with 1/2 in 63 %); 2/3 with 2.
+  `start(save.games)`: the first rung of an old lab save, the higher of wave 1's own level, whose shadow's level and
+  `floor(fossil digs / 2) − 1`, on the first ladder, mapped onto this one (only when there is no record yet; a save with
+  none starts at the floor). `v: 2`, `OLD_TO_NEW`: a record of the first ladder is mapped when the table reads it.
 - **The dig's sand is never taps** (`data-smear` on the patch: the table skips its touches): smearing is the game, and quick
   dabs would otherwise look like the "more than 3 taps a second" sign.
 - **The rushing rule stays, as a sign** (`skill.signs`: the table adds a game's own signs to randomTapping's "two of"): a
@@ -136,11 +161,14 @@ it or after he leaves. The game reports, and the table measures the rest (README
   unchanged: the next look is 0.5 s longer (up to 1.8 s more) and the pictures then come one at a time with their names.
 - A game tapped at random still ends in the party, but pays no star and never moves him up (the table's rule, #180).
   **Played well** (#214, `SKILL.well`): at most 2 wrong picks in 3 rounds, 3 in 4 (the mistakes allowed); more, the
-  party, no star, never up. A slow random picker stays within it in about 37 % of games (3 pictures, 3 rounds) and 14 %
+  party, no star, never up. At the floor's 2 pictures (#189) a blind pick is right half the time, so 1 wrong pick, and no
+  rushed round (a wrong pick the moment the pictures came): a slow random picker is paid in half his games there (37 % at
+  the first ladder's floor of 3), a fast one in 19 % (18 % before). A slow random picker stays within it in about 37 % of games (3 pictures, 3 rounds) and 14 %
   (4 and 4): luck this game cannot tell from a good look. So a game with **any wrong pick never moves him up**
   (`SKILL.adjust` sets `noUp`; the pre-push review of #216, P5: a slow random picker moved up in 6 of 24 games, one wrong
   pick +0.38); the star stays as above. Ten games in a row of a slow random picker from a new record: only a game with
-  every first pick right moves him up, and he stays under rung 2 (`tools/sim/whois-rules.test.mjs`).
+  every first pick right moves him up, and he stays under rung 2 (`tools/sim/whois-rules.test.mjs`; its picker has its own
+  mulberry32: a minstd stream fell on the right picture 12 rounds in 13 for one park, learnings.md).
 - Leaving: the table's rule (`skill.js` `ending`, #216). Within 10 s or fewer than two picks: the wrong game, nothing.
   Left within 30 s of a hint that counted (the act-out, the nudge) with no right pick after it, three wrong picks, or
   the ✕ within 10 s of a wrong pick with no right one since (he gave up on it: `skill.js` gaveUp, QUIT), past the first
@@ -149,7 +177,8 @@ it or after he leaves. The game reports, and the table measures the rest (README
   when his last who is it today at that rung ended the same way (one slip is tired, two in a row too hard): too hard (down).
   Left late (2 of 3 rounds found), not struggling: tired, nothing moves but this rung is kept as a cap for a few days;
   earlier, not struggling: bored, nothing moves. Put away untouched or the night: called away, nothing.
-- `save.games.whois` keeps only `{ played, calm, last }` (and wave 1's `level`, read once for the first rung).
+- `save.games.whois` keeps only `{ played, calm, last }` (and wave 1's `level`, read once for the first rung: on the first
+  ladder, so kept at most 6).
 - `tools/whois-sim.mjs` (in `npm run check`, under a second) plays 300 runs × 30 games (3 a day) per simulated child through
   skill.js's pick/adapt/randomTapping with the game's real deal, spec and rushing sign, modelling the table's signals (the
   look busy, each pick a tap, the reaction from the last picture, the dig no taps). Measured 28 Dec 2026: a quiet random
@@ -158,6 +187,11 @@ it or after he leaves. The game reports, and the table measures the rest (README
   not caught as random: slow and one tap at a time; his many wrong picks keep him down); a body-plan child is right first
   time on rung 0 and at 38–53 % from rung 1 and settles at rung 1–2; a detail child and a quick child (never wrong) climb to
   6 with all their stars; a child at 85 % on rung 0 and 6 points less a rung settles at rung 2 (median; 3 for one in ten).
+  On the 15 rungs (#189, 30 Dec 2026; the sim now applies the game's adjust and played well, as the table does): the fast
+  random tapper rung 0 (one in ten reaches 1), stars 19 %; the masher 0; the slow random tapper rung 0, stars 50 %; the
+  body-plan child right first time on rungs 0–2, 45–53 % from rung 3, settles at rung 5 (= the first ladder's 2, as
+  before); the detail child (a grown-up) reaches rung 14 by his 18th game (median; 20th for one in ten), the quick child
+  by his 15th; the 85 %-less-6-a-rung child settles at rung 2 (3 for one in ten).
 - Wave 1's own rule (scored rounds, up after a clean game, down on a low average, the quit counts) is gone; its lesson stays
   in learnings.md (a rule that skips rushed wrong picks but counts fast right ones rewards random fast tapping).
 
@@ -168,8 +202,8 @@ it or after he leaves. The game reports, and the table measures the rest (README
    the mystery's family: big meat-eaters `roar`; horned faces `huff` (a stamp and a shake); long necks `stretch` (new: the
    head up high, a slow sway); armour `swish` (new: the tail up, swinging side to side; at the table the body swings a
    quarter as far and the tail sweeps on its own, so a long neck's head stays in its column: #200, playtest-3.md); crests a honk (`ooh` and its call);
-   the dome `bonk`; the small two-legged ones two `hop`s; Therizinosaurus `wave` (the long claws). At level 0 that gives it
-   away (he waited 15 s); later it narrows three to two; at level 4 it says only "a crested one". The two new emotes are one
+   the dome `bonk`; the small two-legged ones two `hop`s; Therizinosaurus `wave` (the long claws). At rungs 0–2 that gives it
+   away (he waited 12–15 s); later it narrows three to two; from rung 9 it says only "a crested one". The two new emotes are one
    delimited block in `src/dino/emotes.js`.
 3. It digs along in the dig, looks where he should look after a wrong pick, cheers the right one, "it's me!".
 4. A tap on the friend is a pat, as in every game: the table's giggle (`tapScene`), never a hint. It used to mean "help

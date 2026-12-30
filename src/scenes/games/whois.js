@@ -21,7 +21,7 @@ import { SPECIES, SPECIES_IDS } from '../../dino/species.js';
 import { dinoText } from '../../engine/i18n.js';
 import { dinoSide, copyCanvas } from './whois-pics.js';
 import { drawSkeleton, paintBed, paintSand, brushSprite, prof, canvas, mulberry } from './fossil-draw.js';
-import { deal, charadeOf, LEVELS, MAX_LEVEL, RUSH, SKILL, rushSigns, calmAfter } from './whois-deal.js';
+import { deal, charadeOf, LEVELS, MAX_LEVEL, V1_TOP, RUSH, SKILL, rushSigns, calmAfter } from './whois-deal.js';
 import { el } from '../../ui/dom.js';
 import { PAUSE_X } from '../../dino/skill.js';
 
@@ -271,6 +271,21 @@ function digClue(T, c) {
   return self;
 }
 
+/**
+ * The dig's skeleton in a W × H patch (build(); the node tests count its bones from the same numbers, as node draws no
+ * pixels): the box it is fitted into and drawSkeleton's options. Its middle 84 % × 80 % of the patch (74 % on its back);
+ * from rung 2 (#189, whois-deal.js PLACE) a little smaller, anywhere in the patch but never out of it, and either way round;
+ * a kid's or a baby's skeleton at the top rungs (ob.stage), smaller as the bodies are (STAGE_SIZE).
+ */
+export const STAGE_SIZE = [0.75, 0.88, 1]; // (a baby's skeleton, a kid's, a grown-up's: of the box, as the bodies are smaller)
+export function digArgs(W, H, R) {
+  const ob = R.ob ?? {}, up = !!ob.upside, stage = ob.stage ?? 2, sc = clamp((ob.scale ?? 1) * (STAGE_SIZE[stage] ?? 1), 0.5, 1), bw = W * 0.84 * sc, bh = H * (up ? 0.74 : 0.8) * sc;
+  const dx = clamp((ob.dx ?? 0) * W, -(W - bw) / 2, (W - bw) / 2), dy = clamp((ob.dy ?? 0) * H, -(H - bh) / 2, (H - bh) / 2);
+  return { box: [(W - bw) / 2 + dx, (H - bh) / 2 + dy, bw, bh],
+    o: { tilt: (ob.tilt ?? 0) * Math.PI / 180, upside: up, crop: W < H * 1.3 && R.key !== 'tail', // (never crop the tail when it is the telling part: the Ankylosaurus' club, review 2)
+      key: R.key, keepKey: ob.keepKey ?? 0, mirror: !!ob.mirror, stage } };
+}
+
 function build(T, c, d, w, h) {
   const R = c.R, [sp] = R.target, ob = R.ob;
   const dpr = Math.min(devicePixelRatio || 1, 2), k = Math.min(dpr, Math.sqrt(MAX_PX / Math.max(1, w * h)));
@@ -280,10 +295,7 @@ function build(T, c, d, w, h) {
   d.bedC.getContext('2d').drawImage(paintBed(W, H, rnd), 0, 0);
   d.sandC.getContext('2d').drawImage(paintSand(W, H, 0, rnd), 0, 0);
   // the skeleton: tilted (more at higher levels), on its back or a bone or two gone at the top; the size stays (25–40 s)
-  const up = !!ob.upside, bw = W * 0.84, bh = H * (up ? 0.74 : 0.8);
-  const sk = drawSkeleton(sp, W, H, [(W - bw) / 2, (H - bh) / 2, bw, bh], { tilt: (ob.tilt ?? 0) * Math.PI / 180, upside: up, crop: W < H * 1.3 && R.key !== 'tail', // (never crop the tail when it is the telling part: the Ankylosaurus' club, review 2)
-   
-    drop: ob.missing ?? 0, key: R.key, keepKey: ob.keepKey ?? 0, rnd });
+  const A = digArgs(W, H, R), sk = drawSkeleton(sp, W, H, A.box, { ...A.o, drop: ob.missing ?? 0, rnd });
   d.boneC.getContext('2d').drawImage(sk.canvas, 0, 0);
   d.head = sk.head; d.parts = sk.parts;
   // the bone samples: a coarse grid over the bone pixels (read once), which of them are the telling part, bucketed
@@ -532,18 +544,21 @@ function charade(T, c) {
 }
 
 // ------------------------------------------------------------------ the layout: the clue big, the choices in a row under it or a column beside it
-function arrange(w, h, n, aspect, dig) {
+export function arrange(w, h, n, aspect, dig) {
   const gap = Math.max(8, Math.min(w, h) * 0.03), top = 0; // (the rounds' rings are the table's shared row, above the board)
   const fit = (rw, rh) => { // (the clue's frame in a region: its aspect kept between bounds)
     const lo = dig ? 1.15 : 1.05, hi = dig ? 2.3 : 2.4, a = clamp(rw / rh, lo, hi);
     const fw = Math.min(rw, rh * a), fh = fw / a; return [fw, fh];
   };
   const opts = [];
-  { // a row under the clue
-    const c = Math.min((w - gap * (n - 1)) / n, (h - top) * 0.36, CARD_MAX), [fw, fh] = fit(w, h - top - c - gap);
-    opts.push({ c, fw, fh, fx: (w - fw) / 2, fy: top + (h - top - c - gap - fh) / 2, cards: (i) => [(w - n * c - (n - 1) * gap) / 2 + i * (c + gap), h - c - Math.max(0, (h - top - c - gap - fh) / 2 - gap)] });
+  for (const rows of n >= 5 ? [1, 2] : [1]) { // a row under the clue (or two: 5 and 6 pictures on a narrow screen, #189)
+    const per = Math.ceil(n / rows), band = rows * Math.min((w - gap * (per - 1)) / per, (h - top) * 0.36 / rows, CARD_MAX) + (rows - 1) * gap;
+    const c = (band - (rows - 1) * gap) / rows, [fw, fh] = fit(w, h - top - band - gap), y0 = h - band - Math.max(0, (h - top - band - gap - fh) / 2 - gap);
+    const inRow = (i) => Math.min(per, n - Math.floor(i / per) * per); // (the last row centred when it is short)
+    opts.push({ c, fw, fh, fx: (w - fw) / 2, fy: top + (h - top - band - gap - fh) / 2,
+      cards: (i) => [(w - inRow(i) * c - (inRow(i) - 1) * gap) / 2 + (i % per) * (c + gap), y0 + Math.floor(i / per) * (c + gap)] });
   }
-  for (const cols of n === 4 ? [1, 2] : [1]) { // a column (or two) beside it
+  for (const cols of n >= 5 ? [2, 3] : n === 4 ? [1, 2] : [1]) { // a column (or two, or three) beside it
     const rows = Math.ceil(n / cols), c = Math.min((h - top - gap * (rows - 1)) / rows, (w * 0.34 - gap * (cols - 1)) / cols, CARD_MAX);
     const rw = w - cols * c - gap * cols - gap, [fw, fh] = fit(rw, h - top);
     const used = fw + gap * 2 + cols * c + (cols - 1) * gap, x0 = (w - used) / 2, cy = top + (h - top - (rows * c + (rows - 1) * gap)) / 2;
@@ -600,7 +615,7 @@ export default {
   clean(raw) {
     const r = raw && typeof raw === 'object' ? raw : {};
     const out = { played: Math.max(0, r.played | 0), calm: Number.isFinite(r.calm) ? clamp(r.calm | 0, 0, 99) : 6, last: Array.isArray(r.last) ? r.last.filter((s) => typeof s === 'string').slice(0, 4) : [] };
-    if (Number.isFinite(r.level)) out.level = clamp(Math.round(r.level), 0, MAX_LEVEL);
+    if (Number.isFinite(r.level)) out.level = clamp(Math.round(r.level), 0, V1_TOP); // (on the first ladder: SKILL.start maps it)
     return out;
   },
   endGame(rec, r, o = {}) {

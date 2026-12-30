@@ -9,11 +9,11 @@ const at = new Set(), counts = {}, firstKinds = new Set();
 for (let i = 0; i < 200; i++) {
   const g = D.deal(0, [], rnd), k = g.filter((x) => x.kind === 'dig').length;
   g.forEach((x, j) => x.kind === 'dig' && at.add(j));
-  const q = D.deal(3, [], rnd).find((x) => x.kind !== 'dig'); if (q) firstKinds.add(q.kind); // (level 3: baby, peek, mirror, bush)
+  const q = D.deal(6, [], rnd).find((x) => x.kind !== 'dig'); if (q) firstKinds.add(q.kind); // (rung 6, the first ladder's 3: baby, peek, mirror, bush)
   counts[k] = (counts[k] ?? 0) + 1;
 }
-const four = D.deal(6, [], rnd).length;
-check(`who is it: wherever the digs fall, a game's first quick clue is its level's newest kind (level 3, 200 games: ${[...firstKinds].join(', ')})`,
+const four = D.deal(11, [], rnd).length; // (rung 11, the first ladder's 6: 4 rounds)
+check(`who is it: wherever the digs fall, a game's first quick clue is its level's newest kind (rung 6, 200 games: ${[...firstKinds].join(', ')})`,
   firstKinds.size === 1 && firstKinds.has('baby'));
 check(`who is it: the digs come at any round and in any number, one to all (200 deals at level 0: digs per game ${JSON.stringify(counts)}, at rounds ${[...at].sort().join(', ')})`,
   [0, 1, 2].every((j) => at.has(j)) && counts[1] > 30 && counts[2] > 30 && counts[3] > 30 && !counts[0] && four === 4);

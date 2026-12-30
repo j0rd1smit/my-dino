@@ -2,7 +2,7 @@
 
 A proposal (29 Dec 2026) for #189 and play test 3 groups II and III (`../playtest-3.md`). **Built so far (30 Dec 2026):
 steps 1–3 of section 4, the three opponents as pure modules with node checks (section 8), wired into the table in step 4
-(8.6); step 5, the solo games' gallop and free fall (section 4).**
+(8.6); step 5, the solo games' gallop and free fall (section 4); step 6 for who is it (3.1).**
 The owner's answers to section 6 are there too. The
 numbers come from simulations in plain node, kept next to this note as `levels-*.mjs` (how to run them: section 7). The
 simulated players are made-up models, so the numbers compare rules with each other; they are not a promise about a real
@@ -449,6 +449,31 @@ way the bodies already do by stage.
 
 T and E: one round more costs as today (3 + 1.5·n s a round). With 5 and 6 choices, E stays 3.
 
+**Built** (30 Dec 2026, step 6): the table above, as written, in `whois-deal.js` `LEVELS` (`v: 2`, `OLD_TO_NEW`
+`{ 1: [1, 3, 5, 6, 9, 10, 11] }`), with these choices where the table left room:
+- each rung names the rung whose pictures its dig deals (`dig.choices`; "one level easier" kept for the first ladder's
+  rungs where they went), and the heavy bush's "either side" is a knob (`bushFlip`, from rung 9 as the first ladder's 4);
+- rung 6 keeps the first ladder's 3 as it was (tilt 35°, no bones missing; rung 5's 15 % does not carry on), so each old
+  rung plays exactly as before (`tools/whois-sim.mjs` compares them knob by knob);
+- the dig's place: its middle up to 12 % of the patch off centre, 85–100 % of the size, clamped inside the patch
+  (`whois.js` `digArgs`); mirrored about the box's middle (`drawSkeleton({ mirror })`); the kid's and baby's skeletons
+  are the body at that age (`skeleton(sp, stage)` through `species.js` `applyAge`) and smaller in the patch (0.88 and
+  0.75 of a grown-up's: `STAGE_SIZE`);
+- at the floor's 2 pictures a blind pick is right half the time, so played well there is 1 wrong pick and no rushed
+  round (otherwise the slow random picker was paid in 7 games of 8);
+- 5 and 6 pictures: a column of two or three beside the clue, or two rows of three under it (an upright phone);
+- a save whose wave-1 level, shadow or fossil records start the game maps that level too; one with none starts at 0.
+
+Measured (`tools/whois-sim.mjs`, 300 runs of 30 games, with the game's adjust and played well, which the sim did not
+apply before): a detail child (a grown-up who knows every telling detail) reaches rung 14 by his 18th game (median; 20th
+for one in ten); the body-plan child (the family, never the detail) is right first time on rungs 0–2 and at 45–53 % from
+rung 3, and settles at rung 5, the first ladder's 2, as before; a fast random tapper stays at rung 0 with a star in 19 %
+of games (18 % on the first ladder), a slow one at rung 0 with 50 % (37 %: the floor's 2 pictures). Six pictures are at
+least 79 px on a phone's board, 111 on an upright tablet's. Node checks (`tools/sim/whois-rules.test.mjs`): a good player
+plays every rung to its end with his star; a first-ladder record of rung 3 opens on rung 6; the drawing mirrored and by
+age; the save fixture `tools/fixtures/save-v7-levels.json` (`tools/save-compat.mjs`). 28 mutants on the new rules, all
+caught (two after adding checks: the dig's scale in `digArgs`, and the table passing the game's spec to `clean`).
+
 ### 3.2 Jigsaw (`jigsaw.js` RUNGS [side, ghost, snap]; today 0–7)
 **Today:**
 - 2×2, then 3×3, 4×4, 5×5 and 6×6, each with a strong and then a faint ghost picture.
@@ -649,6 +674,7 @@ Each step is node-tested before it touches the table. **Steps 1–3 are built** 
 6. **The solo ladders**, one game at a time. Each game's ladder becomes a list of objects (one field per knob, as
    `whois-deal.js` LEVELS already is), and its `SKILL.T` and `E` cover the new rungs.
    - Who is it: offset, mirror and scale of the dig in `whois.js` and `fossil-draw.js`; `skeleton(sp, stage)`.
+     **Built** (3.1).
    - Jigsaw: square pieces (knob depth 0), the empty frame, `skill.top` by screen.
    - Spot the difference: the kinds `shade` and `detail`.
    - Song: 3 stones, `GAP` by rung, listen-only.

@@ -50,6 +50,19 @@ export async function steps({ browser, base, check, labPage }) {
     const min = w < 900 ? 72 : 120; // (big pictures: at least 72 px on a phone, 120 px on a tablet)
     check(`games lab · who is it: on a ${w}×${h} screen the clue and the pictures fit the table's board without overlapping, under the shared row of rings and clear of the ✕ and the full-screen button (pictures ≥ ${min} px, the clue at least a third of the board), the dig too`,
       q.ok && d.ok && q.clear && d.clear && q.rings === 2 && d.n === 4 && q.card >= min && d.card >= min && q.use >= 0.33 && d.use >= 0.33 && !P.errs.length, JSON.stringify({ w, h, q, d, page: P.errs }));
+    // the top rung's 6 pictures (#189: a grown-up's game; the narrow screens. An upright phone's two rows of three: tools/whois-sim.mjs)
+    if (w !== 1180) {
+      const six = ['trex', 'stegosaurus', 'triceratops', 'brachiosaurus', 'ankylosaurus', 'velociraptor'].map((sp) => `["${sp}",1,2,null]`).join(',');
+      await P.state(`(async () => { const m = await import('./src/scenes/games/whois.js'); game.hud.xPress(); m.forceNext([{ kind: 'shadow', target: ["trex",1,2,null], choices: [${six}], ob: {}, key: 'head' }]); return 1; })()`);
+      await P.until(`game.mode === 'play'`, 10000);
+      await P.state(`(game.openTable(game.actors.find((a) => a.data.id === 1), 'park'), 1)`);
+      await P.until(`game.mode === 'table' && game.table.state.phase === 'menu' && game.table.state.all.includes('whois')`, 20000);
+      await P.state(`(game.table.palmUntil = 0, game.table.start('whois'), 1)`);
+      await P.until(`game.table.state.lab?.on && game.table.g.cur.cards.length === 6`, 20000);
+      const s6 = await fits(), min6 = w < 900 ? 72 : 100;
+      check(`games lab · who is it: 6 pictures (the top rung) on a ${w}×${h} screen fit the board without overlapping, clear of the row of rings and the buttons (pictures ≥ ${min6} px, the clue at least a quarter of the board)`,
+        s6.ok && s6.clear && s6.n === 6 && s6.card >= min6 && s6.use >= 0.25 && !P.errs.length, JSON.stringify({ w, h, s6, page: P.errs }));
+    }
     await P.ctx.close();
   }
 

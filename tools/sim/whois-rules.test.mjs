@@ -17,11 +17,11 @@ const GAME = 'try=games&calm=weather,games&still=0';
 const GATE = 1.2; // (whois.js: a quick clue is looked at this long before its pictures come)
 let W, D, F, dinoText, charadeOf;
 
-/** His who-is-it record at rung r, sure of it (the next game plays exactly that rung: no explore without two good games). */
+/** His who-is-it record at rung r, sure of it (the next game plays exactly that rung: no explore without two good games), on this ladder (v: #189). */
 const setRung = (G, r) => {
   G.save.games = G.save.games && typeof G.save.games === 'object' ? G.save.games : {};
   G.save.games.lv = G.save.games.lv && typeof G.save.games.lv === 'object' ? G.save.games.lv : {};
-  G.save.games.lv.whois = { lv: r, sd: 0.8, last: r, ys: [], n: 5, day: null };
+  G.save.games.lv.whois = { lv: r, sd: 0.8, last: r, ys: [], n: 5, day: null, v: D?.LADDER_V ?? 2 };
 };
 
 // ------------------------------------------------------------------ the bone samples (node draws no pixels)
@@ -72,10 +72,12 @@ function paintLayer(cmds, pts, grid, xf) {
 function bones(c) {
   const d = c.dig, R = c.R, ob = R.ob, [sp] = R.target, Wd = d.W, Hd = d.H;
   if (ob.missing) return { missing: 'bones left out at random (ob.missing): not the skeleton the game drew' };
-  const up = !!ob.upside, bw = Wd * 0.84, bh = Hd * (up ? 0.74 : 0.8);
-  const sk = F.drawSkeleton(sp, Wd, Hd, [(Wd - bw) / 2, (Hd - bh) / 2, bw, bh], { tilt: (ob.tilt ?? 0) * Math.PI / 180, upside: up, crop: Wd < Hd * 1.3 && R.key !== 'tail', drop: 0, key: R.key, keepKey: ob.keepKey ?? 0, rnd: () => 0.5 });
+  // (the box build() draws in: its place in the patch, #189; either way round and the stage's skeleton from the deal itself,
+  // so a drawing that dropped them is not the skeleton counted here)
+  const A = W.digArgs(Wd, Hd, R), o = { ...A.o, mirror: !!ob.mirror, stage: ob.stage ?? 2 };
+  const sk = F.drawSkeleton(sp, Wd, Hd, A.box, { ...o, drop: 0, rnd: () => 0.5 });
   if (Math.hypot(sk.head[0] - d.head[0], sk.head[1] - d.head[1]) > 0.01) return { missing: 'not the transform the game drew with' };
-  const S = F.skeleton(sp), [a, b, cc, dd, e, f] = sk.xf, det = a * dd - b * cc;
+  const S = F.skeleton(sp, o.stage), [a, b, cc, dd, e, f] = sk.xf, det = a * dd - b * cc;
   const keyCmds = [...S.back, ...S.front].filter((q) => q.part === R.key || (R.key === 'legs' && q.part === 'feet'));
   // (build()'s grid: a sample every `step` px, read at its pixel)
   const step = Math.max(4, Math.round(Math.min(Wd, Hd) / 90)), cols = Math.ceil((Wd - step / 2) / step), rows = Math.ceil((Hd - step / 2) / step), pts = new Float64Array(cols * rows * 2);
@@ -223,11 +225,11 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     const clue = [...c.clue.el.querySelectorAll('canvas')].map((x) => x.className), cards = c.cards.map((b) => !!b.querySelector('.in canvas'));
     rows.push(row(seed, {
       ok: T.state.all.includes('whois') && !T.state.all.includes('shadow') && !T.state.all.includes('fossil') && T.rung === 0 && s0.level === 0 && !!G.save.games.lv?.whois
-        && s0.rounds === 3 && s0.kinds[2] === 'dig' && s0.kinds.slice(0, 2).every((k) => k !== 'dig') && s0.choices.length === 3 && s0.choices.includes(s0.target)
+        && s0.rounds === 3 && s0.kinds[2] === 'dig' && s0.kinds.slice(0, 2).every((k) => k !== 'dig') && s0.choices.length === 2 && s0.choices.includes(s0.target)
         && clue.includes('sil') && cards.every(Boolean) && rg.n === 3 && rg.on === 0 && rg.own === 0,
       menu: T.state.all, rung: T.rung, level: s0.level, kinds: s0.kinds, choices: s0.choices, target: s0.target, clue, rg }));
   }
-  check(`who is it: in the menu instead of whose shadow and the fossil dig; its rung comes from the shared level rule (rung 0 for a new save): 3 rounds, the dig last; 3 colour pictures; the clue a side view of its own (its pixels: the browser); the rounds are the table's one row of rings, no row of its own (${rows.length} parks)`,
+  check(`who is it: in the menu instead of whose shadow and the fossil dig; its rung comes from the shared level rule (rung 0 for a new save): 3 rounds, the dig last; 2 colour pictures (the floor since #189); the clue a side view of its own (its pixels: the browser); the rounds are the table's one row of rings, no row of its own (${rows.length} parks)`,
     rows.length && rows.every((r) => r.ok), report(rows));
 }
 
@@ -260,11 +262,11 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     rows.length && rows.every((r) => r.ok), report(rows));
 }
 
-// ============================================================================ 3. the dig
+// ============================================================================ 3. the dig (at rung 1, the first ladder's floor: 3 pictures)
 {
   const rows = [];
   for (const seed of seeds()) {
-    const K = await game({ seed });
+    const K = await game({ seed, rung: 1 });
     const { G, H } = K;
     if (!(await K.start()) || !K.ready(0)) { rows.push(row(seed, { missing: 'round 1 never showed its pictures' })); continue; }
     K.right(); if (!K.ready(1)) { rows.push(row(seed, { missing: 'round 2 never showed its pictures' })); continue; }
@@ -298,7 +300,7 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
   for (const seed of seeds()) {
     // (the dig first, dug and picked after a look; then two quick rounds rushed: a wrong pick the very step the pictures
     // are all there, then mashing. The second rushed round's look comes after the first rush: longer, one by one)
-    const K = await game({ seed, deal: 'first' });
+    const K = await game({ seed, rung: 1, deal: 'first' }); // (rung 1, the first ladder's floor: 3 pictures, two wrong to rush)
     const { G, H } = K;
     if (!(await K.start()) || !K.ready(0)) { rows.push(row(seed, { missing: 'the dig never showed its pictures' })); continue; }
     const st0 = G.save.stars;
@@ -322,7 +324,8 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     const end = { last: G.table.state.last, sig: G.table.state.lastSig, rec: { ...G.save.games.whois }, lv: { ...G.save.games.lv.whois }, stars: G.save.stars, result: G.table.root?.dataset.result };
     rows.push(row(seed, {
       ok: r1.log.rushed && r2.log.rushed && r1.extra >= 0.5 && !!g1 && !!g2 && g2.look >= g1.look + 0.45 && t2.length === 3 && t2.every((t, i) => !i || t - t2[i - 1] >= 0.85) && r1.named === 0 && r2.named === 3
-        && end.result === 'together' && end.sig?.random && end.sig.why.includes('fast') && end.sig.why.includes('rush') && end.sig.done && end.stars === st0 && end.lv.lv < 0.5
+        && end.result === 'together' && end.sig?.random && end.sig.why.includes('fast') && end.sig.why.includes('rush') && end.sig.done && end.stars === st0 && end.lv.lv < 1 // (from rung 1: down, not up)
+       
         && end.rec.played === 1 && end.rec.calm === 0 && !K.bad.length,
       r1: r1.log, r2: r2.log, extra: r1.extra, looks: [g1?.look, g2?.look], t2, named: [r1.named, r2.named], end, bad: K.bad }));
   }
@@ -390,10 +393,10 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
 {
   const rows = [];
   const touch = (T, H) => { const o = { bubbles: true, cancelable: true, clientX: 2, clientY: 2, pointerId: 11, isPrimary: true, pointerType: 'touch', button: 0 }; T.board.dispatchEvent(new H.win.PointerEvent('pointerdown', { ...o, buttons: 1 })); H.clock.t += 80; T.board.dispatchEvent(new H.win.PointerEvent('pointerup', { ...o, buttons: 0 })); };
-  // (and at rung 5, 4 pictures: a round's look 9 s, the act-out at 18 s; a look of 16 s never sees it: the tests' review A4)
-  for (const seed of seeds()) for (const [who, rung] of [['looks', 1], ['takes', 1], ['looks', 5], ['takes', 5]]) {
+  // (and at rung 10, 4 pictures: a round's look 9 s, the act-out at 18 s; a look of 16 s never sees it: the tests' review A4)
+  for (const seed of seeds()) for (const [who, rung] of [['looks', 1], ['takes', 1], ['looks', 10], ['takes', 10]]) {
     const K = await game({ seed, rung });
-    const at0 = rung === 5 ? 18 : 15, n = rung === 5 ? 4 : 3;
+    const at0 = rung === 10 ? 18 : 15, n = rung === 10 ? 4 : 3;
     const { G, H } = K, T = G.table;
     if (!(await K.start())) { rows.push(row(seed, { who, rung, missing: 'the game' })); continue; }
     let acts = 0, rounds = 0, at = [];
@@ -464,11 +467,13 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
   }
   check(`who is it: played well (#214): a game of 3 rounds with 2 wrong picks pays its star; with 3 (a random picker's game) the party plays, no star (${rows.length / 2} parks)`,
     rows.length && rows.every((r) => r.ok), report(rows));
-  // (a game of 4 rounds, rung 5 and up, allows one more: 3 wrong picks played well, 4 not; its rule, case by case)
+  // (a game of 4 rounds, rung 10 and up since #189, allows one more: 3 wrong picks played well, 4 not; the floor's 2
+  // pictures one, and not a rushed one; its rule, case by case)
   D ??= await import('../../src/scenes/games/whois-deal.js');
-  const S = D.SKILL, w = (rung, err) => S.well({ rung, err }).ok, four = [5, 6].filter((r) => D.LEVELS?.[r]?.rounds === 4 || S.E(r) === 3);
-  check('who is it: played well (#214) in a game of 4 rounds (rung 5 and up): 3 wrong picks are within it, 4 are not; in 3 rounds 2 are, 3 are not',
-    four.length === 2 && four.every((r) => w(r, 3) && !w(r, 4)) && w(1, 2) && !w(1, 3), { four, r5: [w(5, 3), w(5, 4)], r1: [w(1, 2), w(1, 3)] });
+  const S = D.SKILL, w = (rung, err, log) => S.well({ rung, err }, log && { g: { log } }).ok, four = D.LEVELS.map((L, r) => (L.rounds === 4 ? r : -1)).filter((r) => r >= 0);
+  const floor = [w(0, 1, [{ rushed: false }]), w(0, 2), w(0, 1, [{ rushed: false }, { rushed: true }]), w(0, 0)];
+  check('who is it: played well (#214) in a game of 4 rounds (rung 10 and up): 3 wrong picks are within it, 4 are not; in 3 rounds 2 are, 3 are not; at the floor (2 pictures) 1 is, 2 are not, nor 1 with a rushed round',
+    four.join() === '10,11,12,13,14' && four.every((r) => w(r, 3) && !w(r, 4)) && w(1, 2) && !w(1, 3) && w(9, 2) && !w(9, 3) && floor.join() === 'true,false,false,true', { four, r10: [w(10, 3), w(10, 4)], r1: [w(1, 2), w(1, 3)], floor });
 }
 
 // A slow random picker (a random picture still there, 2–3 s after they come; again after a wrong one) plays ten games in
@@ -479,7 +484,9 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
   for (const seed of seeds()) {
     const K = await game({ seed });
     const { G, H } = K, T = G.table;
-    let z = 7 + seed * 7919; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    // (his own mulberry32, not a minstd stream: with 2 pictures at the floor, #189, seed 3's minstd picks fell on the right
+    // picture in 12 of 13 rounds, a lucky streak that is no random picker)
+    let z = 7 + seed * 7919; const rnd = () => { z = (z + 0x6d2b79f5) | 0; let t = Math.imul(z ^ (z >>> 15), 1 | z); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const lvs = [], ups = [];
     for (let n = 0; n < 10; n++) {
       if (!(await K.start())) break;
@@ -646,4 +653,67 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     rows.first.length && rows.first.every((r) => r.ok) && big >= 1, report(rows.first));
   check(`who is it: a dig the friend opened alone (he never touched the sand) shows the pictures but does not count for the lesson, and no rub hand comes over the open patch once the pictures come (${rows.alone.length} parks)`,
     rows.alone.length && rows.alone.every((r) => r.ok), report(rows.alone));
+}
+
+// ============================================================================ 12. every rung, to its end (#189)
+// A child who knows them plays a game on every rung of the ladder (one park each): he digs the dig open and picks the
+// right picture after a look, every round; the game ends with the party and a star, on that rung. The dig's knobs are
+// the rung's own (its place in the patch, either way round, a kid's or a baby's skeleton, on its back or under a
+// boulder) but for its missing bones (this test counts the bones from the drawing, which leaves them out at random): the
+// pictures still come only once enough bone shows, and the bones lie in the patch.
+{
+  const rows = [];
+  D ??= await import('../../src/scenes/games/whois-deal.js');
+  for (let rung = 0; rung <= D.MAX_LEVEL; rung++) {
+    const seed = 1 + (rung % 3), whole = (lv, own, rnd) => D.deal(lv, own, rnd, [], { digs: 1, at: 'last' }).map((R) => (R.kind === 'dig' ? { ...R, ob: { ...R.ob, missing: 0 } } : R));
+    const K = await game({ seed, rung, rounds: whole }), { G, H } = K, T = G.table;
+    if (!(await K.start())) { rows.push(row(seed, { rung, missing: 'the game' })); continue; }
+    const L = D.LEVELS[rung], got = [];
+    for (let k = 0; k < L.rounds; k++) {
+      if (!K.ready(k)) break;
+      const c = K.cur(); got.push({ kind: c.R.kind, n: c.cards.length, ob: c.R.kind === 'dig' ? { ...c.R.ob, tilt: Math.round(c.R.ob.tilt) } : undefined });
+      K.right(0.9); H.until(() => c.done, 5);
+    }
+    H.until(() => T.state.phase === 'end', 20);
+    const sig = T.lastSig, sample = K.digs.at(-1), d = K.gates.find((x) => x.kind === 'dig');
+    const inPatch = sample && !sample.missing && sample.pts > 150;
+    rows.push(row(seed, {
+      rung,
+      ok: got.length === L.rounds && got.every((x) => x.n === (x.kind === 'dig' ? D.LEVELS[L.dig.choices].n : L.n)) && got.at(-1).kind === 'dig' && sig?.rung === rung && sig.done && sig.err === 0 && !sig.random && sig.star
+        && T.root?.dataset.result === 'together' && !!d?.own && gateOk(d.own) && inPatch && !K.bad.length
+        && (rung >= 2 ? got.at(-1).ob.scale >= 0.85 && typeof got.at(-1).ob.mirror === 'boolean' : got.at(-1).ob.dx == null) && got.at(-1).ob.stage === (rung >= 12 ? 0 : rung >= 7 ? 1 : undefined),
+      got: got.map((x) => x.kind + x.n), dig: got.at(-1)?.ob, sig: sig && { rung: sig.rung, done: sig.done, err: sig.err, star: sig.star, random: sig.random }, sample, gate: d && { own: d.own, late: d.late }, bad: K.bad }));
+  }
+  const mirrored = rows.filter((r) => r.dig?.mirror).length;
+  check(`who is it: a child who knows them plays every rung to its end: each round's pictures (2 at the floor, 6 at the top; the dig those of its choices rung), the dig open once enough bone shows (anywhere in the patch and either way round from rung 2, a kid's skeleton from 7, a baby's from 12), his star (${rows.length} rungs, ${mirrored} digs the other way round)`,
+    rows.length === D.MAX_LEVEL + 1 && rows.every((r) => r.ok) && mirrored >= 2 && mirrored <= rows.length - 4, report(rows));
+}
+// (the drawing itself: either way round is the same bones turned about the box's middle, head to the left; a kid's and a
+// baby's skeleton are the body at that age, the skull a bigger share of it and the tail a smaller one, as the bodies grow)
+{
+  F ??= await import('../../src/scenes/games/fossil-draw.js');
+  const box = [60, 40, 400, 220], cx = box[0] + box[2] / 2, bad = [];
+  const ext = (cmds) => { let x0 = Infinity, x1 = -Infinity; const at = (x) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); };
+    for (const q of cmds) { if (q.k === 'ell') { at(q.x - q.rx); at(q.x + q.rx); } else if (q.pts) q.pts.forEach((p) => at(p[0])); else for (const p of [q.a, q.b, q.p0, q.p1, q.p2]) if (p) at(p[0]); } return x1 - x0; };
+  const share = (sp, st, part) => { const S = F.skeleton(sp, st), all = [...S.back, ...S.front]; return ext(all.filter((q) => q.part === part)) / ext(all); };
+  for (const sp of ['trex', 'stegosaurus', 'triceratops', 'brachiosaurus']) {
+    const a = F.drawSkeleton(sp, 520, 300, box, { tilt: 0.2, key: 'head', rnd: () => 0.5 }), m = F.drawSkeleton(sp, 520, 300, box, { tilt: 0.2, key: 'head', mirror: true, rnd: () => 0.5 });
+    if (Math.abs(a.head[0] + m.head[0] - 2 * cx) > 0.01 || Math.abs(a.head[1] - m.head[1]) > 0.01 || m.head[0] > cx === a.head[0] > cx) bad.push(`${sp} mirrored: ${a.head} / ${m.head}`);
+    const head = [0, 1, 2].map((st) => share(sp, st, 'head')), tail = [0, 1, 2].map((st) => share(sp, st, 'tail'));
+    if (!(head[0] > head[1] && head[1] > head[2] && tail[0] < tail[2])) bad.push(`${sp} ages: head ${head.map((x) => x.toFixed(3))}, tail ${tail.map((x) => x.toFixed(3))}`);
+    if (JSON.stringify(F.skeleton(sp)) !== JSON.stringify(F.skeleton(sp, 2))) bad.push(`${sp}: a grown-up's skeleton changed`);
+  }
+  check(`who is it: the dig's drawing either way round is the same skeleton turned about the box's middle (the skull the other side); a kid's and a baby's skeleton have a bigger skull and a shorter tail for their size, a grown-up's is as it was (4 species)`, !bad.length, bad);
+}
+// (a park from before the longer ladder: his record of the first ladder's rung 3, no version, opens on rung 6 at the
+// table, the record mapped and marked; the save fixture's every field: tools/save-compat.mjs)
+{
+  const rows = [];
+  for (const seed of seeds(1)) {
+    const K = await game({ seed }), { G } = K;
+    setRung(G, 3); delete G.save.games.lv.whois.v; // (as a park before it kept it)
+    const ok0 = await K.start(), s = G.table.state.lab, rec = G.save.games.lv.whois;
+    rows.push(row(seed, { ok: ok0 && G.table.rung === 6 && s?.level === 6 && rec.v === D.LADDER_V && rec.lv === 6 && rec.last === 6, rung: G.table.rung, level: s?.level, rec }));
+  }
+  check(`who is it: a level of the first ladder (rung 3, no version) opens on rung 6 at the table, the record mapped onto the longer ladder (#189)`, rows.every((r) => r.ok), report(rows));
 }
