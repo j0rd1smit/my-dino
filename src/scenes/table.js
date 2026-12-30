@@ -1007,7 +1007,9 @@ export class Table {
     if (!todo.length) return;
     g.hands = [...done, ...todo.map(([, skill]) => skill)];
     // (finished games only: the turn games' results, the games alone's own counts (the song's and spot the difference's
-    // `played`, the jigsaw's `done`); never `lv[k].n`, which counts a game he left too: #210)
+    // `played`, the jigsaw's `done`); never `lv[k].n`, which counts a game he left too: #210. Saves from before #210 still
+    // counted a song he left in its `played`, and memory counts a game left while behind as lost: for those the rule cannot
+    // tell, and the hand is learned. Only test slots have games records today: the games are a lab)
     const played = (k) => ['won', 'lost', 'tied', 'played', 'done'].some((x) => (+g[k]?.[x] || 0) > 0);
     for (const [k, skill] of todo) {
       if (!played(k)) continue;

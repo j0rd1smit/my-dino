@@ -217,7 +217,7 @@ function put(x, L) {
 function grab(T, x, e) {
   const g = T.g;
   e.preventDefault();
-  if (g.drag && g.drag.id === e.pointerId) release(g); // (its finger came down again: the last lift was lost)
+  if (g.drag && g.drag.id === e.pointerId) drop(T, { type: 'pointercancel' }); // (its finger came down again: the last lift was lost; that piece is dropped where it was, by the drop's rules (off the frame), not left held: #210's review)
   // (a drag with no word from its finger for a second: its lift was lost (an app switch); this new finger may play: review 2)
   // (a finger held still on its piece keeps it: only a drag whose capture is gone, and quiet a second, is let go)
   if (g.drag && performance.now() - (g.drag.at ?? 0) > 1000 && !g.drag.x.el.hasPointerCapture?.(g.drag.id)) drop(T, { type: 'pointercancel' });

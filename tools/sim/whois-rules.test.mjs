@@ -358,6 +358,28 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     rows.length && rows.every((r) => r.ok), report(rows));
 }
 
+// ============================================================================ the friend picks with him (#210)
+// The hint ladder's last rung: the friend's footprint picks the right picture with him. The round is done and the ladder
+// ends, but the pick is not his right answer (it raised the hit rate the random-tapping sign reads; spot the difference
+// and the song had the same, table-help).
+{
+  const rows = [];
+  for (const seed of seeds()) {
+    const K = await game({ seed, rung: 1 });
+    const { G, H } = K, T = G.table;
+    if (!(await K.start()) || !K.ready(0)) { rows.push(row(seed, { missing: 'round 1 never showed its pictures' })); continue; }
+    const c = K.cur(), r0 = T._sig?.right ?? 0, at0 = T.g.at;
+    const gave = H.until(() => T.plugin.help(T), 10);
+    H.until(() => c.done, 5);
+    const r = { gave, done: !!c.done, right: (T._sig?.right ?? 0) - r0, helped: !!c.sig.helped };
+    H.until(() => T.g?.at === at0 + 1, 10);
+    r.next = T.g?.at === at0 + 1;
+    rows.push(row(seed, { ok: r.gave && r.done && r.right === 0 && r.helped && r.next, ...r }));
+  }
+  check(`who is it: the friend picks the right picture with him (the ladder's last rung): the round is done and the next comes, but it is not one of his right answers (#210) (${rows.length} parks)`,
+    rows.length && rows.every((r) => r.ok), report(rows));
+}
+
 // ============================================================================ 6–8. the friend helps; he leaves
 {
   const rows = { act: [], nudge: [], left: [] };

@@ -496,14 +496,15 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
   one; the first walk goes straight, as before). Costs in a Float64Array and a closed set: float32 rounding
   pushed equal costs again and a search with no way ran to the 20000 cap (27 000 pushes, 16 ms; now 3 900,
   3 ms, the review). A walk stuck on the way (`_stuck`: under 0.4 m in 3 s, a fresh window each leg) is
-  planned again from where it stands, twice at most: a decoration put down in its way, or a plan from inside
+  planned again from where it stands, two new plans at most (a stuck moment that finds none uses none up): a
+  decoration put down in its way, or a plan from inside
   one (put down on it: the plan leads out through it, and the push left it short of a waypoint). Not when
   the new plan is `null`, or straight while it already walks straight to the spot (a friend on it): that
   would start a new leg's clock, and walled in it stood there 24 s (the review); it walks on and gives up at
   16 s as before. The whole walk gives up after 24 s (`F.walkT`: each leg starts its own `stateT`). Probe
   (16 crowded parks × 40 visits, live mates): give-ups 4 of 536 → 0 alone, 7 of 640 → 0 with two. A plan
   costs 0.02 ms (median) to 2 ms (4 dinosaurs, 10 decorations, node). Node check: `fav-nest.test.mjs`, the
-  wall to the fence (never into one) and a ring round the thing (gives up at 16 s).
+  wall to the fence (no way point in a decoration's reach) and a ring round the thing (gives up at 16 s).
 - **Never stuck**: `update()` ends a visit as soon as the dinosaur is in any other state
   (a call, bedtime, a scene, a finger leading it), is `frozen` (a close-up), or the thing was
   picked up, moved or tidied away. `_end` frees the claim and runs `def.end` (props such as

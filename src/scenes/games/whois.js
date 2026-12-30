@@ -461,7 +461,7 @@ function tap(T, i) {
   if (c.R.kind !== 'dig') c.clue.compare(sp);
 }
 
-function found(T, c, i) {
+function found(T, c, i, friend = false) {
   const g = T.g, G = T.game, A = T.actor, b = c.cards[i], [sp] = c.R.target;
   c.done = true; T.busy = true;
   Object.assign(c.sig, { done: true, first: c.sig.wrong === 0, t: c.on ? +Math.max(0, g.clock - c.shownAt).toFixed(2) : 0 });
@@ -476,7 +476,8 @@ function found(T, c, i) {
     T.after(0.5, () => { T.lookAtHim(); A?.play('spin', true); });
     T.after(1.5, () => { A?.play('hop', true); A?.say('call', 0.3); });
   } else T.after(c.R.kind === 'dig' ? 2.1 : 0.45, () => { T.lookAtHim(); A?.play('cheer', true); });
-  T.right(); T.progress(g.at + 1, g.rounds.length); // (the table's one row of rings: one a round)
+  if (friend) T.stepped(); else T.right(); // (the friend's pick is not his right answer: it would raise the hit rate the random-tapping sign reads, #210)
+  T.progress(g.at + 1, g.rounds.length); // (the table's one row of rings: one a round)
   // (the next round's pictures are drawn now, while this one shines: a snapshot costs 50–100 ms on a slow tablet)
   const next = g.rounds[g.at + 1];
   if (next) T.after(0.7, () => { try { if (next.kind !== 'dig') { dinoSide(G.icons, ...next.target.slice(0, 3), true); dinoSide(G.icons, ...next.target.slice(0, 3), false); } for (const p of next.choices) G.icons.dino(p[0], p[1], p[2], false, p[3]); } catch { /* (drawn when needed) */ } });
@@ -632,7 +633,7 @@ export default {
     const i = c.cards.findIndex((b) => b.dataset.sp === c.R.target[0]); if (i < 0) return false;
     c.sig.nudged = c.sig.helped = true;
     T.lookAt(c.cards[i]);
-    T.point(c.cards[i], () => { if (g.cur === c && !c.done) found(T, c, i); });
+    T.point(c.cards[i], () => { if (g.cur === c && !c.done) found(T, c, i, true); });
     return true;
   },
 

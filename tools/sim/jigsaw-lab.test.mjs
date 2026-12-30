@@ -152,7 +152,15 @@ part('frame', (P) => {
   J.tap(2, 8); step(0.8);
   const fr2 = J.layout(), m2 = J.L();
   const lost = { ok: held && !m2.placed[1] && fr2.bad.length === 0 && fr2.loose === 4 && m2.sig.miss === 1 && T.state.sig.wrong === 1 && !J.g().drag, held, placed: m2.placed, bad: fr2.bad, miss: m2.sig.miss, wrong: T.state.sig.wrong };
-  return { frame, lost };
+  // (…and when the same finger comes down again at once (a browser that gives the next touch the same id; the mouse is
+  // always 1): the held piece is dropped there too, off the frame, not left held over the picture: #210's review)
+  J.dragSlot(2, 3, { up: false }); step(0.1);
+  const held3 = J.g().drag?.x.i === 2;
+  J.tap(3, 7); step(0.8);
+  const fr3 = J.layout(), m3 = J.L(), p2 = J.g().pieces[2];
+  const same = { ok: held3 && !m3.placed[2] && fr3.bad.length === 0 && fr3.loose === 4 && m3.sig.miss === 1 && T.state.sig.wrong === 1 && !J.g().drag && !p2.el.classList.contains('drag'),
+    held: held3, placed: m3.placed, bad: fr3.bad, miss: m3.sig.miss, wrong: T.state.sig.wrong, drag: p2.el.classList.contains('drag') };
+  return { frame, lost, same };
 });
 
 part('hand', (P) => {
@@ -423,6 +431,7 @@ const CHECKS = [
   ['start', 'start', 'jigsaw: in the menu; it starts at rung 0 of the shared level rule: 4 big pieces with a picture of its own and its strong ghost in the frame, a ring a piece in the shared row; real jigsaw pieces (a knob or a hole on every inner side, the border flat; how they are drawn: the browser)'],
   ['frame', 'frame', 'jigsaw: a piece dropped on the frame, not on its place, slides off to a free cell (none on the frame, none overlapping); the mistake is counted (T.wrong)'],
   ['frame', 'lost', 'jigsaw: a drag over the frame whose lift was lost (an app switch) is let go when a new finger comes a second later: it slides off the frame, and it is no mistake of his (#183)'],
+  ['frame', 'same', 'jigsaw: …and when the same finger comes down again at once (the same pointer id), the held piece is dropped too: off the frame, no mistake, not left held over the picture (#210)'],
   ['hand', 'hand', 'jigsaw: a second finger (a whole hand) is ignored while one piece is dragged, landing with the first finger or later (its moves never move the held piece); dropped near its place (30 % off) the piece snaps in'],
   ['alone', 'alone', 'jigsaw: left alone (20 s untouched), the frame\'s spot of a loose piece glows and that piece wiggles (a hint, counted)'],
   ['end', 'end', 'jigsaw: all pieces in: the party for both, the picture glows, every ring filled; with a hint in it the game does not move him up (rung 0 again); its signals are in its log and the table\'s (4 right, a wrong, a hint)'],

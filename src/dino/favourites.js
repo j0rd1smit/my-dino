@@ -1225,12 +1225,12 @@ export class Favourites {
     if (F.def.height) a.hopY = F.def.height(a, F.it); // (a thing one stands on)
     if (a.state === 'tofav') {
       P.tailWag = 0.8;
-      // (stuck on the way: a new plan from here, twice at most (#209). None (walled in), or straight while it already walks
+      // (stuck on the way: a new plan from here, two at most (#209). None (walled in), or straight while it already walks
       // straight to its spot (a friend standing on it): nothing new, it walks on and gives up after 16 s as before; a new
       // walk would start its clock again: the review)
-      if (a.target && a.stateT > 2 && a._stuck() && (F.replans = (F.replans ?? 0) + 1) <= 2) {
+      if (a.target && a.stateT > 2 && (F.replans ?? 0) < 2 && a._stuck()) {
         const way = wayTo(G, a, F.spot, F.it);
-        if (way && (way.length || !F.last)) this._walk(a, F, way);
+        if (way && (way.length || !F.last)) { F.replans = (F.replans ?? 0) + 1; this._walk(a, F, way); } // (a new plan made: walled in for a while uses none up, the review)
       }
       return;
     }
