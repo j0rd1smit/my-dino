@@ -806,3 +806,29 @@ if (ON(12)) {
   check('hide and seek: the long peek with a wave (the ladder\'s fourth step), every frame of it, on two phones and a tablet with four grown-ups: no hider reaches under the ✕ (as css/style.css places it; and one three times its size)',
     rows.every((r) => r.ok), { bad: rows.filter((r) => !r.ok) });
 }
+
+// ------------------------------------------------------------------ 13. the ✕ while they count: nobody walks
+// (the walk-in looks for room only for one that must walk in: with the step along the fence for everybody, the row at
+// the front, inside the fence and closer than the personal-space circles, counted as crowded and two of three walked
+// 0.4–1.6 m aside before the game let them go: the review of the fourth review)
+if (ON(13)) {
+  const rows = [];
+  for (const seed of [1, 2, 3, 5]) {
+    const H = await park({ seed }), { G, step } = H;
+    setRung(G, 1);
+    const a0 = here(G)[0];
+    G.openTable(a0, 'park');
+    if (!(await H.untilAsync(() => G.table.state?.all?.includes('hide') && G.table.state.phase === 'menu', 20))) { rows.push({ seed, failed: 'menu' }); continue; }
+    G.table.palmUntil = 0; G.table.start('hide');
+    let g = null;
+    for (let i = 0; i < 60 * 40; i++) { step(1 / 60); g = P(G); if (g?.phase === 'count') break; }
+    if (g?.phase !== 'count') { rows.push({ seed, failed: 'count', phase: g?.phase }); continue; }
+    const hs = [...g.touched], at = hs.map((a) => a.pos.clone());
+    G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })); G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerup', { bubbles: true, pointerId: 7 }));
+    const t0 = G.time; let rel = null, walked = false;
+    for (let k = 0; k < 60 * 6 && rel == null; k++) { step(1 / 60); if (g.walking?.length) walked = true; if (!G.parkGame) rel = +(G.time - t0).toFixed(2); }
+    rows.push({ seed, rel, walked, moved: hs.map((a, i) => +a.pos.distanceTo(at[i]).toFixed(2)) });
+  }
+  check('hide and seek: the ✕ while they still count (all inside the fence, in the row at the front): nobody walks aside, the game lets them go as its walk-in starts (under 2.5 s), and nobody moved more than 0.3 m',
+    rows.every((r) => !r.failed && r.rel != null && r.rel < 2.5 && !r.walked && r.moved.every((m) => m <= 0.3)), rows);
+}

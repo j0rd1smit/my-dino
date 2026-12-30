@@ -88,7 +88,9 @@ the measuring and the game). Tests: `tools/sim/hide.test.mjs` (the rules in node
   18 times walking speed). Its walk ends inside the fence (`Actor.goTo` keeps a target there while the game holds it),
   at a bit with room round it (`_roomy`, checking the spot really walked to: two walked to the same bit and, let go,
   shoved apart at 3½ times walking speed; the node tests on one park, and the review of #190 that the first fix checked
-  a spot on the line 2.5 m out that nobody walked to).
+  a spot on the line 2.5 m out that nobody walked to). Room is looked for only for one that must walk in, beside its spot
+  along the fence; one already standing where it may (the row at the front after a ✕ while they count) stays put: the
+  personal-space circles are wider than the row's gaps, and two of three walked 0.4–1.6 m aside (node part 13).
 
 ## His level: the shared rule (wave 2, 28 Dec 2026)
 **Everybody hides, every round** (owner's play test 2: "sometimes not all dinos hide, that feels strange"; since play

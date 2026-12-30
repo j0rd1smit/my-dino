@@ -70,7 +70,7 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
   are gone; `save.games.song` keeps only `played` (an old `level` is dropped), the level is `save.games.lv.song`.
 - A game of random fast taps (the node check copies the first tune, then taps a random stone every 0.2 s of game time)
   is flagged by the table (taps while the tune plays and too fast to look): the party plays, no star, never a level up.
-  A clean game levels up. A mash from the very start ends kindly after its 8 tries and three misses.
+  A clean game levels up. A mash from the very start ends kindly after its 8 tries and one miss (counted as three).
 
 ## Shared files touched (small, delimited)
 - `table.js` `progress(done, total, opts)`: optional `colors` and `frac` (README "His level and signals").

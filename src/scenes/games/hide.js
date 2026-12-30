@@ -1049,7 +1049,9 @@ export class HideSeek {
     const G = this.game, W = G.world, far = [];
     for (const a of this.touched) {
       if (a.removed) continue;
-      const back = this._roomy(a, W.clamp(a.pos.clone(), a.radius * 0.5 + 0.3, WATCH_OUT));
+      const p = W.clamp(a.pos.clone(), a.radius * 0.5 + 0.3, WATCH_OUT);
+      if ((a._reachable?.(p, 'walk') ?? p).distanceTo(a.pos) <= 0.05) continue; // (where it may stand already, as the row at the front: it stays; room is looked for only for one that must walk, the review of the fourth review)
+      const back = this._roomy(a, p);
       if (back.distanceTo(a.pos) > 0.05) { far.push(a); a.goTo(back, { then: () => a.setState('idle') }); }
     }
     if (!far.length) { this._release(); return; }
