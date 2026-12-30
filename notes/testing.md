@@ -212,6 +212,15 @@ not bugs. Baseline: 41.6 min local, 26 min CI, about 53 noise causes against 24 
   the work (about 1,370 s of tests locally on 4 workers; the slowest files: hide and seek 107 s, places 64, spot the
   difference 54, the coach's screens 52, who is it's rules 49), not by one long file, so running the slowest first would
   not shorten it: cheaper files would, or fewer seeds in the gate.
+- 30 Dec 2026, the push of 4551a86 (68 node files, 739 checks): the node step took **319 s** on CI and the job's 6-minute
+  limit cancelled the quick smoke after it, so nothing was deployed. The work was 1,221 s on 4 workers (hide and seek
+  193 s alone, spot the difference 75, the jigsaw 75, the song 44). Now the gate runs the node tests in **two shares at
+  once**, beside the job with `npm run check` and the quick smoke (`deploy.yml`, job `node`; `run.mjs --shard=k/n`). The
+  shares come from `tools/sim/times.json` (the seconds each file took on CI; a file it does not know weighs by its size),
+  each file to the share with the least so far, longest first, so the last file to start is a short one. Expected: about
+  190 s and 150 s for the two shares, against 306 s for one job even with the longest first. hide.test.mjs is now the
+  floor: splitting it would bring the gate down further. Refresh the times now and then with
+  `npm run test:node -- --save-times` (a whole run rewrites every file's entry; only the proportions matter).
 
 ## Decisions for the owner
 

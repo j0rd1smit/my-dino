@@ -576,9 +576,10 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
 
 - Live page: https://jordismit.com/my-dino/ (`https://j0rd1smit.github.io/my-dino/` redirects
   there; the owner's account has a custom domain). `main` is the live branch. `.github/workflows/deploy.yml` runs on every push to `main`:
-  job `check` runs `tools/check-site.mjs` and asks the API whether Pages is on; job `test`
-  plays the one-minute quick smoke in headless Chromium (no retry; the full suite runs nightly or by hand); job `deploy` (only when both
-  passed and Pages uses the "GitHub Actions" source) copies `index.html`, `manifest`,
+  job `test` runs `npm run check` (`tools/check-site.mjs`), asks the API whether Pages is on and plays the one-minute
+  quick smoke in headless Chromium (no retry; the full suite runs nightly or by hand); job `node` runs the node tests
+  in two shares at once beside it (`tools/sim/run.mjs --shard=k/2`, notes/testing.md "Measures"); job `deploy` (only
+  when all passed and Pages uses the "GitHub Actions" source) copies `index.html`, `manifest`,
   `sw.js`, `sitemap.xml`, `css/`, `src/`, `vendor/`, `assets/`, `about/`, `dev/` into `_site`, writes
   `version.json` (`{ sha, date }`), marks the copy live (`node tools/mark-live.mjs _site`: `LIVE = true` in
   `src/engine/params.js`, so the test flags do nothing there, #218) and publishes it. Notes, tools and tests are not

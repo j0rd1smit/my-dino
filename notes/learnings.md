@@ -134,6 +134,21 @@ When a step fails in CI only: make `check()` print what it saw (its third argume
 read the job log (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`). Guessing costs a
 ten-minute round trip each time.
 
+Three more, 30 Dec 2026 (the nightly and a full run on d52a86d, and the push of 4551a86):
+
+- **Same-frame reads, again.** connect four's breathing columns are set by the table's frame
+  (`plugin.tick`); the first turn opens inside the test's own call to `start()`, so a read
+  straight after `until(turn === 0)` saw no class when the runner drew no frame in between.
+  Wait for one game frame (`game.time` moves) before reading anything a frame sets.
+- **A tolerance the game has but the test did not.** The jigsaw's drop rule lets a dropped
+  piece lie up to 12 % on the frame's edge (`onEdge`); the check asked for 0 % and failed on
+  2 of 10 seeds only when the parts before had dealt other pictures (other knobs). Run a
+  seed-dependent node file whole at SEEDS=10 before pushing it: a part run alone can pass.
+- **A cancelled run is a red run.** The gate's node step grew from 73 s to 319 s in two days
+  (more node files: the migration did its job) and the 6-minute job limit cancelled the smoke
+  test after it. Nothing deployed, and the run only said "cancelled". After a push, look at
+  the gate's minutes, not only its colour (notes/testing.md, "Measures": now two shares).
+
 ## The tap that closes a page lands on what is behind it
 
 `onPress` fires on `pointerdown`. If that closes an overlay, the same touch's `pointerup` and
