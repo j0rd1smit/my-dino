@@ -51,6 +51,11 @@ const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(
   check('the friend\'s step (#211 1c, #219 1b): a game it helped finish never moves him up; stuck before its step or at the end: a step down',
     E({ done: true, helped: true, acts: 5, active: 40 }) === 'helped' && E({ done: true, helped: true, helpStruggled: true, acts: 5, active: 40 }) === 'struggled'
     && E({ done: true, helped: true, struggle: true, acts: 5, active: 150 }) === 'struggled' && S.score({ done: true, helped: true, rung: 1, t: 10, err: 0, hints: 0 }, spec).w === 0);
+  // (a child for whom rung 4 is too hard, who finishes every game only with the friend's step after 150 s, 3 hints and 3
+  // misses, stuck at the end: before #219 1b each game moved nothing and he stayed at rung 4 for good)
+  const hp = S.clean({ lv: 4, sd: 0.6, last: 4, ys: [], n: 9, day: 100 }), hpr = [];
+  for (let k = 0; k < 10; k++) { const p = S.pick(hp, spec, 100, () => 0.99); hpr.push(p.rung); S.adapt(hp, { rung: p.rung, done: true, t: 150, active: 150, err: 3, hints: 3, acts: 5, progress: 1, left: 'finished', struggle: true, helped: true }, spec); }
+  check('a child the friend\'s step finishes every game for, stuck each time (#219 1b): he steps down, a rung at a time, instead of staying at rung 4', hpr[0] === 4 && hpr.at(-1) <= 1 && hpr.every((r, i) => i === 0 || r <= hpr[i - 1]), JSON.stringify(hpr));
   const ex = (o) => { const a = S.clean({ lv: 2.3, sd: 0.7, last: 2 }); S.adapt(a, { done: true, rung: 3, explore: true, t: 15, active: 15, err: 0, hints: 0, acts: 4, ...o }, spec); return a.lv; };
   check('a game that may not move him up does not, also one rung above his level (an explore; the review of #214, B3): not played well, random, a hint, noUp',
     ex({ good: false }) <= 2.3 && ex({ random: true }) <= 2.3 && ex({ hints: 1 }) <= 2.3 && ex({ noUp: true }) <= 2.3 && ex({ err: 3, good: false }) <= 2.3 && ex({}) > 2.6, JSON.stringify([ex({ good: false }), ex({ random: true }), ex({}), ex({ err: 3, good: false })]));
