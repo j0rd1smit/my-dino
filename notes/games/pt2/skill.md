@@ -56,7 +56,10 @@ a: {
   lv: 0,      // his level, in rungs, a float (0 … top + 0.49). The rung played is round(lv).
   sd: 1.2,    // how unsure we are, in rungs (1.2 new … 0.5 settled). Big sd = big steps.
   day: null,  // the local day number of his last game (for the decay)
-  last: null, // the rung he played last (the next game is never more than one rung away)
+  last: null, // the rung he played last (the next game is never more than one rung away; #189: up to 3 after clean fast games, any drop after a struggle)
+  run: 0,     // clean fast games in a row (the gallop, #189)
+  fall: false,// the last game that said something was a struggle or had two hints: the next may drop freely (#189)
+  v: 2,       // the version of the game's ladder the record's rungs are on (none: 1; #189, OLD_TO_NEW)
   ys: [],     // the last 5 game scores y (−1 … +1), for the exploration rule and the dev panel
   ex: false,  // the last game was an exploration (never two in a row)
   cap: null,  // a "too long" cap: he left tired at this rung; no longer games for 3 days
@@ -98,7 +101,13 @@ k  = sd² / (sd² + 0.7²) · weight         // new: k ≈ 0.75 (fast); settled:
 lv += k·(e − lv);   sd = max(0.5, sd·√(1 − k))
 ```
 
-**The rung to play:** `round(lv)`, never more than one rung from the last game, never above a tired-cap.
+**The rung to play:** `round(lv)`, never more than one rung from the last game, never above a tired-cap. Since #189
+(`pt3/levels.md` 2.5, built 30 Dec 2026) on the way up 2 rungs after a clean fast game (y ≥ `CLEAN` 0.6: finished, no
+mistake or nearly, fast, no hint) and 3 after two in a row (`GALLOP`, `upTo(run)`), and two in a row set sd back to sd0
+(unsure again: else a sure level moved less than a rung a game, even when every game was too easy); on the way down as
+far as `round(lv)` says after a game that ended "struggled" or with two hints (the free fall, `fall`). The record keeps
+`run` (clean fast games in a row) and `fall`; the wrong game and one he was called away from leave both. A record of a
+ladder that grew is mapped on load (`clean(raw, start, spec)`: `spec.v`, `spec.OLD_TO_NEW`, `remap`; levels.md 4 step 6).
 **Exploration (the bandit part of #178, kept small):** when sure (sd ≤ 0.8) and the last two scores were both ≥ 0.15, one
 game in five is played one rung up; never two in a row. A good result there moves him up (it is evidence like any other);
 a bad one costs half.

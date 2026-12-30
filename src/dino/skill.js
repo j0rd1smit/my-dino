@@ -7,30 +7,60 @@
 // tapped at random never moves it up. The opponent games (memory, tic-tac-toe, connect four) have their ladder
 // (dino/ladder.js): this is for the "together" games.
 //
-//   pick(rec, spec, today, rnd) → { rung, explore }        before a game
+//   pick(rec, spec, today, rnd) → { rung, explore }        before a game (a gallop of up to 3 rungs after clean fast games, a
+//                                                          free fall after a struggle: #189, notes/games/pt3/levels.md 2.5)
 //   ending(sig, spec)            → 'finished' | 'helped' | …  how it ended (#216): the one place every game's cases are decided
 //   playedWell(sig, spec, ctx)   → true | false             a star and growth only for a game played well (#214)
 //   adapt(rec, sig, spec)        → { y, rated, star, how }  after it (finished, left or swept)
 //
 // spec (a game's `skill` in games/index.js): { top, T(rung), E(rung), chance?(rung), stuck?, sweep?, pause?(rung),
-// well?(sig, ctx) }: its last rung, the expected ACTIVE seconds at a rung, the mistakes allowed at a rung, what a blind tap
+// well?(sig, ctx), v?, OLD_TO_NEW? }: its last rung, the expected ACTIVE seconds at a rung, the mistakes allowed at a rung, what a blind tap
 // would hit (for random tapping), the seconds without progress before a hint, the seconds untouched before the game is put
-// away, the seconds a step of his may take at a rung without it being a pause (#216), its "played well" number (#214).
+// away, the seconds a step of his may take at a rung without it being a pause (#216), its "played well" number (#214), its
+// ladder's version and where an older version's rungs went (#189: clean, remap).
 // sig (the table collects it, table.js _sigEnd): { rung, explore, done, t, active, err, hints, acts, progress, left,
 // struggle, quit, random, helped?, behind?, noUp?, good?, Eso?, quitBefore? } (struggle: struggling(), quit: gaveUp(), on his
 // events; Eso: a game's own expected mistakes so far, mistakes(); quitBefore: quitAt()).
 import { pageParams } from '../engine/params.js';
 
 export const DEF = { sd0: 1.2, sdMin: 0.5, sdMax: 1.2, R: 0.7, span: 2.5, upDamp: 0.9, explore: 0.2, drift: 0.04, warm: 0.1, warmMax: 1 };
+// The longer ladders (#189, notes/games/pt3/levels.md 2.5): a grown-up crawled up one rung a game, and once sure (sd at its
+// minimum) the level moved less than a rung a game even when every game was too easy. So:
+//   a gallop: after a clean fast game (its y at least CLEAN) the next game may be up to 2 rungs above the last, after two in
+//     a row 3 (GALLOP); never more;
+//   unsure again: two such games in a row set sd back to sd0, so the level listens to the next games;
+//   a free fall: after a game that ended "struggled" or with two hints (FALL_HINTS) the next may drop as far as the level says.
+// A game that says nothing (the wrong game, called away) leaves the run and the fall as they were; any other game ends a run.
+export const CLEAN = 0.6, GALLOP = [1, 2, 3], FALL_HINTS = 2;
+/** How far above the last game the next may go, after `run` clean fast games in a row. */
+export const upTo = (run) => GALLOP[Math.max(0, Math.min(GALLOP.length - 1, run | 0))];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v, d) => (Number.isFinite(v) ? v : d);
 
 /** A new record (at rung `start`). */
-export function fresh(start = 0) { return { lv: start, sd: DEF.sd0, day: null, n: 0, ys: [], ex: false, cap: null, capDay: null, last: null, quit: null }; }
+export function fresh(start = 0) { return { lv: start, sd: DEF.sd0, day: null, n: 0, ys: [], ex: false, cap: null, capDay: null, last: null, quit: null, run: 0, fall: false }; }
 
-/** A tidy record from whatever a save holds (an old or broken one starts fresh; a known level keeps it, a little unsure). */
-export function clean(raw, start = 0) {
-  if (!raw || typeof raw !== 'object') return fresh(start);
+/**
+ * Where a level of an older ladder lands on the next one (#189, notes/games/pt3/levels.md 4 step 6): map[r] is the new rung
+ * of old rung r. A level between two rungs lands as far between their new places; past the old top, as far past the old
+ * top's new place. No map: the level as it is.
+ */
+export function remap(x, map) {
+  if (!Array.isArray(map) || !map.length || !Number.isFinite(x)) return x;
+  const n = map.length - 1, v = Math.max(0, x), i = Math.min(n, Math.floor(v));
+  return i >= n ? map[n] + (v - n) : map[i] + (map[i + 1] - map[i]) * (v - i);
+}
+
+/**
+ * A tidy record from whatever a save holds (an old or broken one starts fresh; a known level keeps it, a little unsure).
+ * spec (the game's): a ladder that grew (#189) names its version `v` and, for each older version, where its rungs went in
+ * the next one (OLD_TO_NEW[v]: a list, old rung → new rung). A record carries the version it was made on (none: 1); one
+ * from an older ladder walks up through the tables, its level, last rung, cap and quit rung alike, so a known level keeps
+ * its difficulty. start: the first rung of a new record, on the game's ladder as it is now.
+ */
+export function clean(raw, start = 0, spec = null) {
+  const to = Number.isInteger(spec?.v) && spec.v > 1 ? spec.v : null;
+  if (!raw || typeof raw !== 'object') { const f = fresh(start); if (to) f.v = to; return f; }
   const a = fresh(start);
   a.lv = clamp(num(raw.lv, start), 0, 99);
   a.sd = clamp(num(raw.sd, 0.8), DEF.sdMin, DEF.sdMax);
@@ -42,6 +72,17 @@ export function clean(raw, start = 0) {
   a.capDay = Number.isFinite(raw.capDay) ? raw.capDay : null;
   a.last = Number.isFinite(raw.last) ? raw.last : null;
   a.quit = Number.isInteger(raw.quit) && raw.quit >= 0 ? raw.quit : null; // (the rung of his last game of this kind when it ended with the quit sign today: quitAt; anything else, none)
+  a.run = Number.isFinite(raw.run) ? clamp(Math.floor(raw.run), 0, 99) : 0; // (clean fast games in a row: the gallop)
+  a.fall = raw.fall === true; // (the last game that said something was a struggle: the next may drop freely)
+  const from = Number.isInteger(raw.v) && raw.v >= 1 ? raw.v : 1;
+  if (to && from < to) {
+    for (let v = from; v < to; v++) {
+      const map = spec.OLD_TO_NEW?.[v];
+      a.lv = clamp(+remap(a.lv, map).toFixed(3), 0, 99);
+      for (const k of ['last', 'cap', 'quit']) if (a[k] != null) a[k] = Math.round(remap(a[k], map));
+    }
+    a.v = to;
+  } else if (from > 1) a.v = from; // (its own version: this ladder's, or a newer copy's, kept as it is)
   return a;
 }
 
@@ -74,17 +115,22 @@ export function decay(a, day) {
   return a;
 }
 
-/** The rung to play: his level, a touch conservative; now and then one up (only when sure and doing well). */
+/**
+ * The rung to play: his level, a touch conservative; now and then one up (only when sure and doing well). Never more than
+ * one rung above the last game, or 2 and 3 after one and two clean fast games in a row (the gallop); never more than one
+ * below, unless the last game was a struggle (the free fall: as far down as his level says).
+ */
 export function pick(a, spec, day, rnd = Math.random) {
   decay(a, day);
+  const up = upTo(a.run);
   let base = clamp(Math.round(a.lv), 0, spec.top);
-  if (a.last != null) base = clamp(base, a.last - 1, a.last + 1); // (never more than one rung from the last game)
+  if (a.last != null) base = clamp(base, a.fall ? 0 : a.last - 1, a.last + up);
   if (a.cap != null) base = Math.min(base, a.cap);
   const y2 = a.ys.slice(-2);
   const can = a.sd <= 0.8 && y2.length === 2 && y2.every((y) => y >= 0.15) && !a.ex && base < spec.top && (a.cap == null || base < a.cap);
   const explore = can && rnd() < DEF.explore;
   a.ex = explore;
-  const rung = clamp(a.last != null ? Math.min(base + (explore ? 1 : 0), a.last + 1) : base, 0, spec.top);
+  const rung = clamp(a.last != null ? Math.min(base + (explore ? 1 : 0), a.last + up) : base, 0, spec.top);
   a.last = rung;
   return { rung, explore: rung > base };
 }
@@ -226,6 +272,13 @@ export function adapt(a, sig, spec) {
   a.lv = clamp(a.lv + k * (e - a.lv), 0, spec.top + 0.49);
   if (w) a.sd = Math.max(DEF.sdMin, Math.sqrt(1 - k) * a.sd);
   if (tired) { a.cap = sig.rung; a.capDay = a.day; } // (left tired: not longer than this for three days)
+  // (the gallop and the free fall, for the next pick; a game that says nothing leaves them. Two clean fast games in a row:
+  // he is better than we thought, so the level listens again)
+  if (how !== 'wrong' && how !== 'away') {
+    a.run = y >= CLEAN ? a.run + 1 : 0; // (y: never above 0 for a random game, one not played well, with a hint or noUp)
+    a.fall = how === 'struggled' || (sig.hints ?? 0) >= FALL_HINTS;
+    if (a.run >= 2) a.sd = Math.max(a.sd, DEF.sd0);
+  }
   a.lv = +a.lv.toFixed(3); a.sd = +a.sd.toFixed(3); // (short in the save: review 1 A)
   if (w) a.ys = [...a.ys, +y.toFixed(3)].slice(-5);
   a.n++;

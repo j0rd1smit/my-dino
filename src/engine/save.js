@@ -557,7 +557,9 @@ const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x =
 export const LEVEL_IDS = ['memory', 'ttt', 'connect4', 'whois', 'jigsaw', 'song', 'spotdiff', 'hide'];
 const LEVEL_MAX = 99;
 /**
- * The link's last element: [two babies (1, else 0), his levels in LEVEL_IDS order (null: none)]; null when neither. A game
+ * The link's last element: [two babies (1, else 0), his levels in LEVEL_IDS order (null: none), the ladder versions of the
+ * games alone's levels (#189: a game whose ladder grew maps an older version's level onto it, dino/skill.js clean; none
+ * for a level of the first ladder, and no third element when every one is)]; null when neither. A game
  * against the dinosaur whose level never moved (no record, or one as new: a game he left, held endings, draws) sends null,
  * so it arrives as new too (a 2-rung step; a rung sent arrives with a 1-rung step), and such a park makes the shorter link.
  */
@@ -573,19 +575,21 @@ function linkExtra(save) {
     return typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(LEVEL_MAX, Math.round(x))) : null;
   });
   while (lv.length && lv.at(-1) == null) lv.pop();
+  const vs = lv.map((x, i) => { const v = G.lv?.[LEVEL_IDS[i]]?.v; return x != null && !(LEVEL_IDS[i] in TOPS) && Number.isInteger(v) && v > 1 ? v : null; });
+  while (vs.length && vs.at(-1) == null) vs.pop();
   const babies = save.twoBabies === true ? 1 : 0;
-  return babies || lv.length ? [babies, lv] : null;
+  return babies || lv.length ? (vs.length ? [babies, lv, vs] : [babies, lv]) : null;
 }
 /** The link's last element back into the save's fields: twoBabies and the games' records (a level known, a step of one rung). */
 function fromExtra(e) {
   if (!Array.isArray(e)) return {};
-  const out = {}, lv = Array.isArray(e[1]) ? e[1] : [], games = {};
+  const out = {}, lv = Array.isArray(e[1]) ? e[1] : [], vs = Array.isArray(e[2]) ? e[2] : [], games = {};
   if (e[0] === 1) out.twoBabies = true;
   LEVEL_IDS.forEach((k, i) => {
     const x = lv[i];
     if (typeof x !== 'number' || !Number.isFinite(x)) return;
     if (k in TOPS) games[k] = { ...LADDERS[k].fresh(), lo: { lv: Math.max(0, Math.min(TOPS[k], Math.round(x))), step: 1, dir: 0, wins: 0 } };
-    else (games.lv ??= {})[k] = { lv: Math.max(0, Math.min(LEVEL_MAX, Math.round(x))), sd: 0.8 };
+    else (games.lv ??= {})[k] = { lv: Math.max(0, Math.min(LEVEL_MAX, Math.round(x))), sd: 0.8, ...(Number.isInteger(vs[i]) && vs[i] > 1 && vs[i] < 100 ? { v: vs[i] } : {}) }; // (v: its ladder's version, #189; none: the first)
   });
   if (Object.keys(games).length) out.games = games;
   return out;

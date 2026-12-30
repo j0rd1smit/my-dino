@@ -915,7 +915,7 @@ export class Table {
     if (P?.skill && !P.turns) {
       const S = this.game.save.games, lv = (S.lv = S.lv && typeof S.lv === 'object' ? S.lv : {});
       const st = typeof P.skill.start === 'function' ? P.skill.start(this.game.save.games) : P.skill.start ?? 0; // (a function: the first rung from older records)
-      const a = (lv[k] = SK.clean(lv[k], st)), p = SK.pick(a, P.skill, SK.today(), this.rnd);
+      const a = (lv[k] = SK.clean(lv[k], st, P.skill)), p = SK.pick(a, P.skill, SK.today(), this.rnd); // (P.skill: a record from an older ladder keeps its difficulty, #189)
       this.rung = p.rung; this.explore = p.explore;
     }
     if (this.prog) { this.prog.remove(); this.prog = null; }

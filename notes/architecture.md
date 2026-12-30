@@ -324,7 +324,11 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   rule rounded for the others, null for a game whose level never moved (never played; or a record as new, made the
   moment a game opened: left for the wrong game, draws, held endings; it then arrives as new, a 2-rung step), trailing
   nulls dropped; a rung arrives with a one-rung step, counts and the rest of the record start fresh; a level past the
-  end of `LEVEL_IDS` is skipped. An older cached copy of the game (from before the release: #191 and #189 step 4 went
+  end of `LEVEL_IDS` is skipped; and a third element, the ladder version of each game alone's level (#189: a ladder
+  that grew maps an older version's level onto itself, `skill.js` `clean`; null for the first ladder, trailing nulls
+  dropped, left out when every one is: a level arrives with the version it was sent in, so a new copy's level is not
+  mapped twice, and an old copy's link, with none, is mapped once. An older copy given a new link reads the level as
+  its own ladder's rung: a little harder there). An older cached copy of the game (from before the release: #191 and #189 step 4 went
   out together) keeps a `{ v: 2, lo }` record it is given (its `cleanGames` copies plain data), and opens the games
   table only in a test slot (its `Game.labOn` needs `?try` or `?slot`, a slot with a save of its own): in his park it
   never plays a game, so it can never rebuild an `{ s, … }` record there (checked in its code, 30 Dec 2026))]`

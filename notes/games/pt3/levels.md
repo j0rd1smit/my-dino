@@ -1,7 +1,8 @@
 # Play test 3: levels. Opponents that know the rules, a longer ladder in every game, a level for a 3-year-old and for his grandfather
 
 A proposal (29 Dec 2026) for #189 and play test 3 groups II and III (`../playtest-3.md`). **Built so far (30 Dec 2026):
-steps 1–3 of section 4, the three opponents as pure modules with node checks, not wired into the table yet: section 8.**
+steps 1–3 of section 4, the three opponents as pure modules with node checks (section 8), wired into the table in step 4
+(8.6); step 5, the solo games' gallop and free fall (section 4).**
 The owner's answers to section 6 are there too. The
 numbers come from simulations in plain node, kept next to this note as `levels-*.mjs` (how to run them: section 7). The
 simulated players are made-up models, so the numbers compare rules with each other; they are not a promise about a real
@@ -569,6 +570,7 @@ Notes:
 Each step is node-tested before it touches the table. **Steps 1–3 are built** (30 Dec 2026, section 8: the modules are
 `src/dino/memory-bot.js`, `ttt-bot.js` and `c4-bot.js`; step 3's file is not `connect4.js`, a name already used twice).
 **Step 4 is built** (30 Dec 2026, section 8.6), with the wiring of steps 1–3 into the games (`src/scenes/games/`).
+**Step 5 is built** (30 Dec 2026, below).
 **Step 7 is dropped** (owner: no pace logging).
 
 1. **`src/dino/memory-bot.js`** (pure, new; from `levels-mem.mjs`):
@@ -620,6 +622,30 @@ Each step is node-tested before it touches the table. **Steps 1–3 are built** 
 
    `tools/skill-sim.mjs` check 6 becomes "never more than 3 rungs up; down as far as the level says after a struggle",
    and gets an adult (ability 11 on a 14-rung ladder: within ±1 by game 12, median).
+   **Built** (30 Dec 2026): `skill.js` `CLEAN` 0.6, `GALLOP` [1, 2, 3] (`upTo(run)`), `FALL_HINTS` 2; the record keeps
+   `run` and `fall` (the wrong game and one he was called away from leave both; any other game that is not clean fast
+   ends the run). An explore stays inside the gallop's bound (it used to be capped at one rung). With it the mechanism of
+   step 6: `clean(raw, start, spec)` maps a record of an older ladder (`spec.v`, `spec.OLD_TO_NEW`, `remap`), and the
+   transfer link carries each level's ladder version (its third element, none for the first ladder), so a level sent
+   from a new copy is not mapped twice. Measured (`tools/skill-sim.mjs`, SEED 7, 300 runs of 30 games):
+
+   | Player (14 rungs) | his level within ±1 by game (median, 1 in 10) | games 6–30 within ±1 | too hard |
+   |---|---|---|---|
+   | toddler (0.5) | 1 (1) | 99 % | 0 % |
+   | child (3) | 3 (5) | 99 % | 0 % |
+   | child (6) | 6 (9) | 95 % | 0 % |
+   | adult (11) | **12 (17)** (was 17 (22)) | 73 % | 0 % |
+   | sharp adult (13) | 14 (19) | 65 % | 0 % |
+
+   The adult's median is 12 at every seed from 1 to 20 (1 in 10: 15–18): on the bound. The sketch's 11 came from
+   lifting the one-rung clamp at each new sitting, which `skill.js` never did. The +3 never happens in the simulated
+   games (the most is +2): one clean fast game says at most 2 rungs above its own (y ≤ 0.8, span 2.5), so the level is
+   rarely 3 ahead of the last rung; the gallop's 3 is checked by hand-made records (part 1). Every older criterion holds
+   (the 9-rung children; the quitter's coarse alarm 13.6 %, was 15.7 %). Mutants: 22 on the rule, all caught after two
+   test changes (a clean fast game just over and just under 0.6; the check keeps its own count of the run and the fall
+   from the games, not the record's), one equivalent guard taken out (`rated &&`: a random game's y is never above 0);
+   12 on the mapping and the link, 11 caught, the one left the link reader's guard on a version (the writer never sends
+   a bad one).
 6. **The solo ladders**, one game at a time. Each game's ladder becomes a list of objects (one field per knob, as
    `whois-deal.js` LEVELS already is), and its `SKILL.T` and `E` cover the new rungs.
    - Who is it: offset, mirror and scale of the dig in `whois.js` and `fossil-draw.js`; `skeleton(sp, stage)`.
