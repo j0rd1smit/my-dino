@@ -54,6 +54,7 @@ export const SKILLS = {
   sun: { need: 2 }, poop: { need: 2 }, water: { need: 2 }, seesaw: { need: 2 }, whistle: { need: 2 }, callFace: { need: 2 },
   area: { need: 2 }, nest: { need: 3 }, album: { need: 1 }, ptero: { need: 1 }, plesio: { need: 1 },
   dig: { need: 2, gaps: [0, 5, 8, 12, 16] }, // (who is it's dig: rub the sand away; play test 3: "not clear you need to wipe")
+  card: { need: 2, gaps: [1, 6, 10, 15, 20] }, square: { need: 2, gaps: [1, 6, 10, 15, 20] }, // (memory: turn a card; tic-tac-toe: tap a square; the table's first games, #196)
 };
 /** The skill a new button's arrival teaches (Hud.arrive). */
 export const ARRIVE_SKILL = { food: 'feed', toys: 'toys', night: 'moon', look: 'look', place: 'place', album: 'album', whistle: 'whistle', dress: 'door', visit: 'door' };

@@ -721,6 +721,7 @@ export class Table {
     if (this.kind !== 'memory' || this._palm()) return;
     if (this.busy || this.turn !== 0 || g.gone[i] || this.up.includes(i)) { if (!g.gone[i]) this._nope(this.cards[i]); return; }
     this.idle = 0;
+    this.game.coach?.done('card'); // (he turned it himself: the first games' hand, #196)
     this._hisCard(i);
   }
 
@@ -812,6 +813,7 @@ export class Table {
     if (this.kind !== 'ttt' || this._palm()) return;
     if (this.busy || this.turn !== 0 || this.g.b[i] != null) { this._nope(this.cells[i]); return; }
     this.idle = 0;
+    this.game.coach?.done('square'); // (his own mark: the first games' hand, #196)
     this._mark(i, 0);
   }
 
@@ -1068,6 +1070,7 @@ export class Table {
       if (D.k % 2 && D.flicks > 0) { D.flicks--; this._lookAt(D.els[((D.k - 1) / 2) % D.els.length]); } else this._lookAtHim();
     }
     if (this.plugin && this.root.dataset.phase !== 'end') this.plugin.tick?.(this, dt);
+    if (this.kind === 'memory' || this.kind === 'ttt') this._showHow();
     if (this.kind && this.turn === 0 && !this.busy) {
       // (the nudge waits 20 s of HIS turn: the dinosaur's turn and a busy moment do not count, so it never comes the moment
       // his turn opens; review pt3 T1. The sweep keeps the plain untouched clock.)
@@ -1079,6 +1082,20 @@ export class Table {
     } else this.waitT = 0;
     this._sigTick(dt);
     if (!this.kind && this.idle > MENU_IDLE) G.closeTable();
+  }
+
+  /**
+   * The first games of memory and tic-tac-toe (#196): on his turn the coach's hand shows his one move (turn a card, tap a
+   * square), on a thing in the middle of the board, until he has done it himself twice (coach skills 'card', 'square'; the
+   * friend's help does not count). The hand goes when his turn does. (Then the hint ladder, which waits 20 s, as always.)
+   */
+  _showHow() {
+    const C = this.game.coach, k = this.kind === 'memory' ? 'card' : 'square';
+    if (!C || C.learned(k)) return;
+    if (this.turn !== 0 || this.busy || this.root.dataset.phase === 'end') { if (C.cur?.skill === k) C.hide(k); return; }
+    const mem = this.kind === 'memory', g = this.g, ok = (c) => c?.isConnected && (mem ? !g.gone[+c.dataset.i] && !this.up.includes(+c.dataset.i) : g.b[+c.dataset.i] == null);
+    if (!ok(this._howEl)) { const list = mem ? this.cards.filter((_, i) => !g.gone[i] && !this.up.includes(i)) : this.cells.filter((_, i) => g.b[i] == null); this._howEl = list[Math.floor(list.length / 2)] ?? null; }
+    if (this._howEl) C._want(k, { key: k, at: { el: this._howEl, dy: 0.4 }, gesture: 'tap', prio: 90 }); // (its finger well on it)
   }
 
   // ------------------------------------------------------------------ the hint ladder (#192; LADDER above)

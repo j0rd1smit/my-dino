@@ -207,6 +207,13 @@ Not built yet (skill.md): the dev panel and log, "played again at once", the opp
   on it, as for the binoculars); at the table a hand on the game picture; the first few games of each kind show how to
   play (memory: the dinosaur turns two cards first, slowly, then a hand on a card; tic-tac-toe: a hand on a free square,
   and on the third square of his two in a row the first times). Fades out after a few games of each kind.
+  **Built so far** (#196): who is it's dig (coach skill `dig`: the friend's pawful, then the hand rubs the sand), and
+  memory and tic-tac-toe (`table.js` `_showHow`: on his turn the hand taps a card, or a square, in the middle of the board
+  about a second after the turn opens and again calmly while it waits; coach skills `card` and `square`, learned once he
+  has done it himself twice: memory's two cards of his first turn, tic-tac-toe's first two marks; the friend's help, the
+  hint ladder's last rung, never counts; the hand goes when his turn does). The hint ladder (above) comes on top, after
+  its 20 s, as in every game. Not yet: the dinosaur turning two cards first, the hand on his third square. Checked in
+  node: `tools/sim/table-first.test.mjs`. The song, the jigsaw and spot the difference: their own (#196).
 - **Stars: a short boost, capped.** After a finished game, care in the park earns stars faster for a few minutes; the extra
   stars from boosts are capped, so playing many games never ends in a shower of presents (owner: "limit the number of
   stars he can get from it").
