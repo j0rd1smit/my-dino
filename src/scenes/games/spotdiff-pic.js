@@ -340,7 +340,8 @@ function clear(a, b) {
 const sprites = new Map();
 /**
  * One dinosaur in its pose, in one or more outfits (a hat on or off), all framed alike (the same camera and crop), so the
- * two pictures differ only by what changed. → [canvas…] (one per outfit) or null.
+ * two pictures differ only by what changed. → [canvas…] (one per outfit) or null (not drawn: in neither picture; not
+ * kept, so the next painting with it tries again).
  */
 function dinoSprites(icons, d, outfits) {
   const key = `${d.sp}:${d.seed}:${d.stage}:${d.pose}|${outfits.map((o) => (o ? Object.entries(o).filter(([, v]) => v).sort().join(',') : '')).join('|')}`;
@@ -350,7 +351,7 @@ function dinoSprites(icons, d, outfits) {
     // a hat that is a difference must be plain to see: it changes at least HAT_SEEN of the picture's box, else bigger again
     const hats = outfits.map((o) => !!o?.hat), plain = hats.indexOf(false);
     for (let k = 0, grow = 1; k < 5; k++, grow *= 1.3) {
-      out = render(icons, d, outfits, grow);
+      out = render(icons, d, outfits, grow, key);
       if (!out || plain < 0 || !hats.some(Boolean) || k === 4) break;
       const seen = changed(out[plain], out[1 - plain]);
       if (seen >= HAT_SEEN) break;
@@ -360,7 +361,14 @@ function dinoSprites(icons, d, outfits) {
   if (out) sprites.set(key, out);
   return out;
 }
-function render(icons, d, outfits, grow) {
+/**
+ * The renders of one dinosaur's outfits (a pair: one camera for both), each through the icons' stale-picture guard (#183,
+ * as the icons' own `_cached` and who is it's side views do): a picture with the same pixels as the last one drawn, which
+ * was something else, is a stale copy (a tablet's GPU that silently drew nothing: the play test of 27 Dec 2026), and a
+ * stale copy of the plain dinosaur would hide a hat difference. A failed one is drawn once more; failed twice, the whole
+ * pair is null (one picture of a pair alone would be a wrong difference).
+ */
+function render(icons, d, outfits, grow, key) {
   const models = outfits.map((o) => {
     const m = new DinoModel(d.sp, { seed: d.seed }, d.stage);
     if (o && Object.values(o).some(Boolean)) applyOutfit(m, o);
@@ -382,8 +390,16 @@ function render(icons, d, outfits, grow) {
   const pts = [];
   for (const m of models) { const b = new THREE.Box3().setFromObject(m.group); for (let i = 0; i < 8; i++) pts.push(new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)); }
   icons._init(); const R = icons.renderer, n0 = icons.size; R.setSize(360, 360, false); // (drawn at the size asked, not the icons' 192 px stretched: review 2)
-  let cvs; try { cvs = models.map((m) => { const c = icons.snapshot(m.group, { dir: [0.2, 0.18, 1], margin: 1.02, size: 360, pts }); m.dispose(); return c; }); } finally { R.setSize(n0, n0, false); }
-  return crop(cvs);
+  const shot = (m, look) => {
+    for (let k = 0; k < 2; k++) {
+      icons.failed = false; icons._key = look;
+      let c; try { c = icons.snapshot(m.group, { dir: [0.2, 0.18, 1], margin: 1.02, size: 360, pts }); } finally { icons._key = null; }
+      if (!icons.failed) return c;
+    }
+    return null;
+  };
+  let cvs; try { cvs = models.map((m, i) => { const c = shot(m, `spot:${key}#${i}${outfits[i]?.hat ? '@' + grow.toFixed(3) : ''}`); m.dispose(); return c; }); } finally { R.setSize(n0, n0, false); }
+  return cvs.every(Boolean) ? crop(cvs) : null;
 }
 /** How much of the picture's box b differs from a (a share; a thin long neck's box is mostly empty, so its hat must be bigger). */
 function changed(a, b) {

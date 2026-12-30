@@ -55,5 +55,17 @@ export async function steps({ browser, base, check, labPage }) {
   check('games lab · spot the difference: on a phone the pictures are side by side inside the real board, the top rung\'s differences each still at least 64 px to hit',
     p3.side === true && p3.n === 6 && p3.diffs.every((d) => d.r >= 32) && phPics.length === 2 && phPics.every((q) => q.inside) && Math.abs(phPics[0].t - phPics[1].t) <= 1 && phPics[0].l !== phPics[1].l && !ph.errs.length,
     JSON.stringify({ p3: { side: p3.side, W: p3.W, H: p3.H, r: p3.diffs.map((d) => Math.round(d.r)) }, phPics, page: ph.errs }));
+
+  // the first time shows how (#196): after 5 s of looking without a find, the coach's hand is drawn on a difference (in
+  // the middle of its place, in the picture with the thing), on the real board of a phone (the rules: node)
+  await ph.state(`(game.table.showMenu(), game.save.learn && delete game.save.learn.spot, game.coach.ready(), game.save.games.lv = { spotdiff: { lv: 0, sd: 0.5 } }, game.table.palmUntil = 0, game.table.start('spotdiff'), 1)`);
+  await ph.until(`${L} && ${L}.W > 0 && !game.table.busy`, 20000);
+  await ph.until(`game.coach.cur?.skill === 'spot'`, 20000);
+  const hand = await ph.state(`(() => { const c = game.coach.log.at(-1), h = game.hud.hand.getBoundingClientRect();
+    const on = [...document.querySelectorAll('.sdhint')].map((e) => { const r = e.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - c.x, r.top + r.height / 2 - c.y); });
+    const top = document.elementFromPoint(c.x, c.y);
+    return { look: game.table.state.lab.look, at: [Math.round(c.x), Math.round(c.y)], near: Math.round(Math.min(...on)), shown: game.hud.hand.classList.contains('show') && h.width > 20, inPic: !!top?.closest('.sdpic') }; })()`);
+  check('games lab · spot the difference: the first time, after 5 s of looking without a find, the coach\'s hand is drawn on the middle of a difference on a phone\'s real board (the rules: tools/sim/spotdiff-table.test.mjs)',
+    hand.shown && hand.near <= 2 && hand.inPic && hand.look >= 4.9 && !ph.errs.length, JSON.stringify({ hand, page: ph.errs }));
   await ph.ctx.close();
 }

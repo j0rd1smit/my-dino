@@ -251,6 +251,124 @@ const px = (v) => parseFloat(v) || 0;
     rows.every((r) => !r.missing && r.rung === 2 && r.found === r.n && r.ended && r.random === true && r.done && r.stars === 0 && r.left === null && r.lv <= 2.0001 && r.next <= 2), rows);
 }
 
+// ------------------------------------------------------------------ random tapping at a toddler's pace, and a calm aimed game (#194)
+// (the play-test-3 review's spot-rand: 1–2 taps a second at random points of either picture, rung 0 and the top rung. The
+// circles are generous, so it is won; until #194 the table's signs saw only the hit rate at chance, and a star was paid
+// every time. Now the game's own sign, its darts, makes two: the party, no star, never a level up. Children who look pay
+// as before: a calm aimed game (a look of 2–5 s before each find, now and then a puff near one); one who first pats one
+// wrong spot five times quickly (not darting: the same spot); one who guesses two wrong places before each find, a few
+// seconds apart (not darting: he looked between them; his hit rate is at chance, which alone is one sign, not two))
+{
+  const rows = [];
+  for (const seed of SEEDS) for (const rung of [0, 6]) for (const who of ['random', 'calm', 'patter', 'guesser']) {
+    const H = await labTable(seed, { lv: { lv: rung, sd: 0.5, last: rung, ys: [], n: 9 } });
+    if (!H) { rows.push({ seed, rung, who, missing: 'table' }); continue; }
+    const { G, T } = H;
+    G.save.games.stars = null;
+    T.start('spotdiff');
+    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { rows.push({ seed, rung, who, missing: 'game' }); continue; }
+    const s = lab(T), stars0 = G.save.stars, lv0 = G.save.games.lv.spotdiff.lv, t0 = G.time;
+    let z = 7 + seed * 977 + rung * 31; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    const live = () => phase(T) === 'spotdiff' && T.g && !T.g.over;
+    let taps = 0;
+    if (who === 'random') while (live() && G.time - t0 < 150) { at(H, rnd() < 0.5 ? 0 : 1, rnd() * s.W, rnd() * s.H); taps++; H.step(0.5 + rnd() * 0.5); }
+    else while (live() && G.time - t0 < 150) {
+      const L = lab(T), d = L.diffs.find((x) => !x.found); if (!d) break;
+      const free = () => { for (let k = 0; k < 200; k++) { const x = 8 + rnd() * (L.W - 16), y = 8 + rnd() * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + 6)) return [x, y]; } return [4, 4]; };
+      if (who === 'patter' && !taps) { const [x, y] = free(); H.step(2); for (let k = 0; k < 5; k++) { at(H, 0, x + (rnd() - 0.5) * 10, y + (rnd() - 0.5) * 10); taps++; H.step(0.35); } }
+      if (who === 'guesser') for (let k = 0; k < 2; k++) { H.step(2 + rnd()); const [x, y] = free(); at(H, rnd() < 0.5 ? 0 : 1, x, y); taps++; }
+      H.step(2 + rnd() * 3);
+      if (who === 'calm' && rnd() < 0.3) { const a = rnd() * 6.28, q = d.r * (1.3 + rnd() * 0.6); at(H, rnd() < 0.5 ? 0 : 1, Math.min(L.W - 2, Math.max(2, d.x + Math.cos(a) * q)), Math.min(L.H - 2, Math.max(2, d.y + Math.sin(a) * q))); taps++; H.step(0.5 + rnd()); }
+      if (live()) { at(H, rnd() < 0.5 ? 0 : 1, d.x + (rnd() - 0.5) * d.r * 0.6, d.y + (rnd() - 0.5) * d.r * 0.6); taps++; }
+    }
+    const darts = T.g?.taps ? lab(T).darts : null;
+    const ended = H.until(() => phase(T) === 'menu', 30);
+    const sig = T.state.lastSig;
+    rows.push({ seed, rung, who, played: s.rung, n: s.n, taps, darts, secs: +(G.time - t0).toFixed(1), ended, result: T.state.last?.game === 'spotdiff' ? T.state.last.r : null, random: sig?.random, why: sig?.why, done: sig?.done,
+      lv0, lv: G.save.games.lv.spotdiff.lv, stars: G.save.stars - stars0, left: G.save.games.stars });
+  }
+  const R = rows.filter((r) => r.who === 'random'), C = rows.filter((r) => r.who !== 'random');
+  check('spot the difference: random taps at 1–2 a second all over the pictures, on the bottom and the top rung, win the game (the party) but are seen as random (its darts and a hit rate at chance): no star, and his level does not go up (#194)',
+    R.length === SEEDS.length * 2 && R.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.result === 1 && r.random === true && r.why?.includes('dart') && r.why.includes('chance') && r.stars === 0 && r.left === null && r.lv <= r.lv0 + 1e-9), R);
+  check('spot the difference: children who look are not random, on the bottom and the top rung, and are paid a star: a calm aimed game (now and then a puff near one), one who first pats a wrong spot five times, one who guesses two wrong places a few seconds apart before each find (#194)',
+    C.length === SEEDS.length * 6 && C.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.random === false && !r.why?.includes('dart') && r.stars === 1), C);
+}
+
+// ------------------------------------------------------------------ the first time shows how (#196)
+// (until he has found two, the coach's 'spot': after 5 s of looking without a find the pointing hand taps on a difference;
+// it goes when he taps, and it counts as help. The pictures' boxes as a page lays them out: node has no rectangles; the
+// hand drawn there is the browser's)
+{
+  /** The pictures' boxes from the game's own layout (what the coach's hand aims at). */
+  const boxes = (T) => { for (const e of T.root.querySelectorAll('.sdpic')) { const st = e.style, x = px(st.left), y = px(st.top), w = px(st.width), h = px(st.height); e.getBoundingClientRect = () => ({ left: x, top: y, width: w, height: h, right: x + w, bottom: y + h, x, y }); } };
+  /** The hand's shows of 'spot' after log entry c0, and whether each tapped the middle of a difference still to find then. */
+  const shows = (G, c0) => G.coach.log.slice(c0).filter((e) => e.skill === 'spot');
+  /** A tap at (x, y) of picture p's own px, through its box (the game subtracts the box's corner). */
+  const atBox = (H, p, x, y) => { const b = H.T.root.querySelector(`.sdpic[data-p="${p}"]`).getBoundingClientRect(); return at(H, p, b.left + x, b.top + y); };
+  const onDiff = (T, e) => { const L = lab(T); return L.diffs.some((d) => [0, 1].some((k) => { const b = T.root.querySelector(`.sdpic[data-p="${k}"]`).getBoundingClientRect(); return Math.hypot(b.left + d.x - e.x, b.top + d.y - e.y) <= 1.5; })); };
+  const rows = [], quick = [];
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
+    const { G, T } = H, row = { seed, steps: [] };
+    rows.push(row);
+    if (G.save.learn) delete G.save.learn.spot;
+    G.coach.ready();
+    T.start('spotdiff');
+    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { row.missing = 'game'; continue; }
+    boxes(T);
+    // three times: he looks (does nothing) for 12 s (the hand at 5 s, 2.6 s long; the next 8 s after it), then taps the one
+    // the hand showed (else the first still to find). The first time he also taps beside it while the hand shows
+    for (let k = 0; k < 3 && phase(T) === 'spotdiff'; k++) {
+      const c0 = G.coach.log.length, t0 = G.time, learn = G.save.learn?.spot ?? 0, hints0 = T._sig?.hints ?? 0;
+      let first = null, during = null;
+      H.until(() => shows(G, c0).length, 12);
+      if (shows(G, c0).length) first = +(G.time - t0).toFixed(2);
+      if (k === 0 && G.coach.cur?.skill === 'spot') { // (the first time he taps beside it while it shows: a puff, and the hand goes)
+        const L = lab(T); let p = null;
+        for (let i = 0; i < 400 && !p; i++) { const x = 8 + ((i * 37) % 97) / 97 * (L.W - 16), y = 8 + ((i * 61) % 89) / 89 * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + 6)) p = [x, y]; }
+        atBox(H, 1, ...p);
+        during = { gone: G.coach.cur?.skill !== 'spot', misses: lab(T).misses };
+      }
+      H.until(() => G.time - t0 >= 12, 13);
+      const S = shows(G, c0), L = lab(T), d = L.diffs.find((q) => !q.found && S.length && [0, 1].some((p) => { const b = T.root.querySelector(`.sdpic[data-p="${p}"]`).getBoundingClientRect(); return Math.hypot(b.left + q.x - S[0].x, b.top + q.y - S[0].y) <= 1.5; })) ?? L.diffs.find((q) => !q.found);
+      row.steps.push({ learn, first, during, n: S.length, on: S.every((e) => onDiff(T, e)), hints: (T._sig?.hints ?? 0) - hints0 });
+      atBox(H, 0, d.x, d.y);
+      row.steps.at(-1).gone = G.coach.cur?.skill !== 'spot' && !G.coach.offers.size; // (the next look starts at this find)
+    }
+    row.learn = G.save.learn?.spot ?? 0;
+    H.until(() => phase(T) === 'menu', 20);
+    row.sig = T.state.lastSig && { hints: T.state.lastSig.hints, y: T.state.lastSig.y };
+    // the next game: no hand, however long he looks
+    T.palmUntil = 0; T.start('spotdiff');
+    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { row.missing = 'the next game'; continue; }
+    boxes(T);
+    const c1 = G.coach.log.length;
+    H.step(20);
+    row.next = shows(G, c1).length;
+  }
+  // a fresh child who finds one every 3 s never needs it: no hand (gently), and he learns it all the same
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { quick.push({ seed, missing: 'table' }); continue; }
+    const { G, T } = H;
+    if (G.save.learn) delete G.save.learn.spot;
+    G.coach.ready();
+    T.start('spotdiff');
+    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { quick.push({ seed, missing: 'game' }); continue; }
+    boxes(T);
+    const c0 = G.coach.log.length;
+    for (const d of lab(T).diffs) { H.step(3); atBox(H, 1, d.x, d.y); }
+    H.until(() => phase(T) === 'menu', 20);
+    quick.push({ seed, shows: shows(G, c0).length, learn: G.save.learn?.spot ?? 0, hints: T.state.lastSig?.hints });
+  }
+  check('spot the difference: the first time, after 5 s of looking without a find the hand taps on a difference still to find, goes when he taps, and counts as help; after two found (the coach\'s skill learned) it never comes again, in that game nor the next (#196)',
+    rows.every((r) => !r.missing && r.steps.length === 3 && r.steps[0].learn === 0 && r.steps[1].learn === 1 && r.steps[2].learn === 2 && r.learn >= 3
+      && r.steps.slice(0, 2).every((u) => u.first >= 4.9 && u.first <= 5.6 && u.n >= 1 && u.on && u.gone && u.hints >= 1) && r.steps[0].during?.gone === true && r.steps[0].during.misses === 1 && r.steps[2].n === 0 && r.next === 0 && r.sig?.hints >= 2 && r.sig.y <= 0), rows);
+  check('spot the difference: a child who finds one every 3 s never sees the first-time hand (it waits for 5 s of looking), and has learned it after his first game (#196)',
+    quick.every((r) => !r.missing && r.shows === 0 && r.learn >= 2 && r.hints === 0), quick);
+}
+
 // ------------------------------------------------------------------ a phone (landscape) at the top rung
 {
   const rows = [];

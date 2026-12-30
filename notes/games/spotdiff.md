@@ -3,8 +3,8 @@
 A game at the games table, only in the lab (`/?try=games`, the picture with two little parks, a hat in one). Played
 **together** (`turns: false`, a game alone: no opponent on the screen): he looks, the dinosaur at the table cheers each
 find and helps when he is stuck; the end is the table's party for both. Code: `src/scenes/games/spotdiff.js` (the game)
-and `src/scenes/games/spotdiff-pic.js` (the paintings and their differences: `deal`, `prepare`, `draw`, `spot`); test:
-`tools/smoke-games-spotdiff.mjs`.
+and `src/scenes/games/spotdiff-pic.js` (the paintings and their differences: `deal`, `prepare`, `draw`, `spot`); its rules
+are node tests: `tools/sim/spotdiff-table.test.mjs` (and `spotdiff-sleep`, `spotdiff-render`); what needs a page: `tools/smoke-games-spotdiff.mjs`.
 
 **Play test 2** (owner, 28 Dec 2026): "the found circle can obscure other small things that still need to be found (a
 small flower)" (fixed: 71ef0c4, the ring is tight round the thing, a tap goes to one still to find first); "the
@@ -21,6 +21,15 @@ becomes boring; keep him engaged" (wave 2, below).
   a chime, the dinosaur cheers (a hop for every other find), a ring fills in the table's one row at the top (how many
   are left, without numbers; the game's own row of stars is gone). Tapped again: its ring bumps, nothing counts twice.
 - **A tap on nothing:** a tiny white puff where he tapped. No sound, nothing lost; counted for his level (`T.wrong()`).
+- **The first time shows how** (#196, the play-test-3 review S3: nothing told a first-timer to tap where they differ):
+  until he has found two (the coach's skill `spot`, `save.learn.spot`, as who is it's dig and the song's first stone),
+  after 5 s of looking without a find (a game's own clock: `g.look`, from the start or his last find, only while it is
+  his to play) the pointing hand taps on the middle of the easiest difference still to find (its kind, then the biggest
+  circle), in the picture that shows the thing (a missing one: the other picture), and the dinosaur looks at it. Again
+  8, 12, 16 and 24 s after it ends while he waits; it goes when he taps a picture (`coach.hide('spot')`), and every find
+  counts towards learning it (`coach.done('spot')`), shown or not: a child who finds them himself never sees it. It gives
+  one away, so a show counts as help (the table's hint of the idle kind, `T.hint('nudge')`): that game does not move his
+  level up, which for a first game on the bottom rung changes nothing. Nothing points while something covers the spot.
 - **Stuck:** 20 s untouched (the table's nudge) or 35 s of looking without a find (`skill.stuck`): the place of the next
   difference glows softly in both pictures and the dinosaur looks at it (a hint: that game does not move his level up).
   2½ minutes untouched: the table puts the game away (45 s until play test 3).
@@ -46,6 +55,15 @@ no place at all had one would a lower rung's painting come, and the game then co
   trumpet, stomp, sit up, look, paw, sleep: asleep it lies in a low wicker basket under its body and tail, its head over the rim, with "z z Z" by its head, and no hat, balloon or wings (each made its picture taller and the basket hid a low head; no hat difference on a sleeper either), since play test 3,
   where lying flat it looked legless) as 3-D models rendered flat; one of his own about half the time, in what he
   gave it to wear; the others plain; babies and grown-ups.
+  **Their renders go through the icons' stale-picture guard** (#183, as `_cached` and who is it's side views do): each
+  snapshot is keyed (`spot:<sp, seed, stage, pose, outfits>#<picture>[@<hat size>]`), so a render with the same pixels
+  as the last, different picture (a GPU that silently drew nothing: the copy holds the last one) is a failure. A failed
+  one is drawn once more; failed twice, the dinosaur is drawn in neither picture and not kept (the next painting with it
+  tries again): better nothing than a stale copy that hides a hat difference (the plain one a copy of the dinosaur
+  before) or shows one kind twice in a swap, and never one picture of a pair alone. Checked with pretend pixels in node
+  (`tools/sim/spotdiff-render.test.mjs`); in a page 40 paintings (109 dinosaurs, 8 hat differences) gave no false
+  alarm. If every render keeps failing (a broken renderer), that painting has no dinosaurs, and a dinosaur's difference
+  then cannot be seen (its circle still counts a tap). The jigsaw's pictures still skip the guard (`jigsaw-pic.js`).
 
 ## The kinds of difference
 Each has a difficulty: the kind (missing, colour 0; hat, another thing, big/small 1; facing the other way, a number 2;
@@ -84,6 +102,29 @@ The game reports `T.right()` per find, `T.wrong()` per puff, `T.progress(found, 
 rung, less on wide ones; `chance` is set just above). A child tapping all over finds them all (the circles are
 generous), but with two to ten puffs per find: the puffs alone keep the game from rating up, and fast taps all over are
 seen as random (no star, never a level up; checked).
+
+**The game's own random sign, its darts (#194, the play-test-3 review S1).** At a toddler's 1–2 taps a second all over
+the pictures a game was won at every rung, the top too, in 7–90 s, and paid a star every time: of the table's signs only
+the hit rate at chance (`chance`) could hold (it is always his turn, so no taps "early" or "fast", and 1–2 a second is
+under the `rate` sign's 3). The game now logs his taps (`g.taps`: time, place in the picture, find / bump / puff) and gives
+the table one more sign (`skill.signs`, as who is it's rushing): **`dart`, at least 3 darts in a game**; a dart is a puff
+that comes less than 1.5 s after his last tap and more than 0.15 of the picture's short side away from it (a tap that did
+not look). With the hit rate at chance that is two signs: random, so the party plays but there is no star and no level up.
+Measured in node (20 games a player at rungs 0, 3 and 6; `tools/sim/spotdiff-table.test.mjs` keeps 2 × SEEDS of each):
+random tapping at 1–2 a second flagged in 120 of 120 games (at least 4 darts, mostly 10–150); a calm aimed child, one who
+taps three or six in 3–7 s with a near miss now and then, and one who pats one wrong spot five times never (0–3 darts and
+no hit rate at chance together); a superhuman sloppy one (six in 7 s with five near misses) in 3 of 20 at the top rung.
+A random game won by luck within its first few taps (fewer than 3 puffs, or fewer than 6 answers for the hit-rate sign)
+cannot be told from a good one and pays: up to about 6 % of random games at rung 0 by the odds of a square picture, 1 in
+60 in the node runs (the tablet's wide pictures are covered less), well under 1 % at the top rung.
+
+**The first-time hand is help:** a game in which it showed is a helped game (no level up; the star is paid as for any
+game not tapped at random).
+
+**Not built (the levels work, #189; owner's decision):** the rest of #194's ideas for a wider range from easy to hard:
+smaller hit circles on the higher rungs (the 64 px floor matters only at rung 0), wrong taps counted towards something a
+child sees, and a short calm-down (the pictures "blink" closed for a breath) after a burst of misses. Each changes what a
+child sees or how hard the top is, so it waits for the owner's levels decision.
 
 ## Cut / not done
 - The real 3-D park rendered twice (the issue's idea): a flat painting instead.
