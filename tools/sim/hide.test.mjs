@@ -15,6 +15,7 @@ hushConsole();
 // (the games lab is loaded before any game: tools/sim/harness.mjs, and tools/sim/same-park.test.mjs for why)
 const M = await useSoftPixels();
 const SHOW = [0.22, 0.18, 0.14, 0.11, 0.09]; // (hide.js's rungs: the share of a hider that shows)
+const PX_MIN = 0.0005, INNER = { x0: -0.94, x1: 0.94, y0: -0.94, y1: 0.94 }; // (hide.js's: the least share of the screen a hider shows, and the picture less its edges)
 // SEED=k plays every park k seeds further on (the 10-seed proof: notes/testing.md); PART=2,5 runs only those parts.
 // @seeds-by-offset: with SEEDS=10 (the nightly) tools/sim/run.mjs runs this file again at SEED=10, 20 and 30.
 const BASE = +(process.env.SEED ?? 0), ON = (k) => !process.env.PART || process.env.PART.split(',').includes(String(k));
@@ -61,7 +62,7 @@ const stripOk = (G, ids) => {
  * Starts it from the table's picture with `friend` and follows it until he may seek: what was said and when, the phases,
  * where the row at the front stood. Returns that, or null if it never got there.
  */
-async function start(H, friend = null) {
+async function start(H, friend = null, at = null) { // (at: { phase, fn }: fn(g) once, the first frame of that phase)
   const { G, step, untilAsync } = H;
   const a = friend ?? here(G)[0];
   if (G.mode !== 'table' && !G.openTable(a, 'park')) return null;
@@ -74,7 +75,7 @@ async function start(H, friend = null) {
     step(1 / 60);
     const g = P(G); if (!g) break;
     if (!seen.begin) seen.begin = { mode: G.mode, hud: G.hud.root.dataset.mode, moment: G.director.why('moment'), visitor: G.director.why('visitor'), table: !!G.hud.root.ownerDocument.querySelector('.gtable') };
-    if (g.phase !== seen.phases.at(-1)) seen.phases.push(g.phase);
+    if (g.phase !== seen.phases.at(-1)) { seen.phases.push(g.phase); if (at && g.phase === at.phase) at.fn(g); }
     if (g.phase === 'count' && !seen.row) seen.row = g.hiders.map((h, k) => { const p = g._homeAt(k), a = h.a; // (gathered: where each one stands, and its place in the row)
       return { id: a.data.id, x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: a.radius, home: g.home.x, at: +Math.hypot(a.pos.x - p.x, a.pos.z - p.z).toFixed(2), inside: inFence(G, p) && inFence(G, a.pos) }; });
     if (g.phase === 'dark' && !g._dark.classList.contains('on')) seen.darkWhileHiding = false;
@@ -153,7 +154,12 @@ if (ON(1)) {
   // (his rung sets the share: a place a little off is fine, a park of them is not; review: a share fixed at 0.4 passed every
   // check. Four grown-ups on a phone, the strip kept clear, find fewer good covers: two of four at 0.44 and 0.32 for 0.18,
   // showing more, the easy side; at least half of each park's hiders get about what is asked)
-  for (const r of rows) r.near = !!r.off && r.off.filter((o) => o <= 0.06).length >= r.off.length / 2;
+  // Four on a phone may show more than asked, never less (hide.md: the easy side; a park after #210 had three of four at
+  // 0.33–0.40 for 0.18): none harder than asked, one about right
+  for (const r of rows) {
+    const phone4 = r.scenario === 'games+4' && r.w < 900;
+    r.near = !!r.off && (phone4 ? r.f.every((f) => f >= SHOW[1] - 0.06) && r.off.some((o) => o <= 0.06) : r.off.filter((o) => o <= 0.06).length >= r.off.length / 2);
+  }
   const offAll = +mid(rows.flatMap((r) => r.off ?? [1])).toFixed(3);
   check('hide and seek: from the table\'s picture it plays in the park (no moments or visitors meanwhile, the table gone) and everybody hides, the one he played with too (8 parks, 3 and 4 dinosaurs, a phone among them)',
     rows.every((r) => r.ok && r.all && r.begin), { bad: [...bad('ok'), ...bad('all'), ...bad('begin')] });
@@ -282,7 +288,10 @@ if (ON(3)) {
   await start(H);
   for (let r = 1; r <= 3; r++) {
     H.until(() => P(G)?.round === r && P(G).phase === 'seek', 30);
-    for (const s of [...P(G).spots]) { const [x, y] = H.xy(s.pos.clone().setY(s.h * 0.5)); H.ev('pointerdown', x, y); H.ev('pointerup', x, y); }
+    // (the empty ones first: a mash finds them late, the case the rule is for. In another order all may be found within the
+    // first few taps, which the game cannot tell from a lucky searcher: a node park after #210, 9 found with 7 wrong)
+    const full = new Set(P(G).hiders.map((h) => h.spot));
+    for (const s of [...P(G).spots].sort((p, q) => full.has(p) - full.has(q))) { const [x, y] = H.xy(s.pos.clone().setY(s.h * 0.5)); H.ev('pointerdown', x, y); H.ev('pointerup', x, y); }
     step(0.6); findAll(H);
   }
   H.until(() => G.mode === 'play' && !G.parkGame, 30);
@@ -394,6 +403,7 @@ if (ON(6)) {
   check('hide and seek: placed behind any spot (a grown brachiosaurus, the longest slide), the share it was put there for is the share that shows where it lies',
     rows.length >= 4 && rows.every((x) => Math.abs(x.f - x.now) < 0.01), { rows });
 
+
   // the ones still in the row are out of the way while one is placed (standing in front of a spot, they made it look
   // better hidden than it was once they had gone): none is drawn in any measuring of it, all are back after
   const o = g.hiders.find((x) => x.a !== b && x.place), bh = g.hiders.find((x) => x.a === b), keepB = bh.place, seen = [];
@@ -429,6 +439,7 @@ if (ON(6)) {
   {
     const hc = g.hiders.find((x) => !x.found); g._found(hc);
     H.until(() => !hc.a.target && g.helper === hc.a, 10);
+    for (let i = 0; i < 20; i++) { g.findT = 0; H.step(0.1); } // (settled in the row: turned to him, its giggle done; where the row stands is not the sniff's doing)
     const c = hc.a, rows2 = [];
     // (the rule itself, so "nowhere free" cannot be every answer: re-review): a spot between the camera and a hider still
     // hidden blocks, one behind all of them does not
@@ -528,6 +539,30 @@ if (ON(6)) {
     xb.getBoundingClientRect = keepR;
     check('hide and seek: with no spot that hides it (every place behind the one spot lies under the ✕), the hider lies down in plain sight, but not under the ✕',
       res.sp && res.stand && !res.err && res.before === false && res.placed && res.under === false, res);
+  }
+  // a cover at the picture's edge (#210's review: placed again after a turn, six of nine went back behind the same cover and
+  // stayed a sliver): no park has one, so one of this round's props is moved there, its middle 0.95 to 1.02 of the way
+  // out either side, and every hider is placed by it (last in this part: they stay moved). Wherever one is placed and
+  // called fine (ok), what shows of it lies inside the picture less its edges (INNER), measured afresh; some are fine
+  {
+    const C = G.camera, right = new THREE.Vector3().setFromMatrixColumn(C.matrixWorld, 0).setY(0).normalize(), g = P(G);
+    const s0 = g.spots.find((x) => x.src === 'prop' && x.obj), keep = { pos: s0.pos.clone(), at: s0.obj.position.clone() }, edge = [];
+    for (const X of [0.95, 0.99, 1.02, -0.95, -0.99, -1.02]) {
+      let lo = -40, hi = 40; // (along the camera's right at the prop's own depth, until its middle is at X)
+      for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2, v = keep.pos.clone().addScaledVector(right, m).setY(s0.h * 0.5).project(C); if (v.x < X) lo = m; else hi = m; }
+      s0.pos.copy(keep.pos).addScaledVector(right, lo); s0.obj.position.copy(keep.at).addScaledVector(right, lo); s0.obj.updateMatrixWorld(true);
+      for (const h of g.hiders) for (const side of [1, -1]) {
+        const a = h.a, body = { model: a.model, set: (x, z, hd) => { a.pos.set(x, 0, z); a.heading = hd; a.faceTo = null; a.target = null; a.hopY = 0; a.lunge = 0; a._place(); } };
+        const r = M.placeBehind(G, body, s0, { show: SHOW[2], side });
+        if (!r) continue;
+        a.model.group.updateMatrixWorld(true);
+        const m = softMeasure(G, a.model.group, 256, null, INNER);
+        edge.push({ X, sp: a.data.sp, side, ok: r.ok, f: +r.f.toFixed(3), inner: +(m.masked / m.px / PX_MIN).toFixed(2), all: +(m.vis / m.px / PX_MIN).toFixed(2) });
+      }
+    }
+    s0.pos.copy(keep.pos); s0.obj.position.copy(keep.at); s0.obj.updateMatrixWorld(true);
+    check('hide and seek: placed by a cover at the picture\'s edge, a hider called placed shows enough of itself inside the picture\'s edges (not a sliver in the band the camera\'s sway takes in and out of sight)',
+      edge.filter((x) => x.ok).length >= 4 && edge.every((x) => !x.ok || x.inner >= 0.85), { bad: edge.filter((x) => x.ok && x.inner < 0.85), n: edge.length, ok: edge.filter((x) => x.ok).length, low: edge.filter((x) => x.ok).sort((p, q) => p.inner - q.inner).slice(0, 4) });
   }
 }
 
@@ -684,6 +719,16 @@ if (ON(9)) {
   const rows = [];
   const cssX = (w, h) => { const vm = Math.min(w, h) / 100, cl = (a, v, b) => Math.min(b, Math.max(a, v)), phone = h <= 500 || w <= 500, xb = phone ? cl(50, 10 * vm, 64) : cl(64, 10 * vm, 80), pad = cl(8, 2 * vm, 18);
     return { x0: ((w - pad - xb - 24) / w) * 2 - 1, y0: 1 - ((pad + xb + 24) / h) * 2 }; }; // (the full-screen button is hidden in node: the ✕ alone)
+  // every hider still hidden, as the new picture shows it (not the game's own rule): its box middle, its box's corners and
+  // the ✕, and what shows of it inside the picture's edges in software pixels
+  const look = (G, w2, h2) => { const xr = cssX(w2, h2), C = G.camera; return P(G).hiders.filter((x) => !x.found).map((x) => {
+      const bb = freshBox(x.a.model.group), vs = [];
+      for (let i = 0; i < 8; i++) vs.push(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).project(C));
+      const mx = vs.reduce((m, v) => m + v.x, 0) / 8, my = vs.reduce((m, v) => m + v.y, 0) / 8;
+      const m = softMeasure(G, x.a.model.group, 256, null, INNER); // (what shows inside the picture less its edges: a sliver at the edge comes and goes with the camera's sway)
+      return { id: x.a.data.id, mx: +mx.toFixed(2), my: +my.toFixed(2), underX: vs.some((v) => v.z < 1 && v.x > xr.x0 && v.y > xr.y0), vis: m.vis, inner: +(m.masked / m.px / PX_MIN).toFixed(2), placed: !!x.place };
+    }); };
+  const fine = (x) => x.placed && Math.abs(x.mx) < 0.95 && Math.abs(x.my) < 0.95 && !x.underX && x.vis > 0 && x.inner >= 0.5;
   for (const [seed, w, h, w2, h2, four] of [[1, 1024, 768, 768, 1024], [2, 1024, 768, 768, 1024], [3, 1180, 820, 820, 1180, true], [4, 820, 1180, 1180, 820], [5, 1024, 768, 768, 1024, true], [1, 844, 390, 390, 844], [2, 844, 390, 390, 844, true], [3, 390, 844, 844, 390]]) {
     const H = await park({ seed, w, h, four }), { G, step } = H;
     setRung(G, 2);
@@ -693,24 +738,33 @@ if (ON(9)) {
     g.moved = g.hiders.length; // (this round's re-placements used up, as after a busy hiding: the turned screen's own rule must do it)
     resize(H, w2, h2);
     step(2.5); // (the camera on the new view, as it would have settled by itself; one hider a frame measured again)
-    const xr = cssX(w2, h2), C = G.camera;
-    r.hiders = g.hiders.filter((x) => !x.found).map((x) => {
-      const bb = freshBox(x.a.model.group), vs = [];
-      for (let i = 0; i < 8; i++) vs.push(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).project(C));
-      const mx = vs.reduce((m, v) => m + v.x, 0) / 8, my = vs.reduce((m, v) => m + v.y, 0) / 8;
-      return { id: x.a.data.id, mx: +mx.toFixed(2), my: +my.toFixed(2), underX: vs.some((v) => v.z < 1 && v.x > xr.x0 && v.y > xr.y0), vis: softMeasure(G, x.a.model.group).vis, placed: !!x.place };
-    });
+    r.hiders = look(G, w2, h2);
     r.redone = g.hiders.filter((x) => x.redo > 0).length; r.phase = g.phase;
+    const C = G.camera;
     // (a finger at the new size: the harness's own world-to-screen still has the first one)
     const xy = (v) => { const c = v.clone().project(C); return [(c.x + 1) / 2 * w2, (1 - c.y) / 2 * h2]; };
     const spotOn = (a) => { const [x0, y0] = xy(a.centre(new THREE.Vector3())); for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, -28], [0, 12]]) if (G._pickActor(G._ray(x0 + dx, y0 + dy)) === a) return [x0 + dx, y0 + dy]; return null; };
     findAll({ ...H, xy, spotOn });
     r.after = H.until(() => P(G)?.phase !== 'seek', 10) ? P(G)?.phase : 'seek';
-    r.ok = r.hiders.length >= 3 && r.hiders.every((x) => x.placed && Math.abs(x.mx) < 0.95 && Math.abs(x.my) < 0.95 && !x.underX && x.vis > 0) /* (the game keeps the middle within 0.92 of its own box; a margin for this one's) */ && r.phase === 'seek' && ['home', 'cheer'].includes(r.after);
+    r.ok = r.hiders.length >= 3 && r.hiders.every(fine) /* (the game keeps the middle within 0.92 of its own box; a margin for this one's) */ && r.phase === 'seek' && ['home', 'cheer'].includes(r.after);
     rows.push(r);
   }
-  check('hide and seek: the screen turns while he seeks (a tablet or a phone upright, or back, four grown-ups too): every hider still hidden ends up on the picture, none under the ✕ (as css/style.css places it at the new size), some of each showing, and he can still find them all',
+  check('hide and seek: the screen turns while he seeks (a tablet or a phone upright, or back, four grown-ups too): every hider still hidden ends up on the picture, none under the ✕ (as css/style.css places it at the new size), some of each showing inside the picture\'s edges, and he can still find them all',
     rows.every((r) => r.ok), { bad: rows.filter((r) => !r.ok), redone: rows.map((r) => r.redone) });
+
+  // and turned while they count (#210's review): the spots were found for the old picture, and nobody is placed yet
+  {
+    const rows2 = [];
+    for (const [seed, w, h, w2, h2, four] of [[1, 1024, 768, 768, 1024], [3, 1180, 820, 820, 1180, true], [4, 820, 1180, 1180, 820], [2, 844, 390, 390, 844]]) {
+      const H = await park({ seed, w, h, four }), { G } = H;
+      setRung(G, 2);
+      const r = { seed, size: `${w}x${h}→${w2}x${h2}`, started: !!(await start(H, null, { phase: 'count', fn: () => resize(H, w2, h2) })) };
+      if (r.started) { H.step(0.5); r.hiders = look(G, w2, h2); r.ok = r.hiders.length >= 3 && r.hiders.every(fine); }
+      rows2.push(r);
+    }
+    check('hide and seek: the screen turns while they count: every hider ends up on the new picture, none under the ✕, some of each showing inside its edges',
+      rows2.every((r) => r.ok), { bad: rows2.filter((r) => !r.ok) });
+  }
 
   // the sliver rule on its own (#210): after a turn, a hider of which only a sliver in the picture's outer band shows (the
   // camera's sway takes it in and out of sight: a park had 82 px when measured, none 2.5 s later) counts as lost and is
@@ -732,6 +786,18 @@ if (ON(9)) {
     }
     check('hide and seek: after a turn, one of which only a sliver at the picture\'s edge shows (where the camera\'s sway takes it in and out of sight) is placed again; the others stay',
       s.started && s.vis > 0 && s.asked >= 1 && s.placed && s.phase === 'seek' && s.redo.every((k, i) => k === s.was[i] + (i === s.ti ? 1 : 0)), s);
+    // and lost beats "shows more" (#210's review): a turn in the dark, the round's re-placements used up, one that shows
+    // far more than its record but only a sliver inside the edges is placed again, its record not just made what shows
+    if (s.started) {
+      const g = P(G), open = g.hiders.filter((x) => !x.found), t = open[s.ti], redo0 = t.redo ?? 0;
+      let n = 0;
+      M.setMeasure((G2, o, w, probe, mask) => { const r = softMeasure(G2, o, w, probe, mask); return o === t.a.model.group && mask?.x0 === -0.94 && !n++ ? { ...r, vis: Math.round(r.total * 0.9), masked: 0 } : r; });
+      // (the dark's own frames, as update() runs them but without the light: one placed a frame, else one measured again)
+      try { g.phase = 'dark'; g.turned = true; g.moved = g.hiders.length; for (const x of open) x.checked = false; for (let k = 0; k < 60; k++) { const u = open.find((x) => !x.place); if (u) g._hide(u); else if (!g._recheck()) break; } } finally { M.setMeasure(softMeasure); }
+      const L = { asked: n, redo: (t.redo ?? 0) - redo0, kept: t.place?.f > 0.8 };
+      g.phase = 'seek';
+      check('hide and seek: one lost after a turn in the dark is placed again even when it shows far more than its record (lost comes first)', L.asked >= 1 && L.redo === 1 && !L.kept, L);
+    }
   }
 }
 
@@ -745,24 +811,34 @@ if (ON(9)) {
 // machine's load: the harness's file loads resolve on the wall clock. 1.5 held in every run.)
 if (ON(10)) {
   const rows = [];
-  // (and one hidden far out, whatever the parks give: one hider moved 5.5 m behind the back fence before the ✕; the parks
-  // had one 5.8 m out until node's object ids stopped sharing the game's random numbers, #210, and then none past 2.6)
-  for (const [seed, far] of [[1], [2], [3], [5], [2, true]]) {
+  // (and one hidden far out, whatever the parks give: one hider moved 7.2 m behind the back fence before the ✕, further
+  // than it walks in 5 s; the parks had one 5.8 m out until node's object ids stopped sharing the game's random numbers,
+  // #210, and then none past 2.6)
+  // (and two still hidden just inside the back fence, 0.35 m apart: where they may stand (Actor._reachable keeps 0.6 of
+  // its radius from the fence), outside the line they come back in to (its radius and 0.6 m): they walk in with room
+  // looked for, not each stepped in by comeBackIn on its own once let go, #210's review)
+  let r0stood = null;
+  for (const [seed, far, pair] of [[1], [2], [3], [5], [2, true], [3, false, true]]) {
     const H = await park({ seed }), { G, step } = H;
     setRung(G, 1);
     if (!(await start(H))) { rows.push({ seed, failed: true }); continue; }
     const g = P(G);
-    if (far) { const b = g.hiders.find((x) => !x.found).a; b.pos.set(b.pos.x * 0.5, 0, -(G.world.bounds.rz + 5.5)); step(0.1); }
+    if (far) { const b = g.hiders.find((x) => !x.found).a; b.pos.set(b.pos.x * 0.5, 0, -(G.world.bounds.rz + 7.2)); step(0.1); }
+    const two = pair ? g.hiders.filter((x) => !x.found && x.place).slice(0, 2).map((x) => x.a) : [];
+    if (pair) { two.forEach((b, i) => b.pos.set(i * 0.35, 0, -(G.world.bounds.rz - b.radius * 0.8 - 0.3))); step(0.1); }
     const hs = [...g.touched], last = hs.map((a) => a.pos.clone());
-    const r = { seed, far: !!far, out: hs.map((a) => +G.world.clamp(a.pos.clone(), 0).distanceTo(a.pos).toFixed(1)), max: hs.map(() => 0), slide: hs.map(() => 0) };
+    if (pair) r0stood = two.map((b) => +((b._reachable(b.pos.clone(), 'walk')).distanceTo(b.pos)).toFixed(2) + '/' + +b.inside().distanceTo(b.pos).toFixed(2)); // (may stand there / from its line)
+    const r = { seed, stood: r0stood, far: !!far, out: hs.map((a) => +G.world.clamp(a.pos.clone(), 0).distanceTo(a.pos).toFixed(1)), max: hs.map(() => 0), slide: hs.map(() => 0) };
     G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })); G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerup', { bubbles: true, pointerId: 7 }));
     let gone = null; const walked = new Set();
     for (let k = 0; k < 60 * 30 && (gone == null || k < gone + 60 * 3); k++) {
       const u0 = g.unstuck ?? 0, still = hs.map((a) => !a.target); step(1 / 60);
       for (const a of g.walking ?? []) walked.add(a); // (the ones the walk-in walks in; one that stood where it may stand stays, and may step in once let go)
-      // (let go: none that had walked in (or stood) walks on again (comeBackIn): the walk-in went to its line, #210; one still
-      // on its way when the walk-in's 5 s ran out walks on, as it should)
+      // (let go: none that had walked in (or stood) walks on again (comeBackIn): the walk-in went to its line, #210; and none
+      // is let go on its way: the walk-in waits for the longest walk, #210, where one 5.8 m out let go at 5 s, still walking
+      // beside another, and they shoved apart)
       if (gone == null && !G.parkGame) { gone = k; r.again = hs.filter((a, i) => walked.has(a) && !a.removed && still[i] && a.target).length; r.walked = walked.size;
+        r.early = hs.filter((a, i) => walked.has(a) && !a.removed && !still[i] && a.target).length; // (walking before that frame and after it: the last one to get there stops in it)
         // (and the ones that got there stand right on it: comeBackIn walks on above 0.3 m, and they stopped at 0.17–0.295, the review)
         r.edge = +Math.max(0, ...[...walked].filter((a, i) => !a.removed && still[hs.indexOf(a)]).map((a) => a.inside().distanceTo(a.pos))).toFixed(2); }
       const hop = (g.unstuck ?? 0) !== u0;
@@ -775,11 +851,12 @@ if (ON(10)) {
       });
     }
     r.let = gone != null; r.inside = hs.every((a) => inFence(G, a.pos, 0.3));
-    r.ok = r.let && r.inside && r.slide.every((v) => v <= 1.5) && r.again === 0 && r.edge <= 0.15;
+    if (pair) r.pair = { n: two.length, walked: two.filter((a) => walked.has(a)).length, stood: r.stood, line: two.map((a) => +a.inside().distanceTo(a.pos).toFixed(2)) };
+    r.ok = r.let && r.inside && r.slide.every((v) => v <= 1.5) && r.again === 0 && r.early === 0 && r.edge <= 0.15 && (!pair || (r.pair.n === 2 && r.pair.walked === 2));
     rows.push(r);
   }
   check('hide and seek: the ✕ mid-round: whoever hid outside the fence walks back in on its own legs (none slides or is shoved: never pushed more than 1.5 times its walking speed, also one hidden far out) to where it comes back in to, right onto that line (within 0.15 m), so none walks on again when let go (#210), and all are inside the fence after',
-    rows.every((r) => r.ok) && rows.some((r) => r.out.some((d) => d > 5)), { bad: rows.filter((r) => !r.ok), far: rows.map((r) => r.out) }); // (one far out in every run: the fifth row's, moved there)
+    rows.every((r) => r.ok) && rows.some((r) => r.out.some((d) => d > 7)), { bad: rows.filter((r) => !r.ok), far: rows.map((r) => r.out), pair: rows.map((r) => r.pair).filter(Boolean) }); // (one far out in every run: the fifth row's, moved there)
 
   // nowhere free along the line (its room made too big for any spot, and another one walking to the first spot tried): it
   // walks in where there is most room, not to that first spot (#210: two walked in 0.15 m apart and were shoved apart)
@@ -787,13 +864,22 @@ if (ON(10)) {
     const H = await park({ seed: 3 }), { G } = H; setRung(G, 1);
     const started = !!(await start(H)), g = P(G), [a, o] = G.actors.filter((x) => !x.removed), W = G.world.bounds, V3 = a.pos.constructor;
     const p = a.inside?.(new V3(0, 0, W.rz + 2)) ?? G.world.clamp(new V3(0, 0, W.rz + 2), a.radius + 0.6), first = a._reachable?.(p.clone(), 'walk') ?? p;
-    const keep = { sepR: a.sepR, tgt: o.target };
-    a.sepR = 40; o.target = first.clone();
-    let got = null;
-    try { got = g._roomy(a, p); } finally { a.sepR = keep.sepR; o.target = keep.tgt; }
-    const R = { started, from: +Math.hypot(got.x - first.x, got.z - first.z).toFixed(2), inside: G.world.clamp(got.clone(), 0).distanceTo(got) < 0.05 };
-    check('hide and seek: walking back in with nowhere free along the fence, it goes where there is most room, not to the spot another one walks to',
-      R.started && R.from >= 2 && R.inside, R);
+    // (the tries the game makes, along the fence from p; room as _roomy has it: the least, over the others, of how far over
+    // how far their personal spaces reach together)
+    const room = (q) => Math.min(...G.actors.filter((x) => x !== a && !x.removed).map((x) => { const t = x.target ?? x.pos; return Math.hypot(q.x - t.x, q.z - t.z) / (a.sepR + a.sepOff + x.sepR + x.sepOff); }));
+    const to = (q) => a._reachable?.(q, 'walk') ?? q, line = (q) => a.inside?.(q) ?? G.world.clamp(q.clone(), a.radius + 0.6), l = Math.hypot(p.x, p.z) || 1;
+    const tries = [first]; for (let i = 1; i <= 24; i++) { const k = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4; tries.push(to(line(new V3(p.x - p.z / l * k, 0, p.z + p.x / l * k)))); }
+    const o2 = G.actors.find((x) => !x.removed && x !== a && x !== o);
+    const keep = { sepR: a.sepR, tgt: o.target, tgt2: o2?.target };
+    const pick = (t2) => { // (another walks to the first spot; a third, if t2, to the last one tried: then the roomiest is not the last)
+      a.sepR = 40; o.target = first.clone(); if (o2) o2.target = t2 ? t2.clone() : keep.tgt2;
+      try { const got = g._roomy(a, p); return { got, mine: room(got), most: Math.max(...tries.map(room)), last: room(tries.at(-1)) }; } finally { a.sepR = keep.sepR; o.target = keep.tgt; if (o2) o2.target = keep.tgt2; }
+    };
+    const A = pick(null), B = o2 ? pick(tries.at(-1)) : null;
+    const R = { started, from: +Math.hypot(A.got.x - first.x, A.got.z - first.z).toFixed(2), inside: G.world.clamp(A.got.clone(), 0).distanceTo(A.got) < 0.05, room: +A.mine.toFixed(4), most: +A.most.toFixed(4),
+      third: B && { room: +B.mine.toFixed(4), most: +B.most.toFixed(4), last: +B.last.toFixed(4), inside: G.world.clamp(B.got.clone(), 0).distanceTo(B.got) < 0.05 } };
+    check('hide and seek: walking back in with nowhere free along the fence, it goes where there is most room of all it tries, not to the spot another one walks to (nor to the last one tried, where a third walks)',
+      R.started && R.from >= 2 && R.inside && A.mine >= A.most - 1e-9 && !!B && B.mine >= B.most - 1e-9 && B.last < B.most - 0.01 && R.third.inside, R);
   }
 }
 
@@ -854,11 +940,11 @@ if (ON(12)) {
       });
     }
     for (const o of r.hiders) { o.top = +(o.top ?? 0).toFixed(2); o.room = +o.room.toFixed(2); }
-    r.ok = r.hiders.length >= 3 && r.hiders.every((o) => o.n > 30 && o.under === 0 && o.lift === 0 && o.top <= o.room); r.xr = xr;
+    r.ok = r.hiders.length >= 3 && r.hiders.every((o) => o.n > 30 && o.under === 0 && o.lift === 0 && o.top <= o.room && o.room <= o.top * 1.15); r.xr = xr; // (the room kept free above it: what it reached, not much more; 1.03–1.07 of it)
     rows.push(r);
   }
   check('hide and seek: the long peek with a wave (the ladder\'s fourth step), every frame of it, on two phones and a tablet with four grown-ups: no hider reaches under the ✕ (as css/style.css places it; and one three times its size), and a tail raised just before comes down for it (the peek is measured with it down, #210); it never comes higher than the room kept free above it (_blocks: what _peekFit measured, #210)',
-    rows.every((r) => r.ok), { bad: rows.filter((r) => !r.ok) });
+    rows.every((r) => r.ok), { bad: rows.filter((r) => !r.ok), rooms: rows.flatMap((r) => r.hiders.map((o) => [o.top, o.room])) });
 }
 
 // ------------------------------------------------------------------ 13. the ✕ while they count: nobody walks

@@ -44,7 +44,7 @@ const WANT_SPOTS = 10, MAX_PROPS = 6, MIN_PROPS = 3;
 const SHOW = [0.22, 0.18, 0.14, 0.11, 0.09];
 const TOP = SHOW.length - 1; // his rungs: 0 … TOP (the shared level rule, dino/skill.js: one move a game)
 const SHOW_MIN = 0.04, SHOW_MAX = 0.45; // never all hidden (unfair at three); a spot that leaves more than this out is no spot for it (a little one far away may show more: PX_MIN)
-const INNER = { x0: -0.94, x1: 0.94, y0: -0.94 }; // the picture less its edges, the camera's sway twice over (±0.12 m: 0.03 of it): what shows there stays in sight (the top: the strip, covered())
+const INNER = { x0: -0.94, x1: 0.94, y0: -0.94, y1: 0.94 }; // the picture less its edges, the camera's sway twice over (±0.12 m across, ±0.06 m up: about 0.03 of it): what shows there stays in sight (the strip and the ✕ at the top: covered())
 const PX_MIN = 0.0005; // and at least this share of the screen shows (a baby far away: a few pixels are not "a bit of tail"; about 22 × 22 px on a tablet)
 const FAR_BEHIND = 4.5; // m behind the fence: scenery further back is too far to hide in
 const DARK = 4.4; // seconds the screen is dark while they hide and the voice counts to five
@@ -328,12 +328,13 @@ function gpuMeasure(G, target, w = 256, probe = null, mask = null) {
     for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, Math.ceil(cy + r)); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, Math.ceil(cx + r)); x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r && _M.buf[(y * w + x) * 4] > 127) n++;
     return n;
   };
-  const inMask = () => { // (of what shows, the pixels inside `mask`, a rectangle on the picture reaching its top: the strip)
+  const inMask = () => { // (of what shows, the pixels inside `mask`, a rectangle on the picture: up to its top unless y1)
     if (!mask) return 0;
     let n = 0;
+    const y1 = mask.y1 ?? 1;
     for (let y = Math.max(0, Math.floor((mask.y0 + 1) / 2 * h)); y < h; y++) for (let x = Math.max(0, Math.floor((mask.x0 + 1) / 2 * w)); x <= Math.min(w - 1, Math.ceil((mask.x1 + 1) / 2 * w)); x++) {
       const nx = (x + 0.5) / w * 2 - 1, ny = (y + 0.5) / h * 2 - 1;
-      if (nx > mask.x0 && nx < mask.x1 && ny > mask.y0 && _M.buf[(y * w + x) * 4] > 127) n++;
+      if (nx > mask.x0 && nx < mask.x1 && ny > mask.y0 && ny < y1 && _M.buf[(y * w + x) * 4] > 127) n++;
     }
     return n;
   };
@@ -385,9 +386,11 @@ export function placeBehind(G, body, spot, { show = SHOW[0], side = 1, crouch = 
   const want = Math.min(0.6, Math.max(show, (PX_MIN * 1.15) / Math.max(1e-6, tot.total / tot.px))), most = Math.max(SHOW_MAX, want + 0.08);
   const probe = (sl) => {
     at(sl);
-    const r = measure(G, m.group), f = r.vis / Math.max(1, r.total), px = r.vis / r.px; // (of all of it there: slid along, it is a different size on the screen than where it started)
-    const fair = f >= SHOW_MIN && px >= PX_MIN;
-    return { slide: sl, f, px, score: Math.abs(f - want) + (fair ? 0 : 1) + (f > most ? 1 : 0) + (Math.abs(sl) / reach) * 0.02 };
+    const r = measure(G, m.group, 256, null, INNER), f = r.vis / Math.max(1, r.total), px = r.vis / r.px; // (of all of it there: slid along, it is a different size on the screen than where it started)
+    // (what shows counts inside the picture less its edges, INNER: a sliver in the outer band comes and goes with the camera's
+    // sway; #210's review: placed again after a turn, six of nine went back behind the same cover, a sliver still)
+    const pin = r.masked / r.px, fair = f >= SHOW_MIN && pin >= PX_MIN;
+    return { slide: sl, f, px, pin, score: Math.abs(f - want) + (fair ? 0 : 1) + (f > most ? 1 : 0) + (Math.abs(sl) / reach) * 0.02 };
   };
   const tried = [];
   for (let i = 0; i < samples; i++) tried.push(probe(samples === 1 ? 0 : (i / (samples - 1) - 0.5) * 2 * reach)); // (from its tail out on one side to its head out on the other)
@@ -407,7 +410,7 @@ export function placeBehind(G, body, spot, { show = SHOW[0], side = 1, crouch = 
   const best = tried.reduce((a, b) => (b.score < a.score ? b : a));
   at(best.slide);
   const c = best.slide - mid;
-  return { x: bx + p.x * c, z: bz + p.z * c, heading, slide: best.slide, f: best.f, px: best.px, want, ok: best.f >= SHOW_MIN && best.f <= most && best.px >= PX_MIN * 0.9 };
+  return { x: bx + p.x * c, z: bz + p.z * c, heading, slide: best.slide, f: best.f, px: best.px, pin: best.pin, want, ok: best.f >= SHOW_MIN && best.f <= most && best.pin >= PX_MIN * 0.9 };
 }
 
 /** Every spot for a round in this place: the real ones in view, then props up to WANT_SPOTS (at least MIN_PROPS). */
@@ -610,7 +613,7 @@ export class HideSeek {
       if (h) this._hide(h);
       else if (!this._recheck() && this.t > DARK) this._light();
     } else if (this.phase === 'out') {
-      if (this.walking && ((this.walkT += dt) > 5 || this.walking.every((a) => a.removed || !a.target))) { this.walking = null; this._release(); }
+      if (this.walking && ((this.walkT += dt) > (this.walkCap ?? 5) || this.walking.every((a) => a.removed || !a.target))) { this.walking = null; this._release(); }
     } else if (this.phase === 'home') {
       if (this.t > 1.6 && (this.hiders.every((x) => !x.a.target) || this.t > 5)) this._allFound();
     } else if (this.phase === 'seek') {
@@ -701,8 +704,10 @@ export class HideSeek {
     // (after the screen turned, _resized: off the picture, under the ✕ or the strip, or what shows of it only a sliver at the
     // new edge: the camera's sway took it in and out of the picture (#210, a node park: 82 px when measured, 0 two seconds
     // later); twice at most)
-    const lost = this.turned && (covered(this.game, h.a) || r.masked < PX_MIN * r.px) && (h.redo ?? 0) < 2;
-    const more = this.phase === 'dark' && now > 1.25 * h.place.f;
+    // (half the least a place may show there: one in the middle that shows a little less than that is no sliver at the edge,
+    // and moving it in full view would be worse; #210's review)
+    const lost = this.turned && (covered(this.game, h.a) || r.masked < 0.5 * PX_MIN * r.px) && (h.redo ?? 0) < 2;
+    const more = !lost && this.phase === 'dark' && now > 1.25 * h.place.f; // (lost first: one under the ✕ that shows more keeps no place; #210's review)
     if (more && (Math.abs(now - this.show) <= 0.06 || this.moved >= this.hiders.length)) h.place.f = now;
     else if (lost || ((now < 0.75 * h.place.f || more) && this.moved < this.hiders.length)) {
       if (lost) h.redo = (h.redo ?? 0) + 1; else this.moved++;
@@ -954,14 +959,18 @@ export class HideSeek {
    */
   _sniff(h, far) {
     const c = this.helper, s = h.spot; if (!c || c.removed || !s) return;
-    c.say('sniff'); c.play('sniff', true); c.facePoint(h.a.pos); c0(c, h.a.pos);
-    if (!far) return;
+    c.say('sniff'); c.play('sniff', true);
+    if (!far) { c.facePoint(h.a.pos); c0(c, h.a.pos); return; }
     const d = viewDir(this.game, s.pos), off = (s.w ?? s.r) + c.radius + 0.35, near = Math.sign((c.pos.x - s.pos.x) * -d.z + (c.pos.z - s.pos.z) * d.x) || 1;
     // (beside it, else a little further out; each where its walk really ends: goTo keeps it inside the fence, and a point
     // moved in from beyond it was never checked and could stand right in front of the hardest one: review, seed 11)
     const cands = [near, -near, near * 1.7, -near * 1.7].map((k) => c._reachable(new V3(s.pos.x - d.z * k * off - d.x * 0.3, 0, s.pos.z + d.x * k * off - d.z * 0.3), 'walk'));
     const to = cands.find((p) => !this._blocks(c, p));
     this.sniffTo = to ?? null; this.sniffBlocked = cands.filter((p) => this._blocks(c, p)).length; // (tests: all four blocked, it sniffs where it stands)
+    // (nowhere free: it sniffs where it stands, as it stands, its head turned to it: turned round, a long one stood across
+    // another one's cover; #210, a node park: a brachiosaurus turned took 0.08 of a stegosaurus's share)
+    if (to) c.facePoint(h.a.pos);
+    c0(c, h.a.pos);
     if (to) this._after(1.1, () => { if (!h.found && this.phase === 'seek' && this.helper === c && !c.removed) c.goTo(to, { arrive: 0.2, then: () => { c.facePoint(h.a.pos); c.play('sniff', true); } }); }); // (found meanwhile: no walk to an empty cover; review)
   }
 
@@ -1050,7 +1059,7 @@ export class HideSeek {
     const home = this.hiders.filter((h) => h.found || !h.place); // (the ones already home, or not hidden yet)
     for (const h of this.hiders) if (!h.found && h.place) {
       const a = h.a;
-      h.found = true; a.peekTop = null; a.model.pose.crouch = 0; a.faceCamera();
+      h.found = true; h.cameOut = true; a.peekTop = null; a.model.pose.crouch = 0; a.faceCamera(); // (cameOut: from its cover, not the row: _walkIn)
       this._after(0.2 + late * 0.2, () => { a.play('wave', true); a.say('giggle'); if (h.spot) this._wiggle(h.spot); });
       late++;
     }
@@ -1061,26 +1070,31 @@ export class HideSeek {
   /**
    * Before they are let go: one that hid outside the fence walks back in first, still the game's (let go out there, the
    * fence slid it in at up to 18 times walking speed: #183), to the line it comes back in to (Actor.inside), with room
-   * round it; then all are let go (after 5 s at the latest). One that stands where it may stand already (the row at the
-   * front, one hidden inside the fence) stays: let go, it steps in once more on its own if it is that near the fence.
+   * round it; then all are let go (after the longest walk and 1.5 s more, 5 to 10 s: #210, one 5.8 m out was let go at 5 s
+   * still walking, beside another, and they shoved apart). One that stands where it may stand already stays (the row at
+   * the front; one still hidden only inside comeBackIn's line, else it would step in once let go with no room looked for).
    */
   _walkIn() {
     const G = this.game, W = G.world, far = [];
+    let cap = 5;
     for (const a of this.touched) {
       if (a.removed) continue;
       // (where it may stand already, as the row at the front: it stays; room is looked for only for one that must walk, the
       // review of the fourth review. Measured against comeBackIn's line instead, the outer two of four grown-ups in the row
       // on an upright screen walked, one 1.8 m aside: #210's review)
-      if ((a._reachable?.(a.pos.clone(), 'walk') ?? a.pos).distanceTo(a.pos) <= 0.05) continue;
+      // One that came out from its cover at the end is no row: outside the line it walks, with room (#210's review: two just
+      // inside the fence, let go, were walked in by comeBackIn with no room looked for, and shoved apart at 3 times walking speed)
+      const row = !this.hiders.find((x) => x.a === a)?.cameOut;
+      if ((a._reachable?.(a.pos.clone(), 'walk') ?? a.pos).distanceTo(a.pos) <= 0.05 && (row || (a.inside?.() ?? a.pos).distanceTo(a.pos) <= 0.05)) continue;
       // (to the line it comes back in to once let go (Actor.inside, comeBackIn), and right onto it (arrive 0.1: comeBackIn
       // walks on above 0.3): it walked to just inside the fence, stopped, and walked on again when let go, and the room was
       // looked for at a spot that was not its last, #210)
       const p = a.inside?.() ?? W.clamp(a.pos.clone(), a.radius + 0.6);
       const back = this._roomy(a, p);
-      if (back.distanceTo(a.pos) > 0.05) { far.push(a); a.goTo(back, { arrive: 0.1, then: () => a.setState('idle') }); }
+      if (back.distanceTo(a.pos) > 0.05) { far.push(a); cap = Math.max(cap, a.pos.distanceTo(back) / Math.max(0.3, a.walkSpeed ?? 1) + 1.5); a.goTo(back, { arrive: 0.1, then: () => a.setState('idle') }); }
     }
     if (!far.length) { this._release(); return; }
-    this.walking = far; this.walkT = 0;
+    this.walking = far; this.walkT = 0; this.walkCap = Math.min(10, cap);
   }
 
   /**
@@ -1141,7 +1155,7 @@ export class HideSeek {
       step: this.step, target: this.target?.a.data.id ?? null, ladder: this.ladder, warm: this.warm,
       sig: { active: +S.active.toFixed(1), finds: S.finds, wrong: S.wrong, grass: S.grass, hints: S.hints, pops: S.pops, T: +S.T.toFixed(1), E: S.E, elim: S.elim }, lastSig: this.lastSig ?? null,
       spots: this.spots.map((s) => ({ kind: s.kind, src: s.src, x: +s.pos.x.toFixed(2), z: +s.pos.z.toFixed(2), h: +s.h.toFixed(2) })),
-      hiders: this.hiders.map((h) => ({ id: h.a.data.id, found: h.found, helped: !!h.helped, spot: h.spot ? this.spots.indexOf(h.spot) : -1, f: h.place?.f != null ? +h.place.f.toFixed(3) : null, ok: !!h.place?.ok,
+      hiders: this.hiders.map((h) => ({ id: h.a.data.id, found: h.found, helped: !!h.helped, spot: h.spot ? this.spots.indexOf(h.spot) : -1, f: h.place?.f != null ? +h.place.f.toFixed(3) : null, ok: !!h.place?.ok, pin: h.place?.pin ?? null,
         peek: h.peek ? { top: h.peek.top, shows: h.peek.shows, k: h.peek.k } : null, covered: !h.found && covered(this.game, h.a), x: +h.a.pos.x.toFixed(2), z: +h.a.pos.z.toFixed(2) })),
       props: this.props.length, dark: !!this._dark?.classList.contains('on'),
     };

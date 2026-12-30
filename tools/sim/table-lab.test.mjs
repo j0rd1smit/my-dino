@@ -36,7 +36,7 @@ async function lab(seed, { w = 1000, h = 640, edit = null } = {}) {
   const tap = (el, id = 7) => { if (!el) return false; ev('pointerdown', el, id); clock.t += 80; ev('pointerup', el, id); return true; };
   const open = async (id = 1) => {
     if (!G.openTable(G.actors.find((a) => a.data.id === id) ?? null, 'park')) return null;
-    await H.untilAsync(() => G.table.state.all.length > 2, 10); // (the lab's own games load when the table first opens)
+    await H.untilAsync(() => G.table.state.all.length > 2, 10); // (the lab's own games: in the game they load when the table first opens; node's harness loads them before the first game (#210: the same park whatever ran before), so that lazy load is the browser's, tools/smoke-games.mjs)
     G.table.palmUntil = 0;
     return G.table;
   };

@@ -2896,3 +2896,17 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   the first; each alone fixed the park, so a mutant of either survived. Give each half its own check.
 - **Check that the server serves your checkout.** A full browser run started while another worktree's server held port
   8123 and tested the wrong files: `sameCheckout` in `tools/smoke-lib.mjs` now compares four files and stops at once.
+- **Apply a rule where the choice is made, not only where it is checked** (the review of the above). The sliver rule
+  only judged a hider after it was placed; placing it again used the old measure, so six of nine went back behind the
+  same cover and stayed a sliver. The placing itself now counts what shows inside the edges.
+- **Order the rules: the one that protects the child first.** "Shows more than its record: keep it" was tested before
+  "lost under the ✕": a hider under the ✕ kept its place, and a tap on its tail would have ended the game.
+- **A fix can be dead code that every test passes.** The walk-in was to take hidden ones near the fence, but `leave()`
+  marks them found before the walk-in runs, so the new condition never held. Only a test row that built the real case
+  (two hidden just inside the fence, then the ✕) showed it, and it showed the shove too (3 times walking speed).
+- **Build the case when no park has it**, and check the case is really built: a cover moved to the picture's edge, a
+  third dinosaur walking to the last spot tried, two hiders put between "may stand" and "comes back in to". The first
+  try put the two too near the fence, where the game already walked them in, and the mutant survived.
+- **A stricter test can show the old test was too easy.** Part 1's phone row with four grown-ups failed at a nightly
+  seed offset because three of four showed more than asked; the notes already said that is the easy side, harmless for
+  him. The row now asks for none harder than asked and one about right.

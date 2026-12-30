@@ -109,8 +109,8 @@ export function softMeasure(G, target, w = 256, probe = null, mask = null) {
     return n;
   };
   const vis = count(own), near = round(own);
-  let masked = 0; // (of what shows, the pixels inside `mask`: a rectangle reaching the picture's top, the strip)
-  if (mask) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const nx = (x + 0.5) / w * 2 - 1, ny = (y + 0.5) / h * 2 - 1; if (own[y * w + x] && nx > mask.x0 && nx < mask.x1 && ny > mask.y0) masked++; }
+  let masked = 0; // (of what shows, the pixels inside `mask`: a rectangle up to the picture's top (the strip) unless y1)
+  if (mask) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const nx = (x + 0.5) / w * 2 - 1, ny = (y + 0.5) / h * 2 - 1; if (own[y * w + x] && nx > mask.x0 && nx < mask.x1 && ny > mask.y0 && ny < (mask.y1 ?? 1)) masked++; }
   const d2 = new Float32Array(px).fill(Infinity), alone = new Uint8Array(px);
   for (const o of own0) draw(o, w, h, d2, alone, 1);
   return { vis, total: count(alone), px, near, nearAll: round(alone), masked };
