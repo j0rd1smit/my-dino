@@ -14,6 +14,10 @@
 // hud.flyPresent); what they do happens on the game clock, so a hidden tab or a slow phone cannot reorder it.
 
 /** The facts that can block the stage. Each returns true when it blocks. */
+/** Five minutes without a touch: nobody is watching any more (no new game, no box opening by itself; #64's still rule
+ *  covers the rest). Together re-exports it. */
+export const NOBODY = 300;
+
 export const FACTS = {
   off: (G) => !G.started, // the start: the eggs to choose from, before the first baby
   away: (G) => !!G.travelling, // on the way to another place
@@ -29,6 +33,8 @@ export const FACTS = {
   playing: (G) => !!G.together?.on, // a game of their own (tag, tug …, #21): a present would end it
   sheet: (G) => !!G.hud?.overlay && !G.hud.overlay.classList.contains('hidden'), // the album or the grown-ups' page
   finger: (G) => G.pointers?.size > 0, // a finger on the screen (he is in the middle of something)
+  choosing: (G) => !!(G.hud?.open || G.hud?._drag || G.hud?.calling), // a pocket open, a picture dragged out of it, the whistle's faces (the hud's own drag is not in G.pointers)
+  nobody: (G) => G.noTouchFor(NOBODY), // nobody has touched the screen for five minutes: nobody is watching
 };
 
 /**
@@ -38,8 +44,8 @@ export const FACTS = {
 export const STAGE = {
   moment: ['off', 'away', 'present', 'flying', 'show', 'scene', 'mode', 'night', 'still', 'growing', 'sheet', 'held', 'playing'], // a present, a nest, a favourite thing (#62, #64, #66; not while he carries food or they play: review of #78)
   land: ['mode', 'night', 'scene', 'show', 'sheet'], // a box that has flown in lands in the park (else it waits in the save, #66)
-  grow: ['show', 'scene', 'flying', 'mode', 'night'], // a growing-up show (#62: it waits for the morning)
-  travel: ['off', 'away', 'mode', 'night', 'scene', 'show', 'flying'], // going to another place
+  grow: ['show', 'scene', 'flying', 'mode', 'night', 'sheet'], // a growing-up show (#62: it waits for the morning; not under the album, review of #186)
+  travel: ['off', 'away', 'mode', 'night', 'scene', 'show', 'flying', 'growing'], // going to another place (not while somebody is about to grow up: its show and its nest come here first, review of #186, #220)
   look: ['off', 'away', 'mode', 'scene', 'show', 'flying'], // the binoculars
   visit: ['away', 'show', 'scene', 'present', 'flying'], // a close-up (also from the binoculars; a present shuts it, #66)
   table: ['away', 'show', 'scene', 'present', 'flying', 'night'], // the games table (#157, a lab)
@@ -54,7 +60,7 @@ export const STAGE = {
   arrive: ['mode', 'night', 'scene', 'show'], // a new button arrives (one at a time)
   wish: ['off', 'night', 'scene', 'show'], // wishes are shown (in the park and the close-up: the mode is checked by wishes.js)
   whistle: ['mode', 'night', 'away', 'present', 'flying', 'scene', 'show'], // the whistle's first showing waits for these
-  boxopens: ['off', 'away', 'mode', 'night', 'scene', 'show', 'flying', 'growing', 'sheet', 'held', 'finger'], // a gift box left unopened opens by itself (#206); the minutes count only while this is free
+  boxopens: ['off', 'away', 'mode', 'night', 'scene', 'show', 'flying', 'growing', 'sheet', 'held', 'finger', 'choosing', 'nobody'], // a gift box left unopened opens by itself (#206); the minutes count only while this is free
 };
 
 /** How often (game seconds) the director looks whether a moment is owed. */

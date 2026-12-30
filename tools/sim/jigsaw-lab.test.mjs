@@ -333,6 +333,32 @@ part('taps', (P) => {
   return { taps, later };
 });
 
+// played well (#214): a child who only taps, never drags (each piece goes in by a tap on the one the friend walked over)
+// finishes, the party plays, but no star: none of the pieces was his; one who drags them in is paid
+part('well', (P) => {
+  const { G, T, J, step, until } = P;
+  J.fresh(0); G.save.games.stars = null;
+  let n = 0;
+  for (let k = 0; k < 6 && T.g && T.g.pieces.some((x) => !x.placed); k++) { const q = J.walk(); if (q == null) break; T.palmUntil = 0; J.tap(q); step(0.6); n++; }
+  const ended = until(() => T.state.phase === 'end', 5), sig = T.state.lastSig, tapped = { ended, n, done: sig?.done, good: sig?.good, well: sig?.well, stars: G.save.games.stars };
+  until(() => T.state.phase === 'menu', 30);
+  J.fresh(0); G.save.games.stars = null;
+  for (let i = 0; i < 4; i++) { T.palmUntil = 0; J.dragSlot(i, i); step(1.5); }
+  const e2 = until(() => T.state.phase === 'end', 5), s2 = T.state.lastSig, dragged = { ended: e2, done: s2?.done, good: s2?.good, well: s2?.well, stars: G.save.games.stars };
+  // (half his own: two dragged in, two tapped in after the walk: paid; one of four dragged: not)
+  const mixed = (own) => {
+    until(() => T.state.phase === 'menu', 30);
+    J.fresh(0); G.save.games.stars = null;
+    for (let i = 0; i < own; i++) { T.palmUntil = 0; J.dragSlot(i, i); step(1.5); }
+    for (let k = 0; k < 6 && T.g && T.g.pieces.some((x) => !x.placed); k++) { const q = J.walk(); if (q == null) break; T.palmUntil = 0; J.tap(q); step(0.6); }
+    const e = until(() => T.state.phase === 'end', 5), s = T.state.lastSig;
+    return { ended: e, done: s?.done, good: s?.good, well: s?.well, stars: G.save.games.stars };
+  };
+  const one = mixed(1), two = mixed(2);
+  return { well: { ok: ended && n === 4 && tapped.done && tapped.good === false && tapped.well === 0 && tapped.stars == null && e2 && dragged.good && dragged.well === 1 && dragged.stars === 2
+    && one.done && one.well === 0.25 && one.good === false && one.stars == null && two.done && two.well === 0.5 && two.good && two.stars === 2, tapped, dragged, one, two } };
+});
+
 part('slide', (P) => {
   const { T, J, step } = P;
   /**
@@ -386,7 +412,7 @@ part('coach', (P) => {
   let n0 = G.coach.log.length;
   const h0 = T._sig?.hints ?? 0;
   const t0 = T.g.clock ?? 0, came = until(() => G.coach.cur?.key === 'jigsaw', 8), e = hands(n0)[0], i = T.g.coachX?.i ?? T.g.hintX?.i;
-  const a = { came, t: r2((T.g.clock ?? 0) - t0), help: (T._sig?.hints ?? 0) - h0 }; // (the hand is help: counted as a hint)
+  const a = { came, t: r2((T.g.clock ?? 0) - t0), help: (T._sig?.hints ?? 0) - h0, pend: T._sig?.pend?.length ?? 0 }; // (the hand teaches the game: never a hint, not even one waiting for a long pause, owner #211 2b)
   if (e && i != null) { const [fx, fy] = J.page(...J.mid(i)), [hx, hy] = J.page(...J.home(i)); a.from = r2(Math.hypot(e.fx - fx, e.fy - fy)); a.to = r2(Math.hypot(e.x - hx, e.y - hy)); }
   // (b) his finger on the piece: the hand goes; dragged into its place, it counts once
   T.palmUntil = 0; J.dragSlot(i, i, { up: false });
@@ -407,7 +433,7 @@ part('coach', (P) => {
   const d = { placed: J.L().placed[k], learn: G.save.learn?.jigsaw ?? 0, learned: G.coach.learned('jigsaw') };
   n0 = G.coach.log.length; step(12); d.after = hands(n0).length;
   J.fresh(); n0 = G.coach.log.length; step(12); d.next = hands(n0).length;
-  const ok = came && a.t <= 6 && a.help >= 1 && a.from < 2 && a.to < 2 && b.gone && b.placed && b.learn === 1 && c.hint && c.walk && c.placed && c.learn === 1
+  const ok = came && a.t <= 6 && a.help === 0 && a.pend === 0 && a.from < 2 && a.to < 2 && b.gone && b.placed && b.learn === 1 && c.hint && c.walk && c.placed && c.learn === 1
     && d.placed && d.learn === 2 && d.learned && d.after === 0 && d.next === 0;
   return { coach: { ok, a, b, c, d } };
 });
@@ -424,6 +450,32 @@ part('stale', (P, seed) => {
   PIC.draw(rec, fake);
   const n = rec.cast.length;
   return { stale: { ok: n >= 1 && keys.length === 2 * n && keys.every((k) => typeof k === 'string' && k.startsWith('jigsaw:')) && fake._key === null, n, keys: keys.slice(0, 4) } };
+});
+
+// (last: its leaves and dice must not change the parts before it)
+part('away', (P) => {
+  const { G, T, J, step, until } = P;
+  until(() => T.state.phase === 'menu', 30);
+  J.fresh(2);
+  const lv0 = G.save.games.lv.jigsaw.lv;
+  for (let k = 0; k < 3; k++) { step(3); const x = T.g.pieces.find((q) => !q.placed); T.palmUntil = 0; J.dragSlot(x.i, x.i); step(0.5); }
+  const h0 = T._sig.hints;
+  step(60);
+  const live = T._sig.hints - h0, walked = J.L().hint;
+  const x = () => { T._leaveGame('x'); T.showMenu(); }; // (what the ✕ does, table.close(), but the table stays open for the parts after)
+  x();
+  const s = T.state.lastSig, lv = G.save.games.lv.jigsaw.lv;
+  const away = { ok: live >= 2 && walked >= 2 && s?.left === 'x' && s.hints === 0 && !s.struggle && s.how === 'bored' && lv === lv0, live, walked, how: s?.how, hints: s?.hints, struggle: s?.struggle, lv0, lv };
+  // all in, the ✕ before the party (the game's 0.5 s): finished, its result 1, paid
+  until(() => T.state.phase === 'menu', 30);
+  J.fresh(0); G.save.games.stars = null;
+  for (let i = 0; i < 4; i++) { T.palmUntil = 0; J.dragSlot(i, i); if (i < 3) step(1.5); }
+  step(0.2);
+  const before = T.state.phase;
+  x();
+  const s2 = T.state.lastSig, rec = G.save.games.jigsaw;
+  const last = { ok: before === 'jigsaw' && s2?.done && s2.left === 'x' && s2.good && G.save.games.stars === 2 && rec?.done === 1, before, done: s2?.done, left: s2?.left, good: s2?.good, stars: G.save.games.stars, recDone: rec?.done };
+  return { away, last };
 });
 
 // ---------------------------------------------------------------- run them: one table per seed
@@ -444,9 +496,12 @@ const CHECKS = [
   ['stuck', 'stuck', 'jigsaw: stuck while moving about (no piece placed): after 45 s (the table\'s progress clock) a piece that fits wiggles and its place glows; 25 s later the friend\'s footprints walk it most of the way (not in: he does the last bit)'],
   ['taps', 'taps', 'jigsaw: a tap on a loose piece leaves it where it was, no mistake; a tap on the piece the friend walked over (on the frame or half on it, out of its snap: before, a mistake that slid it away) puts it in, so a child who taps but never drags is never stuck'],
   ['slide', 'slide', 'jigsaw: a piece sliding (off the frame, or walked over by the friend) can be caught on the way: the finger takes it where it is drawn (part of the way along its slide, no jump) and it goes into its place where it is dropped; dropped on the frame again, its new slide runs its own time; only tapped, it goes on to where it was sliding, no mistake (review pt3 J3: the finger was ignored)'],
-  ['coach', 'coach', 'jigsaw: the first games show how (#196): 2 s in the coach\'s hand glides from a loose piece to its place (help: a game it showed does not move his level up); it goes when his finger takes a piece; a piece he drags in counts for the lesson, one the friend walked over and he only tapped does not; two dragged in and it is learned: no hand for the rest of that game or the next'],
+  ['coach', 'coach', 'jigsaw: the first games show how (#196): 2 s in the coach\'s hand glides from a loose piece to its place (never a hint: it teaches the game, #211 2b); it goes when his finger takes a piece; a piece he drags in counts for the lesson, one the friend walked over and he only tapped does not; two dragged in and it is learned: no hand for the rest of that game or the next'],
   ['stale', 'stale', 'jigsaw: the picture\'s dinosaurs are drawn under the icons\' stale-picture guard (a key of their own on every snapshot), and one the guard turns down is drawn once more (#183)'],
   ['taps', 'later', 'jigsaw: a tap on the piece the friend walked over, once another piece went in, leaves it where it lies by its place, no mistake'],
+  ['well', 'well', 'jigsaw: played well (#214): a child who only taps (each piece in by a tap on the one the friend walked over) finishes with the party but no star; one who drags them in is paid; half dragged in (2 of 4) is paid, one of four is not'],
+  ['away', 'away', 'jigsaw: three pieces in, then a minute untouched (the hints and the friend\'s walk shown to nobody), then the ✕ with no touch first: no hints counted, not stuck: bored, his level stays (#216)'],
+  ['away', 'last', 'jigsaw: the ✕ in the half second between the last piece going in and the party: a finished game (all in, its result), played well, its star paid'],
 ];
 const got = Object.fromEntries(CHECKS.map(([, k]) => [k, []]));
 const todo = parts.filter((x) => ON(x.name));
@@ -627,7 +682,12 @@ if (ON('dragresize')) {
           // rule has it (12 % of a piece); the scatter's own pieces never overlap)
           const Lo = J.L().loose, me = Lo.find((q) => q.i === i), ov = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
           r.over = me ? +(Math.max(0, ...Lo.filter((q) => q !== me).map((q) => ov(me, q))) / (p * p)).toFixed(3) : 0;
-          r.bad = J.layout().bad.filter((b) => b[0] !== 'overlap' || (!L.tight && b[1] !== i && b[2] !== i));
+          // (the piece he let go may lie on the frame's edge as much as the game's own drop rule lets any drop: under 12 % of a
+          // piece, jigsaw.js `onEdge`; its knob over the edge hides nothing. Every other piece: none. The nightly's seeds 9 and
+          // 10 left 1–3 % of a piece's knob over the edge on a tablet, after the parts before had dealt other pictures)
+          const Fr = { x0: J.L().frame[0], y0: J.L().frame[1], x1: J.L().frame[0] + J.L().frame[2], y1: J.L().frame[1] + J.L().frame[2] };
+          r.edge = me ? +(ov(me, Fr) / (p * p)).toFixed(3) : 0;
+          r.bad = J.layout().bad.filter((b) => (b[0] !== 'overlap' || (!L.tight && b[1] !== i && b[2] !== i)) && !(b[0] === 'frame' && b[1] === i && r.edge <= 0.12));
           T.palmUntil = 0; J.dragSlot(i, i); step(0.5);
           r.placed = J.L().placed[i];
           const mine = how === 'drag' ? 1 : 0; // (a drag on to the frame after the change: his mistake, counted)

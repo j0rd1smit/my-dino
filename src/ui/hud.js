@@ -793,7 +793,8 @@ export class Hud {
 
   /**
    * Now and then a window beckons (a wiggle): a nest waits there, or the baby lives there and none
-   * lives here (its growing makes the next egg, notes/game-loop.md "Areas": it must not be forgotten).
+   * lives here (its growing makes the next egg, notes/game-loop.md "Areas": it must not be forgotten), or a baby there
+   * waits at the edge of a kid to grow up in front of him (Game.atKidEdge; with two babies, #186).
    */
   _beckon() {
     const G = this.game;
@@ -806,7 +807,7 @@ export class Hud {
     for (const w of this.areasEl.children) {
       const id = w.dataset.area;
       if (id === G.save.area) continue;
-      if (G.save.areas[id]?.pending?.kind === 'egg' || (!here && G.livesIn(id).some(baby))) { w.classList.remove('call'); void w.offsetWidth; w.classList.add('call'); }
+      if (G.save.areas[id]?.pending?.kind === 'egg' || (!here && G.livesIn(id).some(baby)) || G.livesIn(id).some((d) => G.atKidEdge(d))) { w.classList.remove('call'); void w.offsetWidth; w.classList.add('call'); }
     }
     // (the hand that shows a waiting nest comes from the coach, until he has gone to one three times: ui/coach.js)
   }

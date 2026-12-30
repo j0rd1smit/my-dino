@@ -53,6 +53,11 @@ const PEEK_TOP = [0.45, 0.25, 0], PEEK_K = 0.5, PEEK_SURE = 0.45; // (and rises 
 const GAP_MAX = 15; // s: a gap without a tap counts at most this much active time (as at the table: skill.md 1.3)
 /** Per hider (skill.md 2.4): the expected active seconds of a find at a rung, and the wrong spots allowed. */
 const T_HIDER = (r) => 10 + 4 * r, E_HIDER = (r) => 2 + r / 2;
+// played well (#214): he found at least half the hiders himself (the others popped up: too slow) with at most WELL_TAPS
+// taps a find (the grass and wrong spots included: a slow random tapper needs many more); below it his level never moves up
+const WELL_TAPS = 4;
+// (a tap on one found already is not counted: it is glad, no search; the review of #214, B4)
+export const well = (sig) => { const f = sig.right ?? 0, v = f ? ((sig.taps ?? 0) - (sig.again ?? 0)) / f : Infinity; return { v, ok: f > 0 && f >= (sig.hiders ?? 0) / 2 && v <= WELL_TAPS }; };
 
 // ------------------------------------------------------------------------------------------------------------ the game
 export class HideSeek {
@@ -64,7 +69,8 @@ export class HideSeek {
     this.step = 0; this.target = null; this.ladder = []; this.warm = null; this.rung = 0; this.rungNow = 0; this.explore = false;
     // his signals for the shared level rule (dino/skill.js): active seconds seeking, his finds, wrong spots, taps on the
     // grass, the hints that count (a peek, a peek with a wave), the hiders that popped up, the expected time and mistakes
-    this.sig = { active: 0, finds: 0, wrong: 0, grass: 0, hints: 0, pops: 0, T: 0, E: 0, n: 0, taps: [], reacts: [], ev: [], elim: false, chance: [] };
+    // (unseen: hints its ladder gave since his last tap, gone if he never comes back, #216's review B2; again: taps on one found already, B4)
+    this.sig = { active: 0, finds: 0, wrong: 0, grass: 0, hints: 0, pops: 0, T: 0, E: 0, n: 0, taps: [], reacts: [], ev: [], elim: false, chance: [], unseen: 0, again: 0 };
   }
 
   get here() { const G = this.game; return G.actors.filter((a) => !a.removed && !a.asleep && a.data.area === G.save.area); }
@@ -484,7 +490,7 @@ export class HideSeek {
   /** A finger on the park while the game runs. */
   tap(ray, x, y) {
     const G = this.game, S = this.sig;
-    this.idle = 0; this.taps++;
+    this.idle = 0; this.taps++; S.unseen = 0; // (he is here: the hints so far stand)
     if (performance.now() < this.palmUntil) { G.audio.sfx('boop', { gain: 0.15 }); return; } // (a palm: answered softly, nothing found, nothing wrong; nor a tap for the signs: the review of #190)
     if (this.phase === 'seek') S.taps.push({ t: G.time, ready: true }); // (taps while they count, hide or cheer are a keen child, not random play: review 3, 4)
     if (this.phase !== 'seek') { G.audio.sfx('boop', { gain: this.phase === 'cheer' || this.phase === 'home' ? 0.15 : 0.25 }); return; } // (every tap answers)
@@ -499,7 +505,7 @@ export class HideSeek {
     if (h) { this._found(h); return; }
     // one he found already (a double tap on a find, or a tap on one walking home): it is glad, and it is no wrong spot
     const done = this.hiders.filter((q) => q.found), hitDone = G.pickActor(ray, done.map((q) => q.a)) ?? (s ? done.find((q) => q.spot === s)?.a : null);
-    if (hitDone) { hitDone.say('happy', 0.1); G.audio.sfx('tap', { gain: 0.35 }); this.again = (this.again ?? 0) + 1; return; }
+    if (hitDone) { hitDone.say('happy', 0.1); G.audio.sfx('tap', { gain: 0.35 }); this.again = (this.again ?? 0) + 1; S.again++; return; }
     if (s) { this._wrong(s); return; }
     // the grass: a little ripple where he tapped, the helper looks there, and the nearest hider giggles (a "warmer")
     S.grass++;
@@ -609,7 +615,7 @@ export class HideSeek {
       a.play(k === 'peek' ? 'peekout' : 'peekwave', true);
       this._after(k === 'peek' ? 1.5 : 2.5, () => { if (!h.found && h.spot) this._wiggle(h.spot); });
       if (k === 'peekwave') this._sniff(h, true);
-      if (h.peek?.shows) { S.hints++; S.ev.push({ t: S.active, k: 'hint' }); } // (these two count: he needed to see it; one he could not see does not)
+      if (h.peek?.shows) { S.hints++; S.unseen++; S.ev.push({ t: S.active, k: 'hint' }); } // (these two count: he needed to see it; one he could not see does not)
     } else { this.helped = true; S.pops++; this._found(h, true); } // (still not found: it pops up by itself and runs home)
   }
 
@@ -699,11 +705,19 @@ export class HideSeek {
     let burst = false;
     for (let i = 0, j = 0; i < ts.length; i++) { while (ts[i] - ts[j] > 3) j++; if (i - j + 1 > 6) { burst = true; break; } }
     if (S.taps.length >= 6 && S.grass / S.taps.length > 0.6 && burst) rnd.why.push('grass');
-    const sig = { game: 'hide', rung: this.rung, explore: this.explore, done, t: +S.active.toFixed(1), err: S.wrong, right: S.finds, hints: S.hints, acts: S.finds + S.wrong,
-      progress: +progress.toFixed(2), left, struggle: SK.struggling(S.ev, S.active), random: rnd.random || rnd.why.includes('grass'), why: rnd.why, taps: S.taps.length,
+    // (its peeks while nobody tapped, he never came back: called away, not help, as at the table: #216's review B2)
+    const unseen = done ? 0 : S.unseen;
+    let ev = S.ev;
+    if (unseen) { let k = unseen; ev = [...S.ev].reverse().filter((e) => !(e.k === 'hint' && k-- > 0)).reverse(); }
+    const sig = { game: 'hide', rung: this.rung, explore: this.explore, done, t: +S.active.toFixed(1), err: S.wrong, right: S.finds, hints: S.hints - unseen, acts: S.finds + S.wrong,
+      progress: +progress.toFixed(2), left, struggle: SK.struggling(ev, S.active), random: rnd.random || rnd.why.includes('grass'), why: rnd.why, taps: S.taps.length, again: S.again,
       pops: S.pops, grass: S.grass, elim: S.elim, noUp: S.elim, hiders: S.n, T: +S.T.toFixed(1), E: S.E, rounds: this.round };
-    const res = SK.adapt(this.lv, sig, { top: TOP, T: () => Math.max(1, S.T), E: () => Math.max(0.5, S.E) });
-    sig.y = +res.y.toFixed(2); sig.lv = +this.lv.lv.toFixed(2);
+    // (the same rule as the table's games alone: how it ended, played well, the level: dino/skill.js; #216, #214)
+    const spec = { top: TOP, T: () => Math.max(1, S.T), E: () => Math.max(0.5, S.E), well };
+    sig.active = sig.t;
+    SK.playedWell(sig, spec);
+    const res = SK.adapt(this.lv, sig, spec);
+    sig.y = +res.y.toFixed(2); sig.lv = +this.lv.lv.toFixed(2); sig.how = res.how; sig.star = res.star; // (no star is paid here yet: res.star says whether one would be)
     this.lastSig = sig; HideSeek.lastSig = sig;
     if (G.table) G.table.lastSig = sig;
     G.persistSoon?.();

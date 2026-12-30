@@ -135,6 +135,10 @@ export const SKILL = {
   T: (r) => { const L = lvl(r); return L.rounds * (3 + 1.5 * L.n) + 20; }, // (one dig: a game with more is scaled to it, `adjust`)
   E: (r) => (lvl(r).rounds >= 4 ? 3 : 2),
   chance: (r) => 2 / (lvl(r).n + 1),
+  pause: (r) => 3 + 1.5 * lvl(r).n, // (s: a round's look and pick, as in T; the act-out comes at twice that, whois.js HESITATE, #219)
+  // played well (#214): his wrong picks within the allowance (E). A slow random picker (each wrong one fades) stays in it
+  // in about a third of games at 3 pictures and 3 rounds, one in seven at 4 and 4; before, every finished game paid
+  well: (sig) => ({ v: sig.err ?? 0, ok: (sig.err ?? 0) <= (lvl(sig.rung).rounds >= 4 ? 3 : 2) }),
   start: (games = {}) => Math.max(0, Math.min(MAX_LEVEL, Math.max(games.whois?.level | 0, games.shadow?.level | 0, Math.floor((games.fossil?.n | 0) / 2) - 1))),
 };
 

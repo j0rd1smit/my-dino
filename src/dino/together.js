@@ -22,6 +22,7 @@
 //              times its beats on its own clock (no Game.after timers: ending it ends everything),
 //              steers and poses every player each frame (Actor._behave → step)
 import * as THREE from '../three.js';
+import { NOBODY } from '../engine/director.js';
 import { lineUp, behind, noseAt } from './ballplay.js';
 
 const V3 = THREE.Vector3;
@@ -36,8 +37,7 @@ export const FIRST = [60, 90], EVERY = [90, 150];
 export const FRESH = 30;
 /** A dinosaur whose wish has waited this long may join a game, its bubble along (#206, the owner); not a sleepy or a muddy one. */
 export const OLD_WISH = 30;
-/** Five minutes without a touch: nobody is watching any more, no new game (#64's still rule covers the rest). */
-export const NOBODY = 300;
+export { NOBODY }; // (five minutes without a touch: nobody is watching any more, no new game; engine/director.js)
 /** How long a game may last at most (seconds), and with him joining in. */
 const CAP = { tag: 45, follow: 50, tug: 30, pass: 40, seesaw: 45 }, JOIN_CAP = 60;
 /** The moves of follow the leader (no move twice in one game). */

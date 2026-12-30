@@ -208,7 +208,7 @@ export class RewardScene {
 
   _begin() {
     const G = this.game;
-    this.active = true; this.t = 0; this.idle = 0;
+    this.active = true; this.t = 0; this.idle = 0; this.alone = false;
     this.stage.set(0, 0, G.world.bounds.rz + 1.3);
     G.setMode('reward');
     // the others come and watch from the edge of the paddock
@@ -269,8 +269,10 @@ export class RewardScene {
   }
 
   /** Open a gift box (the one from the park, if given) that contains an outfit, a place or a decoration. */
-  startGift(unlockId, box = null) {
+  /** opts.alone: the box opened by itself (#206): its scene goes on without waiting for his touches. */
+  startGift(unlockId, box = null, opts = null) {
     this._begin();
+    this.alone = !!opts?.alone;
     this.kind = 'gift';
     this.unlockId = unlockId;
     this.gift = box ?? makeGift();
@@ -427,8 +429,9 @@ export class RewardScene {
     if (!this.active) return;
     const G = this.game;
     // (the eggs and the box only go on by themselves while he is there: a touch in the last 20 s. One tap on a nest
-    // and walking away is not a hatch without him; #64 and its review)
-    this.t += dt; if (!this.game.noTouchFor(20)) this.idle += dt;
+    // and walking away is not a hatch without him; #64 and its review). A box that opened by itself (`alone`, #206) goes
+    // on regardless: he watched without a touch, which is why it opened, and it may not stand on the stage for ever.
+    this.t += dt; if (this.alone || !this.game.noTouchFor(20)) this.idle += dt;
     const time = G.time;
 
     if (this.nest) {

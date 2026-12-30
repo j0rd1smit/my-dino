@@ -104,9 +104,14 @@ the child's own park can never show it, whatever a save or the address carries (
   mark, a turn changing, the dig's gate: `T.stepped()`, which also forgets what it showed),
   and the next stuck stretch starts it again from 1: a child who taps wrong gets the ladder again and again, and in a game
   with a last rung **the game always ends**. **Never nagged:** after a ladder he never touched (`_nudged`), nothing more
-  until he touches (a new turn does not start one); the sweep puts the game away at 150 s untouched. So a child who never
-  touches gets 20, 35, 55, 80 s (the friend's step), then nothing. **Each rung is a hint** (`T.hint`: untouched ones as
-  'nudge', not a sign of struggling): a game he needed help with never moves him up (`skill.js`: any hint holds y ≤ 0).
+  until he touches (a new turn does not start one); the sweep puts the game away at 150 s untouched (the jigsaw's 240 s).
+  So a child who never touches gets 20, 35, 55, 80 s (the friend's step), then nothing. **Each rung is a hint** (`T.hint`;
+  untouched ones as 'nudge' with what they showed, **the pause rule**, #216: they count once his pause is twice the game's
+  own pause per step, `skill.pause`, or when his next step is the right one on what it showed (he took it); another step
+  drops them; none count in a stretch he never came back from: `pt2/skill.md` 2.5): a game he needed help with never moves
+  him up (`skill.js`: any hint holds y ≤ 0). **A game the friend's step helped finish never moves him up** (owner, #211
+  1c, #219 1b): the step may still win it for him; when he was stuck at the step or at the end it moves him down, as a
+  leave while stuck would. **The first-time hands are never hints** (#211 2b).
   The jigsaw keeps its own ladder after the first rung (`ladder: 1`: the walk every 25 s, a tap on the walked piece puts it
   in, `jigsaw.md`). Spot the difference, copy the song and connect four have their own last rung too (`help`, #192): the
   friend's footprint comes onto the difference and it is found with him, onto the next stone and the note sounds, onto the
@@ -119,7 +124,10 @@ the child's own park can never show it, whatever a save or the address carries (
   get bored by always winning before he loses sometimes, same the other way around"): it starts at 0.3, shrinks ×0.6 each
   time the result turns (a win after a loss or the other way round), never below 0.1, and grows ×1.5 after three wins in
   a row (he got better). Starts at 0.2 (tic-tac-toe 0.1). Two losses in a row play 0.15 easier; a game he leaves while
-  behind counts as a loss. Memory: remembers a seen card with chance s; guesses wrong on purpose with chance 1 − s; plays
+  behind counts as a loss once he has played (2 steps of his own, not the friend's, and 10 s of the game, its turns
+  too: before that it was the wrong game). A game left
+  early or ahead, put away untouched, ended by the night, or finished with the friend's step is counted (won, lost, left)
+  and turns who starts, but the staircase holds (#216, #211 1c: the table's `_level`, `endGame(…, { hold })`). Memory: remembers a seen card with chance s; guesses wrong on purpose with chance 1 − s; plays
   at 0 while he has no pair and it has one. Tic-tac-toe: takes a win 0.3 + 0.6·s, blocks 0.15 + 0.7·s, likes the middle
   s, else (chance 1 − s) a square that builds nothing of its own.
   `tools/opponent-sim.mjs` (in `npm run check`) plays it against simulated children, 400 runs × 30 games each, and also
@@ -127,7 +135,8 @@ the child's own park can never show it, whatever a save or the address carries (
   is 3–5 (median; 5–7 for one run in ten), losses in a row at most 2–3 for one run in ten; games 11–30: 57–64 % his
   (a draw counted half). Memory pairs after 30 games: a child who remembers nothing stays at 5; one who remembers 70 %
   reaches 15.
-- **Stars, capped:** a finished game, win or lose, pays a star and a little growth, but only 3 stars until he takes care of
+- **Stars, capped:** a finished game, win or lose, **played well** (#214, `pt2/skill.md` 2.6: not at random, and each
+  game's own number) pays a star and a little growth (also when the ✕ ends its finale), but only 3 stars until he takes care of
   a dinosaur again (a wish done resets it: `save.games.stars`, wishes.js `_pay`). Before: a star per 30 s like free play
   (the stars waited while he played and came as a shower of presents on the way out, "unearned"), then none plus a short
   boost to the park's stars afterwards; the owner dropped the boost (28 Dec 2026).
@@ -200,8 +209,13 @@ against nine simulated children with the pass criteria of skill.md section 4; it
    the table's hint ladder starts — the jigsaw's 45 s; 40 s without —, seconds untouched before the sweep, the first rung). Read the rung in
    `start(T, rec)` from `T.rung` (and `T.explore`) instead of a level of its own; drop its own `endGame` level moves.
 3. The table does the rest: active time (his turn, not busy; a gap counts at most 15 s), taps and reaction times, hints,
-   why he left (`'x'`, `'sweep'`, `'night'`, `'finished'`), the record in `save.games.lv[id]` (kept by keepUnknown),
-   and **a game tapped at random pays no star and no growth** (the party still plays; never a level up).
+   why he left (`'x'`, `'sweep'`, `'night'`, `'finished'`), how it ended (`skill.js` `ending`: finished, helped, called
+   away, the wrong game, struggled, tired, bored; one rule for every game, applied in the table's `_level`, #181, #216:
+   `pt2/skill.md` 2.5), the record in `save.games.lv[id]` (kept by keepUnknown), and **a game not played well pays no
+   star and no growth** (the party still plays; never a level up): tapped at random, or below the game's own number
+   (`skill.well`, #214, `pt2/skill.md` 2.6). Optional `skill.pause(rung)`: the seconds a step's look takes at a rung (the
+   pause rule). Checked in node: `tools/sim/level-rule.test.mjs` (every ending, the pause rule, the friend's step, the ✕
+   in the finale, slow and fast random tappers in spot the difference, the song, memory and tic-tac-toe), and the games' own files.
    `T.state.lastSig` shows the last game's signals (for tests and the owner's calibration).
 4. Optional, for what the table cannot know (added for who is it, wave 2): `skill.start` may be a function of
    `save.games` (the first rung from an older record); `skill.signs(T)` returns a game's own signs of random play (each
@@ -210,13 +224,15 @@ against nine simulated children with the pass criteria of skill.md section 4; it
    never counted as taps: the dig). A game whose look comes before the answers keeps `T.busy` on during the look, so his
    active time and the reaction time start when the answers are there. A tap on the friend is always the table's pat
    (a giggle or a wave), never a game's move or hint (#215; the `tapDino` hook went with who is it's "help me").
-Not built yet (skill.md): the dev panel and log, "played again at once", the opponent games' random flag.
+Not built yet (skill.md): the dev panel and log, "played again at once", the opponent games' random flag on the
+staircase (a game they tap at random pays no star, but its win still raises `s`).
 
 ## Documents
 - [design.md](design.md): the first design (fit, games ranked, the opponent, the flag). [critique.md](critique.md): its critique.
 - [review-ux.md](review-ux.md), [review-design.md](review-design.md): the UX and game-design reviews of the first build.
   Their "fix now" points are in; the rest is below.
 - `sim/`: the critic's simulations.
+- [rewards.md](rewards.md): what the games pay, stars and growth together (#217, a proposal waiting for the owner).
 
 ## Release plan (owner, 28 Dec 2026, after the first play test of the lab)
 - **Nothing goes into the real game until the owner has tried it in the lab** (owner, 28 Dec 2026), each game on its own.

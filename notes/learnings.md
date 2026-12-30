@@ -134,6 +134,21 @@ When a step fails in CI only: make `check()` print what it saw (its third argume
 read the job log (`gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`). Guessing costs a
 ten-minute round trip each time.
 
+Three more, 30 Dec 2026 (the nightly and a full run on d52a86d, and the push of 4551a86):
+
+- **Same-frame reads, again.** connect four's breathing columns are set by the table's frame
+  (`plugin.tick`); the first turn opens inside the test's own call to `start()`, so a read
+  straight after `until(turn === 0)` saw no class when the runner drew no frame in between.
+  Wait for one game frame (`game.time` moves) before reading anything a frame sets.
+- **A tolerance the game has but the test did not.** The jigsaw's drop rule lets a dropped
+  piece lie up to 12 % on the frame's edge (`onEdge`); the check asked for 0 % and failed on
+  2 of 10 seeds only when the parts before had dealt other pictures (other knobs). Run a
+  seed-dependent node file whole at SEEDS=10 before pushing it: a part run alone can pass.
+- **A cancelled run is a red run.** The gate's node step grew from 73 s to 319 s in two days
+  (more node files: the migration did its job) and the 6-minute job limit cancelled the smoke
+  test after it. Nothing deployed, and the run only said "cancelled". After a push, look at
+  the gate's minutes, not only its colour (notes/testing.md, "Measures": now two shares).
+
 ## The tap that closes a page lands on what is behind it
 
 `onPress` fires on `pointerdown`. If that closes an overlay, the same touch's `pointerup` and
@@ -2987,3 +3002,82 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **A test that watches a plugin's step wraps the module's object and puts it back.** Modules are shared by every
   game in a node process (and every seed of a file): `memory.settle`, `memory.flip` and `ttt.mark` are called through
   their object (`M.settle(T, …)`) so a test can watch them, and the test restores them after its game.
+
+## Two babies: a growing-up show is safe only if a reload between the points and the show keeps it (#186, 30 Dec 2026)
+
+- The baby that grows by itself first wrote its points straight to `d.xp` without `D.shown`. Every check passed: the
+  once-a-second look (`_growLookT`, #40) saw an actor smaller than its points and played the show anyway. Only a
+  reload right after it crossed (before the look) showed the bug: the actor was then built at its new size and the
+  show was lost. A check of a growing up needs that reload; `babies.test.mjs` (the late eggs) has it.
+- A new rule that counts play time needs its clock on the thing it counts for (`babyAt` on the dinosaur), started by
+  `sanitize` for a save from before at the park's own `playT`, not at the nearest old field (`eggAt`): his park had a
+  baby hatched long ago, and an old clock would have put a nest in his park the moment the update loaded.
+- pace.mjs's children run in node: copy `installBot` out of the file, `new Function('window', …)`, set
+  `window.game = G` and step the harness (about a second per minute of play, many runs side by side). Handy for a
+  rule's "does a normal child ever see this" without a browser.
+
+## Two babies, the review: a flag set "when it is so" turns on in old saves (#186, 30 Dec 2026)
+
+- `twoBabies` first meant "two are babies at once", set by watching. Old saves from before the egg rule (fixtures v1,
+  v2) have two babies, so they turned into "keeps two" on the first frame, which the save checks never saw: they look at
+  a save after `sanitize`, not after the game has stepped. A flag for "this happened" is set where it happens (here:
+  when the second-baby nest is sent), and a new rule over saves is checked on every fixture once the game has run
+  (`babies.test.mjs`, "every old save").
+- `Number.isFinite(+x)` is not "a number": `''`, `false`, `[]`, `[5]`, `'1e3'` pass it. A clock read from a save is
+  `typeof x === 'number'` within its range, else the safe default; save-compat lists the odd values.
+- The album keeps `mode === 'play'` and his taps keep the play clock running, so anything that runs on `playT` can
+  happen under it; `STAGE.grow` had no `sheet`. And a trip keeps the old place's actors in `G.actors` until the swap,
+  with `STAGE.travel` not waiting for `growing`: a growth started during the iris loses its show. New things on the
+  play clock: ask "under a sheet?" and "during a trip?".
+
+
+## Two babies, the last reviews: a gate checked once, and a harness step that updates the page once (#186, #220, 30 Dec 2026)
+
+- **A gate checked when something starts does not cover what happens while it runs.** `STAGE.travel` waiting for
+  `growing` stopped a trip from starting in the second before a growing-up show; the short review then found the half
+  second *inside* the trip (the iris, before the places swap) where a last bite of food still made a baby a kid with
+  nobody left to see it. The fix had to be where the state changes (`_addXp` caps a baby while `travelling`), not only
+  where the trip starts. When a fix adds a gate, ask what can still happen between the gate and the end of what it guards.
+- **`H.step(sec)` in tools/sim updates the HUD once, with the whole `sec`.** Anything in `hud.update` that counts calls
+  (the windows beckon on their 14th one-second turn, `_beckon`) gets one turn, not `sec` turns; a check after
+  `H.step(16)` saw no wiggle although the game was right. Wait for page-side things with `H.until` (it updates the HUD
+  every 8 frames), as the game's own frame loop does.
+- **The notes said "closed" before the review did.** The note for #220 was written with the first fix; the review
+  proved it only narrowed. Write "closed" once a reviewer has tried the race, or write what the fix covers.
+
+## One level rule for every ending: what the mutants and the slow tapper taught (#181, #216, #211, #214; 30 Dec 2026)
+
+- **A rule with two paths needs a test for each path alone.** "Struggled" is reached by "stuck at the end after a long
+  try" and by "a long try with a hint and little done". The first test (a minute touching the board, the hints) met
+  both, so a mutant that removed either survived. Two more cases (stuck before the first hint; two of five found after a
+  hint, not stuck at the end) killed them. Write the case that only one path can reach.
+- **A star rule needs a slow random tapper, not a fast one.** The table's random signs (rate, early, fast, darts) only
+  see fast taps; a tap every 2–3 s anywhere passes them all and, before #214, won the song, spot the difference and hide
+  and seek with a star. A test of "played well" drives one (seeded, its own dice) and allows the luck the numbers
+  leave (`level-rule.test.mjs` counts it and bounds it).
+- **"Never a hint" is checked where it starts, not where it ends.** With the pause rule a hint for a pause waits
+  (`_sig.pend`) and is dropped when he touches, so a first-time hand that wrongly called `T.hint('nudge')` left no hint
+  in a test where he taps soon after: both hand checks passed with the old code back. They now also check that nothing
+  is pending while the hand shows.
+- **A test that clicks memory's first card again and again never ends a game.** The calm player in a test has to
+  remember (turn a card still down, then its pair), or the game loops until the test's time runs out.
+
+## The level rule's two reviews: what they taught (#216, #214, #219; 30 Dec 2026)
+
+- **A hint is judged by what he did next, not by the clock alone.** The pause rule first asked only "was his pause long?",
+  so a child who waited 22 s for the glow and tapped the lit difference was "playing". A hint carries what it showed
+  (`T.hint('nudge', el)`); the next step decides: the right step on it took the help, any other step drops it.
+- **Every clock a game runs on its own is a clock he may not be there for.** The table dropped its own hints shown to
+  nobody, but the jigsaw's walk and hide and seek's peeks counted on their own clocks: a child called away came back to
+  "struggled". Any hint that shows while he does not touch is unseen until he touches, whoever gave it.
+- **A check of "nothing moves" must stand where something would move.** Tic-tac-toe left mid-game has no result (r is
+  null, so 0), and the staircase never moves on a 0: the 'wrong' and 'away' rows passed with `hold` broken. They now play
+  memory while behind (r < 0), where a missing `hold` steps the staircase down. Likewise the friend's step at a level of
+  2.4, where "finished with hints" would pull towards 2.
+- **"His steps" means his.** `placed()` counted the friend's card, mark and counter as his, so a child who never touched
+  memory and left behind after the friend's pair lost a game. A step the ladder's last rung did carries `friend`.
+- **Pin every threshold from both sides.** QUICK, LONG, PAUSE_X and the "half of T" in a long try survived a change of a
+  few seconds; a pure case just under and just over each (`tools/skill-sim.mjs`) kills them.
+- **Luck is a property of many games.** "A random tapper never moves up" failed at the 13th and 17th seed: three big
+  differences in five taps is a good game. The check that holds is over ten games in a row (under rung 1, at most 3 of
+  10 paid), with a small bound for one lucky game.

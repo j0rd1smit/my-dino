@@ -75,16 +75,35 @@ jobs:
           # the runner image ships Google Chrome; only if it ever does not, download Playwright's
           if command -v google-chrome >/dev/null; then echo "PW_CHANNEL=chrome" >> "$GITHUB_ENV"
           else npx playwright install --with-deps chromium; fi
-      - name: The real game in node (no browser, seeded, stepped by the test; seconds) – notes/testing.md
-        run: npm run test:node
       - name: Play the game (short smoke test; no second chance – a flaky step is a bug in the test)
         run: |
           node tools/serve.mjs > serve.log 2>&1 &
           for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8123/ && break; sleep 0.25; done
           node tools/quick-smoke.mjs
 
+  # the real game in node (no browser, seeded, stepped by the test; notes/testing.md), in two shares at once beside the
+  # smoke test: 20 minutes of work on one 4-core machine came to 5½ minutes in December 2026 and ran the gate out of time
+  # (tools/sim/times.json gives the shares, longest file first; hide.test.mjs alone is about 3 of the minutes)
+  node:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: true
+      matrix:
+        share: [1, 2]
+    concurrency:
+      group: node-${{ github.ref }}-${{ matrix.share }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install the test library
+        run: npm ci --no-audit --no-fund
+      - name: The real game in node, share ${{ matrix.share }} of 2
+        run: node tools/sim/run.mjs --shard=${{ matrix.share }}/2
+
   deploy:
-    needs: test
+    needs: [test, node]
     if: needs.test.outputs.pages == 'workflow'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -149,7 +168,7 @@ jobs:
   full:
     if: github.event_name == 'schedule' || inputs.full
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # (the full suite took 19–24 min on CI in December 2026, the re-run of failed sections at most 3 × 8 min: room for a slow runner; it never holds up a deploy)
+    timeout-minutes: 80 # (the full suite took 19–24 min on CI in December 2026, the 10-seed node step 7–15, the re-run of failed sections at most 26: room for a slow runner; it never holds up a deploy)
     concurrency:
       group: full-smoke
       cancel-in-progress: true
@@ -176,7 +195,7 @@ jobs:
           for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8123/ && break; sleep 0.25; done
           npm test
       # every node test on 10 parks (the gate runs 3; hide and seek four times its own parks): a rule broken on some
-      # parks only shows here (about 2 min)
+      # parks only shows here (7–15 min on CI, December 2026)
       - name: The real game in node on 10 seeds
         if: ${{ !cancelled() && steps.fresh.outputs.run == 'yes' }}
         run: SEEDS=10 npm run test:node

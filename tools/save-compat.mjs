@@ -161,6 +161,33 @@ for (const file of files) {
   check(same(sanitize({ v: SAVE_VERSION, dinos: [] }).found, []), 'a save without a found list does not get an empty one');
 }
 
+// two babies (#186): a baby's clock (babyAt, the play time it hatched at) is kept when it is a real number within
+// 0 … playT; any other (none: a park from before, a link; a string, a boolean, a list, below 0, past playT) starts it at
+// the park's own play time, never at an old hatch (eggAt) or near 0, so nothing comes at once; a kid keeps none.
+// twoBabies (the park keeps two babies) only as true. Both stable on a second load; a link carries neither (the clocks
+// start again where it opens, as eggAt's). An older copy keeps both: they are not in its SKIP. (Whether a park from
+// before stays on the one-baby rule once the game runs, its two babies too: tools/sim/babies.test.mjs, "old saves".)
+{
+  const odd = ['x', '', false, true, [], [5], '1e3', '100', -1, -5, null, NaN, Infinity, 9000.01, { v: 3 }];
+  const s = sanitize({ v: SAVE_VERSION, playT: 9000, eggAt: 100, twoBabies: true, dinos: [{ id: 1, sp: 'trex', xp: 90, babyAt: 50 }, { id: 2, sp: 'triceratops', xp: 3, babyAt: 8000.5 },
+    { id: 3, sp: 'stegosaurus', xp: 0 }, { id: 4, sp: 'velociraptor', xp: 1, babyAt: 0 }, { id: 5, sp: 'brachiosaurus', xp: 2, babyAt: 9000 },
+    ...odd.map((babyAt, i) => ({ id: 6 + i, sp: 'ankylosaurus', xp: 19.99, babyAt }))] });
+  check(same(s.dinos.map((d) => d.babyAt), [undefined, 8000.5, 9000, 0, 9000, ...odd.map(() => 9000)]) && s.twoBabies === true, `the babies' clocks are not kept, started or cleaned up: ${JSON.stringify([s.dinos.map((d) => d.babyAt), s.twoBabies])}`);
+  check(['yes', 'true', 1, false, [true], {}, null].every((twoBabies) => sanitize({ v: SAVE_VERSION, dinos: [], twoBabies }).twoBabies === undefined), 'a wrong twoBabies is kept');
+  // (the play clock itself: a finite number only, or every baby's clock would be Infinity and its growth NaN: review of #186)
+  const oddT = [Infinity, -Infinity, NaN, '1e400', 'Infinity', true, [], {}, -3, null, 'x'];
+  const T = oddT.map((playT) => sanitize({ v: SAVE_VERSION, playT, dinos: [{ id: 1, sp: 'trex', xp: 1 }] }));
+  check(T.every((x) => x.playT === 0 && x.dinos[0].babyAt === 0) && sanitize({ v: SAVE_VERSION, playT: '4500', dinos: [] }).playT === 4500 && JSON.parse(JSON.stringify(T)).every((x) => x.playT === 0),
+    `an odd play clock is kept: ${JSON.stringify(T.map((x) => [x.playT, x.dinos[0].babyAt]))}`);
+  check(same(sanitize(migrate(JSON.parse(JSON.stringify(s)))), s), 'a save with the babies\' clocks changes when it is loaded again');
+  for (const file of files) {
+    const now = sanitize(migrate(JSON.parse(readFileSync(resolve(root, 'tools/fixtures', file), 'utf8'))));
+    check(now.dinos.every((d) => (stageForXp(d.xp) === 0 ? d.babyAt === now.playT : d.babyAt === undefined)) && now.twoBabies === undefined, `${file}: its babies' clocks do not start at its play time (${now.playT}): ${JSON.stringify(now.dinos.map((d) => d.babyAt))}`);
+  }
+  const m = await decodeSave(await encodeSave(s));
+  check(m.dinos.every((d) => (stageForXp(d.xp) === 0 ? d.babyAt === m.playT : d.babyAt === undefined)) && m.twoBabies === undefined, `a link's babies' clocks do not start at its play time: ${JSON.stringify([m.playT, m.dinos.map((d) => d.babyAt)])}`);
+}
+
 // the later sights (#109): which have arrived (known ids only, once each, in their order) and when the last came are kept and
 // travel with a link; a park from before has none, and its clock starts at its own play time (not at 0: no flood of arrivals)
 {

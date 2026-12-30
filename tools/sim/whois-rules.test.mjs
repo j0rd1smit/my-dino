@@ -382,6 +382,68 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     rows.length && rows.every((r) => r.ok), report(rows));
 }
 
+// ============================================================================ the act-out and his look (#216, #219)
+// The act-out comes at twice a round's look and pick (SKILL.pause: 7.5 s with 3 pictures, so 15 s; owner, #219 2b). A
+// child who looks 12 s before he picks the right one, every round, never sees it: no hint, the game is his. One who taps
+// the table at 13 s (a touch, no pick), sees the act-out at 15 s and then picks the right one: the act-out showed him the
+// answer, his pick took it, so it counts as help (the review of #216, B1), though his pause since the touch is short.
+{
+  const rows = [];
+  const touch = (T, H) => { const o = { bubbles: true, cancelable: true, clientX: 2, clientY: 2, pointerId: 11, isPrimary: true, pointerType: 'touch', button: 0 }; T.board.dispatchEvent(new H.win.PointerEvent('pointerdown', { ...o, buttons: 1 })); H.clock.t += 80; T.board.dispatchEvent(new H.win.PointerEvent('pointerup', { ...o, buttons: 0 })); };
+  for (const seed of seeds()) for (const who of ['looks', 'takes']) {
+    const K = await game({ seed, rung: 1 });
+    const { G, H } = K, T = G.table;
+    if (!(await K.start())) { rows.push(row(seed, { who, missing: 'the game' })); continue; }
+    let acts = 0, rounds = 0, at = [];
+    for (let k = 0; k < 3; k++) {
+      if (!K.ready(k)) break;
+      const c = K.cur(), n0 = T.g.charades ?? 0;
+      if (who === 'looks') H.until(() => T.g.clock - c.shownAt >= 12, 14);
+      else { H.until(() => T.g.clock - c.shownAt >= 13, 15); touch(T, H); H.until(() => (T.g.charades ?? 0) > n0, 4); at.push(+(T.g.clock - c.shownAt).toFixed(1)); H.step(1); }
+      acts += (T.g.charades ?? 0) - n0;
+      K.card(c.R.choices.findIndex((p) => p[0] === c.R.target[0]));
+      H.until(() => c.done, 5); rounds++;
+    }
+    H.until(() => T.state.phase === 'end' || T.state.phase === 'menu', 20);
+    const s = T.lastSig;
+    const ok = rounds === 3 && s?.done && s.err === 0 && s.how === 'finished' && s.good && (who === 'looks' ? acts === 0 && s.hints === 0 && s.y > 0 : acts === 3 && at.every((x) => x >= 14.9 && x < 16) && s.hints === 3 && s.y <= 0);
+    rows.push(row(seed, { ok, who, rounds, acts, at, hints: s?.hints, how: s?.how, y: s?.y, good: s?.good }));
+  }
+  check(`who is it: the act-out comes at twice a round's look (15 s with 3 pictures, #219): a child who looks 12 s before each pick never sees it, no hint, his level goes up; one who touches the table at 13 s and picks the right one just after the act-out took its help: a hint each round, never up (#216's review B1) (${rows.length} games)`,
+    rows.length && rows.every((r) => r.ok), report(rows));
+}
+
+// ============================================================================ played well (#214)
+// Who is it's own number: at most 2 wrong picks in a game of 3 rounds (3 in 4). A random picker among 3 pictures stays
+// within it in about a third of games; a child who looks gets most first picks right. 3 wrong picks: the party, no star.
+{
+  const rows = [];
+  for (const seed of seeds()) for (const wrong of [2, 3]) {
+    const K = await game({ seed, rung: 1 });
+    const { G, H } = K, T = G.table;
+    if (!(await K.start())) { rows.push(row(seed, { wrong, missing: 'the game' })); continue; }
+    G.save.games.stars = null;
+    let rounds = 0;
+    for (let k = 0; k < 3; k++) {
+      if (!K.ready(k)) break;
+      const c = K.cur(); H.step(2);
+      if (k < wrong) { K.card(K.wrongIdx()); K.unlocked(); H.step(1); }
+      K.card(c.R.choices.findIndex((p) => p[0] === c.R.target[0]));
+      H.until(() => c.done, 5); rounds++;
+    }
+    H.until(() => T.state.phase === 'menu', 30);
+    const s = T.lastSig, paid = G.save.games.stars === 2;
+    rows.push(row(seed, { ok: rounds === 3 && s?.done && s.err === wrong && !s.random && (wrong <= 2 ? s.good && paid : s.good === false && !paid), wrong, rounds, err: s?.err, random: s?.random, good: s?.good, paid }));
+  }
+  check(`who is it: played well (#214): a game of 3 rounds with 2 wrong picks pays its star; with 3 (a random picker's game) the party plays, no star (${rows.length / 2} parks)`,
+    rows.length && rows.every((r) => r.ok), report(rows));
+  // (a game of 4 rounds, rung 5 and up, allows one more: 3 wrong picks played well, 4 not; its rule, case by case)
+  D ??= await import('../../src/scenes/games/whois-deal.js');
+  const S = D.SKILL, w = (rung, err) => S.well({ rung, err }).ok, four = [5, 6].filter((r) => D.LEVELS?.[r]?.rounds === 4 || S.E(r) === 3);
+  check('who is it: played well (#214) in a game of 4 rounds (rung 5 and up): 3 wrong picks are within it, 4 are not; in 3 rounds 2 are, 3 are not',
+    four.length === 2 && four.every((r) => w(r, 3) && !w(r, 4)) && w(1, 2) && !w(1, 3), { four, r5: [w(5, 3), w(5, 4)], r1: [w(1, 2), w(1, 3)] });
+}
+
 // ============================================================================ 6–8. the friend helps; he leaves
 {
   const rows = { act: [], nudge: [], left: [] };
@@ -407,20 +469,22 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     H.step(0.3);
     const pat = { charades: T.g.charades, hints: T.state.sig.hints, hints0, patted: T.waveT > wave0, own: Object.prototype.hasOwnProperty.call(T, 'tapScene') };
     rows.act.push(row(seed, {
-      ok: c0.level === 1 && auto.charades === 1 && auto.since >= 7.9 && auto.since < 9 && auto.emote === want && auto.during === want && auto.log.charade && !!at && pat.charades === 1 && pat.hints === hints0 && hints0 >= 1 && pat.patted && !pat.own,
+      // (#219: the act-out comes at twice a round's look, 2 × 7.5 s at level 1, and counts then: his look is that long)
+      ok: c0.level === 1 && auto.charades === 1 && auto.since >= 14.9 && auto.since < 16 && auto.emote === want && auto.during === want && auto.log.charade && !!at && pat.charades === 1 && pat.hints === hints0 && hints0 === 1 && pat.patted && !pat.own,
       act, auto, at, pat }));
     // stuck: 20 s of his turn without a touch
     const quiet = H.until(() => T._nudged === true || !!c.cards.find((b) => b.classList.contains('wiggle')) || T.g.clock - c.shownAt >= 18.5, 20) && T.g.clock - c.shownAt < 18.5;
     const early = { nudged: !!T._nudged, wiggle: c.cards.filter((b) => b.classList.contains('wiggle')).map((b) => b.dataset.sp), since: +(T.g.clock - c.shownAt).toFixed(2) };
     H.until(() => T._nudged === true, 40);
-    const nudge = { el: c.cards.find((b) => b.classList.contains('wiggle'))?.dataset.sp ?? null, sig: c.sig.nudged, since: +(T.g.clock - c.shownAt).toFixed(2) };
-    rows.nudge.push(row(seed, { ok: !quiet && nudge.el === c.R.target[0] && nudge.sig && nudge.since >= 19.9 && nudge.since < 21.5, early, nudge, target: c.R.target[0] }));
-    // (he then picks a wrong one and the right one, and leaves at the next round: two answers, so the leaving counts)
+    const nudge = { el: c.cards.find((b) => b.classList.contains('wiggle'))?.dataset.sp ?? null, sig: c.sig.nudged, since: +(T.g.clock - c.shownAt).toFixed(2), hints: T.state.sig.hints };
+    // (by then his look is past 15 s: the act-out counts, and the nudge: two hints, #216)
+    rows.nudge.push(row(seed, { ok: !quiet && nudge.el === c.R.target[0] && nudge.sig && nudge.since >= 19.9 && nudge.since < 21.5 && nudge.hints === 2, early, nudge, target: c.R.target[0] }));
+    // (he then picks the two wrong ones, and leaves: two answers, so the leaving counts; no right pick after the help, so he
+    // was stuck when he left, B5)
     const lv0 = G.save.games.lv.whois.lv, played0 = G.save.games.whois.played;
-    K.card(K.wrongIdx()); K.unlocked();
-    K.card(c.R.choices.findIndex((p) => p[0] === c.R.target[0]));
-    H.until(() => T.g?.at === 1 && K.cur()?.on, 20);
-    const at1 = T.g?.at;
+    K.card(K.wrongIdx()); K.unlocked(); H.step(0.5);
+    K.card(K.wrongIdx()); K.unlocked(); H.step(0.5);
+    const at1 = T.g?.at === 0 && !c.done ? 1 : -1;
     G.hud.xPress();
     H.until(() => G.mode === 'play', 10);
     const left = { mode: G.mode, sig: T.lastSig, lv: G.save.games.lv.whois.lv, played: G.save.games.whois.played };
@@ -428,11 +492,11 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
       ok: at1 === 1 && left.mode === 'play' && left.sig?.left === 'x' && left.sig.acts === 2 && left.sig.struggle && left.sig.hints >= 2 && left.lv < lv0 && left.played === played0,
       at1, lv0, played0, left }));
   }
-  check(`who is it: when he hesitates the friend acts the mystery out (8 s after the pictures came); each act-out is a hint for the shared rule; a finger on the friend is a pat (it giggles), never another act-out or a hint (#215), and a pat during the act-out does not cut it short (${rows.act.length} parks)`,
+  check(`who is it: when he hesitates the friend acts the mystery out (15 s after the pictures came: twice a round's look, #219), and his look being that long it is a hint (#216); a finger on the friend is a pat (it giggles), never another act-out or a hint (#215), and a pat during the act-out does not cut it short (${rows.act.length} parks)`,
     rows.act.length && rows.act.every((r) => r.ok), report(rows.act));
-  check(`who is it: stuck for 20 s, the right picture wiggles (the friend helps), and not before (${rows.nudge.length} parks)`,
+  check(`who is it: stuck for 20 s, the right picture wiggles (the friend helps), and not before; by then the act-out and the nudge are two hints (a look past twice a round's, #216) (${rows.nudge.length} parks)`,
     rows.nudge.length && rows.nudge.every((r) => r.ok), report(rows.nudge));
-  check(`who is it: left with the ✕ just after it had to help him (act-outs, the nudge, a wrong pick): the shared rule reads it as too hard, his level goes down; no game counted (${rows.left.length} parks)`,
+  check(`who is it: left with the ✕ just after it had to help him (the act-out, the nudge, then two wrong picks and no right one): the shared rule reads it as too hard, his level goes down; no game counted (${rows.left.length} parks)`,
     rows.left.length && rows.left.every((r) => r.ok), report(rows.left));
 }
 

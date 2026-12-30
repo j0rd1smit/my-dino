@@ -135,9 +135,11 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
     // free play: a tap here, a stroke there; the careless child also pours food and throws the ball
     tapT -= dt;
     if (tapT < 0) { tapT = rnd(P.tapEvery * 0.6, P.tapEvery * 1.4); touch(); const a = pick(G.actors.filter((x) => !x.asleep && !x.frozen)); if (a) { if (Math.random() < 0.6) a.tap(); else for (let i = 0; i < 3; i++) a.pet(0.5); } }
-    // areas: a beckoning window (a nest waits there, or the baby lives there and none here) is followed like a wish
+    // areas: a beckoning window (a nest waits there, or the baby lives there and none here, or a baby there waits at the
+    // edge of a kid: ui/hud.js _beckon) is followed like a wish
     const baby = (d) => (d.xp ?? 0) < 20;
-    const call = G.areasOwned.find((id) => id !== S.area && (S.areas[id]?.pending?.kind === 'egg' || (!G.livesIn(S.area).some(baby) && G.livesIn(id).some(baby))));
+    const call = G.areasOwned.find((id) => id !== S.area && (S.areas[id]?.pending?.kind === 'egg' || (!G.livesIn(S.area).some(baby) && G.livesIn(id).some(baby))
+      || G.livesIn(id).some((d) => G.atKidEdge(d))));
     if (call) { beckonT += dt; if (beckonT > P.react + 14) { beckonT = 0; if (Math.random() < P.travel) go(call); } } else beckonT = 0;
     wanderT -= dt;
     if (wanderT < 0) { wanderT = rnd(P.wander * 40, P.wander * 80); const other = G.areasOwned.filter((id) => id !== S.area); if (other.length) go(pick(other)); }
@@ -159,7 +161,7 @@ for (const name of profilesArg.split(',')) {
     if (nSpecies !== SPECIES_N) console.warn(`note: ${base} plays ${nSpecies} species, this checkout has ${SPECIES_N}: BASE serves another checkout`);
     await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES}, ${SESSION}, ${nSpecies}, ${XP_ADULT})`);
     await page.waitForFunction('window.__bot.done', null, { timeout: (30 + MINUTES * 0.2) * 60000, polling: 1000 } /* (600 minutes of play take about 40 real ones, an hour on a busy machine; 30 took over 13 there) */);
-    const out = await page.evaluate(`({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events, still: Math.round(window.__bot.still ?? 0), trips: window.__bot.trips, games: window.__bot.games, offs: window.__bot.offs, held: window.__bot.held ?? null,
+    const out = await page.evaluate(`({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events, still: Math.round(window.__bot.still ?? 0), trips: window.__bot.trips, games: window.__bot.games, offs: window.__bot.offs, held: window.__bot.held ?? null, alone: window.__bot.alone ?? null,
       hand: game.coach ? { perMin: Array.from(game.coach.stats.perMin, (x) => x ?? 0), n: Object.entries(game.save.learn ?? {}).filter(([k]) => game.coach.learned(k)).length, bySkill: game.coach.stats.bySkill } : null })`);
     // the longest stretch without any event, and how many sessions (SESSION minutes, else 5) had none
     const ev = [0, ...out.events.sort((a, b) => a - b), MINUTES * 60];

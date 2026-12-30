@@ -142,13 +142,68 @@ One star meter paying for everything made a new dinosaur feel like any other pre
 | What | Earned by | Feels like |
 | --- | --- | --- |
 | **Growing** (per dinosaur) | caring for *that* dinosaur: its wishes, playing with it | "I made it big" |
-| **A new egg** | the youngest dinosaur growing from baby to kid (from the ninth egg on: to grown-up, #111) | "my baby is big, now there is room for a new one" |
+| **A new egg** | the baby growing to a kid (with two babies either one, #186; from the ninth egg on: every dinosaur grown up, #111) | "my baby is big, now there is room for a new one" |
 | **Its favourite thing** | a dinosaur becoming adult: the decoration that species loves | "it is grown up and gets its own place" |
 | **Stars → gift boxes** | everything else: wishes, finds with the binoculars, making peace, free play (slowly) | pocket money: hats, toys, decorations, places |
 | **A holiday box** (24 Dec 2026) | a few minutes of play around one of 20 holidays through the year (Dutch ones, Christmas, Easter, Halloween, the Sugar Feast, Divali) | "it is Christmas in my park too": a nice extra |
 
 So the chain of dinosaurs is: hatch → care → it grows → a nest arrives beside the proud
-dinosaur → pick an egg → a new baby to care for. One baby at a time.
+dinosaur → pick an egg → a new baby to care for. One baby at a time (two when he leaves one small for long: below).
+
+**Two babies when one stays small** (#186, play test 3; the owner, 29 December 2026: his nephew "was stuck and could
+not get a new dino because he did not understand he had to focus on the baby. But he wanted a new other dino"). The
+baby's bottle proposed for it (`games/pt3/economy.md`, Part 1) he turned down (30 December): "I prefer it much more if
+we could have 2 babies: maybe he likes the next one more and takes more care of it? Then you get the next egg if any of
+them grows to the next stage", and as the last resort "just let it grow in the background". Built (`eggRule` and
+`_babyStep` in src/game.js; the numbers are guesses, constants with a comment there):
+- **A second nest** when the park's only baby has been a baby for `SECOND_BABY` = **45 minutes of park play**
+  (`save.playT`: not the close-up, the games table, the night or time standing still), counted from its hatch
+  (`babyAt` on the dinosaur). It goes where any nest goes (`_eggArea`; with no other place yet it opens the next one,
+  as any nest does), and only while a species is left and a nest has somewhere to go: with every place full or a box
+  waiting in it nothing changes (the gift boxes keep coming).
+- **Then the park keeps two babies** (`save.twoBabies`, set when that second nest is sent, `_checkMeter`): the first of
+  them to grow to a kid brings the next nest at once, beside it like any nest, so there are two babies again. Never
+  three. A child who raises each baby within 45 minutes never sees any of it. A park that just has two babies at once
+  (an old save from before the egg rule: tools/fixtures v1 and v2) is not one that keeps two: it keeps the one-baby
+  rule, a nest once neither is a baby (the review of #186 found the flag first turned on there by itself). With two babies both get the baby's larger share
+  of the wishes (it went to the youngest only, so the baby he had let wait asked like a kid; wishes.js `_next`).
+- **Growing by itself, the last resort**: a baby that has been one for `BABY_GROWS` = **90 minutes of play** gets a
+  point every `BABY_DRIP` = 3 minutes of play (not times `BABY_RATE`; no stars): from nothing a kid an hour later, with
+  the usual growing-up show. A baby in another place grows that way too (the play clock is the park's), but only up to
+  the edge of a kid (`BABY_EDGE`): it becomes one where he is, so he sees its show, and the nest follows it there, in
+  the order he knows. Its window beckons while it waits there (`Game.atKidEdge`, ui/hud.js `_beckon`), also when a
+  baby lives here (two babies). (Grown up out of sight, its show would be seen by nobody, and the nest would land here with
+  nobody having grown.) The same during a trip (`travelling`: the old place's dinosaurs are there until the swap), and
+  no trip starts while somebody here is about to grow up (`STAGE.travel` waits for `growing`: a window tapped in the
+  second or two before the show does nothing; the show plays here and the nest lands beside it, #220), and while the
+  trip's window opens (the half second before the swap) a baby fed here stops just short of a kid too (`_addXp`: its
+  last bite then would cross with nobody left to see it; he feeds it again at home). Its
+  show, like every growing-up show, waits while the album or the grown-ups' page is open (`STAGE.grow` has `sheet`:
+  the album keeps the play clock running). Nothing grows past the baby stage by itself: a kid nobody cares for still
+  holds the late eggs.
+- **The late eggs** (from the ninth egg on, `LATE_EGG`: every dinosaur all grown up): no second baby; only the growing
+  by itself, so they keep their slow pace. A second nest at seven dinosaurs is an ordinary eighth egg.
+- **His park**, a save from before: a baby without `babyAt` starts its clock when this version first opens the park
+  (`sanitize`), never at its old hatch (`eggAt`): nothing comes at once, the second nest 45 minutes of play later. Only
+  a real number within 0 … `playT` is kept as a clock (anything else would start it long ago). A reload keeps both
+  clocks (and its points). A transfer link carries neither field: the clocks start again where it
+  opens, as `eggAt`'s does, and a park that kept two babies goes back to one baby's rhythm there (with one baby left and
+  a nest owed by "keeps two", that nest then waits for the second-nest clock, 45 minutes: nothing is lost). The link can
+  carry the flag when it gets its next element (the games' levels, #191). An older copy of the game keeps both fields and plays such a park by its own rule (no nest
+  while anybody is a baby). No new save version (architecture.md, "Save format").
+- Checked in node: `tools/sim/babies.test.mjs` (every rule above, his park and every old fixture played, reloads, a
+  trip, a window tapped just before a show, food during the window, the album; 30 mutants, 29 caught: the one left is where a second nest lands when an old proud one is
+  remembered, a look).
+- The older race of the same kind (a baby that grew from his care, and a trip started in the 1.4 s before its show:
+  the show was lost until he came back, its nest landed in the new place) is closed by the same wait and the cap during
+  the window (#220; the review of the first fix found the last bite in the window). An odd
+  `playT` (not a finite number) is read as 0: an Infinity made every baby's clock Infinity and its growth NaN.
+- Not built: "me too" (the baby asking for what the big one just got: economy.md F; the owner: not now), the bottle.
+- **Pace** (pace.mjs's children run in node, 30 December 2026, 2 seeds each): from a new game over 180 minutes, the
+  keen, casual and ignoring child never meet the second nest or the growing by itself (the longest a baby stayed a baby:
+  21, 32 and 26 minutes of play); from his park (four in the valley, the youngest a baby) over 75 minutes neither. Only
+  a child who answers every wish but never a baby's (and never taps one) gets the second nest, at 45 minutes, and then
+  two babies: the dead end of economy.md, Part 1, now ends there.
 
 **Favourite things** (built, issue #12; owner: "it might be nice if specific dinos want
 specific features in the environment, e.g. one that likes a water pool where they can fish
@@ -417,8 +472,8 @@ grows by adding, and none of it needs a save migration:
   boxes again. `npm run check` checks the ladder's shape (below). `FIRST_LADDER` (the first ladder's 24, for a save
   from before `allDone`) never changes. The "everything" scenario unlocks the whole ladder with `"*"`; `PINNED` in
   save-compat.mjs may lag behind.
-- **A species**: add it at the end of `SPECIES` (the egg order); from the ninth egg on a nest waits until the
-  youngest is grown up (`LATE_EGG`), so each late species adds roughly its whole growing-up time. Add it,
+- **A species**: add it at the end of `SPECIES` (the egg order); from the ninth egg on a nest waits until
+  every dinosaur is grown up (`LATE_EGG`), so each late species adds roughly its whole growing-up time. Add it,
   grown up, to the "everything" scenario with its favourite thing (`npm run check` says so if you forget).
 - **A later sight**: append to `LATER_SIGHTS` and give it a time at the end of `SIGHT_DUE` (append only; the gaps grow:
   the second five are 50, 55, 60, 65, 70 minutes apart); without one, each further one comes 45 minutes after the
@@ -878,9 +933,15 @@ the *watcher*: keen for 3 minutes, then hands off for 5, again and again; 29 Dec
 While the watcher's hands are off: one every 2–2¾ minutes (target 2–3), and the first one after he lets go 0–140 s in 14
 of 19 stretches (target about 2½ minutes); in the other five it came after 160–300 s or not in the 5 minutes. What held
 them back then (seconds, three watchers' 30 minutes): a gift box waiting unopened (0–321 s a run: "never during a gift",
-#66), fewer than two free dinosaurs (89–302 s: with two or three, one with a wish, even an old one, cannot play), a fresh
-wish (70–141 s); the rest was the wait between games. Tuning `FIRST`/`EVERY` cannot help those two; whether an unopened
-box or an old wish may stop holding a game back is the owner's (#206).
+#66), fewer than two free dinosaurs (89–302 s: with two or three, one with a wish, even an old one, could not play), a fresh
+wish (70–141 s); the rest was the wait between games. Tuning `FIRST`/`EVERY` cannot help those two, so the owner chose
+(#206): a box left unopened for 3 minutes opens by itself, and a dinosaur whose wish is older than half a minute may play.
+After it (30 Dec 2026, eight watchers' 30 minutes, `pace.mjs 30 3 watcher` and `30 2 watcher`): 7–10 games in 30
+minutes; while his hands are off 1.1–1.7 games per 5 minutes, 127–223 s apart, the first one after he lets go within
+140 s in 17 of 24 full stretches. A waiting box held a game back in 2 of the 8 runs (239 s each: the 3 minutes and its
+scene), a fresh wish 35–189 s, fewer than two free 98–308 s; `pace.mjs` now says why the others were not free then: a
+muddy one (a wash wish waits for him) and one busy with something of its own, never an old wish. The rest is the wait
+between games.
 
 **While a game runs no new wish starts** (wishes.js waits), no squabble or cold. Wishes and
 games take turns: a game is at most about 45 s (tag) or 50 s (follow), and the next wish comes
@@ -972,7 +1033,8 @@ guard against this"). Three guards: an intro wish gives up after 40 s and the ne
 comes anyway; every button has a latest time on the play clock (`save.playT`, the column on
 the right) after which it simply arrives; and stars from free play fill the meter without
 any wish. The very first version started with no buttons at all, which was "confusing and
-hard to get you need to pet": hence the food button from the first second.
+hard to get you need to pet": hence the food button from the first second. The eggs have guards of
+their own (#186, "Two babies"): a second baby after 45 minutes of play, a baby growing by itself after 90.
 
 A save that already has progress simply has everything open.
 
@@ -1039,7 +1101,8 @@ architecture, wild variations); the choice:
   if every place is full or waiting, it comes once a box is opened. A new place opened by a gift
   box pops its window in, and the hand shows it (the coach's `area` skill, until he has opened a place's window twice). A nest keeps a place in its area (its baby will live there): nobody can
   be called into that place meanwhile.
-- **The baby must not be forgotten**: the eggs come from raising the baby (one baby at a time).
+- **The baby must not be forgotten**: the eggs come from raising the baby (one baby at a time; two, #186: "Two babies").
+  A baby in another place grows by itself (after 90 minutes) only to the edge of a kid: it grows up once he is there.
   When the baby lives in another area and there is none here, that area's window gives a short
   wiggle now and then (every 14 s), as a waiting nest's does.
 - **Moving a dinosaur: the whistle** (owner, after the areas: the album's call took "a seq of 2

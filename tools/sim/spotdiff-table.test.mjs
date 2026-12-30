@@ -288,15 +288,49 @@ const px = (v) => parseFloat(v) || 0;
       lv0, lv: G.save.games.lv.spotdiff.lv, stars: G.save.stars - stars0, left: G.save.games.stars });
   }
   const R = rows.filter((r) => r.who === 'random'), C = rows.filter((r) => r.who !== 'random');
-  check('spot the difference: random taps at 1–2 a second all over the pictures, on the bottom and the top rung, win the game (the party) but are seen as random (its darts and a hit rate at chance): no star, and his level does not go up (#194)',
-    R.length === SEEDS.length * 2 && R.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.result === 1 && r.random === true && r.why?.includes('dart') && r.why.includes('chance') && r.stars === 0 && r.left === null && r.lv <= r.lv0 + 1e-9), R);
+  // (a random game won by luck within its first few taps, under 3 darts and at most 3 taps a difference (#214's "played
+  // well"), cannot be told from a child who looks: it pays and may move him up a little (a fifth of a rung at most:
+  // seed 13's three big ones in 5 taps at rung 0, 0 → 0.10), and is rare; spotdiff.md "random". What holds over many
+  // games is below: ten in a row stay at the bottom)
+  const flagged = (r) => r.random === true && r.why?.includes('dart') && r.why.includes('chance') && r.stars === 0 && r.left === null && r.lv <= r.lv0 + 1e-9;
+  const lucky = (r) => r.random === false && r.darts < 3 && r.taps <= 3 * r.n && r.stars === 1 && r.lv <= r.lv0 + 0.2, nLucky = R.filter(lucky).length;
+  check(`spot the difference: random taps at 1–2 a second all over the pictures, on the bottom and the top rung, win the game (the party) but are seen as random (its darts and a hit rate at chance): no star, and his level does not go up (#194); except a game luck won in its first few taps (under 3 darts, at most 3 taps a difference: played well, #214), which cannot be told from a look: it pays and may move him up a little, in at most one game in ten (${nLucky} of ${R.length})`,
+    R.length === SEEDS.length * 2 && R.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.result === 1 && (flagged(r) || lucky(r))) && nLucky <= Math.ceil(R.length / 10), R.filter((r) => !(flagged(r) || lucky(r))).concat(R.filter(lucky)));
   check('spot the difference: children who look are not random, on the bottom and the top rung, and are paid a star: a calm aimed game (now and then a puff near one), one who first pats a wrong spot five times, one who guesses two wrong places a few seconds apart before each find (#194)',
     C.length === SEEDS.length * 6 && C.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.random === false && !r.why?.includes('dart') && r.stars === 1), C);
 }
 
+// ------------------------------------------------------------------ luck over many games (#194, #214)
+// A random tapper (1–2 taps a second, anywhere) plays ten games in a row from a new record: his level stays at the bottom
+// (under rung 1 after every game) and most games pay nothing (at most 3 of 10), whatever luck a single game had
+{
+  const rows = [];
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
+    const { G, T } = H;
+    let z = 101 + seed * 977; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    const lvs = [], paid = [];
+    for (let k = 0; k < 10; k++) {
+      H.until(() => phase(T) === 'menu', 30);
+      G.save.games.stars = null; T.palmUntil = 0;
+      T.start('spotdiff');
+      if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) break;
+      const s = lab(T), t0 = G.time;
+      while (phase(T) === 'spotdiff' && T.g && !T.g.over && G.time - t0 < 150) { at(H, rnd() < 0.5 ? 0 : 1, rnd() * s.W, rnd() * s.H); H.step(0.5 + rnd() * 0.5); }
+      H.until(() => phase(T) === 'end' || phase(T) === 'menu', 30);
+      lvs.push(+G.save.games.lv.spotdiff.lv.toFixed(2)); paid.push(G.save.games.stars === 2 ? 1 : 0);
+    }
+    const n = paid.reduce((a, b) => a + b, 0);
+    rows.push({ seed, ok: lvs.length === 10 && lvs.every((v) => v < 1) && n <= 3, lvs, paid: n });
+  }
+  check(`spot the difference: a random tapper's ten games in a row from a new record: his level stays under rung 1 after every one, and at most 3 of 10 pay a star (${rows.reduce((a, r) => a + (r.paid ?? 0), 0)} of ${rows.length * 10} paid; max level ${Math.max(...rows.flatMap((r) => r.lvs ?? [0]))})`,
+    rows.length === SEEDS.length && rows.every((r) => r.ok), rows.filter((r) => !r.ok));
+}
+
 // ------------------------------------------------------------------ the first time shows how (#196)
 // (until he has found two, the coach's 'spot': after 5 s of looking without a find the pointing hand taps on a difference;
-// it goes when he taps, and it counts as help. The pictures' boxes as a page lays them out: node has no rectangles; the
+// it goes when he taps; it teaches the game, never a hint (owner, #211 2b). The pictures' boxes as a page lays them out: node has no rectangles; the
 // hand drawn there is the browser's)
 {
   /** The pictures' boxes from the game's own layout (what the coach's hand aims at). */
@@ -324,6 +358,7 @@ const px = (v) => parseFloat(v) || 0;
       let first = null, during = null;
       H.until(() => shows(G, c0).length, 12);
       if (shows(G, c0).length) first = +(G.time - t0).toFixed(2);
+      const pend = T._sig?.pend?.length ?? 0; // (not even a hint waiting for a long pause: #211 2b)
       if (k === 0 && G.coach.cur?.skill === 'spot') { // (the first time he taps beside it while it shows: a puff, and the hand goes)
         const L = lab(T); let p = null;
         for (let i = 0; i < 400 && !p; i++) { const x = 8 + ((i * 37) % 97) / 97 * (L.W - 16), y = 8 + ((i * 61) % 89) / 89 * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + 6)) p = [x, y]; }
@@ -332,7 +367,7 @@ const px = (v) => parseFloat(v) || 0;
       }
       H.until(() => G.time - t0 >= 12, 13);
       const S = shows(G, c0), L = lab(T), d = L.diffs.find((q) => !q.found && S.length && [0, 1].some((p) => { const b = T.root.querySelector(`.sdpic[data-p="${p}"]`).getBoundingClientRect(); return Math.hypot(b.left + q.x - S[0].x, b.top + q.y - S[0].y) <= 1.5; })) ?? L.diffs.find((q) => !q.found);
-      row.steps.push({ learn, first, during, n: S.length, on: S.every((e) => onDiff(T, e)), hints: (T._sig?.hints ?? 0) - hints0 });
+      row.steps.push({ learn, first, during, pend, n: S.length, on: S.every((e) => onDiff(T, e)), hints: (T._sig?.hints ?? 0) - hints0 });
       atBox(H, 0, d.x, d.y);
       row.steps.at(-1).gone = G.coach.cur?.skill !== 'spot' && !G.coach.offers.size; // (the next look starts at this find)
     }
@@ -362,9 +397,9 @@ const px = (v) => parseFloat(v) || 0;
     H.until(() => phase(T) === 'menu', 20);
     quick.push({ seed, shows: shows(G, c0).length, learn: G.save.learn?.spot ?? 0, hints: T.state.lastSig?.hints });
   }
-  check('spot the difference: the first time, after 5 s of looking without a find the hand taps on a difference still to find, goes when he taps, and counts as help; after two found (the coach\'s skill learned) it never comes again, in that game nor the next (#196)',
+  check('spot the difference: the first time, after 5 s of looking without a find the hand taps on a difference still to find, goes when he taps, and is never a hint (#211 2b); after two found (the coach\'s skill learned) it never comes again, in that game nor the next (#196)',
     rows.every((r) => !r.missing && r.steps.length === 3 && r.steps[0].learn === 0 && r.steps[1].learn === 1 && r.steps[2].learn === 2 && r.learn >= 3
-      && r.steps.slice(0, 2).every((u) => u.first >= 4.9 && u.first <= 5.6 && u.n >= 1 && u.on && u.gone && u.hints >= 1) && r.steps[0].during?.gone === true && r.steps[0].during.misses === 1 && r.steps[2].n === 0 && r.next === 0 && r.sig?.hints >= 2 && r.sig.y <= 0), rows);
+      && r.steps.slice(0, 2).every((u) => u.first >= 4.9 && u.first <= 5.6 && u.n >= 1 && u.on && u.gone && u.hints === 0 && u.pend === 0) && r.steps[0].during?.gone === true && r.steps[0].during.misses === 1 && r.steps[2].n === 0 && r.next === 0 && r.sig?.hints === 0), rows);
   check('spot the difference: a child who finds one every 3 s never sees the first-time hand (it waits for 5 s of looking), and has learned it after his first game (#196)',
     quick.every((r) => !r.missing && r.shows === 0 && r.learn >= 2 && r.hints === 0), quick);
 }

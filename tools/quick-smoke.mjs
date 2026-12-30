@@ -66,11 +66,12 @@ await page.waitForFunction(`(() => { const b = game.hud.tray.querySelector('.ite
 const at = await state(`(() => { const r = game.hud.tray.querySelector('.item[data-id="${food}"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
 await page.mouse.click(...at);
 await check('a food picture is taken in the hand', await state('game.held?.id') === food);
-const on = await state('(() => { const p = game.actors[0].centre().project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()');
+const on = await state('(() => { window.__feed = game.coach.n("feed"); const p = game.actors[0].centre().project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()');
 await page.mouse.click(...on);
 // (at once: food left in the hand drops by itself after 15 s and is eaten from the ground, so a later wait would pass
-// without the touch on the dinosaur: review of #218)
-await check('…a touch on the dinosaur gives it (the hand is empty at once)', await state('!game.held'), await state('JSON.stringify({ held: game.held?.id ?? null })'));
+// without the touch on the dinosaur: review of #218. And given, not dropped: a touch on the grass empties the hand too
+// and the food lands there, but only a giving counts as his lesson "feed": Game.give, review of #206)
+await check('…a touch on the dinosaur gives it (at once: the hand is empty, and it was a giving)', await state('!game.held && game.coach.n("feed") === window.__feed + 1'), await state('JSON.stringify({ held: game.held?.id ?? null, feed: game.coach.n("feed") - window.__feed })'));
 await until('!game.wishes.of(game.actors[0]) && game.save.stars === window.__st + 1');
 await check('…given to the dinosaur, it eats: the wish is done and a star', true);
 
