@@ -127,6 +127,7 @@ export function sections(check, only = [], browser = null) {
     for (const c of browser?.contexts() ?? []) if (!had.has(c)) await c.close().catch(() => {});
     const s = (Date.now() - T0) / 1000;
     times.push([name, s]); rec.sections.push({ name, s: +s.toFixed(1) });
+    rec.section = null; // (a check after the sections, the run's own "no page errors", is not the last section's: review of #218)
     console.log(`--- ${name}: ${s.toFixed(0)} s`);
   };
   run.report = () => {

@@ -50,10 +50,13 @@ await check('game boots and starts', true);
 await state('(game.save.settings.ouch = false, 1)');
 await until('game.rewards.phase === "choose"');
 await page.mouse.click(512, 400);
-await until('game.rewards.phase === "crack"');
+// (read at once, before the game steps on: an egg left alone chooses itself after 14 s and cracks itself, so a later
+// wait would pass without the taps: review of #218)
+await check('a tap chooses an egg', await state('game.rewards.phase') === 'crack');
 for (let i = 0; i < 3; i++) { await page.mouse.click(512, 400); await page.waitForTimeout(250); }
+await check('…three taps crack it open', await state('(game.rewards.chosen?.level ?? 0) >= 3 || game.rewards.phase !== "crack"'));
 await until('game.actors.length === 1 && game.mode === "play"', 30000);
-await check('an egg is chosen and a baby hatches', true, `(${await state('game.actors[0].data.sp')})`);
+await check('…and a baby hatches', true, `(${await state('game.actors[0].data.sp')})`);
 
 // 2. the core loop: it is hungry, food from the tray, a touch on it, a star
 await until('game.wishes.list.length === 1 && game.wishes.list[0].kind === "food" && game.arrivals.length === 0');
@@ -65,18 +68,23 @@ await page.mouse.click(...at);
 await check('a food picture is taken in the hand', await state('game.held?.id') === food);
 const on = await state('(() => { const p = game.actors[0].centre().project(game.camera); return [(p.x * 0.5 + 0.5) * innerWidth, (-p.y * 0.5 + 0.5) * innerHeight]; })()');
 await page.mouse.click(...on);
+// (at once: food left in the hand drops by itself after 15 s and is eaten from the ground, so a later wait would pass
+// without the touch on the dinosaur: review of #218)
+await check('…a touch on the dinosaur gives it (the hand is empty at once)', await state('!game.held'), await state('JSON.stringify({ held: game.held?.id ?? null })'));
 await until('!game.wishes.of(game.actors[0]) && game.save.stars === window.__st + 1');
 await check('…given to the dinosaur, it eats: the wish is done and a star', true);
 
 // 3. an old park opens in the browser too (format 3: three dinosaurs and an unopened gift box)
 const old = readFileSync(new URL('./fixtures/save-v3.json', import.meta.url), 'utf8');
 await state(`(game.persist = () => {}, localStorage.setItem('my-dino-save-v1', ${JSON.stringify(old)}), 1)`);
-await page.goto(base + '/', { waitUntil: 'load' });
+// (straight to the page that opens it: a page in between saved the park in today's format on leaving, so the "old" park
+// was a new one by then; the stored format is read as the page starts: review of #218)
+await page.addInitScript(() => { try { window.__v0 = JSON.parse(localStorage.getItem('my-dino-save-v1') ?? 'null')?.v ?? null; } catch { window.__v0 = 'bad'; } });
 await page.goto(base + '/' + query + '&open=1', { waitUntil: 'load' });
 await until('window.game && window.game.started', 30000);
 await state('(game.wishes.off = true, game.save.settings.ouch = false, game.calmDown?.(), 1)');
 await until('game.present && game.present.prop.landed');
-await check('an old park opens with its dinosaurs and its gift box', await state('game.actors.length === 3 && game.present.kind === "gift"'));
+await check('an old park opens with its dinosaurs and its gift box', await state('window.__v0 === 3 && game.actors.length === 3 && game.present.kind === "gift"'), await state('JSON.stringify({ v0: window.__v0, n: game.actors.length })'));
 
 // 4. every button and page opens and closes without an error (with ?open=1 every button is there)
 const cats = await state('Object.keys(game.hud.cats)');

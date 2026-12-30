@@ -1,7 +1,8 @@
 // Smoke test: plays the first minutes of the game in headless Chromium and
 // fails on any page error. Needs the dev server (npm start) running.
 //   npm test
-//   BASE=https://example.github.io/my-dino SW=1 npm test    ← the published site, with its service worker
+//   SW=1 npm test    ← with the service worker in control (on the dev server: the published site ignores the test
+//                     flags the suite needs, #218; check the live site with version.json and its params.js instead)
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
