@@ -128,7 +128,9 @@ Measured (28 Dec 2026, today's table with the badges): a phone in landscape (boa
 776 × 779), the same rule gives 5 × 5 on a phone and 6 × 6 on a tablet (a smoke step checks `_choose` at those sizes).
 The size is chosen once, when the puzzle starts; turning the screen in the middle keeps the pieces in, redraws them at
 the new size and lays the loose ones out again (`replan`), **never below 44 px** (or the start's size, if that was
-less): where the new board has too few cells at that size the loose pieces' cells overlap (`lay.tight`) rather than
+less; and never bigger than the board's short side allows: on a board too small for the whole frame at 44 px the pieces
+are as big as fit, under 44 px, as in `squeeze()`; the review of #201):
+where the new board has too few cells at that size the loose pieces' cells overlap (`lay.tight`) rather than
 the pieces shrink (#201, review pt3 J4, reproduced in node: a 5 × 5 at 45 px on an 844 × 390 phone went to 41 px when
 the address bar came in (844 × 340), 37 px at 667 × 375 and 40 px upright; a tablet's 6 × 6 at 67 px went to 36 px on a
 phone; now 44 px each time, and back to 45 / 67 px on the first size).

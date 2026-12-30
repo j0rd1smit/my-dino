@@ -220,20 +220,25 @@ async function lab(seed) {
       const came = until(() => T._nudged === true, 25);
       r.nudge[k] = came ? T.g.cols.filter((b) => b.classList.contains('wiggle')).map((b) => +b.dataset.c).join() : 'none';
     }
-    // (d) a second finger while one holds a counter is ignored; a hold whose lift was lost (an app switch) lets the next
-    // finger play once it has been quiet a second (as the jigsaw's drag), never stuck
-    const m0 = lab4().moves;
+    // (d) a finger resting on a column (or one whose lift was lost: an app switch) never blocks his other taps: his newest
+    // finger decides, and the resting one's lift drops nothing (the review of #201: the first finger's hold made every
+    // other tap dead). After its move, his next tap plays: never stuck.
+    const m0 = lab4().moves, his = () => lab4().board.filter((v) => v === 0).length, h0 = his();
     T.palmUntil = 0; pe('pointerdown', col(0), 0, 8); step(0.2);
     T.palmUntil = 0; pe('pointerdown', col(1), 1, 9); pe('pointerup', col(1), 1, 9);
-    r.second = { moves: lab4().moves - m0, ghost: ghost() };
-    step(1.2); T.palmUntil = 0; pe('pointerdown', col(1), 1, 10); pe('pointerup', col(1), 1, 10);
-    r.lost = { moves: lab4().moves - m0, at1: lab4().board[1], ghost: ghost() };
+    r.second = { moves: lab4().moves - m0, at1: lab4().board[1], at0: lab4().board[0], ghost: ghost() };
+    step(0.3); pe('pointerup', col(0), 0, 8);
+    r.rest = { mine: his() - h0, at0: lab4().board[0] };
+    const back = until(() => T.turn === 0 && !T.busy && T.root.dataset.phase !== 'end', 15), b0 = his();
+    T.palmUntil = 0; pe('pointerdown', col(3), 3, 10); pe('pointerup', col(3), 3, 10);
+    r.lost = { back, mine: his() - b0, ghost: ghost() };
     r.ok = r.down.ghost === 2 && r.down.hold === 2 && r.down.moves === 0 && r.down.held.join() === '2' && r.moved.ghost === 5 && r.moved.held.join() === '5' && r.moved.moves === 0
       && r.up.at5 === 0 && r.up.at2 == null && r.up.ghost === null && r.up.moves === 1 && r.its.ghost === null && r.its.wiggle
       && fr.his > 30 && fr.not > 30 && !fr.bad.length && r.frames.end && r.nudge.win === '6' && r.nudge.block === '5' && r.nudge.safe === '2'
-      && r.second.moves === 0 && r.second.ghost === 0 && r.lost.moves === 1 && r.lost.at1 === 0 && r.lost.ghost === null;
+      && r.second.moves === 1 && r.second.at1 === 0 && r.second.at0 == null && r.second.ghost === null && r.rest.mine === 1 && r.rest.at0 == null
+      && r.lost.back && r.lost.mine === 1 && r.lost.ghost === null;
     rows.push(r);
   }
-  check('games lab · connect four: the open columns breathe on his turn only (never while a counter falls, on its turn or at the end); his finger down shows a ghost of his counter over the column under it, following the finger, and the counter drops where it lifts (none on its turn: a wiggle); his turn untouched, the nudge wiggles the column that helps (his four, blocking its four, else a middle one that does not hand it a four); a second finger while one holds is ignored, a lost lift never leaves him stuck',
+  check('games lab · connect four: the open columns breathe on his turn only (never while a counter falls, on its turn or at the end); his finger down shows a ghost of his counter over the column under it, following the finger, and the counter drops where it lifts (none on its turn: a wiggle); his turn untouched, the nudge wiggles the column that helps (his four, blocking its four, else a middle one that does not hand it a four); a finger resting on a column (or a lost lift) never blocks his other taps: his newest finger decides and the resting one\'s lift drops nothing',
     rows.every((r) => r.ok), rows.filter((r) => !r.ok));
 }
