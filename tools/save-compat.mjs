@@ -11,7 +11,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave, AREA_IDS, AREA_ROOM, areasOwned, LINK_IDS, LATER_SIGHTS, SKILL_IDS, fromNewer } = await import(resolve(root, 'src/engine/save.js'));
+const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave, AREA_IDS, AREA_ROOM, areasOwned, LINK_IDS, LATER_SIGHTS, SKILL_IDS, LEVEL_IDS, fromNewer } = await import(resolve(root, 'src/engine/save.js'));
 const { SKILLS } = await import(resolve(root, 'src/ui/coach.js'));
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
 const { knownTricks, tricksOf } = await import(resolve(root, 'src/dino/tricks.js'));
@@ -164,8 +164,9 @@ for (const file of files) {
 // two babies (#186): a baby's clock (babyAt, the play time it hatched at) is kept when it is a real number within
 // 0 … playT; any other (none: a park from before, a link; a string, a boolean, a list, below 0, past playT) starts it at
 // the park's own play time, never at an old hatch (eggAt) or near 0, so nothing comes at once; a kid keeps none.
-// twoBabies (the park keeps two babies) only as true. Both stable on a second load; a link carries neither (the clocks
-// start again where it opens, as eggAt's). An older copy keeps both: they are not in its SKIP. (Whether a park from
+// twoBabies (the park keeps two babies) only as true. Both stable on a second load; a link carries twoBabies (true only,
+// #189/#191: in the link's last element) but no clocks (they start again where it opens, as eggAt's). An older copy keeps
+// both: they are not in its SKIP. (Whether a park from
 // before stays on the one-baby rule once the game runs, its two babies too: tools/sim/babies.test.mjs, "old saves".)
 {
   const odd = ['x', '', false, true, [], [5], '1e3', '100', -1, -5, null, NaN, Infinity, 9000.01, { v: 3 }];
@@ -185,7 +186,65 @@ for (const file of files) {
     check(now.dinos.every((d) => (stageForXp(d.xp) === 0 ? d.babyAt === now.playT : d.babyAt === undefined)) && now.twoBabies === undefined, `${file}: its babies' clocks do not start at its play time (${now.playT}): ${JSON.stringify(now.dinos.map((d) => d.babyAt))}`);
   }
   const m = await decodeSave(await encodeSave(s));
-  check(m.dinos.every((d) => (stageForXp(d.xp) === 0 ? d.babyAt === m.playT : d.babyAt === undefined)) && m.twoBabies === undefined, `a link's babies' clocks do not start at its play time: ${JSON.stringify([m.playT, m.dinos.map((d) => d.babyAt)])}`);
+  check(m.dinos.every((d) => (stageForXp(d.xp) === 0 ? d.babyAt === m.playT : d.babyAt === undefined)) && m.twoBabies === true, `a link's babies' clocks do not start at its play time, or it loses the two babies: ${JSON.stringify([m.playT, m.dinos.map((d) => d.babyAt), m.twoBabies])}`);
+  const one = await decodeSave(await encodeSave({ ...s, twoBabies: undefined }));
+  check(one.twoBabies === undefined, 'a link of a park with one baby opens with two');
+}
+
+// the games against the dinosaur (#189): his level on their ladder (dino/ladder.js), { v: 2, lo: { lv, step, dir, wins },
+// t, last, streak, won, lost, tied, left, childFirst }. A record from before it ({ s, step, pairs, … }: an old lab save)
+// starts at the floor with a 2-rung step, its counts and who starts kept; odd values are cleaned (NaN, a string, out of
+// range); stable on a second load.
+{
+  const old = { memory: { s: 0.6, step: 0.1, dir: 1, wins: 2, pairs: 7, last: [1, 0], streak: 0, won: 9, lost: 4, tied: 1, left: 2, childFirst: false }, ttt: { s: 0.3, won: 3 }, connect4: { s: 0.05 } };
+  const g = sanitize(migrate({ ...JSON.parse(readFileSync(resolve(root, 'tools/fixtures/save-v6.json'), 'utf8')), games: old })).games;
+  const floor = (m) => m?.v === 2 && m.lo.lv === 0 && m.lo.step === 2 && m.lo.dir === 0 && m.lo.wins === 0 && m.streak === 0 && !('s' in m) && !('pairs' in m);
+  check(floor(g.memory) && floor(g.ttt) && floor(g.connect4) && g.memory.won === 9 && g.memory.lost === 4 && g.memory.tied === 1 && g.memory.left === 2 && g.memory.childFirst === false && g.ttt.won === 3 && g.connect4.childFirst === true,
+    `an old lab save's games against the dinosaur do not start at the floor with their counts: ${JSON.stringify(g)}`);
+  const odd = { memory: { v: 2, lo: { lv: 'x', step: NaN, dir: 5, wins: -3 }, t: 'soon', last: 77, streak: 'many', won: -1, lost: 2.6, tied: null, left: [], childFirst: 'no' },
+    ttt: { v: 2, lo: { lv: 40, step: 0.1, dir: -1, wins: 9 }, last: -4 }, connect4: { v: 2, lo: null }, mark: 'egg' };
+  const h = sanitize(migrate({ v: SAVE_VERSION, dinos: [], games: odd })).games, M = h.memory, T = h.ttt;
+  check(M.lo.lv === 0 && M.lo.step === 2 && M.lo.dir === 0 && M.lo.wins === 0 && M.t === null && M.last === 13 && M.streak === 0 && M.won === 0 && M.lost === 3 && M.tied === 0 && M.left === 0 && M.childFirst === true
+    && T.lo.lv === 9 && T.lo.step === 0.5 && T.lo.dir === -1 && T.lo.wins === 2 && T.last === 0 && h.connect4.lo.lv === 0 && h.connect4.lo.step === 2 && h.mark === 'egg',
+    `odd values in the games' levels are kept: ${JSON.stringify(h)}`);
+  const v2 = { memory: { v: 2, lo: { lv: 4.75, step: 0.72, dir: -1, wins: 0 }, t: 1767100000000, last: 5, streak: 1, won: 12, lost: 7, tied: 2, left: 1, childFirst: false } };
+  const k = sanitize(migrate({ v: SAVE_VERSION, dinos: [], games: v2 }));
+  check(same(k.games.memory, v2.memory) && same(sanitize(migrate(JSON.parse(JSON.stringify(k)))), k), `a level on the ladder changes when the save is loaded (again): ${JSON.stringify(k.games)}`);
+}
+
+// his levels travel with a link (#189, #191 answer 7): each game's rounded to a whole rung, the three against the dinosaur
+// as a level with a step of one rung, the others as the shared rule's record; nothing else of the games' records. A park
+// with no level and one baby makes the list as before (17 elements; an old link has no 18th and opens as before)
+{
+  const games = { memory: { v: 2, lo: { lv: 4.6, step: 0.5, dir: 1, wins: 1 }, won: 8, childFirst: false }, connect4: { v: 2, lo: { lv: 11.2, step: 1, dir: -1, wins: 0 } }, mark: 'egg',
+    lv: { song: { lv: 3.4, sd: 0.6, n: 9 }, hide: { lv: 1.5, sd: 0.9 }, jigsaw: { lv: 'x' } } };
+  const s = sanitize({ v: SAVE_VERSION, twoBabies: true, dinos: [{ id: 1, sp: 'trex', xp: 90 }], games });
+  const list = async (save) => { const c = await encodeSave(save), b = Buffer.from(c.slice(1), 'base64url'); const t = c[0] === 'c' ? (await import('node:zlib')).inflateRawSync(b).toString() : b.toString(); return JSON.parse(t.slice(t.indexOf('|') + 1)); };
+  const L = await list(s), m = await decodeSave(await encodeSave(s)), G = m.games ?? {};
+  check(L.length === 18 && same(L[17], [1, [5, null, 11, null, null, 3, null, 2]]), `a link does not carry his levels and the two babies as its last element: ${JSON.stringify(L.at(-1))}`);
+  check(G.memory?.v === 2 && G.memory.lo.lv === 5 && G.memory.lo.step === 1 && G.connect4.lo.lv === 11 && !G.ttt && G.lv?.song?.lv === 3 && G.lv.hide.lv === 2 && !G.lv.jigsaw && !('mark' in G) && G.memory.won === 0 && m.twoBabies === true,
+    `his levels do not survive a transfer link: ${JSON.stringify([G, m.twoBabies])}`);
+  check(same(sanitize(migrate(JSON.parse(JSON.stringify(m)))), m), 'a park opened from a link with levels changes when it is loaded again');
+  const plain = sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 90 }], games: { mark: 'egg', with: 1 } }), P = await list(plain), pm = await decodeSave(await encodeSave(plain));
+  check(P.length === 17 && pm.games === undefined && pm.twoBabies === undefined, `a park without levels or two babies does not make the link it made before: ${P.length} elements, ${JSON.stringify([pm.games, pm.twoBabies])}`);
+  // (a record whose level never moved, made the moment a game opened: left for the wrong game, a draw, a held ending; it
+  // sends null and arrives as new, a 2-rung step: the review of #189 step 4. One that moved and came back to the floor: 0)
+  const as = (games) => sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 90 }], games: { mark: 'egg', ...games } });
+  const fresh = { v: 2, lo: { lv: 0, step: 2, dir: 0, wins: 0 }, t: 5, last: 0, streak: 0, won: 0, lost: 0, tied: 0, left: 0, childFirst: true };
+  const still = as({ ttt: { ...fresh, left: 1 }, memory: { ...fresh, tied: 2, won: 1 }, connect4: fresh }), SL = await list(still), sm = await decodeSave(await encodeSave(still));
+  const back = as({ ttt: { ...fresh, lo: { lv: 0, step: 1.2, dir: -1, wins: 0 }, lost: 3 } }), BL = await list(back), bm = await decodeSave(await encodeSave(back));
+  check(SL.length === 17 && sm.games === undefined && BL.length === 18 && same(BL[17], [0, [null, 0]]) && bm.games?.ttt?.lo.lv === 0 && bm.games.ttt.lo.step === 1,
+    `a game whose level never moved does not travel as none (it would arrive at the floor with a 1-rung step), or one back at the floor does not travel as rung 0: ${JSON.stringify([SL.length, sm.games, BL.at(-1), bm.games])}`);
+  // (and the other side of "never moved": one game from a new record, by the ladder itself. A win: rung 1, its step still
+  // 2; a loss: still at the floor with its step 2, but it moved (dir −1): rung 0 travels)
+  const { LADDERS } = await import(resolve(root, 'src/dino/ladder.js'));
+  const one = (r) => { const x = LADDERS.ttt.fresh(); LADDERS.ttt.end(x, { r, bl: 0, dec: 0 }, 0, 1); return x; };
+  const won = as({ ttt: one(1) }), WL = await list(won), wm = await decodeSave(await encodeSave(won));
+  const lost = as({ ttt: one(-1) }), LL = await list(lost), lm = await decodeSave(await encodeSave(lost));
+  check(same(one(1).lo, { lv: 1, step: 2, dir: 1, wins: 1 }) && same(WL[17], [0, [null, 1]]) && wm.games?.ttt?.lo.lv === 1 && wm.games.ttt.lo.step === 1
+    && same(one(-1).lo, { lv: 0, step: 2, dir: -1, wins: 0 }) && same(LL[17], [0, [null, 0]]) && lm.games?.ttt?.lo.lv === 0 && lm.games.ttt.lo.step === 1,
+    `one game from a new record does not travel (a win: rung 1; a loss: rung 0, it moved): ${JSON.stringify([one(1).lo, WL.at(-1), wm.games?.ttt?.lo, one(-1).lo, LL.at(-1), lm.games?.ttt?.lo])}`);
+  check(LEVEL_IDS.slice(0, 8).join() === 'memory,ttt,connect4,whois,jigsaw,song,spotdiff,hide', 'LEVEL_IDS changed: a game may only be added at the end (old links would give his level to another game)');
 }
 
 // the later sights (#109): which have arrived (known ids only, once each, in their order) and when the last came are kept and

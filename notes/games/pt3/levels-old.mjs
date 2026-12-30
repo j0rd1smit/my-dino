@@ -1,3 +1,8 @@
+// The opponents before #189 step 4 (30 Dec 2026), kept for the sketches' "today" columns (levels-memsim, levels-tttsim,
+// levels-c4sim): the old src/dino/opponent.js (memory and tic-tac-toe, one skill s and its staircase) and the old connect
+// four move of src/dino/connect4.js (`c4Move`, below). The game plays memory-bot.js, ttt-bot.js, c4-bot.js and ladder.js.
+import { open as c4Open, landing as c4Landing, winning as c4Winning, COLS as C4COLS } from '../../../src/dino/connect4.js';
+
 // The dinosaur across the table in a game of memory (#157, a lab: only in a test slot, see game.js `labOn`).
 // Real rules: the same cards, dealt once, never moved; turns; a pair found means another go; the most pairs wins.
 // The dinosaur goes easy and finds his level (owner: "his opponents should go easy on him. And if he always wins they
@@ -10,7 +15,6 @@
 // The step finds his level fast (owner, play test 27 Dec 2026: "he should not get bored by always winning before he loses
 // sometimes, same the other way around; it should quickly optimize for a fun level"): it starts big, shrinks each time
 // the result turns (a win after a loss, a loss after a win), and grows again after three wins in a row (he got better).
-// Pure (no three.js, no DOM): tools/opponent-sim.mjs plays it against simulated children (npm run check).
 // Design and critique: notes/games/design.md, notes/games/critique.md.
 
 export const MEM = {
@@ -183,3 +187,19 @@ export function tttMove(b, s, rnd) {
 /** A fresh tic-tac-toe record (no pairs: the fields are shared with memory's, `pairs` is unused). */
 export function freshTtt() { return { ...freshMem(), s: 0.1, pairs: 0 }; } // (a weak child won barely 60 % of his first three games from 0.2)
 export function cleanTtt(raw) { return { ...cleanMem(raw), pairs: 0 }; }
+
+/** The old dinosaur's column at connect four, at skill s (0 … 1). */
+export function c4Move(b, s, rnd) {
+  const cols = c4Open(b);
+  const w = c4Winning(b, 1);
+  if (w >= 0 && rnd() < 0.05 + 0.85 * s) return w;
+  const bl = c4Winning(b, 0);
+  if (bl >= 0 && rnd() < 0.85 * s) return bl;
+  let safe = cols;
+  if (s >= 0.4 && rnd() < s) { // (one move ahead: not a column that puts his winning square right on top)
+    safe = cols.filter((c) => { const r = c4Landing(b, c); b[r * C4COLS + c] = 1; const bad = c4Winning(b, 0) >= 0; b[r * C4COLS + c] = null; return !bad; });
+    if (!safe.length) safe = cols;
+  }
+  if (rnd() < s * 0.6) { const mid = [3, 2, 4, 1, 5, 0, 6].find((c) => safe.includes(c)); if (mid != null) return mid; }
+  return safe[Math.floor(rnd() * safe.length)];
+}

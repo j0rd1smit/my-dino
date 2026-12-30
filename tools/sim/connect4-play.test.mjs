@@ -8,6 +8,7 @@ import { check } from './t.mjs';
 import { seeds } from './lib-play.mjs';
 hushConsole();
 const PARAMS = 'try=games&calm=weather,games&still=0';
+const C4 = (await import('../../src/scenes/games/connect4.js')).default; // (its move is called through this object: scripted below, put back after the game)
 
 /** A lab park at the games table, the T. rex seated (the browser's labPage); tap(el): a finger down and up on an element. */
 async function lab(seed) {
@@ -73,11 +74,11 @@ async function lab(seed) {
     const n1 = lab4().moves; tap(col(1)); step(0.1);
     r.full.next = lab4().moves === n1 + 1;
     const e = r.end;
-    r.ok = r.menu && r.started && !r.stuck && his >= 4 && its >= 1 && e.last?.game === 'connect4' && e.rec && e.rec.won + e.rec.lost + e.rec.tied === 1 && (e.last.r === 0 || (e.lit === 4 && e.line?.length === 4))
+    r.ok = r.menu && r.started && !r.stuck && his >= 4 && its >= 1 && e.last?.game === 'connect4' && e.last.rung === 0 && e.rec?.v === 2 && e.rec.last === 0 && e.rec.won + e.rec.lost + e.rec.tied === 1 && (e.last.r === 0 || (e.lit === 4 && e.line?.length === 4))
       && r.full.same && r.full.wiggle && r.full.turn === 0 && r.full.next;
     rows.push(r);
   }
-  check('games lab · connect four: in the menu; a tap in a column drops his counter; the dinosaur answers; played to the end, the record moves, four in a row lights up; a tap in a full column only wiggles',
+  check('games lab · connect four: in the menu; a tap in a column drops his counter; the dinosaur answers (at the floor: rung 0); played to the end, the record moves, four in a row lights up; a tap in a full column only wiggles',
     rows.every((r) => r.ok), rows.map(({ seed, ok, menu, started, stuck, end, full }) => ({ seed, ok, menu, started, stuck, end: end && { ...end, rec: end.rec && { won: end.rec.won, lost: end.rec.lost, tied: end.rec.tied } }, full })));
   check('games lab · connect four: back at the menu its picture glows (again?), and the other one starts next time',
     rows.every((r) => r.again?.glow.join() === 'connect4' && r.again.first === false), rows.map((r) => ({ seed: r.seed, ...r.again })));
@@ -119,8 +120,8 @@ async function lab(seed) {
 
 // ------------------------------------------------------------------- 3. its feelings during a game
 // its move leaves his four open → a gulp, a sweat drop, nervous, its eyes darting between that column and him; he blocks
-// its own four → foiled (and the mood ends with his move); one reaction a move at most. (He starts; it plays its easiest
-// with a fixed die, always the last free column: his three on the bottom row at 0 1 2, its three up column 6.)
+// its own four → foiled (and the mood ends with his move); one reaction a move at most. (He starts; its columns are
+// scripted through the plugin's think: his three on the bottom row at 0 1 2, its three up column 6, then column 5.)
 {
   const rows = [];
   for (const seed of seeds()) {
@@ -132,7 +133,9 @@ async function lab(seed) {
     T.palmUntil = 0; T.start('connect4');
     f.slot = { first: T.feel('oops'), second: T.feel('giggle'), log: T.state.felt.map((x) => x.kind) };
     T.showMenu(); L.step(1.5);
-    T.rnd = () => 0.99; T.palmUntil = 0; T.start('connect4'); T.g.s = 0;
+    const think = C4.think, script = [6, 6, 6, 5];
+    C4.think = function* () { return script.shift(); };
+    T.palmUntil = 0; T.start('connect4');
     const A = T.actor;
     f.sweat0 = G.fx.sweats ?? 0;
     for (const c of [0, 1, 2]) drop(c);
@@ -155,7 +158,7 @@ async function lab(seed) {
     drop(3); // (and takes it)
     until(() => T.state.phase === 'end', 10);
     f.felt = T.state.felt.map((x) => [x.kind, x.move]); f.end = T.actor.emoteName; f.r = T.state.last?.r;
-    T.rnd = Math.random;
+    C4.think = think;
     const slots = T.state.felt.filter((x) => x.kind !== 'eager').map((x) => x.move);
     f.ok = f.slot.first === true && f.slot.second === false && f.slot.log.join() === 'oops' && f.board === '[0,0,0,null,null,null,1]|[1,1,1]' && f.mood === 'nervous' && f.gulp && f.early >= 1 && f.sweats >= 1 && f.look.dart > 0 && f.look.him > 0 && f.afterBlock === null && f.again === 'nervous'
       && T.state.felt.some((x) => x.kind === 'foiled') && T.state.felt.filter((x) => x.kind === 'nervous').length === 2 && new Set(slots).size === slots.length && f.r === 1 && f.end === 'sad';
@@ -182,7 +185,7 @@ async function lab(seed) {
     const pe = (type, el, c, id = 7) => { const y = T.g.lay, R = B.getBoundingClientRect(); el.dispatchEvent(new win.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, isPrimary: true, pointerType: 'touch', button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: R.left + y.x + (c + 0.5) * y.cell, clientY: R.top + y.y + y.cell })); };
     const ghost = () => { const e = B.querySelector('.c4c.ghost'); return e ? +e.dataset.c : null; };
     G.save.games.connect4 = { ...(G.save.games.connect4 ?? {}), childFirst: true };
-    T.palmUntil = 0; T.start('connect4'); T.g.s = 0; step(0.3);
+    T.palmUntil = 0; T.start('connect4'); step(0.3);
     // (b) down on column 2, moved to column 5, lifted there
     until(hisTurn, 10);
     const n0 = lab4().moves;

@@ -186,10 +186,11 @@ them grows to the next stage", and as the last resort "just let it grow in the b
 - **His park**, a save from before: a baby without `babyAt` starts its clock when this version first opens the park
   (`sanitize`), never at its old hatch (`eggAt`): nothing comes at once, the second nest 45 minutes of play later. Only
   a real number within 0 … `playT` is kept as a clock (anything else would start it long ago). A reload keeps both
-  clocks (and its points). A transfer link carries neither field: the clocks start again where it
-  opens, as `eggAt`'s does, and a park that kept two babies goes back to one baby's rhythm there (with one baby left and
-  a nest owed by "keeps two", that nest then waits for the second-nest clock, 45 minutes: nothing is lost). The link can
-  carry the flag when it gets its next element (the games' levels, #191). An older copy of the game keeps both fields and plays such a park by its own rule (no nest
+  clocks (and its points). A transfer link carries `twoBabies` (true only, since #189: its last element, with the games'
+  levels, #191 answer 7) but not `babyAt`: the clocks start again where it opens, as `eggAt`'s does, and a park that
+  kept two babies keeps that rhythm there (a nest owed by "keeps two" waits for the second-nest clock, 45 minutes from
+  the open: nothing is lost). A link from before carries neither, so such a park goes back to one baby's rhythm there
+  until a second-baby nest comes again. An older copy of the game keeps both fields and plays such a park by its own rule (no nest
   while anybody is a baby). No new save version (architecture.md, "Save format").
 - Checked in node: `tools/sim/babies.test.mjs` (every rule above, his park and every old fixture played, reloads, a
   trip, a window tapped just before a show, food during the window, the album; 30 mutants, 29 caught: the one left is where a second nest lands when an old proud one is

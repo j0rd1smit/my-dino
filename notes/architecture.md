@@ -237,6 +237,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
   sights: [sight ids], sightAt, // the later sights that have arrived (LATER_SIGHTS order) and the playT of the last (#109, optional, no version)
   eggAt, twoBabies?,            // the playT of the last hatch (the late eggs' wait); the park keeps two babies (#186: only true; both optional, no version)
+  games?, labs?,                // the games lab (notes/games/README.md "Saved"): his level and counts per game, his mark, the stars; kept by keepUnknown, cleaned by cleanGames
   settings: { lang, sound, music, voice, mic, ouch, poop, sideways }, t /* ms timestamp */, w /* id of the write: two copies of the game, below */,
   dinos: [{ id, sp, seed, xp, area, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster, shown?, babyAt? }] }
 ```
@@ -304,9 +305,17 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   neck), learned (#108, one per dinosaur in the same order: [the tricks it learned as ids, ⌊learn·10⌋]),
   [the later sights that arrived as ids, sightAt rounded] (#109), allDone (#117: 1, 0 or null),
   learn as one count per `SKILL_IDS` id (#133: moving the park to a new tablet must not bring the
-  hands back)]`
+  hands back), and only when the park has either: [twoBabies (1, else 0), his level per game in `LEVEL_IDS` order]
+  (#189, #191 answer 7: his level travels with him; `LEVEL_IDS` append only like `LINK_IDS`: memory, ttt, connect4,
+  whois, jigsaw, song, spotdiff, hide; a rung for the three against the dinosaur, `ladder.js`, his level of the shared
+  rule rounded for the others, null for a game whose level never moved (never played; or a record as new, made the
+  moment a game opened: left for the wrong game, draws, held endings; it then arrives as new, a 2-rung step), trailing
+  nulls dropped; a rung arrives with a one-rung step, counts and the rest of the record start fresh; a level past the
+  end of `LEVEL_IDS` is skipped. An older cached copy of the game (before #189 step 4) keeps a `{ v: 2, lo }` record
+  it is given, but rebuilds its own `{ s, … }` record when he plays that game there: the rung is lost, the counts kept;
+  fine while the games are a lab, to be looked at again before they are released)]`
   (a field added at the end: an older game reads the list without it; a link without it gives a kid
-  or grown-up the jump through `sanitize`). The text is `sum|list`: `sum` is a 24-bit FNV-1a of the list's text in base 36, and a
+  or grown-up the jump through `sanitize`; a park with neither two babies nor a level makes the same link as before). The text is `sum|list`: `sum` is a 24-bit FNV-1a of the list's text in base 36, and a
   code whose sum does not match is refused (#97: deflate has no checksum, and most one-letter
   damage used to open as a slightly different park). xp travels to a tenth, rounded down, so a
   link never pushes a dinosaur over a stage it has not grown to. Left out (they are this device's, or come back by themselves): needs, ouches,

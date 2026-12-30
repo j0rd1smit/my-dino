@@ -4,8 +4,8 @@
 // Each game keeps a hand-ordered LADDER of rungs (a rung is a whole set of knobs: stones and tune length, pieces and ghost
 // picture, …). This only decides which rung: his level is a running average of the level each game says he is at; it
 // listens a lot at first and less later (a one-number Kalman filter), a little lower after days away, and a game he
-// tapped at random never moves it up. The opponent games (memory, tic-tac-toe, connect four) keep their staircase
-// (dino/opponent.js): this is for the "together" games.
+// tapped at random never moves it up. The opponent games (memory, tic-tac-toe, connect four) have their ladder
+// (dino/ladder.js): this is for the "together" games.
 //
 //   pick(rec, spec, today, rnd) → { rung, explore }        before a game
 //   ending(sig, spec)            → 'finished' | 'helped' | …  how it ended (#216): the one place every game's cases are decided
@@ -105,7 +105,7 @@ export const PAUSE_X = 2; // a hint for a pause (the idle nudge) counts once the
  *   'struggled'  stuck when he left (a hint, three wrong, no step for 30 s: struggling()), or gave up on a mistake while
  *                not doing well (gaveUp, tooHard), or a long try with hints and little done, or a turn game left while
  *                behind: a step down, also with fewer than two steps (a turn game's staircase moves on its result: a
- *                loss when he was behind, nothing when not, opponent.js endGame)
+ *                loss when he was behind, nothing when not, ladder.js end)
  *   'wrong'      the wrong game: left within QUICK s or before his second step: no change (a turn game: QUICK s of the
  *                game's time, sig.span, the dinosaur's turns too; his own turns alone are seconds, #216's review D3)
  *   'tired'      left near the end, not stuck: no change, but not longer for three days (the cap)

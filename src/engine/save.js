@@ -21,6 +21,7 @@ import { SPECIES } from '../dino/species.js';
 import { XP_KID } from '../dino/growth.js';
 import { dropOldestPhoto } from './photos.js';
 import { slotKey } from './slot.js';
+import { LADDERS, TOPS, rung as ladderRung } from '../dino/ladder.js';
 
 /** Storage slot. The "v1" is part of the name, not the format version: never change it. */
 const KEY = slotKey('my-dino-save-v1'); // (a test scenario plays in a slot of its own: engine/slot.js)
@@ -293,6 +294,8 @@ function cleanGames(raw) {
   };
   let g;
   try { g = tidy(JSON.parse(JSON.stringify(raw)), 0); } catch { return null; }
+  // (the games against the dinosaur: his level on their ladder, dino/ladder.js; a record from before it starts at the floor)
+  for (const k of Object.keys(LADDERS)) if (k in g) g[k] = LADDERS[k].clean(g[k]);
   if (JSON.stringify(g).length > GAMES_MAX) for (const r of Object.values(g)) if (r && typeof r === 'object') { delete r.log; delete r.pics; }
   return JSON.stringify(g).length <= GAMES_MAX ? g : null;
 }
@@ -538,6 +541,48 @@ export const LINK_IDS = [
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);
+/**
+ * The games whose level travels (#189, #191 answer 7), in the link's order. APPEND ONLY, like LINK_IDS. The three against
+ * the dinosaur carry his rung (save.games[id], dino/ladder.js), the others his level of the shared rule (save.games.lv[id],
+ * dino/skill.js), each rounded to a whole rung.
+ */
+export const LEVEL_IDS = ['memory', 'ttt', 'connect4', 'whois', 'jigsaw', 'song', 'spotdiff', 'hide'];
+const LEVEL_MAX = 99;
+/**
+ * The link's last element: [two babies (1, else 0), his levels in LEVEL_IDS order (null: none)]; null when neither. A game
+ * against the dinosaur whose level never moved (no record, or one as new: a game he left, held endings, draws) sends null,
+ * so it arrives as new too (a 2-rung step; a rung sent arrives with a 1-rung step), and such a park makes the shorter link.
+ */
+function linkExtra(save) {
+  const G = save.games && typeof save.games === 'object' ? save.games : {};
+  const lv = LEVEL_IDS.map((k) => {
+    if (k in TOPS) {
+      if (!G[k] || typeof G[k] !== 'object') return null;
+      const m = LADDERS[k].clean(G[k]);
+      return JSON.stringify(m.lo) === JSON.stringify(LADDERS[k].fresh().lo) ? null : ladderRung(m, TOPS[k]); // (never moved)
+    }
+    const x = G.lv?.[k]?.lv;
+    return typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(LEVEL_MAX, Math.round(x))) : null;
+  });
+  while (lv.length && lv.at(-1) == null) lv.pop();
+  const babies = save.twoBabies === true ? 1 : 0;
+  return babies || lv.length ? [babies, lv] : null;
+}
+/** The link's last element back into the save's fields: twoBabies and the games' records (a level known, a step of one rung). */
+function fromExtra(e) {
+  if (!Array.isArray(e)) return {};
+  const out = {}, lv = Array.isArray(e[1]) ? e[1] : [], games = {};
+  if (e[0] === 1) out.twoBabies = true;
+  LEVEL_IDS.forEach((k, i) => {
+    const x = lv[i];
+    if (typeof x !== 'number' || !Number.isFinite(x)) return;
+    if (k in TOPS) games[k] = { ...LADDERS[k].fresh(), lo: { lv: Math.max(0, Math.min(TOPS[k], Math.round(x))), step: 1, dir: 0, wins: 0 } };
+    else (games.lv ??= {})[k] = { lv: Math.max(0, Math.min(LEVEL_MAX, Math.round(x))), sd: 0.8 };
+  });
+  if (Object.keys(games).length) out.games = games;
+  return out;
+}
+
 /** The settings that travel, as bits (the microphone stays with the device: it needs that device's permission). */
 const FLAGS = ['sound', 'music', 'voice', 'ouch', 'poop', 'sideways'];
 /** Decoration places travel to 1/50 of the paddock (plenty: a finger is bigger). */
@@ -549,8 +594,9 @@ const linkSum = (text) => { let h = 0x811c9dc5; for (let i = 0; i < text.length;
  * Compact, URL-safe text for a save: "c…" = a deflate-compressed list of numbers (format 5 on),
  * "z…"/"j…" = the object form of older games (still read, never written). Only what makes his park
  * travels: who lives where, how big, dressed how, what he has unlocked and found, what stands where,
- * the waiting presents, the stars, the buttons, what he has learned to do (no hands again on a new tablet); not the
- * moods, the night (it opens by day).
+ * the waiting presents, the stars, the buttons, what he has learned to do (no hands again on a new tablet), his level in
+ * each game and whether the park keeps two babies (#189, #191); not the moods, the night (it opens by day), the games'
+ * other records.
  */
 export async function encodeSave(save) {
   const list = [
@@ -574,6 +620,10 @@ export async function encodeSave(save) {
     // (#133: what he has learned to do, so the hands do not come back on a new tablet; SKILL_IDS order)
     SKILL_IDS.map((k) => save.learn?.[k] ?? 0),
   ];
+  // (#189, #191: whether the park keeps two babies, and his level in each game; only when there is one, so a park
+  // without either makes the same link as before; an older game reads the list without it)
+  const extra = linkExtra(save);
+  if (extra) list.push(extra);
   const text = JSON.stringify(list), bytes = new TextEncoder().encode(linkSum(text) + '|' + text); // ("sum|list")
   if (typeof CompressionStream !== 'undefined') {
     try { return 'c' + b64u.enc(await pipe(bytes, new CompressionStream('deflate-raw'))); } catch { /* fall through */ }
@@ -590,7 +640,7 @@ function fromList(L) {
   const known = (x) => typeof x !== 'number' || (Number.isInteger(x) && x >= 0 && x < LINK_IDS.length);
   const place = (i) => i == null || (Number.isInteger(i) && i >= 0 && i < AREA_IDS.length);
   const nums = (a) => (Array.isArray(a) ? a.flat(3) : [a]);
-  const [v, nextId, stars, rewards, unlocked, open, area, lang, flags, found, x, areas, dinos, learned, later, done, skills] = L;
+  const [v, nextId, stars, rewards, unlocked, open, area, lang, flags, found, x, areas, dinos, learned, later, done, skills, extra] = L;
   const D0 = Array.isArray(dinos) ? dinos : [];
   const ids = [...nums(unlocked), lang, ...nums(found), ...nums(Array.isArray(later) ? later[0] : []), ...nums((Array.isArray(learned) ? learned : []).map((T) => (Array.isArray(T) ? T[0] : [])))];
   (Array.isArray(areas) ? areas : []).forEach((A) => { if (!Array.isArray(A)) return; const dc = Array.isArray(A[0]) ? A[0] : []; for (let j = 0; j + 2 < dc.length; j += 3) ids.push(dc[j]); if (Array.isArray(A[1])) ids.push(A[1][0], ...nums(A[1][1]), A[1][2]); });
@@ -606,6 +656,7 @@ function fromList(L) {
     ...(Array.isArray(later) ? { sights: (Array.isArray(later[0]) ? later[0] : []).map(fromNum).filter(Boolean), sightAt: later[1] } : {}),
     ...(done === 0 || done === 1 ? { allDone: !!done } : {}),
     ...(Array.isArray(skills) ? { learn: Object.fromEntries(SKILL_IDS.map((k, i) => [k, Number(skills[i]) || 0]).filter(([, n]) => n > 0)) } : {}),
+    ...fromExtra(extra),
     areas: {}, dinos: [],
   };
   (Array.isArray(areas) ? areas : []).forEach((A, i) => {

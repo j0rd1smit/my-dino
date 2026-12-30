@@ -4,12 +4,17 @@
 // under it (it follows the finger), and the counter drops where the finger lifts; a full column wiggles. His counters
 // are yellow, its counters red (one strong colour a side, told apart by a red/green colour-blind child too: the picture
 // inside stays); four in a row lights up with a bold line through it, the rest fades. On his turn the open columns
-// breathe; the idle nudge wiggles the column that helps (C.hint). The dinosaur goes easy and finds his level
-// (src/dino/connect4.js; its record and steps are tic-tac-toe's, src/dino/opponent.js). The table does the rest: whose
-// turn, the feelings, the star, the menu. (#201: review pt3 C1, C2.)
+// breathe; the idle nudge wiggles the column that helps (C.hint). The dinosaur plays at his rung (src/dino/c4-bot.js: from
+// rung 8 it searches, a slice of at most SLICE ms a frame, from the start of its turn through its "hmm": the frame never
+// stutters) and finds his level (src/dino/ladder.js, #189: a loss after a loss steps a rung further down). The table does
+// the rest: whose turn, the feelings, the star, the menu. (#201: review pt3 C1, C2.)
 import * as C from '../../dino/connect4.js';
-import * as O from '../../dino/opponent.js';
+import * as CB from '../../dino/c4-bot.js';
+import { LADDERS } from '../../dino/ladder.js';
 import { el } from '../../ui/dom.js';
+
+const LAD = LADDERS.connect4;
+const SLICE = 8; // ms of its search a frame at most (c4-bot.js think)
 
 const MAX_CELL = 96; // px: a desktop does not get a blown-up phone
 // one strong colour a side (review pt3 C1: two creams, told apart only by the picture inside): his yellow, its red, far
@@ -28,11 +33,13 @@ function counter(T, who) {
 function drop(T, c, who, friend = false) {
   const g = T.g, r = C.landing(g.b, c);
   if (r < 0) return false;
+  if (who === 0 && !friend) { const q = CB.blunders(g.b, c); g.his.bl += q.bl; g.his.dec += q.dec; } // (his blunders, for the ladder: his four or its block missed)
   if (who === 0) { // his move ends its mood: he blocked its four → foiled; he missed his own → phew (play test 2: its feelings during the game)
     const his = C.winning(g.b, 0), its = C.winning(g.b, 1);
     if (its >= 0 && c === its && c !== his) T.feel?.('foiled', null, 0.3); else if (his >= 0 && c !== his) T.feel?.('phew', null, 0.3); else T.feel?.('calm');
   }
   g.b[r * C.COLS + c] = who;
+  g.lastWho = who; // (whose counter fell last: its turn's thinking starts only after his)
   if (who === 0) T.placed?.(g.cols[c], friend); // (his counter is down: his mark locks at once, not at pass(): review 1 F; the column: a hint that showed it, #216; friend: the ladder's last rung dropped it)
   g.moves++;
   const d = counter(T, who);
@@ -141,11 +148,46 @@ function place(T, d, fall) {
   d.style.top = `${y + L.cell * 0.08}px`;
 }
 
-export default {
+/**
+ * Its thinking for this turn: started once its turn has come (his counter down, or its first move), on a copy of the
+ * board; null on his turn or while a counter of its own falls.
+ */
+function thinking(T) {
+  const g = T.g;
+  if (T.turn !== 1 || g.lastWho === 1 || C.over(g.b) || T.root?.dataset.phase === 'end') return null;
+  if (g.think?.at !== g.moves) g.think = { at: g.moves, it: P.think(g.b.slice(), g.rung, T.rnd, { slice: SLICE }), col: null, go: false, acted: false };
+  return g.think;
+}
+
+/** One slice of its thinking, once a frame; its column when done (an open one: a broken search drops in the middle-most open column). */
+function stepThink(T, th) {
+  if (th.frame === T.game.time) return; // (dinoTurn and the tick in one frame: one slice)
+  th.frame = T.game.time;
+  let x;
+  try { x = th.it.next(); } catch (e) { console.warn('connect four: think', e); x = { done: true, value: -1 }; }
+  if (!x.done) return;
+  const open = C.open(T.g.b);
+  th.col = open.includes(x.value) ? x.value : [3, 2, 4, 1, 5, 0, 6].find((c) => open.includes(c)) ?? -1;
+}
+
+/** Its column is chosen: it looks at it (lit), then drops. */
+function act(T, th) {
+  const g = T.g, c = th.col;
+  if (th.acted || c < 0) return;
+  th.acted = true;
+  T.lookAt(g.cols[c]); // (it looks at the column it chooses, then drops)
+  g.cols[c].classList.add('peek');
+  T.after(0.6, () => { if (T.g !== g) return; g.cols[c].classList.remove('peek'); drop(T, c, 1); });
+}
+
+const P = {
   id: 'connect4',
   turns: true,
-  clean: (raw) => (raw && typeof raw === 'object' ? O.cleanTtt(raw) : { ...O.cleanTtt(raw), s: 0 }), // (it starts at its easiest: about even with a child tapping at random)
-  endGame: (m, r, o) => O.endGame(m, r, o),
+  clean: (raw) => LAD.clean(raw), // (it starts at its easiest: rung 0)
+  /** Its looks give its squares away (nervous, eager) on the lower rungs only (ladder.js TELL). */
+  tells: (rung) => LAD.tells(rung),
+  /** His level (ladder.js): the rung it played at, his blunders (a clean win climbs a rung more). */
+  endGame: (m, r, o, T) => LAD.end(m, { r, left: o.left, hold: o.hold, ...T.g?.his }, T.g?.rung ?? LAD.rung(m), Date.now()),
 
   pic(T) {
     const c = document.createElement('canvas'); c.width = c.height = 192;
@@ -163,7 +205,7 @@ export default {
   },
 
   start(T, rec) {
-    const g = { b: C.fresh(), s: O.playSkill(rec), moves: 0, pieces: [], lay: null, hold: null, line: null, breathe: null };
+    const g = { b: C.fresh(), rung: LAD.rung(rec), his: { bl: 0, dec: 0 }, think: null, moves: 0, pieces: [], lay: null, hold: null, line: null, breathe: null };
     g.frame = el('div', 'c4frame'); T.board.append(g.frame);
     g.holes = Array.from({ length: C.COLS * C.ROWS }, () => { const h = el('div', 'c4hole'); g.frame.append(h); return h; });
     g.cols = Array.from({ length: C.COLS }, (_, c) => {
@@ -189,16 +231,27 @@ export default {
     drawLine(T);
   },
 
+  /** Its move is due (after its "hmm"): the column it thought of since its turn began, or as soon as it has one. */
   dinoTurn(T) {
-    const g = T.g, c = C.move(g.b, g.s, T.rnd);
-    T.lookAt(g.cols[c]); // (it looks at the column it chooses, then drops)
-    g.cols[c].classList.add('peek');
-    T.after(0.6, () => { g.cols[c].classList.remove('peek'); drop(T, c, 1); });
+    const g = T.g, th = thinking(T); if (!th) return;
+    th.go = true;
+    if (th.col == null) stepThink(T, th);
+    if (th.col != null) act(T, th);
   },
 
-  /** His turn (not while a counter falls): the open columns breathe, as memory's cards do (review pt3 C2). */
+  /**
+   * Every frame. Its turn: its thinking (one slice a frame, from the start of its turn; at the top rung, thinking past its
+   * "hmm", the thinking face again, silent). His turn (not while a counter falls): the open columns breathe, as memory's
+   * cards do (review pt3 C2).
+   */
   tick(T) {
     const g = T.g; if (!g?.cols) return;
+    const th = thinking(T);
+    if (th && th.col == null) {
+      stepThink(T, th);
+      if (th.col != null && th.go) act(T, th);
+      else if (th.col == null && th.go && T.actor && !T.actor.emote) { T.actor.hush = true; T.actor.play('think', true); }
+    }
     const on = T.turn === 0 && !T.busy && !C.over(g.b), key = on ? C.open(g.b).join() : '';
     if (key === g.breathe) return;
     g.breathe = key;
@@ -226,7 +279,10 @@ export default {
 
   stop(T) { if (T.g?.hold) unhold(T.g); },
 
-  state: (T) => ({ board: [...T.g.b], s: T.g.s, moves: T.g.moves, line: C.lineOf(T.g.b), hold: T.g.hold ? T.g.hold.c : null, breathe: T.g.cols.filter((b) => b.classList.contains('breathe')).map((b) => +b.dataset.c) }),
+  // (its move is called through this object, so a test can script or time it: tools/sim/connect4-play.test.mjs)
+  think: (b, rung, rnd, opts) => CB.think(b, rung, rnd, opts),
+
+  state: (T) => ({ board: [...T.g.b], rung: T.g.rung, his: { ...T.g.his }, thinking: !!T.g.think && T.g.think.col == null, moves: T.g.moves, line: C.lineOf(T.g.b), hold: T.g.hold ? T.g.hold.c : null, breathe: T.g.cols.filter((b) => b.classList.contains('breathe')).map((b) => +b.dataset.c) }),
 
   css: `
 .gtable .g-connect4 .c4frame { position: absolute; background: #2f6fd6; box-shadow: 0 0 0 5px #fff8, 0 8px 18px #0004; pointer-events: none; }
@@ -256,3 +312,5 @@ export default {
 @keyframes c4line { from { clip-path: inset(0 100% 0 0 round 999px); } }
 `,
 };
+
+export default P;

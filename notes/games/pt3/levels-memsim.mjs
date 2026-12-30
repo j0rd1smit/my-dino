@@ -1,6 +1,6 @@
 // Memory: today's dinosaur (src/dino/opponent.js) and the proposed ladder (mem.mjs) against simulated players.
 //   node memsim.mjs            win rates per rung, the never-rules broken per game
-import * as O from '../../../src/dino/opponent.js';
+import * as O from './levels-old.mjs';
 import * as M from './levels-mem.mjs';
 
 // Players (assumptions, not measurements): pr = chance a card he sees goes into memory at all; span = turns it is sure;
