@@ -2753,19 +2753,34 @@ export class Decor {
   }
 
   _turn(it) {
-    if (it.obj.userData.alongRim && !it.far) { // (the slide: its length along the fence, so both ends stay in the park; seen from the side where it can be)
-      const b = this.game.world.bounds, nx = it.pos.x / (b.rx * b.rx), nz = it.pos.z / (b.rz * b.rz);
-      let tx = -nz, tz = nx;
-      if (tx < 0 || (Math.abs(tx) < 1e-6 && tz > 0)) { tx = -tx; tz = -tz; }
-      if (Math.hypot(tx, tz) < 1e-9) { tx = 1; tz = 0; } // (in the very middle: across the picture)
-      it.obj.rotation.y = Math.atan2(-tz, tx);
-      return;
-    }
+    // (a row of parts standing inside, the stepping stones' 2.8 m: turned a little towards the middle like the rest, unless
+    // an end would stick out through the fence, as in a one-dinosaur park in 50 of 200 placings (the #207 review); then
+    // along the fence like the slide)
+    if (it.obj.userData.spots && it.inside && !it.far && !this._rowFits(it, it.far ? 0 : Math.atan2(-it.pos.x, -it.pos.z + 0.01) * 0.5)) return this._alongRim(it);
+    if (it.obj.userData.alongRim && !it.far) return this._alongRim(it);
     if (it.obj.userData.branchIn && !it.far && Math.hypot(it.pos.x, it.pos.z) > 0.3) { // (the fruit tree: its branch, along its own x, held out into the park, where the Therizinosaurus can stand under it; turned a little towards the middle it pointed at the fence on the right half, review 27 Dec 2026)
       it.obj.rotation.y = Math.atan2(it.pos.z, -it.pos.x);
       return;
     }
     it.obj.rotation.y = it.far ? 0 : Math.atan2(-it.pos.x, -it.pos.z + 0.01) * 0.5; // a little towards the middle
+  }
+
+  /** Its length along the fence, so both ends stay in the park; seen from the side where it can be (the slide). */
+  _alongRim(it) {
+    const b = this.game.world.bounds, nx = it.pos.x / (b.rx * b.rx), nz = it.pos.z / (b.rz * b.rz);
+    let tx = -nz, tz = nx;
+    if (tx < 0 || (Math.abs(tx) < 1e-6 && tz > 0)) { tx = -tx; tz = -tz; }
+    if (Math.hypot(tx, tz) < 1e-9) { tx = 1; tz = 0; } // (in the very middle: across the picture)
+    it.obj.rotation.y = Math.atan2(-tz, tx);
+  }
+
+  /** Every part of a row (userData.spots, its own x and z) inside the fence when turned by ry (a part's own radius in). */
+  _rowFits(it, ry) {
+    const b = this.game.world.bounds, c = Math.cos(ry), s = Math.sin(ry), r = it.obj.userData.pickR ?? 0.3;
+    return it.obj.userData.spots.every(([x, z]) => {
+      const wx = it.pos.x + x * c + z * s, wz = it.pos.z - x * s + z * c;
+      return (wx / Math.max(0.5, b.rx - r)) ** 2 + (wz / Math.max(0.5, b.rz - r)) ** 2 <= 1;
+    });
   }
 
   /**

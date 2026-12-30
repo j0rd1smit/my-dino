@@ -124,6 +124,28 @@ for (const seed of seeds()) {
 check(`…in a crowded park (8 or 11 other decorations, #207): a visit starts only from a spot free of decorations, every one that starts ends with its last hop (none gives up), and that hop lands outside them (${crowd.length} parks; ${crowd.filter((r) => r.go).length} went)`,
   crowd.length === 4 * seeds().length && crowd.every((r) => !r.go || (r.went && !r.inDecor && !r.offIn)) && crowd.filter((r) => r.go).length >= crowd.length / 2, crowd.filter((r) => r.go && !(r.went && !r.inDecor && !r.offIn)));
 
+// …and the game's own placing keeps every stone inside the fence (#207's review: the row, turned a little towards the
+// middle, stuck an end out in a one-dinosaur park in 50 of 200 placings; now such a row lies along the fence). 30
+// placings a seed among 0–11 others.
+const rim = [];
+for (const seed of seeds()) {
+  const sp = 'dilophosaurus', F = SPECIES[sp].favourite;
+  const H = await makeGame({ save: save(sp, seed), seed, params: 'calm=weather,games' }), { G, until } = H, b = G.world.bounds;
+  G.wishes.off = true; G._checkMeter = () => {};
+  until(() => G.mode === 'play' && !G.rewards.active && G.arrivals.length === 0, 20);
+  for (let k = 0; k < 30; k++) {
+    for (const o of [...G.decor.list]) G.decor._drop(o);
+    const ids = OTHER.slice().sort(() => Math.random() - 0.5).slice(0, Math.floor(Math.random() * 12));
+    ids.splice(Math.floor(Math.random() * (ids.length + 1)), 0, F);
+    for (const id of ids) G.decor.add(id);
+    const it = G.decor.list.find((d) => d.id === F), r = it.obj.rotation.y, c = Math.cos(r), sn = Math.sin(r);
+    const worst = Math.max(...it.obj.userData.spots.map(([x, z]) => Math.hypot((it.pos.x + c * x + sn * z) / b.rx, (it.pos.z - sn * x + c * z) / b.rz)));
+    rim.push({ seed, k, n: ids.length - 1, worst: r2(worst) });
+  }
+}
+check(`…and the game's own placing keeps every stone inside the fence, in a one-dinosaur park too (#207's review; ${rim.length} placings)`,
+  rim.every((x) => x.worst < 1), rim.filter((x) => x.worst >= 1));
+
 const bad = rows.filter((r) => !r.ok);
 check(`favourite things (#126, #203): with a nest where it would stand, every species (${SPECIES_IDS.length}) stands on another side and still uses its thing, or does not go now; never into the nest (${rows.length} parks; ${rows.filter((r) => r.noSpot).length} with no other side)`,
   rows.length === SPECIES_IDS.length * seeds().length && !bad.length, bad.length ? bad : rows.filter((r) => r.noSpot));

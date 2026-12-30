@@ -97,6 +97,9 @@ function stonesOff(G, a, it, dir) {
   const ax = axisOf(it), last = stoneAt(it, dir > 0 ? STONES.n - 1 : 0), side = new V3(ax.z, 0, -ax.x), on = STONES.gap + a.radius;
   const spots = [[on, 0], [on * 0.8, 0.6], [on * 0.8, -0.6], [on * 1.5, 0], [0, STONES.r + a.radius], [0, -(STONES.r + a.radius)]]
     .map(([f, l]) => G.world.clamp(last.clone().addScaledVector(ax, dir * f).addScaledVector(side, l), a.radius * 0.6));
+  // (and towards the park's middle, never pulled in by the fence: a row along the fence points at its ring neighbours)
+  const mid = new V3(-last.x, 0, -last.z);
+  if (mid.lengthSq() > 0.01) { mid.normalize(); for (const k of [on, on * 1.5]) spots.push(G.world.clamp(last.clone().addScaledVector(mid, k), a.radius * 0.6)); }
   // (not in a decoration either, #207: a crowded park sent 18 of 37 hops into one. Every spot in one: the same spots moved
   // out to the decoration's edge, a hop of another length. Best clear of them and a real hop away from the row (the
   // fence pulls spots in, sometimes back between the stones: its review); else within reach of one's edge; none of those

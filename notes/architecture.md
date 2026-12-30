@@ -524,7 +524,9 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
    and the hop off the far end goes on or to a side, never into one: `stonesOff`, #203. Decorations too, #207: the
    ring puts a crowded park's neighbours at the row's ends, so the start may step further back or aside, and with no
    start free of them there is no visit (it could only push at one and give up after 16 s); the hop off may land at a
-   decoration's edge instead), and the fruit tree's act drives the decoration (`userData.pull` 0 … 1 bends the
+   decoration's edge or towards the park's middle instead. Best of all a start in front of the end and a hop clear of
+   the row: first choices, not rules, so no visit is lost. The row itself is turned along the fence when the usual turn
+   a little towards the middle would put an end stone outside it: `Decor._rowFits`, like the slide's `_alongRim`), and the fruit tree's act drives the decoration (`userData.pull` 0 … 1 bends the
    branch down; `null` lets it spring back, so `end` clears it). A decoration of several parts in a row can list
    `userData.spots` ([x, z] in its own space): `Decor.pick` tests a ball round each instead of one round the middle
    (one big ball for the row stole taps meant for its neighbours). The tap passes its ray on (`Decor.poke(it, ray)`,
