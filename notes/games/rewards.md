@@ -1,6 +1,7 @@
 # What the games pay: one design for stars and growth (#217, decided by the owner)
 
-30 Dec 2026. Nothing here is built yet. It brings together what was already proposed in `pt3/economy.md` part 2, the
+30 Dec 2026. **The cap on growth and the game wishes are built** (with the release, #191 phase 2: "What was built", at
+the end); the prizes after ten games are not yet. It brings together what was already proposed in `pt3/economy.md` part 2, the
 owner's answers since then (#180, #186, #214), and the release (`pt3/release.md`, #191). **The owner said yes to all four
 questions the same day**, with one change: a game's prize comes after **10** games of that kind played well, not 3
 ("Decided", at the end).
@@ -74,3 +75,35 @@ As `pt3/economy.md` "What to build" items 1–4, plus: `_payStar` pays growth on
 through the "played well" gate of #214. Node checks: the 4th free game pays nothing; a wish done refills the cap; a game
 wish pays once, to the dinosaur that asked; a game below the threshold pays nothing, also when a dinosaur asked for it
 (the wish runs on); two hours at the table bring no egg closer.
+
+## What was built (30 Dec 2026, #191 phase 2)
+
+- **The cap covers growth** (`Table._payStar`, `src/scenes/table.js`): a finished game played well pays the friend a star
+  and a growth point while `save.games.stars` (3, `GAME_STARS`, `null` = full) allows, and nothing at all once it is 0.
+  Every pay still goes through the "played well" gate (#214: the callers' `sig.star`).
+- **Game wishes** (`src/dino/wishes.js`, kind `'game'`, item the table's game id): `_can('game')` only in his own park
+  (not the lab), with the table there, `GAME_WISH_IN` = 120 s into the visit (`sessT`), `GAME_WISH_GAP` = 600 s of park
+  play (`save.playT`) since the last (`save.games.wishAt`, set when one starts), with no nest pending in this area, the
+  games button there (`gamesOn`) and the director free for the table (`STAGE.table`: not at night, no box flying or
+  waiting, not on the way elsewhere, no scene or show); then, when a dinosaur's next wish is picked (never over a sleepy
+  one), one in ten (`GAME_WISH_P`) is a game wish. Never the game asked for last (`save.games.wishK`): when that is the
+  only picture ready (a page's first minute: one picture a call), no game wish that time. Back after ten minutes away is
+  a new visit (`Game.newVisit`: `sessT` from 0, so its first 2 minutes again; the sleepy wish's minute too). The bubble shows the game's menu picture (`Table.giftPic`; made one a call, used once a second
+  old, as the bubble keeps the picture it was first drawn with). Acting it out: a chirp and a hop, and the games button
+  wiggles (`hud.nudgeGames`); the coach's quiet-moment hand on the games button (`table:wish#…`, skill `table`) while
+  that is not learned. A tap on the bubble: `G.openTable(a, 'wish')`: the table opens with that dinosaur seated, the
+  asked game's picture glowing gold (`.ggame.ask`, `Table.asked`; the "again" glow left off). The wish rests at the table
+  and in the asker's close-up, where it cannot be answered (as a sleepy or a decoration wish, #135: no bubble, its time
+  standing still); it ages and acts only in the park and in other close-ups.
+- **Paid once, to the one that asked** (`Table._payGame`): a finished game played well whose kind is the friend's game
+  wish ends the wish (`wishes.did`): its star and 2 growth (×`BABY_RATE` for a baby), the cap refilled (`Wishes._pay`),
+  instead of the game's own star. Hide and seek: `HideSeek._end` (its friend is the one he played with; `sig.wish`).
+  Below the threshold, left early or played at random: nothing, and the wish waits in the park with its bubble. Another
+  game than the one asked for pays its own star (the cap) and the wish runs on.
+- **Checks**: `tools/sim/game-wish.test.mjs` (when one may come, each guard; bubble → table → pay; left early and mashed:
+  nothing; hide and seek left, played badly, played well; another game; the close-up; the cap 1/1/0 1/1/0 1/1/0 0/0/0 and
+  the refill; two hours at the table: every egg clock as it was, 3 growth and 3 stars). Pace: `tools/pace.mjs` answers
+  them (the table opened from the bubble, 60–120 s there, then the game's end as a stub) and plays free games (one
+  table visit in three it starts itself, one game, paid as a game played well); numbers in `notes/game-loop.md`, "The
+  games".
+- Not built: the prizes after ten games of a kind played well (decision 3).

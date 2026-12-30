@@ -1,7 +1,8 @@
-// The first games of memory and tic-tac-toe show his one move (#196, review pt3 cross-game 5): on his turn the coach's
-// hand taps a card (memory) or a square (tic-tac-toe), soon after the turn opens, until he has done it himself twice
-// (coach skills 'card', 'square', as who is it's dig); then never again. The friend's help (the hint ladder's last rung,
-// #192) does not count: he did not do it.
+// The first games of memory and tic-tac-toe show his one move (#196, review pt3 cross-game 5; #191): on his turn the
+// coach's hand taps a square (tic-tac-toe) soon after the turn opens, or a card 3 s into it (memory) and, once he has
+// turned one, at once a second (never the partner of the one up: the move, not the answer), until he has done it himself
+// twice (coach skills 'card': two turns of two cards, 'square': two squares; as who is it's dig); then never again. The
+// friend's help (the hint ladder's last rung, #192) does not count: he did not do it.
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { seeds } from './lib-play.mjs';
@@ -41,25 +42,37 @@ for (const seed of seeds()) for (const [k, skill] of [['memory', 'card'], ['ttt'
   if (!H) { rows.push({ ...r, missing: 'table' }); continue; }
   const { G, until, step } = H, T = G.table, C = G.coach;
   const things = () => (k === 'memory' ? T.g.cards.filter((c, i) => !T.g.gone[i] && !c.classList.contains('up')) : T.g.cells.filter((_, i) => T.g.b[i] == null));
-  // his first turn: the hand comes soon, on one of his things
+  const n = () => G.save.learn?.[skill] ?? 0;
+  // his first turn: the hand comes soon (memory: 3 s in), on one of his things
   T.start(k); boxes(T);
   if (!until(() => ready(T, k), 30)) { rows.push({ ...r, missing: 'his turn' }); continue; }
   const t0 = G.time;
-  r.first = until(() => C.cur?.key === skill, 4) ? +(G.time - t0).toFixed(1) : null;
+  r.first = until(() => C.cur?.skill === skill, 5) ? +(G.time - t0).toFixed(1) : null;
   r.on = C.cur?.at?.el && things().includes(C.cur.at.el);
-  // he does it: the hand goes, one done
+  // he does it: the hand goes (tic-tac-toe: one done; memory: his first card, nothing counted yet)
   T.palmUntil = 0; tap(H, C.cur?.at?.el ?? things()[0]); step(0.2);
-  r.gone = C.cur?.key !== skill; r.n1 = G.save.learn?.[skill] ?? 0;
-  // the second time (memory: his second card; tic-tac-toe: his next turn): learned
+  r.gone = C.cur?.skill !== skill; r.n1 = n();
+  if (k === 'memory') {
+    // his second card: the hand at once on another face-down card, never the partner of the one up; turned, one done
+    const t1 = G.time, up = T.g.up[0];
+    r.second = until(() => C.cur?.skill === skill, 3) ? +(G.time - t1).toFixed(1) : null;
+    const el = C.cur?.at?.el, i = el ? +el.dataset.i : -1;
+    r.notMate = i >= 0 && i !== up && T.g.faces[i] !== T.g.faces[up] && things().includes(el);
+    T.palmUntil = 0; tap(H, el ?? things()[0]); step(0.3);
+    r.n1b = n();
+  }
+  // the second time (memory: his next turn, two cards; tic-tac-toe: his next turn): learned
   step(1.6);
-  until(() => ready(T, k) && things().length > 0, 30);
+  until(() => ready(T, k) && things().length > 1, 30);
   T.palmUntil = 0; tap(H, things()[0]); step(0.3);
-  r.n2 = G.save.learn?.[skill] ?? 0; r.learned = C.learned(skill);
+  if (k === 'memory') { T.palmUntil = 0; tap(H, things()[0]); step(0.3); }
+  r.n2 = n(); r.learned = C.learned(skill);
   // a new game: no hand on his turn any more
   T.showMenu(); T.palmUntil = 0; T.start(k); boxes(T);
   until(() => ready(T, k), 30);
-  r.later = until(() => C.cur?.key === skill, 6);
-  r.ok = r.first != null && r.first <= 2 && r.on && r.gone && r.n1 === 1 && r.n2 === 2 && r.learned && !r.later;
+  r.later = until(() => C.cur?.skill === skill, 6);
+  r.ok = r.first != null && (k === 'memory' ? r.first >= 2.5 && r.first <= 3.6 && r.n1 === 0 && r.second != null && r.second <= 1.5 && r.notMate && r.n1b === 1 : r.first <= 2 && r.n1 === 1)
+    && r.on && r.gone && r.n2 === 2 && r.learned && !r.later;
   rows.push(r);
 }
 // the friend's help does not teach him: memory untouched until the ladder's last rung turns a pair for him
@@ -70,13 +83,13 @@ for (const seed of seeds()) {
   T.start('memory'); boxes(T);
   if (!until(() => ready(T, 'memory'), 30)) { helped.push({ ...r, missing: 'his turn' }); continue; }
   const s0 = T.g.score[0];
-  r.hand = until(() => C.cur?.key === 'card', 4);
+  r.hand = until(() => C.cur?.skill === 'card', 5);
   r.pair = until(() => T.g.score[0] === s0 + 1, 90);
   r.n = G.save.learn?.card ?? 0;
   r.ok = r.hand && r.pair && r.n === 0 && !C.learned('card');
   helped.push(r);
 }
-check('the first games of memory and tic-tac-toe: on his turn the hand taps a card or a square within 2 s; done by him it goes; learned after twice, then no hand in the next game',
+check('the first games of memory and tic-tac-toe: on his turn the hand taps a square within 2 s, a card 3 s in and his second card at once (never the partner); done by him it goes; learned after two squares or two turns, then no hand in the next game',
   rows.length === seeds().length * 2 && rows.every((x) => x.ok), rows);
 check('the first games of memory: a pair the friend turned with him (the hint ladder\'s last rung) does not count as his: the hand still has to teach it',
   helped.length === seeds().length && helped.every((x) => x.ok), helped);

@@ -48,6 +48,10 @@ of the plan in `README.md`).
   2b: it teaches the game, not the answer; before 30 Dec 2026 a game it showed could not move him up). A piece he **drags** into its
   place counts for the lesson (`coach.done('jigsaw')`); one the friend walked over that he only tapped in does not.
   Learned after two: no hand any more, in any game (the grown-ups' "show the hints again" brings it back).
+  **Again** (#191, release.md section 3): the glide comes back 8 s after it went while no piece went in (`showHow`'s
+  gaps 0, 8, 8, 12, 16 s), and 8 s after each piece placed (`HOW_AGAIN`, a key a piece: `g.since`, the time since the last
+  piece, is the jigsaw's own progress clock); never while the table's hint ladder is on (`T.lad.on`: it alone). These
+  apply in the lab too (they change no rule of the game). Checked: `jigsaw-lab.test.mjs` parts `coach` and `again`.
 - **A sliding piece can be caught** (#201, review pt3 J3: the finger used to be ignored): a finger on a piece that is
   sliding (off the frame, or walked over by the friend) takes it where it is drawn at that moment (`slidAt`: the slide's
   ease-in-out on the game's clock), and it is dropped as any other piece; only tapped, it goes on to where it was sliding

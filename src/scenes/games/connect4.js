@@ -13,6 +13,7 @@ import * as CB from '../../dino/c4-bot.js';
 import { LADDERS } from '../../dino/ladder.js';
 import { el } from '../../ui/dom.js';
 
+const C4 = C; // (the rules, where `C` is the coach)
 const LAD = LADDERS.connect4;
 const SLICE = 8; // ms of its search a frame at most (c4-bot.js think)
 
@@ -40,6 +41,7 @@ function drop(T, c, who, friend = false) {
   }
   g.b[r * C.COLS + c] = who;
   g.lastWho = who; // (whose counter fell last: its turn's thinking starts only after his)
+  if (who === 0 && !friend && g.shownAt?.c === c && g.shownAt.move === T.moveNo) T.shown?.(); // (the column the first games' hand showed this turn: his level holds, #191)
   if (who === 0) T.placed?.(g.cols[c], friend); // (his counter is down: his mark locks at once, not at pass(): review 1 F; the column: a hint that showed it, #216; friend: the ladder's last rung dropped it)
   g.moves++;
   const d = counter(T, who);
@@ -281,6 +283,22 @@ const P = {
 
   // (its move is called through this object, so a test can script or time it: tools/sim/connect4-play.test.mjs)
   think: (b, rung, rnd, opts) => CB.think(b, rung, rnd, opts),
+
+  /**
+   * His first two games in his park (#191, notes/games/pt3/release.md 3): on his first turn a hand taps the middle column;
+   * with three of his in a row and the fourth free, after 4 s of his turn a hand on that column (a key a turn). Learned
+   * after two finished games (the table counts `lesson`); never a hint for his level (#211): the table never hears of it.
+   */
+  how(T) {
+    const C = T.game.coach, k = 'gFour', g = T.g;
+    if (!C || !g?.cols) return;
+    if (T.turn !== 0 || T.busy || T.root.dataset.phase === 'end' || C4.over(g.b) || T.lad?.on) { if (C.cur?.skill === k) C.hide(k); return; } // (the hint ladder on: its hints alone)
+    if (!T.teach || C.learned(k)) return;
+    const mid = C4.COLS >> 1, win = C4.winning(g.b, 0), first = !g.b.some((v) => v === 0) && C4.landing(g.b, mid) >= 0;
+    if (first) C._want(k, { key: 'gFour:first', at: { el: g.cols[mid], dy: 0.3 }, gesture: 'tap', prio: 90, when: () => !T.lad?.on && !g.hold });
+    else if (win >= 0) C._want(k, { key: `gFour:${T.moveNo}`, at: { el: g.cols[win], dy: 0.3 }, gesture: 'tap', prio: 90, gaps: [4, 8, 12, 16, 24], when: () => !T.lad?.on && !g.hold, onShow: () => { g.shownAt = { c: win, move: T.moveNo }; } }); // (shown: his counter there this turn holds his level, Table.shown)
+  },
+  lesson: 'gFour',
 
   state: (T) => ({ board: [...T.g.b], rung: T.g.rung, his: { ...T.g.his }, thinking: !!T.g.think && T.g.think.col == null, moves: T.g.moves, line: C.lineOf(T.g.b), hold: T.g.hold ? T.g.hold.c : null, breathe: T.g.cols.filter((b) => b.classList.contains('breathe')).map((b) => +b.dataset.c) }),
 

@@ -4,7 +4,7 @@
 // Shape (see notes/architecture.md):
 // { v, area, dinos:[{id, sp, seed, xp, area, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster, shown?, tricks, learn, trickNew?, babyAt?}],
 //   areas:{ valley:{decor:[{id, u, v}], pending:{kind, sp, id?}|null}, beach:{…}, … },
-//   nextId, stars, rewards, unlocked:[ids], open:{button: true}, found:[sight ids], sights:[ids], sightAt, learn:{skill: n}, tips:{trick, photo}, night, flowers, twoBabies?, …,
+//   nextId, stars, rewards, unlocked:[ids], open:{button: true}, found:[sight ids], sights:[ids], sightAt, learn:{skill: n}, tips:{trick, photo}, night, flowers, twoBabies?, gameAt?, …,
 //   settings:{lang,sound,music,voice,mic,ouch,poop,sideways}, t, w }   (w: id of the write, see storeSave)
 // `area`: the place he is in. The places are areas, each with room for AREA_ROOM dinosaurs
 // (notes/game-loop.md, "Areas"): a dinosaur lives in one, the decorations and a waiting present belong to one.
@@ -51,8 +51,9 @@ export const areasOwned = (s) => AREA_IDS.filter((id) => id === 'valley' || (s.u
 /**
  * Buttons that arrive one at a time in a new game (notes/game-loop.md, "When things arrive").
  * `wash`: the sponge, which stays in the close-up's care pocket once a dinosaur has been muddy (#72).
+ * `games`: the games table's button, with the first game (#191). APPEND ONLY: the transfer link carries them as bits.
  */
-export const OPEN_KEYS = ['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call', 'wash', 'whistle'];
+export const OPEN_KEYS = ['food', 'visit', 'toys', 'night', 'look', 'dress', 'place', 'album', 'call', 'wash', 'whistle', 'games'];
 /**
  * The sights that arrive one at a time as he plays (#109; world/sights.js has their models and the clock), in the
  * order they are offered. APPEND ONLY: `save.sights` keeps the ids that have arrived, and sanitize drops any other.
@@ -67,7 +68,9 @@ export const LATER_SIGHTS = ['quetzalcoatlus', 'geyser', 'gallimimus', 'butterfl
  */
 export const SKILL_IDS = ['present', 'feed', 'pick', 'toys', 'place', 'moon', 'pet', 'door', 'scrub', 'close', 'look', 'lookPan', 'lookFind',
   'sun', 'poop', 'water', 'seesaw', 'whistle', 'callFace', 'area', 'nest', 'album', 'ptero', 'plesio', 'dig', 'song', 'spot',
-  'card', 'square', 'jigsaw']; // (the games table's first games: copy the song, spot the difference, memory's card, tic-tac-toe's square, the jigsaw's drag, #195, #196)
+  'card', 'square', 'jigsaw', // (the games table's first games: copy the song, spot the difference, memory's card, tic-tac-toe's square, the jigsaw's drag, #195, #196)
+  'table', 'gamePick', // (the games released, #191: the games button opened, a game picked from the table's menu)
+  'gWhois', 'gHide', 'gTtt', 'gFour']; // (#191: the first-game lessons of who is it, hide and seek, tic-tac-toe's line, connect four)
 /** The `tips` counters that stay (not hints: `trick` lets trick wishes come, `photo` says "Cheese!" the first times). */
 const TIPS_KEPT = ['trick', 'photo'];
 
@@ -263,7 +266,7 @@ export function freshSave() {
  * never the names below: what older formats used and migrations took away, what the writer sets itself, and the
  * optional fields this game checks and leaves out when they are wrong.
  */
-const SKIP = new Set(['v', 'w', 'theme', 'decor', 'pending', 'know', 'in', 'since', 'allDone', 'sleepy', 'shown', 'trickNew', 'photos', 'holT', 'babyAt', 'twoBabies']); // (holT: the holiday day record, src/holidays.js; photos: a save file carries them beside the save, #19; babyAt, twoBabies: #186)
+const SKIP = new Set(['v', 'w', 'theme', 'decor', 'pending', 'know', 'in', 'since', 'allDone', 'sleepy', 'shown', 'trickNew', 'photos', 'holT', 'babyAt', 'twoBabies', 'gameAt']); // (holT: the holiday day record, src/holidays.js; photos: a save file carries them beside the save, #19; babyAt, twoBabies: #186; gameAt: #191)
 const keepUnknown = (to, from) => {
   let n = 0;
   for (const [k, x] of Object.entries(from)) {
@@ -364,6 +367,10 @@ export function sanitize(raw) {
   if (raw.eggAt != null && Number.isFinite(+raw.eggAt)) s.eggAt = Math.min(s.playT, Math.max(0, +raw.eggAt));
   // the park keeps two babies (#186, Game's eggRule; optional, no version): set when a second baby's nest was sent (Game._checkMeter). Only `true` is kept
   if (raw.twoBabies === true) s.twoBabies = true;
+  // the playT the last game came at (#191, ladder.js gameDue; optional, no version): the next waits GAME_EVERY minutes of
+  // play after it. Only a real number, put within 0 … playT (past playT: it just came). A save without it (from before the
+  // games, or from a link, which does not carry it) waits for nothing: its next game comes with the next box that may bring one
+  if (typeof raw.gameAt === 'number' && Number.isFinite(raw.gameAt)) s.gameAt = Math.min(s.playT, Math.max(0, raw.gameAt));
   // how many of the first wishes have been asked; a park that already has its first buttons is past them
   s.intro = Number.isFinite(+raw.intro) ? Math.max(0, Math.min(9, +raw.intro)) : (s.open.food && s.open.toys && s.open.visit ? 9 : 0);
   s.dayT = Math.max(0, Math.min(1e5, Number(raw.dayT) || 0)); // how long the day has lasted (it goes on across visits)
@@ -538,6 +545,7 @@ export const LINK_IDS = [
   'hotairballoon', 'backpack', 'conch', 'bowling', 'toadstool', 'carousel', 'moustache', 'lighthouse', 'fairylights', 'hardhat', 'ballpit', 'digger', // (the longer ladder's second wave, rungs 73–84, December 2026)
   'dilophosaurus', 'therizinosaurus', 'stones', 'fruittree', // (December 2026, the second wave of species and their favourite things)
   'skigoggles', 'island', 'tutu', 'treasure', 'knight', 'snowglobe', // (the third wave, rungs 85–90, December 2026: the sixth place among them)
+  'memory', 'whois', 'hideseek', 'tictactoe', 'jigsaw', 'spotdiff', 'song', 'fourrow', // (the games, ladder.js GAME_ORDER, #191)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);

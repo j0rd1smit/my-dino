@@ -39,7 +39,9 @@ function tapCard(T, i) {
   if (T.kind !== 'memory' || T.palm()) return;
   if (T.busy || T.turn !== 0 || g.gone[i] || T.g.up.includes(i)) { if (!g.gone[i]) T.nope(T.g.cards[i]); return; }
   T.idle = 0;
-  T.game.coach?.done('card'); // (he turned it himself: the first games' hand, #196)
+  // (the first games' hand, #196, #191: his turn of two cards is the move it teaches, counted when he turns the second
+  // himself; his first one only ends the hand that showed it, the next one shows the second card)
+  if (T.g.up.length === 1) T.game.coach?.done('card'); else T.game.coach?.hide('card');
   hisCard(T, i);
 }
 
@@ -115,6 +117,7 @@ function settle(T, who, silly = false) {
 function dinoCards(T) {
   if (!T.root || T.kind !== 'memory' || !T.actor) return;
   const g = T.g;
+  if (g.demo) { g.demo = false; demoCards(T); return; } // (his first game: it shows a pair, #191)
   const [a, b] = M.think(view(g), g.M, g.rung, T.rnd);
   T.lookAt(T.g.cards[a]); // (its "hmm" is the thinking face's, at the start of its turn)
   T.point(T.g.cards[a], () => {
@@ -125,6 +128,31 @@ function dinoCards(T) {
     T.after(knew ? 0.75 : 1.0, () => { T.lookAt(T.g.cards[b]); T.point(T.g.cards[b], () => { M.flip(T, b, true); T.game.audio.sfx('tap', { gain: 0.5 }); T.g.up = [a, b]; M.settle(T, 1, silly); }); });
   });
 }
+
+/**
+ * His first game of memory in his park (#191, notes/games/pt3/release.md 3): the dinosaur goes first and turns a pair,
+ * slowly (its footprint stays on each card longer, a pause between them), so he sees what a pair does before his own
+ * first turn: the name is said, the two cards go to its pile (settle: the bot sees both), and at the take-turns rungs
+ * (0–1, a first game's) the turn is his at once; from rung 2 a pair is another go. No dice: the pair nearest the middle.
+ */
+function demoCards(T) {
+  const g = T.g, n = g.cards.length, mid = (n - 1) / 2;
+  const free = g.faces.map((_, i) => i).filter((i) => !g.gone[i]);
+  const a = free.reduce((m, i) => (Math.abs(i - mid) < Math.abs(m - mid) ? i : m), free[0]);
+  const b = g.faces.findIndex((f, j) => j !== a && f === g.faces[a] && !g.gone[j]);
+  if (a == null || b < 0) { dinoCards(T); return; }
+  T.lookAt(g.cards[a]);
+  T.point(g.cards[a], () => {
+    if (T.g !== g) return;
+    M.flip(T, a, true); T.game.audio.sfx('tap', { gain: 0.5 });
+    T.after(1.4, () => {
+      if (T.g !== g) return;
+      T.lookAt(g.cards[b]);
+      T.point(g.cards[b], () => { if (T.g !== g) return; M.flip(T, b, true); T.game.audio.sfx('tap', { gain: 0.5 }); g.up = [a, b]; M.settle(T, 1); }, DEMO_HOLD);
+    });
+  }, DEMO_HOLD);
+}
+const DEMO_HOLD = 1.3; // s: its footprint on a card of the first game's pair (its usual turn: 0.6)
 
 const M = {
   id: 'memory',
@@ -171,6 +199,9 @@ const M = {
     });
     g.up = []; // (the cards face up now: two at most)
     g.turnNo = 0; g.hisRun = 0; g.danger = null; // (turns of two cards; his pairs in a row; the pair its miss gave away)
+    // (his first game in his park, #191: it goes first and shows a pair, demoCards; the next game is his to start, endGame
+    // turns it about. Not when he knows the game: the hand learned on another tablet, or memory played in the lab days)
+    if (T.teach && !(rec.won + rec.lost + rec.tied + rec.left) && !G.coach?.learned('card')) { rec.childFirst = false; g.demo = true; }
     return g;
   },
 
@@ -200,17 +231,24 @@ const M = {
   hisTurn(T) { if (!T.actor?.mood && T.g.gone.filter((x) => !x).length <= 4 && Math.abs(T.g.score[0] - T.g.score[1]) <= 1) T.feel('eager'); },
 
   /**
-   * The first games (#196): on his turn the coach's hand shows his one move (turn a card), on a card in the middle of the
-   * board, until he has done it himself twice (coach skill 'card'; the friend's help does not count). The hand goes when
-   * his turn does. (Then the hint ladder, which waits 20 s, as always.)
+   * The first games (#196, #191): on his turn the coach's hand shows his one move, a turn of two cards: 3 s into his turn
+   * it taps a face-down card in the middle of the board, and once he has turned one, at once another (never the partner
+   * of the one up: the hand teaches the move, not the answer, #211). Learned after his first two turns done himself (coach
+   * skill 'card'; the friend's help does not count). The hand goes when his turn does, and while the hint ladder is on.
    */
   how(T) {
     const C = T.game.coach, k = 'card';
     if (!C || C.learned(k)) return;
-    if (T.turn !== 0 || T.busy || T.root.dataset.phase === 'end') { if (C.cur?.skill === k) C.hide(k); return; }
-    const g = T.g, ok = (c) => c?.isConnected && !g.gone[+c.dataset.i] && !T.g.up.includes(+c.dataset.i);
-    if (!ok(g.howEl)) { const list = T.g.cards.filter((_, i) => !g.gone[i] && !T.g.up.includes(i)); g.howEl = list[Math.floor(list.length / 2)] ?? null; }
-    if (g.howEl) C._want(k, { key: k, at: { el: g.howEl, dy: 0.4 }, gesture: 'tap', prio: 90 }); // (its finger well on it)
+    if (T.turn !== 0 || T.busy || T.root.dataset.phase === 'end' || T.lad?.on) { if (C.cur?.skill === k) C.hide(k); return; } // (the hint ladder on: its hints alone, one thing pointing at a time)
+    const g = T.g, up = g.up.length, mate = (i) => up && i !== g.up[0] && g.faces[i] === g.faces[g.up[0]];
+    const ok = (c) => c?.isConnected && !g.gone[+c.dataset.i] && !g.up.includes(+c.dataset.i) && !mate(+c.dataset.i);
+    if (!ok(g.howEl)) {
+      const all = g.cards.filter((_, i) => !g.gone[i] && !g.up.includes(i)), list = all.filter((c) => !mate(+c.dataset.i));
+      const pool = list.length ? list : all;
+      g.howEl = pool[Math.floor(pool.length / 2)] ?? null;
+    }
+    // (a key a turn and card: his first card 3 s into his turn, the skill's first gap; his second as the next step of the move)
+    if (g.howEl) C._want(k, { key: `card:${g.turnNo}:${up}`, at: { el: g.howEl, dy: 0.4 }, gesture: 'tap', prio: 90, when: () => !T.lad?.on, ...(up ? { move: true, gaps: [0.8, 4, 8, 12, 16] } : {}) }); // (its finger well on it)
   },
 
   /** The score so far (1 he leads or won, −1 it, 0 even): a game he leaves while behind counts as a loss (ladder.js). */

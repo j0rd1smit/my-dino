@@ -8,6 +8,7 @@ import { resolvePalette, mulberry32 } from '../dino/skin.js';
 import { outfitPreview, OUTFITS } from '../dino/outfits.js';
 import { makeDecor, DECOR_IDS } from '../world/decor.js';
 import { makeItemMesh, TOY_IDS } from '../world/items.js';
+import { isGame } from '../ladder.js';
 
 const V3 = THREE.Vector3;
 const hex = (h) => '#' + (h >>> 0).toString(16).padStart(6, '0').slice(-6);
@@ -412,8 +413,8 @@ export class RewardScene {
       holder.add(obj);
       holder.userData.k = (OUTFITS[id] || id === 'look' ? 0.75 : this.gift.big ? 1.45 : 1.1) / Math.max(size.x, size.y, size.z);
       obj = holder;
-    } else if (id) {
-      const tex = new THREE.CanvasTexture(G.icons.theme(id)); tex.colorSpace = THREE.SRGBColorSpace;
+    } else if (id) { // a place's picture, or a game's (#191: its menu picture, drawn with one of his dinosaurs), as a flat card
+      const tex = new THREE.CanvasTexture(isGame(id) ? G.table.giftPic(id, () => { tex.needsUpdate = true; }) : G.icons.theme(id)); tex.colorSpace = THREE.SRGBColorSpace;
       obj = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, fog: false }));
       obj.userData.k = 1.0; obj.userData.flat = true;
     } else { // (nothing left to unlock: never happens, Game._landPresent does not let such a box land; an empty group, no error)

@@ -168,6 +168,7 @@ async function phone() {
   await untilAsync(() => !G.rewards.active && G.mode === 'play', 90);
   until(() => !G.hud.door.classList.contains('away'), 5);
   note('…opened: the door is back', !G.hud.door.classList.contains('away') && !G.present, pr());
+  G.director.let('games'); // (that box held memory, the first game: the next moment waits a minute or until he opens the table, #191)
   G.openVisit(); G.here.pending = { kind: 'gift', sp: [] }; G._presentArrived(G.here.pending, G._presentSpot()); // (as if it had set off just before the door was tapped)
   note('…a gift that arrives during a close-up waits in the save', G.mode === 'visit' && !G.present && !!G.here.pending, pr());
   G.closeVisit();

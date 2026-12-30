@@ -16,7 +16,7 @@ const { SKILLS } = await import(resolve(root, 'src/ui/coach.js'));
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
 const { knownTricks, tricksOf } = await import(resolve(root, 'src/dino/tricks.js'));
 const { SPECIES } = await import(resolve(root, 'src/dino/species.js'));
-const { UNLOCK_ORDER, FIRST_LADDER, expandLadder, boxPrice, RAMP_TOP } = await import(resolve(root, 'src/ladder.js'));
+const { UNLOCK_ORDER, FIRST_LADDER, expandLadder, boxPrice, RAMP_TOP, GAME_ORDER, GAME_GIFTS, GAME_DINOS, GAME_EVERY, GAME_GAP, isGame, nextGift, nextLadder, hasAll, giftCount } = await import(resolve(root, 'src/ladder.js'));
 const { TOY_IDS } = await import(resolve(root, 'src/world/items.js'));
 const { OUTFITS } = await import(resolve(root, 'src/dino/outfits.js'));
 const { DECOR_IDS } = await import(resolve(root, 'src/world/decor.js'));
@@ -67,8 +67,9 @@ for (const file of files) {
   for (const u of old.unlocked ?? []) check(now.unlocked.includes(u), at(`unlocked "${u}" is gone`));
   // a park from before version 4 had every button from the start: it keeps them, and never gets an empty first gift
   // (the buttons there were then; `wash`, the sponge kept in the close-up, came later, #72, and arrives with the first mud;
-  // `whistle` came with the areas' calling and arrives once somebody lives in another place)
-  if (v < 4) check(OPEN_KEYS.filter((k) => k !== 'wash' && k !== 'whistle').every((k) => now.open[k] === true) && now.unlocked.includes('look'), at('lost a button it used to have'));
+  // `whistle` came with the areas' calling and arrives once somebody lives in another place; `games`, the table's, comes
+  // with the first game, #191)
+  if (v < 4) check(OPEN_KEYS.filter((k) => !['wash', 'whistle', 'games'].includes(k)).every((k) => now.open[k] === true) && now.unlocked.includes('look'), at('lost a button it used to have'));
   const decorIds = (list) => (list ?? []).map((x) => (typeof x === 'string' ? x : x.id)).sort();
   // (format 5: the park's decorations are in the area he was in; a dinosaur that moved to another area may get a copy of its favourite thing there)
   const kept = (v < 5 ? now.areas[now.area]?.decor : allDecor(now)) ?? [];
@@ -442,6 +443,122 @@ for (const file of files) {
   const s = sanitize(migrate(JSON.parse(JSON.stringify(old))));
   const owned = s.unlocked.filter((u) => UNLOCK_ORDER.includes(u)).length;
   check(boxPrice(s.rewards, owned) === 20 && s.stars === 640, `save-v6.json: its next box must still cost 20 stars (got ${boxPrice(s.rewards, owned)}) and its stars be kept for Game.start (got ${s.stars})`);
+}
+
+// THE GAMES (#191, ladder.js `nextGift`): a second track beside the gift ladder. The order is the owner's; the ids are
+// gifts like any (a number in the link, lower-case letters, nobody else's); the first comes once the park has two
+// dinosaurs, in its next box, also in a park that was already playing at any depth of the ladder; every next one after
+// GAME_EVERY minutes of play and GAME_GAP other gifts (while there are others); one at a time; the ladder's own order and
+// toy rule unchanged; a box costs what it cost by its number
+{
+  const { SIGHTS } = await import(resolve(root, 'src/world/sights.js'));
+  const { HOLIDAY_ITEMS } = await import(resolve(root, 'src/holidays.js'));
+  const { TRICKS } = await import(resolve(root, 'src/dino/tricks.js'));
+  const { FOOD_IDS } = await import(resolve(root, 'src/world/items.js'));
+  check(same(GAME_ORDER, ['memory', 'whois', 'hideseek', 'tictactoe', 'jigsaw', 'spotdiff', 'song', 'fourrow']), `the games must come in the owner's order (30 Dec 2026): ${GAME_ORDER}`);
+  check(GAME_DINOS === 2 && GAME_EVERY === 15 && GAME_GAP === 2, `the games' pace (owner: between the 2nd and 3rd dinosaur, then roughly every 15–30 minutes): ${GAME_DINOS} ${GAME_EVERY} ${GAME_GAP}`);
+  const others = [...UNLOCK_ORDER, ...Object.keys(OUTFITS), ...TOY_IDS, ...DECOR_IDS, ...AREA_IDS, ...Object.keys(SPECIES), ...Object.keys(SIGHTS), ...HOLIDAY_ITEMS, ...TRICKS, ...FOOD_IDS];
+  for (const g of GAME_ORDER) {
+    check(/^[a-z]{1,24}$/.test(g), `game id "${g}": lower-case letters only (save.fresh keeps only those)`);
+    check(LINK_IDS.includes(g), `game id "${g}" has no number in the transfer link (append it to LINK_IDS)`);
+    check(!others.includes(g), `game id "${g}" is also another thing's id (an outfit, toy, decoration, place, species, sight, holiday thing, trick or food)`);
+    check(typeof GAME_GIFTS[g] === 'string' && (['memory', 'ttt'].includes(GAME_GIFTS[g]) || readdirSync(resolve(root, 'src/scenes/games')).includes(`${GAME_GIFTS[g]}.js`)), `game "${g}" has no game at the table (GAME_GIFTS: ${GAME_GIFTS[g]})`);
+  }
+  check(new Set(GAME_ORDER).size === GAME_ORDER.length && new Set(Object.values(GAME_GIFTS)).size === GAME_ORDER.length, 'a game twice in GAME_ORDER or GAME_GIFTS');
+  check(same(expandLadder(['*']), [...UNLOCK_ORDER, ...GAME_ORDER]), 'a scenario\'s "*" must be the whole ladder and every game (a park with everything)');
+
+  /**
+   * A park from `start` (its unlocked list) with `dinos`, playing on: a box every `every` seconds of play (0: all at
+   * once), asked nextGift each time; nothing to give: the play clock runs on a minute. Returns what came, in order, with
+   * the play clock of each.
+   */
+  const play = (start, { dinos = 3, every = 60, gameAt = null, playT = 0 } = {}) => {
+    const U = [...start], got = [];
+    let t = playT, at = gameAt;
+    for (let n = 0; n < 2000 && !hasAll(U); n++) {
+      const g = nextGift(U, { dinos, playT: t, gameAt: at });
+      if (!g) { t += 60; continue; }
+      if (U.includes(g)) { got.push({ id: g, t, twice: true }); break; }
+      const left = !!nextLadder(U);
+      U.push(g); got.push({ id: g, t, left });
+      if (isGame(g)) at = t;
+      t += every;
+    }
+    return { U, got, t };
+  };
+  const bad = [];
+  const rules = (name, start, opt) => {
+    const { U, got } = play(start, opt), games = got.filter((x) => isGame(x.id));
+    const say = (m) => bad.push(`${name}: ${m}`);
+    if (got.some((x) => x.twice)) say('a gift came twice');
+    if (!hasAll(U)) say(`never got everything (${U.length})`);
+    if (!same(games.map((x) => x.id), GAME_ORDER.filter((g) => !start.includes(g)))) say(`the games came in another order: ${games.map((x) => x.id)}`);
+    if (!start.some(isGame) && got[0]?.id !== GAME_ORDER[0] && (opt?.dinos ?? 3) >= GAME_DINOS) say(`the next box after the release is not ${GAME_ORDER[0]}: ${got[0]?.id}`);
+    for (let k = 1; k < games.length; k++) {
+      const a = got.indexOf(games[k - 1]), b = got.indexOf(games[k]);
+      if (games[k].t - games[k - 1].t < GAME_EVERY * 60) say(`${games[k].id} came ${games[k].t - games[k - 1].t} s of play after ${games[k - 1].id}`);
+      if (games[k].left && b - a - 1 < GAME_GAP) say(`${games[k].id} came with ${b - a - 1} gifts after ${games[k - 1].id} while others were left`);
+    }
+    // the ladder's own order (a fresh ladder never needs the toy rule) and never three toys in a row
+    const lad = got.filter((x) => !isGame(x.id)).map((x) => x.id);
+    if (!start.length && !same(lad, UNLOCK_ORDER)) say('the ladder\'s gifts did not come in the ladder\'s order');
+    const all = [...start, ...got.map((x) => x.id)], toy = (u) => TOY_IDS.includes(u);
+    for (let i = Math.max(2, start.length); i < all.length; i++) if (toy(all[i]) && toy(all[i - 1]) && toy(all[i - 2]) && UNLOCK_ORDER.some((u) => !toy(u) && !all.slice(0, i).includes(u))) say(`three toys in a row at ${all[i]}`);
+    // the price of every box: what that box number cost before the games (a box is a box)
+    for (let r = 0; r < got.length; r++) {
+      const owned = giftCount([...start, ...got.slice(0, r).map((x) => x.id)]), box = start.length + r;
+      if (start.length === 0 && boxPrice(box, owned) !== boxPrice(box, box)) { say(`box ${box + 1} costs ${boxPrice(box, owned)}, not ${boxPrice(box, box)}`); break; }
+    }
+    return { U, got, games };
+  };
+  // a new park (with time, all at once), and an old park at every depth of the ladder, with and without time passing
+  rules('a new park', [], { every: 60 });
+  rules('a new park, boxes all at once', [], { every: 0 });
+  rules('a new park, a box every 10 min', [], { every: 600 });
+  for (let d = 0; d <= UNLOCK_ORDER.length; d++) for (const every of [0, 45, 300]) rules(`an old park with ${d} gifts, a box every ${every} s`, UNLOCK_ORDER.slice(0, d), { every, playT: 7200 });
+  // the first game waits for the second dinosaur: one dinosaur, the ladder alone (as before the games)
+  {
+    const { got } = play([], { dinos: 1, every: 60 });
+    const lad = got.map((x) => x.id);
+    if (!same(lad.slice(0, UNLOCK_ORDER.length), UNLOCK_ORDER) || lad.slice(0, UNLOCK_ORDER.length).some(isGame)) bad.push(`one dinosaur: a game came, or the ladder changed: ${lad.slice(0, 8)}`);
+    if (nextGift(UNLOCK_ORDER, { dinos: 1, playT: 1e6 }) !== null) bad.push('one dinosaur and the whole ladder: something came');
+    if (nextGift([], { dinos: GAME_DINOS, playT: 0 }) !== GAME_ORDER[0] || nextGift(['look'], { dinos: GAME_DINOS - 1, playT: 1e6 }) === GAME_ORDER[0]) bad.push('the first game does not come with the second dinosaur');
+  }
+  // a park with everything of its day (allDone): one game when it is due, nothing between
+  {
+    let t = 7200, at = null, boxes = 0;
+    const U = [...UNLOCK_ORDER], when = [];
+    for (let m = 0; m < 400 && !hasAll(U); m++, t += 60) {
+      const g = nextGift(U, { dinos: 5, playT: t, gameAt: at });
+      if (!g) continue;
+      boxes++; U.push(g); at = t; when.push(t);
+      if (nextGift(U, { dinos: 5, playT: t, gameAt: at })) bad.push(`a park with everything got two boxes at once (${g})`);
+    }
+    const gaps = when.slice(1).map((w, i) => w - when[i]);
+    if (!hasAll(U) || boxes !== GAME_ORDER.length || when[0] !== 7200 || gaps.some((g) => g !== GAME_EVERY * 60)) bad.push(`a park with everything: ${boxes} boxes at ${when}`);
+    if (nextGift(U, { dinos: 5, playT: 1e9, gameAt: 0 }) !== null) bad.push('a park with every game still gets a box');
+  }
+  // the play clock of the last game: a save without one (a link, a save from before) waits for nothing; a game long ago
+  // with gifts after it is due; one just now is not
+  {
+    const U = [...UNLOCK_ORDER.slice(0, 20), 'memory', 'bowtie', 'bubbles'].filter((u, i, a) => a.indexOf(u) === i);
+    const after = U.length - 1 - U.indexOf('memory');
+    if (after >= GAME_GAP && nextGift(U, { dinos: 3, playT: 100 }) !== 'whois') bad.push('no gameAt: the next game does not come');
+    if (nextGift(U, { dinos: 3, playT: 100, gameAt: 90 }) === 'whois') bad.push('a game 10 s ago: the next came at once');
+    if (nextGift(U, { dinos: 3, playT: 100 + GAME_EVERY * 60, gameAt: 100 }) !== 'whois') bad.push('15 minutes after a game: the next did not come');
+    if (nextGift(U, { dinos: 3, playT: NaN, gameAt: 100 }) === 'whois') bad.push('a broken play clock lets a game through');
+  }
+  for (const b of bad.slice(0, 12)) problems.push(`the games' rule: ${b}`);
+  if (bad.length > 12) problems.push(`the games' rule: … and ${bad.length - 12} more`);
+  // the save: gameAt is kept as a number within 0 … playT, never anything else; it does not travel in a link (the next
+  // game waits for nothing there); the table's button and his games do
+  const keep = (v, playT = 500) => sanitize({ v: SAVE_VERSION, playT, gameAt: v }).gameAt;
+  check(keep(300) === 300 && keep(900) === 500 && keep(-5) === 0 && keep('300') === undefined && keep(NaN) === undefined && keep(Infinity) === undefined && keep(null) === undefined,
+    `gameAt is not kept or cleaned up: ${[300, 900, -5, '300', NaN, Infinity, null].map((v) => keep(v))}`);
+  const s = sanitize({ v: SAVE_VERSION, playT: 600, gameAt: 120, unlocked: ['look', 'memory', 'whois'], open: { games: true, food: true } });
+  check(same(sanitize(migrate(JSON.parse(JSON.stringify(s)))), s), 'a save with games is not stable: loading it a second time changes it');
+  const moved = await decodeSave(await encodeSave(s));
+  check(moved.open.games === true && same(moved.unlocked, s.unlocked) && moved.gameAt === undefined, `the games do not travel in a link as they should: ${JSON.stringify({ open: moved.open, unlocked: moved.unlocked, gameAt: moved.gameAt })}`);
 }
 
 // a save from a newer game (a species or a place this copy does not know): loadSave plays it but never writes it back

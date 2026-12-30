@@ -323,6 +323,9 @@ does grow the baby, on purpose: that is caring for the baby, in the form he like
 
 ### What to build (with the release, #191)
 
+(30 Dec 2026: items 1, 2 and 4 built with the release, #191 phase 2, as `notes/games/rewards.md` "What was built" says;
+item 3 became the prizes after ten games of a kind, decided on #217, not built yet.)
+
 1. **src/dino/wishes.js**: kind `'game'` (item: a game id he has; `_can('game')`: the table can open, a game owned, 10
    minutes of `playT` since the last game wish, 2 minutes into the visit, no present); the icon from the game's menu
    picture; `showMe` for `'game'`: `G.openTable(a, 'wish')` with the asked game marked; the wish rests at the table
@@ -336,6 +339,8 @@ does grow the baby, on purpose: that is caring for the baby, in the form he like
    that calls the end), so the pace counts them.
 
 ### What to test (with the release)
+
+(Built: `tools/sim/game-wish.test.mjs` covers the first three; R2 waits for the prizes; pace: `notes/game-loop.md`.)
 
 - Node: a game wish starts only when its rules allow (never two within 10 minutes of play, never at night, never with a
   box waiting); a tap on its bubble opens the table with that dinosaur and that game glowing; finishing it pays exactly

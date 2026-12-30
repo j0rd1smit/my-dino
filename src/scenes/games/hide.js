@@ -49,6 +49,12 @@ const GAME_MAX = 300; // seconds in all (the owner, play test 3: "I think 5 was 
  * Seconds from the last find at rung 0, and LADDER_LV more for every rung (rung 3: 17, 24, 31, 39, 47 s).
  */
 const LADDER = [8, 15, 22, 30, 38], STEPS = ['rustle', 'giggle', 'peek', 'peekwave', 'pop'], LADDER_LV = 3;
+/**
+ * His first game in his park, round 1 (#191, notes/games/pt3/release.md 3): the ladder starts lower, on the most visible
+ * hider (the rustle at 2 s, the giggle and its tail up at 4 s; the peeks, which count as hints, at their own times), and at
+ * TEACH_AT s the coach's hand taps the bit of it that shows (skill 'gHide'), again while he looks, until the peeks start.
+ */
+const LESSON_LADDER = [2, 4], TEACH_AT = 8;
 const PEEK_TOP = [0.45, 0.25, 0], PEEK_K = 0.5, PEEK_SURE = 0.45; // (and rises further while less than PEEK_K of the head is in sight, where it can) // how low the crouch goes at the top of a peek: the first that lifts its head over the cover from the camera
 const GAP_MAX = 15; // s: a gap without a tap counts at most this much active time (as at the table: skill.md 1.3)
 /** Per hider (skill.md 2.4): the expected active seconds of a find at a rung, and the wrong spots allowed. */
@@ -98,6 +104,7 @@ export class HideSeek {
     // his rung: the shared level rule (save.games.lv.hide, like the table's games alone); a save from before it starts at its old level
     const S = (G.save.games = G.save.games && typeof G.save.games === 'object' ? G.save.games : {}), lv = (S.lv = S.lv && typeof S.lv === 'object' ? S.lv : {});
     this.lv = lv.hide = SK.clean(lv.hide, Math.max(0, Math.min(TOP, Math.floor(+this.rec.level || 0))));
+    this.teach = !G.labOn?.('games') && !(+this.rec.rounds > 0) && !G.coach?.learned('gHide'); // (his first game in his park, the lesson not learned (a park moved by the link carries `learn`, not its games): round 1 teaches, LESSON_LADDER; the lab is a lab)
     const p = SK.pick(this.lv, { top: TOP }, SK.today());
     this.rung = p.rung; this.explore = p.explore;
     this._dark = document.createElement('div'); this._dark.className = 'hidedark';
@@ -275,6 +282,7 @@ export class HideSeek {
       if (this.idle > IDLE_END) { this.leave(false, 'idle'); return; }
       if (this.played > GAME_MAX) { this.leave(false, 'long'); return; }
       this._ladder();
+      this._teach();
     }
   }
 
@@ -517,18 +525,23 @@ export class HideSeek {
 
   /** The spot under a screen point: its picture (foot to top, as wide as it is), with a finger's slack. */
   _spotAt(x, y) {
-    const G = this.game, r = G.canvas.getBoundingClientRect();
     let best = null, bd = Infinity;
     for (const s of this.spots) {
-      const a = ndc(G, s.pos.x, 0, s.pos.z), b = ndc(G, s.pos.x, s.h, s.pos.z), d = viewDir(G, s.pos), w = s.w ?? s.r;
-      const e = ndc(G, s.pos.x - d.z * w, s.h * 0.5, s.pos.z + d.x * w);
-      const toPx = (v) => ({ x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height });
-      const A = toPx(a), Bp = toPx(b), E = toPx(e), cx = (A.x + Bp.x) / 2, cy = (A.y + Bp.y) / 2;
-      const hw = Math.max(Math.abs(E.x - cx), 26) + 16, hh = Math.max(Math.abs(A.y - Bp.y) / 2, 26) + 16;
-      const q = ((x - cx) / hw) ** 2 + ((y - cy) / hh) ** 2;
+      const q = this._spotQ(s, x, y);
       if (q < 1 && q < bd) { bd = q; best = s; }
     }
     return best;
+  }
+
+  /** How far a screen point is from a spot's picture: below 1 inside it (its ellipse, with a finger's slack). */
+  _spotQ(s, x, y) {
+    const G = this.game, r = G.canvas.getBoundingClientRect();
+    const a = ndc(G, s.pos.x, 0, s.pos.z), b = ndc(G, s.pos.x, s.h, s.pos.z), d = viewDir(G, s.pos), w = s.w ?? s.r;
+    const e = ndc(G, s.pos.x - d.z * w, s.h * 0.5, s.pos.z + d.x * w);
+    const toPx = (v) => ({ x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height });
+    const A = toPx(a), Bp = toPx(b), E = toPx(e), cx = (A.x + Bp.x) / 2, cy = (A.y + Bp.y) / 2;
+    const hw = Math.max(Math.abs(E.x - cx), 26) + 16, hh = Math.max(Math.abs(A.y - Bp.y) / 2, 26) + 16;
+    return ((x - cx) / hw) ** 2 + ((y - cy) / hh) ** 2;
   }
 
   /** Found (by his tap; `helped`: it popped up by itself at the end of the ladder). The ladder starts again for the next one. */
@@ -536,8 +549,10 @@ export class HideSeek {
     const G = this.game, a = h.a, S = this.sig;
     h.found = true; h.helped = helped; this.found++; this.findT = 0; this.step = 0; this.target = null;
     S.Ef += E_HIDER(this.rungNow); // (the empty covers a search for it was expected to take: mistakes so far, skill.js mistakes)
+    G.coach?.hide('gHide'); // (the lesson's hand goes: he found one, or it popped up)
     if (!helped) {
       S.finds++; this._his(); S.ev.push({ t: S.active, k: 'right' });
+      if (h.taught) S.shown = true; // (the one the lesson's hand showed him: the game holds his level, noUp; table.js Table.shown)
       // found by tapping most of the spots one by one: real play (a three-year-old searching), but it says nothing about
       // seeing a tail, so the game cannot move him up (skill.md 2.4)
       if (this.tapped.size >= 0.7 * this.spots.length) S.elim = true;
@@ -596,10 +611,17 @@ export class HideSeek {
     if (!s.obj) G.fx.puff(new V3(s.pos.x, s.h * 0.6, s.pos.z), 4, s.kind === 'rock' ? 0xd8d2c4 : 0x8fcf6a, 0.45); // (the scenery is one piece: it cannot move, leaves fly instead)
   }
 
-  /** The hider the ladder is about: the one he found hardest so far stays it; else the one that shows least. */
+  /** Round 1 of his first game (#191): the lesson's round. */
+  get lesson() { return !!this.teach && this.round === 1; }
+
+  /** The hider the ladder is about: the one he found hardest so far stays it; else the one that shows least (the lesson's round: the one that shows most). */
   _aim() {
     if (this.target && !this.target.found) return this.target;
     const all = this.hiders.filter((h) => !h.found && h.place), seen = all.filter((h) => h.peek?.shows);
+    if (this.lesson) { // (the one that shows most of those a tap can find: one standing in front of another takes the tap)
+      const by = [...all].sort((p, q) => (q.place.f ?? 0) - (p.place.f ?? 0));
+      return (this.target = by.find((h) => this._bit(h)) ?? by[0] ?? null);
+    }
     // (of those whose peek he can see, if any: a peek that never shows over a fern is no hint, and the hints went on it
     // while the others waited: review, seed 3 on a phone)
     const open = seen.length ? seen : all;
@@ -609,7 +631,7 @@ export class HideSeek {
 
   /** When the step is due: the ladder's next step for the hardest-hidden one (LADDER, from the last find). */
   _ladder() {
-    if (this.step >= LADDER.length || this.findT < LADDER[this.step] + LADDER_LV * this.rungNow) return;
+    if (this.step >= LADDER.length || this.findT < (this.lesson && this.step < LESSON_LADDER.length ? LESSON_LADDER[this.step] : LADDER[this.step] + LADDER_LV * this.rungNow)) return;
     const h = this._aim(); if (!h) return;
     const G = this.game, a = h.a, k = STEPS[this.step++], S = this.sig;
     this.ladder.push({ k, t: +this.findT.toFixed(2), id: a.data.id, round: this.round, rung: this.rungNow });
@@ -622,6 +644,42 @@ export class HideSeek {
       if (k === 'peekwave') this._sniff(h, true);
       if (h.peek?.shows) { S.hints++; S.ev.push(this.idle < GAP_MAX ? { t: S.active, k: 'hint' } : { t: S.active, k: 'hint', st: 1 }); } // (these two count: he needed to see it; one he could not see does not; one from an untouched stretch waits for his next search: _his)
     } else { this.helped = true; S.pops++; this._found(h, true); } // (still not found: it pops up by itself and runs home)
+  }
+
+  /**
+   * The lesson's hand (round 1 of his first game, #191): TEACH_AT s after the last find, the coach taps the bit of the most
+   * visible hider that shows (`_bit`), until he finds one himself (_found hides it) or the peeks start (the game's own hints
+   * that count: one thing pointing at a time). Learned after two finished games (_end). Never a hint for his level (#211).
+   */
+  _teach() {
+    const C = this.game.coach;
+    if (!this.lesson || !C || C.learned('gHide') || this.findT < TEACH_AT || this.step > 2) return;
+    const h = this._aim(); if (!h || h.found) return;
+    C._want('gHide', { key: `gHide:${this.found}`, at: () => this._bit(h), gesture: 'tap', prio: 90, mode: 'hide', when: () => this.phase === 'seek' && !h.found && this.step <= 2 && this.lesson, onShow: () => { h.taught = true; } });
+  }
+
+  /**
+   * A screen point of this hider he can see and where a tap finds it (`_finds`: the game's own picking, so never on another
+   * hider in front of it): of its head, chest and hips (its hit spheres), the one farthest out of its cover's picture
+   * (_spotQ) first; else its cover, half way up. Null when there is none on the screen.
+   */
+  _bit(h) {
+    const G = this.game, a = h.a; if (a.removed || h.found) return null;
+    const r = G.canvas.getBoundingClientRect(), px = (v) => ({ x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height });
+    const on = (v) => v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95;
+    const pts = a.model.hitSpheres().map((p) => ndc(G, p.x, p.y, p.z)).filter(on).map(px);
+    if (h.spot) pts.sort((p, q) => this._spotQ(h.spot, q.x, q.y) - this._spotQ(h.spot, p.x, p.y)); else pts.reverse(); // (in plain sight: its head first)
+    if (h.spot) for (const k of [0.5, 0.3, 0.7]) { const v = ndc(G, h.spot.pos.x, h.spot.h * k, h.spot.pos.z); if (on(v)) pts.push(px(v)); }
+    return pts.find((p) => this._finds(h, p.x, p.y)) ?? null;
+  }
+
+  /** Whether a tap at (x, y) finds h, as `tap` decides it: a hider there (what sticks out) or the spot one is behind. */
+  _finds(h, x, y) {
+    const G = this.game, open = this.hiders.filter((q) => !q.found);
+    const hit = G.pickActor(G._ray(x, y), open.map((q) => q.a));
+    if (hit) return hit === h.a;
+    const s = this._spotAt(x, y);
+    return !!s && open.find((q) => q.spot === s) === h;
   }
 
   /**
@@ -717,13 +775,17 @@ export class HideSeek {
     // never have seen (behind a fern): never up, as the table's friend's step, #219; the review of #216, P8)
     const sig = { game: 'hide', rung: this.rung, explore: this.explore, done, t: +S.active.toFixed(1), err: S.wrong, right: S.finds, hints: S.hints - unseen, acts: S.finds + S.wrong,
       progress: +progress.toFixed(2), left, struggle: SK.struggling(ev, S.active, 0, E_HIDER(this.rungNow)), quit: SK.gaveUp(ev, S.active), Eso: +S.Ef.toFixed(2), random: rnd.random || rnd.why.includes('grass'), why: rnd.why, taps: S.taps.length, again: S.again,
-      pops: S.pops, grass: S.grass, elim: S.elim, noUp: S.elim || S.pops > 0, hiders: S.n, T: +S.T.toFixed(1), E: S.E, rounds: this.round };
+      pops: S.pops, grass: S.grass, elim: S.elim, noUp: S.elim || S.pops > 0 || !!S.shown, shown: !!S.shown, hiders: S.n, T: +S.T.toFixed(1), E: S.E, rounds: this.round };
     // (the same rule as the table's games alone: how it ended, played well, the level: dino/skill.js; #216, #214)
     const spec = { top: TOP, T: () => Math.max(1, S.T), E: () => Math.max(0.5, S.E), well };
     sig.active = sig.t;
     SK.playedWell(sig, spec);
     const res = SK.adapt(this.lv, sig, spec);
-    sig.y = +res.y.toFixed(2); sig.lv = +this.lv.lv.toFixed(2); sig.how = res.how; sig.star = res.star; // (no star is paid here yet: res.star says whether one would be)
+    sig.y = +res.y.toFixed(2); sig.lv = +this.lv.lv.toFixed(2); sig.how = res.how; sig.star = res.star; // (no star of its own is paid here yet: res.star says whether one would be)
+    // the one he played with asked for this game (a game wish, #217): finished and played well, the wish is done (its star and
+    // growth, the cap refilled: wishes.js _pay); below it nothing, and the wish runs on in the park
+    if (res.star && this.friend && !this.friend.removed) sig.wish = !!G.wishes?.did(this.friend, 'game', 'hide'); // (res.star: a finished game only, skill.js adapt)
+    if (done) G.coach?.done('gHide'); // (a finished game: the first-game lesson counts, learned after two, #191)
     this.lastSig = sig; HideSeek.lastSig = sig;
     if (G.table) G.table.lastSig = sig;
     G.persistSoon?.();

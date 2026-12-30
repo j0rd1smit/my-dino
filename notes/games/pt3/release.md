@@ -1,6 +1,8 @@
 # Releasing the games into the real game (play test 3, IX; #191)
 
-**Status: a proposal (29 Dec 2026), nothing built.** For the owner (the decisions are at the end) and the builder.
+**Status: decided 30 Dec 2026, the core built (#191): see "Decided, and what was built" just below.** The rest of
+this note is the proposal of 29 Dec 2026 as it was; where the owner's answers changed it, the section below says so.
+For the owner (the decisions are at the end) and the builder.
 Written from `notes/games/README.md` ("Release plan"), `playtest-3.md` IX, `notes/game-loop.md` ("When things arrive",
 "The gift ladder's order", "Making it last longer"), `src/ladder.js`, `Game._nextUnlock`, `src/engine/save.js`,
 `src/ui/coach.js`, `src/scenes/table.js` and the games' own notes. The numbers come from the real game played in node
@@ -14,7 +16,49 @@ game, and in the case of my nephew he should not unlock them all in one go simpl
 Also the tutorials should make sense for that backwards-compatible release." And: "They are not filler; they should
 come in the first 20 to 60 %, I think."
 
-## The recommendation
+## Decided, and what was built (30 Dec 2026)
+
+The owner's answers (section 8): "0) i cannot give you that just assume he been play 4h+ and has mutliple dinos 1) i
+don't care about the exact location but it should be release btween 2nd and 3th dino and the roughy every 15-30m
+2) memory 3) who is it, hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the song, connect four 4) all are
+ready enough for the 1st release 5) if possible incrementally i leave it up to you 6) if possible yes 7) yes smart add it
+8) yes fine".
+
+What that changed: **the games are not rungs of the ladder** (the recommendation's point 1 and step 1 of section 6). An
+answer by time ("between the 2nd and 3rd dino, then roughly every 15–30 m") fits a second track beside the ladder,
+paced by the play clock, better than fixed rungs (whose minutes differ three-fold between children). Each game still
+comes in an ordinary gift box (answer 8), paid with stars, the box's price by its number as before. The rule as built
+(`src/ladder.js`, `nextGift`; numbers in `notes/game-loop.md`, "The games"):
+- the first game, **memory** (answer 2), with the table's button, is in the first gift box that opens once the park
+  has two dinosaurs; in every pace child it landed between the second and the third (2.7–9.0 minutes of play);
+- every next one, in the owner's order (answer 3, all eight: answer 4), once 15 minutes of play have passed since the
+  last game came (`save.gameAt`, a new optional field, no version, not in the link) **and** two other gifts came after
+  it while any other gift is missing (answer 6); it rides the next box. Measured gaps 16–34 minutes;
+- a park that was already playing (answers 0 and 5): no migration; its next box is memory, then the same rule, so it
+  gets them one at a time like a new park, never in a row. A park with everything: one box each time a game is due,
+  none between; the meter waits full (answer 5, "incrementally": the second option of decision 5, with the same 15
+  minutes instead of 20).
+
+**Built** (section 6, adjusted): step 1 as the second track above (`GAME_ORDER`, `GAME_GIFTS`, `GAME_DINOS` 2,
+`GAME_EVERY` 15, `GAME_GAP` 2, `nextGift`, `hasAll`, `giftCount`); step 2 without the per-game tutorial skills (only
+`table` and `gamePick` appended to `SKILL_IDS`; `games` to `OPEN_KEYS`; the eight ids to `LINK_IDS`; `gameAt`
+sanitized to a number within 0 … playT); step 3 (`applyUnlock` → `_gameArrived`: `fresh`, `gameAt`, the flight, the
+button's arrival or its glow again, a cheer, the director's named hold `holdFor('games', 60, area)` (in the box's place only: a nest waiting elsewhere lands there; back here it holds again) let go by `openTable`;
+`_gamesUp` at the start heals the button's flag and loads the games' modules; `gamesOn()` = the lab or a game he has;
+`allDone` only with every game in; the waiting meter capped at one box's price); step 4 without `T.teach` and the
+per-game lessons (the menu: `Table.games()`, his games in the order they came, the lab all; `giftPic`; the twinkle
+`.ggame.new`; `gamePick` and `notNew` on a pick); steps 5, 6 and 7 (the coach's `gamePick` cue: a hand on the new
+picture at the menu, his own park only); step 9 (`save-compat.mjs`'s pure checks, `tools/sim/games-release.test.mjs`,
+`pace.mjs` with `SIM=1`, `FROM=` and a mark per game; the scenarios `games-first`, `games-catchup`, `his-park`); step 10.
+
+**Built in phase 2** (#191, #217, 30 Dec 2026): step 8, the first-game lessons of section 3 (as built: "Section 3 as
+built" below), the hand on a new game's picture even when `gamePick` is learned, the game wishes and the cap on growth
+(`notes/games/rewards.md`, "What was built"), the parents' guide line, and pace's bot answering game wishes.
+
+**Not built yet**: answer 7, his levels and mark in the transfer link (a follow-up with #189 step 4); the prizes after
+ten games of a kind (#217 decision 3).
+
+## The recommendation (29 Dec 2026, before the answers)
 
 1. **Every game is one rung of the gift ladder: a gift box.** Eight rungs, inside 20–60 % of the new 98-rung ladder,
    the easiest first, never next to a toy, a place or another game:
@@ -249,7 +293,7 @@ stuck-hints stay as they are (they are for being stuck, not for the first time).
 | The games button arrives | the arrival hand (tap) on the purple button, as for the binoculars; then the quiet-moment cue (add it to door, binoculars, album) | the button pops in after the box; quiet moments | `table`: he opened the table 2 times |
 | The table's menu, the first time | a hand on the one picture, 1.5 s after the table opens | until he has started 2 games from the menu | `gamePick` (2) |
 | A new game later | its picture twinkles (`fresh`); one hand on it the first time the menu opens with it, even when `gamePick` is learned (it is that game's lesson, below) | until he has played it once | the game's own skill |
-| **Memory**, first two games | game 1: the dinosaur goes first and turns its two cards slowly (a pair, so "a pair goes to the pile and you go again" is seen); his first two turns: a hand taps a face-down card 3 s after his turn starts, and his second card | until he has finished 2 games | `gMemory` (2) |
+| **Memory**, first two games | game 1: the dinosaur goes first and turns its two cards slowly (a pair, so "a pair goes to the pile and you go again" is seen; with the bots of #189 a first game is at a take-turns rung, where a pair does not play again: the pile is seen, then his turn); his first two turns: a hand taps a face-down card 3 s after his turn starts, and his second card | until he has finished 2 games | `gMemory` (2) |
 | **Who is it?** | the first round ever: 5 s after the pictures are in, the friend looks at the right one, it wiggles, the hand taps it (the first round only: it teaches "tap a picture"); **the dig** (the owner: "not clear you need to wipe"): already being built (the friend's pawful, then the rub hand) | the first round; the dig whenever it comes (its round is now at random) | `gWhois` (2 games); `dig` (exists: 2 digs) |
 | **Hide and seek** | round 1 of the first game: the hint ladder starts lower (the giggle and the tail at 4 s); at 8 s a hand on the most visible hider's visible bit | first game | `gHide` (2 games) |
 | **Jigsaw** | a glide from a corner piece to its place, 2 s in, again after 8 s without a piece placed | first two games | `gJigsaw` (2) |
@@ -258,7 +302,40 @@ stuck-hints stay as they are (they are for being stuck, not for the first time).
 | **Tic-tac-toe** | his first turn: a hand on a free square; with two of his in a row and the third free, a hand on the third after 4 s (the owner's own plan) | first two games | `gTtt` (2) |
 | **Connect four** | his first turn: a hand taps the middle column; with three in a row and the fourth free, a hand on that column after 4 s | first two games | `gFour` (2) |
 
-Rules for these: the per-game hands run in the table's mode (`offer(…, { mode: 'table' })`; hide and seek in `'hide'`),
+### Section 3 as built (phase 2, #191)
+
+Skill ids appended at the end of `SKILL_IDS` (`src/engine/save.js`): `gWhois`, `gHide`, `gTtt`, `gFour` (need 2 each:
+`src/ui/coach.js`). Memory, the jigsaw, the song and spot the difference keep their skills (`card`, `jigsaw`, `song`,
+`spot`), so `gMemory`, `gJigsaw`, `gSong`, `gSpot` were not added. The lessons that change a game's flow (memory's
+show, who is it's look and hand, hide and seek's lower ladder and hand, the line hands of tic-tac-toe and connect four,
+the new-game hand) are his own park's only: `Table.teach` (`!labOn('games')`), `HideSeek.teach` (the same, and his first
+game: `rec.rounds` 0, `gHide` not learned); the lab plays the games as they are. Every hand: never a hint for his level (the table's signals
+never hear of it, #211), hidden while the table's hint ladder is on (one thing pointing at a time), drawn through the
+coach (its budget, one new thing at a time). A finished game counts once for the game's skill (`Table._level` →
+`coach.done(plugin.lesson)`; hide and seek's `_end`); a game he leaves never does.
+
+**A hand that shows the answer holds his level** (the coordinator's decision on the review of phase 2; the owner's #211
+(b): "it teaches the game, not the answer"). Who is it's hand on the right picture, hide and seek's on a hider,
+tic-tac-toe's on the third square and connect four's on the fourth's column show that game's answer: when he takes what
+the hand showed (that picture after the lesson's look; that hider; that square or column in the turn the hand showed it),
+the game's ending carries **`shown`**, one flag, documented at `Table.shown` (`src/scenes/table.js`; hide and seek sets its
+own `S.shown`). The level step reads it as a hold: a turn game's rung does not move either way (`Table._level`'s
+`hold`, `dino/ladder.js` `end`: the game is counted and who starts turns, as for every held ending), a game alone never
+moves up (`noUp`, `dino/skill.js`). Not a hint: the star and the lesson still count. (Memory's
+card hand, connect four's first-turn hand on the middle and the menu's hands show a move, not an answer: no flag. The
+jigsaw's glide, the song's first stone and spot the difference's hand are as #211 2b left them.)
+
+| Game | As built | Learned (skill) | Checks |
+| --- | --- | --- | --- |
+| Memory | his first game in his park (no game played, `card` not learned): the dinosaur goes first and turns the pair nearest the middle, its footprint 1.3 s on each card (to its pile; at the take-turns rungs 0–1, where a first game is, the turn is then his, from rung 2 it goes again); his turns: the hand taps a down card 3 s in (`card` gaps 3, 6, 10 …) and his second card 0.8 s after the first (never the first one's pair); the next game is his to start (turn about) | `card`: two of his turns | `games-lessons`, `table-first` |
+| Who is it | the first round of a game while `gWhois` is unlearned: 5 s after the pictures the friend looks at the right one (2.5 s, then back at him), it wiggles, the hand taps it; his tap ends it; none in round 2 | `gWhois`: 2 finished games | `games-lessons` |
+| Hide and seek | round 1 of his first game (`rec.rounds` 0 and `gHide` not learned: a park moved by the link carries `learn`, not its games' records): `LESSON_LADDER` 2, 4 s (the rustle, the giggle and the tail) on the hider that shows most of those a tap can find; 8 s after the last find the hand taps a bit of it a tap finds (`_bit`: its hit spheres farthest out of cover, else its cover; `_finds` is `tap`'s own picking) until he finds one or the peeks start | `gHide`: 2 finished games | `hide-lesson` |
+| Jigsaw | the glide 2 s in, again 8 s after it went while no piece went in, and 8 s after each piece placed (a key a piece) | `jigsaw`: two pieces dragged in | `jigsaw-lab` (coach, again) |
+| Tic-tac-toe | the first turns: the square hand (as before); then, while `gTtt` is unlearned, two of his in a row with the third free: after 4 s the hand on the third (`opponent.finishing`) | `gTtt`: 2 finished games | `games-lessons` |
+| Connect four | his first turn: the middle column (1 s); three in a row with the fourth free: after 4 s that column (`connect4.winning`) | `gFour`: 2 finished games | `games-lessons` |
+| A game that came later | one hand on its twinkling picture the first time the menu shows it this page session (`coach.newShown`), with that game's own skill (`NEW_GAME_SKILL`); none when that skill is learned | (its game's) | `games-lessons` |
+
+Rules for these (the plan, before building): the per-game hands run in the table's mode (`offer(…, { mode: 'table' })`; hide and seek in `'hide'`),
 on the table's DOM (drawn above `.gtable`, as the dig's hand is); a game alone (who is it, jigsaw, song, spot
 the difference) calls them through one new table helper, `T.teach(cue)`, which adds the game's skill; the game reports
 "done" through the table (`T.finish` with `'finished'` counts the game; who is it's dig counts a rub). "Show the hints
@@ -274,8 +351,20 @@ the hand, the first game teaches itself. The differences are all handled by what
 - A new device with a link: the learned counts came along, no lesson twice.
 - A child who never opens the table: the button glows a minute, the quiet-moment cue shows it at most three times a
   visit, then nothing: no nagging, the boxes go on with games in them, the table waits.
-- The ✕ needs no new hand: by rung 22 `close` (three uses of the ✕) is as good as always learned, the ✕ at the table
-  counts for it too (`hud.js`), and the table closes itself after 90 s untouched on its menu.
+- The way out. (Corrected after the review of phase 2: the plan said "the ✕ needs no new hand: by rung 22 `close` is
+  as good as always learned"; memory now comes in the second box, before `close`, three uses of the ✕, is sure to be
+  learned.) While `close` is not learned the ✕ breathes at the table's menu (`Table.showMenu`; not in a table game:
+  there the board is the thing to look at, and a breath at its corner pulls the eye off a turn) and in hide and seek
+  (`Hud.setMode`), as in a close-up: hide and seek fills the screen with the park as a close-up does, nothing else on
+  it shows the way back, and the game is long (three rounds), so the breath is the only sign there is a way out. On
+  the menu, after the coach's way-out wait (10 s untouched, `EXIT_IDLE`) without a pick, with nothing asked there (no
+  game wish for a game on the menu, `Table.asked`) and none of the menu's own lessons still to come (the hand on a
+  picture before his first picks, `gamePick`, or on a newly come game's picture: one lesson at a time, they took turns
+  before the second review), the hand shows the ✕ (`coach.js`, the table menu's cue; the close-up's rule). Never in the
+  middle of a game: one he starts sends a hand on screen away and keeps the next away. The ✕ at the table counts for
+  `close` (`hud.js`), and the table still closes itself after 90 s untouched on its menu. Checked:
+  `games-lessons.test.mjs` ("the way out at the table's menu", "one lesson at a time at the menu"),
+  `games-lessons-lab.test.mjs` (the lab's menu too), `hide-lesson.test.mjs` (the breath).
 
 ## 4. Pace
 
@@ -371,7 +460,9 @@ dinosaurs (many wishes, many stars): that is still one new game every two or thr
 
 ## 6. What to build
 
-In this order; each step keeps `main` playable (an empty games list is today's game).
+In this order; each step keeps `main` playable (an empty games list is today's game). (30 Dec 2026: built as said in
+"Decided, and what was built" at the top; steps 1 and 9's rungs and catch-up became the play-clock track; step 8 and
+the per-game skills of step 2 in phase 2, "Section 3 as built".)
 
 1. **`src/ladder.js`**: the eight ids in `UNLOCK_ORDER` at rungs 22, 26, 31, 35, 40, 45, 50, 58 (for a wave, only the
    ready ones; the others' rungs stay free); `GAME_GIFTS` (gift id → the table's game id: `tictactoe → ttt`,

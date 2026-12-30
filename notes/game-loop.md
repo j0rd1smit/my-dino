@@ -582,6 +582,111 @@ between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
   third toy in a row (after two toys the first missing outfit, decoration or place comes first), so they come two at
   a time. A new game never needs that rule.
 
+**The games** (#191, owner, 30 December 2026: "it should be released between the 2nd and 3rd dino and then roughly every
+15–30 m"; "memory" first; then "who is it, hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the song, connect
+four"; all eight in the first release; "if possible incrementally" for a park that was already playing; "assume he has
+been playing 4 h+ and has multiple dinos"). The eight table games are **a second track beside the gift ladder, not rungs
+in it**: each comes in an ordinary gift box, paid with stars like any box (the box's price goes by its number, as
+before: a game counts as a gift, `giftCount`), but *when* is the play clock's and the park's:
+- **the first game, memory, and with it the table's button**, is in the first gift box that opens once the park has two
+  dinosaurs (`GAME_DINOS`), a park that was already playing too (its next box);
+- **every next one** is due once **15 minutes of play** (`GAME_EVERY`, `save.playT`) have passed since the last game came
+  (`save.gameAt`), **and** at least **two other gifts** (`GAME_GAP`) came after it (the order of `save.unlocked`) while any
+  other gift is still missing. It rides the next box. With nothing else left, only the play clock: the meter waits full
+  (its stars stop at one box's price meanwhile, so a later version never pays a row of boxes) until the next is due.
+- The order: memory, who is it, hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the song, connect four
+  (`GAME_ORDER` in `src/ladder.js`; the gift ids `memory whois hideseek tictactoe jigsaw spotdiff song fourrow`, mapped to
+  the table's own ids by `GAME_GIFTS`). The rule is one pure function, `nextGift(unlocked, { dinos, playT, gameAt })`,
+  which `Game._nextUnlock`, `tools/pace.mjs` and the checks (`tools/save-compat.mjs`) all ask.
+- **Old parks need no migration.** A park from before has no game and no `gameAt`: its next box after the second
+  dinosaur (for his park: the next box) is memory and the table; then the same rule. A park with everything of its day
+  (`allDone`) gets its kept stars cut to one box at its first start, memory in it, then one box each time a game is due
+  and none between; `allDone` is true only once every game is in too (`hasAll`).
+- **What arrives with a game**: the box's reveal shows the game's menu picture on a tile (drawn with one of his
+  dinosaurs), it flies to the games button; the first time the button pops in with the pointing hand (`openUp('games')`,
+  coach skill `table`, learned once he has opened the table twice), a later game pops and glows it again (the hand only
+  while `table` is not learned). The button and the game's picture at the table twinkle until he has picked it (`save.fresh`);
+  at the table's menu a hand on the new game's picture until he has started two games from the menu (`gamePick`). Then
+  the next moment (a nest, a box, a big present) waits a minute in that place, or until he opens the table
+  (`director.holdFor('games', 60, area)`): a nest landing now would put the table to sleep under the hand (#187). In
+  another place a nest waiting there lands as ever; back here the rest of the minute holds again.
+- **Measured** (`SIM=1 node tools/pace.mjs 240 2`, the children in node, 30 December 2026; minutes of the session clock).
+  The first game always lands between the second and the third dinosaur; the gaps are 16–22 minutes for the keen child,
+  17–30 for the casual one, 17–34 for one who ignores the wishes (the watcher's are 34–49: hands off, time stands still):
+
+  | | keen 1 | keen 2 | casual 1 | casual 2 | ignoring 1 | ignoring 2 | watcher 1 | watcher 2 |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 2nd dinosaur | 2.7 | 3.2 | 2.9 | 3.2 | 5.2 | 3.4 | 2.5 | 2.7 |
+  | memory | 3.4 | 3.4 | 3.3 | 3.5 | 6.5 | 4.4 | 2.7 | 9.0 |
+  | 3rd dinosaur | 11.4 | 9.4 | 9.8 | 12.0 | 14.1 | 12.0 | 19.1 | 18.6 |
+  | who is it | 22.7 | 22.4 | 28.0 | 24.0 | 28.8 | 25.9 | 41.0 | 43.2 |
+  | hide and seek | 43.4 | 40.6 | 49.2 | 43.4 | 46.2 | 42.5 | 80.7 | 89.3 |
+  | tic-tac-toe | 60.2 | 59.8 | 66.4 | 72.3 | 69.6 | 65.8 | 114.3 | 137.1 |
+  | jigsaw | 76.3 | 77.5 | 96.0 | 96.8 | 103.1 | 99.7 | 161.6 | 186.0 |
+  | spot the difference | 94.0 | 99.7 | 112.6 | 112.7 | 125.6 | 122.4 | 203.3 | 235.3 |
+  | copy the song | 110.8 | 117.6 | 133.8 | 131.1 | 156.8 | 144.4 | – | – |
+  | connect four | 126.8 | 139.6 | 157.4 | 148.3 | 187.8 | 167.2 | – | – |
+
+  Memory is the second gift box for every child but one (the first box, the binoculars, comes before the second
+  dinosaur; the watcher's second run hatched its second after its second box, so memory was its third), so the hat
+  and its dress-up button move one box later. The children never open the table (pace.mjs does not), so the table's
+  own time is not in these minutes: at the table the play clock stands still, which spaces the games further.
+  A park that was already playing (`SIM=1 FROM=… node tools/pace.mjs 90 1 keen,casual,ignoring`): the "games-catchup"
+  scenario (14 gifts, four dinosaurs) gets memory in its first box (0.4–0.8 minutes), then who is it at 18 / 27 / 18,
+  hide and seek at 35 / 54 / 54, tic-tac-toe at 53 / 80 / 76, the jigsaw at 69 (keen); save-v6 (everything of its day,
+  640 stars) memory at 0.4–0.8, who is it at 17 / 29 / 37, hide and seek at 35 / 54 / 70, tic-tac-toe at 55 / 78, the
+  jigsaw at 74 (keen): one at a time, 16–36 minutes apart, never a row. ("Other gifts" are any: a grown-up's favourite
+  thing and a holiday thing count too, so the ignoring child's who is it came after one gift box and a big present.)
+- **First-game lessons** (phase 2, #191; `notes/games/pt3/release.md`, "Section 3 as built"): in his own park each game's
+  first games show how with the pointing hand, through the coach (learned after two finished games, or two turns or
+  pieces of his own), never a hint for his level, never while the game's own hint ladder is on, none in the lab. His
+  first memory the dinosaur goes first and shows a pair.
+- **Game wishes** (#217, `notes/games/rewards.md`, "What was built"): a dinosaur asks for a game he has (`Wishes._can
+  ('game')`: at most one per 10 minutes of park play, `GAME_WISH_GAP`; not in a visit's first 2 minutes, a visit
+  starting again after ten minutes away; not at night, with a box or a nest waiting or on the way elsewhere, nor in the
+  lab; never the game asked for last; then one wish pick in ten, never over a sleepy one). Its bubble opens the table
+  with it seated and that game glowing; the game finished and played well is the wish done (a star and 2 growth for it,
+  the cap refilled), instead of the game's own star. Free games pay a star **and a growth point** three times
+  (`GAME_STARS`), then nothing until a wish is done. Time at the table runs no egg clock (every egg clock is
+  `save.playT`, park play only; `tools/sim/game-wish.test.mjs`: two hours at the table, every clock as it was), but the
+  growth is real: 3 points a refill for the friend (×`BABY_RATE` for a baby) and a game wish's 2, and any wish done
+  refills the cap. Growth brings a baby to a kid, and that brings the next egg (#186), so games can bring an egg a
+  little closer: a few growth points per wish answered. (Corrected after the review of phase 2: this said "never brings
+  an egg closer".) Measured, with the bot playing free games too: no egg came measurably sooner (below).
+- **Measured with game wishes and free games** (`SIM=1 node tools/pace.mjs 240 2`, 30 December 2026, after the review of
+  phase 2). The bot answers a game wish it takes on by opening the table from the bubble, 60–120 s there, then the game's
+  end as a stub; a child who answers wishes also opens the table himself when its button arrives and one table visit in
+  three after that (one game, paid as a game played well: `Table._payStar`, the cap). "Before": the same code with the
+  bot playing no free games.
+
+  | | keen 1 | keen 2 | casual 1 | casual 2 | ignoring 1 | ignoring 2 | watcher 1 | watcher 2 |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | game wishes asked / answered | 13 / 12 | 10 / 10 | 10 / 4 | 10 / 2 | 10 / 0 | 8 / 0 | 6 / 4 | 5 / 4 |
+  | free games (table visits he started) | 7 | 6 | 3 | 2 | 0 | 0 | 3 | 3 |
+  | 2nd dinosaur | 2.7 | 3.2 | 2.9 | 3.2 | 5.2 | 3.4 | 2.5 | 2.7 |
+  | memory | 3.4 | 3.4 | 3.3 | 3.5 | 6.5 | 4.4 | 2.7 | 9.0 |
+  | 3rd dinosaur | 13.8 | 11.5 | 12.9 | 10.2 | 13.3 | 12.9 | 27.5 | 25.5 |
+  | 3rd dinosaur, before | 10.6 | 10.0 | 11.2 | 15.1 | 13.3 | 12.9 | 26.3 | 26.7 |
+  | 5th dinosaur | 40.3 | 44.3 | 47.1 | 48.9 | 45.5 | 40.0 | 124.2 | 107.1 |
+  | 5th dinosaur, before | 42.4 | 36.9 | 51.1 | 48.6 | 45.5 | 40.0 | 101.2 | 123.3 |
+  | 8th dinosaur | 73.0 | 86.0 | 107.0 | 99.3 | 105.9 | 95.1 | – | – |
+  | 8th dinosaur, before | 81.2 | 79.9 | 109.8 | 97.2 | 105.9 | 95.1 | 229.5 | – |
+  | connect four | 156.1 | 159.5 | 158.1 | 171.1 | 185.2 | 162.3 | – | – |
+
+  Up to memory every number is the same (none can come before the first game); the ignoring child never opens the table
+  and its runs are the same throughout. For the others the eggs moved both ways by a few minutes (the third dinosaur
+  1.5–3.2 minutes later for the keen child, 4.9 sooner and 1.7 later for the casual one): the friend's growth from a
+  game is a few points, and the minutes at the table are minutes without care in the park, which grows the babies more.
+  No egg came sooner beyond noise. (The first measurement of phase 2, before its review, without free games: the third
+  dinosaur at 10.0–15.1 minutes for the keen and casual children, 12.9–13.3 for the ignoring one and 26.3–26.7 for the
+  watcher; phase 1's 9.4–12.0, 12.0–14.1 and 18.6–19.1: the watcher's runs drifted most, it answers its first game wish
+  at 19 minutes and the table's time stands outside the play clock.) The first game wish came 7–15 minutes into the
+  game for the keen child (53 for one casual run), then one every 13–29 minutes, now and then longer: 2.5–3.3 an hour,
+  1.3–1.5 for the watcher. The games themselves came 16–33 minutes apart (the watcher 40–63); the pointing hand stayed
+  within its budget (the busiest minute 7.6 s).
+- Left for later (release.md): his levels in the transfer link (decision 7, with #189 step 4); the prizes after ten
+  games of a kind (#217, decision 3).
+
 **The sights channel** (#109). Fourteen later binocular sights arrive on the play clock (`save.playT`:
 only play mode counts; not night, not time standing still, not a reward, a growing-up show or a
 present on the way). The first at 150 minutes, then gaps that grow from 32 to 45 minutes, so the
@@ -1026,6 +1131,8 @@ with a pop and the pointing hand exactly when its reason is on screen.
 | a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log, wobble-stone, cone heap; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
 | with its decoration | washing (the Ankylosaurus' mud puddle makes it muddy), watering (a flower bed can droop) | the thing brings its task | |
 | later gift boxes | a toy about every seventh box (trampoline, sandpit, drum, seesaw, big ball, stick, kite, tug rope, frisbee: "The gift ladder's order"), the places, hats and decorations between | | |
+| the first gift box once the park has two dinosaurs | **memory**, the first game, and the **games button** (the purple table beside the binoculars; the hand shows it) | between the second and the third dinosaur (owner, 30 Dec 2026); "The games" above | |
+| 15 minutes of play and two gift boxes after a game | the **next game** in the next gift box (who is it, hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the song, connect four): the games button pops and glows again, the new picture twinkles at the table | about every 15–30 minutes (owner) | |
 | after about 2½ hours of play | **a new thing to find with the binoculars**, one at a time (fourteen, #109; the last five December 2026): the binoculars pop and twinkle until it is found; one that lives elsewhere comes when he plays there | the late game, when the gift boxes thin out, still brings something new; nothing he must do | `SIGHT_DUE` on `playT`: 150, 182, 217, 255, 295, 337, 381, 426, 471, then 521, 576, 636, 701, 771 min |
 
 **Never stuck** (owner: "the progress path is a bit too linear now. That is dangerous in

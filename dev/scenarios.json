@@ -1633,8 +1633,8 @@
  },
  {
   "id": "games",
-  "title": "LAB: games with the dinosaurs (memory, tic-tac-toe)",
-  "test": "Not in the released game (#157). Two ways in, to compare: the purple button beside the binoculars opens the games table (pick who plays, then a game); or open a close-up, its play pocket has the same picture first (that dinosaur plays). Real rules; the dinosaur starts easy and gets a little better each time he wins. The red cross leaves. Reload with ?slot=try to keep what it learned; opening ?try=games again starts over.",
+  "title": "LAB: every game at once (the games table's lab)",
+  "test": "The lab (#157): every game on the table's menu at once. (The released game hands them out one at a time in gift boxes, #191: the \"games-first\" and \"his-park\" scenarios.) The purple button beside the binoculars opens the games table (who plays: the faces at the bottom of its column; then a game). Real rules; the dinosaur starts easy and gets a little better each time he wins. The red cross leaves. Reload with ?slot=try to keep what it learned; opening ?try=games again starts over.",
   "save": {
    "v": 7,
    "area": "valley",
@@ -1688,6 +1688,284 @@
      "sp": "brachiosaurus",
      "seed": 2,
      "xp": 10,
+     "area": "valley"
+    }
+   ]
+  }
+ },
+ {
+  "id": "games-first",
+  "title": "The first game comes (memory and the games table)",
+  "test": "Two dinosaurs and the meter one star short. Answer one wish: the gift box that flies out holds the first game, memory (its picture in the box). Its picture flies to a new purple button beside the binoculars, which pops in with the pointing hand. Tap it: the games table, with memory alone on the menu, twinkling, and a hand on it. Nothing else lands (no nest, no box) until the table has been opened or a minute has gone.",
+  "save": {
+   "v": 7,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "beach",
+    "shades"
+   ],
+   "stars": 14,
+   "rewards": 6,
+   "wishes": 12,
+   "playT": 900,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      },
+      {
+       "id": "flowerbed",
+       "u": -0.9,
+       "v": -0.8
+      }
+     ],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 45,
+     "area": "valley"
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 3,
+     "area": "valley"
+    }
+   ]
+  }
+ },
+ {
+  "id": "games-catchup",
+  "title": "An old park gets the games",
+  "test": "A park that played long before the games came (fourteen gifts, four dinosaurs, no game yet). Answer one wish: its next gift box holds memory, the first game, and the purple games button arrives with the pointing hand. The next game (who is it) waits for 15 minutes of play and two more gift boxes; reload with ?slot=try to play on.",
+  "save": {
+   "v": 6,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "beach",
+    "shades",
+    "pinwheel",
+    "sandpit",
+    "scarf",
+    "crown",
+    "mushrooms",
+    "flower",
+    "drum",
+    "medal"
+   ],
+   "stars": 19,
+   "rewards": 14,
+   "wishes": 12,
+   "playT": 5400,
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      },
+      {
+       "id": "flowerbed",
+       "u": -0.9,
+       "v": -0.8
+      },
+      {
+       "id": "mushrooms",
+       "u": 0.9,
+       "v": -0.9
+      }
+     ],
+     "pending": null
+    },
+    "beach": {
+     "decor": [],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 10,
+     "xp": 120,
+     "area": "valley",
+     "outfit": {
+      "hat": "cowboy"
+     }
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 17,
+     "xp": 100,
+     "area": "valley"
+    },
+    {
+     "id": 3,
+     "sp": "stegosaurus",
+     "seed": 24,
+     "xp": 60,
+     "area": "valley"
+    },
+    {
+     "id": 4,
+     "sp": "ankylosaurus",
+     "seed": 31,
+     "xp": 4,
+     "area": "valley"
+    }
+   ]
+  }
+ },
+ {
+  "id": "his-park",
+  "title": "His own park with three games (not the lab)",
+  "test": "The released games table in a park of his own, not the lab: the purple button beside the binoculars opens it, and its menu has the three games he has got, in the order they came (memory, who is it, hide and seek); the newest twinkles until he picks it. (Every game at once is the lab: the \"games\" scenario.) The next game comes after 15 minutes of play and two more gift boxes.",
+  "save": {
+   "v": 7,
+   "area": "valley",
+   "intro": 9,
+   "open": {
+    "food": true,
+    "visit": true,
+    "toys": true,
+    "night": true,
+    "look": true,
+    "dress": true,
+    "place": true,
+    "album": true,
+    "call": true,
+    "wash": true,
+    "games": true
+   },
+   "unlocked": [
+    "look",
+    "cowboy",
+    "flowerbed",
+    "trampoline",
+    "beach",
+    "shades",
+    "pinwheel",
+    "sandpit",
+    "memory",
+    "scarf",
+    "crown",
+    "mushrooms",
+    "flower",
+    "drum",
+    "medal",
+    "whois",
+    "tophat",
+    "sandcastle",
+    "stars",
+    "snow",
+    "hideseek",
+    "snowman"
+   ],
+   "stars": 4,
+   "rewards": 22,
+   "wishes": 12,
+   "playT": 3000,
+   "gameAt": 2400,
+   "fresh": [
+    "hideseek"
+   ],
+   "settings": {
+    "ouch": false,
+    "poop": false
+   },
+   "areas": {
+    "valley": {
+     "decor": [
+      {
+       "id": "balloons",
+       "u": 0.21,
+       "v": -1.24
+      },
+      {
+       "id": "flowerbed",
+       "u": -0.9,
+       "v": -0.8
+      }
+     ],
+     "pending": null
+    },
+    "beach": {
+     "decor": [],
+     "pending": null
+    },
+    "snow": {
+     "decor": [],
+     "pending": null
+    }
+   },
+   "dinos": [
+    {
+     "id": 1,
+     "sp": "trex",
+     "seed": 4,
+     "xp": 130,
+     "area": "valley",
+     "tricks": [
+      "jump"
+     ]
+    },
+    {
+     "id": 2,
+     "sp": "triceratops",
+     "seed": 7,
+     "xp": 60,
+     "area": "valley"
+    },
+    {
+     "id": 3,
+     "sp": "stegosaurus",
+     "seed": 2,
+     "xp": 5,
      "area": "valley"
     }
    ]

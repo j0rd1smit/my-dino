@@ -23,7 +23,9 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
 - **The first tunes show how** (#195, the play-test-3 review G1: no "now you"): until he has copied two tunes (the coach's
   skill `song`, `save.learn.song`, as who is it's dig), his turn opens with the pointing hand tapping the first stone of
   the tune (at once, then 5, 8, 12, 16 s after the last show while he waits; `ui/coach.js` SKILLS). It goes when he taps
-  a stone; each tune he copies counts once (`coach.done('song')`). After two it never comes again.
+  a stone; each tune he copies counts once (`coach.done('song')`). After two it never comes again. (#191: when the song
+  comes in a gift box later, the menu's one hand on its twinkling picture is this skill's too, `NEW_GAME_SKILL`: none
+  once `song` is learned.)
 - His turn: each tap lights and sings that stone. A right note: the dinosaur gives a small nod (`yes`, 0.4 s, new in
   emotes.js). Right all the way: a twinkle, a cheer or a hop, the stones echo his tune fast (0.22 s a note: "that was
   your song!"), and the stones play **the same tune with one note more**.
