@@ -11,7 +11,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave, AREA_IDS, AREA_ROOM, areasOwned, LINK_IDS, LATER_SIGHTS, SKILL_IDS, LEVEL_IDS, fromNewer } = await import(resolve(root, 'src/engine/save.js'));
+const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave, AREA_IDS, AREA_ROOM, areasOwned, LINK_IDS, LATER_SIGHTS, SKILL_IDS, LEVEL_IDS, MARK_IDS, fromNewer } = await import(resolve(root, 'src/engine/save.js'));
 const { SKILLS } = await import(resolve(root, 'src/ui/coach.js'));
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
 const { knownTricks, tricksOf } = await import(resolve(root, 'src/dino/tricks.js'));
@@ -246,6 +246,22 @@ for (const file of files) {
     && same(one(-1).lo, { lv: 0, step: 2, dir: -1, wins: 0 }) && same(LL[17], [0, [null, 0]]) && lm.games?.ttt?.lo.lv === 0 && lm.games.ttt.lo.step === 1,
     `one game from a new record does not travel (a win: rung 1; a loss: rung 0, it moved): ${JSON.stringify([one(1).lo, WL.at(-1), wm.games?.ttt?.lo, one(-1).lo, LL.at(-1), lm.games?.ttt?.lo])}`);
   check(LEVEL_IDS.slice(0, 8).join() === 'memory,ttt,connect4,whois,jigsaw,song,spotdiff,hide', 'LEVEL_IDS changed: a game may only be added at the end (old links would give his level to another game)');
+  // his mark in tic-tac-toe and connect four travels too (#224): its MARK_IDS index as the last element's third, only when
+  // it is not the first (binoculars, what a new park shows); alone it makes the 18th element by itself. A link without it
+  // (older, or binoculars) and an index this copy does not know open with binoculars.
+  const marked = (mark, extra = {}) => sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 90 }], ...extra, games: { mark, ...(extra.games ?? {}) } });
+  const KL = await list(marked('star')), km = await decodeSave(await encodeSave(marked('star')));
+  const BKL = await list(marked('heart', { twoBabies: true, games: { lv: { song: { lv: 3, sd: 0.6 } } } })), bkm = await decodeSave(await encodeSave(marked('heart', { twoBabies: true, games: { lv: { song: { lv: 3, sd: 0.6 } } } })));
+  const DL = await list(marked('binoc'));
+  check(KL.length === 18 && same(KL[17], [0, [], 3]) && km.games?.mark === 'star' && same(sanitize(migrate(JSON.parse(JSON.stringify(km)))), km)
+    && same(BKL[17], [1, [null, null, null, null, null, 3], 2]) && bkm.games?.mark === 'heart' && bkm.games.lv?.song?.lv === 3 && bkm.twoBabies === true
+    && DL.length === 17,
+    `his mark does not travel with a link (alone, with levels and two babies), or binoculars make a longer link: ${JSON.stringify([KL.at(-1), km.games, BKL.at(-1), bkm.games, DL.length])}`);
+  const raw = (extra) => { const c = JSON.parse(JSON.stringify(KL)); c[17] = extra; return c; };
+  const fromRaw = async (L2) => { const text = JSON.stringify(L2); let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193); const sum = ((h >>> 0) & 0xffffff).toString(36); return decodeSave('k' + Buffer.from(sum + '|' + text).toString('base64url')); };
+  const odd = await Promise.all([[0, [], 99], [0, [], 'star'], [0, [], -1], [0, [], 2.5], [0, []]].map((e) => fromRaw(raw(e)).catch((e2) => ({ err: String(e2) }))));
+  check(odd.every((m2) => !m2.err && m2.games?.mark === undefined), `a mark this copy does not know (or none) does not open as binoculars: ${JSON.stringify(odd.map((m2) => m2.err ?? m2.games))}`);
+  check(MARK_IDS.slice(0, 5).join() === 'binoc,apple,heart,star,flower', 'MARK_IDS changed: a mark may only be added at the end (old links would give him another mark)');
 }
 
 // the later sights (#109): which have arrived (known ids only, once each, in their order) and when the last came are kept and

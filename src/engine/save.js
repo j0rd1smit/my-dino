@@ -557,9 +557,16 @@ const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x =
 export const LEVEL_IDS = ['memory', 'ttt', 'connect4', 'whois', 'jigsaw', 'song', 'spotdiff', 'hide'];
 const LEVEL_MAX = 99;
 /**
- * The link's last element: [two babies (1, else 0), his levels in LEVEL_IDS order (null: none)]; null when neither. A game
- * against the dinosaur whose level never moved (no record, or one as new: a game he left, held endings, draws) sends null,
- * so it arrives as new too (a 2-rung step; a rung sent arrives with a 1-rung step), and such a park makes the shorter link.
+ * His mark in tic-tac-toe and connect four (save.games.mark; a tap on his badge goes round them, binoculars first: table.js).
+ * APPEND ONLY: the link sends its index (#224).
+ */
+export const MARK_IDS = ['binoc', 'apple', 'heart', 'star', 'flower'];
+/**
+ * The link's last element: [two babies (1, else 0), his levels in LEVEL_IDS order (null: none), his mark (MARK_IDS index;
+ * only when not the first)]; null when none of them. A game against the dinosaur whose level never moved (no record, or
+ * one as new: a game he left, held endings, draws) sends null, so it arrives as new too (a 2-rung step; a rung sent
+ * arrives with a 1-rung step), and such a park makes the shorter link. (An older copy reads the first two and drops the
+ * mark: he taps his badge again there.)
  */
 function linkExtra(save) {
   const G = save.games && typeof save.games === 'object' ? save.games : {};
@@ -573,7 +580,8 @@ function linkExtra(save) {
     return typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(LEVEL_MAX, Math.round(x))) : null;
   });
   while (lv.length && lv.at(-1) == null) lv.pop();
-  const babies = save.twoBabies === true ? 1 : 0;
+  const babies = save.twoBabies === true ? 1 : 0, mark = MARK_IDS.indexOf(G.mark);
+  if (mark > 0) return [babies, lv, mark];
   return babies || lv.length ? [babies, lv] : null;
 }
 /** The link's last element back into the save's fields: twoBabies and the games' records (a level known, a step of one rung). */
@@ -587,6 +595,7 @@ function fromExtra(e) {
     if (k in TOPS) games[k] = { ...LADDERS[k].fresh(), lo: { lv: Math.max(0, Math.min(TOPS[k], Math.round(x))), step: 1, dir: 0, wins: 0 } };
     else (games.lv ??= {})[k] = { lv: Math.max(0, Math.min(LEVEL_MAX, Math.round(x))), sd: 0.8 };
   });
+  if (Number.isInteger(e[2]) && MARK_IDS[e[2]]) games.mark = MARK_IDS[e[2]]; // (a newer copy's mark this one lacks: the default)
   if (Object.keys(games).length) out.games = games;
   return out;
 }

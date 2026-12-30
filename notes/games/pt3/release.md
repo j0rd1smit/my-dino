@@ -55,7 +55,7 @@ picture at the menu, his own park only); step 9 (`save-compat.mjs`'s pure checks
 built" below), the hand on a new game's picture even when `gamePick` is learned, the game wishes and the cap on growth
 (`notes/games/rewards.md`, "What was built"), the parents' guide line, and pace's bot answering game wishes.
 
-**Not built yet**: his mark in the transfer link (answer 7's levels travel since #189 step 4: `save.js` `LEVEL_IDS`);
+**Not built yet**: (answer 7 is done: his levels travel since #189 step 4, `save.js` `LEVEL_IDS`, and his mark since #224, `MARK_IDS`);
 the prizes after ten games of a kind (#217 decision 3).
 
 ## The recommendation (29 Dec 2026, before the answers)

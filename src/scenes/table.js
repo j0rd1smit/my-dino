@@ -22,6 +22,7 @@ import memory from './games/memory.js';
 import ttt from './games/ttt.js';
 import { el } from '../ui/dom.js';
 import { GAME_GIFTS, isGame } from '../ladder.js';
+import { MARK_IDS } from '../engine/save.js';
 // Memory and tic-tac-toe come with the table (#181: plugins like the lab's, games/index.js says what a game gives and
 // gets). The other games load when the table first opens, or (#191) as soon as his park has any game (Game._gamesUp,
 // _gameArrived): a park without one never loads them, and an error in one cannot touch his park (structure review,
@@ -90,7 +91,7 @@ const SAD_END = 7.0, SWOON_END = 4.6; // seconds the end waits when he won: the 
 const SOUND_CAP = { gulp: 2, foiled: 2 }; // its sound at most this often a game; then the pose alone
 const SAME_GAP = 6; // the same reaction again within this many seconds: silent
 const DART = 0.8; // nervous: its look goes between the danger and him every so often (a tell: the plugin's tells(rung), ladder.js TELL)
-const MARKS = ['binoc', 'apple', 'heart', 'star', 'flower']; // his mark: a tap on his badge goes round them; binoculars first (owner, play tests of 27 and 28 Dec 2026)
+const MARKS = MARK_IDS; // his mark: a tap on his badge goes round them; binoculars first (owner, play tests of 27 and 28 Dec 2026; the list lives in save.js: the link carries it, #224)
 /** Round feet (an elephant's print); everybody else walks on three toes. */
 const ROUND_FEET = new Set(['triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'styracosaurus', 'diplodocus']);
 

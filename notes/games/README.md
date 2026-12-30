@@ -11,7 +11,7 @@ slot, so a save or an address asking for the lab outside a slot gets only his ow
 without a game, no button: `table-ownpark.test.mjs`). Scenarios of the release: `games-first`, `games-catchup`, `his-park`.
 **Phase 2** (#191, #217): every game's first-game lesson in his own park (`pt3/release.md`, "Section 3 as built"), the
 game wishes and the cap on growth ([rewards.md](rewards.md), "What was built"). Not yet: the prizes after ten games of a
-kind; his mark in the transfer link (his levels travel in it since #189 step 4).
+kind (his levels travel in the transfer link since #189 step 4, his mark since #224).
 
 ## What is built
 - **The games table** (`src/scenes/table.js`): a scene of its own, mode `table`. The park's buttons go (only the red ✕
