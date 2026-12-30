@@ -159,7 +159,8 @@ it or after he leaves. The game reports, and the table measures the rest (README
    levelled up. The owner (30 Dec 2026, #215): "Patting the dino should not give a hint. A 3 year old will not understand
    it … because we will want to pet the dino during the game." His help comes unasked: the act-out when he hesitates
    (8 s), then the table's hint ladder. A light-bulb button for help is the owner's fallback, only if a play test shows
-   he waits too long.
+   he waits too long. A pat during the act-out waits for it to end (`charade()` holds the table's `waveT` 2.3 s): the
+   giggle used to cut his clue short while it still counted as a hint (review of #181).
 
 ## Layout
 The game lays itself out in the board rect the table gives (`layout(T, w, h)`): on the table for games alone that is the

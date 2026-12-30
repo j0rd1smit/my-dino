@@ -495,6 +495,7 @@ function charade(T, c) {
   c.sig.charade = true; c.charaded = true;
   T.hint(); // (it showed him: a game with a hint never moves him up)
   const act = charadeOf(c.R.target[0]);
+  T.waveT = Math.max(T.waveT ?? 0, T.game.time + 2.3); // (a pat meanwhile does not cut the clue short with a giggle: the table's tapScene waits, review of #181)
   T.lookAtHim();
   if (act === 'honk') { A.play('ooh', true); A.say('call', 0.35); }
   else if (act === 'hops') { A.play('hop', true); T.after(0.95, () => A.play('hop', true)); }
