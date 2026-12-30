@@ -20,7 +20,7 @@ async function lab(seed) {
   G.together.off = true; if (G.learning) G.learning.nextAt = 1e9;
   step(0.5);
   if (!G.openTable(G.actors.find((a) => a.data.id === 1), 'park')) return null;
-  if (!(await H.untilAsync(() => ['spotdiff', 'song', 'connect4'].every((k) => G.table.state.all.includes(k)), 20))) return null;
+  if (!(await H.untilAsync(() => ['spotdiff', 'song', 'connect4', 'ttt'].every((k) => G.table.state.all.includes(k)), 20))) return null;
   const T = G.table, rungs = [], give = T._give.bind(T), point = T.point.bind(T), pointed = [];
   T._give = (n) => { const ok = give(n); if (ok) rungs.push({ t: G.time, n, el: T.lad?.el ?? null }); return ok; };
   T.point = (c, ...a) => { pointed.push(c); return point(c, ...a); }; // (where the friend's footprint goes)
@@ -44,6 +44,7 @@ const GAMES = {
   spotdiff: { ready: (T) => T.g && !T.busy && T.g.lay, far: (T) => T.g.found },
   song: { ready: (T) => T.g?.phase === 'his' && !T.busy, far: (T) => T.g.pos + T.g.tunesDone * 100 },
   connect4: { ready: (T) => T.turn === 0 && !T.busy && T.g?.b, far: (T) => T.g.b.filter((x) => x === 0).length },
+  ttt: { ready: (T) => T.turn === 0 && !T.busy && T.g?.b, far: (T) => T.g.b.filter((x) => x === 0).length },
 };
 const rows = [];
 for (const seed of seeds()) {
@@ -53,7 +54,7 @@ for (const seed of seeds()) {
     const { G, T, rungs, pointed, until } = L;
     T.palmUntil = 0; T.start(k);
     if (!until(() => T.kind === k && P.ready(T), 30)) { rows.push({ ...r, missing: 'his turn' }); continue; }
-    const t0 = G.time, n0 = rungs.length, far0 = P.far(T), h0 = T._sig?.hints ?? 0, right0 = T._sig?.right ?? 0, p0 = pointed.length, b0 = k === 'connect4' ? [...T.g.b] : null;
+    const t0 = G.time, n0 = rungs.length, far0 = P.far(T), h0 = T._sig?.hints ?? 0, right0 = T._sig?.right ?? 0, moves0 = T._sig?.moves ?? 0, p0 = pointed.length, b0 = k === 'connect4' ? [...T.g.b] : null;
     // untouched until the fourth rung, then a little longer for the footprint
     until(() => rungs.length - n0 >= 4, 100);
     const at4 = rungs.length - n0 >= 4 ? G.time : null;
@@ -63,6 +64,7 @@ for (const seed of seeds()) {
     // happened: the difference found, the column his counter dropped in; and it is not his right answer, #210)
     const shown = rungs.slice(n0).find((x) => x.n === 3)?.el ?? null, foot = pointed.slice(p0)[0] ?? null;
     r.right = (T._sig?.right ?? 0) - right0;
+    r.moves = (T._sig?.moves ?? 0) - moves0; // (a turn game's mark or counter the friend set with him is not his own step: the review of #216)
     if (k === 'spotdiff') { const d = T.g.scene.diffs.find((x) => x.hints.includes(shown)); r.target = !!shown && foot === shown && !!d?.found && T.g.found === far0 + 1; }
     else if (k === 'connect4') { const i = T.g.b.findIndex((x, j) => x === 0 && b0[j] == null); r.target = !!shown && foot === shown && i >= 0 && i % 7 === +shown.dataset.c; }
     else r.target = !!foot;
@@ -80,9 +82,9 @@ for (const seed of seeds()) {
     }
     r.busy = T.busy; r.on = T.kind === k;
     r.ok = r.rungs.length >= 4 && r.rungs[3][1] === 4 && r.rungs[3][0] >= 79.9 && r.rungs[3][0] <= 81 && r.step >= 1 && r.after <= 2 && r.hints >= 4
-      && r.learn.spot === 0 && r.learn.song === 0 && (k !== 'song' || (r.taps === 0 && r.copied)) && r.on && r.target && (k === 'connect4' || r.right === 0);
+      && r.learn.spot === 0 && r.learn.song === 0 && (k !== 'song' || (r.taps === 0 && r.copied)) && r.on && r.target && (k === 'connect4' || k === 'ttt' || r.right === 0) && r.moves === 0;
     rows.push(r);
   }
 }
-check('the hint ladder\'s last rung in spot the difference, copy the song and connect four: 80 s untouched on his turn the friend does one step with him (the difference the ladder showed found, the next note sung, his counter dropped in the column it showed), each rung a hint, never one of his right answers (#210), and never counted as his own for the first-time hands (a song tune the friend helped with, the rest copied by him, teaches no hand)',
+check('the hint ladder\'s last rung in spot the difference, copy the song, connect four and tic-tac-toe: 80 s untouched on his turn the friend does one step with him (the difference the ladder showed found, the next note sung, his counter dropped in the column it showed, his mark set), each rung a hint, never one of his right answers (#210) nor his own step in a turn game (the review of #216), and never counted as his own for the first-time hands (a song tune the friend helped with, the rest copied by him, teaches no hand)',
   rows.every((x) => !x.missing && x.ok), rows);

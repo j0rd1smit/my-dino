@@ -115,8 +115,9 @@ it or after he leaves. The game reports, and the table measures the rest (README
   and comes at twice a round's look (`HESITATE` = PAUSE_X × `SKILL.pause`: 3 + 1.5 × pictures, so 15 s with 3 pictures,
   18 s with 4; owner, #219 2b; until then 8 s, 12 s from level 3, and free below the pause): his look is that long, so it
   counts. If he touched the table meanwhile it waits for his next pick: the right one took it (a hint, the review of #216
-  B1), a wrong one drops it. A pat on the friend neither counts nor drops it (#215). A child who looks 12 s and picks the
-  right one never sees it. The table's hint ladder counts each of its rungs as a hint (so a helped round never moves him
+  B1), a wrong one drops it, and so does the friend's pick (the tests' review of #216, D: else it counted at his next
+  long look). A pat on the friend neither counts nor drops it (#215). A child who looks 12 s (16 s with 4 pictures) and
+  picks the right one never sees it (both checked). The table's hint ladder counts each of its rungs as a hint (so a helped round never moves him
   up), and a game the friend's pick helped finish never moves him up: down when he was stuck at its pick or at the end,
   else nothing (#211 1c, #219 1b).
 - The skill spec (`whois-deal.js` `SKILL`): expected active seconds `rounds × (3 + 1.5 × pictures) + 20` (the dig's digging
@@ -136,10 +137,13 @@ it or after he leaves. The game reports, and the table measures the rest (README
 - A game tapped at random still ends in the party, but pays no star and never moves him up (the table's rule, #180).
   **Played well** (#214, `SKILL.well`): at most 2 wrong picks in 3 rounds, 3 in 4 (the mistakes allowed); more, the
   party, no star, never up. A slow random picker stays within it in about 37 % of games (3 pictures, 3 rounds) and 14 %
-  (4 and 4): luck this game cannot tell from a good look.
+  (4 and 4): luck this game cannot tell from a good look. So a game with **any wrong pick never moves him up**
+  (`SKILL.adjust` sets `noUp`; the pre-push review of #216, P5: a slow random picker moved up in 6 of 24 games, one wrong
+  pick +0.38); the star stays as above. Ten games in a row of a slow random picker from a new record: only a game with
+  every first pick right moves him up, and he stays under rung 2 (`tools/sim/whois-rules.test.mjs`).
 - Leaving: the table's rule (`skill.js` `ending`, #216). Within 10 s or fewer than two picks: the wrong game, nothing.
-  Left within 30 s of a hint that counted (the act-out, the nudge) with no right pick after it, or three wrong picks: too
-  hard (down).
+  Left within 30 s of a hint that counted (the act-out, the nudge) with no right pick after it, three wrong picks, or
+  within 10 s of a wrong pick with no right one since (he gave up on it: `skill.js` QUIT): too hard (down).
   Left late (2 of 3 rounds found), not struggling: tired, nothing moves but this rung is kept as a cap for a few days;
   earlier, not struggling: bored, nothing moves. Put away untouched or the night: called away, nothing.
 - `save.games.whois` keeps only `{ played, calm, last }` (and wave 1's `level`, read once for the first rung).

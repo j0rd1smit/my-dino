@@ -380,6 +380,58 @@ if (ON(4)) {
   const sigA = G.table.lastSig, recA = lvRec(G);
   check('hide and seek: a minute untouched in the second round (its peeks shown to nobody), then the ✕: no hints counted, not stuck: bored, his level stays (#216)',
     live >= 1 && sigA.left === 'x' && sigA.hints === 0 && !sigA.struggle && sigA.how === 'bored' && recA.lv === 1, { live, sigA, recA });
+
+  // away while the last one of a round peeks (25 s and more untouched), then back: a search (he finds it) makes its peeks
+  // count, a tap that is no search (on one found already: it is glad) does not; then the ✕ (the coordinator's rule after
+  // the review of #216, P6). Busy tapping the found ones every 4 s while it peeks: he was there, its peeks count (busy). And away in the last round while the last one pops up and ends the game: the peeks were for
+  // nobody, the pop is the game's own helped find: his level does not move (P3, P8; before: down, or up a full rung)
+  const ret = {};
+  for (const how of ['find', 'glad', 'busy']) {
+    H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
+    setRung(G, 1);
+    await start(H);
+    H.until(() => P(G)?.round === 1 && P(G).phase === 'seek', 40); step(1); findAll(H);
+    H.until(() => P(G)?.round === 2 && P(G).phase === 'seek', 30); step(1);
+    const g = P(G);
+    for (let k = 0; k < 8 && g.hiders.filter((x) => !x.found).length > 1; k++) { const h = g.hiders.find((x) => !x.found && tapPoint(H, x)); if (!h) break; tapHider(H, h); step(0.6); }
+    const last = g.hiders.find((x) => !x.found), h0 = g.sig.hints;
+    // (a tap on a found one, where no hider still hidden is: it is glad, no search)
+    const glad = () => {
+      const a = g.hiders.find((x) => x.found)?.a, c = a && a.centre(new a.pos.constructor()), [x0, y0] = c ? H.xy(c) : [0, 0], still = g.hiders.filter((y) => !y.found);
+      let pt = null;
+      for (let dy = -40; dy <= 24 && !pt && a; dy += 8) for (let dx = -40; dx <= 40; dx += 8) { const x = x0 + dx, y = y0 + dy, ray = G._ray(x, y), sp = g._spotAt(x, y); if (G._pickActor(ray, [a]) === a && !G._pickActor(ray, still.map((q) => q.a)) && !still.some((q) => q.spot && q.spot === sp)) { pt = [x, y]; break; } }
+      const a0 = g.sig.again; if (pt) { H.ev('pointerdown', pt[0], pt[1]); H.ev('pointerup', pt[0], pt[1]); }
+      return g.sig.again === a0 + 1;
+    };
+    let busy = true;
+    if (how === 'busy') for (let k = 0; k < 12 && g.sig.hints === h0 && !last?.found; k++) { step(4); busy &&= glad(); }
+    else H.until(() => g.sig.hints > h0 || last?.found, 45);
+    const r = { live: g.sig.hints - h0, popped: !!last?.found };
+    if (how === 'find') r.tap = !last.found && tapHider(H, last);
+    else { step(1); r.tap = glad() && busy; }
+    step(1.5);
+    G.hud.xPress();
+    H.until(() => G.mode === 'play' && !G.parkGame, 20);
+    const sg = G.table.lastSig;
+    Object.assign(r, { hints: sg?.hints, how: sg?.how, left: sg?.left });
+    r.ok = r.live >= 1 && !r.popped && r.tap && sg?.left === 'x' && (how === 'glad' ? sg.hints === 0 : sg.hints >= 1);
+    ret[how] = r;
+  }
+  check('hide and seek: back from a stretch away while one peeked: a search (he finds it) makes its peeks count; a tap that is no search (on one found already) does not, and the ✕ drops them (P6); tapping the found ones all along while it peeks, he was there: they count',
+    ret.find?.ok && ret.glad?.ok && ret.busy?.ok, ret);
+  H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
+  setRung(G, 2);
+  await start(H);
+  for (let r = 1; r <= 3; r++) {
+    H.until(() => P(G)?.round === r && P(G).phase === 'seek', 40); step(1);
+    const g = P(G);
+    for (let k = 0; k < 8 && g.hiders.filter((x) => !x.found).length > (r < 3 ? 0 : 1); k++) { const h = g.hiders.find((x) => !x.found && tapPoint(H, x)); if (!h) break; tapHider(H, h); step(0.6); }
+  }
+  const gP = P(G), h3 = gP?.sig.hints;
+  H.until(() => G.mode === 'play' && !G.parkGame, 200);
+  const sigP = G.table.lastSig, recP = lvRec(G);
+  check('hide and seek: away in the last round while the last one peeks and pops up by itself, ending the game: its peeks were for nobody (no hints), the pop never moves him up: his level stays (P3, P8)',
+    sigP?.done && sigP.left === 'finished' && sigP.pops >= 1 && sigP.hints === 0 && sigP.noUp && sigP.y <= 0 && recP.lv === 2, { h3, sigP, recP });
 }
 
 // ----------------------------------------------------------------------------------- 5. nobody stuck on its way (#190)

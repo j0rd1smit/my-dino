@@ -390,26 +390,53 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
 {
   const rows = [];
   const touch = (T, H) => { const o = { bubbles: true, cancelable: true, clientX: 2, clientY: 2, pointerId: 11, isPrimary: true, pointerType: 'touch', button: 0 }; T.board.dispatchEvent(new H.win.PointerEvent('pointerdown', { ...o, buttons: 1 })); H.clock.t += 80; T.board.dispatchEvent(new H.win.PointerEvent('pointerup', { ...o, buttons: 0 })); };
-  for (const seed of seeds()) for (const who of ['looks', 'takes']) {
-    const K = await game({ seed, rung: 1 });
+  // (and at rung 5, 4 pictures: a round's look 9 s, the act-out at 18 s; a look of 16 s never sees it: the tests' review A4)
+  for (const seed of seeds()) for (const [who, rung] of [['looks', 1], ['takes', 1], ['looks', 5], ['takes', 5]]) {
+    const K = await game({ seed, rung });
+    const at0 = rung === 5 ? 18 : 15, n = rung === 5 ? 4 : 3;
     const { G, H } = K, T = G.table;
-    if (!(await K.start())) { rows.push(row(seed, { who, missing: 'the game' })); continue; }
+    if (!(await K.start())) { rows.push(row(seed, { who, rung, missing: 'the game' })); continue; }
     let acts = 0, rounds = 0, at = [];
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < n; k++) {
       if (!K.ready(k)) break;
       const c = K.cur(), n0 = T.g.charades ?? 0;
-      if (who === 'looks') H.until(() => T.g.clock - c.shownAt >= 12, 14);
-      else { H.until(() => T.g.clock - c.shownAt >= 13, 15); touch(T, H); H.until(() => (T.g.charades ?? 0) > n0, 4); at.push(+(T.g.clock - c.shownAt).toFixed(1)); H.step(1); }
+      if (who === 'looks') H.until(() => T.g.clock - c.shownAt >= at0 - 3, at0);
+      else { H.until(() => T.g.clock - c.shownAt >= at0 - 2, at0); touch(T, H); H.until(() => (T.g.charades ?? 0) > n0, 4); at.push(+(T.g.clock - c.shownAt).toFixed(1)); H.step(1); }
       acts += (T.g.charades ?? 0) - n0;
       K.card(c.R.choices.findIndex((p) => p[0] === c.R.target[0]));
       H.until(() => c.done, 5); rounds++;
     }
     H.until(() => T.state.phase === 'end' || T.state.phase === 'menu', 20);
     const s = T.lastSig;
-    const ok = rounds === 3 && s?.done && s.err === 0 && s.how === 'finished' && s.good && (who === 'looks' ? acts === 0 && s.hints === 0 && s.y > 0 : acts === 3 && at.every((x) => x >= 14.9 && x < 16) && s.hints === 3 && s.y <= 0);
-    rows.push(row(seed, { ok, who, rounds, acts, at, hints: s?.hints, how: s?.how, y: s?.y, good: s?.good }));
+    const ok = rounds === n && s?.done && s.rung === rung && s.err === 0 && s.how === 'finished' && s.good && (who === 'looks' ? acts === 0 && s.hints === 0 && (rung > 1 || s.y > 0) : acts === n && at.every((x) => x >= at0 - 0.1 && x < at0 + 1) && s.hints === n && s.y <= 0);
+    rows.push(row(seed, { ok, who, rung, rounds, acts, at, hints: s?.hints, how: s?.how, y: s?.y, good: s?.good }));
   }
-  check(`who is it: the act-out comes at twice a round's look (15 s with 3 pictures, #219): a child who looks 12 s before each pick never sees it, no hint, his level goes up; one who touches the table at 13 s and picks the right one just after the act-out took its help: a hint each round, never up (#216's review B1) (${rows.length} games)`,
+  check(`who is it: the act-out comes at twice a round's look (15 s with 3 pictures, 18 s with 4, #219): a child who looks 3 s less before each pick never sees it, no hint (at level 1 his level goes up); one who touches the table 2 s before it and picks the right one just after the act-out took its help: a hint each round, never up (#216's review B1) (${rows.length} games)`,
+    rows.length && rows.every((r) => r.ok), report(rows));
+}
+
+// The friend's pick drops the act-out waiting for him (the tests' review of #216, D): round 1 he touches the table every
+// 4 s and picks nothing (the act-out shows the answer and waits: his pauses are short), until the friend picks with him;
+// round 2 he looks 16 s and picks the right one: one hint for round 2 (its act-out), not round 1's too
+{
+  const rows = [];
+  const touch = (T, H) => { const o = { bubbles: true, cancelable: true, clientX: 2, clientY: 2, pointerId: 11, isPrimary: true, pointerType: 'touch', button: 0 }; T.board.dispatchEvent(new H.win.PointerEvent('pointerdown', { ...o, buttons: 1 })); H.clock.t += 80; T.board.dispatchEvent(new H.win.PointerEvent('pointerup', { ...o, buttons: 0 })); };
+  for (const seed of seeds()) {
+    const K = await game({ seed, rung: 1 });
+    const { G, H } = K, T = G.table;
+    if (!(await K.start()) || !K.ready(0)) { rows.push(row(seed, { missing: 'the game' })); continue; }
+    const c = K.cur();
+    for (let k = 0; k < 30 && !c.done; k++) { H.step(4); if (!c.done && !T.busy) touch(T, H); }
+    const friend = !!T._sig?.helped && c.done, pend = T._sig?.pend.length ?? -1;
+    if (!K.ready(1)) { rows.push(row(seed, { friend, missing: 'round 2' })); continue; }
+    const c2 = K.cur(), h1 = T._sig.hints;
+    H.until(() => T.g.clock - c2.shownAt >= 16, 18);
+    K.card(c2.R.choices.findIndex((p) => p[0] === c2.R.target[0]));
+    H.until(() => c2.done, 5);
+    const h2 = T._sig?.hints;
+    rows.push(row(seed, { ok: friend && pend === 0 && h2 - h1 === 1, friend, pend, h1, h2 }));
+  }
+  check(`who is it: the friend's pick drops a pause's hint still waiting for him (an act-out while he only touched the table): his next round's long look counts its own act-out only (${rows.length} games)`,
     rows.length && rows.every((r) => r.ok), report(rows));
 }
 
@@ -442,6 +469,42 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
   const S = D.SKILL, w = (rung, err) => S.well({ rung, err }).ok, four = [5, 6].filter((r) => D.LEVELS?.[r]?.rounds === 4 || S.E(r) === 3);
   check('who is it: played well (#214) in a game of 4 rounds (rung 5 and up): 3 wrong picks are within it, 4 are not; in 3 rounds 2 are, 3 are not',
     four.length === 2 && four.every((r) => w(r, 3) && !w(r, 4)) && w(1, 2) && !w(1, 3), { four, r5: [w(5, 3), w(5, 4)], r1: [w(1, 2), w(1, 3)] });
+}
+
+// A slow random picker (a random picture still there, 2–3 s after they come; again after a wrong one) plays ten games in
+// a row from a new record: a game with a wrong pick never moves him up (the review of #216, P5: one game in four moved
+// him up, one wrong pick +0.38), so his level stays near the floor
+{
+  const rows = [];
+  for (const seed of seeds()) {
+    const K = await game({ seed });
+    const { G, H } = K, T = G.table;
+    let z = 7 + seed * 7919; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    const lvs = [], ups = [];
+    for (let n = 0; n < 10; n++) {
+      if (!(await K.start())) break;
+      const lv0 = G.save.games.lv.whois?.lv ?? 0;
+      for (let k = 0; k < 4; k++) {
+        if (!K.ready(k)) break;
+        const c = K.cur();
+        for (let tries = 0; tries < 5 && !c.done; tries++) {
+          H.step(2 + rnd());
+          const open = c.cards.map((b, i) => [b, i]).filter(([b]) => !b.classList.contains('fade'));
+          K.card(open[Math.floor(rnd() * open.length)][1]); K.unlocked(); H.step(0.2);
+        }
+        H.until(() => c.done, 5);
+      }
+      H.until(() => T.state.phase === 'menu', 30);
+      const s = T.lastSig, lv = G.save.games.lv.whois.lv;
+      lvs.push(+lv.toFixed(2));
+      if (lv > lv0 + 1e-9) ups.push({ n, err: s?.err });
+    }
+    rows.push(row(seed, { ok: lvs.length === 10 && Math.max(...lvs) < 2 && ups.every((u) => u.err === 0), lvs, ups }));
+  }
+  // (a lucky game, all three first picks right, is one a child who looks plays too: it may move him up; seed 1 has three)
+  const end = rows.reduce((a, r) => a + (r.lvs?.at(-1) ?? 9), 0) / Math.max(1, rows.length);
+  check(`who is it: a slow random picker's ten games in a row from a new record: only a game with no wrong pick moves him up; his level stays under rung 2 after every game and ends under rung 1 on average (${rows.length} parks; ${rows.reduce((a, r) => a + (r.ups?.length ?? 0), 0)} games up; end ${end.toFixed(2)}, max ${Math.max(...rows.flatMap((r) => r.lvs ?? [0]))})`,
+    rows.length && rows.every((r) => r.ok) && end < 1, report(rows));
 }
 
 // ============================================================================ 6–8. the friend helps; he leaves

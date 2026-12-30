@@ -355,8 +355,21 @@ part('well', (P) => {
     return { ended: e, done: s?.done, good: s?.good, well: s?.well, stars: G.save.games.stars };
   };
   const one = mixed(1), two = mixed(2);
+  // (a smear: the walked piece pushed 0.3 of a piece sideways, never towards its place: in by the friend's walk, not his,
+  // the review of #216, P4)
+  until(() => T.state.phase === 'menu', 30);
+  J.fresh(0); G.save.games.stars = null;
+  let sm = 0;
+  for (let k = 0; k < 6 && T.g && T.g.pieces.some((x) => !x.placed); k++) {
+    const q = J.walk(); if (q == null) break;
+    T.palmUntil = 0;
+    const [mx, my] = J.mid(q), p = J.p(), [hx, hy] = J.home(q), dx = hx - mx, dy = hy - my, d = Math.hypot(dx, dy) || 1;
+    J.drag(q, mx - (dy / d) * 0.3 * p, my + (dx / d) * 0.3 * p); step(0.6); sm++;
+  }
+  const e3 = until(() => T.state.phase === 'end', 5), s3 = T.state.lastSig, smear = { ended: e3, n: sm, done: s3?.done, good: s3?.good, well: s3?.well, stars: G.save.games.stars };
   return { well: { ok: ended && n === 4 && tapped.done && tapped.good === false && tapped.well === 0 && tapped.stars == null && e2 && dragged.good && dragged.well === 1 && dragged.stars === 2
-    && one.done && one.well === 0.25 && one.good === false && one.stars == null && two.done && two.well === 0.5 && two.good && two.stars === 2, tapped, dragged, one, two } };
+    && one.done && one.well === 0.25 && one.good === false && one.stars == null && two.done && two.well === 0.5 && two.good && two.stars === 2
+    && smear.ended && smear.n >= 4 && smear.done && smear.well === 0 && smear.good === false && smear.stars == null, tapped, dragged, one, two, smear } };
 });
 
 part('slide', (P) => {
@@ -499,7 +512,7 @@ const CHECKS = [
   ['coach', 'coach', 'jigsaw: the first games show how (#196): 2 s in the coach\'s hand glides from a loose piece to its place (never a hint: it teaches the game, #211 2b); it goes when his finger takes a piece; a piece he drags in counts for the lesson, one the friend walked over and he only tapped does not; two dragged in and it is learned: no hand for the rest of that game or the next'],
   ['stale', 'stale', 'jigsaw: the picture\'s dinosaurs are drawn under the icons\' stale-picture guard (a key of their own on every snapshot), and one the guard turns down is drawn once more (#183)'],
   ['taps', 'later', 'jigsaw: a tap on the piece the friend walked over, once another piece went in, leaves it where it lies by its place, no mistake'],
-  ['well', 'well', 'jigsaw: played well (#214): a child who only taps (each piece in by a tap on the one the friend walked over) finishes with the party but no star; one who drags them in is paid; half dragged in (2 of 4) is paid, one of four is not'],
+  ['well', 'well', 'jigsaw: played well (#214): a child who only taps (each piece in by a tap on the one the friend walked over) finishes with the party but no star; one who drags them in is paid; half dragged in (2 of 4) is paid, one of four is not; the walked piece smeared a little sideways into its place is the friend\'s, not his (no star)'],
   ['away', 'away', 'jigsaw: three pieces in, then a minute untouched (the hints and the friend\'s walk shown to nobody), then the ✕ with no touch first: no hints counted, not stuck: bored, his level stays (#216)'],
   ['away', 'last', 'jigsaw: the ✕ in the half second between the last piece going in and the party: a finished game (all in, its result), played well, its star paid'],
 ];

@@ -129,8 +129,11 @@ in at most one random game in ten ("random taps at 1–2 a second").
 no level up): it teaches the game, not the answer. **Played well** (#214, `WELL_TAPS`): at most 3 taps on the pictures per
 difference he found himself, else the party but no star and never up. A tap on a difference found already (its ring
 bumps) is the game's answer, not a search: not counted (the review of #214, B4). A slow random tapper (one tap every 2–3 s: no
-darts) found them all at 4–9 taps a difference in the node test (`level-rule.test.mjs`, 0 of 20 paid; by the odds about
-20 % of games at 3 differences, 10 % at 6, are lucky enough). The idle nudge counts only past twice a difference's
+darts) found them all at 3.3 to 27 taps a difference in the node test (`level-rule.test.mjs` "a slow random tapper",
+over its seeds: a game luck kept at 3 or fewer is paid, the check allows a third of them; by the odds about 20 % of
+games at 3 differences, 10 % at 6, are lucky enough). A game he finishes by following each glow (the nudge lights a
+difference, he taps it, a few taps in all) is played well and keeps its star: a game finished with help pays as played
+well (owner, #217 point 4); its hints keep his level from moving up. The idle nudge counts only past twice a difference's
 expected time (`skill.pause` = T ÷ differences, 10–14 s: so past 20–28 s, #216), or when his next find is the difference
 it lit (he took it; a find of another drops it: the review of #216, B1). A child who played spot the difference before the hand came has it learned at his first
 game after the update, so it never shows for him (`table.js` `_oldHands`, once a save: `games.hands`; the same for

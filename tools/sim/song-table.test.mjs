@@ -384,3 +384,49 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
   check('copy the song: a child who knows the song, wrong at every turn on a rung too hard for him, ends kindly after three misses (no tries); a first-timer wrong at every turn has 8 tries, then his next miss ends the game kindly (8 head shakes and a tilt at most, never 11: the third review); the kind end never moves his level up and counts as three misses (for a first-timer it went up: the fourth review); only the misses count against his level, all of them for the hit-rate sign',
     rows.every((x) => !x.missing && x.phase === 'end' && x.how === 'kind' && x.err === 3 && x.lv <= x.lv0 && (x.knows ? x.misses === 3 && x.tries === 0 && x.t < 60 && x.lv < x.lv0 && x.shakes === 2 : x.misses === 1 && x.tries === 8 && x.shakes === 8 && x.why?.includes('chance'))), rows);
 }
+
+// ------------------------------------------------------------------ 13. played well counts his notes after the first copy; the idle nudge always counts (#214, #216)
+// (the tests' review of #216, A4 and A6: neither rule had a check). A first-timer: 8 tries on the first tune (learning),
+// then he copies it; each later tune one wrong note, then copied: 7 of his 9 notes after the first copy are right, played
+// well (counting the tries too it would be 9 of 19, no star). And left alone on his turn until the table's nudge, then a
+// wrong stone: the nudge counted already (the song's pause per note is short: twice it is far under the nudge's 15 s), so
+// his other step does not drop it
+{
+  const rows = [], nudge = [];
+  for (const seed of SEEDS) {
+    let H = await labTable(seed);
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
+    let { G, T } = H;
+    G.save.learn ??= {}; delete G.save.learn.song;
+    startAt(H, 0);
+    for (let k = 0; k < 8; k++) { if (!his(H) || phase(T) !== 'song') break; tapStone(H, (T.g.tune[0] + 1) % T.g.stones.length); }
+    const tries = T.g.tries;
+    const copied = copyFirst(H);
+    for (let k = 0; k < 2 && copied; k++) {
+      const done0 = T.g.tunesDone;
+      if (!his(H) || phase(T) !== 'song') break;
+      tapStone(H, (T.g.tune[0] + 1) % T.g.stones.length);
+      if (!his(H) || phase(T) !== 'song') break;
+      playTune(H);
+      H.until(() => phase(T) === 'end' || T.g.tunesDone > done0, 10);
+    }
+    H.until(() => phase(T) === 'end', 20);
+    const s = T.state.lastSig;
+    rows.push({ seed, ok: tries === 8 && copied && s?.done && s.err === 2 && s.well > 0.7 && s.good && !s.random, tries, copied, done: s?.done, err: s?.err, well: s?.well, good: s?.good, random: s?.random, why: s?.why });
+    H = await labTable(seed);
+    if (!H) { nudge.push({ seed, missing: 'table' }); continue; }
+    ({ G, T } = H);
+    G.save.learn ??= {}; G.save.learn.song = 2;
+    startAt(H, 0);
+    if (!his(H) || phase(T) !== 'song') { nudge.push({ seed, missing: 'his turn' }); continue; }
+    const h0 = T._sig.hints, t0 = G.time;
+    H.until(() => T._sig.hints > h0 || T._sig.pend.length > 0, 40);
+    const at = +(G.time - t0).toFixed(1), counted = T._sig.hints - h0;
+    H.step(0.5); tapStone(H, (T.g.tune[T.g.pos] + 1) % T.g.stones.length); H.step(0.2);
+    nudge.push({ seed, ok: counted === 1 && T._sig.hints - h0 === 1 && T._sig.pend.length === 0, at, counted, hints: T._sig.hints - h0 });
+  }
+  check('copy the song: played well counts only his notes after the first tune he copied: 8 tries while learning, then a wrong note in each later tune, is played well (7 of 9)',
+    rows.every((x) => !x.missing && x.ok), rows);
+  check('copy the song: left alone on his turn, the table\'s nudge counts as a hint at once (twice the song\'s pause per note is far less than its wait), and a wrong stone after it does not drop it',
+    nudge.every((x) => !x.missing && x.ok), nudge);
+}

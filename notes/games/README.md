@@ -108,7 +108,8 @@ the child's own park can never show it, whatever a save or the address carries (
   So a child who never touches gets 20, 35, 55, 80 s (the friend's step), then nothing. **Each rung is a hint** (`T.hint`;
   untouched ones as 'nudge' with what they showed, **the pause rule**, #216: they count once his pause is twice the game's
   own pause per step, `skill.pause`, or when his next step is the right one on what it showed (he took it); another step
-  drops them; none count in a stretch he never came back from: `pt2/skill.md` 2.5): a game he needed help with never moves
+  drops them; the friend's step drops them too; a hint from an untouched stretch counts only once a step of his follows
+  it, none if the game ends first: `pt2/skill.md` 2.5): a game he needed help with never moves
   him up (`skill.js`: any hint holds y ≤ 0). **A game the friend's step helped finish never moves him up** (owner, #211
   1c, #219 1b): the step may still win it for him; when he was stuck at the step or at the end it moves him down, as a
   leave while stuck would. **The first-time hands are never hints** (#211 2b).
@@ -126,7 +127,9 @@ the child's own park can never show it, whatever a save or the address carries (
   behind counts as a loss once he has played (2 steps of his own, not the friend's, and 10 s of the game, its turns
   too: before that it was the wrong game). A game left
   early or ahead, put away untouched, ended by the night, or finished with the friend's step is counted (won, lost, left)
-  and turns who starts, but the staircase holds (#216, #211 1c: the table's `_level`, `endGame(…, { hold })`). Memory: remembers a seen card with chance s; guesses wrong on purpose with chance 1 − s; plays
+  and turns who starts, but the staircase holds (#216, #211 1c: the table's `_level`, `endGame(…, { hold })`); one the
+  friend's step helped finish while he was stuck (`pt2/skill.md` 2.5 "struggled", #219 1b) moves it by its result, unless
+  he won (a win with the friend's help never moves it up). Memory: remembers a seen card with chance s; guesses wrong on purpose with chance 1 − s; plays
   at 0 while he has no pair and it has one. Tic-tac-toe: takes a win 0.3 + 0.6·s, blocks 0.15 + 0.7·s, likes the middle
   s, else (chance 1 − s) a square that builds nothing of its own.
   `tools/opponent-sim.mjs` (in `npm run check`) plays it against simulated children, 400 runs × 30 games each, and also

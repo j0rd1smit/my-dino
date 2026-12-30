@@ -144,7 +144,7 @@ one thing the simulator cannot know.
 | a mistake right after a hint | a miss within 5 s of a hint | the hint did not help: really too hard | counts as two misses |
 | the same wrong answer twice | same wrong target in a round | confusion (look-alikes) | a normal miss; logged (the merged game may want it) |
 | **left early, nothing done** | < 2 steps, or < 10 s active, and not struggling (built so 29 Dec 2026, #183: a quick leave while stuck is "left while struggling"; 2.5: "the wrong game") | not interested now (or picked by mistake) | **no information**: nothing moves |
-| **left while struggling** | a hint with no hit after it, ≥ 3 misses, or no hit for 30 s, all within the last 30 s; also a long try with a hint and under half done (2.5) | too hard | y = −0.7 |
+| **left while struggling** | a hint with no hit after it, ≥ 3 misses, or no hit for 30 s, all within the last 30 s; or a miss in the last QUIT = 10 s with no hit since (he gave up on a mistake); also a long try with a hint and under half done (2.5) | too hard | y = −0.7 |
 | **left late, not struggling** | progress ≥ 60 % | tired: the game is too long for him | nothing moves (before 30 Dec 2026: y = −0.15), but the 3-day cap on this rung (no longer game) |
 | left in the middle | anything else | bored (owner, #216) | nothing moves (before 30 Dec 2026: y = −0.35) |
 | the idle sweep | 150 s untouched (the table's sweep; the jigsaw's 240 s) | called away | nothing moves (#216; before: as "left", struggle decided) |
@@ -263,9 +263,9 @@ turns). Hide and seek, a park game, calls the same functions itself. `T.state.la
 | --- | --- | --- | --- |
 | finished | all done, without the friend's step | the level as 2.1 | |
 | helped | finished, and the hint ladder's last rung (the friend's step) did one of the steps; not "struggled" (next row) | nothing; never up; the party and the star (if played well) stay | owner, #211 1c and #219 1b: the step may win the game for him, so it never moves him up |
-| called away | the sweep (150 s untouched; the jigsaw's 240 s) or the night | nothing | he was not there. Hints counted in an untouched stretch he never came back from do not count either |
+| called away | the sweep (150 s untouched; the jigsaw's 240 s) or the night | nothing | he was not there. Hints from an untouched stretch with no step of his after them do not count either (below) |
 | the wrong game | under QUICK = 10 s of play, or under 2 steps of his own (right + wrong + his pieces in a turn game; the friend's step is not his), and not "struggled" below. A turn game's 10 s are the game's own, the dinosaur's turns too | nothing | picked by mistake or not now: he never met the difficulty. A turn game: six quick cards in 4 s of his own over 20 s of the game are a game played (the review of #216, D3) |
-| struggled | stuck when he left (2.1: a hint with no right step after it, 3 misses, or no right for 30 s, in the last 30 s) after 2 steps or a long try; or a long try with a hint and under half done; or a game the friend's step finished when he was that stuck at its step or at the end (#219 1b); or a turn game left behind after his first steps | a step down (y = −0.7). A turn game: a loss when he was behind (its result, r < 0); when not behind nothing moves (a staircase moves only on a result) | owner, #216: a long try with hints and little done is too hard, also with fewer than 2 steps; #219 1b: the friend's step does not hide the struggle before it |
+| struggled | stuck when he left (2.1: a hint with no right step after it, 3 misses, or no right for 30 s, in the last 30 s; or a miss in the last QUIT = 10 s with nothing right since) after 2 steps or a long try; or a long try with a hint and under half done; or a game the friend's step finished when he was that stuck at its step or at the end (#219 1b); or a turn game left behind after his first steps | a step down (y = −0.7). A turn game: a loss when he was behind (its result, r < 0); when not behind nothing moves (a staircase moves only on a result) | owner, #216: a long try with hints and little done is too hard, also with fewer than 2 steps; #219 1b: the friend's step does not hide the struggle before it |
 | tired | not stuck, ≥ 60 % done | nothing, but the 3-day cap | the game is long for him, not hard |
 | bored | not stuck, played a while, under 60 % done | nothing | owner, #216: he played a while without struggling and left. Not "too hard" |
 
@@ -283,9 +283,16 @@ particular. A pat on the friend is no touch of the board (#215): it neither coun
 it's act-out itself comes at PAUSE_X × pause (15 s with 3 pictures, 18 s with 4; owner, #219 2b): it counts at once
 unless he touched the table meanwhile, and then counts if his next pick is the right one. A counted hint is a sign of
 struggling (2.1) until his next right step (in a turn game, his next move): a hint he played on from is not (the review,
-B5). Hints counted in an untouched stretch he never came back from (the game ended by the ✕, the sweep or the night
-before he touched again) are dropped: called away, not stuck. The same holds for hints a game gives on its own clock
-(the jigsaw's walk, hide and seek's peeks: B2). A **first-time hand** (spot the difference's tap after 5 s, the jigsaw's
+B5). **Hints he was not there for** (the coordinator's decision after the pre-push review of #216, P1 and P6): a hint
+that comes while he is touching the board (under 15 s since his last touch) counts at once; one from an
+untouched stretch (15 s or more: he may have walked away) counts only once **a step of his** follows it (a right or
+wrong step on the game, his piece in a turn game; a touch beside it, a pat or a glad tap on a found one is not enough).
+If the game ends first (the ✕, the sweep, the night, or the friend's step finishing it while he is away) those hints are
+dropped: called away, not stuck. Before, one touch on his way back made them count, and a ✕ two seconds later read a
+minute away as "struggled" (a step down); and a game the friend's step finished while he was away kept them all. The
+same holds for hints a game gives on its own clock (the jigsaw's walk, hide and seek's peeks, where a step is a search:
+a find, a wrong spot, the grass; B2). The friend's step drops a pause's hint still waiting for him, as his own other
+steps do (the tests' review, D): else an act-out he only touched the table through counted at his next long look. A **first-time hand** (spot the difference's tap after 5 s, the jigsaw's
 glide) is never a hint: it teaches the game, not the answer (owner, #211 2b). The pause per step, as in each T(rung):
 
 | Game | Pause per step | The idle nudge (20 s) counts | Why |
@@ -309,7 +316,7 @@ do not see it).
 | --- | --- | --- | --- |
 | Copy the song | a tune copied, then at least half his notes right (`WELL_AFTER` 0.5; #214's text said only "a round copied", which pays 44 % of random games) | no tune copied is the kind end (no star). A random tapper copies a first tune of 2 by luck (4 stones: 44 % of games; 18 % once the song is learned, when a wrong note replays it) but then hits a note in 4 | about 4 % of games paid |
 | Spot the difference | at most 3 taps on the pictures per difference he found himself (`WELL_TAPS`) | a child who looks taps the difference, sometimes a puff or two near it; at random a find takes about 6 taps (4.3 puffs) | about 20 % of games at 3 differences, 10 % at 6 (the node test's: 0 of 20) |
-| Hide and seek | at least half the hiders found himself (not popped up), at most 4 taps a find (`WELL_TAPS`) | a seeker taps two or three covers before the right one; tapping everything finds them all at 6–8 taps a find | the node test's: 7.6 taps a find |
+| Hide and seek | at least half the hiders found himself (not popped up), at most 4 taps a find (`WELL_TAPS`) | a seeker taps two or three covers before the right one; tapping everything finds them all at 6–8 taps a find | the node test's (`tools/sim/hide.test.mjs` part 3): 7.0 taps a find on its default seed, 7–12 on others (8.1, 11.8) |
 | Jigsaw | at least half the pieces dragged in himself (not tapped in after the friend walked them over) | a random drag never snaps, but a child who only taps finishes with the walks | none |
 | Who is it | at most 2 wrong picks (3 rounds; 3 for 4 rounds) | his first pick right in most rounds | 37 % of games (3 pictures, 3 rounds), 14 % (4 and 4); the rushed-pick sign (2.4) catches the fast ones |
 | Memory, tic-tac-toe, connect four | not random (the table's signs, 2.2) | luck is part of these games; a mash is flagged by its rate and taps in its turn | a mash pays nothing; its staircase still moves (not built: 2.4) |
@@ -319,7 +326,10 @@ What luck still pays is the price of numbers a three-year-old can reach on a bad
 difference. Luck does not lift him: a single lucky game is "played well" and may move him up a little (spot the
 difference at rung 0: three big ones in 5 taps, 0 → 0.10), but over many games a random tapper stays at the bottom: ten
 in a row from a new record stay under rung 1, at most 3 of 10 paid (`tools/sim/spotdiff-table.test.mjs`, "ten games in
-a row"); a slow random tapper never moved up in the simulated games (`tools/sim/level-rule.test.mjs`).
+a row"); a slow random tapper never moved up in the simulated games (`tools/sim/level-rule.test.mjs`). Who is it: a game
+with a wrong pick never moves him up (`whois.js` adjust; the pre-push review of #216, P5: a slow random picker moved up
+in 6 of 24 games, one wrong pick +0.38). Only a game with every first pick right can (1 in 27 at random, and a child
+who looks plays those too); ten in a row from a new record stay under rung 2 (`tools/sim/whois-rules.test.mjs`).
 
 ---
 
@@ -423,10 +433,19 @@ In the style of `opponent-sim.mjs`: pure, seeded, part of `npm run check` (about
 with chance logistic(2 (d − 1.6))·0.5 (plus 3 % for no reason), struggling when he leaves at d > 0.5. 300 runs per child,
 30–45 games over 10–15 days (3 a day). Since #216 (`tools/skill-sim.mjs`) a leave **from frustration** is always
 struggling (a quitter's own leaves too, whatever d): he quits because he is stuck, and the table sees that when he goes
-(a hint with no step after it, wrong answers, no step for 30 s; 2.1). Before #216 the model only called it struggling
-at d > 0.5 or with a hint, and it did not matter: a leave in the middle, not stuck, was y = −0.35 and moved him down
-anyway. Now that "bored" moves nothing, the old line kept the quitter at a rung he quits: three leaves in a row in 17 %
-of runs (criterion 5 allows one run in ten). A leave for no reason (the 3 %) is struggling only as before. Children:
+(a hint with no step after it, wrong answers, no step for 30 s, or a leave within QUIT = 10 s of a wrong answer with
+none right since; 2.1). Before #216 the model only called it struggling at d > 0.5 or with a hint, and it did not
+matter: a leave in the middle, not stuck, was y = −0.35 and moved him down anyway. Now that "bored" moves nothing, the
+old line kept the quitter at a rung he quits: three leaves in a row in 15.7 % of runs (the sim is seeded; criterion 5
+allows one run in ten; with the line, 1.7 %).
+
+The model's assumption was not true of the game at first (the tests' review of #216, B): a child who quits a second or
+two after a wrong answer, soon after a right one, showed none of the three signs: 'bored' (or 'the wrong game' under
+10 s), nothing moved, three games in a row at a rung too hard (`tools/sim/level-rule.test.mjs` "the quitter"). So
+`struggling()` has a fourth sign: **a wrong answer in the last QUIT = 10 s with no right one since**. A child who
+mis-tapped once and played on made a right step since; one who left 11 s or more after his miss is not caught by it
+(bored, as before). A puff and the ✕ within a few seconds and nothing else is still the wrong game (under 2 steps). The
+game now moves that quitter down half a rung or more by his third game. A leave for no reason (the 3 %) is struggling only as before. Children:
 
 | child | ability | measured with the sketch (median) | naive rule (like today's) |
 | --- | --- | --- | --- |

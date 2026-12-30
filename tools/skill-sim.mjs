@@ -75,8 +75,9 @@ const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(
   const calm = S.randomTapping({ taps: Array.from({ length: 12 }, (_, i) => ({ t: i * 1.5, ready: true })), right: 10, wrong: 2, chance: 0.25, reacts: [1.2, 0.9, 1.6] });
   const one = S.randomTapping({ taps: Array.from({ length: 14 }, (_, i) => ({ t: i * 0.2, ready: true })), right: 10, wrong: 2, chance: 0.25 });
   check('random tapping: a mash (fast, at chance, while it was not his turn) is flagged; a child who looks is not; one sign alone is not enough', mash.random && !calm.random && !one.random, JSON.stringify({ mash, calm, one }));
-  check('struggling: a hint with no right step after it, or three wrong in the last 30 s, or no right for 30 s; a hint he played on from (a right step after it, his move in a turn game) is not (B5)',
-    S.struggling([{ t: 50, k: 'hint' }], 60) && S.struggling([{ t: 55, k: 'wrong' }, { t: 56, k: 'wrong' }, { t: 57, k: 'wrong' }], 60) && S.struggling([{ t: 10, k: 'right' }, { t: 41, k: 'wrong' }], 45) && !S.struggling([{ t: 50, k: 'right' }, { t: 55, k: 'wrong' }], 60)
+  check('struggling: a hint with no right step after it, or three wrong in the last 30 s, or no right for 30 s, or a wrong one at most QUIT (10) s before with none right since (the quitter, review B); a hint he played on from (a right step after it, his move in a turn game) is not (B5), nor a wrong one he played on from or one 11 s before',
+    S.QUIT === 10 && S.struggling([{ t: 50, k: 'hint' }], 60) && S.struggling([{ t: 55, k: 'wrong' }, { t: 56, k: 'wrong' }, { t: 57, k: 'wrong' }], 60) && S.struggling([{ t: 10, k: 'right' }, { t: 41, k: 'wrong' }], 45) && !S.struggling([{ t: 50, k: 'right' }, { t: 55, k: 'wrong' }], 66)
+    && S.struggling([{ t: 50, k: 'right' }, { t: 55, k: 'wrong' }], 65) && !S.struggling([{ t: 50, k: 'right' }, { t: 55, k: 'wrong' }, { t: 57, k: 'right' }], 60) && S.struggling([{ t: 50, k: 'right' }, { t: 55, k: 'wrong' }, { t: 56, k: 'nudge' }], 60)
     && !S.struggling([{ t: 20, k: 'nudge' }, { t: 22, k: 'right' }, { t: 25, k: 'right' }], 28) && S.struggling([{ t: 20, k: 'right' }, { t: 22, k: 'nudge' }], 28) && !S.struggling([{ t: 20, k: 'hint' }, { t: 22, k: 'step' }], 28));
   const day = S.today(Date.UTC(2026, 11, 28, 12));
   check('today() is a whole local day number', Number.isInteger(day) && day > 20000 && S.today(Date.UTC(2026, 11, 29, 12)) === day + 1);
@@ -92,8 +93,9 @@ function play(kid, L, explore, th) {
   const slow = kid.slow ?? 1, care = kid.care ?? 1;
   const hints = (R() < lg(1.6 * (d - 0.8)) ? 1 : 0) + (R() < lg(1.6 * (d - 1.8)) ? 1 : 0);
   const quitP = kid.quitter ? lg(2.2 * (d - 0.3)) * 0.8 : lg(2 * (d - 1.6)) * 0.5;
-  // (a leave from frustration shows: the table sees him stuck when he goes (a hint, wrong answers, no step for 30 s); the
-  // 3 % that leave for other reasons are bored unless it was too hard, which since #216 changes nothing)
+  // (a leave from frustration shows: the table sees him stuck when he goes (a hint, wrong answers, no step for 30 s, or a
+  // leave soon after a wrong answer with none right since: skill.js QUIT, the real game in tools/sim/level-rule.test.mjs
+  // "the quitter"); the 3 % that leave for other reasons are bored unless it was too hard, which since #216 changes nothing)
   const fed = R() < quitP;
   if (fed || R() < 0.03) { const struggle = fed || hints > 0 || d > 0.5, progress = 0.2 + 0.7 * R(); return { rung: L, explore, done: false, acts: 6, progress, t: SPEC.T(L) * slow * progress, struggle, random: R() < 0.03 }; } // (t: the play time so far, which the score needs since #183)
   return { rung: L, explore, done: true, t: SPEC.T(L) * slow * Math.exp(0.35 * d + 0.3 * gauss()), err: poisson((SPEC.E(L) / 2) * care * Math.exp(0.6 * d)), hints, acts: 10, random: R() < 0.03, progress: 1 };

@@ -75,7 +75,10 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
   (a first tune of 2 in 4 stones comes by luck within the 8 tries), so the rule adds what luck cannot keep up: half his
   notes right after that first tune (a child who copied one and plays on carefully is paid; the review of #214 kept it). A slow random tapper (a stone every 1.5–2.5 s: not flagged) copies a first tune by luck in about 44 % of
   games (18 % once the song is learned) and then hits about one note in four: about 4 % of games paid, none moved up
-  (`tools/sim/level-rule.test.mjs`). The idle nudge always counts here (`skill.pause` 2.4–2.9 s: 20 s is no pause, #216).
+  (`tools/sim/level-rule.test.mjs`). Only his notes after the first copied tune count: 8 tries while learning, then one
+  wrong note in each later tune, is 7 of 9, played well (with the tries it would be 9 of 19). The idle nudge always counts
+  here (`skill.pause` 2.4–2.9 s: the nudge's wait is no pause, #216): a wrong stone after it does not drop it. Both
+  checked in `tools/sim/song-table.test.mjs` (13; the tests' review of #216, A4, A6).
   A clean game levels up. A mash from the very start ends kindly after its 8 tries and one miss (counted as three).
 
 ## Shared files touched (small, delimited)
