@@ -82,9 +82,11 @@ the measuring and the game). Tests: `tools/sim/hide.test.mjs` (the rules in node
   a found brachiosaurus lay flat behind its cover all through its hop (4 of 30 finds in a review's probe), the find's
   answer to his tap a second late. While it walks the rule is not asked, and where a walk ends it is asked at once, not
   half a second later. Node part 6: after each find every hider still hidden keeps at least 0.6 of what showed (six
-  parks, the worst 0.88); none lies during its boo; every found one at rest lies down exactly when the rule asked afresh
-  says so (none laid down for nothing, none left down once that one is found); at most 0.6 of the finds lie down (6 of
-  15).
+  parks, the worst 0.88); none lies during its boo (its pose, in the second after the find); with every found one's
+  decision made afresh that frame, each at rest lies (its pose) exactly when `_blocks` says so (none laid down for
+  nothing, none left down once that one is found); at most 0.6 of the finds lie (6 of 15). The ✕, the idle or the time
+  ending the game while a found one says "boo!" at its cover or runs home: it walks in as one that came out (`cameOut`,
+  room looked for), not as the row, and stops running home (part 10).
   Found in the second before the helper sets off: it does not go (it would sniff an empty cover).
   A hider with no cover at all (a park with no spot, never seen) lies in plain sight and its rustle is only the
   helper's look; a cover still wiggling when night ends the game gets its own size and lean back.
@@ -338,11 +340,14 @@ had when the round began. Behind a decoration, 6 of 6 hiders were kept or placed
 puts the decorations where they stop (`decor.layout(true)`), takes every decoration's and toy's spot again from its box
 (`boxSpot`, the box rule `parkSpots` uses; its in-view filter is not asked again, so a spot the turn took out of view
 stays a spot, and its hider, lost, is placed again), and counts a hider whose cover moved more than 0.2 m as lost, so it
-is placed again behind the cover where it now stands (node part 9, three parks with seven decorations, measured a fifth
-of a second after the turn for the slide and 2.5 s after it for the rest: each decoration already still, each spot
-within 0.3 m of its decoration, each hider showing between 0.6 and 1.5 times its record).
+is placed again behind the cover where it now stands (node part 9, three parks with seven decorations, one hider behind
+a decoration in each, measured a fifth of a second after the turn for the slide and 2.5 s after it for the rest: its
+decoration already still, its spot within 0.3 m of it, the hider showing at least 0.6 times its record and at most 1.5
+times (or 0.06 more)).
 A turn the browser reports as several sizes (iOS late, the address bar) runs `_resized` once for each: each resets the
-two re-placements, but only a lost hider is placed again, so at most a few more re-placements, never a loop.
+two re-placements, but only a lost hider is placed again. A turn gives two or three sizes; a window dragged to a new size
+on a computer gives many, and a hider lost at each could be placed again at each (never by itself: only while the size
+changes).
 Lost comes before "shows more" in the dark; and one whose two re-placements are used up keeps its place and its record,
 not what shows of the sliver, which says nothing of how hard it is (#210's second review: the ladder and the helper took
 it for an easy one).

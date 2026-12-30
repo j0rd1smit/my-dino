@@ -2934,8 +2934,11 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   all 32, and that its false alarms in the row cost nothing (it lays down a few that did no harm). But it was also asked
   during the found one's "boo!" at its hiding place, where a false alarm costs the find's whole answer (a brachiosaurus
   lay flat behind its cover all through its hop): the probe measured only the row, so it saw only the row. Ask what
-  every moment the new rule runs in costs, not only the moment it was made for; and a check that reads back the pose
-  target the rule itself writes cannot fail: compare what it does with the rule asked afresh.
+  every moment the new rule runs in costs, not only the moment it was made for. And a check that reads back what the
+  rule itself wrote cannot fail: the first fix compared the rule's saved decision with the rule asked again, the same
+  trap one step removed, and a mutant that never let one get up (a second flag) passed it. Compare the pose the dinosaur
+  takes with the rule asked afresh, on the same frame (force the decision then, or the 0.5 s timer races the camera's
+  sway); and do not gate a "never during X" sample on the flag the fix itself uses to tell X.
 - **A new field on a big class can take away one of its methods.** The `?hold=1` seam first set `this.hold = …` in
   `Game`'s constructor; `Game.hold(id)` is what puts food in his hand, so every test that fed a dinosaur threw
   "G.hold is not a function". The whole node suite caught it in four minutes; the new seam's own test did not, since

@@ -1103,6 +1103,11 @@ export class HideSeek {
       this._after(0.2 + late * 0.2, () => { a.play('wave', true); a.say('giggle'); if (h.spot) this._wiggle(h.spot); });
       late++;
     }
+    // (one found a moment ago, still at its cover in its "boo!" or on its way home, is no part of the row: it walks in
+    // from where it is with room looked for, as one that came out, and runs home no more (the ✕, the idle or the time
+    // ending the game in that second: it stood at its cover, was taken for the row and let go to comeBackIn with no room
+    // looked for; a review of #212)
+    for (const h of home) if (h.found && !h.a.removed && (!h.left || h.a.target)) { h.cameOut = true; h.a.stop(); h.a.setState('idle'); }
     for (const h of home) if (!h.a.removed) h.a.play('wave', true); // (the ones home wave too)
     this._after(1.8 + late * 0.2, () => this._walkIn());
   }

@@ -596,20 +596,21 @@ if (ON(6)) {
         const before = open.map((x) => shareOf(G, x.a)), t = open[0];
         g._found(t);
         let boo = 0; // (its "boo!" at its hiding place, the second before it sets off home: up on its feet, never lying)
-        for (let i = 0; i < 80 && (i < 20 || t.a.target); i++) { g.findT = 0; step(0.1); if (i < 10 && !t.left && t.a.model.pose.crouch > 0.5) boo++; } // (home to the row, at rest)
+        for (let i = 0; i < 80 && (i < 20 || t.a.target); i++) { g.findT = 0; step(0.1); if (i < 10 && t.a.model.pose.crouch > 0.5) boo++; } // (home to the row, at rest)
         for (let i = 0; i < 10; i++) { g.findT = 0; step(0.1); }
         const rest = open.slice(1), worst = Math.min(...rest.map((x) => { const b = before[open.indexOf(x)]; return b > 0.02 ? shareOf(G, x.a) / b : 1; }));
         // every found one at rest lies down just while it would stand in front of one still hidden: the rule asked afresh
         // agrees with what it does (one laid down for nothing, or never let up once that one is found, does not)
-        const odd = g.hiders.filter((x) => x.found && x.left && !x.a.target && !!x.low !== g._blocks(x.a, x.a.pos)).map((x) => x.a.data.sp);
-        r.finds.push({ who: t.a.data.sp, low: !!t.low, crouch: +t.a.model.pose.crouch.toFixed(2), worst: +worst.toFixed(2), boo, odd, lying: g.hiders.filter((x) => x.found && x.low).length });
+        for (const x of g.hiders) if (x.found) x.lowT = 0; step(1 / 60); // (FIX: every one decides afresh this frame: no race with its 0.5 s timer)
+        const odd = g.hiders.filter((x) => x.found && x.left && !x.a.target && (x.a.model.pose.crouch === 1) !== g._blocks(x.a, x.a.pos)).map((x) => x.a.data.sp);
+        r.finds.push({ who: t.a.data.sp, low: !!t.low, left: !!t.left, crouch: +t.a.model.pose.crouch.toFixed(2), worst: +worst.toFixed(2), boo, odd, lying: g.hiders.filter((x) => x.found && x.low).length });
       }
       rowsF.push(r);
     }
     const all = rowsF.flatMap((r) => r.finds ?? []);
     check('hide and seek: the found ones in the row at the front hide none of the ones still hidden (each keeps at least 0.6 of what showed before the find; one that would stand in front of one lies down there, and only that one, and gets up again; never during its "boo!" at its hiding place; #212)',
       rowsF.every((r) => !r.failed) && all.length >= 10 && all.every((f) => f.worst >= 0.6) && all.some((f) => f.low && f.crouch === 1)
-        && all.every((f) => f.boo === 0 && f.odd.length === 0) && all.filter((f) => f.low).length <= 0.6 * all.length,
+        && all.every((f) => f.boo === 0 && f.odd.length === 0) && all.filter((f) => f.crouch === 1).length <= 0.6 * all.length && all.every((f) => f.left),
       { bad: all.filter((f) => f.worst < 0.6 || f.boo || f.odd.length), low: all.filter((f) => f.low).length, of: all.length, rows: rowsF.map((r) => r.failed ? r : `${r.seed}${r.four ? '+4' : ''}: ` + r.finds.map((f) => `${f.who}${f.low ? '↓' : ''} ${f.worst}`).join(', ')) });
   }
 }
@@ -1035,6 +1036,26 @@ if (ON(10)) {
     }
     check('hide and seek: the ✕ in the frame where a hider\'s place was given up and not yet chosen again: it counts as hidden (comes out from where it is), not as already home (#210\'s second review)',
       R.started && R.cameOut && R.found, R);
+  }
+  // the ✕ in the second a found one says "boo!" at its cover, and while one runs home: neither is the row (a review of
+  // #212: the one at its cover was taken for the row and let go with no room looked for; the one running home ran on)
+  {
+    const R = [];
+    for (const [seed, wait] of [[1, 0.4], [2, 0.4], [1, 1.6], [2, 1.6]]) {
+      const H = await park({ seed }), { G, step } = H; setRung(G, 1);
+      const r = { seed, wait, started: !!(await start(H)) };
+      if (r.started) {
+        const g = P(G), h = g.hiders.find((x) => !x.found && x.place), row = g.hiders.filter((x) => x !== h);
+        g._found(h); step(wait); r.walkingHome = !!h.a.target; r.left = !!h.left;
+        g.leave(false, 'x');
+        r.cameOut = !!h.cameOut; r.stopped = !h.a.target;
+        let k = 0; for (; k < 60 * 14 && G.parkGame; k++) step(1 / 60);
+        r.done = !G.parkGame; r.others = row.filter((x) => x.cameOut).length === row.filter((x) => !x.found || x.hid).length;
+      }
+      R.push(r);
+    }
+    check('hide and seek: the ✕ during a found one\'s "boo!" at its cover, or while it runs home: it comes in from where it is like one that came out (not the row), stops running home, and the game lets everybody go',
+      R.every((r) => r.started && r.cameOut && r.stopped && r.done) && R.some((r) => !r.left) && R.some((r) => r.left && r.walkingHome), R);
   }
 }
 
