@@ -61,10 +61,10 @@ function tapAt(T, p, x, y) {
   setTimeout(() => puff.remove(), 700);
 }
 
-function found(T, d) {
+function found(T, d, friend = false) {
   const g = T.g, G = T.game;
   d.found = true; g.found++; g.look = 0;
-  G.coach?.done('spot'); // (he found one himself: the hand's lesson, learned after two)
+  if (!friend) G.coach?.done('spot'); // (he found one himself: the hand's lesson, learned after two; not the friend's)
   for (const r of d.rings) r.classList.add('on');
   T.right();
   T.progress(g.found, g.scene.diffs.length);
@@ -214,6 +214,15 @@ export default {
     g.nudges++;
     const b = d.hints[1]; b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); // (the table wiggles the other one)
     return d.hints[0];
+  },
+  /** The hint ladder's last rung (#192): the friend's footprint comes onto the difference the ladder showed, and it is found with him. */
+  help(T) {
+    const g = T.g; if (!g || g.over || T.busy) return false;
+    const d = g.scene.diffs.find((x) => !x.found); if (!d) return false;
+    T.busy = true; // (his taps meanwhile wait: the friend's footprint is on its way)
+    T.lookAt(d.hints[0]);
+    T.point(d.hints[0], () => { if (T.g !== g || g.over) return; T.busy = false; if (!d.found) found(T, d, true); });
+    return true;
   },
   state: (T) => {
     const g = T.g, L = g.lay, sc = g.scene;

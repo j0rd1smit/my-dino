@@ -212,6 +212,17 @@ export default {
   /** His turn untouched for 20 s: the column that helps wiggles (his four, else blocking its four, else a safe middle one: C.hint). */
   nudge(T) { return T.g.cols[C.hint(T.g.b)] ?? null; },
 
+  /** The hint ladder's last rung (#192): the friend's footprint comes onto that column and drops his counter there with him. */
+  help(T) {
+    const g = T.g; if (!g?.cols || T.turn !== 0 || T.busy || C.over(g.b)) return false;
+    const c = C.hint(g.b); if (!(c >= 0) || C.landing(g.b, c) < 0) return false;
+    if (g.hold) unhold(g); // (a finger resting on the board: its ghost goes, the friend drops)
+    T.busy = true;
+    T.lookAt(g.cols[c]);
+    T.point(g.cols[c], () => { if (T.g !== g || T.turn !== 0 || C.over(g.b)) return; T.busy = false; drop(T, c, 0); });
+    return true;
+  },
+
   stop(T) { if (T.g?.hold) unhold(T.g); },
 
   state: (T) => ({ board: [...T.g.b], s: T.g.s, moves: T.g.moves, line: C.lineOf(T.g.b), hold: T.g.hold ? T.g.hold.c : null, breathe: T.g.cols.filter((b) => b.classList.contains('breathe')).map((b) => +b.dataset.c) }),

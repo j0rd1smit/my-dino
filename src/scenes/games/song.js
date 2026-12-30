@@ -94,7 +94,7 @@ function sing(T, i, hold = 0.42) {
 /** The stones play the tune (slower on a replay), the dots filling as they sing; then it is his turn (the dots empty). */
 function play(T, lead = 0.55) {
   const g = T.g, gap = GAP * (1 + 0.35 * Math.min(g.replays, REPLAYS)), id = ++g.playN; // (the first tune can be played again any number of times: never slower than the last replay)
-  g.phase = 'tune'; g.pos = 0; g.picked = []; T.busy = true;
+  g.phase = 'tune'; g.pos = 0; g.picked = []; T.busy = true; g.helped = false;
   dots(T, g, 0, []);
   g.tune.forEach((n, k) => T.after(lead + k * gap, () => {
     if (g.playN !== id) return;
@@ -117,7 +117,7 @@ function play(T, lead = 0.55) {
 function right(T) {
   const g = T.g, A = T.actor;
   g.phase = 'party'; T.busy = true; g.tunesDone++;
-  T.game.coach?.done('song'); // (he copied a tune himself: the hand's lesson, learned after two)
+  if (!g.helped) T.game.coach?.done('song'); // (he copied a tune himself: the hand's lesson, learned after two; not one the friend helped with)
   dots(T, g, g.tune.length, g.picked);
   if (g.tunesDone >= TUNES) { T.after(0.6, () => done(T, 'all')); return; } // (the table's cheer and hop, then the dance on his tune)
   T.after(0.45, () => { T.game.audio.sfx('twinkle'); T.lookAtHim(); A?.play(['cheer', 'hop'][(g.tunesDone - 1) % 2], true); });
@@ -165,9 +165,9 @@ function done(T, how) {
   T.finish();
 }
 
-function tap(T, i) {
+function tap(T, i, friend = false) {
   const g = T.g, s = g.stones[i];
-  if (!T.touched()) return;
+  if (!friend && !T.touched()) return;
   if (g.phase !== 'his' || T.busy) { // (the tune is playing: it waits; the table counts it as not his turn)
     T.game.audio.sfx('boop', { gain: 0.12 });
     s.classList.remove('soft'); void s.offsetWidth; s.classList.add('soft'); // (a soft glow: his stone heard him; nothing that reads as wrong, #195)
@@ -179,7 +179,7 @@ function tap(T, i) {
   for (const x of g.stones) x.classList.remove('hint', 'wiggle');
   sing(T, i);
   T.lookAt(s);
-  g.taps++;
+  if (friend) log(T, 'help', i); else g.taps++; // (the friend's note is not one of his taps)
   g.picked.push(colour(g, i));
   dots(T, g, g.picked.length, g.picked); // (the dot fills in the colour of the stone he picked, right or wrong)
   if (i === g.tune[g.pos]) {
@@ -290,6 +290,19 @@ export default {
     const g = T.g; if (g.phase !== 'his') return null;
     const s = g.stones[g.tune[g.pos]]; s.classList.add('hint');
     return s;
+  },
+
+  /**
+   * The hint ladder's last rung (#192): the friend taps the next stone with him (its footprint, then the note sounds as
+   * his). A tune it helped with is not one he copied himself (the hand's lesson waits); the rung is a hint for his level.
+   */
+  help(T) {
+    const g = T.g; if (!g || g.phase !== 'his' || T.busy || g.pos >= g.tune.length) return false;
+    const i = g.tune[g.pos], s = g.stones[i];
+    g.helped = true; T.busy = true; // (his taps meanwhile: the soft glow, not his turn)
+    T.lookAt(s);
+    T.point(s, () => { if (T.g !== g || g.phase !== 'his') return; T.busy = false; tap(T, i, true); });
+    return true;
   },
 
   /**

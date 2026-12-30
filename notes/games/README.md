@@ -105,8 +105,11 @@ the child's own park can never show it, whatever a save or the address carries (
   touches gets 20, 35, 55, 80 s (the friend's step), then nothing. **Each rung is a hint** (`T.hint`: untouched ones as
   'nudge', not a sign of struggling): a game he needed help with never moves him up (`skill.js`: any hint holds y ≤ 0).
   The jigsaw keeps its own ladder after the first rung (`ladder: 1`: the walk every 25 s, a tap on the walked piece puts it
-  in, `jigsaw.md`). Not yet with a last rung (their own `help`): spot the difference, copy the song, connect four (they
-  get rungs 1–3; listed in #192). Checked in node: `tools/sim/table-ladder.test.mjs`.
+  in, `jigsaw.md`). Spot the difference, copy the song and connect four have their own last rung too (`help`, #192): the
+  friend's footprint comes onto the difference and it is found with him, onto the next stone and the note sounds, onto the
+  column that helps (`connect4.js` `C.hint`: his four, its block, a safe middle) and his counter drops. The friend's step
+  is never his own for the first-time hands (a song tune it helped with teaches no hand, nor a difference it found).
+  Checked in node: `tools/sim/table-ladder.test.mjs`, `tools/sim/table-help.test.mjs`.
 - **The opponent** (`src/dino/opponent.js`, pure): one skill `s` per game. His loss: `s −= step`; his win: `s += step/2`
   (so it settles where he wins about two in three); a draw nothing. **The step finds his level fast** (owner: "he should not
   get bored by always winning before he loses sometimes, same the other way around"): it starts at 0.3, shrinks ×0.6 each
