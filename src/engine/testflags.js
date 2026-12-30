@@ -17,7 +17,8 @@
 //   ?fixed=1 also gives the tests game.every(fn) / game.unwatch(fn): fn runs after every simulation step (a
 //              setInterval samples the wall clock, and advanceUntil can run many steps between two of its calls);
 //              and game.quiet(keep): the park at rest for a test, one place instead of a copy in every test (#184).
-const params = new URLSearchParams(location.search);
+import { pageParams } from './params.js';
+const params = pageParams(); // (on the live site no test flag survives: engine/params.js, #218)
 
 if (params.has('seed')) { // (mulberry32, as in engine/rng.js; copied, not imported: this must run before any other module's code)
   let a = (Number(params.get('seed')) || 1) >>> 0;

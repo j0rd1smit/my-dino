@@ -87,9 +87,11 @@ first session).
      `game.hud.sheetAt = Infinity`. Under `?hold=1` a wait on the page alone never ends: wait with advanceUntil.) `SK.today()` honours `?date=` (done 30 Dec 2026: read when asked,
      as the holidays read it; `tools/sim/skill-date.test.mjs` plays three days away on the test's clock).
    - `whatIsAt(x, y)` split out of the pointer handler, so aim and touch are one call (needs its own review).
-6. **The gates.** *Tests only, needs the owner.* The node tiers join the CI gate; the quick smoke runs with the seed and
-   fixed-step flags; `npm run test:changed` runs the steps that touch the changed files; the nightly re-runs failures
-   alone to classify them.
+6. **The gates.** *Decided by the owner, 30 Dec 2026* (#184). The node tiers are in the CI gate, and a new feature gets
+   node checks there (CLAUDE.md). The quick smoke runs with `?seed=1&fixed=1` and waits in game time (smoke-lib
+   `gameWait`), now that the test flags are off on the live site (#218): 35 s instead of 40. Still to do:
+   `npm run test:changed` runs the steps that touch the changed files; the nightly re-runs failures alone to classify
+   them.
 
 ## Where it stands
 

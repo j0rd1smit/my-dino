@@ -351,7 +351,9 @@ new file to `CORE` in `sw.js`.
   with `full`. The repository is public, so standard runners cost no Actions minutes.
 - `node tools/play.mjs '/?autostart=1&q=1&nosw=1&fast=4' outdir 1180 820 wait:3000 tap:0.5,0.5 shot:a …`
   for scripted sessions with screenshots (see the header of the file for the step list).
-- Test flags (`src/engine/testflags.js`, #60; nothing changes without them): `seed=N` (a seeded `Math.random`, set
+- Test flags (`src/engine/testflags.js`, #60; nothing changes without them; **a dev build only**: every reader of the
+  address goes through `pageParams()` in `src/engine/params.js`, which on the live site keeps only `try`, `slot`, `labs`
+  and `voice` (the owner's play-test tools), #218; `tools/sim/params.test.mjs`): `seed=N` (a seeded `Math.random`, set
   before any module runs: testflags.js is main.js's first import), `fixed=1` (steps of exactly 1/60 s, plus
   `game.every(fn)` / `game.unwatch(fn)`: fn after every step, `game.quiet(keep)`: the park at rest, and a trip's iris
   and the grown-ups' pages' minute on the game's clock), `hold=1` (`game.timeHeld`: drawn frames never step the game,
@@ -576,7 +578,9 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
   plays the one-minute quick smoke in headless Chromium (no retry; the full suite runs nightly or by hand); job `deploy` (only when both
   passed and Pages uses the "GitHub Actions" source) copies `index.html`, `manifest`,
   `sw.js`, `sitemap.xml`, `css/`, `src/`, `vendor/`, `assets/`, `about/`, `dev/` into `_site`, writes
-  `version.json` (`{ sha, date }`) and publishes it. Notes, tools and tests are not published.
+  `version.json` (`{ sha, date }`), marks the copy live (`node tools/mark-live.mjs _site`: `LIVE = true` in
+  `src/engine/params.js`, so the test flags do nothing there, #218) and publishes it. Notes, tools and tests are not
+  published.
 - When Pages is off the workflow stays green and says so in a warning and in the run
   summary (a red run on every push would only be noise).
 - `version.json` in the repo says `dev`; the grown-ups panel shows whatever it finds
@@ -588,7 +592,8 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
   The exception is a recorded voice clip (content-hashed name): cache first ("Recorded voice").
 - After a push, check the result: `gh api repos/j0rd1smit/my-dino/actions/runs?per_page=1`
   for the run, `curl -sL <live>/version.json` for the commit that is live, and
-  `BASE=<live> SW=1 npm test` to play the published site (with its service worker) headlessly.
+  `curl -sL <live>/src/engine/params.js | grep 'LIVE = true'` for the live mark. The suites cannot play the published
+  site any more (they need the test flags, which are off there since #218): they play a local server.
 
 ### Living next to the owner's website
 

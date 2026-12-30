@@ -108,6 +108,8 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html manifest.webmanifest sw.js sitemap.xml css src vendor assets about dev _site/
+          # the published copy is live: the test flags (?seed, ?fixed, ?calm, …) do nothing there (#218, src/engine/params.js)
+          node tools/mark-live.mjs _site
           printf '{"sha":"%s","date":"%s"}\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > _site/version.json
           du -sh _site
       - id: site

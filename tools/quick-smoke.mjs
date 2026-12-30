@@ -4,12 +4,15 @@
 //   BASE=http://localhost:8123 node tools/quick-smoke.mjs
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { gameWait } from './smoke-lib.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const T0 = Date.now();
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
 await (await import('./smoke-lib.mjs')).sameCheckout(base); // (not another worktree's server on the port)
-const query = '?autostart=1&q=1&fast=8&nosw=1&still=0'; // (still=0: the steps poke the game from the console, which is no touch: #64)
+// (still=0: the steps poke the game from the console, which is no touch: #64. seed=1&fixed=1: the same park every run,
+// and the waits below in game time, so a slow runner cannot race the game: #184 step 6, test flags only in a dev build #218)
+const query = '?autostart=1&q=1&fast=8&nosw=1&still=0&seed=1&fixed=1';
 const errors = [];
 let lastCheck = '(start)', stepT = Date.now();
 const browser = await chromium.launch({
@@ -35,8 +38,10 @@ const check = async (name, ok, extra = '') => {
   if (!ok || errors.length) return fail(name, extra);
   console.log(`  ok  ${name} (${s} s)`);
 };
-// a short wait per step: a healthy step takes seconds, a broken one should not cost a minute
-const until = (js, ms = 20000) => page.waitForFunction(js, null, { timeout: ms, polling: 100 }).catch(() => fail(`timed out waiting for: ${js}`));
+// a short wait per step: a healthy step takes seconds, a broken one should not cost a minute. In game time when the page
+// runs ?fixed=1 (smoke-lib gameWait: the game is stepped until it holds, ms × fast game seconds at most); a condition on
+// the page itself, or a page without the flag (the start screen), is polled on the wall clock.
+const until = (js, ms = 20000) => gameWait(page, js, ms, 100).catch(() => fail(`timed out waiting for: ${js}`));
 
 // 1. a new game boots, an egg is chosen and hatches
 await page.goto(base + '/' + query, { waitUntil: 'load' });

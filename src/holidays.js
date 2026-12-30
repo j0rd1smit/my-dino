@@ -22,6 +22,7 @@
 // in engine/save.js; `npm run check` checks both). Tests set the day with ?date=YYYY-MM-DD, or switch holidays off with
 // ?date=0; a page driven by a test (?seed, ?fixed, or a browser under automation: the smoke tests, the pace tool, the
 // monkey) has none unless it names a day.
+import { pageParams } from './engine/params.js';
 
 /** Days before and after the day itself that count, unless a holiday says otherwise (win: [before, after]); where windows
  * meet, each day still belongs to one holiday only (holidaysAt). */
@@ -111,7 +112,7 @@ export const HOLIDAYS = [
 ];
 export const HOLIDAY_ITEMS = HOLIDAYS.flatMap((h) => h.items);
 
-const params = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search);
+const params = pageParams();
 
 /** Today (local time), or the test's ?date=YYYY-MM-DD; null: no holidays (?date=0, or a test page that names no day). */
 export function today() {

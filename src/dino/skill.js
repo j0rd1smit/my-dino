@@ -15,6 +15,7 @@
 // seconds without progress before a hint, the seconds untouched before the game is put away.
 // sig (the table collects it, table.js _signals): { rung, explore, done, t, err, hints, acts, progress, left, struggle,
 // random, noUp? }.
+import { pageParams } from '../engine/params.js';
 
 export const DEF = { sd0: 1.2, sdMin: 0.5, sdMax: 1.2, R: 0.7, span: 2.5, upDamp: 0.9, explore: 0.2, drift: 0.04, warm: 0.1, warmMax: 1 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -46,7 +47,7 @@ export function clean(raw, start = 0) {
  */
 export function today(now = null) {
   if (now == null) {
-    const v = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('date');
+    const v = pageParams().get('date');
     const m = v && /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v);
     now = m ? new Date(+m[1], +m[2] - 1, +m[3], 12).getTime() : Date.now();
   }

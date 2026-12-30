@@ -38,6 +38,7 @@ import { Table } from './scenes/table.js';
 import { SLOT } from './engine/slot.js';
 import { Sights } from './world/sights.js';
 import { Visitors } from './world/visitors.js';
+import { pageParams } from './engine/params.js';
 
 const V3 = THREE.Vector3;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1733,7 +1734,7 @@ export class Game {
    */
   labOn(name) {
     if (!SLOT) return false;
-    const url = new URLSearchParams(location.search).get('labs')?.split(',') ?? [];
+    const url = pageParams().get('labs')?.split(',') ?? [];
     return url.includes(name) || (Array.isArray(this.save.labs) && this.save.labs.includes(name));
   }
 

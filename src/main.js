@@ -9,9 +9,10 @@ import { clearPhotos } from './engine/photos.js';
 import { t, setLang, detectLang, getLang, onLang, LANGS } from './engine/i18n.js';
 import { svgIcon } from './ui/icons.js';
 import { isPhone, goSideways, canFullscreen, toggleFullscreen, isFullscreen } from './engine/screen.js';
+import { pageParams } from './engine/params.js';
 
 const $ = (id) => document.getElementById(id);
-const params = new URLSearchParams(location.search);
+const params = pageParams(); // (the live site: only a test slot's and the owner's tools, engine/params.js #218)
 // (the long English title that search engines show; other languages get the short translated name)
 const LONG_TITLE = document.title;
 

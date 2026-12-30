@@ -11,6 +11,7 @@
 //    Dutch is noise, worse than silence.
 // Nothing in the game waits on speech, and a new line stops the one being said. The voice switch and the sound
 // switch both silence it.
+import { pageParams } from './params.js';
 
 /** The lookup key of a spoken line (the same in the game and in tools/make-voice.mjs): Unicode NFC, single spaces. */
 export const voiceKey = (text) => String(text ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
@@ -42,7 +43,7 @@ export class Speech {
     this.played = 0; // clips started (tools/smoke-voice.mjs)
     this.early = new Set(); // clips fetched before the service worker was in charge (so not kept for offline)
     // ?voice=try also plays a language's try-out voice (tools/make-voice.mjs --try), to listen before choosing
-    const tryOut = typeof location !== 'undefined' && /[?&]voice=try\b/.test(location.search);
+    const tryOut = pageParams().get('voice') === 'try';
     this.index = typeof fetch === 'undefined' ? Promise.resolve(null) : getJSON(DIR + 'voices.json').then((cfg) => {
       this.models = Object.fromEntries(Object.entries(cfg ?? {}).filter(([, c]) => c && typeof c === 'object').map(([l, c]) => [l, c?.model ?? (tryOut ? c?.try : null) ?? null]));
     });
@@ -111,7 +112,7 @@ export class Speech {
   warm(always = false) {
     if (this.warming) return;
     const sw = typeof navigator !== 'undefined' && navigator.serviceWorker;
-    this.keeps = !!sw && location.protocol === 'https:' && !/[?&]nosw\b/.test(location.search);
+    this.keeps = !!sw && location.protocol === 'https:' && !pageParams().has('nosw');
     if (!this.keeps && !always) return;
     this.warming = true;
     setTimeout(() => this._warm(), always ? 0 : 3000); // (not while the park is first being built)
