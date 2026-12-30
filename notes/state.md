@@ -89,9 +89,24 @@ Live: https://jordismit.com/my-dino/ · the grown-ups panel (hold the gear) show
   pond used to come out of a gift box: who has it keeps it, and a Spinosaurus that grows up in
   such a park gets no second one.
 - **A new egg is earned by raising the baby**: when no dinosaur in the family is a baby any
-  more, a nest with three eggs arrives next to the one that just grew. One baby at a time.
-  **From the ninth egg on** (8 dinosaurs in the family, `LATE_EGG`) the youngest has to be **all
-  grown up**, not just a kid (owner, #111: it spreads the last species into hours 3–4).
+  more, a nest with three eggs arrives next to the one that just grew. One baby at a time,
+  **unless the baby stays a baby for a long while** (#186, play test 3: his nephew wanted a new
+  dinosaur and did not see that the baby was the way): after **45 minutes of park play** with the
+  same baby still a baby (counted from its hatch; the close-up, the games table, the night and a
+  minute without a touch do not count), **a second nest comes anyway**, wherever a nest would go.
+  From then on the park **keeps two babies**: the first of the two to grow up brings the next nest
+  at once, so there are two again (never three), and both ask for things the most. (A park from
+  before that already holds two babies keeps the one-baby rule: a nest once neither is a baby.) A child who
+  raises each baby in time never sees it. **A baby that stays a baby for 90 minutes of play grows
+  by itself**, a point every 3 minutes of play (no stars): a kid about an hour later, with the
+  usual growing-up show. One that lives in another place (or is left behind by a trip) grows like
+  that only to the edge of a kid, and grows up the moment he goes there, so he sees it; its nest
+  comes after the show. **No growing-up show starts while the album or the grown-ups' page is
+  open**: it waits until it closes.
+  **From the ninth egg on** (8 dinosaurs in the family, `LATE_EGG`) **every dinosaur** has to be
+  **all grown up**, not just a kid (owner, #111: it spreads the last species into hours 3–4), and
+  no second baby comes; a late baby still grows by itself. A park from before (his) starts both
+  clocks when this version first opens it, never at the old hatch: nothing comes at once.
 - **The buttons arrive one at a time, but nothing can get stuck.** A new game starts with
   the baby, the **food button** and, after two seconds, its first wish: hungry. Then it wants
   to play (the toy box arrives), then to be stroked (the close-up arrives), and when the day

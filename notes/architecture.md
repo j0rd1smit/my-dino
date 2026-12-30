@@ -101,7 +101,8 @@ One answer to "is the stage free?", and the big moments worked out from the save
   out of it or the whistle's faces, `nobody` = no touch for five minutes, `NOBODY`). `G.director.free(kind)` /
   `why(kind)` (the first fact that blocks, or ''). Callers add only what is about one dinosaur or one toy. When the
   director came every kind kept exactly the blockers its old hand-written test had, with these additions: moments wait
-  under the album (`sheet`), while he carries food (`held`) and while they play a game (`playing`), and a box that has
+  under the album (`sheet`; a growing-up show too, since the review of #186: the album keeps the play clock running, so
+  a baby growing by itself could otherwise have its whole show under it), while he carries food (`held`) and while they play a game (`playing`), and a box that has
   flown in lands only where `land` is free (else it waits in the save). A new big state is one row in `FACTS` and a
   word in the kinds it blocks; `tools/sim/director.test.mjs` has a copy of the table (`EXPECTED`) that must be changed
   with it. Not every check asks it yet: the HUD's own ones (`hud.js`), the visitors' stay (`play` or `look`) and
@@ -235,9 +236,19 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   tips: { trick, photo }, night, // the two counters that are not hints
   found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
   sights: [sight ids], sightAt, // the later sights that have arrived (LATER_SIGHTS order) and the playT of the last (#109, optional, no version)
+  eggAt, twoBabies?,            // the playT of the last hatch (the late eggs' wait); the park keeps two babies (#186: only true; both optional, no version)
   settings: { lang, sound, music, voice, mic, ouch, poop, sideways }, t /* ms timestamp */, w /* id of the write: two copies of the game, below */,
-  dinos: [{ id, sp, seed, xp, area, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster, shown? }] }
+  dinos: [{ id, sp, seed, xp, area, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster, shown?, babyAt? }] }
 ```
+
+- `babyAt` (optional, #186, only on a baby) = the `playT` its baby clocks count from: the second nest after
+  `SECOND_BABY` minutes, growing by itself after `BABY_GROWS` (game-loop.md, "Two babies"). `addDino` sets it at the
+  hatch; `sanitize` keeps only a real number within 0 … `playT` and gives any other baby (none: a save from before, a
+  transfer link, which does not carry it; a string, a boolean, a list, out of range) the park's `playT`, so its clocks
+  start when this version first opens the park, never at an old hatch (`eggAt`) or near 0; a kid's is dropped.
+  `twoBabies` (`Game._checkMeter` sets it when it sends a second-baby nest, eggRule `'second'`; never because two
+  happen to be babies, which old saves have) is kept only as `true`. Both are in `keepUnknown`'s SKIP (this copy checks them itself); an older copy keeps them as unknown
+  fields (#117) and plays the park by its own rule (no nest while anybody is a baby).
 
 - `shown` (optional, #40) = the stage he has seen the dinosaur at. `Game.reward` writes it (the
   old stage) when xp crosses a stage, before the 1.4 s wait and the show; `Actor.growTo` writes

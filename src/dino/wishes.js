@@ -9,7 +9,7 @@
 //    two otherwise (a squabble or an ouch counts as one of them);
 //  - quiet stretches in between, so free play is never nagged;
 //  - the youngest dinosaur asks most often: babies need more care, and raising
-//    the baby is how the next egg is earned.
+//    the baby is how the next egg is earned (in a park with two babies, #186: both).
 //
 // Kinds:  food (item = a food it likes)   cuddle   play (item = a toy)   sleepy   outfit (item = a hat it is not wearing)
 //         place (item = its favourite decoration, which has been tidied away)   teeth (after a meal: a toothbrush)
@@ -155,10 +155,10 @@ export class Wishes {
     const intro = !!INTRO[G.save.intro ?? 0]; // (the first wishes follow each other closely, also with one dinosaur)
     const free = G.actors.filter((a) => !a.removed && !a.asleep && !a.frozen && !a.script && !a.data.ouch && !a.growing && !this.of(a) && (intro || G.time - (a.wishAt ?? -1e9) > 20 / this.K));
     if (!free.length) return null;
-    // the youngest asks most often
+    // the youngest asks most often, and with two babies both do (either one growing up brings the next nest, #186)
     const youngest = Math.max(...G.actors.map((a) => a.id));
     const bag = [];
-    for (const a of free) for (let i = [3, 2, 1][a.stage] + (a.id === youngest ? 2 : 0) + (this._muddy(a) ? 3 : 0); i > 0; i--) bag.push(a); // (a muddy one: "wash me!")
+    for (const a of free) for (let i = [3, 2, 1][a.stage] + (a.id === youngest || a.stage === 0 ? 2 : 0) + (this._muddy(a) ? 3 : 0); i > 0; i--) bag.push(a); // (a muddy one: "wash me!")
     const a = pick(bag), N = a.data.needs;
     // In a new game the first wishes bring the buttons, one at a time, each at the moment its
     // reason is on screen: hungry → food, cuddle → the close-up, play → the toy box, and after
