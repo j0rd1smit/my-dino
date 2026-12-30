@@ -118,10 +118,21 @@ taps three or six in 3–7 s with a near miss now and then, and one who pats one
 no hit rate at chance together); a superhuman sloppy one (six in 7 s with five near misses) in 3 of 20 at the top rung.
 A random game won by luck within its first few taps (fewer than 3 puffs, or fewer than 6 answers for the hit-rate sign)
 cannot be told from a good one and pays: up to about 6 % of random games at rung 0 by the odds of a square picture, 1 in
-60 in the node runs (the tablet's wide pictures are covered less), well under 1 % at the top rung.
+60 in the node runs (the tablet's wide pictures are covered less), well under 1 % at the top rung. #214's "played well"
+(at most 3 taps a difference) does not catch it either: at rung 0, 3 big differences in 5–6 taps (the node test's seeds
+8, 13 and 17: 1–2 darts) is a child who looks and puffs once beside each. Such a game may move him up a little (seed 13:
+0 → 0.10, y = +0.13); what holds is that luck does not last: ten random games in a row from a new record stay under
+rung 1, at most 3 of 10 paid (`spotdiff-table.test.mjs`, "ten games in a row"), and the node check allows a lucky game
+in at most one random game in ten ("random taps at 1–2 a second").
 
-**The first-time hand is help:** a game in which it showed is a helped game (no level up; the star is paid as for any
-game not tapped at random). A child who played spot the difference before the hand came has it learned at his first
+**The first-time hand is never a hint** (owner, #211 2b; until 30 Dec 2026 a game in which it showed was a helped game,
+no level up): it teaches the game, not the answer. **Played well** (#214, `WELL_TAPS`): at most 3 taps on the pictures per
+difference he found himself, else the party but no star and never up. A tap on a difference found already (its ring
+bumps) is the game's answer, not a search: not counted (the review of #214, B4). A slow random tapper (one tap every 2–3 s: no
+darts) found them all at 4–9 taps a difference in the node test (`level-rule.test.mjs`, 0 of 20 paid; by the odds about
+20 % of games at 3 differences, 10 % at 6, are lucky enough). The idle nudge counts only past twice a difference's
+expected time (`skill.pause` = T ÷ differences, 10–14 s: so past 20–28 s, #216), or when his next find is the difference
+it lit (he took it; a find of another drops it: the review of #216, B1). A child who played spot the difference before the hand came has it learned at his first
 game after the update, so it never shows for him (`table.js` `_oldHands`, once a save: `games.hands`; the same for
 memory's card, tic-tac-toe's square, the song and the jigsaw; the review of #195 saw an old player's level held at 5.00).
 

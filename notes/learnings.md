@@ -3044,3 +3044,40 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   every 8 frames), as the game's own frame loop does.
 - **The notes said "closed" before the review did.** The note for #220 was written with the first fix; the review
   proved it only narrowed. Write "closed" once a reviewer has tried the race, or write what the fix covers.
+
+## One level rule for every ending: what the mutants and the slow tapper taught (#181, #216, #211, #214; 30 Dec 2026)
+
+- **A rule with two paths needs a test for each path alone.** "Struggled" is reached by "stuck at the end after a long
+  try" and by "a long try with a hint and little done". The first test (a minute touching the board, the hints) met
+  both, so a mutant that removed either survived. Two more cases (stuck before the first hint; two of five found after a
+  hint, not stuck at the end) killed them. Write the case that only one path can reach.
+- **A star rule needs a slow random tapper, not a fast one.** The table's random signs (rate, early, fast, darts) only
+  see fast taps; a tap every 2–3 s anywhere passes them all and, before #214, won the song, spot the difference and hide
+  and seek with a star. A test of "played well" drives one (seeded, its own dice) and allows the luck the numbers
+  leave (`level-rule.test.mjs` counts it and bounds it).
+- **"Never a hint" is checked where it starts, not where it ends.** With the pause rule a hint for a pause waits
+  (`_sig.pend`) and is dropped when he touches, so a first-time hand that wrongly called `T.hint('nudge')` left no hint
+  in a test where he taps soon after: both hand checks passed with the old code back. They now also check that nothing
+  is pending while the hand shows.
+- **A test that clicks memory's first card again and again never ends a game.** The calm player in a test has to
+  remember (turn a card still down, then its pair), or the game loops until the test's time runs out.
+
+## The level rule's two reviews: what they taught (#216, #214, #219; 30 Dec 2026)
+
+- **A hint is judged by what he did next, not by the clock alone.** The pause rule first asked only "was his pause long?",
+  so a child who waited 22 s for the glow and tapped the lit difference was "playing". A hint carries what it showed
+  (`T.hint('nudge', el)`); the next step decides: the right step on it took the help, any other step drops it.
+- **Every clock a game runs on its own is a clock he may not be there for.** The table dropped its own hints shown to
+  nobody, but the jigsaw's walk and hide and seek's peeks counted on their own clocks: a child called away came back to
+  "struggled". Any hint that shows while he does not touch is unseen until he touches, whoever gave it.
+- **A check of "nothing moves" must stand where something would move.** Tic-tac-toe left mid-game has no result (r is
+  null, so 0), and the staircase never moves on a 0: the 'wrong' and 'away' rows passed with `hold` broken. They now play
+  memory while behind (r < 0), where a missing `hold` steps the staircase down. Likewise the friend's step at a level of
+  2.4, where "finished with hints" would pull towards 2.
+- **"His steps" means his.** `placed()` counted the friend's card, mark and counter as his, so a child who never touched
+  memory and left behind after the friend's pair lost a game. A step the ladder's last rung did carries `friend`.
+- **Pin every threshold from both sides.** QUICK, LONG, PAUSE_X and the "half of T" in a long try survived a change of a
+  few seconds; a pure case just under and just over each (`tools/skill-sim.mjs`) kills them.
+- **Luck is a property of many games.** "A random tapper never moves up" failed at the 13th and 17th seed: three big
+  differences in five taps is a good game. The check that holds is over ten games in a row (under rung 1, at most 3 of
+  10 paid), with a small bound for one lucky game.

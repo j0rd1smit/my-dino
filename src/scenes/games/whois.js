@@ -11,8 +11,8 @@
 //   bone and 40 % of the telling part). A wrong pick: that dinosaur shakes its head ("no", in its own voice), its name is
 //   said, it dims; nothing can be picked for 1.2 s; the clue gets a little easier; he always finishes the round. Never a
 //   buzzer. The friend at the table calls at the start of each round (the mystery answers, muffled), acts the mystery out
-//   after 8–12 s of hesitation or when he taps it (a roar, a stamp, a long neck …), digs along, and says "it's me!" when
-//   the mystery is its own kind.
+//   after twice a round's look of hesitation (15 s with 3 pictures, 18 s with 4: #219) (a roar, a stamp, a long neck …),
+//   digs along, and says "it's me!" when the mystery is its own kind.
 // Design: notes/games/pt2/who-is-it.md; what was built and why: notes/games/whois.md. The deal, the look-alike tables, the
 // ladder's skill spec and the rushing sign are pure, in whois-deal.js (his level is the table's shared rule, src/dino/skill.js:
 // it picks the rung, T.rung; the game reports T.right / T.wrong / T.hint / T.progress); the side views in whois-pics.js;
@@ -23,12 +23,16 @@ import { dinoSide, copyCanvas } from './whois-pics.js';
 import { drawSkeleton, paintBed, paintSand, brushSprite, prof, canvas, mulberry } from './fossil-draw.js';
 import { deal, charadeOf, LEVELS, MAX_LEVEL, RUSH, SKILL, rushSigns, calmAfter } from './whois-deal.js';
 import { el } from '../../ui/dom.js';
+import { PAUSE_X } from '../../dino/skill.js';
 
 const GATE = 1.2; // s: a quick clue is looked at before the choices come
 const LOCK = 1.2; // s: after a wrong pick nothing can be picked
 const SHOW_RIGHT = 2.2; // s: the found one shines before the next round
 const DIG_T = 20; // s: what a dig adds to a game's active time (SKILL.T counts one)
-const HESITATE = [8, 12]; // s after the choices came with no pick: the friend acts the mystery out (levels 0–2, 3 on)
+// s after the choices came (or his last pick) with no pick: the friend acts the mystery out. Twice a round's look and pick
+// (SKILL.pause): 15 s with 3 pictures, 18 s with 4. Until #219 8 s (12 s from level 3), and then it was free: the owner
+// chose a later act-out that counts as help (#219 2b)
+const HESITATE = (level) => PAUSE_X * SKILL.pause(level);
 const DIG_BONE = 0.35, DIG_KEY = 0.4, DIG_ANY = 0.55; // the dig's gate: this much bone and of the telling part, or this much bone
 const SHOWN = 0.3; // a bone sample shows when less than this much sand is left over it
 const CARD_MAX = 200; // px: the pictures at most (a tablet: 200 px; a phone: about 105–120 px, the height decides)
@@ -476,7 +480,7 @@ function found(T, c, i, friend = false) {
     T.after(0.5, () => { T.lookAtHim(); A?.play('spin', true); });
     T.after(1.5, () => { A?.play('hop', true); A?.say('call', 0.3); });
   } else T.after(c.R.kind === 'dig' ? 2.1 : 0.45, () => { T.lookAtHim(); A?.play('cheer', true); });
-  if (friend) T.stepped(); else T.right(); // (the friend's pick is not his right answer: it would raise the hit rate the random-tapping sign reads, #210)
+  if (friend) T.stepped(); else T.right(b); // (the friend's pick is not his right answer: it would raise the hit rate the random-tapping sign reads, #210; b: a hint that showed it counts, #216)
   T.progress(g.at + 1, g.rounds.length); // (the table's one row of rings: one a round)
   // (the next round's pictures are drawn now, while this one shines: a snapshot costs 50–100 ms on a slow tablet)
   const next = g.rounds[g.at + 1];
@@ -493,7 +497,7 @@ function found(T, c, i, friend = false) {
 function charade(T, c) {
   const g = T.g, A = T.actor; if (!A || c.done) return;
   c.sig.charade = true; c.charaded = true;
-  T.hint(); // (it showed him: a game with a hint never moves him up)
+  T.hint('nudge', c.cards.find((b) => b.dataset.sp === c.R.target[0]) ?? null); // (a hint for a pause that shows the answer: his right pick after it, or a pause past twice a round's, counts it: #216, #219)
   const act = charadeOf(c.R.target[0]);
   T.waveT = Math.max(T.waveT ?? 0, T.game.time + 2.3); // (a pat meanwhile does not cut the clue short with a giggle: the table's tapScene waits, review of #181)
   T.lookAtHim();
@@ -637,8 +641,8 @@ export default {
     const g = T.g, c = g?.cur; if (!c) return;
     g.clock += dt;
     c.clue.tick?.(dt);
-    // hesitation: the friend acts the mystery out once on its own (8 s; 12 s from level 3)
-    if (c.on && !c.done && !c.charaded && g.clock - c.lastAct > HESITATE[g.level >= 3 ? 1 : 0]) charade(T, c);
+    // hesitation: the friend acts the mystery out once on its own (twice a round's look: 15 s, 18 s with 4 pictures, #219)
+    if (c.on && !c.done && !c.charaded && g.clock - c.lastAct > HESITATE(g.level)) charade(T, c);
   },
 
   end() { return 1.0; },

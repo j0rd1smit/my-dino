@@ -30,8 +30,8 @@ function tapCard(T, i) {
 }
 
 /** His card turns (his tap, or the friend's help: the ladder's last rung). */
-function hisCard(T, i) {
-  T.placed();
+function hisCard(T, i, friend = false) {
+  T.placed(T.g.cards[i], friend); // (the card: a hint that showed it counts, #216; the friend's turn of it is not his step)
   if (T.g.up.length === 0 && T.actor?.mood) T.feel('calm'); // (his move: the mood ends)
   M.flip(T, i, true);
   T.g.up.push(i);
@@ -214,9 +214,9 @@ const M = {
     const b = g.faces.findIndex((f, j) => j !== a && f === g.faces[a] && !g.gone[j]);
     if (b < 0) return false;
     T.busy = true; // (his taps meanwhile wiggle: the friend's footprint is on its way)
-    const second = () => { if (!still()) return; T.lookAt(T.g.cards[b]); T.point(T.g.cards[b], () => { if (!still()) return; T.busy = false; hisCard(T, b); }); };
+    const second = () => { if (!still()) return; T.lookAt(T.g.cards[b]); T.point(T.g.cards[b], () => { if (!still()) return; T.busy = false; hisCard(T, b, true); }); };
     if (T.g.up.length) second();
-    else { T.lookAt(T.g.cards[a]); T.point(T.g.cards[a], () => { if (!still()) return; T.busy = false; hisCard(T, a); T.busy = true; T.after(0.5, second); }); }
+    else { T.lookAt(T.g.cards[a]); T.point(T.g.cards[a], () => { if (!still()) return; T.busy = false; hisCard(T, a, true); T.busy = true; T.after(0.5, second); }); }
     return true;
   },
 

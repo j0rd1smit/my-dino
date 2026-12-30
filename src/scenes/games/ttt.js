@@ -21,11 +21,11 @@ function tapCell(T, i) {
 }
 
 /** A mark on square i (who: 0 his, 1 its); then the end, or the other's turn. */
-function mark(T, i, who) {
+function mark(T, i, who, friend = false) {
   const G = T.game, b = T.g.b;
   const hisWin = O.finishing(b, 0), itsWin = O.finishing(b, 1); // (before the move: whose line was open)
   b[i] = who;
-  if (who === 0) T.placed();
+  if (who === 0) T.placed(T.g.cells[i], friend); // (the square: a hint that showed it counts, #216; friend: the ladder's last rung set it)
   const c = T.g.cells[i];
   if (who === 0) c.append(T.myMarkPic()); else c.innerHTML = T.footSvg();
   c.classList.add('set', who === 0 ? 'me' : 'it');
@@ -142,7 +142,7 @@ const X = {
     const g = T.g, still = () => T.g === g && T.root && T.root.dataset.phase !== 'end';
     const e = T.lad.el, i = e && T.g.cells.includes(e) && g.b[+e.dataset.i] == null ? +e.dataset.i : bestCell(T); if (i == null) return false;
     T.busy = true; T.lookAt(T.g.cells[i]);
-    T.point(T.g.cells[i], () => { if (!still()) return; T.busy = false; X.mark(T, i, 0); });
+    T.point(T.g.cells[i], () => { if (!still()) return; T.busy = false; X.mark(T, i, 0, true); });
     return true;
   },
 
