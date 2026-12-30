@@ -5,7 +5,8 @@
 // What stays in the browser: where the windows, the whistle and the hand are on the screen (rectangles), the CSS that
 // hides the windows, the whistle and the album button at night or in a close-up, the camera button's CSS in the park,
 // the photo's real pixels (a JPEG of a few dozen KB), a real reload (the area, the photo), and the storage quota.
-// Node has no page animations (`animate` is missing): a trip's iris ends at once unless a check holds it (holdIris).
+// A trip's iris runs on the game's clock under the test flags (?fixed=1, ui/hud.js iris: the swap at 0.48 s, the end at
+// 1.12 s), so a check sees the trip under way by not stepping (#184 step 5; it used to hold the page's animation open).
 import { makeGame, hushConsole, seeds, tapEl, spy } from './lib-story.mjs';
 import { check } from './t.mjs';
 hushConsole();
@@ -32,19 +33,6 @@ const note = (name, ok, info) => { if (!R.has(name)) R.set(name, []); R.get(name
 
 /** A finger on an element of the page at (x, y) (node has no layout: the place is the test's). */
 const fing = (H, el, type, x, y, id) => el.dispatchEvent(new H.win.PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: id, isPrimary: true, pointerType: 'touch', button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
-
-/**
- * A trip's iris held open: node has no page animations, so the trip would end inside goToArea. The iris gets an
- * animation that runs until `go()` finishes it (the page's own 3 s safety net, on the wall clock, still ends it).
- */
-function holdIris(G) {
-  const held = [], root = G.hud.root, app = root.append.bind(root);
-  root.append = (...els) => {
-    for (const e of els) if (e.classList?.contains('iris')) e.animate = () => { const a = { onfinish: null, oncancel: null, cancel() {}, finish() { a.onfinish?.(); } }; held.push(a); return a; };
-    return app(...els);
-  };
-  return { go: () => { while (held.length) held.shift().finish(); }, off: () => { delete root.append; } };
-}
 
 /**
  * The windows down the left edge get a place on the screen (one column from the top, 58 px each), for the coach's hand,
@@ -180,11 +168,10 @@ async function areas() {
   // the trip takes no touch meanwhile: a shield over the screen, and the album (and every big moment) waits
   {
     G._checkMeter = () => {}; // (the meter held: a gift box flying in from a full meter would rightly hold the trip back)
-    const I = holdIris(G), went = G.goToArea('beach');
+    const went = G.goToArea('beach'); // (no step yet: the trip is under way, on the game's clock)
     const shield = !!document.querySelector('.iris-shield'), travelling = !!G.travelling;
     G.hud.openAlbum(); const album = G.hud.albumOpen; const visit = G.openVisit();
     note('…during a trip the screen takes no touch, and nothing else starts', went && travelling && shield && !album && visit === false, { went, travelling, shield, album, visit });
-    I.go(); I.off();
     await untilAsync(() => G.save.area === 'beach' && !G.travelling && !document.querySelector('.iris-shield'), 20);
     G.goToArea('valley');
     await untilAsync(() => G.save.area === 'valley' && !G.travelling, 20);

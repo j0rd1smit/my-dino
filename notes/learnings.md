@@ -2936,3 +2936,13 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   lay flat behind its cover all through its hop): the probe measured only the row, so it saw only the row. Ask what
   every moment the new rule runs in costs, not only the moment it was made for; and a check that reads back the pose
   target the rule itself writes cannot fail: compare what it does with the rule asked afresh.
+- **A new field on a big class can take away one of its methods.** The `?hold=1` seam first set `this.hold = …` in
+  `Game`'s constructor; `Game.hold(id)` is what puts food in his hand, so every test that fed a dinosaur threw
+  "G.hold is not a function". The whole node suite caught it in four minutes; the new seam's own test did not, since
+  it never fed anybody. Grep the class for a name before you give a field that name (it is now `timeHeld`, and the
+  seam's test checks that `game.hold` is still a function).
+- **Before moving a rule to another clock, grep the tests for the clock they move, not for the rule's name.** The
+  grown-ups' pages' minute moved to the game's clock under `?fixed=1` (#184 step 5); a grep for `sheetAt` and `60000`
+  found no test of it, so it looked untested. `coach-screens.test.mjs` had one all along, moving the harness's page
+  clock (`H.clock.t += 59000`): the whole node suite caught it. Grep for `clock.t +=` (and `G.time +=`) when a rule
+  changes clocks.

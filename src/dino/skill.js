@@ -39,8 +39,19 @@ export function clean(raw, start = 0) {
   return a;
 }
 
-/** The local day number (days since 1970 on his clock): days away move the record. */
-export function today(now = Date.now()) { return Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / 86400000); }
+/**
+ * The local day number (days since 1970 on his clock): days away move the record. A test page's ?date=YYYY-MM-DD names
+ * the day instead (as the holidays read it, src/holidays.js), so days away can be played on a clock the test sets
+ * (#184 step 5); read when asked, not when the module loads (node plays many pages in one process).
+ */
+export function today(now = null) {
+  if (now == null) {
+    const v = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('date');
+    const m = v && /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v);
+    now = m ? new Date(+m[1], +m[2] - 1, +m[3], 12).getTime() : Date.now();
+  }
+  return Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / 86400000);
+}
 
 /** Days away: less sure (sd grows) and a little easier to start (a warm-up), once per new day. */
 export function decay(a, day) {

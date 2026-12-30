@@ -72,11 +72,19 @@ first session).
 4. **Port module by module to node**, slowest and flakiest first (species2/3/4 sample on the wall clock; the games
    lab's logic after the owner's play-test feedback has landed). *Tests only.*
 5. **Game seams**, small and behind test flags, nothing a child sees changes. *Game code: after the play-test feedback.*
-   - `?hold=1`: a frame never steps the game; only the test does.
+   - `?hold=1`: a frame never steps the game; only the test does (done 30 Dec 2026: `game.timeHeld`, `tools/sim/seams.test.mjs`).
    - A random stream per system (gameplay apart from looks), with named dice a test can force.
-   - `game.quiet()` / `game.test.only()` instead of the hand-written stubs.
+   - `game.quiet()` / `game.test.only()` instead of the hand-written stubs. (`game.quiet(keep)` done 30 Dec 2026, with
+     `?fixed=1`, `src/engine/testflags.js`: the node harness's `H.quiet` is it. The browser kits' own quiets (smoke-touch,
+     smoke-tug, smoke-together, smoke.mjs) each freeze, place or keep things of their own and still have their copies:
+     move each to `game.quiet()` plus its own lines when it is next touched, and run its section.)
    - One input clock, and the tap rhythm as a pure function.
-   - The trip and the page's idle close on game time; `SK.today()` honours `?date=`.
+   - The trip and the page's idle close on game time (done 30 Dec 2026, with `?fixed=1`: `hud.iris` swaps at 0.48 s and
+     ends at 1.12 s on the game's timers, the page's animations only drawn; `hud._now()` is the game's clock for the
+     grown-ups' pages closing by themselves; `advanceUntil` no longer slows to frames for a trip. `seams.test.mjs` checks
+     both, stepping the game without the harness's page clock, which in node goes with the game's; story-areas lost its
+     held-open iris). `SK.today()` honours `?date=` (done 30 Dec 2026: read when asked,
+     as the holidays read it; `tools/sim/skill-date.test.mjs` plays three days away on the test's clock).
    - `whatIsAt(x, y)` split out of the pointer handler, so aim and touch are one call (needs its own review).
 6. **The gates.** *Tests only, needs the owner.* The node tiers join the CI gate; the quick smoke runs with the seed and
    fixed-step flags; `npm run test:changed` runs the steps that touch the changed files; the nightly re-runs failures

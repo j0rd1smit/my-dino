@@ -4,13 +4,17 @@
 //   ?seed=N    Math.random is a seeded generator from here on: the same park every run. This module
 //              is the first import of main.js, so it runs before any other module's code.
 //   ?fixed=1   every simulation step is exactly 1/60 s (game.js frame), whatever the frame rate; and
-//              game.advanceUntil() steps the game without drawing (the tests' waits in game time).
+//              game.advanceUntil() steps the game without drawing (the tests' waits in game time). A trip's iris and the
+//              grown-ups' pages closing by themselves run on the game's clock too (ui/hud.js iris, _now).
 //   ?calm=1    nothing starts by itself: no rain, squabble or ouch, pile, wish, favourite visit or game
 //              of their own. `?calm=weather,games` names only some. A test switches one on again with
 //              `game.calm.weather = false` (wishes and games: `game.wishes.off` / `game.together.off`,
 //              the switches the game already has). Applied by applyCalm() right after the Game is built.
+//   ?hold=1   frames draw the park but never step the game: only the test moves time on (game.advanceUntil), so
+//              nothing happens between two of its calls however slow the machine (#184 step 5).
 //   ?fixed=1 also gives the tests game.every(fn) / game.unwatch(fn): fn runs after every simulation step (a
-//              setInterval samples the wall clock, and advanceUntil can run many steps between two of its calls).
+//              setInterval samples the wall clock, and advanceUntil can run many steps between two of its calls);
+//              and game.quiet(keep): the park at rest for a test, one place instead of a copy in every test (#184).
 const params = new URLSearchParams(location.search);
 
 if (params.has('seed')) { // (mulberry32, as in dino/skin.js; copied, not imported: an import would run its modules first, unseeded)
@@ -25,7 +29,7 @@ if (params.has('seed')) { // (mulberry32, as in dino/skin.js; copied, not import
 
 export const CALM_KINDS = ['weather', 'ouch', 'piles', 'wishes', 'favourites', 'games'];
 
-/** The test flags that need the game: ?calm (below) and, with ?fixed=1, game.every / game.unwatch. */
+/** The test flags that need the game: ?calm (below) and, with ?fixed=1, game.every / game.unwatch / game.quiet. */
 export function applyTestFlags(G, P = params) { // (P: the node harness passes the address its game was made with, tools/sim/harness.mjs)
   applyCalm(G, P);
   if (!P.has('fixed')) return;
@@ -33,6 +37,20 @@ export function applyTestFlags(G, P = params) { // (P: the node harness passes t
   G.step = (dt) => { step(dt); for (const f of watch) f(); };
   G.every = (fn) => { watch.add(fn); return fn; };
   G.unwatch = (fn) => { watch.delete(fn); };
+  G.quiet = (keep = null) => quiet(G, keep);
+}
+
+/**
+ * The park at rest for a test: no gifts, moments, games together, new wishes, squabbles or ouches; nothing lying about,
+ * nothing in his hand; every dinosaur idle, all but `keep` frozen (none, without keep); the close-up closed. What the
+ * tests used to write out by hand, each its own copy (the node harness's H.quiet is this one).
+ */
+export function quiet(G, keep = null) {
+  G._checkMeter = () => {}; G.save.settings.ouch = false; G.director.hold(1e9); G.fx.bubbleAt = () => null;
+  G.together.off = true; G.wishes.off = true; G.items.clear(); G._clearHeld(); G.squabble?.cancel(); G._visitDue = null;
+  for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
+  for (const x of G.actors) { x.data.ouch = null; if (x.emote) { x.emote.end?.(x); x.emote = null; } x.emoteQueue.length = 0; x.stop(); x.setState('idle'); x.idleFor = 30; x.frozen = !!keep && x !== keep; }
+  if (G.mode === 'visit') G.closeVisit?.();
 }
 
 /** ?calm=1 (everything) or ?calm=weather,ouch (only those): wrap the few places where these start by themselves. */
