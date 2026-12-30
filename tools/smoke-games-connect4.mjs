@@ -65,6 +65,9 @@ export async function steps({ browser, base, check, labPage }) {
   }
   await until(`game.table.state.phase === 'end'`, 20000); await state('game.time').then((t) => until(`game.time > ${t} + 1`, 10000));
   const pts = await Promise.all([0, 1, 2, 3].map((k) => at(k + 0.15))); // (a little right of each middle: the light middle and his mark)
+  // (the line draws itself in, a 0.35 s CSS animation: CI's slow frames had drawn a quarter of it at the screenshot, the
+  // full run of 30 Dec 2026, 21:08. Finished by hand, as the wiggle above: what is checked is the line, not CI's clock)
+  await state(`document.querySelector('.c4line')?.getAnimations().forEach((a) => a.finish())`);
   look.line = await tp.screenshot().then((b) => tp.evaluate(PTS, { b: b.toString('base64'), pts }));
   const d = look.px?.d ?? {};
   check('games lab · connect four: his counters yellow and its red, told apart at a glance also with red/green colour blindness (the drawn rings: ΔE ≥ 40 normal, deuteranopia and protanopia); four in a row has a white line through it; on his turn the open columns breathe (also one he tapped in its turn, once its wiggle is over) and his finger shows a ghost counter over its column, on its turn they do not breathe',

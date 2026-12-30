@@ -120,8 +120,11 @@ export async function makeGame({ save = null, scenario = null, edit = null, seed
    * Lets this game go: its window's timers stop and its page is dropped. A game the harness made stays alive otherwise
    * (about 7 MB each after a collection): level-rule.test.mjs made hundreds at the nightly's SEEDS=10 and ran out of
    * heap (4 GB) on 30 Dec 2026. Call it when the test is done with this game; never use the game after it.
+   * Await it: the page is let go only once node's own turn comes round (a timer), and a test that makes its next game at
+   * once, its steps all synchronous, never gives it one. Node 22 let the games go all the same; node 24 (CI's) kept every
+   * one, 8 MB each, and the 10-seed run of level-rule.test.mjs ran out of heap again with close() in it (30 Dec 2026).
    */
-  const close = () => { try { win.happyDOM?.abort?.(); win.close(); } catch { /* gone already */ } };
+  const close = async () => { try { await win.happyDOM?.abort?.(); win.close(); } catch { /* gone already */ } await new Promise((r) => setTimeout(r, 0)); };
   return { G, win, clock, step, until, untilAsync, ev, xy, quiet, spotOn, close, settle: () => { until(() => !G.presentFlying, 20); G.present = null; if (G.here) G.here.pending = null; } };
 }
 
