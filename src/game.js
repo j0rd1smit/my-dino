@@ -30,6 +30,8 @@ import { Hud } from './ui/hud.js';
 import { Coach } from './ui/coach.js';
 import { RewardScene, makeNest, makeGift, animateProp } from './scenes/reward.js';
 import { holidayDue, holidayBoxed, boxOf } from './holidays.js';
+import { countWell, prizeDue } from './prizes.js';
+import { PrizeBox } from './ui/prize.js';
 import { Visit } from './scenes/visit.js';
 import { Learning } from './dino/learn.js';
 import { Lookout } from './scenes/lookout.js';
@@ -205,6 +207,7 @@ export class Game {
     this.sights = new Sights(this); // far things to find with the binoculars
     this.lookout = new Lookout(this);
     this.table = new Table(this); // the games table (#157): a lab, see labOn
+    this.prizeBox = new PrizeBox(this); // the box a game's prize comes in (#217: src/prizes.js, ui/prize.js)
     this.parkGame = null; // a lab game played in the park while it runs (hide and seek: scenes/games/hide.js; mode "hide")
     // squabbles and small ouches (dino/care.js): rare, never two at a time, and not in the first minutes
     this.squabble = null;
@@ -1161,6 +1164,26 @@ export class Game {
     this.persist();
   }
 
+  /**
+   * A game of kind k played well (#217 decision 3, src/prizes.js): counted (save.games.well). The tenth, and any after it
+   * while the prize is owed, brings that game's prize: once ever, at most one in a visit to the table (Table.prized,
+   * cleared when it opens; a hide-and-seek game started from it is part of that visit), only into a pocket he has. It is
+   * his at once (unlocked, its pocket's twinkle, persisted now: a reload in the next second loses nothing); the box that
+   * shows it is the caller's (ui/prize.js). No stars, no growth: it is outside the ladder. Returns its id, or null.
+   */
+  wonGame(k) {
+    const S = this.save, T = this.table;
+    countWell(S, k);
+    const id = T?.prized ? null : prizeDue(S, k, (x) => (OUTFITS[x] ? S.open.dress : S.open.place));
+    if (id) {
+      if (T) T.prized = id;
+      if (!S.unlocked.includes(id)) S.unlocked.push(id);
+      S.fresh = [id, ...(S.fresh ?? []).filter((x) => x !== id)].slice(0, 12);
+    }
+    this.persist();
+    return id;
+  }
+
   party(fan = null) {
     this.audio.dance(4.2);
     this.fx.confetti(new V3(0, 3, 0), 60);
@@ -1455,6 +1478,7 @@ export class Game {
     if (this.mode === 'look') this.closeLook();
     if (this.mode === 'table') this.closeTable();
     this.parkGame?.leave(true);
+    this.prizeBox.finish(); // (a game's prize still in its box over the park, after hide and seek: given now)
     this.world.resetZoom();
     // a gift box, a nest or a big present in the park (standing, or still dropping in) sleeps out of sight: a box that
     // stood there all night and did nothing at a tap looked broken (#128, owner). It stays in the save and lands from
@@ -1874,6 +1898,7 @@ export class Game {
   openTable(a = null, via = 'park') {
     if (!this.gamesOn() || this.mode === 'table' || !this.director.free('table') || this.night) return false;
     this.director.let('games'); // (the hold after a games box: he found the table, the next moment may come)
+    this.prizeBox.finish(); // (hide and seek's prize still in its box over the park: given now, not shown over the table)
     if (via === 'park') this.coach.done('table');
     if (a && (a.asleep || a.removed)) a = null;
     if (this.mode === 'visit') this.closeVisit();
@@ -1895,6 +1920,7 @@ export class Game {
     this.table.close();
     this._endCloseUp('table');
     this.setMode('play');
+    this.prizeBox.parkAgain(); // (a game's prize still in its box: on the friend now, or its picture to the places tile)
     this.audio.sfx('pop', { gain: 0.5 });
     if (back && !back.removed && !back.asleep && !this.night && this.openVisit(back, 'tap')) this.hud.openPocket('play'); // (from the close-up: back to it, its play pocket open: again, or something else, is one tap away)
   }

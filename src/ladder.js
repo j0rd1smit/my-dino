@@ -23,6 +23,7 @@
 // - every later gift costs the last of STAR_STEPS (20 stars) up to box 60, then a little more (`boxPrice` below): each one adds a few minutes.
 // The test scenario "everything" (dev/scenarios.json) unlocks the whole ladder with "*": nothing to update there.
 import { TOY_IDS } from './world/items.js';
+import { isPrize } from './prizes.js';
 
 /**
  * Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed).
@@ -110,7 +111,7 @@ export const isGame = (id) => GAME_ORDER.includes(id);
  * from before the reorder catches up on the toys it missed two at a time.
  */
 export function nextLadder(unlocked) {
-  const U = Array.isArray(unlocked) ? unlocked : [], missing = UNLOCK_ORDER.filter((u) => !U.includes(u));
+  const U = Array.isArray(unlocked) ? unlocked.filter((u) => !isPrize(u)) : [], missing = UNLOCK_ORDER.filter((u) => !U.includes(u));  // (a game's prize is no gift: the toy rule looks past it, src/prizes.js)
   if (!missing.length) return null;
   const toy = (u) => TOY_IDS.includes(u);
   if (toy(missing[0]) && U.length >= 2 && toy(U[U.length - 1]) && toy(U[U.length - 2])) return missing.find((u) => !toy(u)) ?? missing[0];
@@ -125,7 +126,7 @@ export const nextGame = (unlocked) => GAME_ORDER.find((g) => !(unlocked ?? []).i
  * other gifts after it while the ladder still has some (`giftsLeft`).
  */
 export function gameDue(unlocked, { dinos = 0, playT = 0, gameAt = null } = {}, giftsLeft = true) {
-  const U = Array.isArray(unlocked) ? unlocked : [];
+  const U = Array.isArray(unlocked) ? unlocked.filter((u) => !isPrize(u)) : []; // (a game's prize is no gift between two games: src/prizes.js)
   let last = -1;
   for (let i = U.length - 1; i >= 0; i--) if (isGame(U[i])) { last = i; break; }
   if (last < 0) return dinos >= GAME_DINOS;

@@ -206,6 +206,21 @@ first session).
     `memGame(…, demo)` plays that game, so ladder.test's first-game check measures what the child gets. A probe (not kept) played tic-tac-toe and connect
     four against the bots at rungs 0 and 3, seeds 1–4: every line hand shown pointed at his winning square or column,
     and the first-turn hand at the middle column.
+  - The games' prizes (#217 decision 3, 30 Dec 2026): `tools/sim/game-prize.test.mjs` (8 checks, parts 1–7: the
+    count, the tenth and its box, one a visit, cut short, night, hide and seek's bush and a decoration's way to the places
+    tile, the decorations' taps), with `tools/save-compat.mjs` (the count's cleaning, the link, the ladder with prizes in
+    `unlocked`) and `tools/check-outfits.mjs` (every prize builds, fits, answers a tap, is numbered in the link). 35
+    single mutants on the new rules, all caught; nine only after a change to the test: the owner's 10 pinned (a check at
+    9 → 10 passed with 3), "once ever" needs a **second visit** (in the same visit the one-a-visit flag hid a missing
+    owned check), stored at the decision (read the stored save before the next autosave: `saveT = 0`), the menu waiting
+    (only an **untouched** box shows it: a tapped one is over before the menu's own delay), night with the box **over the
+    park** (with it on the board, closing the table already gave it), the sparkle after the ✕ (spy the sounds: the
+    outfit alone is the same with or without the show), the dress-up tile's twinkle, a key with capitals. Three guards
+    were equivalent and came out of the code: `sig.done &&` (`star` implies it), `Table.seat`/`start` finishing the box
+    (the menu waits for it), hide and seek's own night branch (`Game.setNight` covers it). The browser keeps one step
+    (`tools/smoke-games.mjs`, phone and tablet): the box on the board and a **real** click on it; it found that the box
+    could not be tapped at all (below, learnings). The games section with it: 44 checks in 294 s locally (the new step 4
+    to 7 s); the node suite with the new file: 78 files, 890 checks, 1120 s with `JOBS=2`.
   - The pointing hand (29 Dec 2026): `tools/sim/coach.test.mjs` (16 checks), `coach-feed.test.mjs` (10) and
     `coach-screens.test.mjs` (21), each check failing on a mutant of its rule (48 mutants, none survived) and passing
     on 10 seeds (about 11 s in `run.mjs` at 3 seeds). `tools/smoke-coach.mjs` went from 492 to 185 lines and from 44 to

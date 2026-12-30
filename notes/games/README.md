@@ -10,8 +10,10 @@ song, connect four. The table's menu shows the games he has, in the order they c
 slot, so a save or an address asking for the lab outside a slot gets only his own games (`tools/sim/games-release.test.mjs`;
 without a game, no button: `table-ownpark.test.mjs`). Scenarios of the release: `games-first`, `games-catchup`, `his-park`.
 **Phase 2** (#191, #217): every game's first-game lesson in his own park (`pt3/release.md`, "Section 3 as built"), the
-game wishes and the cap on growth ([rewards.md](rewards.md), "What was built"). Not yet: the prizes after ten games of a
-kind (his levels travel in the transfer link since #189 step 4, his mark since #224).
+game wishes and the cap on growth ([rewards.md](rewards.md), "What was built"), and each game's own prize after ten
+games of that kind played well (#217 decision 3: `src/prizes.js`, the box `src/ui/prize.js`; rewards.md "What was built:
+the games' prizes"). His levels travel in the transfer link since #189 step 4, his mark since #224, the counts toward
+the prizes since #217 (the link's last element: babies, levels, mark, counts; `save.js` linkExtra).
 
 ## What is built
 - **The games table** (`src/scenes/table.js`): a scene of its own, mode `table`. The park's buttons go (only the red ✕
@@ -168,6 +170,11 @@ kind (his levels travel in the transfer link since #189 step 4, his mark since #
   a dinosaur again (a wish done resets it: `save.games.stars`, wishes.js `_pay`). Before: a star per 30 s like free play
   (the stars waited while he played and came as a shower of presents on the way out, "unearned"), then none plus a short
   boost to the park's stars afterwards; the owner dropped the boost (28 Dec 2026).
+- **A prize after ten** (#217 decision 3, [rewards.md](rewards.md)): the 10th game of a kind played well ends with that
+  game's own prize in a gift box on the board (one tap, or it opens by itself), once ever, at most one a visit, no star or
+  growth of its own: memory a star medal, who is it a magnifying glass, hide and seek a peekaboo bush, tic-tac-toe a crown
+  of noughts and crosses, the jigsaw a jigsaw-piece rug, spot the difference big round spectacles, copy the song a bell
+  tree, connect four a four-in-a-row tower. Wearables go on the friend, decorations to the places pocket.
 - **Saved:** `save.games = { memory, ttt, connect4, with, mark, stars, lv }` and `save.labs`, kept by sanitize's
   keepUnknown (no version change). A game against the dinosaur keeps `{ v: 2, lo: { lv, step, dir, wins }, t, last,
   streak, won, lost, tied, left, childFirst }` (`ladder.js` `clean`, run by `cleanGames` on every load); an older record
@@ -264,7 +271,7 @@ ladder (a game they tap at random pays no star, but its win still raises his run
   Their "fix now" points are in; the rest is below.
 - `sim/`: the critic's simulations.
 - [rewards.md](rewards.md): what the games pay, stars and growth together (#217: decided; the cap and the game wishes built
-  with the release, the prizes still to build).
+  with the release, the prizes after ten games the same day).
 
 ## Release plan (owner, 28 Dec 2026, after the first play test of the lab; built 30 Dec 2026, #191)
 - **Nothing goes into the real game until the owner has tried it in the lab** (owner, 28 Dec 2026), each game on its own.

@@ -318,7 +318,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   neck), learned (#108, one per dinosaur in the same order: [the tricks it learned as ids, ⌊learn·10⌋]),
   [the later sights that arrived as ids, sightAt rounded] (#109), allDone (#117: 1, 0 or null),
   learn as one count per `SKILL_IDS` id (#133: moving the park to a new tablet must not bring the
-  hands back), and only when the park has one of them: [twoBabies (1, else 0), his level per game in `LEVEL_IDS` order, and his mark (#224: its `MARK_IDS` index, append only, only when it is not binoculars, the first)]
+  hands back), and only when the park has one of them: [twoBabies (1, else 0), his level per game in `LEVEL_IDS` order, his mark (#224: its `MARK_IDS` index, append only, only when it is not binoculars, the first, or the counts follow: then 0), and his games played well of each kind in `LEVEL_IDS` order (#217, the counts toward each game's prize; 0 for none, trailing zeros left out; only when there are some)]
   (#189, #191 answer 7: his level travels with him; `LEVEL_IDS` append only like `LINK_IDS`: memory, ttt, connect4,
   whois, jigsaw, song, spotdiff, hide; a rung for the three against the dinosaur, `ladder.js`, his level of the shared
   rule rounded for the others, null for a game whose level never moved (never played; or a record as new, made the

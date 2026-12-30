@@ -7,13 +7,14 @@
 // The outfits' pocket pictures, drawn the way the dress-up pocket draws them (src/ui/icons.js).
 //   /dev/pocket.html?px=96&ids=cape,wings     size on screen in pixels; which outfits (default: all)
 //   &sym=paw,sit,jump,flop                    pictures by name instead (icons.get: tricks, food, …; #108)
+//   &decor=cactus,belltree                    decorations' pictures instead (the places pocket's: icons.decor)
 // window.labReady is set when they are drawn (for tools/shot.mjs).
 import { Icons } from '../src/ui/icons.js';
 import { OUTFIT_IDS } from '../src/dino/outfits.js';
 const q = new URLSearchParams(location.search);
 const icons = new Icons(), px = Number(q.get('px') ?? 96);
-for (const id of (q.get('sym') ?? q.get('ids') ?? OUTFIT_IDS.join(',')).split(',')) {
-  const c = q.get('sym') ? icons.get(id) : icons.outfit(id);
+for (const id of (q.get('sym') ?? q.get('decor') ?? q.get('ids') ?? OUTFIT_IDS.join(',')).split(',')) {
+  const c = q.get('sym') ? icons.get(id) : q.get('decor') ? icons.decor(id) : icons.outfit(id);
   c.style.cssText = `width:${px}px;height:${px}px;background:${q.get('sym') ? '#f3e6cc' : '#fff'};border-radius:${px * 0.2}px`;
   document.body.appendChild(c);
 }

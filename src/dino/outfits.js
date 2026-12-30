@@ -600,6 +600,32 @@ const HATS = {
     g.add(mesh(new THREE.BoxGeometry(0.22, 0.07, 0.03), gold, [0, H * 0.66, cz - 0.01], [0.28, 0, 0]));
     return g;
   },
+
+  // ---- the games' prizes (src/prizes.js): the tenth game of a kind played well, outside the ladder ----
+  /**
+   * Tic-tac-toe's prize: a gold crown with a red velvet cap, and on its six points, in turn, a big red X and a big blue O
+   * (the game's own marks). Round-topped points with the marks on them, no spikes and no gems: never the ladder's crown.
+   */
+  xocrown() {
+    const g = new THREE.Group();
+    const gold = M(0xffc928, { metalness: 0.55, roughness: 0.3 }), red = M(0xe8303c, { roughness: 0.4 }), blue = M(0x2f6fd6, { roughness: 0.4 });
+    g.add(mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.24, 28, 1, true), M(0xffc928, { metalness: 0.55, roughness: 0.3, side: THREE.DoubleSide }), [0, 0.12, 0]));
+    g.add(mesh(new THREE.TorusGeometry(0.385, 0.035, 8, 32), gold, [0, 0.02, 0], [Math.PI / 2, 0, 0])); // the rim at the bottom
+    g.add(mesh(new THREE.TorusGeometry(0.365, 0.028, 8, 32), gold, [0, 0.235, 0], [Math.PI / 2, 0, 0])); // and at the top
+    g.add(mesh(new THREE.SphereGeometry(0.34, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(0xc81e3c, { roughness: 0.95 }), [0, 0.16, 0], [0, 0, 0], [1, 0.62, 1])); // the velvet cap
+    g.add(mesh(new THREE.SphereGeometry(0.07, 12, 10), gold, [0, 0.38, 0])); // a gold knob on top
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + Math.PI / 2, x = Math.cos(a) * 0.36, z = Math.sin(a) * 0.36; // (the first point at the front: +z)
+      g.add(mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.14, 10), gold, [x, 0.3, z])); // the point's post
+      const mark = new THREE.Group(); // its mark, standing up, facing out
+      mark.position.set(x * 1.04, 0.47, z * 1.04);
+      mark.rotation.y = Math.PI / 2 - a;
+      if (i % 2 === 0) for (const t of [Math.PI / 4, -Math.PI / 4]) mark.add(mesh(new THREE.BoxGeometry(0.26, 0.075, 0.07), red, [0, 0, 0], [0, 0, t]));
+      else mark.add(mesh(new THREE.TorusGeometry(0.09, 0.036, 10, 24), blue));
+      g.add(mark);
+    }
+    return g;
+  },
 };
 
 /** A fluffy ball (a bobble): a lumpy sphere. */
@@ -878,6 +904,46 @@ const NECK = {
     const s = pieceSize(a);
     const g = ringAroundNeck(a, s * 0.1, 0x3f7fe0);
     g.add(mesh(new THREE.CylinderGeometry(s * 0.42, s * 0.42, s * 0.1, 20), M(0xffcf3f, { metalness: 0.6, roughness: 0.3 }), [0, -a.hb - s * 0.5, s * 0.15], [Math.PI / 2, 0, 0]));
+    return g;
+  },
+  /**
+   * Memory's prize (src/prizes.js): a winner's medal, much bigger than the ladder's: a big shiny gold medal with a red star
+   * on it and a raised rim, hanging from a wide ribbon, red with a white stripe, that comes down from the neck in a V.
+   * Its face looks forward and hangs straight down whichever way the neck points (as the bow tie, the bell).
+   */
+  starmedal(a) {
+    const s = pieceSize(a), th = s * 0.11;
+    const g = ringAroundNeck(a, th, 0xe02a36, 1.02);
+    const F = neckFrame(a);
+    const gold = M(0xffc928, { metalness: 0.6, roughness: 0.28 }), red = M(0xe02a36, { roughness: 0.55 }), white = M(0xffffff, { roughness: 0.6 });
+    const R = s * 0.6, D = s * 0.12; // the medal's radius and thickness
+    const n = F.fwd.clone().addScaledVector(F.down, 0.3).normalize(); // its face: forward, a little down
+    const along = Math.abs(n.z); // (how much it faces along the neck: then it hangs lower, as the bow tie)
+    const drop = (a.ht + a.hb) / 2 + th + R * (1.15 + 0.35 * along);
+    const hang = new THREE.Group();
+    hang.position.set(0, -drop, 0).addScaledVector(n, D * 1.2);
+    hang.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V3(1, 0, 0), new V3().crossVectors(n, new V3(1, 0, 0)), n));
+    hang.add(mesh(new THREE.CylinderGeometry(R, R, D, 28), gold, [0, 0, 0], [Math.PI / 2, 0, 0]));
+    hang.add(mesh(new THREE.TorusGeometry(R * 0.86, R * 0.08, 8, 28), gold, [0, 0, D * 0.5])); // the raised rim
+    const st = new THREE.Shape();
+    for (let i = 0; i <= 10; i++) { const k = (i / 10) * Math.PI * 2 + Math.PI / 2, rr = i % 2 ? R * 0.27 : R * 0.62; st[i ? 'lineTo' : 'moveTo'](Math.cos(k) * rr, Math.sin(k) * rr); }
+    hang.add(mesh(new THREE.ExtrudeGeometry(st, { depth: D * 0.5, bevelEnabled: true, bevelThickness: D * 0.2, bevelSize: R * 0.04, bevelSegments: 1 }), red, [0, 0, D * 0.45]));
+    // the ribbon: two wide strips from the medal's top to the ring at the sides of the throat, a V; a white stripe down
+    // each. Worked out in the piece's own frame from both ends, so they meet the ring whichever way the neck points.
+    hang.updateMatrix();
+    const sx = a.w * 1.02 + th * 0.4, sy = ((a.ht + a.hb) / 2) * 1.02 + th * 0.4, w = s * 0.34;
+    for (const sd of [-1, 1]) {
+      const p0 = new V3(sd * R * 0.22, R * 0.62, -D * 0.7).applyMatrix4(hang.matrix), t = -Math.PI / 2 + sd * 0.75;
+      const p1 = new V3(Math.cos(t) * sx, Math.sin(t) * sy, 0), d = p1.clone().sub(p0), L = d.length() + th;
+      const yA = d.normalize(), zA = n.clone().addScaledVector(yA, -n.dot(yA)).normalize(), xA = new V3().crossVectors(yA, zA);
+      const strip = new THREE.Group();
+      strip.position.copy(p0).lerp(p1, 0.5);
+      strip.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA, yA, zA));
+      const band = mesh(new THREE.BoxGeometry(w, L, s * 0.04), red); band.userData.ring = true; strip.add(band);
+      const line = mesh(new THREE.BoxGeometry(w * 0.3, L, s * 0.045), white, [0, 0, s * 0.004]); line.userData.ring = true; strip.add(line);
+      g.add(strip);
+    }
+    g.add(hang);
     return g;
   },
   binocs(a) { // a pair of binoculars on a strap, for a dinosaur that likes to look far
@@ -1529,6 +1595,59 @@ const FACE = {
     return g;
   },
 
+  /**
+   * Spot the difference's prize (src/prizes.js): big round spectacles for looking closely, much bigger than the ladder's
+   * glasses: thick purple rims round lenses a third wider, each with a bright glint, sitting a little low on the snout as
+   * reading glasses do (so the frame never rises over the top of the head: check-outfits), the bridge over the snout.
+   */
+  spectacles(model) {
+    const g = new THREE.Group(), eyes = model.built.eyes, r0 = eyes[0].r;
+    const frame = M(0x7a3fd8, { roughness: 0.3 }), lens = M(0xdff2ff, { roughness: 0.05, transparent: true, opacity: 0.28 }), glint = M(0xffffff, { roughness: 0.2, transparent: true, opacity: 0.85 });
+    const bridge = glassesBridge(model.built), ends = [];
+    for (const e of eyes) {
+      const r = e.r * 1.6, grp = eyeGroup(e, 0.7);
+      grp.translateY(-e.r * 0.34); // (low on the snout: the eye still in the lens's upper middle)
+      grp.add(mesh(new THREE.TorusGeometry(r, r * 0.17, 10, 30), frame));
+      grp.add(mesh(new THREE.CircleGeometry(r, 30), lens));
+      grp.add(mesh(new THREE.TorusGeometry(r * 0.62, r * 0.07, 6, 16, Math.PI * 0.45), glint, [0, 0, r * 0.02], [0, 0, Math.PI * 0.55])); // the glint: a bright arc in the upper corner
+      g.add(grp);
+      if (bridge) { const to = bridge.mid.clone().sub(grp.position), dn = e.dir; to.addScaledVector(dn, -to.dot(dn)).normalize(); ends.push(grp.position.clone().addScaledVector(to, r * 1.05)); }
+      else ends.push(grp.position.clone().add(new V3(-e.side * r, 0, 0)));
+    }
+    const tube = r0 * 0.24; // the bridge, as the glasses' lies over the snout
+    const pts = bridge
+      ? [ends[0], bridge.skin(ends[0].clone().lerp(bridge.mid, 0.5)).addScaledVector(bridge.up, tube * 2), bridge.mid.clone().addScaledVector(bridge.up, tube * 2), bridge.skin(ends[1].clone().lerp(bridge.mid, 0.5)).addScaledVector(bridge.up, tube * 2), ends[1]]
+      : [ends[0], ends[0].clone().lerp(ends[1], 0.5).add(new V3(0, r0 * 0.5, r0 * 0.2)), ends[1]];
+    g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, tube, 8), frame));
+    return g;
+  },
+
+  /**
+   * Who is it's prize (src/prizes.js): a detective's magnifying glass held up in front of one eye: a big round lens in a
+   * thick black rim with a glint, a gold collar and a wooden handle going down from it. One eye only (the right one, as
+   * the snorkel), a little low, so the rim never rises over the top of the head (check-outfits).
+   */
+  magnifier(model) {
+    const g = new THREE.Group(), eyes = model.built.eyes, e = eyes.find((x) => x.side === 1) ?? eyes[0];
+    const rim = M(0x26262e, { roughness: 0.35 }), lens = M(0xcfeaff, { roughness: 0.05, transparent: true, opacity: 0.3 }), glint = M(0xffffff, { roughness: 0.2, transparent: true, opacity: 0.85 });
+    const wood = M(0xa8642e, { roughness: 0.6 }), gold = M(0xffc928, { metalness: 0.55, roughness: 0.3 });
+    const r = e.r * 1.55, grp = eyeGroup(e, 1.0);
+    grp.translateY(-e.r * 0.3);
+    grp.add(mesh(new THREE.TorusGeometry(r, r * 0.17, 10, 30), rim));
+    grp.add(mesh(new THREE.CircleGeometry(r, 30), lens));
+    grp.add(mesh(new THREE.TorusGeometry(r * 0.64, r * 0.07, 6, 16, Math.PI * 0.45), glint, [0, 0, r * 0.02], [0, 0, Math.PI * 0.55]));
+    // the handle: from the bottom of the rim, down and a little out to the front of the face
+    const h = new THREE.Group();
+    h.position.set(0, -r * 1.1, 0);
+    h.rotation.z = e.side >= 0 ? 0.3 : -0.3; // (down, and a little towards the snout)
+    h.add(mesh(new THREE.CylinderGeometry(r * 0.2, r * 0.2, r * 0.28, 12), gold, [0, -r * 0.1, 0]));
+    h.add(mesh(new THREE.CylinderGeometry(r * 0.15, r * 0.19, r * 1.3, 12), wood, [0, -r * 0.85, 0]));
+    h.add(mesh(new THREE.SphereGeometry(r * 0.19, 12, 8), wood, [0, -r * 1.5, 0]));
+    grp.add(h);
+    g.add(grp);
+    return g;
+  },
+
   /** A diving mask (a chunky yellow frame, blue glass) and a bright orange snorkel up beside the head; now and then it blows bubbles out of it (emotes.js `blub`). */
   snorkel(model) {
     const g = new THREE.Group(), F = faceFrame(model);
@@ -1675,6 +1794,7 @@ export const OUTFITS = {
   duckhat: { slot: 'hat' }, mask: { slot: 'eyes' }, balloon: { slot: 'neck' }, umbrellahat: { slot: 'hat', min: 0.085 }, clownnose: { slot: 'eyes' }, // (the longer ladder, December 2026)
   backpack: { slot: 'neck' }, toadstool: { slot: 'hat' }, moustache: { slot: 'eyes' }, fairylights: { slot: 'neck' }, hardhat: { slot: 'hat' }, // (the longer ladder's second wave)
   skigoggles: { slot: 'eyes' }, tutu: { slot: 'neck' }, knight: { slot: 'hat' }, // (the third wave, rungs 85–90)
+  xocrown: { slot: 'hat' }, starmedal: { slot: 'neck' }, magnifier: { slot: 'eyes' }, spectacles: { slot: 'eyes' }, // (the games' prizes, src/prizes.js)
 };
 export const OUTFIT_IDS = Object.keys(OUTFITS);
 export const NECK_IDS = Object.keys(NECK); // (the ring-like neck pieces; the cape and the wings fit themselves to the body)

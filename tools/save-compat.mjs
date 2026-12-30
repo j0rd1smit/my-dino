@@ -264,6 +264,47 @@ for (const file of files) {
   check(MARK_IDS.slice(0, 5).join() === 'binoc,apple,heart,star,flower', 'MARK_IDS changed: a mark may only be added at the end (old links would give him another mark)');
 }
 
+// the games played well of each kind (#217, src/prizes.js: the tenth brings that game's prize): kept as whole numbers by
+// game id (a newer copy's game too), junk dropped; they travel with a link as the fourth part of its last element, in
+// LEVEL_IDS order, after his mark (0 for binoculars when only the counts need it; an older link has none, and opens with
+// none); the prizes travel in unlocked. A prize is off the ladder:
+// in unlocked it changes no next gift, no game's turn and no count of gifts
+{
+  const { PRIZE_ITEMS, WELL_MAX } = await import(resolve(root, 'src/prizes.js'));
+  const { gameDue } = await import(resolve(root, 'src/ladder.js'));
+  const g = sanitize({ v: SAVE_VERSION, dinos: [], games: { well: { memory: 3.7, whois: -2, hide: 'x', ttt: 1e9, jigsaw: 0, newgame: 4, Bad_Key: 5, song: null } } }).games;
+  check(same(g?.well, { memory: 3, ttt: WELL_MAX, newgame: 4 }), `the games played well are not cleaned to whole numbers by game id: ${JSON.stringify(g)}`);
+  const odd = [[1, 2], 5, 'x', {}].map((well) => sanitize({ v: SAVE_VERSION, dinos: [], games: { well, mark: 'egg' } }).games);
+  check(odd.every((x) => x && !('well' in x) && x.mark === 'egg'), `nonsense for the games played well is kept, or loses the rest of the games' records: ${JSON.stringify(odd)}`);
+  const list = async (save) => { const c = await encodeSave(save), b = Buffer.from(c.slice(1), 'base64url'); const t = c[0] === 'c' ? (await import('node:zlib')).inflateRawSync(b).toString() : b.toString(); return JSON.parse(t.slice(t.indexOf('|') + 1)); };
+  const s = sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 90 }], unlocked: ['memory', 'starmedal', 'peekbush'], games: { well: { memory: 12, hide: 3, newgame: 2 } } });
+  const L = await list(s), m = await decodeSave(await encodeSave(s));
+  check(L.length === 18 && same(L[17], [0, [], 0, [12, 0, 0, 0, 0, 0, 0, 3]]), `a link does not carry the games played well as the fourth part of its last element (binoculars before them): ${JSON.stringify(L.at(-1))}`);
+  check(same(m.games?.well, { memory: 12, hide: 3 }) && m.games.mark === undefined && m.unlocked.includes('starmedal') && m.unlocked.includes('peekbush'), `the games played well or the prizes do not survive a transfer link, or binoculars arrive as a mark: ${JSON.stringify([m.games, m.unlocked])}`);
+  // with his mark and the levels too, each in its own place (#224's mark third, the counts fourth): a link of the mark
+  // alone (653e5e5's form, no counts) still opens with no counts
+  const s2 = sanitize({ v: SAVE_VERSION, twoBabies: true, dinos: [{ id: 1, sp: 'trex', xp: 90 }], games: { mark: 'flower', lv: { whois: { lv: 2, sd: 0.6 } }, well: { ttt: 4 } } });
+  const L2 = await list(s2), m2 = await decodeSave(await encodeSave(s2));
+  const alone = await decodeSave(await encodeSave(sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 90 }], games: { mark: 'apple' } })));
+  check(same(L2[17], [1, [null, null, null, 2], 4, [0, 4]]) && m2.games?.mark === 'flower' && same(m2.games.well, { ttt: 4 }) && m2.games.lv?.whois?.lv === 2 && m2.twoBabies === true
+    && alone.games?.mark === 'apple' && alone.games.well === undefined,
+    `his mark, levels and counts do not travel each in its own place: ${JSON.stringify([L2.at(-1), m2.games, alone.games])}`);
+  check(same(sanitize(migrate(JSON.parse(JSON.stringify(m)))), m), 'a park opened from a link with the games played well changes when it is loaded again');
+  check(PRIZE_ITEMS.every((id) => typeof LINK_IDS.indexOf(id) === 'number' && LINK_IDS.indexOf(id) > 0), 'a game prize has no number in the transfer link');
+  // off the ladder: the same next gift, game turn and counts with every prize in unlocked, wherever they stand in it
+  const park = { dinos: 3, playT: 99999, gameAt: 0 }, bad = [];
+  for (const n of [5, 20, 40, UNLOCK_ORDER.length]) for (const games of [1, 3, GAME_ORDER.length]) {
+    const U = [...UNLOCK_ORDER.slice(0, n), ...GAME_ORDER.slice(0, games)], P = [...U, ...PRIZE_ITEMS], Q = [...PRIZE_ITEMS.slice(0, 4), ...U, ...PRIZE_ITEMS.slice(4)];
+    for (const X of [P, Q]) if (nextGift(X, park) !== nextGift(U, park) || nextLadder(X) !== nextLadder(U) || gameDue(X, park) !== gameDue(U, park) || giftCount(X) !== giftCount(U) || hasAll(X) !== hasAll(U)) bad.push(`${n}/${games}`);
+  }
+  // (the toy rule looks at the last two gifts: a prize between two toys and the next gift does not make it forget them)
+  // (a park whose next gift is a toy, the third, just after two toys: the rule gives the next other gift instead)
+  const toys = UNLOCK_ORDER.filter((u) => TOY_IDS.includes(u)), upTo = UNLOCK_ORDER.slice(0, UNLOCK_ORDER.indexOf(toys[2]));
+  const others = upTo.filter((u) => !TOY_IDS.includes(u)), two = [...others, toys[0], toys[1]];
+  if (TOY_IDS.includes(nextLadder(two)) || nextLadder([...two, 'starmedal']) !== nextLadder(two) || nextLadder([...others, toys[0], 'peekbush', toys[1]]) !== nextLadder(two)) bad.push(`toy rule ${nextLadder(two)} ${nextLadder([...two, 'starmedal'])}`);
+  check(!bad.length, `a game prize in unlocked changes the ladder (it is no gift): ${bad.join(', ')}`);
+}
+
 // the later sights (#109): which have arrived (known ids only, once each, in their order) and when the last came are kept and
 // travel with a link; a park from before has none, and its clock starts at its own play time (not at 0: no flood of arrivals)
 {

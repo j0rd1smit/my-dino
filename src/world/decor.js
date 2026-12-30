@@ -2577,6 +2577,216 @@ const BUILD = {
     g.userData.poke = 'glow';
     return g;
   },
+
+  // ---- the games' prizes (src/prizes.js): the tenth game of a kind played well, outside the ladder ----
+  /**
+   * Hide and seek's prize: a round leafy bush with a pair of big eyes peeking out of its leaves (now and then they blink and
+   * look round). A tap: the leaves rustle, and the little green dinosaur the eyes belong to pops its head up out of the top,
+   * "boo!", giggles, and ducks back in (its peeking eyes come back).
+   */
+  peekbush() {
+    const g = new THREE.Group(), w = new THREE.Group(); w.scale.setScalar(1.2); g.add(w);
+    const hash = (x) => { const h = Math.sin(x * 12.9898) * 43758.5453; return h - Math.floor(h); };
+    const L = [col(0x4f9a3c), col(0x6fbf4a), col(0x3a8a32), col(0x5aae42)];
+    const leaves = new THREE.Group(); w.add(leaves);
+    soup(leaves, (b) => {
+      for (const [x, y, z, r, k] of [[0, 0.4, 0, 0.44, 0], [0.32, 0.3, 0.06, 0.3, 1], [-0.33, 0.29, 0.05, 0.3, 2], [0.18, 0.58, -0.12, 0.3, 3], [-0.2, 0.6, -0.08, 0.28, 1], [0.24, 0.24, 0.27, 0.24, 2], [-0.25, 0.24, 0.26, 0.24, 3], [0, 0.7, 0.02, 0.24, 0]]) b.add(LEAFY, M4([x, y, z], [r, r * 0.92, r]), (v, i) => L[(k + Math.floor(i / 9)) % 4]);
+    });
+    const white = M(0xffffff, { roughness: 0.3 }), black = M(0x1c1f26, { roughness: 0.3 }), green = M(0x7cc94e, { roughness: 0.6 }), greenD = M(0x5aa83c, { roughness: 0.6 });
+    // the eyes peeking out of the front leaves (pupils that look round, lids that blink: the eye's own scale)
+    const peek = new THREE.Group(); peek.position.set(0, 0.47, 0.38); w.add(peek);
+    const pupils = [];
+    for (const sd of [-1, 1]) {
+      const eye = new THREE.Group(); eye.position.set(sd * 0.13, 0, 0); peek.add(eye);
+      add(eye, sphere(0.115, 16, 12), white, [0, 0, 0], [0, 0, 0], [1, 1.15, 0.8]);
+      pupils.push(add(eye, sphere(0.062, 12, 10), black, [0, -0.01, 0.07]));
+    }
+    // the head that pops up out of the top: round, green, a snout, two eyes and a smile
+    const head = new THREE.Group(); head.position.set(0, 0.6, 0.05); w.add(head);
+    add(head, sphere(0.2, 18, 14), green, [0, 0, 0], [0, 0, 0], [1, 0.95, 1]);
+    add(head, sphere(0.13, 14, 10), green, [0, -0.05, 0.16], [0, 0, 0], [1.05, 0.8, 1]);
+    for (const sd of [-1, 1]) {
+      add(head, sphere(0.065, 12, 10), white, [sd * 0.09, 0.08, 0.15]);
+      add(head, sphere(0.035, 10, 8), black, [sd * 0.09, 0.08, 0.205]);
+      add(head, sphere(0.016, 6, 5), greenD, [sd * 0.04, -0.01, 0.285]); // the nostrils
+    }
+    add(head, new THREE.TorusGeometry(0.06, 0.012, 6, 14, Math.PI), black, [0, -0.08, 0.26], [0, 0, Math.PI]); // the smile
+    head.visible = false;
+    let popT = 9, look = 0, lookTo = 0, lookT = 2, blinkT = 3, shake = 0;
+    g.userData.pops = 0; // (tests)
+    g.userData.up = () => head.visible && head.position.y > 0.8;
+    g.userData.tick = (o, t, dt = 0.016) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) { o.userData.kick = 0; if (popT > 1.2) { popT = 0; o.userData.pops++; } shake = 1; }
+      popT += dt; shake = Math.max(0, shake - dt * 1.6);
+      // up in 0.25 s, a moment up there (a little bob), down again; the peeking eyes away meanwhile
+      const u = popT < 0.25 ? popT / 0.25 : popT < 1.6 ? 1 : popT < 1.9 ? 1 - (popT - 1.6) / 0.3 : 0;
+      const e = u * u * (3 - 2 * u);
+      head.visible = e > 0.02;
+      head.position.y = 0.55 + e * 0.5 + (u === 1 ? 0.02 * Math.sin(popT * 14) : 0);
+      head.rotation.z = u === 1 ? 0.12 * Math.sin(popT * 7) : 0;
+      peek.visible = e < 0.05;
+      leaves.rotation.z = shake * 0.06 * Math.sin(popT * 40); leaves.rotation.x = shake * 0.04 * Math.cos(popT * 33);
+      // the peeking eyes look round now and then, and blink
+      if ((lookT -= dt) <= 0) { lookT = 1.5 + 2.5 * hash(t); lookTo = (hash(t + 7.3) - 0.5) * 0.06; } // (a hash of the clock, never the game's random numbers: same-park.test)
+      look += (lookTo - look) * Math.min(1, dt * 8);
+      for (const p of pupils) p.position.x = look;
+      if ((blinkT -= dt) <= 0) blinkT = 2.5 + 3 * hash(t + 3.1);
+      peek.scale.y = blinkT < 0.12 ? 0.15 : 1;
+    };
+    g.userData.poke = 'peekbush';
+    g.userData.pickY = 0.45;
+    return g;
+  },
+
+  /**
+   * The jigsaw's prize: a rug of four big jigsaw pieces, red, blue, yellow and green, lying flat on the grass, put together.
+   * A tap: one after another they hop up and settle with a click.
+   */
+  puzzlerug() {
+    const g = new THREE.Group();
+    const S = 0.56, H = 0.045, cols = [0xe8423c, 0x3a7ee0, 0xffc928, 0x5abf4a];
+    // an edge from p to q with a knob (+1, out to the left of the way), a hole (-1) or straight (0): the classic round knob on a neck
+    const edge = (sh, p, q, k) => {
+      const dx = q[0] - p[0], dy = q[1] - p[1], nx = -dy, ny = dx; // (left of the way, as long as the edge)
+      const at = (u, v) => [p[0] + dx * u + nx * v * k, p[1] + dy * u + ny * v * k];
+      if (!k) { sh.lineTo(...q); return; }
+      sh.lineTo(...at(0.38, 0));
+      for (let i = 1; i <= 16; i++) { const a = Math.PI * 1.25 - (i / 16) * Math.PI * 1.5; sh.lineTo(...at(0.5 + 0.17 * Math.cos(a), 0.12 + 0.17 * Math.sin(a))); }
+      sh.lineTo(...q);
+    };
+    // pieces at (ix, iz) in a 2 × 2; the joints: the left piece's knob into the right one, the back piece's into the front one
+    const pieces = [];
+    [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([ix, iz], i) => {
+      const x0 = (ix - 1) * S, y0 = (iz - 1) * S, x1 = x0 + S, y1 = y0 + S; // (shape coordinates: x along x, y along −z)
+      const sh = new THREE.Shape(); sh.moveTo(x0, y0);
+      // counter-clockwise: bottom (y0), right (x1), top (y1), left (x0); outward is to the right of the way, so "out" is k = -1
+      edge(sh, [x0, y0], [x1, y0], iz === 1 ? 1 : 0); // (the bottom edge of a back piece meets the front piece: its hole)
+      edge(sh, [x1, y0], [x1, y1], ix === 0 ? -1 : 0); // (the left piece's knob, out to the right)
+      edge(sh, [x1, y1], [x0, y1], iz === 0 ? -1 : 0); // (a front piece's knob, out to the back)
+      edge(sh, [x0, y1], [x0, y0], ix === 1 ? 1 : 0); // (the right piece's hole)
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: H, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 4 });
+      geo.rotateX(-Math.PI / 2); // (the shape's y becomes −z, its depth up)
+      const p = new THREE.Group(); g.add(p);
+      const m = add(p, geo, M(cols[i], { roughness: 0.75 }), [0, 0.012, 0]);
+      m.receiveShadow = true;
+      // a little dinosaur footprint on each piece, in white (the game's own pictures are dinosaurs)
+      const cx = (x0 + x1) / 2, cz = -(y0 + y1) / 2, wm = M(0xffffff, { roughness: 0.8, transparent: true, opacity: 0.85 });
+      add(p, new THREE.CircleGeometry(0.075, 14), wm, [cx, H + 0.03, cz + 0.03], [-Math.PI / 2, 0, 0]).castShadow = false;
+      for (const k of [-1, 0, 1]) add(p, new THREE.CircleGeometry(0.032, 10), wm, [cx + k * 0.07, H + 0.031, cz - 0.08 + Math.abs(k) * 0.03], [-Math.PI / 2, 0, 0]).castShadow = false;
+      pieces.push(p);
+    });
+    let T = 9;
+    g.userData.hops = 0; // (tests)
+    g.userData.hop = () => Math.max(...pieces.map((p) => p.position.y));
+    g.userData.tick = (o, t, dt = 0.016) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) { o.userData.kick = 0; if (T > 0.6) { T = 0; o.userData.hops++; } }
+      T += dt;
+      pieces.forEach((p, i) => { const u = (T - i * 0.14) / 0.32; p.position.y = u > 0 && u < 1 ? 0.14 * Math.sin(u * Math.PI) : 0; p.rotation.z = u > 0 && u < 1 ? 0.08 * Math.sin(u * Math.PI * 2) : 0; });
+    };
+    g.userData.poke = 'puzzlerug';
+    g.userData.low = true; // (it is flat: the pocket picture shows it from above, a finger anywhere on it)
+    return g;
+  },
+
+  /**
+   * Copy the song's prize: a little bell tree: a round green tree whose branches hold big bells in the song's stone colours
+   * (red, orange, green, blue, purple). A tap: the bells swing one after another and ring a little tune up the scale.
+   */
+  belltree() {
+    const g = new THREE.Group(), w = new THREE.Group(); w.scale.setScalar(1.35); g.add(w);
+    const bark = col(0x8a5a32), barkD = col(0x6e4426), L = [col(0x4fae4a), col(0x6fc75a), col(0x3f9a40)];
+    soup(w, (b) => {
+      b.add(new THREE.CylinderGeometry(0.07, 0.1, 0.62, 10), M4([0, 0.31, 0], [1, 1, 1]), (v) => (v.y > 0 ? bark : barkD)); // the trunk
+      b.add(new THREE.CylinderGeometry(0.2, 0.24, 0.06, 14), M4([0, 0.03, 0], [1, 1, 1]), () => barkD); // its foot
+      for (const [x, y, z, r, k] of [[0, 0.88, 0, 0.36, 0], [0.24, 0.78, 0.06, 0.24, 1], [-0.25, 0.78, 0.04, 0.24, 2], [0.04, 1.08, -0.04, 0.24, 1], [0.02, 0.78, 0.25, 0.22, 2], [0, 0.78, -0.24, 0.22, 0]]) b.add(LEAFY, M4([x, y, z], [r, r * 0.9, r]), (v, i) => L[(k + Math.floor(i / 11)) % 3]);
+    });
+    const gold = M(0xffc928, { metalness: 0.55, roughness: 0.28 });
+    const RIB = [0xff5a4e, 0xff9a3c, 0x6fd06a, 0x5ab0ff, 0xa77bff]; // (the song's stones: red, orange, green, blue, purple)
+    const bells = [];
+    RIB.forEach((c, i) => {
+      const a = (i / RIB.length) * Math.PI * 2 + Math.PI / 2, r = 0.36, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.9; // (the first one at the front)
+      const piv = new THREE.Group(); piv.position.set(x, 0.7 - (i % 2) * 0.05, z); w.add(piv);
+      add(piv, new THREE.CylinderGeometry(0.012, 0.012, 0.1, 5), gold, [0, -0.05, 0]); // its golden string
+      const prof = [[0.001, 0.012], [0.03, 0.01], [0.055, -0.01], [0.075, -0.05], [0.085, -0.1], [0.11, -0.14], [0.125, -0.165], [0.118, -0.18], [0.001, -0.16]].map(([rr, y]) => new THREE.Vector2(rr, y));
+      add(piv, new THREE.LatheGeometry(prof, 20), M(c, { roughness: 0.35, metalness: 0.15, side: THREE.DoubleSide }), [0, -0.1, 0]);
+      add(piv, sphere(0.022, 8, 6), gold, [0, -0.095, 0]); // the knob on top
+      add(piv, sphere(0.032, 8, 6), gold, [0, -0.285, 0]); // the clapper
+      bells.push({ piv, ph: i * 1.3, kick: -9 });
+    });
+    let T = 9;
+    g.userData.rings = 0; // (tests)
+    g.userData.swing = () => Math.max(...bells.map((b) => Math.abs(b.piv.rotation.x) + Math.abs(b.piv.rotation.z)));
+    g.userData.tick = (o, t, dt = 0.016, night = 0, wind = 0) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) { o.userData.kick = 0; T = 0; o.userData.rings++; }
+      T += dt;
+      bells.forEach((b, i) => {
+        const s = T - i * 0.16, k = s > 0 ? Math.exp(-s * 2.2) : 0; // (each its turn, as its note rings: poke())
+        const breeze = 0.04 + wind * 0.1;
+        b.piv.rotation.x = breeze * Math.sin(t * 1.7 + b.ph) + k * 0.5 * Math.sin(s * 11);
+        b.piv.rotation.z = breeze * 0.6 * Math.cos(t * 1.3 + b.ph) + k * 0.25 * Math.cos(s * 9);
+      });
+    };
+    g.userData.poke = 'belltree';
+    g.userData.pickY = 0.8;
+    return g;
+  },
+
+  /**
+   * Connect four's prize: a big four-in-a-row tower: the game's blue frame standing up on its two feet, five columns and
+   * five rows, with his yellow counters and its red ones in it, and his four in a row across the bottom shining. A tap: a
+   * yellow counter drops in at the top with a clack, the row of four flashes, and the counter is gone again.
+   */
+  fourtower() {
+    const g = new THREE.Group(), w = new THREE.Group(); w.scale.setScalar(1.05); g.add(w);
+    const N = 5, C = 0.2, R = 0.075, W = N * C + 0.08, H = N * C + 0.08, D = 0.09, y0 = 0.16; // columns and rows, a cell, a counter
+    const blue = M(0x2f6fd6, { roughness: 0.45 }), blueD = M(0x1d4fa8, { roughness: 0.5 });
+    // the frame: a board with round holes (a shape with holes), between two posts on wide feet
+    const sh = new THREE.Shape(); sh.moveTo(-W / 2, 0); sh.lineTo(W / 2, 0); sh.lineTo(W / 2, H); sh.lineTo(-W / 2, H); sh.lineTo(-W / 2, 0);
+    const cell = (c, r) => [(c - (N - 1) / 2) * C, 0.04 + (r + 0.5) * C];
+    for (let c = 0; c < N; c++) for (let r = 0; r < N; r++) { const p = new THREE.Path(), [x, y] = cell(c, r); p.absarc(x, y, R * 1.12, 0, Math.PI * 2, true); sh.holes.push(p); }
+    const board = new THREE.ExtrudeGeometry(sh, { depth: D, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2, curveSegments: 10 });
+    board.translate(0, y0, -D / 2);
+    add(w, board, blue);
+    for (const sd of [-1, 1]) {
+      add(w, new THREE.BoxGeometry(0.07, H + y0 + 0.06, D + 0.05), blueD, [sd * (W / 2 + 0.03), (H + y0 + 0.06) / 2, 0]); // a post
+      add(w, new THREE.BoxGeometry(0.12, 0.07, 0.42), blueD, [sd * (W / 2 + 0.03), 0.035, 0]); // its foot
+    }
+    // the counters in it: his yellow, its red (rows from the bottom); his four in a row across the bottom shines
+    const HIS = 0xffd21f, ITS = 0xcc1f4a;
+    const grid = ['YYYYR', 'RRYR.', 'YR.R.', 'R....', '.....'];
+    const shine = new THREE.MeshStandardMaterial({ color: HIS, roughness: 0.35, emissive: 0xffc21f, emissiveIntensity: 0.15 });
+    const disc = new THREE.CylinderGeometry(R, R, D * 0.75, 20);
+    grid.forEach((row, r) => [...row].forEach((ch, c) => {
+      if (ch === '.') return;
+      const [x, y] = cell(c, r);
+      add(w, disc, ch === 'Y' ? (r === 0 && c < 4 ? shine : M(HIS, { roughness: 0.35 })) : M(ITS, { roughness: 0.35 }), [x, y0 + y, 0], [Math.PI / 2, 0, 0]);
+    }));
+    // the counter that drops in when tapped (its column: the empty middle one, from the top)
+    const drop = add(w, disc, M(HIS, { roughness: 0.35 }), [cell(2, 4)[0], y0 + H + 0.2, 0], [Math.PI / 2, 0, 0]);
+    drop.visible = false;
+    let T = 9;
+    g.userData.drops = 0; // (tests)
+    g.userData.glow = () => shine.emissiveIntensity;
+    g.userData.tick = (o, t, dt = 0.016) => {
+      dt = Math.min(dt, 0.05);
+      if (o.userData.kick) { o.userData.kick = 0; if (T > 1) { T = 0; o.userData.drops++; } }
+      const was = T;
+      T += dt;
+      // it falls from over the top into the free hole of the middle column (row 2), stays a moment, and fades out of sight
+      const top = y0 + H + 0.2, to = y0 + cell(2, 2)[1];
+      drop.visible = T < 1.6;
+      drop.position.y = T < 0.35 ? top - (top - to) * (T / 0.35) ** 2 : to;
+      if (was < 0.35 && T >= 0.35) o.userData.sfx = 'tap'; // (the clack as it lands)
+      shine.emissiveIntensity = 0.15 + 0.12 * Math.sin(t * 2.2) ** 2 + (T > 0.35 && T < 1.6 ? 0.7 * Math.abs(Math.sin((T - 0.35) * 8)) : 0);
+    };
+    g.userData.dispose = () => shine.dispose();
+    g.userData.poke = 'fourtower';
+    g.userData.pickY = 0.65;
+    return g;
+  },
 };
 
 /** Sizes of the favourite things that the acts in dino/favourites.js need to know. */
@@ -2636,7 +2846,7 @@ export const STARTER_DECOR = ['balloons', 'nest'];
 export const MAX_COPIES = 3, MAX_DECOR = 10;
 const MAX_SAVED = 16; // (an older save may hold up to 16: the extra ones go home when it opens, quietly; they stay in the pocket)
 /** How much room a decoration takes on the ground (dinosaurs walk around it). */
-const SOLID = { xmastree: 0.7, pumpkin: 0.45, oliebollen: 0.5, kingstar: 0.25, palmstick: 0.3, dutchflag: 0.3, tulips: 0.4, picnic: 0.7, pentecostcrown: 0.3, bunting: 0.3, petcake: 0.45, lampion: 0.3, shoe: 0.5, crescentlantern: 0.35, sweets: 0.45, diyas: 0.6, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55, rocket: 0.45, slide: 0.9, crystals: 0.5, cactus: 0.42, hotairballoon: 0.45, conch: 0.5, carousel: 0.78, lighthouse: 0.45, digger: 0.55, treasure: 0.5, snowglobe: 0.48, bone: 0.55, stump: 0.42, leafpile: 0.62, blossom: 0.35, fruittree: 0.36 };
+const SOLID = { xmastree: 0.7, pumpkin: 0.45, oliebollen: 0.5, kingstar: 0.25, palmstick: 0.3, dutchflag: 0.3, tulips: 0.4, picnic: 0.7, pentecostcrown: 0.3, bunting: 0.3, petcake: 0.45, lampion: 0.3, shoe: 0.5, crescentlantern: 0.35, sweets: 0.45, diyas: 0.6, balloons: 0.3, nest: 0.6, flowerbed: 0.5, mushrooms: 0.6, pinwheel: 0.25, snowman: 0.5, sandcastle: 0.75, tree: 0.3, ferns: 0.5, sunrock: 0.85, roarrock: 0.95, log: 0.55, lanterns: 0.85, fossil: 0.9, waterfall: 0.85, hedge: 0.85, swing: 0.85, birdbath: 0.42, windmill: 0.55, tent: 0.9, sunflowers: 0.45, fountain: 0.9, train: 1.05, minivolcano: 0.7, perch: 0.6, bonkstone: 0.5, cones: 0.55, rocket: 0.45, slide: 0.9, crystals: 0.5, cactus: 0.42, hotairballoon: 0.45, conch: 0.5, carousel: 0.78, lighthouse: 0.45, digger: 0.55, treasure: 0.5, snowglobe: 0.48, bone: 0.55, stump: 0.42, leafpile: 0.62, blossom: 0.35, fruittree: 0.36, peekbush: 0.5, belltree: 0.36, fourtower: 0.45 }; // (the games' prizes: the jigsaw rug lies flat, walked over)
 /** Positions are stored as fractions of the paddock (u = x / rx, v = z / rz), so they keep their place when it grows. */
 const REACH = 1.3; // … and may stand this far out: on the rim just outside the fence
 const FRONT = 0.9; // but not in front of it, where presents are opened
@@ -3069,6 +3279,10 @@ export class Decor {
     else if (kind === 'treasure') { G.audio.sfx('creak'); G.audio.sfx('coins', { delay: 0.15 }); G.fx.burst('crumb', it.pos.clone().setY(0.55), 12, { speed: 0.9, up: 2.6, gravity: -5, life: 1.1, size: 0.1, spread: 0.25, colors: [0xffd23f, 0xffc21f, 0xffe98a] }); G.fx.sparkle(top.setY(0.9), 10, 0.4); } // (the lid pops open, coins fly up: its tick)
     else if (kind === 'snowglobe') { G.audio.sfx('twinkle'); G.fx.sparkle(top.setY(1.2), 6, 0.35); } // (the snow swirls inside: its tick)
     else if (kind === 'digger') { G.audio.sfx('putt'); G.fx.puff(it.pos.clone().setY(0.6), 2, 0xf4f4f4, 0.4); } // (it scoops and tips out the sand: its tick)
+    else if (kind === 'peekbush') { G.audio.sfx('pop', { gain: 0.5 }); G.audio.voice('chirp', 0, 'giggle'); G.fx.burst('crumb', top.setY(0.8), 8, { speed: 0.8, up: 1.4, gravity: -3, life: 1.1, size: 0.11, spread: 0.5, colors: [0x4f9a3c, 0x6fbf4a, 0x3a8a32] }); } // (the games' prizes) the little head pops up, "boo!": its tick
+    else if (kind === 'puzzlerug') { for (let i = 0; i < 4; i++) G.audio.sfx('tap', { delay: i * 0.14, gain: 0.7 }); G.fx.sparkle(it.pos.clone().setY(0.4), 8, 0.5); } // (the four pieces hop in turn: its tick)
+    else if (kind === 'belltree') { for (let i = 0; i < 5; i++) G.audio.sfx('note', { n: i, delay: i * 0.16 }); G.fx.sparkle(top.setY(1.0), 8, 0.5); } // (the bells swing in turn: its tick)
+    else if (kind === 'fourtower') { G.audio.sfx('twinkle', { delay: 0.35 }); G.fx.stars(top.setY(1.4), 3); } // (a counter drops in with a clack, the four shine: its tick)
     else if (kind === 'slide') G.favourites?.slideTap?.(it); // somebody small rides it, a grown-up nudges the ball, or the ball rolls down by itself (favourites.js)
     else if (kind === 'tent') { // the flaps fly open and somebody giggles: the baby in it, if there is one (then out it comes: favourites.js)
       const F = it.user?.fav, a = F?.it === it ? it.user : null;

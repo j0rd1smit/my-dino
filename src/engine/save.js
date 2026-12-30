@@ -22,6 +22,7 @@ import { XP_KID } from '../dino/growth.js';
 import { dropOldestPhoto } from './photos.js';
 import { slotKey } from './slot.js';
 import { LADDERS, TOPS, rung as ladderRung } from '../dino/ladder.js';
+import { WELL_MAX } from '../prizes.js';
 
 /** Storage slot. The "v1" is part of the name, not the format version: never change it. */
 const KEY = slotKey('my-dino-save-v1'); // (a test scenario plays in a slot of its own: engine/slot.js)
@@ -283,6 +284,16 @@ const keepUnknown = (to, from) => {
  * lost every level, the mark and the star cap.)
  */
 const GAMES_MAX = 24000;
+/**
+ * save.games.well, the games he played well of each kind (src/prizes.js: the tenth brings its prize): whole numbers 1 …
+ * WELL_MAX by game id; a game this copy does not know is kept (a newer copy's), anything else dropped. null: none left.
+ */
+function cleanWell(w) {
+  if (!w || typeof w !== 'object' || Array.isArray(w)) return null;
+  const o = {};
+  for (const [k, n] of Object.entries(w)) if (/^[a-z0-9]{1,24}$/.test(k) && typeof n === 'number' && Number.isFinite(n) && n >= 1) o[k] = Math.min(WELL_MAX, Math.floor(n));
+  return Object.keys(o).length ? o : null;
+}
 function cleanGames(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const tidy = (x, d) => {
@@ -299,6 +310,7 @@ function cleanGames(raw) {
   try { g = tidy(JSON.parse(JSON.stringify(raw)), 0); } catch { return null; }
   // (the games against the dinosaur: his level on their ladder, dino/ladder.js; a record from before it starts at the floor)
   for (const k of Object.keys(LADDERS)) if (k in g) g[k] = LADDERS[k].clean(g[k]);
+  if ('well' in g) { const w = cleanWell(g.well); if (w) g.well = w; else delete g.well; } // (the games played well of each kind: src/prizes.js)
   if (JSON.stringify(g).length > GAMES_MAX) for (const r of Object.values(g)) if (r && typeof r === 'object') { delete r.log; delete r.pics; }
   return JSON.stringify(g).length <= GAMES_MAX ? g : null;
 }
@@ -546,6 +558,7 @@ export const LINK_IDS = [
   'dilophosaurus', 'therizinosaurus', 'stones', 'fruittree', // (December 2026, the second wave of species and their favourite things)
   'skigoggles', 'island', 'tutu', 'treasure', 'knight', 'snowglobe', // (the third wave, rungs 85–90, December 2026: the sixth place among them)
   'memory', 'whois', 'hideseek', 'tictactoe', 'jigsaw', 'spotdiff', 'song', 'fourrow', // (the games, ladder.js GAME_ORDER, #191)
+  'starmedal', 'magnifier', 'peekbush', 'xocrown', 'puzzlerug', 'spectacles', 'belltree', 'fourtower', // (the games' prizes, src/prizes.js, #217)
 ];
 const toNum = (id) => { const i = LINK_IDS.indexOf(id ?? null); return i >= 0 ? i : String(id); };
 const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x === 'string' ? x : null);
@@ -556,17 +569,21 @@ const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x =
  */
 export const LEVEL_IDS = ['memory', 'ttt', 'connect4', 'whois', 'jigsaw', 'song', 'spotdiff', 'hide'];
 const LEVEL_MAX = 99;
+/** The most games played well of a kind a link carries (more than enough: the tenth brings its prize, src/prizes.js). */
+const WELL_LINK = 999;
 /**
  * His mark in tic-tac-toe and connect four (save.games.mark; a tap on his badge goes round them, binoculars first: table.js).
  * APPEND ONLY: the link sends its index (#224).
  */
 export const MARK_IDS = ['binoc', 'apple', 'heart', 'star', 'flower'];
 /**
- * The link's last element: [two babies (1, else 0), his levels in LEVEL_IDS order (null: none), his mark (MARK_IDS index;
- * only when not the first)]; null when none of them. A game against the dinosaur whose level never moved (no record, or
- * one as new: a game he left, held endings, draws) sends null, so it arrives as new too (a 2-rung step; a rung sent
- * arrives with a 1-rung step), and such a park makes the shorter link. (An older copy reads the first two and drops the
- * mark: he taps his badge again there.)
+ * The link's last element: [two babies (1, else 0), his levels in LEVEL_IDS order (null: none), his mark (MARK_IDS index),
+ * his games played well of each kind in LEVEL_IDS order (0: none)]; null when none of them. The mark is sent when it is
+ * not the first or when the counts follow it (then 0 for the first); the counts only when there are some. A game against
+ * the dinosaur whose level never moved (no record, or one as new: a game he left, held endings, draws) sends null, so it
+ * arrives as new too (a 2-rung step; a rung sent arrives with a 1-rung step), and such a park makes the shorter link.
+ * The counts travel as well as the prizes (in unlocked): a park that moves keeps how near each game's prize is (#217).
+ * (An older copy reads the first two and drops the rest: he taps his badge again there, and its counts start at 0.)
  */
 function linkExtra(save) {
   const G = save.games && typeof save.games === 'object' ? save.games : {};
@@ -580,7 +597,10 @@ function linkExtra(save) {
     return typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(LEVEL_MAX, Math.round(x))) : null;
   });
   while (lv.length && lv.at(-1) == null) lv.pop();
+  const well = LEVEL_IDS.map((k) => { const n = G.well?.[k]; return typeof n === 'number' && Number.isFinite(n) && n >= 1 ? Math.min(WELL_LINK, Math.floor(n)) : 0; });
+  while (well.length && !well.at(-1)) well.pop();
   const babies = save.twoBabies === true ? 1 : 0, mark = MARK_IDS.indexOf(G.mark);
+  if (well.length) return [babies, lv, Math.max(0, mark), well];
   if (mark > 0) return [babies, lv, mark];
   return babies || lv.length ? [babies, lv] : null;
 }
@@ -595,7 +615,9 @@ function fromExtra(e) {
     if (k in TOPS) games[k] = { ...LADDERS[k].fresh(), lo: { lv: Math.max(0, Math.min(TOPS[k], Math.round(x))), step: 1, dir: 0, wins: 0 } };
     else (games.lv ??= {})[k] = { lv: Math.max(0, Math.min(LEVEL_MAX, Math.round(x))), sd: 0.8 };
   });
-  if (Number.isInteger(e[2]) && MARK_IDS[e[2]]) games.mark = MARK_IDS[e[2]]; // (a newer copy's mark this one lacks: the default)
+  if (Number.isInteger(e[2]) && e[2] > 0 && MARK_IDS[e[2]]) games.mark = MARK_IDS[e[2]]; // (the first, or a newer copy's mark this one lacks: the default)
+  const well = Array.isArray(e[3]) ? e[3] : []; // (an older link has none)
+  LEVEL_IDS.forEach((k, i) => { const n = well[i]; if (typeof n === 'number' && Number.isFinite(n) && n >= 1) (games.well ??= {})[k] = Math.min(WELL_LINK, Math.floor(n)); });
   if (Object.keys(games).length) out.games = games;
   return out;
 }

@@ -48,7 +48,7 @@ Ways out: the red cross in the top right corner goes back to the park from a clo
 
 - **Stars become gift boxes.** A wish fulfilled is a star. A full star is a gift box: binoculars, hats, toys, new places.
 - **Care becomes a new egg.** Wishes make that dinosaur grow. When the baby is big, a nest of eggs arrives. Still a baby after about 45 minutes of play? A second nest comes anyway, and after 90 minutes a baby also grows a little by itself. A dinosaur that grows up gets a big blue present: the thing its kind loves most.
-- **Games come in gift boxes.** Once there are two dinosaurs, a gift box now and then holds a game to play together at the games table, one new game at a time. A dinosaur may ask to play one: that is a wish too.
+- **Games come in gift boxes.** Once there are two dinosaurs, a gift box now and then holds a game to play together at the games table, one new game at a time. A dinosaur may ask to play one: that is a wish too. Ten games of one kind played well bring that game's own prize, once: a medal, a crown, a bell tree…
 - **Holidays bring a little extra.** Around the holidays of the year (Dutch ones such as King's Day, Sint-Maarten and Sinterklaas, and Christmas, Easter, Halloween, the Sugar Feast and Divali), a few minutes of play bring a box in the holiday's colours: an orange crown, a lantern, Sinterklaas's mitre, a Santa hat. At most one a day. Missed it? It comes again next year.
 
 ### Things to ask
@@ -107,7 +107,7 @@ Terug: het rode kruisje rechtsboven gaat terug naar het park vanuit een close-up
 
 - **Sterren worden cadeaus.** Een vervulde wens is een ster. Een volle ster is een cadeau: een verrekijker, hoedjes, speelgoed, nieuwe plekken.
 - **Zorgen wordt een nieuw ei.** Van wensen groeit die dino. Is de baby groot, dan komt er een nest met eieren. Na zo'n 45 minuten spelen nog steeds een baby? Dan komt er toch een tweede nest, en na 90 minuten groeit een baby ook een beetje vanzelf. Wordt een dino volwassen, dan krijgt hij een groot blauw cadeau: waar zijn soort het meest van houdt.
-- **Spelletjes zitten in cadeaus.** Zodra er twee dino's zijn, zit er af en toe een spelletje in een cadeau, om samen aan de spelletjestafel te spelen: één nieuw spelletje tegelijk. Vraagt een dino om een spelletje, dan is dat ook een wens.
+- **Spelletjes zitten in cadeaus.** Zodra er twee dino's zijn, zit er af en toe een spelletje in een cadeau, om samen aan de spelletjestafel te spelen: één nieuw spelletje tegelijk. Vraagt een dino om een spelletje, dan is dat ook een wens. Tien keer goed gespeeld brengt bij elk spelletje één keer een eigen prijs: een medaille, een kroon, een klokjesboom…
 - **Feestdagen geven iets extra's.** Rond de feestdagen van het jaar (Koningsdag, Sint-Maarten, Sinterklaas, Kerst, Pasen, Halloween, het Suikerfeest, Divali en meer) brengen een paar minuten spelen een doos in de kleuren van het feest: een oranje kroon, een lampion, de mijter van Sinterklaas, een kerstmuts. Hooguit één per dag. Gemist? Volgend jaar komt hij weer.
 
 ### Om te vragen
