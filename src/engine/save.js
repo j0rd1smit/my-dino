@@ -65,7 +65,8 @@ export const LATER_SIGHTS = ['quetzalcoatlus', 'geyser', 'gallimimus', 'butterfl
  * counts in this order.
  */
 export const SKILL_IDS = ['present', 'feed', 'pick', 'toys', 'place', 'moon', 'pet', 'door', 'scrub', 'close', 'look', 'lookPan', 'lookFind',
-  'sun', 'poop', 'water', 'seesaw', 'whistle', 'callFace', 'area', 'nest', 'album', 'ptero', 'plesio', 'dig', 'song', 'spot'];
+  'sun', 'poop', 'water', 'seesaw', 'whistle', 'callFace', 'area', 'nest', 'album', 'ptero', 'plesio', 'dig', 'song', 'spot',
+  'card', 'square']; // (the games table's first games: copy the song, spot the difference, memory's card, tic-tac-toe's square, #195, #196)
 /** The `tips` counters that stay (not hints: `trick` lets trick wishes come, `photo` says "Cheese!" the first times). */
 const TIPS_KEPT = ['trick', 'photo'];
 

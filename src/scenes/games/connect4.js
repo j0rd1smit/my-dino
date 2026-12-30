@@ -93,9 +93,10 @@ export default {
       const b = el('div', 'c4col'); b.dataset.c = c;
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        if (!T.touched()) return;
-        if (T.turn !== 0 || T.busy || C.landing(g.b, c) < 0) { T.nope(b); return; }
-        drop(T, c, 0);
+        T.tap(e, () => { // (a palm drops none: table.js tap(), #193)
+          if (T.turn !== 0 || T.busy || C.landing(g.b, c) < 0) { T.nope(b); return; }
+          drop(T, c, 0);
+        });
       });
       T.board.append(b);
       return b;

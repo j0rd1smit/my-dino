@@ -131,10 +131,20 @@ quotes); the plan is at the end.
   Diplodocus's head swung out of a phone's column, 4 %; the bonk of a Pachycephalosaurus kept 63–79 %, now 100 %.) The
   smallest faces: a baby raptor (the camera stays 1.05 m from its snout: the near plane; at 0.9 m a baby's cheer came to
   0.42 m) and a grown Stegosaurus or Brachiosaurus in a tablet's short band (about 15 %: the room for a hop and a
-  droop). A sniff (who is it: at the card) still dips a long neck's head under the table's edge, as on main. Node test:
-  `tools/sim/table-frame.test.mjs` (7 friends × three screens, in the box, through all three, sad as the game plays it;
-  fails on the framing before, on the full glance and without the tilt). Not planned for yet: who is it's swish and spin
-  (#200). **For the next play test:** does the sad friend still read as sad? Its "no, no" is smaller now (a tilt more
+  droop). **Who is it's own reactions (#200):** its armour mime, a swish, swung the whole body ±0.38 rad (a grown
+  Diplodocus or Stegosaurus kept none of its head in a phone's column, a Parasaurolophus 15–34 %); at the table it swings
+  a quarter of that (`TABLE_SWISH`, `a.swishK`; up to 0.3 kept every head in) and its tail sweeps on its own instead (the
+  Diplodocus trick's `swish` pose; the tail is mostly under the table's edge in the close-up, so the mime reads from
+  "hmpf", the raised brow and the small sway). Its sniff at the dig dipped a long neck's head behind the table (0–77 %
+  in for 17 of 24); at the table it dips 0.4 of that (`TABLE_DIP`, `a.dipK`; up to 0.5 kept every head in). Its "found
+  it!", a spin, stays whole: a whole turn reads as joy, its head leaves the column for a moment of it and is back by its
+  end (measured: 77 % or more in on the frame it ends, 85 % a frame later, for all). The rest the table plays (the
+  feelings, the song's, the other mimes) keep 85 % in, except a grown Diplodocus's roar on an upright tablet (81 %: its
+  head shake; the meat-eaters' mime and the jigsaw's roar). Node test: `tools/sim/table-frame.test.mjs` (7 friends ×
+  three screens, in the box, through a cheer, a hop, sad as the game plays it, the swish and the sniff, and back in it
+  after a spin; fails on the framing before, on the full glance, without the tilt, on the whole swish and sniff and on a
+  spin that ends turned away). **For the next play test:** does the armour mime still read at the table (if not, another
+  gesture for it there)? **And:** does the sad friend still read as sad? Its "no, no" is smaller now (a tilt more
   than a turn); the drooped brows and lids, the crouch, the tail, "aww" and the sigh are as before. And on a phone does
   its shorter glance (about 15° of head turn, was about 30°) still read as looking at his pile?
   An upright phone (the review's 390×844, where the menu's face strip covered part of a face) never shows the table:

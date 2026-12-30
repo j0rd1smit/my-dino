@@ -56,6 +56,7 @@ export const SKILLS = {
   dig: { need: 2, gaps: [0, 5, 8, 12, 16] }, // (who is it's dig: rub the sand away; play test 3: "not clear you need to wipe")
   song: { need: 2, gaps: [0, 5, 8, 12, 16] }, // (copy the song: tap the first stone after the tune; learned after two tunes copied, #195)
   spot: { need: 2, gaps: [0, 8, 12, 16, 24] }, // (spot the difference: tap where they differ, after 5 s of looking; learned after two found, #196)
+  card: { need: 2, gaps: [1, 6, 10, 15, 20] }, square: { need: 2, gaps: [1, 6, 10, 15, 20] }, // (memory: turn a card; tic-tac-toe: tap a square; the table's first games, #196)
 };
 /** The skill a new button's arrival teaches (Hud.arrive). */
 export const ARRIVE_SKILL = { food: 'feed', toys: 'toys', night: 'moon', look: 'look', place: 'place', album: 'album', whistle: 'whistle', dress: 'door', visit: 'door' };

@@ -422,7 +422,7 @@ Small table-side helpers (all in `table.js`, one place for the caps):
   `lookTarget` between `elm` and the camera every 0.8 s (head turns at RATE 7 read better than eyes alone), skipping
   the flick at s ≥ 0.6. Clears on his next touch (`touched()`, `_tapCell`, `_tapCard`).
 - `_think(cands, chosen)`: plays `think`, looks at one or two candidates for 0.35 s each, then at the chosen one.
-- In `_end`: `sad` (or `swoon` and then `sad` from its 4.4 s mark on the 3rd loss in a row), `glad` and the existing
+- In `_end`: `sad` (or `swoon` and then `sad` from its 5.0 s mark on the 3rd loss in a row (the sketch said 4.4: #183)), `glad` and the existing
   draw. The end time for r > 0 becomes 6.6 s. After a sad end, `showMenu` plays `peek`, not `hop`.
 
 Things to check when building:
@@ -464,8 +464,10 @@ pose, before the emotes), `fx.sweat()` (fx.js, its own `sweat` picture), the voi
   `lookYaw`), a sigh with a small puff, still sad as its eyes come up, then it shakes it off (4.5–5.0 s) and is a good
   sport from 5.0 s (smile, nods, a paw, hearts). So the sad lasts **5 s before anything happy** (the brief asked for that;
   the sketch had 3.9 s). The end waits 7.0 s (`SAD_END`). The menu after his win plays `peek` (a hopeful tilt), never
-  `hop`. The **3rd loss in a row** (and the 6th …: `itLost % 3`, at this table) is `swoon` and then the sad from 4.4 s
-  (its shake-off and good sport), 4.6 s in all. It won: `glad` (a look at his pile at 0.3 s, at him at 1.4 s).
+  `hop`; after a game he plays alone (who is it, the song, the jigsaw, spot the difference: they end in 1 for both, no
+  loser) it hops (#183: it tilted its head as if it had lost). The **3rd loss in a row** (and the 6th …: `itLost % 3`, at
+  this table) is `swoon` and then the sad from 5.0 s (its good sport: the swoon's giggling pop-up is the shake-off;
+  joined at 4.4 s it snapped back into the full droop for a moment, #183), 3.2 s in all (the end waits 4.6 s). It won: `glad` (a look at his pile at 0.3 s, at him at 1.4 s).
 - **Differences from the sketch, found in screenshots** (phone 844×390 and tablet 1180×820, T. rex):
   - *Straight at him with the head down, the sad face was all snout* (the eyes went out of view). The sad now looks at
     his pile for 1 s and then at him, with its head **turned 0.4 rad and dipped 0.14**: a three-quarter face shows the
@@ -477,7 +479,8 @@ pose, before the emotes), `fx.sweat()` (fx.js, its own `sweat` picture), the voi
     slides away outwards. It reads as the comic sweat drop at the temple, never as a tear.
 - **Moods** (`nervous`, `eager`) are held while he thinks, silent, and end the moment he moves (tic-tac-toe `_mark`,
   connect four's `drop`, memory's first card). Nervous: worried brows, wide eyes, a small fast fidget and tremble, a
-  sweat drop at 1.6 s and then every 2.5 s (3 at most, the gulp's own drop first); the table darts its look between the
+  sweat drop at 1.6 s and then every 2.5 s, 3 at most with the gulp's own drop (or a fork's two) counted, the next 2.5 s
+  after it (it could make 4 before #183); the table darts its look between the
   danger (every square or column of a fork) and him every 0.8 s while the opponent's skill is under 0.6 (`TELL_S`; at
   0.6 and up the face alone). Eager: one flick of its eyes to its own winning square.
 - **Reactions**, all through `feel()`: `gulp` (+ nervous; two drops for a fork), `foiled`, `phew`, `aha` (memory, it
@@ -486,13 +489,17 @@ pose, before the emotes), `fx.sweat()` (fx.js, its own `sweat` picture), the voi
   close-finish `eager` in memory (≤ 2 pairs left, the score within one: on his turn), and memory's existing ones (`ooh`,
   `envy`, `oops`, `giggle`, `hmpf`, `hop`, and `tilt`, a 1.2 s `peek` for his miss). `think` plays at the start of its
   turn ("hmm" every other turn), with a glance at another square or card first (tic-tac-toe, memory); it takes no slot
-  and is skipped while another emote plays. After his tic-tac-toe move without a reaction there is none (the old `peek`
+  and is skipped while another emote plays. **One reaction never cuts another** (#183): `feel()` keeps when its reaction
+  is over (`felt.until`, delay included), and its turn's thinking face, glance and move wait for it; after he blocks its
+  line the delayed `foiled` cut the thinking face that played at once, and its move's `gulp` then cut the foiled's
+  closing nod. So its move comes up to 1.6 s later after a foiled or a phew. After his tic-tac-toe move without a reaction there is none (the old `peek`
   went: the thinking face follows at once).
 - **The caps, in `feel()`**: one reaction a move (`moveNo` counts every hand-over, `_next`, and every memory turn; a
   delayed reaction takes its slot when it is called, not when it plays); every reaction 1.5 s at most (checked in the
   suite); the gulp's and foiled's sound twice a game, then silent; the same gulp, foiled or envy within 6 s silent; a
   silent one is the same pose without its voice (`a.hush` before `play`, a one-shot that `play` turns into
-  `emoteHush`; the emotes' sounds go through `voice()`).
+  `emoteHush`; the emotes' sounds go through `voice()`, the older ones the table plays too: `hop`, `giggle`, `ooh`, `oops`,
+  and the `ooh` after an `envy` is as quiet as the envy: #183). Checked in node: `tools/sim/table-feel.test.mjs`.
 - **For wave 2** (the song wired `wahwah`, `headshake`, `headshake2`, `listen`, `ready` and `groove`, and added a 0.4 s
   `yes` nod for a right note: `../song.md`)**:** `headshake` (3 swings, 1.2 s) and `headshake2` (2 swings, 0.8 s), keyed on `lookYaw` as
   a square wave (the pose's smoothing at RATE 7 turns a 1.0 target into about ±0.6 rad); `listen` (0.8 s: up straight,

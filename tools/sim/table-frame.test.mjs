@@ -7,6 +7,9 @@
 // tablet held upright. (Most faces take about 40 % of the column, less in a tablet's short band: notes/games/playtest-3.md.
 // The smallest are a baby raptor's small head, held back by the camera's gap to its snout, and a grown Stegosaurus or
 // Brachiosaurus in a tablet's band (about 15 %), held back by the room for a hop and a droop. Hence the floor of 14 %.)
+// Who is it plays three more (#200): its armour mime, a swish (the whole body swung: a grown Diplodocus or Stegosaurus kept
+// none of its head in the column on a phone), and its sniff at the dig (the head dipped behind the table) stay in like the
+// others; its "found it!", a spin, is a whole turn, so its head may leave for a moment of it but is back by its end.
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { readFileSync } from 'node:fs';
@@ -43,14 +46,17 @@ for (const [w, h] of [[844, 390], [1280, 800], [820, 1180]]) for (const [sp, xp]
   // pile's place on the screen given by hand: node lays nothing out)
   const T = G.table, px = (q) => parseFloat(q) || 0;
   T.layout(); const mr = { left: px(T.mine.style.left), width: px(T.mine.style.width) }; T.mine.getBoundingClientRect = () => ({ ...mr, top: 0, height: 10 });
-  for (const em of ['cheer', 'hop', 'sad']) {
+  for (const em of ['cheer', 'hop', 'sad', 'swish', 'sniff']) {
     if (em === 'sad') T._glancePile();
     a.play(em, true);
     for (let f = 0; f < (em === 'sad' ? 420 : 150); f++) { if (em === 'sad' && f === 60) T._lookAtHim(); step(1 / 60); if (f % 2) continue; const L = look(); worst = Math.min(worst, L.share); near = Math.min(near, L.near); }
     step(0.6);
   }
-  rows.push({ sp: `${sp}/${a.stage}`, w, face: +rest.face.toFixed(2), cut: rest.cut, worst: +worst.toFixed(2), near: +near.toFixed(2) });
+  // (the spin: its 1 s and a frame or two, then its head in the column for the next half second)
+  a.play('spin', true); step(1.05);
+  let spin = 1; for (let f = 0; f < 30; f++) { spin = Math.min(spin, look().share); step(1 / 60); }
+  rows.push({ sp: `${sp}/${a.stage}`, w, face: +rest.face.toFixed(2), cut: rest.cut, worst: +worst.toFixed(2), spin: +spin.toFixed(2), near: +near.toFixed(2) });
 }
-const bad = rows.filter((r) => r.err || r.cut || r.face < 0.14 || r.face > 0.66 || r.worst < 0.85 || r.near < 0.6);
-check(`the games table: the friend's face is 14 % to two thirds of its box and never cut at rest, its head stays in its box (85 % or more) through a cheer, a hop and sad (after a glance at his pile, as when he wins), and the camera stays clear of it (${rows.length} friends, three screens)`,
+const bad = rows.filter((r) => r.err || r.cut || r.face < 0.14 || r.face > 0.66 || r.worst < 0.85 || r.spin < 0.85 || r.near < 0.6);
+check(`the games table: the friend's face is 14 % to two thirds of its box and never cut at rest, its head stays in its box (85 % or more) through a cheer, a hop, sad (after a glance at his pile, as when he wins), who is it's swish and sniff, and is back in it by the end of a spin, and the camera stays clear of it (${rows.length} friends, three screens)`,
   rows.length === 21 && !bad.length, { bad, rows });

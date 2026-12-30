@@ -159,10 +159,8 @@ export default {
       const p = el('div', 'sdpic'); p.dataset.p = k;
       p.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        if (!T.touched() || T.busy) return;
-        T.game.coach?.hide('spot'); // (he taps: the hand goes)
-        const r = p.getBoundingClientRect();
-        tapAt(T, k, e.clientX - r.left, e.clientY - r.top);
+        const r = p.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+        T.tap(e, () => { if (T.busy) return; T.game.coach?.hide('spot'); tapAt(T, k, x, y); }); // (a palm finds none: table.js tap(), #193; he taps: the hand goes)
       });
       T.board.append(p);
       return p;

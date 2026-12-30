@@ -242,6 +242,8 @@ if (ON(5)) {
       P.skill = { top: 4, T: () => 30, E: () => 3, chance: () => 0.25, stuck: 2 };
       G.save.games.lv = {}; G.save.games.stars = null;
       const start = async () => { T.showMenu(); T.palmUntil = 0; T.start(K); await L.untilAsync(() => T.state.kind === K, 10); };
+      // (who is it: a quick round first; a dig's gate is a step too, and the friend's first pawful can open it: #192)
+      if (K === 'whois') { const W = await import('../../src/scenes/games/whois.js'), D = await import('../../src/scenes/games/whois-deal.js'); W.forceNext((lv, own, rnd) => D.deal(lv, own, rnd, [], { digs: 1, at: 'last' })); }
       await start();
       until(() => T.state.turn === 0 && !T.state.busy, 10);
       T.right(); T.wrong(); T.progress(1, 3);

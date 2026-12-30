@@ -39,9 +39,12 @@ round: one mystery, three colour pictures he knows (his own first, in their outf
   the right way; in the dig a sparkle and a pawful on the telling part); and the wrong one's own side shadow pops up small in
   the corner for 1.7 s ("that one has plates, this one has none"). The friend looks at the dimmed one, back at the clue, and
   tilts its head ("look again"): never a head shake at him. With 3 pictures he is always done in 3 taps.
-- **Stuck** (the table's 20 s): the right picture wiggles and the friend looks at it; in the dig before the pictures, the
-  telling part's sand sparkles and the friend digs a big pawful there. 2½ minutes untouched (45 s until play test 3): the
-  table puts the game away, as for every game.
+- **Stuck** (the table's hint ladder, #192, README "Hints": 20 s untouched, or 40 s of his time without a find): the right
+  picture glows and wiggles and the friend looks at it; 15 s later it peeks at it; 20 s later its footprints walk there;
+  25 s later it picks it with him (its footprint on it: a helped round). In the dig before the pictures each rung is the
+  telling part's sand sparkling and a big pawful there, and the last one digs it open and the pictures come (the gate is a
+  step: the ladder starts again for the pictures). 2½ minutes untouched (45 s until play test 3): the table puts the game
+  away, as for every game.
 
 ## The clues (data: `deal()` returns `[{ kind, target, choices, ob, key }]`)
 | Kind | What he sees | Easier after a wrong pick |
@@ -107,7 +110,7 @@ The rungs are the ladder above (0–6); which rung he plays is the table's: `ski
 it or after he leaves. The game reports, and the table measures the rest (README "His level and signals"):
 - `T.right()` a found one, `T.wrong()` every wrong pick (a tap on a dimmed one only wiggles: not counted), `T.hint()` each
   time the friend acts the mystery out (on its own after 8–12 s, or when he taps it), `T.progress(found, rounds)`. The
-  table's own 20 s nudge (the right picture wiggles; in the dig the paw and the sparkle) counts itself as a hint.
+  table's hint ladder counts each of its rungs as a hint (so a helped round never moves him up).
 - The skill spec (`whois-deal.js` `SKILL`): expected active seconds `rounds × (3 + 1.5 × pictures) + 20` (the dig's digging
   is active; 42.5 s at rung 0, 56 s at rung 6); mistakes allowed 2 for 3 rounds, 3 for 4 (about one wrong round in three is
   his level); **chance `2/(pictures + 1)`**: a blind tapper never taps a dimmed one twice, so with 3 pictures he is right on
@@ -143,7 +146,8 @@ it or after he leaves. The game reports, and the table measures the rest (README
 2. **Charades:** after 8 s without a pick once the pictures are all there (12 s from level 3), once a round on its own,
    or whenever he taps it once the pictures are there (at most every 2.5 s; before that a tap is its hello), it acts out
    the mystery's family: big meat-eaters `roar`; horned faces `huff` (a stamp and a shake); long necks `stretch` (new: the
-   head up high, a slow sway); armour `swish` (new: the tail up, swinging side to side); crests a honk (`ooh` and its call);
+   head up high, a slow sway); armour `swish` (new: the tail up, swinging side to side; at the table the body swings a
+   quarter as far and the tail sweeps on its own, so a long neck's head stays in its column: #200, playtest-3.md); crests a honk (`ooh` and its call);
    the dome `bonk`; the small two-legged ones two `hop`s; Therizinosaurus `wave` (the long claws). At level 0 that gives it
    away (he waited 8 s); later it narrows three to two; at level 4 it says only "a crested one". The two new emotes are one
    delimited block in `src/dino/emotes.js`.

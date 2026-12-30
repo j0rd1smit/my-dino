@@ -398,7 +398,7 @@ function round(T) {
     const glow = el('div', 'wfill'), inner = el('div', 'in');
     inner.append(copyCanvas(G.icons.dino(sp, seed, stage, false, wear))); // (his own in what he dressed them in)
     b.append(glow, inner);
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (T.touched()) tap(T, i); });
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); T.tap(e, () => g.cur === c && tap(T, i)); }); // (a palm picks none: table.js tap(), #193)
     b.addEventListener('animationend', (e) => { if (e.animationName === 'gnope') b.classList.remove('wiggle'); if (e.animationName === 'wno') b.classList.remove('no'); });
     return b;
   });
@@ -420,6 +420,7 @@ function showChoices(T, c) {
   const g = T.g; if (c.on || c.opening) return;
   if (c.dig) T.game.coach?.hide('dig'); // (the pictures come: the rub hand, and one still waiting to come, go: review of #204)
   c.opening = true; T.busy = true; // (his turn starts when the pictures are all there: the table's reaction time counts from then)
+  if (c.dig) T.stepped?.(); // (the dig's gate opened: a step, the hint ladder starts again)
   const slow = g.extra > 0, step = slow ? 0.9 : 0.25;
   c.sig.gate = +(g.clock - c.t0).toFixed(2); // (how long he looked before the choices came; the dig: how much showed)
   if (c.dig) { c.sig.gateFrac = +c.dig.frac.toFixed(3); c.sig.gateKey = +c.dig.keyFrac.toFixed(3); }
@@ -606,13 +607,33 @@ export default {
   dinoTurn() {},
   result: (T) => (T.g?.over ? 1 : null),
 
-  /** Stuck (the table's 20 s): the right picture wiggles and the friend looks at it; in the dig before the pictures, the
-   * telling part's sand sparkles and the friend digs one big pawful there. */
+  /** The table's hint ladder, rungs 1 to 3 (#192): the right picture (the table makes it glow and wiggle, the friend looks,
+   * then peeks, then walks there); in the dig before the pictures, the telling part's sand sparkles and the friend digs
+   * one big pawful there. */
   nudge(T) {
     const c = T.g?.cur; if (!c || c.done) return null;
     if (!c.on) { if (c.dig) { paw(T, c, c.dig, true); return sparkle(c.dig, true); } return null; }
     c.sig.nudged = true;
     return c.cards.find((b) => b.dataset.sp === c.R.target[0]) ?? null;
+  },
+
+  /** The ladder's last rung: the friend does it with him. Its footprint comes onto the right picture and picks it (a helped
+   * round: a hint, so the game never moves him up); in the dig, it digs the telling part open and the pictures come. */
+  help(T) {
+    const g = T.g, c = g?.cur; if (!c || c.done || T.busy) return false;
+    if (!c.on) {
+      const d = c.dig; if (!d?.ready || c.opening) return false; // (opening: the pictures are coming)
+      paw(T, c, d, true); T.after(0.5, () => g.cur === c && paw(T, c, d, true));
+      T.after(1.1, () => { if (g.cur === c && !c.on && !c.opening && !c.done) { T.game.audio.sfx('find', { gain: 0.6 }); T.actor?.play('ooh', true); showChoices(T, c); } });
+      c.sig.helped = true;
+      return true;
+    }
+    if (g.clock < c.lockUntil) return false;
+    const i = c.cards.findIndex((b) => b.dataset.sp === c.R.target[0]); if (i < 0) return false;
+    c.sig.nudged = c.sig.helped = true;
+    T.lookAt(c.cards[i]);
+    T.point(c.cards[i], () => { if (g.cur === c && !c.done) found(T, c, i); });
+    return true;
   },
 
   tick(T, dt) {

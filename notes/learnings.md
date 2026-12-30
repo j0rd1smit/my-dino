@@ -2794,3 +2794,22 @@ window. Step a second or two after such a setup before reading a "nothing came y
 - **A hand that gives the answer away is help.** Spot the difference's hand taps a difference, so a show counts as the
   table's hint (of the idle kind, never a sign of struggling): that game does not move him up. The song's hand only shows
   where to start, so it is not counted (as who is it's dig).
+
+## The games table: palms, the hint ladder, first games and feelings (#193, #200, #192, #196, #183; 30 Dec 2026)
+
+- **A check of "one thing cuts another" passed on the broken code** (#183): the friend was still in the reaction from the
+  start of the game when the test tapped, so the old code skipped its thinking face (`think` waits while another emote
+  plays) and nothing was cut. The fix was to wait until the friend is still before the move, and to build the board so
+  that every step of the bug happens: his block also gives him a fork, so its next move always brings the `gulp` that
+  cut the foiled's nod. A mutant per step (the thinking face at once, the move not waiting) then failed. Run a new check
+  on the old code first, and print what it saw, not only ok.
+- **A mutant script must restore the file even when its output is cut off**: piped into `head`, the runner died of
+  SIGPIPE between the mutant and the restore, and left a `/* MUTANT */` line in table.js. Write the runner's output to a
+  log file, restore in a `finally`, and `grep -c MUTANT` the files afterwards.
+- **Parallel helpers share the machine**: a port another worktree's server already held served that worktree's game,
+  so the first screenshots showed old code. Pick a random port and `curl` a file you changed before trusting a picture.
+- **The coach's hand in node needs a box, a width and full opacity** on the element it aims at (`_elPoint`): node lays
+  nothing out, so `tools/sim/table-first.test.mjs` gives each card and square a box from its style, an `offsetWidth`
+  and `opacity: 1`, as whois-rules does for the dig. Without the opacity the hand silently never came.
+- **A hint that counts as a step can break an older test** (#192): the dig opened by the friend's pawful now resets the
+  stuck clock, so a test that waited for the stuck ladder in a dig round had to force a quick round first.

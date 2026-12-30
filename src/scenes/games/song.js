@@ -242,7 +242,7 @@ export default {
       const [c, , sym, sc] = STONES[si];
       const s = el('div', 'sstone'); s.dataset.i = i; s.dataset.sym = sym; s.style.setProperty('--c', c); s.style.setProperty('--s', sc);
       s.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${SYM[sym]}</svg>`;
-      s.addEventListener('pointerdown', (e) => { e.preventDefault(); tap(T, i); });
+      s.addEventListener('pointerdown', (e) => { e.preventDefault(); T.tap(e, () => tap(T, i)); }); // (a palm sings none: table.js tap(), #193)
       T.board.append(s);
       return s;
     });

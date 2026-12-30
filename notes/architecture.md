@@ -851,7 +851,8 @@ What the hand taught is reported with `coach.done(skill)` from the game's own pa
 (not `via 'tap'`: a sore one tapped), `Items.scoopPoop`, `Garden.water(true)`, `Actor.pet` and
 `Visit.rubbing` at the purr, `_brushed` / `_washed`, the seesaw push, a visitor's tap, the whistle,
 `callFace`, a window trip (and to a nest), `openAlbum`, a ringed picture taken out of a pocket
-(`pick`). At most one count per skill in 1.5 s; `save.learn[skill]` ≥ `SKILLS[skill].need` = learned,
+(`pick`), at the games table who is it's dig (`dig`), his own card in memory (`card`) and his own mark in
+tic-tac-toe (`square`; never the friend's help: #196). At most one count per skill in 1.5 s; `save.learn[skill]` ≥ `SKILLS[skill].need` = learned,
 and a learned skill's offers are refused. Back-off per reason key (`keys`): `gaps` (default 1.5, 8, 15,
 25, 40 s; the present 1–20; the held food 0.6–8; arrivals start at 0) from the reason's start, then
 from the end of its last show; a key not offered for 30 s starts afresh. Globally: 3 s between cues
