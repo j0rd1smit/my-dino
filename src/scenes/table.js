@@ -184,12 +184,11 @@ export class Table {
     const me = this.mine.querySelector('.who'); // his badge: a tap changes his mark
     me.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!this._palm()) this._nextMark(); });
     // a palm: two fingers that land together count for nothing (the first one's move is still waiting: tap(), #193); a
-    // finger resting on the table blocks nothing
+    // finger resting on the table blocks nothing. Heard on the window while the table is open (open()): the table's root
+    // lets touches through outside its pieces, so a hand's heel on the friend or beside the board was never seen and the
+    // first finger's move acted (the second review of #193)
     this.root.addEventListener('pointerdown', (e) => {
-      const now = performance.now();
-      this.downs = this.downs.filter((d) => now - d.t < PALM_MS);
-      if (this.downs.some((d) => d.id !== e.pointerId)) { this.palmUntil = now + 400; this.pend.length = 0; }
-      this.downs.push({ id: e.pointerId, t: now }); this.held.add(e.pointerId);
+      this.held.add(e.pointerId);
       this.idle = 0; G.idle = 0; this._nudged = false; this.waitT = 0;
       this._tapSig(e);
     }, true);
@@ -198,7 +197,14 @@ export class Table {
     this.held.clear(); this.pend.length = 0;
     // (a lift lets that finger's waiting move act at once; a cancelled finger's never acts: tap())
     this._lift ??= (e) => { this.held.delete(e.pointerId); this._lifted(e); };
+    this._down ??= (e) => {
+      const now = performance.now();
+      this.downs = this.downs.filter((d) => now - d.t < PALM_MS);
+      if (this.downs.some((d) => d.id !== e.pointerId)) { this.palmUntil = now + 400; this.pend.length = 0; }
+      this.downs.push({ id: e.pointerId, t: now });
+    };
     addEventListener('pointerup', this._lift, true); addEventListener('pointercancel', this._lift, true);
+    addEventListener('pointerdown', this._down, true);
     // (a finger moving on the table is play too: digging, dragging a piece; the games need not touch the idle clocks)
     this.root.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { this.idle = 0; G.idle = 0; } }, true);
     G.hud.root.append(this.root);
@@ -260,6 +266,7 @@ export class Table {
     if (this.actor) this._release(this.actor);
     removeEventListener('resize', this._resize);
     removeEventListener('pointerup', this._lift, true); removeEventListener('pointercancel', this._lift, true); this.held.clear();
+    removeEventListener('pointerdown', this._down, true); this.downs = [];
     this.root.remove();
     this.root = null; this.actor = null; this.g = null; this.kind = null; this.waits = []; this.pend.length = 0;
   }
@@ -987,16 +994,19 @@ export class Table {
   /**
    * The games' first-time hands came in December 2026 (#195, #196). A child who had played one of these games before
    * knows it: its hand is learned at once, so he never sees it and it never counts as help that holds his level back
-   * (the review: an old hand at spot the difference stayed at 5.00 instead of 5.56). Once per save (`games.hands`): a
-   * new child's first game sets it with nothing played, and his own hands come as they should.
+   * (the review: an old hand at spot the difference stayed at 5.00 instead of 5.56). Once per save and hand
+   * (`games.hands`: the hands done, so a game's hand added later is done once too): a new child's first game marks them
+   * with nothing played, and his own hands come as they should. A game he only left is not one he played.
    */
   _oldHands() {
     const S = this.game.save, g = S.games, C = this.game.coach;
-    if (!g || typeof g !== 'object' || g.hands) return;
-    g.hands = 1;
-    const played = (k) => (+g.lv?.[k]?.n || 0) > 0 || ['won', 'lost', 'tied', 'left'].some((x) => (+g[k]?.[x] || 0) > 0);
-    for (const [k, skill] of Object.entries(OLD_HANDS)) {
-      if (!played(k) || !C) continue;
+    if (!g || typeof g !== 'object' || !C) return;
+    const done = Array.isArray(g.hands) ? g.hands : [], todo = Object.entries(OLD_HANDS).filter(([, skill]) => !done.includes(skill));
+    if (!todo.length) return;
+    g.hands = [...done, ...todo.map(([, skill]) => skill)];
+    const played = (k) => (+g.lv?.[k]?.n || 0) > 0 || ['won', 'lost', 'tied'].some((x) => (+g[k]?.[x] || 0) > 0);
+    for (const [k, skill] of todo) {
+      if (!played(k)) continue;
       for (let i = 0; i < 9 && !C.learned(skill); i++) { S.learn ??= {}; S.learn[skill] = (S.learn[skill] ?? 0) + 1; }
     }
   }

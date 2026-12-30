@@ -122,3 +122,29 @@ check('the games table: a whole hand (2 to 5 fingers landing within 60 ms, resti
   check('connect four: a finger resting on one column does not make his other taps dead: a tap on another column drops his counter there, and the resting finger\'s lift drops nothing more',
     rows.length === seeds().length && rows.every((x) => x.ok), rows);
 }
+
+// A hand whose heel lands off the table's pieces (on the friend, beside the board: the table's root lets those touches
+// through to the park) is still a palm: the first finger on a card, square, column, picture or stone makes no move (the
+// second review of #193: the palm filter only heard the table's own pieces).
+{
+  const rows = [];
+  for (const seed of seeds()) for (const [id, K] of Object.entries(GAMES)) {
+    const H = await lab(seed), r = { seed, id };
+    if (!H) { rows.push({ ...r, missing: 'table' }); continue; }
+    const { G, until } = H, T = G.table;
+    K.before?.();
+    T.palmUntil = 0; T.downs = [];
+    T.start(id);
+    const ready = () => T.kind === id && T.turn === 0 && !T.busy && (K.ready?.(T) ?? true);
+    if (!until(ready, 30)) { rows.push({ ...r, stuck: true }); continue; }
+    const m0 = K.moves(T), el = K.things(T)[0], off = H.win.document.body;
+    ev(H, 'pointerdown', el, 81); H.clock.t += 20; ev(H, 'pointerdown', off, 82);
+    H.step(0.1);
+    ev(H, 'pointerup', el, 81); ev(H, 'pointerup', off, 82);
+    H.step(0.6);
+    r.moves = K.moves(T) - m0;
+    rows.push(r);
+  }
+  check('the games table: a hand whose heel lands off the table\'s pieces (beside the board, on the friend) is a palm too: no move in any game',
+    rows.length === seeds().length * Object.keys(GAMES).length && rows.every((x) => !x.missing && !x.stuck && x.moves === 0), rows);
+}

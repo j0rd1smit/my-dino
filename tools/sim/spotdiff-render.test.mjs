@@ -133,5 +133,5 @@ check('spot the difference: a hat difference whose render stays stale is drawn i
     } finally { uninstall(); }
   } else rows.push({ missing: 'the table' });
   check('spot the difference: when no dinosaur can be drawn the game deals a painting without them: every difference can be seen, and the row of rings counts them',
-    rows.every((r) => !r.missing && r.game && r.dinos === 0 && r.diffs >= 1 && r.seen === true), rows);
+    rows.every((r) => !r.missing && r.game && r.dinos === 0 && r.diffs >= 1 && r.seen === true && r.total === r.diffs), rows);
 }

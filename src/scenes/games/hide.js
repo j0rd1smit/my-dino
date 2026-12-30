@@ -741,6 +741,7 @@ export class HideSeek {
     const G = this.game, m = a.model;
     let fit = null;
     for (const top of PEEK_TOP) {
+      if (this._peekUnderX(a, top)) break; // (its look at him and the long peek's wave or nod, every moment of them: the second review of #190)
       for (const k in m.pose) m.pose[k] = 0;
       m.pose.crouch = top; m.snap(); m.update(0.016); m.group.updateMatrixWorld(true);
       if (covered(G, a)) break; // (higher would not help)
@@ -754,6 +755,37 @@ export class HideSeek {
     return fit;
   }
 
+  /**
+   * Risen to `top` as the peeks play it (emotes.js peekEmote): its head turned up to him (actor._look) and, in the long
+   * peek, an arm waving or a head nodding, sampled over a whole swing: does any corner of it reach under the ✕? (Checked
+   * with the plain crouch only, the T. rex's long peek reached under a big ✕ in 107 of 180 frames on one park.)
+   */
+  _peekUnderX(a, top) {
+    const G = this.game, m = a.model, x = xRect(G);
+    if (!x) return false;
+    const arm = m.pawPose?.leg === 'arm', t0 = m.time;
+    for (const k in m.pose) m.pose[k] = 0;
+    m.pose.crouch = top; m.snap(); m.update(0); m.group.updateMatrixWorld(true);
+    const head = m.boneWorld('head', new V3()), c = G.camera.position;
+    let yaw = Math.atan2(c.x - head.x, c.z - head.z) - a.heading; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+    const pitch = -Math.atan2(c.y - head.y, Math.hypot(c.x - head.x, c.z - head.z));
+    m.pose.lookYaw = Math.max(-1.25, Math.min(1.25, yaw)); m.pose.lookPitch = Math.max(-0.6, Math.min(0.7, pitch));
+    let under = false;
+    for (const wave of [0, 1]) {
+      m.pose.armWave = wave && arm ? 1 : 0; m.pose.nod = wave && !arm ? 0.7 : 0; m.snap();
+      for (let j = 0; j < (wave ? 8 : 1) && !under; j++) {
+        m.time = t0 + (j * TAU) / 9 / 8; m.update(0); m.group.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(m.group);
+        for (let i = 0; i < 8 && !under; i++) {
+          const v = ndc(G, i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+          if (v.z < 1 && v.x > x.x0 && v.y > x.y0) under = true;
+        }
+      }
+    }
+    m.time = t0;
+    return under;
+  }
+
   _light() {
     this.phase = 'seek'; this.t = 0; this.findT = 0; this.idle = 0; this.readyAt = this.game.time;
     this._dark.classList.remove('on');
@@ -764,8 +796,8 @@ export class HideSeek {
   tap(ray, x, y) {
     const G = this.game, S = this.sig;
     this.idle = 0; this.taps++;
+    if (performance.now() < this.palmUntil) { G.audio.sfx('boop', { gain: 0.15 }); return; } // (a palm: answered softly, nothing found, nothing wrong; nor a tap for the signs: the review of #190)
     if (this.phase === 'seek') S.taps.push({ t: G.time, ready: true }); // (taps while they count, hide or cheer are a keen child, not random play: review 3, 4)
-    if (performance.now() < this.palmUntil) { G.audio.sfx('boop', { gain: 0.15 }); return; } // (a palm: answered softly, nothing found, nothing wrong)
     if (this.phase !== 'seek') { G.audio.sfx('boop', { gain: this.phase === 'cheer' || this.phase === 'home' ? 0.15 : 0.25 }); return; } // (every tap answers)
     if (this.readyAt != null) { S.reacts.push(G.time - this.readyAt); this.readyAt = null; } // (how soon after the light came back)
     const open = this.hiders.filter((h) => !h.found);
@@ -1003,14 +1035,31 @@ export class HideSeek {
    * then all are let go (after 5 s at the latest).
    */
   _walkIn() {
-    const W = this.game.world, far = [];
+    const G = this.game, W = G.world, far = [];
     for (const a of this.touched) {
       if (a.removed) continue;
-      const back = W.clamp(a.pos.clone(), a.radius * 0.5 + 0.3, WATCH_OUT);
+      const back = this._roomy(a, W.clamp(a.pos.clone(), a.radius * 0.5 + 0.3, WATCH_OUT));
       if (back.distanceTo(a.pos) > 0.05) { far.push(a); a.goTo(back, { then: () => a.setState('idle') }); }
     }
     if (!far.length) { this._release(); return; }
     this.walking = far; this.walkT = 0;
+  }
+
+  /**
+   * p, or a spot beside it along the fence with room round it: not in another dinosaur's personal space (where it stands,
+   * or where it walks to). Two hiders walked in to the same bit of fence and, let go, shoved apart at 3½ times walking
+   * speed (the node tests on one park: the review of #190).
+   */
+  _roomy(a, p) {
+    const G = this.game, W = G.world, m = a.radius * 0.5 + 0.3;
+    const free = (q) => G.actors.every((o) => { if (o === a || o.removed) return true; const t = o.target ?? o.pos; return Math.hypot(q.x - t.x, q.z - t.z) >= a.sepR + a.sepOff + o.sepR + o.sepOff; }); // (shoulder and hip circles, whichever way they face: Actor's personal space)
+    if (free(p)) return p;
+    const dx = p.x - a.pos.x, dz = p.z - a.pos.z, l = Math.hypot(dx, dz) || 1, tx = -dz / l, tz = dx / l; // (along the fence: across the way in)
+    for (let i = 1; i <= 16; i++) {
+      const s = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4, q = W.clamp(new V3(p.x + tx * s, 0, p.z + tz * s), m, WATCH_OUT);
+      if (free(q)) return q;
+    }
+    return p;
   }
 
   /** Everything back as it was: the dinosaurs free (inside the fence again), the props gone, the mode 'play'. */

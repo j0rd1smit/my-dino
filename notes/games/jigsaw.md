@@ -42,7 +42,8 @@ of the plan in `README.md`).
   - anywhere else on the table: it stays where he put it (a soft plop), pulled fully onto the board.
 - **The first games show how** (#196, as who is it's dig): 2 s into a game the coach's hand glides from a loose piece
   to its place (the piece the hints point at, else one that fits next to pieces already in; coach skill `jigsaw`,
-  default gaps 1.5, 8, 15, 25, 40 s, prio 90), and goes when his finger takes a piece. A piece he **drags** into its
+  default gaps 1.5, 8, 15, 25, 40 s, prio 90), and goes when his finger takes a piece. It is help (a hint: a game it
+  showed does not move his level up, as spot the difference's hand). A piece he **drags** into its
   place counts for the lesson (`coach.done('jigsaw')`); one the friend walked over that he only tapped in does not.
   Learned after two: no hand any more, in any game (the grown-ups' "show the hints again" brings it back).
 - **A sliding piece can be caught** (#201, review pt3 J3: the finger used to be ignored): a finger on a piece that is

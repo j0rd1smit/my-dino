@@ -387,7 +387,8 @@ function showHow(T) {
   }
   if (!x) return;
   const pt = (f) => () => { const L = T.g?.lay, B = T.board.getBoundingClientRect(); if (!L || T.g !== g || x.placed) return null; const q = f(L); return { x: B.left + q.x + L.p / 2, y: B.top + q.y + L.p / 2 }; };
-  T.game.coach?._want('jigsaw', { key: 'jigsaw', gesture: 'glide', from: pt(() => x), at: pt((L) => home(x, L)), prio: 90 });
+  // (the hand is help: a game it showed does not move his level up, as spot the difference's; the review of #196)
+  T.game.coach?._want('jigsaw', { key: 'jigsaw', gesture: 'glide', from: pt(() => x), at: pt((L) => home(x, L)), prio: 90, onShow: () => T.hint('nudge') });
 }
 
 // ------------------------------------------------------------------ the picture

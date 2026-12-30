@@ -93,7 +93,7 @@ check('the first games of memory: a pair the friend turned with him (the hint la
         s.learn = {};
         const g = (s.games && typeof s.games === 'object' ? s.games : (s.games = {}));
         delete g.hands; delete g.memory; delete g.ttt; g.lv = {};
-        if (old) { g.memory = { won: 2, lost: 1 }; g.lv.song = { lv: 1, sd: 0.5, n: 3 }; g.lv.spotdiff = { lv: 2, sd: 0.5, n: 1 }; g.lv.jigsaw = { lv: 1, sd: 0.5, n: 2 }; }
+        if (old) { g.memory = { won: 2, lost: 1 }; g.ttt = { left: 2 }; g.lv.song = { lv: 1, sd: 0.5, n: 3 }; g.lv.spotdiff = { lv: 2, sd: 0.5, n: 1 }; g.lv.jigsaw = { lv: 1, sd: 0.5, n: 2 }; }
       } });
       const { G } = H;
       H.settle();
@@ -106,10 +106,13 @@ check('the first games of memory: a pair the friend turned with him (the hint la
       const after = Object.fromEntries(['card', 'square', 'song', 'spot', 'jigsaw'].map((k) => [k, C.learned(k)]));
       // later: the same save, its learning lost (a hand he still has to learn), then another game: not learned for him
       delete G.save.learn.card; T.showMenu(); T.palmUntil = 0; T.start('memory'); H.step(0.5);
-      rows.push({ seed, old, before, after, later: C.learned('card'), hands: G.save.games.hands });
+      const hands = [...(G.save.games.hands ?? [])];
+      // a save from before a game's hand came: only that hand is done now (one he played: learned)
+      G.save.games.hands = hands.filter((k) => k !== 'jigsaw'); delete G.save.learn.jigsaw; T.showMenu(); T.palmUntil = 0; T.start('memory'); H.step(0.5);
+      rows.push({ seed, old, before, after, later: C.learned('card'), hands, added: C.learned('jigsaw'), again: G.save.games.hands?.length });
     }
   }
-  check('the games\' first-time hands: a child who played memory, the song, spot the difference and the jigsaw before they came has those hands learned at his first game (never tic-tac-toe\'s, which he never played); a new child none; and only once a save',
-    rows.every((r) => !r.missing && r.before.every((b) => !b) && r.hands === 1 && !r.later
+  check('the games\' first-time hands: a child who played memory, the song, spot the difference and the jigsaw before they came has those hands learned at his first game (never tic-tac-toe\'s, which he only left); a new child none; and only once a save and hand (a hand added later is done once too)',
+    rows.every((r) => !r.missing && r.before.every((b) => !b) && r.hands.length === 5 && !r.later && r.again === 5 && r.added === r.old
       && (r.old ? r.after.card && r.after.song && r.after.spot && r.after.jigsaw && !r.after.square : Object.values(r.after).every((v) => !v))), rows);
 }

@@ -696,7 +696,7 @@ if (ON(9)) {
     const spotOn = (a) => { const [x0, y0] = xy(a.centre(new THREE.Vector3())); for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, -28], [0, 12]]) if (G._pickActor(G._ray(x0 + dx, y0 + dy)) === a) return [x0 + dx, y0 + dy]; return null; };
     findAll({ ...H, xy, spotOn });
     r.after = H.until(() => P(G)?.phase !== 'seek', 10) ? P(G)?.phase : 'seek';
-    r.ok = r.hiders.length >= 3 && r.hiders.every((x) => x.placed && Math.abs(x.mx) < 0.95 && Math.abs(x.my) < 0.95 && !x.underX && x.vis > 0) // (the game keeps the middle within 0.92 of its own box; a margin for this one's) && r.phase === 'seek' && ['home', 'cheer'].includes(r.after);
+    r.ok = r.hiders.length >= 3 && r.hiders.every((x) => x.placed && Math.abs(x.mx) < 0.95 && Math.abs(x.my) < 0.95 && !x.underX && x.vis > 0) /* (the game keeps the middle within 0.92 of its own box; a margin for this one's) */ && r.phase === 'seek' && ['home', 'cheer'].includes(r.after);
     rows.push(r);
   }
   check('hide and seek: the screen turns while he seeks (a tablet or a phone upright, or back, four grown-ups too): every hider still hidden ends up on the picture, none under the ✕ (as css/style.css places it at the new size), some of each showing, and he can still find them all',
@@ -742,17 +742,17 @@ if (ON(11)) {
     setRung(G, 1);
     if (!(await start(H))) { rows.push({ seed, failed: true }); continue; }
     const g = P(G), open = g.hiders.filter((x) => !x.found), pts = open.map((h) => tapPoint(H, h)).filter(Boolean);
-    const f0 = g.found, w0 = g.wrong;
+    const f0 = g.found, w0 = g.wrong, n0 = g.sig.taps.length;
     [...pts, [20, 700], [40, 690]].slice(0, 5).forEach(([x, y], k) => H.ev('pointerdown', x, y, 21 + k));
     [...pts, [20, 700], [40, 690]].slice(0, 5).forEach(([x, y], k) => H.ev('pointerup', x, y, 21 + k));
-    const r = { seed, aimed: pts.length, palm: g.found - f0, wrong: g.wrong - w0 };
+    const r = { seed, aimed: pts.length, palm: g.found - f0, wrong: g.wrong - w0, taps: g.sig.taps.length - n0 }; // (a palm's fingers are no taps for the random-tapping signs either: the review of #190)
     step(0.6);
     const h = g.hiders.find((x) => !x.found && tapPoint(H, x));
     r.after = h ? (tapHider(H, h), h.found) : null;
-    r.ok = r.aimed >= 2 && r.palm <= 1 && r.wrong === 0 && r.after === true;
+    r.ok = r.aimed >= 2 && r.palm <= 1 && r.wrong === 0 && r.taps <= 1 && r.after === true;
     rows.push(r);
   }
-  check('hide and seek: a whole hand on the park (five fingers together, on every hider still hidden): the first finger may find one, the others nobody and no wrong spot; a finger half a second later finds again',
+  check('hide and seek: a whole hand on the park (five fingers together, on every hider still hidden): the first finger may find one, the others nobody, no wrong spot and no tap for the signs; a finger half a second later finds again',
     rows.every((r) => r.ok), rows);
 }
 

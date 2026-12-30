@@ -2827,3 +2827,33 @@ game's camera and the new size itself (hide.test.mjs part 9).
 Also from #201: **a "busy" flag that makes a piece ignore a finger is a stuck child waiting to happen**; the jigsaw's
 `sliding` was one. Let the finger win, and give each animation its own number so the end of a cut-short one cannot
 cut short the next.
+
+## The reviews of the games-table merges: what they found (#192, #193, #195, #196, #201; 30 Dec 2026)
+
+Two fresh reviewers read the merged games-table work (palms, the hint ladder, first-time hands, connect four, the
+jigsaw, hide and seek) and found real bugs that every test had passed:
+
+- **A filter that only hears its own element misses what it filters.** The palm detector listened on the table's root,
+  which lets touches through outside its pieces (`pointer-events: none`): a hand's heel on the friend or beside the
+  board was never heard, so its first finger's move acted. Rule: a "more than one finger" rule listens on the window
+  while it is in force (`T._down`). Its test puts the second finger on the page's body, not on a piece.
+- **A hold that waits for the lift needs the palm rule at the lift too.** Connect four drops on lift; a hand resting
+  longer than the palm window (0.4 s) dropped the counter its first finger held. And a finger resting on one column made
+  his other taps dead, because the hold belonged to the first finger. Rule: the palm cancels holds, a lift after a palm
+  acts on nothing, and the newest finger decides. Test with a rest longer than every window (1.2 s, not 0.3).
+- **A count that means two things.** The song's tries (wrong notes while he learns the tune) went into the table's
+  error count, which is also his level's: a learner went two rungs down after six games. A try is now counted apart
+  (`T.wrong('try')`): it feeds the random-tapping hit rate, never his level. Ask of every counter: which rules read it?
+- **What a hint shows and what its last rung does must be the same thing.** Memory with one card up pointed at another
+  card (a sure miss) while its last rung turned the partner; tic-tac-toe pointed at one square and set his mark on
+  another (a fresh random pick). Test the ladder mid-turn and mid-game, not only on a fresh board.
+- **A check with a pose is not the animation.** The hide-and-seek placement checked the peek with the crouch alone;
+  the real peek also turns the head up to him and waves an arm or nods, and the T. rex reached under a big ✕. Measure
+  the pose the emote plays, over a whole swing of anything that oscillates.
+- **A node check can still depend on what ran before it.** Part 10 of `hide.test.mjs` passed alone at SEED=20 and failed
+  in the full file: the cause was real (two hiders walked in to the same bit of fence and were shoved apart), and only
+  that order of parks reached it. Run a whole file at every nightly seed before calling a part fixed.
+- **A comment can swallow a condition.** A `//` comment in the middle of a long `r.ok = … &&` line hid the last two
+  clauses, and the check still passed. Use `/* */` inside expressions.
+- **CSS animation ends do not exist in node.** The connect four wiggle class, removed on `animationend`, could only be
+  checked in the browser step (`smoke-games-connect4.mjs`): a node mutant survived.

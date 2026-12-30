@@ -75,7 +75,8 @@ the child's own park can never show it, whatever a save or the address carries (
   Still open (nice to have): small life while he thinks, a goodbye wave, nods while his pile is counted.
 - **Every tap answers:** a card or square that cannot be used now wiggles; during its turn it holds up a paw; a tap on the
   dinosaur is a hello. **A palm or a whole hand makes no move** (#193, review pt3 T3; two fingers within 150 ms are a palm,
-  a finger resting on the table blocks nothing). A tap that makes a move goes through `T.tap(e, fn)`: it acts when its
+  heard anywhere on the screen while the table is open, also a heel on the friend or beside the board; a finger resting
+  on the table blocks nothing: in connect four his newest finger decides, and a hand resting there drops nothing). A tap that makes a move goes through `T.tap(e, fn)`: it acts when its
   finger lifts, or 90 ms after it landed (`GRACE`) if the finger stays down, unless more fingers land first; then none of
   them acts (a whole hand lands within about 60 ms). Memory, tic-tac-toe, connect four, who is it's pictures, the song's
   stones and spot the difference's paintings use it. *Why this one* (the issue offered a hold or an undo): a hold is one
@@ -97,8 +98,10 @@ the child's own park can never show it, whatever a save or the address carries (
      sets his mark on the square it showed (his win, else its block, else the middle), who is it picks the right picture
      with him (in the dig it digs the telling part open and the pictures come). A game gives this with `help(T)`; without
      one its ladder stops at 3.
-  What it shows comes from the game (`nudge(T, rung)`; memory: a card to turn, the same one all the way; tic-tac-toe: the
-  square of rung 4). **A step ends it** (`T.right()`, his card or mark, a turn changing, the dig's gate: `T.stepped()`),
+  What it shows comes from the game (`nudge(T, rung)`; memory: a card to turn, the same one all the way, and with one
+  card up its partner; tic-tac-toe: a square, the same one all the way, and rung 4 sets his mark there; the second review
+  of #192: the partner was not shown, and the mark went to another square). **A step ends it** (`T.right()`, his card or
+  mark, a turn changing, the dig's gate: `T.stepped()`, which also forgets what it showed),
   and the next stuck stretch starts it again from 1: a child who taps wrong gets the ladder again and again, and in a game
   with a last rung **the game always ends**. **Never nagged:** after a ladder he never touched (`_nudged`), nothing more
   until he touches (a new turn does not start one); the sweep puts the game away at 150 s untouched. So a child who never
