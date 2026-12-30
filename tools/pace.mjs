@@ -1,8 +1,12 @@
 // How long does it take? A scripted child plays the real game (no drawing, twenty steps a
-// frame) and the minutes of play to every milestone are printed. Needs the dev server.
+// frame) and the minutes of play to every milestone are printed. Needs the dev server (not with SIM=1).
 //   node tools/pace.mjs [minutes=30] [runs=2] [profiles=keen,casual,ignoring,watcher]
 //   SESSION=0 node tools/pace.mjs … ← one long session (default SESSION=5: the play is cut into sessions of five
 //                                      minutes; only the counting of empty sessions uses it since the areas)
+//   SIM=1 node tools/pace.mjs …     ← the same child in plain node (tools/sim/harness.mjs: no browser, no server, seeded
+//                                      per run, steps of 1/20 s as the browser's fast=20 takes them; no holiday boxes).
+//                                      About ten times quicker: 240 minutes of play in about a minute or two (#191)
+//   SIM=1 FROM=save.json node tools/pace.mjs … ← the child plays on from that park (a save as the game stores it)
 // The children:
 //   keen      answers every wish after about 5 s, opens presents at once, scoops, makes peace
 //   casual    answers half of the wishes, after about 12 s; taps and plays in between
@@ -21,7 +25,10 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const [, , minutesArg = '30', runsArg = '2', profilesArg = 'keen,casual,ignoring,watcher'] = process.argv;
-const MINUTES = +minutesArg, RUNS = +runsArg;
+const MINUTES = +minutesArg, RUNS = +runsArg, SIM = !!process.env.SIM && process.env.SIM !== '0';
+// (node: the game's modules as the node checks load them, three.js without a GPU: before the first of them is imported)
+if (SIM) (await import('node:module')).register(new URL('./sim/hooks.mjs', import.meta.url));
+const { GAME_ORDER } = await import('../src/ladder.js');
 const SKILL_N = (await import('../src/engine/save.js')).SKILL_IDS.length;
 const SPECIES_N = (await import('../src/dino/species.js')).SPECIES_IDS.length, { XP_ADULT } = await import('../src/dino/growth.js');
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
@@ -34,7 +41,7 @@ const PROFILES = {
 };
 
 /** Runs inside the page: wraps game.step with a child that plays. */
-function installBot(P, minutes, session, nSpecies, xpAdult) {
+function installBot(P, minutes, session, nSpecies, xpAdult, games = []) {
   const G = window.game;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -73,8 +80,10 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
     if (S.flowers > 0) mark('first pile scooped');
     { let n = 0; for (const d of S.dinos) n += (d.tricks ?? []).filter((t) => t !== 'jump').length; for (let i = 1; i <= n; i++) mark('trick learned ' + i); } // (#108: the jump comes with growing up; flop, roll … are learned by care)
     for (let i = 1; i <= (S.sights ?? []).length; i++) mark('sight ' + i + ' arrived'); // (#109: the later sights, on the play clock)
-    // everything unlocked (not events, just how long it takes: a parent asks "how long until he has it all?")
-    if (G._nextUnlock() === null) B.marks['every gift unlocked'] ??= +(B.t / 60).toFixed(2);
+    // the games (#191: a second track beside the ladder, each in a gift box: an event like any gift)
+    for (const g of games) if (S.unlocked.includes(g)) mark('game: ' + g);
+    // everything unlocked (not events, just how long it takes: a parent asks "how long until he has it all?"), every game too
+    if (G._nextUnlock() === null && games.every((g) => S.unlocked.includes(g))) B.marks['every gift unlocked'] ??= +(B.t / 60).toFixed(2);
     if (new Set(S.dinos.map((d) => d.sp)).size >= nSpecies) {
       B.marks['every species hatched'] ??= +(B.t / 60).toFixed(2);
       if (S.dinos.every((d) => (d.xp ?? 0) >= xpAdult)) B.marks['every dinosaur grown up'] ??= +(B.t / 60).toFixed(2); // (in every area)
@@ -145,8 +154,44 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
   };
 }
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const results = [];
+/** What a run measured (in the page, or in node). */
+const collect = (B, G) => ({ marks: B.marks, log: B.log, events: B.events, still: Math.round(B.still ?? 0), trips: B.trips, games: B.games, offs: B.offs, held: B.held ?? null, alone: B.alone ?? null,
+  hand: G.coach ? { perMin: Array.from(G.coach.stats.perMin, (x) => x ?? 0), n: Object.entries(G.save.learn ?? {}).filter(([k]) => G.coach.learned(k)).length, bySkill: G.coach.stats.bySkill } : null });
+const finish = (name, r, out, errors) => {
+  // the longest stretch without any event, and how many sessions (SESSION minutes, else 5) had none
+  const ev = [0, ...out.events.sort((a, b) => a - b), MINUTES * 60];
+  let gap = 0; for (let i = 1; i < ev.length; i++) gap = Math.max(gap, ev[i] - ev[i - 1]);
+  const W = (SESSION || 5) * 60; let empty = 0; for (let s = 0; s + W <= MINUTES * 60; s += W) if (!out.events.some((e) => e >= s && e < s + W)) empty++;
+  results.push({ name: `${name} ${r + 1}`, ...out, gap: +(gap / 60).toFixed(1), empty, errors });
+  console.error(`  ${name} ${r + 1}: done${errors.length ? ' — PAGE ERRORS: ' + errors.join(' | ') : ''}`);
+};
+if (SIM) {
+  // (plain node: the real game on the harness of the node checks, tools/sim/harness.mjs; the child is the same function)
+  const { readFileSync } = await import('node:fs');
+  const { makeGame, hushConsole, pageErrors } = await import('./sim/harness.mjs');
+  hushConsole();
+  const from = process.env.FROM ? JSON.parse(readFileSync(process.env.FROM, 'utf8')) : null;
+  const DT = 1 / 20;
+  let n = 0;
+  for (const name of profilesArg.split(',')) {
+    for (let r = 0; r < RUNS; r++) {
+      const H = await makeGame({ save: from ? JSON.parse(JSON.stringify(from)) : null, seed: 101 + n++, params: 'pace=1' }), G = H.G;
+      window.game = G;
+      const e0 = pageErrors.length;
+      installBot(PROFILES[name], MINUTES, SESSION, SPECIES_N, XP_ADULT, GAME_ORDER);
+      const B = window.__bot;
+      for (let k = 1; !B.done; k++) {
+        G.step(DT); H.clock.t += DT * 1000;
+        if (k % 4 === 0) G.hud.update(4 * DT);
+        if (k % 2000 === 0) await new Promise((res) => setTimeout(res, 0)); // (the page's promises: a module, a picture)
+      }
+      finish(name, r, collect(B, G), pageErrors.slice(e0));
+    }
+  }
+} else {
+if (process.env.FROM) console.warn('note: FROM works with SIM=1 only');
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 for (const name of profilesArg.split(',')) {
   for (let r = 0; r < RUNS; r++) {
     const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
@@ -157,20 +202,15 @@ for (const name of profilesArg.split(',')) {
     // (the species count comes from the game being played, not from this checkout: BASE may serve another one)
     const nSpecies = await page.evaluate(`import('./src/dino/species.js').then((m) => m.SPECIES_IDS.length)`);
     if (nSpecies !== SPECIES_N) console.warn(`note: ${base} plays ${nSpecies} species, this checkout has ${SPECIES_N}: BASE serves another checkout`);
-    await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES}, ${SESSION}, ${nSpecies}, ${XP_ADULT})`);
+    await page.evaluate(`(${installBot.toString()})(${JSON.stringify(PROFILES[name])}, ${MINUTES}, ${SESSION}, ${nSpecies}, ${XP_ADULT}, ${JSON.stringify(GAME_ORDER)})`);
     await page.waitForFunction('window.__bot.done', null, { timeout: (30 + MINUTES * 0.2) * 60000, polling: 1000 } /* (600 minutes of play take about 40 real ones, an hour on a busy machine; 30 took over 13 there) */);
-    const out = await page.evaluate(`({ marks: window.__bot.marks, log: window.__bot.log, events: window.__bot.events, still: Math.round(window.__bot.still ?? 0), trips: window.__bot.trips, games: window.__bot.games, offs: window.__bot.offs, held: window.__bot.held ?? null, alone: window.__bot.alone ?? null,
-      hand: game.coach ? { perMin: Array.from(game.coach.stats.perMin, (x) => x ?? 0), n: Object.entries(game.save.learn ?? {}).filter(([k]) => game.coach.learned(k)).length, bySkill: game.coach.stats.bySkill } : null })`);
-    // the longest stretch without any event, and how many sessions (SESSION minutes, else 5) had none
-    const ev = [0, ...out.events.sort((a, b) => a - b), MINUTES * 60];
-    let gap = 0; for (let i = 1; i < ev.length; i++) gap = Math.max(gap, ev[i] - ev[i - 1]);
-    const W = (SESSION || 5) * 60; let empty = 0; for (let s = 0; s + W <= MINUTES * 60; s += W) if (!out.events.some((e) => e >= s && e < s + W)) empty++;
-    results.push({ name: `${name} ${r + 1}`, ...out, gap: +(gap / 60).toFixed(1), empty, errors });
+    const out = await page.evaluate(`(${collect.toString()})(window.__bot, window.game)`);
     await page.close();
-    console.error(`  ${name} ${r + 1}: done${errors.length ? ' — PAGE ERRORS: ' + errors.join(' | ') : ''}`);
+    finish(name, r, out, errors);
   }
 }
 await browser.close();
+}
 
 const keys = [...new Set(results.flatMap((r) => Object.keys(r.marks).filter((k) => !k.startsWith('@'))))];
 const first = (k) => Math.min(...results.map((r) => r.marks[k] ?? 1e9));
@@ -201,6 +241,11 @@ const perMin = (r, a, b) => { const m = r.hand?.perMin ?? []; let t = 0, n = 0; 
 for (const [a, b] of [[0, 5], [5, 15], [15, 30]]) if (a < MINUTES) console.log(`| hand seconds per minute, minutes ${a}–${b} | ${results.map((r) => perMin(r, a, b)).join(' | ')} |`);
 console.log(`| hand seconds in the busiest minute | ${results.map((r) => Math.max(0, ...(r.hand?.perMin ?? [])).toFixed(1)).join(' | ')} |`);
 console.log(`| skills learned at the end (of ${SKILL_N}) | ${results.map((r) => r.hand?.n ?? '–').join(' | ')} |`);
+// the games (#191; notes/game-loop.md "The games"): the first between the second and the third dinosaur, then one about every
+// 15–30 minutes of play. Minutes of play each came at, and the minutes since the one before
+const gameAt = (r) => GAME_ORDER.map((g) => r.marks['game: ' + g]).filter((x) => x != null);
+console.log(`| games: 2nd hatch → first game → 3rd hatch (min) | ${results.map((r) => `${r.marks['dinosaur 2 hatched'] ?? '–'} → ${r.marks['game: ' + GAME_ORDER[0]] ?? '–'} → ${r.marks['dinosaur 3 hatched'] ?? '–'}`).join(' | ')} |`);
+console.log(`| games: minutes between one and the next | ${results.map((r) => { const t = gameAt(r); return t.length > 1 ? t.slice(1).map((x, i) => (x - t[i]).toFixed(1)).join(', ') : '–'; }).join(' | ')} |`);
 console.log('');
 for (const r of results) for (const l of r.log) console.log(`${r.name} @${l.min} min: ${l.stars} stars on the meter, ${l.gifts} gift boxes, ${l.wishes} wishes answered · ${l.dinos}`);
 if (results.some((r) => r.errors.length)) { console.log('\nPAGE ERRORS'); for (const r of results) for (const e of r.errors) console.log(r.name, e); process.exit(1); }

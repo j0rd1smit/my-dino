@@ -577,6 +577,64 @@ between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
   third toy in a row (after two toys the first missing outfit, decoration or place comes first), so they come two at
   a time. A new game never needs that rule.
 
+**The games** (#191, owner, 30 December 2026: "it should be released between the 2nd and 3rd dino and then roughly every
+15–30 m"; "memory" first; then "who is it, hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the song, connect
+four"; all eight in the first release; "if possible incrementally" for a park that was already playing; "assume he has
+been playing 4 h+ and has multiple dinos"). The eight table games are **a second track beside the gift ladder, not rungs
+in it**: each comes in an ordinary gift box, paid with stars like any box (the box's price goes by its number, as
+before: a game counts as a gift, `giftCount`), but *when* is the play clock's and the park's:
+- **the first game, memory, and with it the table's button**, is in the first gift box that opens once the park has two
+  dinosaurs (`GAME_DINOS`), a park that was already playing too (its next box);
+- **every next one** is due once **15 minutes of play** (`GAME_EVERY`, `save.playT`) have passed since the last game came
+  (`save.gameAt`), **and** at least **two other gifts** (`GAME_GAP`) came after it (the order of `save.unlocked`) while any
+  other gift is still missing. It rides the next box. With nothing else left, only the play clock: the meter waits full
+  (its stars stop at one box's price meanwhile, so a later version never pays a row of boxes) until the next is due.
+- The order: memory, who is it, hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the song, connect four
+  (`GAME_ORDER` in `src/ladder.js`; the gift ids `memory whois hideseek tictactoe jigsaw spotdiff song fourrow`, mapped to
+  the table's own ids by `GAME_GIFTS`). The rule is one pure function, `nextGift(unlocked, { dinos, playT, gameAt })`,
+  which `Game._nextUnlock`, `tools/pace.mjs` and the checks (`tools/save-compat.mjs`) all ask.
+- **Old parks need no migration.** A park from before has no game and no `gameAt`: its next box after the second
+  dinosaur (for his park: the next box) is memory and the table; then the same rule. A park with everything of its day
+  (`allDone`) gets its kept stars cut to one box at its first start, memory in it, then one box each time a game is due
+  and none between; `allDone` is true only once every game is in too (`hasAll`).
+- **What arrives with a game**: the box's reveal shows the game's menu picture on a tile (drawn with one of his
+  dinosaurs), it flies to the games button; the first time the button pops in with the pointing hand (`openUp('games')`,
+  coach skill `table`, learned once he has opened the table twice), a later game pops and glows it again (the hand only
+  while `table` is not learned). The button and the game's picture at the table twinkle until he has picked it (`save.fresh`);
+  at the table's menu a hand on the new game's picture until he has started two games from the menu (`gamePick`). Then
+  the next moment (a nest, a box, a big present) waits a minute, or until he opens the table (`director.holdFor('games')`):
+  a nest landing now would put the table to sleep under the hand (#187).
+- **Measured** (`SIM=1 node tools/pace.mjs 240 2`, the children in node, 30 December 2026; minutes of the session clock).
+  The first game always lands between the second and the third dinosaur; the gaps are 16–22 minutes for the keen child,
+  17–30 for the casual one, 17–34 for one who ignores the wishes (the watcher's are 34–49: hands off, time stands still):
+
+  | | keen 1 | keen 2 | casual 1 | casual 2 | ignoring 1 | ignoring 2 | watcher 1 | watcher 2 |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | 2nd dinosaur | 2.7 | 3.2 | 2.9 | 3.2 | 5.2 | 3.4 | 2.5 | 2.7 |
+  | memory | 3.4 | 3.4 | 3.3 | 3.5 | 6.5 | 4.4 | 2.7 | 9.0 |
+  | 3rd dinosaur | 11.4 | 9.4 | 9.8 | 12.0 | 14.1 | 12.0 | 19.1 | 18.6 |
+  | who is it | 22.7 | 22.4 | 28.0 | 24.0 | 28.8 | 25.9 | 41.0 | 43.2 |
+  | hide and seek | 43.4 | 40.6 | 49.2 | 43.4 | 46.2 | 42.5 | 80.7 | 89.3 |
+  | tic-tac-toe | 60.2 | 59.8 | 66.4 | 72.3 | 69.6 | 65.8 | 114.3 | 137.1 |
+  | jigsaw | 76.3 | 77.5 | 96.0 | 96.8 | 103.1 | 99.7 | 161.6 | 186.0 |
+  | spot the difference | 94.0 | 99.7 | 112.6 | 112.7 | 125.6 | 122.4 | 203.3 | 235.3 |
+  | copy the song | 110.8 | 117.6 | 133.8 | 131.1 | 156.8 | 144.4 | – | – |
+  | connect four | 126.8 | 139.6 | 157.4 | 148.3 | 187.8 | 167.2 | – | – |
+
+  Memory is the second gift box for every child but one (the first box, the binoculars, comes before the second
+  dinosaur; the watcher's second run hatched its second after its second box, so memory was its third), so the hat
+  and its dress-up button move one box later. The children never open the table (pace.mjs does not), so the table's
+  own time is not in these minutes: at the table the play clock stands still, which spaces the games further.
+  A park that was already playing (`SIM=1 FROM=… node tools/pace.mjs 90 1 keen,casual,ignoring`): the "games-catchup"
+  scenario (14 gifts, four dinosaurs) gets memory in its first box (0.4–0.8 minutes), then who is it at 18 / 27 / 18,
+  hide and seek at 35 / 54 / 54, tic-tac-toe at 53 / 80 / 76, the jigsaw at 69 (keen); save-v6 (everything of its day,
+  640 stars) memory at 0.4–0.8, who is it at 17 / 29 / 37, hide and seek at 35 / 54 / 70, tic-tac-toe at 55 / 78, the
+  jigsaw at 74 (keen): one at a time, 16–36 minutes apart, never a row. ("Other gifts" are any: a grown-up's favourite
+  thing and a holiday thing count too, so the ignoring child's who is it came after one gift box and a big present.)
+- Left for later (release.md): the first-game lessons of the games beyond memory, tic-tac-toe, the jigsaw, the song and
+  spot the difference (#196 built those), his levels in the transfer link (decision 7, with #189 step 4), the star cap
+  and the games' own wishes (#217).
+
 **The sights channel** (#109). Fourteen later binocular sights arrive on the play clock (`save.playT`:
 only play mode counts; not night, not time standing still, not a reward, a growing-up show or a
 present on the way). The first at 150 minutes, then gaps that grow from 32 to 45 minutes, so the
@@ -1021,6 +1079,8 @@ with a pop and the pointing hand exactly when its reason is on screen.
 | a dinosaur is grown up | **its favourite thing** (a big present): pond, tall tree, fern patch, sunny rock, mud puddle, roar rock, tall grass, hollow log, wobble-stone, cone heap; it opens the **place** button if that was not there yet | it is grown up and gets its own place | |
 | with its decoration | washing (the Ankylosaurus' mud puddle makes it muddy), watering (a flower bed can droop) | the thing brings its task | |
 | later gift boxes | a toy about every seventh box (trampoline, sandpit, drum, seesaw, big ball, stick, kite, tug rope, frisbee: "The gift ladder's order"), the places, hats and decorations between | | |
+| the first gift box once the park has two dinosaurs | **memory**, the first game, and the **games button** (the purple table beside the binoculars; the hand shows it) | between the second and the third dinosaur (owner, 30 Dec 2026); "The games" above | |
+| 15 minutes of play and two gift boxes after a game | the **next game** in the next gift box (who is it, hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the song, connect four): the games button pops and glows again, the new picture twinkles at the table | about every 15–30 minutes (owner) | |
 | after about 2½ hours of play | **a new thing to find with the binoculars**, one at a time (fourteen, #109; the last five December 2026): the binoculars pop and twinkle until it is found; one that lives elsewhere comes when he plays there | the late game, when the gift boxes thin out, still brings something new; nothing he must do | `SIGHT_DUE` on `playT`: 150, 182, 217, 255, 295, 337, 381, 426, 471, then 521, 576, 636, 701, 771 min |
 
 **Never stuck** (owner: "the progress path is a bit too linear now. That is dangerous in

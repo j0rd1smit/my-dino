@@ -1,8 +1,14 @@
-# Games with the dinosaurs (#157): the lab
+# Games with the dinosaurs (#157): the lab, and the release (#191)
 
-**Status (27 Dec 2026): a lab, not released.** Only in a test slot: `/?try=games` (dev/scenarios.json, id `games`), or a
-copy of a real park with `?slot=<name>&labs=games#s=<link>`. `Game.labOn('games')` is false whenever there is no slot, so
-the child's own park can never show it, whatever a save or the address carries (checked in the full suite, section `games`).
+**Status (30 Dec 2026): released, one game at a time** (#191; the rule and its numbers: `notes/game-loop.md`, "The
+games"; what was decided and what is left: `pt3/release.md`). In his own park the games come in gift boxes: memory (and
+the table's button) in the first box once the park has two dinosaurs, then one game every 15 minutes of play and two
+other gifts, in the owner's order: memory, who is it, hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the
+song, connect four. The table's menu shows the games he has, in the order they came (`Table.games()`).
+**The lab stays**: in a test slot, `/?try=games` (dev/scenarios.json, id `games`), or a copy of a real park with
+`?slot=<name>&labs=games#s=<link>`, the menu has every game at once. `Game.labOn('games')` is false whenever there is no
+slot, so a save or an address asking for the lab outside a slot gets only his own games (`tools/sim/games-release.test.mjs`;
+without a game, no button: `table-ownpark.test.mjs`). Scenarios of the release: `games-first`, `games-catchup`, `his-park`.
 
 ## What is built
 - **The games table** (`src/scenes/table.js`): a scene of its own, mode `table`. The park's buttons go (only the red ✕
@@ -218,16 +224,21 @@ Not built yet (skill.md): the dev panel and log, "played again at once", the opp
 - `sim/`: the critic's simulations.
 - [rewards.md](rewards.md): what the games pay, stars and growth together (#217, a proposal waiting for the owner).
 
-## Release plan (owner, 28 Dec 2026, after the first play test of the lab)
+## Release plan (owner, 28 Dec 2026, after the first play test of the lab; built 30 Dec 2026, #191)
 - **Nothing goes into the real game until the owner has tried it in the lab** (owner, 28 Dec 2026), each game on its own.
+  (30 Dec 2026: "all are ready enough for the 1st release".)
 - **One game at a time, like the places:** the table arrives with its first game around the start of the third dinosaur;
   the later games are spread through the unlock tree, a little on the early side, the easy ones first and the hard ones
-  later (owner, 28 Dec 2026).
+  later (owner, 28 Dec 2026). **Built** (#191) as a second track beside the gift ladder, on the play clock: the first
+  game in the first box once the park has two dinosaurs, then every 15 minutes of play and two other gifts
+  (`notes/game-loop.md`, "The games").
 - **A tutorial for each step**, with the hint engine's hands and no words: the park button beckons the first time (a hand
   on it, as for the binoculars); at the table a hand on the game picture; the first few games of each kind show how to
   play (memory: the dinosaur turns two cards first, slowly, then a hand on a card; tic-tac-toe: a hand on a free square,
   and on the third square of his two in a row the first times). Fades out after a few games of each kind.
-  **Built so far** (#196): who is it's dig (coach skill `dig`: the friend's pawful, then the hand rubs the sand), and
+  **Built so far**: the button's arrival hand and the hand on a new game's picture at the menu (#191: coach skills
+  `table`, learned after two openings, and `gamePick`, after two games started from the menu; the new picture twinkles
+  until picked); (#196) who is it's dig (coach skill `dig`: the friend's pawful, then the hand rubs the sand), and
   memory and tic-tac-toe (their `how(T)`, `games/memory.js` and `games/ttt.js`: on his turn the hand taps a card, or a square, in the middle of the board
   about a second after the turn opens and again calmly while it waits; coach skills `card` and `square`, learned once he
   has done it himself twice: memory's two cards of his first turn, tic-tac-toe's first two marks; the friend's help, the
@@ -256,7 +267,8 @@ Not built yet (skill.md): the dev panel and log, "played again at once", the opp
     copy the song, whose shadow, spot the difference and connect four; the fossil dig to be judged when seen.
 
 ## Open, for the owner's play test
-- Where it comes on the unlock tree, when released: the owner wants it "relatively early, not after many hours".
+- ~~Where it comes on the unlock tree, when released~~: decided 30 Dec 2026 (between the second and the third dinosaur,
+  then about every 15–30 minutes; #191, above).
 - Tic-tac-toe: counted plainly he wins about 40–46 %, draws 27–43 %, loses 18–29 % (the sim counts a draw half).
 - Known: right after the table opens the camera glides for about three seconds, and the watching dinosaurs can still be
   walking out of the picture.

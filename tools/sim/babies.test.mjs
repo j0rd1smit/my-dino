@@ -193,6 +193,7 @@ for (const seed of seeds()) {
     r.gift = H.until(() => G.present?.kind === 'gift' && G.present.prop.landed, 30);
     G.openPresent();
     r.opened = H.until(() => !G.rewards.active && G.mode === 'play' && !G.here.pending, 60);
+    G.director.let('games'); // (the box held memory, the first game: the next moment waits a minute or until he opens the table, #191)
     r.still = { rule: eggRule(G.save), nest: nestAt(G) };
     G.save.areas.snow.pending = null; // (as if he opened the box waiting there)
     r.made = { rule: eggRule(G.save), nest: H.until(() => !!nestAt(G), 15) && nestAt(G) };

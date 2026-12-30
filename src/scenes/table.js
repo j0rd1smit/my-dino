@@ -21,9 +21,11 @@ import { EMOTES } from '../dino/emotes.js';
 import memory from './games/memory.js';
 import ttt from './games/ttt.js';
 import { el } from '../ui/dom.js';
+import { GAME_GIFTS, isGame } from '../ladder.js';
 // Memory and tic-tac-toe come with the table (#181: plugins like the lab's, games/index.js says what a game gives and
-// gets). The lab's own games load only when the table first opens (only in a test slot): a child's game never loads them,
-// and an error in one cannot touch his park (structure review, 28 Dec 2026)
+// gets). The other games load when the table first opens, or (#191) as soon as his park has any game (Game._gamesUp,
+// _gameArrived): a park without one never loads them, and an error in one cannot touch his park (structure review,
+// 28 Dec 2026). In a test slot that asks for the lab, the menu has every game; in his park, the games he has (games())
 const OWN = { memory, ttt };
 let LAB_GAMES = [], PLUGINS = { ...OWN }, labLoad = null;
 /** (exported for the node harness, which loads them once before any game: tools/sim/harness.mjs) */
@@ -38,6 +40,8 @@ const GAMES = ['memory', 'ttt']; // (the order never changes: a child who cannot
 // order (table-ux.md 3: he finds a game by its place; a new game never moves the others of another kind)
 const kindOf = (id) => (!PLUGINS[id] || PLUGINS[id].turns ? 0 : PLUGINS[id].park ? 2 : 1);
 const allGames = () => [...GAMES, ...LAB_GAMES.filter((id) => PLUGINS[id])].map((id, i) => [id, kindOf(id) * 1000 + i]).sort((a, b) => a[1] - b[1]).map(([id]) => id);
+/** The gift id (ladder.js GAME_ORDER: the one `unlocked` and `fresh` carry) of a game of the table. */
+const giftOf = (k) => Object.keys(GAME_GIFTS).find((g) => GAME_GIFTS[g] === k) ?? k;
 const MENU_MAX = 240, MENU_MIN = 72; // px: a menu picture (the grid gives the biggest that fit, never a scroll)
 // (owner, play test 3, 29 Dec 2026: "the auto exits are slightly too fast; only on really long periods without interaction":
 // the menu was 30 s, a game 45 s)
@@ -427,13 +431,14 @@ export class Table {
     }
     if (this.actor) {
       const row = el('div', 'ggames');
-      const ks = allGames();
+      const ks = this.games();
       row.dataset.n = ks.length; // (more than two: smaller pictures, in rows)
+      const fresh = G.save.fresh ?? [];
       for (const k of ks) {
-        const b = el('button', `ggame${k === last ? ' again' : ''}`);
+        const b = el('button', `ggame${k === last ? ' again' : ''}${fresh.includes(giftOf(k)) ? ' new' : ''}`); // (new: a game that came in a box, until he picks it: #191)
         b.dataset.game = k;
         b.append(PLUGINS[k].pic(this));
-        b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this._palm()) return; G.audio.sfx('pop'); this.start(k); });
+        b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this._palm()) return; G.audio.sfx('pop'); G.coach?.done('gamePick'); G.notNew(giftOf(k)); this.start(k); });
         row.append(b);
       }
       this.menu.append(row);
@@ -605,8 +610,43 @@ export class Table {
   /** A dinosaur's picture (a canvas copy, safe to put in the page). */
   dinoPic(sp, seed = 1, stage = 2) { return copy(this.game.icons.dino(sp, seed, stage)); }
 
+  /**
+   * The games on the menu. The lab (a test slot, Game.labOn): every game, by kind. His own park (#191): the games he has,
+   * in the order they came (`unlocked`: a new one always comes last, the others never move; he finds a game by its
+   * place), each once its module is in; an id the table does not know is skipped.
+   */
+  games() {
+    const G = this.game;
+    if (G.labOn('games')) return allGames();
+    return [...new Set(G.save.unlocked.filter(isGame).map((id) => GAME_GIFTS[id]))].filter((k) => PLUGINS[k]);
+  }
+
+  /**
+   * A game's picture, for the gift box it came in and its flight to the button (#191): its menu picture, drawn with one of
+   * the dinosaurs here (a stand-in table: the pictures ask for the one at the table); the table's own picture when its
+   * module is not in (yet).
+   */
+  giftPic(id, redrawn = null) {
+    const P = PLUGINS[GAME_GIFTS[id] ?? id], G = this.game, a = G.actors.find((x) => !x.removed && !x.asleep) ?? G.actors.find((x) => !x.removed) ?? null;
+    let pic = null;
+    try { if (P && a) pic = P.pic(Object.create(this, { actor: { value: a } })); } catch (e) { console.warn('games: a picture', e); }
+    pic ??= this.menuPic();
+    // (on a tile like the menu's button: a picture of white lines would vanish against the sky)
+    const c = document.createElement('canvas'); c.width = c.height = 224;
+    const g = c.getContext('2d');
+    const paint = () => {
+      g.clearRect(0, 0, 224, 224);
+      g.fillStyle = '#3d6b8f'; g.strokeStyle = '#fff'; g.lineWidth = 10;
+      g.beginPath(); g.roundRect?.(8, 8, 208, 208, 46); g.fill(); g.stroke();
+      try { g.drawImage(pic, 16, 16, 192, 192); } catch { /* (not drawable: the tile alone) */ }
+    };
+    paint();
+    G.after(0.5, () => { paint(); redrawn?.(); }); // (a picture may finish later: tic-tac-toe's footprint is an image)
+    return c;
+  }
+
   start(k) {
-    if (!this.actor || !allGames().includes(k)) return; // (a lab game not loaded yet: nothing, never another game)
+    if (!this.actor || !this.games().includes(k)) return; // (a lab game not loaded yet, or not his: nothing, never another game)
     if (PLUGINS[k]?.park) { const a = this.actor, rec = this._rec(k), G = this.game; G.closeTable(); PLUGINS[k].play(G, a, rec); return; } // (a game played in the park: the table closes, games/hide.js)
     const G = this.game, m = this._rec(k);
     this.rec = m; // (cleaned once here: the end and leaving move this same object, never a fresh copy)
@@ -1143,7 +1183,7 @@ export class Table {
   get state() {
     return { via: this.via, kind: this.kind, actor: this.actor?.data.id ?? null, turn: this.turn, busy: !!this.busy, phase: this.root?.dataset.phase,
       last: this.last ?? null, games: this.game.save.games ?? null,
-      lab: this.plugin && this.g ? this.plugin.state(this) : null, all: allGames(), kinds: Object.fromEntries(allGames().map((id) => [id, kindOf(id)])),
+      lab: this.plugin && this.g ? this.plugin.state(this) : null, all: this.games(), kinds: Object.fromEntries(this.games().map((id) => [id, kindOf(id)])),
       mood: this.actor?.mood ?? null, felt: this.felt?.log ?? [], moveNo: this.moveNo ?? 0, itLost: this.itLost ?? 0,
       solo: this.solo, locked: !!this.locked, rung: this.rung ?? null, lastSig: this.lastSig ?? null,
       sig: this._sig ? { active: +this._sig.active.toFixed(2), right: this._sig.right, wrong: this._sig.wrong, hints: this._sig.hints, done: this._sig.done, total: this._sig.total, taps: this._sig.taps.length } : null };

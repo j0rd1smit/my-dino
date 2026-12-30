@@ -3030,3 +3030,22 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   with `STAGE.travel` not waiting for `growing`: a growth started during the iris loses its show. New things on the
   play clock: ask "under a sheet?" and "during a trip?".
 
+
+## The games' release: a second track by time, not rungs (#191, 30 Dec 2026)
+
+- The owner answered in minutes ("between the 2nd and 3rd dino, then roughly every 15–30 m"), and the proposal had
+  rungs. A rung's minute differs three-fold between a keen and an ignoring child, and the ladder grows: a track paced
+  by the play clock plus a count of other gifts (`nextGift` in `src/ladder.js`) gives the asked minutes for every child
+  and every old park with one rule, no migration and one optional saved number (`gameAt`). When the owner's words are
+  about time, look for a rule on `playT`, not a place in a list.
+- A pure function for "what comes next" pays three times: `_nextUnlock`, `pace.mjs` and the save checks ask the same
+  one, so save-compat can play a park at every depth of the ladder in milliseconds (15 mutants, all caught there).
+- Named holds in the director (`holdFor(why)`, `let(why)`): a hold "until he does X, at most N s" needs a name to be let
+  go early; `hold(sec)` alone cannot be shortened. A test that waits for the next moment after a box (places.test.mjs's
+  nest in the snow) must allow that minute: its box now held memory.
+- `SIM=1 node tools/pace.mjs` is the old trick of the two babies' review (installBot on the harness) made a mode of the
+  tool: 240 minutes of play in about a minute and a half a child, seeded. The hooks must be registered before the first
+  game module loads (`src/ladder.js` now imports `world/items.js`, so three.js comes in with it).
+- `allDone` used to mean "nothing to give now". With a track on a clock, "nothing now" and "nothing ever" differ: a park
+  waiting for its next game is not done, and its stars must stop at one box's price meanwhile, or a later version (whose
+  start trusts `allDone` to cut them) would pay a row of boxes.

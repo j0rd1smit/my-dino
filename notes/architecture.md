@@ -115,7 +115,9 @@ One answer to "is the stage free?", and the big moments worked out from the save
   waits `PAUSE` (5 s; a nest sent elsewhere was followed by a box 0.5 s later in the review). The old call sites
   became pauses: `hold(2.5)` after the start, `hold(1.5)` after a trip or the first touch after time stood still,
   `hold(1)` after every star (the box flies once the star is in the meter), `hold(1.6)` after a growing-up show,
-  `hold(3)` after a gift's scene, `hold(3.5)` in the morning.
+  `hold(3)` after a gift's scene, `hold(3.5)` in the morning. A **named hold** can be let go early: `holdFor(why, sec)`
+  and `let(why)` (`held()` asks); a games box holds the next moment 60 s, `holdFor('games', 60)`, and `openTable` lets it
+  go (#191: a nest landing under the hand would put the table's button to sleep, #187). Holds are not saved.
 - **Logic on game time**: `hud.flyStar` and `hud.flyPresent` are pictures; the present's landing is
   `G.after(1.7, _presentArrived)`, which still lands it only in the park (else it waits in the save). The present's
   picture waits at its end point until the game takes it away (`flyPresent` returns that function; at most 8 s): on a
@@ -237,6 +239,7 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
   sights: [sight ids], sightAt, // the later sights that have arrived (LATER_SIGHTS order) and the playT of the last (#109, optional, no version)
   eggAt, twoBabies?,            // the playT of the last hatch (the late eggs' wait); the park keeps two babies (#186: only true; both optional, no version)
+  gameAt?,                      // the playT the last game came at (#191, ladder.js gameDue; optional, no version, not in the link)
   settings: { lang, sound, music, voice, mic, ouch, poop, sideways }, t /* ms timestamp */, w /* id of the write: two copies of the game, below */,
   dinos: [{ id, sp, seed, xp, area, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster, shown?, babyAt? }] }
 ```
@@ -249,6 +252,14 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   `twoBabies` (`Game._checkMeter` sets it when it sends a second-baby nest, eggRule `'second'`; never because two
   happen to be babies, which old saves have) is kept only as `true`. Both are in `keepUnknown`'s SKIP (this copy checks them itself); an older copy keeps them as unknown
   fields (#117) and plays the park by its own rule (no nest while anybody is a baby).
+
+- `gameAt` (optional, #191) = the `playT` the last game (ladder.js `GAME_ORDER`) came at: the next waits `GAME_EVERY`
+  minutes of play after it (and `GAME_GAP` other gifts, read from the order of `unlocked`). `Game._gameArrived` sets it;
+  `sanitize` keeps only a finite number, put within 0 … `playT`; it is in `keepUnknown`'s SKIP. A save without it (from
+  before the games, or from a transfer link, which does not carry it) waits for nothing: its next game comes with the
+  next box the gift rule allows. The games themselves are ids in `unlocked` (in `LINK_IDS`), the table's button is
+  `open.games` (`OPEN_KEYS`); an older copy that writes the save back drops `open.games` (it does not know the key) and
+  keeps the rest, and `Game._gamesUp` puts the flag back at the next start, quietly.
 
 - `shown` (optional, #40) = the stage he has seen the dinosaur at. `Game.reward` writes it (the
   old stage) when xp crosses a stage, before the 1.4 s wait and the show; `Actor.growTo` writes
@@ -2002,7 +2013,8 @@ least 44 px high.
 
 A new game shows the star meter, the gear and the food button (why and when: `notes/game-loop.md`,
 "When things arrive"). `save.open` holds the buttons that have arrived (`OPEN_KEYS` in
-`src/engine/save.js`: food, visit, toys, night, look, dress, place, album, call, wash, whistle; `call` is kept but has no button since #52).
+`src/engine/save.js`: food, visit, toys, night, look, dress, place, album, call, wash, whistle, games; `call` is kept but has no button since #52;
+`games`, the games table's button, comes with the first game, #191, and shows only while he has a game: `Game.gamesOn()`).
 
 - `Game.opened(key)` asks; `Game.openUp(key)` sets the flag and queues the key in
   `game.arrivals`. `Game.step` hands one arrival every 1.6 s to `hud.arrive(key)`, but only while

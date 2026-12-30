@@ -9,8 +9,7 @@ import { Beds } from './world/beds.js';
 import { Actor, WATCH_OUT } from './dino/actor.js';
 import { stageForXp, XP_KID } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
-import { UNLOCK_ORDER, FIRST_LADDER, boxPrice } from './ladder.js';
-const LADDER_SET = new Set(UNLOCK_ORDER);
+import { UNLOCK_ORDER, FIRST_LADDER, boxPrice, giftCount, nextGift, hasAll, isGame } from './ladder.js';
 import { OUTFITS, STARTER_OUTFITS, applyOutfit, outfitGlow } from './dino/outfits.js';
 import { Squabble } from './dino/care.js';
 import { Together } from './dino/together.js';
@@ -34,7 +33,7 @@ import { holidayDue, holidayBoxed, boxOf } from './holidays.js';
 import { Visit } from './scenes/visit.js';
 import { Learning } from './dino/learn.js';
 import { Lookout } from './scenes/lookout.js';
-import { Table } from './scenes/table.js';
+import { Table, loadLab } from './scenes/table.js';
 import { SLOT } from './engine/slot.js';
 import { Sights } from './world/sights.js';
 import { Visitors } from './world/visitors.js';
@@ -381,9 +380,12 @@ export class Game {
       // pace; without this a meter of 1,000 stars would hand out fifty boxes in a row, #112. Only then: stars earned
       // while a box waited unopened, or in a close-up, are his (review). allDone is new: a save from before it counts
       // as "everything" when it had the first ladder's 24 things: FIRST_LADDER, frozen, since the ladder was reordered, #143.)
+      // (the games, #191: a park with everything gets one box when the first game is due, then one each time the next is
+      // due; allDone says that every game is in too: ladder.js hasAll)
       const done = this.save.allDone ?? FIRST_LADDER.every((u) => this.save.unlocked.includes(u));
       if (done && this._nextUnlock() && this.save.stars > this.starsNeeded) this.save.stars = this.starsNeeded;
-      this.save.allDone = !this._nextUnlock();
+      this.save.allDone = hasAll(this.save.unlocked);
+      this._gamesUp();
       this.persist();
       this.director.hold(2.5); // (what waits in the save lands a moment after the start: engine/director.js)
       this.after(1, () => this._whistleDue()); // (an older park: the whistle comes once there is somebody elsewhere)
@@ -696,7 +698,7 @@ export class Game {
 
   // --------------------------------------------------------------- rewards
   /** The next box's price (ladder.js `boxPrice`: the usual steps, then slowly more after the 60th gift). */
-  get starsNeeded() { return boxPrice(this.save.rewards, this.save.unlocked.filter((u) => LADDER_SET.has(u)).length); }
+  get starsNeeded() { return boxPrice(this.save.rewards, giftCount(this.save.unlocked)); }
 
   /** Has this button arrived yet? (The bar grows with the child: notes/game-loop.md.) */
   opened(key) { return !!this.save.open[key]; }
@@ -849,18 +851,25 @@ export class Game {
   }
 
   /**
-   * What the next gift box holds (null: everything is unlocked. Then a full meter sends nothing, owner: no box with nothing in it).
-   * The first id of the ladder he has not got; but never a third toy in a row (#143): when his last two gifts were toys
-   * (`unlocked` is in the order they came) the first missing outfit, decoration or place comes first. A new game never
-   * needs that (no two toys stand side by side in the ladder); a park from before the reorder catches up on the toys it
-   * missed two at a time.
+   * What the next gift box holds (null: nothing to give now. Then a full meter sends nothing, owner: no box with nothing in it).
+   * A game when one is due (#191: the first once the park has two dinosaurs, every next one after 15 minutes of play and
+   * two other gifts), else the first id of the ladder he has not got, never a third toy in a row (#143). The rule itself:
+   * ladder.js `nextGift` (pure; a test may call this with only `{ save: { unlocked } }`: the ladder alone).
    */
   _nextUnlock() {
-    const U = this.save.unlocked, missing = UNLOCK_ORDER.filter((u) => !U.includes(u));
-    if (!missing.length) return null;
-    const toy = (u) => TOY_IDS.includes(u);
-    if (toy(missing[0]) && U.length >= 2 && toy(U[U.length - 1]) && toy(U[U.length - 2])) return missing.find((u) => !toy(u)) ?? missing[0];
-    return missing[0];
+    const S = this.save;
+    return nextGift(S.unlocked, { dinos: S.dinos?.length ?? 0, playT: S.playT ?? 0, gameAt: S.gameAt ?? null });
+  }
+
+  /**
+   * The games he has (#191): the table's button is there once any game is (a save an older copy of the game wrote back
+   * keeps the game ids but drops the button's flag: it comes back here, quietly, no hand), and the games' own modules
+   * load (src/scenes/games/; memory and tic-tac-toe come with the table).
+   */
+  _gamesUp() {
+    if (!this.save.unlocked.some(isGame)) return;
+    if (!this.save.open.games) { this.save.open.games = true; this.hud.refreshOpen(); this.persistSoon(); }
+    loadLab();
   }
 
   /**
@@ -936,8 +945,14 @@ export class Game {
       return;
     }
     if (this._holidayGift()) return; // the week round a holiday: a box in its colours, outside the ladder (no stars involved, src/holidays.js)
-    // (everything unlocked: no gift box. The stars stay in the meter, so a later version with new things pays one box: Game.start)
-    if (!this._nextUnlock()) { this.save.allDone = true; return; }
+    // (nothing to give now: no gift box. The stars stay in the meter, so a later version with new things pays one box: Game.start.
+    // With only games left (#191), the meter waits full until the next is due: one box then. Its stars stop at one box's
+    // price meanwhile: allDone is not set yet, so a later version's start would not cut a pile of them, and pay a row of boxes)
+    if (!this._nextUnlock()) {
+      if (hasAll(this.save.unlocked)) this.save.allDone = true;
+      else if (this.save.stars > this.starsNeeded) this.save.stars = this.starsNeeded;
+      return;
+    }
     if (this.save.stars < this.starsNeeded) return;
     const kind = 'gift'; // (a new dinosaur is not bought with stars: see _eggDue)
     const pending = { kind, sp: [] };
@@ -1083,6 +1098,7 @@ export class Game {
   applyUnlock(id) {
     if (!id) { this.party(); return; }
     if (!this.save.unlocked.includes(id)) this.save.unlocked.push(id);
+    if (isGame(id)) { this._gameArrived(id); return; }
     if (OUTFITS[id] || TOY_IDS.includes(id) || DECOR_IDS.includes(id)) { // new to him: in front of its pocket with a twinkle, until he has used it (#106)
       this.save.fresh = [id, ...(this.save.fresh ?? []).filter((x) => x !== id)].slice(0, 12);
       this.after(2.4, () => this.hud.flyNew(id, OUTFITS[id] ? this.icons.outfit(id) : DECOR_IDS.includes(id) ? this.icons.decor(id) : id === 'bubbles' || id === 'music' ? null : this.icons.item(id)));
@@ -1118,6 +1134,25 @@ export class Game {
       for (const a of this.actors) if (!a.asleep && !a.busy) a.play('cheer');
       this.after(0.8, () => this.useItem(id, null, null, true));
     }
+    this.persist();
+  }
+
+  /**
+   * A game came out of the box (#191): its picture flies to the games button (the first one: the button arrives with the
+   * pointing hand, as the binoculars did; a later one: the button pops and glows again, the hand only until he has opened
+   * the table twice, coach skill `table`), the picture twinkles at the table until he has picked it (`save.fresh`), and the
+   * play clock of the next game starts (`save.gameAt`). Then the next moment waits a minute, or until he opens the table:
+   * a nest or a box landing now would put the table to sleep under the hand (#187; release.md "Guard the first moment").
+   */
+  _gameArrived(id) {
+    const S = this.save;
+    S.gameAt = S.playT ?? 0;
+    S.fresh = [id, ...(S.fresh ?? []).filter((x) => x !== id)].slice(0, 12);
+    if (!this.openUp('games') && !this.arrivals.includes('games')) this.arrivals.push('games'); // (already there: it pops in again, the glow)
+    loadLab();
+    for (const a of this.actors) if (!a.asleep && !a.busy) { a.faceCamera(); a.play('cheer'); }
+    this.after(2.4, () => this.hud.flyNew(id, this.table.giftPic(id)));
+    this.director.holdFor('games', 60);
     this.persist();
   }
 
@@ -1818,10 +1853,15 @@ export class Game {
     return url.includes(name) || (Array.isArray(this.save.labs) && this.save.labs.includes(name));
   }
 
-  // ------------------------------------------------------------ the games table (#157, a lab)
+  // ------------------------------------------------------------ the games table (#157; released #191)
+  /** Is the table his? In a test slot that asks for the lab (every game), or once a gift box brought him a game (#191). */
+  gamesOn() { return this.labOn('games') || (this.opened('games') && this.save.unlocked.some(isGame)); }
+
   /** a: who plays (from the close-up: that one); null: he picks at the table (the park's button). */
   openTable(a = null, via = 'park') {
-    if (!this.labOn('games') || this.mode === 'table' || !this.director.free('table') || this.night) return false;
+    if (!this.gamesOn() || this.mode === 'table' || !this.director.free('table') || this.night) return false;
+    this.director.let('games'); // (the hold after a games box: he found the table, the next moment may come)
+    if (via === 'park') this.coach.done('table');
     if (a && (a.asleep || a.removed)) a = null;
     if (this.mode === 'visit') this.closeVisit();
     if (this.mode === 'look') this.closeLook();

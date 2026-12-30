@@ -1,6 +1,8 @@
 # Releasing the games into the real game (play test 3, IX; #191)
 
-**Status: a proposal (29 Dec 2026), nothing built.** For the owner (the decisions are at the end) and the builder.
+**Status: decided 30 Dec 2026, the core built (#191): see "Decided, and what was built" just below.** The rest of
+this note is the proposal of 29 Dec 2026 as it was; where the owner's answers changed it, the section below says so.
+For the owner (the decisions are at the end) and the builder.
 Written from `notes/games/README.md` ("Release plan"), `playtest-3.md` IX, `notes/game-loop.md` ("When things arrive",
 "The gift ladder's order", "Making it last longer"), `src/ladder.js`, `Game._nextUnlock`, `src/engine/save.js`,
 `src/ui/coach.js`, `src/scenes/table.js` and the games' own notes. The numbers come from the real game played in node
@@ -14,7 +16,46 @@ game, and in the case of my nephew he should not unlock them all in one go simpl
 Also the tutorials should make sense for that backwards-compatible release." And: "They are not filler; they should
 come in the first 20 to 60 %, I think."
 
-## The recommendation
+## Decided, and what was built (30 Dec 2026)
+
+The owner's answers (section 8): "0) i cannot give you that just assume he been play 4h+ and has mutliple dinos 1) i
+don't care about the exact location but it should be release btween 2nd and 3th dino and the roughy every 15-30m
+2) memory 3) who is it, hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the song, connect four 4) all are
+ready enough for the 1st release 5) if possible incrementally i leave it up to you 6) if possible yes 7) yes smart add it
+8) yes fine".
+
+What that changed: **the games are not rungs of the ladder** (the recommendation's point 1 and step 1 of section 6). An
+answer by time ("between the 2nd and 3rd dino, then roughly every 15–30 m") fits a second track beside the ladder,
+paced by the play clock, better than fixed rungs (whose minutes differ three-fold between children). Each game still
+comes in an ordinary gift box (answer 8), paid with stars, the box's price by its number as before. The rule as built
+(`src/ladder.js`, `nextGift`; numbers in `notes/game-loop.md`, "The games"):
+- the first game, **memory** (answer 2), with the table's button, is in the first gift box that opens once the park
+  has two dinosaurs; in every pace child it landed between the second and the third (2.7–9.0 minutes of play);
+- every next one, in the owner's order (answer 3, all eight: answer 4), once 15 minutes of play have passed since the
+  last game came (`save.gameAt`, a new optional field, no version, not in the link) **and** two other gifts came after
+  it while any other gift is missing (answer 6); it rides the next box. Measured gaps 16–34 minutes;
+- a park that was already playing (answers 0 and 5): no migration; its next box is memory, then the same rule, so it
+  gets them one at a time like a new park, never in a row. A park with everything: one box each time a game is due,
+  none between; the meter waits full (answer 5, "incrementally": the second option of decision 5, with the same 15
+  minutes instead of 20).
+
+**Built** (section 6, adjusted): step 1 as the second track above (`GAME_ORDER`, `GAME_GIFTS`, `GAME_DINOS` 2,
+`GAME_EVERY` 15, `GAME_GAP` 2, `nextGift`, `hasAll`, `giftCount`); step 2 without the per-game tutorial skills (only
+`table` and `gamePick` appended to `SKILL_IDS`; `games` to `OPEN_KEYS`; the eight ids to `LINK_IDS`; `gameAt`
+sanitized to a number within 0 … playT); step 3 (`applyUnlock` → `_gameArrived`: `fresh`, `gameAt`, the flight, the
+button's arrival or its glow again, a cheer, the director's named hold `holdFor('games', 60)` let go by `openTable`;
+`_gamesUp` at the start heals the button's flag and loads the games' modules; `gamesOn()` = the lab or a game he has;
+`allDone` only with every game in; the waiting meter capped at one box's price); step 4 without `T.teach` and the
+per-game lessons (the menu: `Table.games()`, his games in the order they came, the lab all; `giftPic`; the twinkle
+`.ggame.new`; `gamePick` and `notNew` on a pick); steps 5, 6 and 7 (the coach's `gamePick` cue: a hand on the new
+picture at the menu, his own park only); step 9 (`save-compat.mjs`'s pure checks, `tools/sim/games-release.test.mjs`,
+`pace.mjs` with `SIM=1`, `FROM=` and a mark per game; the scenarios `games-first`, `games-catchup`, `his-park`); step 10.
+
+**Not built yet**: step 8, the first-game lessons (section 3) of who is it (beyond its dig), hide and seek and connect
+four, and "one hand on a new game's picture even when `gamePick` is learned" (the twinkle carries it); answer 7, his
+levels and mark in the transfer link (a follow-up with #189 step 4); the star cap and the games' own wishes (#217).
+
+## The recommendation (29 Dec 2026, before the answers)
 
 1. **Every game is one rung of the gift ladder: a gift box.** Eight rungs, inside 20–60 % of the new 98-rung ladder,
    the easiest first, never next to a toy, a place or another game:
@@ -371,7 +412,9 @@ dinosaurs (many wishes, many stars): that is still one new game every two or thr
 
 ## 6. What to build
 
-In this order; each step keeps `main` playable (an empty games list is today's game).
+In this order; each step keeps `main` playable (an empty games list is today's game). (30 Dec 2026: built as said in
+"Decided, and what was built" at the top; steps 1 and 9's rungs and catch-up became the play-clock track, step 8 and
+the per-game skills of step 2 are still to do.)
 
 1. **`src/ladder.js`**: the eight ids in `UNLOCK_ORDER` at rungs 22, 26, 31, 35, 40, 45, 50, 58 (for a wave, only the
    ready ones; the others' rungs stay free); `GAME_GIFTS` (gift id → the table's game id: `tictactoe → ttt`,

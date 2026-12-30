@@ -152,6 +152,14 @@ first session).
   head where the camera draws it, the dressed card's pixels, the sounds, the menu and boards on a phone and a tablet,
   the rings row's place and hide and seek's buttons; `smoke-games-connect4.mjs` keeps the drawn counters and badge
   (the games section: 53 s with connect four). `tools/skill-sim.mjs` runs in `npm run check`, not here.
+  - The games' release (#191, 30 Dec 2026): the rule alone in `npm run check` (`tools/save-compat.mjs`: the order, the
+    ids, a park at every depth of the ladder with and without time passing, a park with everything, one dinosaur, the
+    prices, `gameAt`; 15 mutants, all caught) and the real game in `tools/sim/games-release.test.mjs` (12 checks, about
+    20 s; no test slot in its process, so the lab can never be on: memory and the button with the hand, the minute's
+    hold, the menu with one twinkling picture and its hand, the next game's two gates, one dinosaur, every old fixture,
+    an older copy's save, the lab outside a slot, the link, a park with everything, reloads, the night; 21 mutants, all
+    caught). `SIM=1 node tools/pace.mjs` plays pace.mjs's children in node (about ten times quicker; `FROM=save.json`
+    starts from a park); its "hand seconds" count mostly the hands on the park's own things (node has no layout for the buttons).
   - The pointing hand (29 Dec 2026): `tools/sim/coach.test.mjs` (16 checks), `coach-feed.test.mjs` (10) and
     `coach-screens.test.mjs` (21), each check failing on a mutant of its rule (48 mutants, none survived) and passing
     on 10 seeds (about 11 s in `run.mjs` at 3 seeds). `tools/smoke-coach.mjs` went from 492 to 185 lines and from 44 to

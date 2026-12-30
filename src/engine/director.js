@@ -73,6 +73,7 @@ export class Director {
     this.game = game;
     this.t = 0;
     this.holdUntil = 0; // (game time) no moment before then
+    this.holds = {}; // why → (game time) a hold of its own, let go early with let(why): after a games box (#191)
     this.ticks = 0; // (tests)
   }
 
@@ -90,12 +91,18 @@ export class Director {
   /** No moment for the next `sec` game seconds (a moment already owed waits; it is never lost: it is in the save). */
   hold(sec) { this.holdUntil = Math.max(this.holdUntil, this.game.time + sec); }
 
+  /** The same, under a name that can let it go early (`let`): a games box holds the next moment until he opens the table (#191). */
+  holdFor(why, sec) { this.holds[why] = Math.max(this.holds[why] ?? 0, this.game.time + sec); }
+  let(why) { delete this.holds[why]; }
+  /** Is a named hold still on? */
+  held() { for (const [k, t] of Object.entries(this.holds)) { if (this.game.time < t) return true; delete this.holds[k]; } return false; }
+
   /** Once per Game.step: now and then, a moment that is owed and may come, comes. */
   update(dt) {
     if ((this.t -= dt) > 0) return;
     this.t = TICK;
     const G = this.game;
-    if (G.time < this.holdUntil || !this.free('moment')) return;
+    if (G.time < this.holdUntil || this.held() || !this.free('moment')) return;
     this.ticks++;
     const before = this._sig();
     G._checkMeter();

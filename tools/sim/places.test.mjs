@@ -42,7 +42,7 @@ for (const seed of seeds()) {
     const a = G.actors.reduce((m, x) => (x.data.xp < m.data.xp ? x : m)); a.data.xp = 19.95; G.reward(a, 'test', 1, 0);
     const sent = H.until(() => !G.growShow && G.save.areas.beach?.pending?.kind === 'egg', 90);
     H.step(0.8); // (the nest flies into its window)
-    const one = where(G), next = G._nextUnlock();
+    const one = where(G), next = G._nextUnlock.call({ save: { unlocked: G.save.unlocked } }); // (the ladder's own next: a park of four gets memory first, the games' track, #191)
     R.one.push({ seed, sent, before, one, next, beach: G.save.unlocked.includes('beach') });
     const tapped = tapWin(H, 'beach');
     H.until(() => G.save.area === 'beach' && !G.travelling, 20);
@@ -84,7 +84,7 @@ for (const seed of seeds()) {
     const box = H.until(() => G.present?.kind === 'gift' && G.present.prop.landed, 30);
     G.openPresent();
     H.until(() => !G.rewards.active && G.mode === 'play', 120);
-    const nest = H.until(() => G.save.area === 'snow' && G.here.pending?.kind === 'egg', 30);
+    const nest = H.until(() => G.save.area === 'snow' && G.here.pending?.kind === 'egg', 90); // (the box held memory, the first game: the next moment waits a minute, or until the table opens, #191)
     R.nest.push({ seed, box, nest, room: roomOk(G), at: where(G) });
   });
 

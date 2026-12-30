@@ -15,6 +15,7 @@ import { qrcode } from '../../vendor/qrcode.mjs';
 import { photoOf, allPhotos, setPhotos, clearPhotos } from '../engine/photos.js';
 import { isPhone, canFullscreen, holdToAct, HOLD_RING, toggleFullscreen, isFullscreen } from '../engine/screen.js';
 import { ARRIVE_SKILL } from './coach.js';
+import { isGame } from '../ladder.js';
 import { el } from './dom.js';
 
 /** The picture of each game in the close-up's play row. */
@@ -95,7 +96,7 @@ export class Hud {
     // binoculars: the view narrows to a pair of field glasses (scenes/lookout.js)
     this.lookBtn = el('button', 'round small look', svgIcon('binoculars'));
     onPress(this.lookBtn, () => (this._rested(this.lookBtn) || game.toggleLook()));
-    // the games table (#157, a lab: only in a test slot): a button beside the binoculars opens it; he picks who plays there
+    // the games table (#157; #191: it arrives with the first game, Game.gamesOn): a button beside the binoculars opens it; he picks who plays there
     this.gamesBtn = el('button', 'round small games');
     this.gamesBtn.hidden = true;
     onPress(this.gamesBtn, () => (this._rested(this.gamesBtn) || game.openTable(null, 'park')));
@@ -282,8 +283,6 @@ export class Hud {
   /** Rebuild every picture that depends on the save (after unlocks, growth, language…). */
   refresh() {
     const G = this.game, I = G.icons;
-    this.gamesBtn.hidden = !G.labOn?.('games'); // (#157, a lab)
-    if (!this.gamesBtn.hidden && !this.gamesBtn.firstChild) this.gamesBtn.append(G.table.menuPic());
     const food = el('canvas'); food.width = food.height = 192;
     const g = food.getContext('2d');
     g.drawImage(I.item('fern'), 0, 4, 124, 124);
@@ -309,7 +308,7 @@ export class Hud {
   }
 
   /** The button that belongs to a key of the release schedule (save.js OPEN_KEYS). */
-  _openBtn(key) { return key === 'look' ? this.lookBtn : key === 'album' ? this.albumBtn : key === 'whistle' ? this.whistle : key === 'call' ? null : this.cats[key === 'night' ? 'sleep' : key]; }
+  _openBtn(key) { return key === 'look' ? this.lookBtn : key === 'album' ? this.albumBtn : key === 'whistle' ? this.whistle : key === 'games' ? this.gamesBtn : key === 'call' ? null : this.cats[key === 'night' ? 'sleep' : key]; }
 
   /**
    * Only the buttons that have arrived are there: the ledge grows with the child. A tile that
@@ -321,6 +320,8 @@ export class Hud {
     this.refreshNew();
     for (const key of OPEN_KEYS) { const b = this._openBtn(key); if (b && key !== 'visit') b.hidden = !G.opened(key); }
     this.cats.dress.hidden = !G.opened('dress') || !G.outfitsOwned.length;
+    this.gamesBtn.hidden = !G.gamesOn?.(); // (the lab in a test slot, or a game he has: #191)
+    if (!this.gamesBtn.hidden && !this.gamesBtn.firstChild) this.gamesBtn.append(G.table.menuPic());
     this._ledge();
     this.refreshVisit();
     this.refreshWater();
@@ -1096,6 +1097,7 @@ export class Hud {
     const nw = G.mode === 'visit' ? this._trickNew(G.visit?.actor) : null; // (a trick it has just learned: until it has been done once, #108)
     this.cats.play?.classList.toggle('new', !!nw);
     this.lookBtn.classList.toggle('new', !!G.sights?.unseen().length); // (a later sight has arrived and is not found yet, #109)
+    this.gamesBtn.classList.toggle('new', F.some(isGame)); // (a game came and he has not picked it at the table yet, #191)
     if (this.open) for (const b of this.pocket.querySelectorAll('.item')) b.classList.toggle('new', this.open === 'play' && TRICKS.includes(b.dataset.id) ? b.dataset.id === nw : F.includes(b.dataset.id));
   }
 
@@ -1122,7 +1124,7 @@ export class Hud {
    * tile it lives in (outfits: the door, the close-up is where dress-up is), which pops: "the new thing lives in there".
    */
   flyNew(id, pic, from = null) {
-    const G = this.game, tile = TRICKS.includes(id) ? this.door : G.decorOwned.includes(id) ? this.cats.place : G.toysOwned.includes(id) ? this.cats.toys : this.door; // (a trick: from the dinosaur to the door, #108)
+    const G = this.game, tile = TRICKS.includes(id) ? this.door : isGame(id) ? this.gamesBtn : G.decorOwned.includes(id) ? this.cats.place : G.toysOwned.includes(id) ? this.cats.toys : this.door; // (a trick: from the dinosaur to the door, #108; a game: to the table's button, #191)
     const r = tile?.getBoundingClientRect();
     this.refreshNew();
     if (!r?.width || !pic) return;

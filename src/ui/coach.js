@@ -58,9 +58,11 @@ export const SKILLS = {
   spot: { need: 2, gaps: [0, 8, 12, 16, 24] }, // (spot the difference: tap where they differ, after 5 s of looking; learned after two found, #196)
   card: { need: 2, gaps: [1, 6, 10, 15, 20] }, square: { need: 2, gaps: [1, 6, 10, 15, 20] }, // (memory: turn a card; tic-tac-toe: tap a square; the table's first games, #196)
   jigsaw: { need: 2 }, // (the jigsaw: a glide from a piece to its place, until he has dragged two in; #196)
+  table: { need: 2 }, // (the games button, with the first game: learned once he has opened the table twice, #191)
+  gamePick: { need: 2, gaps: [1.5, 8, 15, 25, 40] }, // (the table's menu: a hand on the new game's picture, until he has started two games from it, #191)
 };
 /** The skill a new button's arrival teaches (Hud.arrive). */
-export const ARRIVE_SKILL = { food: 'feed', toys: 'toys', night: 'moon', look: 'look', place: 'place', album: 'album', whistle: 'whistle', dress: 'door', visit: 'door' };
+export const ARRIVE_SKILL = { food: 'feed', toys: 'toys', night: 'moon', look: 'look', place: 'place', album: 'album', whistle: 'whistle', dress: 'door', visit: 'door', games: 'table' };
 
 export class Coach {
   constructor(game) {
@@ -481,6 +483,14 @@ const CUES = [
   (G, C) => {
     if (G.mode === 'play' && G.garden?.thirsty && !G.garden.pour && !G.hud.can.hidden) C._want('water', { key: 'water', at: G.hud.can });
   },
+  // the games table's menu (#191): a hand on the picture of a game that came in a box and has not been picked yet (it
+  // twinkles), else on the first one, until he has started two games from the menu. In his own park: the lab is a lab
+  (G, C) => {
+    const T = G.table;
+    if (G.mode !== 'table' || !T?.root || T.kind || T.root.dataset.phase !== 'menu' || G.labOn?.('games')) return;
+    const b = T.root.querySelector('.ggame.new') ?? T.root.querySelector('.ggame');
+    if (b) C._want('gamePick', { key: 'gamePick', at: b, prio: 80, when: () => b.isConnected && !T.kind && T.root?.dataset.phase === 'menu' });
+  },
   // the whistle's row is open: a face
   (G, C) => {
     if (G.hud.calling) C._want('callFace', { key: 'callFace', at: { sel: '.callrow .face', dy: 0.55 }, when: () => G.hud.calling, prio: 70 });
@@ -525,7 +535,7 @@ const CUES = [
     if (G.mode !== 'play' || G.night || C.clock < C.quietNext || C.cur || C.clock - C.endAt < 30 || (W.sessT ?? 0) < 30) return;
     if (W.asked > 0 || G.present || G.items.poops.some((p) => p.phase === 'sit') || G.garden?.thirsty || H.open || H.calling) return;
     C.quietShows ??= {};
-    const order = [['door', 'visit', H.door], ['look', 'look', H.lookBtn], ['album', 'album', H.albumBtn]];
+    const order = [['door', 'visit', H.door], ['look', 'look', H.lookBtn], ['album', 'album', H.albumBtn], ['table', 'games', H.gamesBtn]];
     for (let i = 0; i < order.length; i++) {
       const [skill, key, b] = order[(i + (C.quietI ?? 0)) % order.length];
       if (!G.opened(key) || b?.hidden || C.learned(skill) || (C.quietShows[skill] ?? 0) >= 3) continue;
