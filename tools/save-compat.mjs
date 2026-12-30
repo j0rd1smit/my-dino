@@ -255,7 +255,7 @@ for (const file of files) {
 {
   const { PRIZE_ITEMS, WELL_MAX } = await import(resolve(root, 'src/prizes.js'));
   const { gameDue } = await import(resolve(root, 'src/ladder.js'));
-  const g = sanitize({ v: SAVE_VERSION, dinos: [], games: { well: { memory: 3.7, whois: -2, hide: 'x', ttt: 1e9, jigsaw: 0, newgame: 4, 'Bad Key': 5, song: null } } }).games;
+  const g = sanitize({ v: SAVE_VERSION, dinos: [], games: { well: { memory: 3.7, whois: -2, hide: 'x', ttt: 1e9, jigsaw: 0, newgame: 4, Bad_Key: 5, song: null } } }).games;
   check(same(g?.well, { memory: 3, ttt: WELL_MAX, newgame: 4 }), `the games played well are not cleaned to whole numbers by game id: ${JSON.stringify(g)}`);
   const odd = [[1, 2], 5, 'x', {}].map((well) => sanitize({ v: SAVE_VERSION, dinos: [], games: { well, mark: 'egg' } }).games);
   check(odd.every((x) => x && !('well' in x) && x.mark === 'egg'), `nonsense for the games played well is kept, or loses the rest of the games' records: ${JSON.stringify(odd)}`);

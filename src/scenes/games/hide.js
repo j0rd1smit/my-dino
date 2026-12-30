@@ -902,8 +902,8 @@ export class HideSeek {
     this._hud?.remove(); this._hud = null;
     if (G.parkGame === this) G.parkGame = null;
     if (G.mode === 'hide') G.setMode('play');
-    // the tenth game played well: its prize's box over the park (ui/prize.js); at night it is simply his (no box in the dark)
-    if (this.prize) { const id = this.prize; this.prize = null; if (G.night) G.prizeBox?.now(id, this.friend); else G.prizeBox?.show(id, this.friend, 'park'); }
+    // the tenth game played well: its prize's box over the park (ui/prize.js; ended by the night, Game.setNight gives it at once)
+    if (this.prize) { G.prizeBox?.show(this.prize, this.friend, 'park'); this.prize = null; }
   }
 
   state() {

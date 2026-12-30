@@ -77,7 +77,7 @@ export class PrizeBox {
     if (wear) this._wear(cur, true);
     else {
       cur.given = true;
-      if (G.mode === 'play' || G.mode === 'hide') this._fly(cur.id, cur.root); else this.toFly = cur.id; // (the places tile shows in the park: from the table it flies there once the table closes)
+      if (G.mode === 'table') this.toFly = cur.id; else this._fly(cur.id, cur.root); // (the places tile shows in the park: from the table it flies there once the table closes)
     }
     cur.root.dataset.step = 'gone';
     const root = cur.root;
@@ -86,8 +86,9 @@ export class PrizeBox {
   }
 
   /**
-   * Cut short (another game or friend at the table, night): a wearable goes on at once; a decoration is in its pocket
-   * already (at the table its picture flies there once the park shows: parkAgain). Nothing is lost either way.
+   * Cut short (night; the table opening over a box from the park): a wearable goes on at once; a decoration is in its
+   * pocket already (at the table its picture flies there once the park shows: parkAgain). Nothing is lost either way.
+   * (At the table nothing else can cut it short: the menu, its faces and its games wait for the box, Table._afterPrize.)
    */
   finish() {
     const cur = this.cur;
@@ -98,13 +99,6 @@ export class PrizeBox {
     if (cur.given) return;
     if (OUTFITS[cur.id]) this._wear(cur, false);
     else { cur.given = true; if (this.game.mode === 'table') this.toFly = cur.id; else this.game.hud?.refreshNew?.(); }
-  }
-
-  /** At once, no box (night ended the game): a wearable onto the friend, a decoration's pocket twinkles. */
-  now(id, a) {
-    this.finish();
-    const cur = { id, a, given: false };
-    if (OUTFITS[id]) this._wear(cur, false); else this.game.hud?.refreshNew?.();
   }
 
   /**

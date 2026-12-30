@@ -258,7 +258,6 @@ export class Table {
   /** The dinosaur he plays with comes to the table. */
   seat(a) {
     const G = this.game;
-    if (this.actor !== a) G.prizeBox?.finish(); // (a prize's box still showing: the friend he played with wears it now, ui/prize.js)
     if (this.actor && this.actor !== a) this._release(this.actor);
     if (this.itLostBy !== a.data.id) { this.itLost = 0; this.itLostBy = a.data.id; } // (its losses in a row are this friend's, a closed table between or not: review 1 I)
     this.actor = a; a.hopK = TABLE_HOP; a.swishK = TABLE_SWISH; a.dipK = TABLE_DIP;
@@ -683,7 +682,6 @@ export class Table {
     if (!this.actor || !this.games().includes(k)) return; // (a lab game not loaded yet, or not his: nothing, never another game)
     if (PLUGINS[k]?.park) { const a = this.actor, rec = this._rec(k), G = this.game; G.closeTable(); PLUGINS[k].play(G, a, rec); return; } // (a game played in the park: the table closes, games/hide.js)
     const G = this.game, m = this._rec(k);
-    G.prizeBox?.finish(); // (a prize's box still showing is done: it would sit on the new game's board)
     this.rec = m; // (cleaned once here: the end and leaving move this same object, never a fresh copy)
     this.kind = k; this.idle = 0; this.waits = []; this.busy = false; this.locked = false;
     this.moveNo = 0; this.felt = { n: {}, at: {}, log: [], slot: -1 }; this._mood(null); // (its feelings: feel())
@@ -915,8 +913,9 @@ export class Table {
     P?.endGame?.(this.rec, r, { left: !done, hold }, this);
     if (done && P?.lesson) this.game.coach?.done(P.lesson); // (a finished game: its first-game lesson counts, learned after two, #191)
     // a game played well (the pay's gate: finished, not random, the game's own well, #214; any friend, any result, helped
-    // or not) counts towards its prize; the tenth brings it (src/prizes.js, #217 decision 3), shown by the end (_showPrize)
-    if (sig?.done && sig.star && this.kind) this.prize = this.game.wonGame?.(this.kind) ?? null;
+    // or not; sig.star is false for a game not finished) counts towards its prize; the tenth brings it (src/prizes.js,
+    // #217 decision 3), shown by the end (_showPrize; the menu, and with it the faces and the games, waits for its box)
+    if (sig?.star && this.kind) this.prize = this.game.wonGame?.(this.kind) ?? null;
     return sig;
   }
 

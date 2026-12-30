@@ -17,6 +17,7 @@ await useSoftPixels();
 const { PRIZES, PRIZE_AT } = await import('../../src/prizes.js');
 const { PRIZE_LAND, PRIZE_SELF, PRIZE_SHOW } = await import('../../src/ui/prize.js');
 const show = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
+check('the owner\'s number: a game\'s prize after ten of it played well (#217 decision 3: "after 10 games of that kind played well (not the third)")', PRIZE_AT === 10, PRIZE_AT);
 const ON = (k) => !process.env.PART || process.env.PART.split(',').includes(String(k));
 
 /** His park at the table with the T. rex (id 1), the counts set (well: { game: n }) and the save edited further. */
@@ -77,19 +78,19 @@ const menuAgain = (H) => watch(H, () => H.G.table.root?.dataset.phase === 'menu'
 if (ON(1)) {
   const rows = [];
   for (const seed of seeds(2)) {
-    const H = await park(seed), { G } = H, T = G.table, r = { seed };
+    const H = await park(seed, { whois: PRIZE_AT - 2 }), { G } = H, T = G.table, r = { seed };
     r.calm = memory(H); r.sig = { done: T.lastSig?.done, star: T.lastSig?.star }; r.n1 = W(G, 'memory'); menuAgain(H);
     r.mash = memory(H, 'mash'); r.random = T.lastSig?.random; r.n2 = W(G, 'memory'); menuAgain(H);
     // left in the middle (the ✕): the table closes, nothing counts
     T.palmUntil = 0; T.start('memory'); boxes(T); H.until(() => T.turn === 0 && !T.busy, 20); H.step(1.5); press(H, T.g.cards[0]); H.step(1);
     G.hud.xPress(); r.closed = G.mode !== 'table'; r.n3 = W(G, 'memory'); r.leftDone = T.lastSig?.done;
     G.openTable(dino(G, 1), 'park'); await atMenu(H);
-    r.who = whois(H); r.w1 = W(G, 'whois'); menuAgain(H);
+    r.who = whois(H); r.w1 = W(G, 'whois'); menuAgain(H); // (its ninth: not yet)
     r.box = G.prizeBox.state; r.prizes = Object.values(PRIZES).filter((p) => G.save.unlocked.includes(p));
-    r.ok = r.calm && r.sig.done && r.sig.star && r.n1 === 1 && r.mash && r.random && r.n2 === 1 && r.closed && r.n3 === 1 && r.leftDone === false && r.who && r.w1 === 1 && !r.box && !r.prizes.length;
+    r.ok = r.calm && r.sig.done && r.sig.star && r.n1 === 1 && r.mash && r.random && r.n2 === 1 && r.closed && r.n3 === 1 && r.leftDone === false && r.who && r.w1 === PRIZE_AT - 1 && !r.box && !r.prizes.length;
     rows.push(r); H.close();
   }
-  check('a game played well counts towards its prize (memory, who is it: 1 each); a game tapped at random, or left in the middle, does not; no prize before the tenth', rows.every((x) => x.ok), show(rows));
+  check('a game played well counts towards its prize (memory: 1; who is it: its ninth); a game tapped at random, or left in the middle, does not; no prize before the tenth', rows.every((x) => x.ok), show(rows));
 }
 
 // ---------------------------------------------------------------------------------------------------- 2. the tenth
@@ -106,14 +107,16 @@ if (ON(2)) {
     H.step(PRIZE_SELF - 0.3); r.waits = G.prizeBox.state?.step; // (still waiting for a tap)
     H.step(0.5); r.self = G.prizeBox.state?.step; r.pic = !!G.hud.root.querySelector('.prizebox .ppic');
     const m = menuAgain(H);
-    r.under = m.under; r.worn = a.data.outfit.neck; r.owned = G.outfitsOwned.includes('starmedal'); r.gone = !G.hud.root.querySelector('.prizebox:not([data-step="gone"])');
+    // (worn; the dress-up tile twinkles, new in there; the box gone)
+    r.under = m.under; r.worn = a.data.outfit.neck; r.owned = G.outfitsOwned.includes('starmedal'); r.tile = G.hud.cats.dress.classList.contains('new'); r.gone = !G.hud.root.querySelector('.prizebox:not([data-step="gone"])');
     r.rewards = rw.calls.map((c) => c[1]).join(' '); r.stars = S.stars - stars0; rw.off();
-    // a second ten: nothing new
+    // a second ten (in a later visit: one a visit would hide it): nothing new
+    G.closeTable(); G.openTable(a, 'park'); await atMenu(H);
     S.games.well.memory = 2 * PRIZE_AT - 1;
     const u0 = S.unlocked.length;
     r.again = memory(H); r.n2 = W(G, 'memory'); H.step(PRIZE_LAND + 0.5); r.box2 = G.prizeBox.state; r.u = S.unlocked.length - u0;
     r.ok = r.played && r.n === PRIZE_AT && r.his && r.fresh && r.stored && r.wait === 'wait' && r.worn0 === before && r.landed === 'box' && r.el && r.waits === 'box' && r.self === 'open' && r.pic
-      && m.ok && !r.under && r.worn === 'starmedal' && r.owned && r.gone && r.rewards === 'game' && r.stars === 1 && r.again && r.n2 === 2 * PRIZE_AT && !r.box2 && r.u === 0;
+      && m.ok && !r.under && r.worn === 'starmedal' && r.owned && r.tile && r.gone && r.rewards === 'game' && r.stars === 1 && r.again && r.n2 === 2 * PRIZE_AT && !r.box2 && r.u === 0;
     rows.push(r);
     // a reload keeps the count and the prize
     const H2 = await makeGame({ save: stored(H), seed, w: 1000, h: 640 });
@@ -130,26 +133,28 @@ if (ON(3)) {
   const rows = [];
   for (const seed of seeds(2)) {
     const H = await park(seed, { memory: PRIZE_AT - 1, whois: PRIZE_AT - 1 }), { G } = H, T = G.table, S = G.save, a = dino(G, 1), r = { seed };
-    memory(H); r.first = S.unlocked.includes('starmedal'); menuAgain(H);
-    r.who = whois(H); r.w = W(G, 'whois'); r.same = S.unlocked.includes('magnifier'); H.step(PRIZE_LAND + 0.3); r.box = G.prizeBox.state; menuAgain(H);
-    G.closeTable(); G.openTable(a, 'park'); await atMenu(H);
-    whois(H); r.w2 = W(G, 'whois'); r.later = S.unlocked.includes('magnifier');
+    memory(H); r.first = S.unlocked.includes('starmedal');
     // a finger on the box opens it at once
     H.step(PRIZE_LAND + 0.1); const el = G.hud.root.querySelector('.prizebox');
     if (el) press(H, el);
-    r.tap = G.prizeBox.state?.step; H.step(PRIZE_SHOW + 0.2); r.eyes = a.data.outfit.eyes;
+    r.tap = G.prizeBox.state?.step; H.step(PRIZE_SHOW + 0.2); r.neck = a.data.outfit.neck;
     menuAgain(H);
+    r.who = whois(H); r.w = W(G, 'whois'); r.same = S.unlocked.includes('magnifier'); H.step(PRIZE_LAND + 0.3); r.box = G.prizeBox.state; menuAgain(H);
+    G.closeTable(); G.openTable(a, 'park'); await atMenu(H);
+    whois(H); r.w2 = W(G, 'whois'); r.later = S.unlocked.includes('magnifier');
+    // untouched: who is it's end is short (3.6 s), and its menu waits for the box all the same
+    const m = menuAgain(H); r.under = m.under; r.steps = m.steps.map((x) => x ?? '-').join(' '); r.eyes = a.data.outfit.eyes;
     // a pocket he does not have yet: the count goes on, the prize waits for the next game once it is open
     S.games.well.memory = 2 * PRIZE_AT; S.unlocked = S.unlocked.filter((x) => x !== 'starmedal'); S.open.dress = false;
     G.closeTable(); G.openTable(a, 'park'); await atMenu(H);
     memory(H); r.closed = { n: W(G, 'memory'), his: S.unlocked.includes('starmedal') }; menuAgain(H);
     S.open.dress = true;
     memory(H); r.open = { n: W(G, 'memory'), his: S.unlocked.includes('starmedal') };
-    r.ok = r.first && r.who && r.w === PRIZE_AT && !r.same && !r.box && r.w2 === PRIZE_AT + 1 && r.later && r.tap === 'open' && r.eyes === 'magnifier'
+    r.ok = r.first && r.tap === 'open' && r.neck === 'starmedal' && r.who && r.w === PRIZE_AT && !r.same && !r.box && r.w2 === PRIZE_AT + 1 && r.later && m.ok && !r.under && r.steps === 'wait box open -' && r.eyes === 'magnifier'
       && r.closed.n === 2 * PRIZE_AT + 1 && !r.closed.his && r.open.n === 2 * PRIZE_AT + 2 && r.open.his;
     rows.push(r); H.close();
   }
-  check('at most one prize a visit: who is it\'s tenth in the same visit as memory\'s brings nothing yet, its next game played well in a later visit brings the magnifying glass; a finger on the box opens it at once; a prize whose pocket he has not got waits (the count goes on) and comes with the next game once it is open',
+  check('at most one prize a visit: who is it\'s tenth in the same visit as memory\'s brings nothing yet, its next game played well in a later visit brings the magnifying glass (the menu after its short end waits for the box); a finger on the box opens it at once; a prize whose pocket he has not got waits (the count goes on) and comes with the next game once it is open',
     rows.every((x) => x.ok), show(rows));
 }
 
@@ -159,29 +164,29 @@ if (ON(4)) {
   for (const seed of seeds(2)) {
     const H = await park(seed, { memory: PRIZE_AT - 1, whois: PRIZE_AT - 1 }), { G } = H, S = G.save, a = dino(G, 1), r = { seed };
     // the ✕ while its box shows: the table closes, the friend wears it now, the box is gone
-    memory(H); H.step(PRIZE_LAND + 0.3); r.box = G.prizeBox.state?.step; G.hud.xPress(); H.step(0.2);
-    r.x = { mode: G.mode, worn: a.data.outfit.neck, el: !!G.hud.root.querySelector('.prizebox'), box: G.prizeBox.state };
+    memory(H); H.step(PRIZE_LAND + 0.3); r.box = G.prizeBox.state?.step; const sfx = spy(G.audio, 'sfx'); G.hud.xPress(); H.step(0.2);
+    r.x = { mode: G.mode, worn: a.data.outfit.neck, el: !!G.hud.root.querySelector('.prizebox'), box: G.prizeBox.state, shown: sfx.calls.some((c) => c[0] === 'dress') }; sfx.off(); // (put on in front of him in the park: its sparkle and sound)
     // the ✕ during who is it's finale (its last picture found): a finished game, it counts and brings its prize; the park shows it
     G.openTable(a, 'park'); await atMenu(H);
     r.fin = whois(H, true); G.hud.xPress(); H.step(0.3);
     r.f = { n: W(G, 'whois'), his: S.unlocked.includes('magnifier'), worn: a.data.outfit.eyes, mode: G.mode, el: !!G.hud.root.querySelector('.prizebox') };
-    r.ok = r.box === 'box' && r.x.mode === 'play' && r.x.worn === 'starmedal' && !r.x.el && !r.x.box && r.fin && r.f.n === PRIZE_AT && r.f.his && r.f.worn === 'magnifier' && r.f.mode === 'play' && !r.f.el;
+    r.ok = r.box === 'box' && r.x.mode === 'play' && r.x.worn === 'starmedal' && !r.x.el && !r.x.box && r.x.shown && r.fin && r.f.n === PRIZE_AT && r.f.his && r.f.worn === 'magnifier' && r.f.mode === 'play' && !r.f.el;
     rows.push(r); H.close();
   }
   check('cut short, nothing is lost: the ✕ while the box shows puts the medal on the friend at once; the ✕ during the finale of the tenth who is it counts it and puts the magnifying glass on',
     rows.every((x) => x.ok), show(rows));
 }
 
-// ---------------------------------------------------------------------------------------------------- 5. another friend; night
+// ---------------------------------------------------------------------------------------------------- 5. night
 if (ON(5)) {
   const rows = [];
   for (const seed of seeds(2)) {
     const r = { seed };
-    { // another friend sits down while the box shows: it goes on the one he played with
-      const H = await park(seed, { memory: PRIZE_AT - 1 }), { G } = H, a = dino(G, 1), b = dino(G, 2);
-      memory(H); H.step(PRIZE_LAND + 0.3); r.box = G.prizeBox.state?.step;
-      G.table.seat(b); H.step(0.3);
-      r.seat = { a: a.data.outfit.neck, b: b.data.outfit.neck ?? null, el: !!G.hud.root.querySelector('.prizebox'), state: G.prizeBox.state };
+    { // night falls while a box shows over the park (hide and seek's): given at once, no box over the night
+      const H = await park(seed, { whois: PRIZE_AT - 1 }), { G } = H, a = dino(G, 1);
+      G.closeTable(); const id = G.wonGame('whois'); G.prizeBox.show(id, a, 'park'); H.step(PRIZE_LAND + 0.3); r.pbox = G.prizeBox.state?.step;
+      G.setNight(true); H.step(0.5);
+      r.pnight = { on: G.night, worn: a.data.outfit.eyes, el: !!G.hud.root.querySelector('.prizebox'), state: G.prizeBox.state };
       H.close();
     }
     { // night falls while the box shows: the table closes, the friend wears it
@@ -191,11 +196,10 @@ if (ON(5)) {
       r.night = { on: G.night, mode: G.mode, worn: a.data.outfit.neck, el: !!G.hud.root.querySelector('.prizebox'), state: G.prizeBox.state };
       H.close();
     }
-    r.ok = r.box === 'box' && r.seat.a === 'starmedal' && r.seat.b !== 'starmedal' && !r.seat.el && !r.seat.state
-      && r.box2 === 'box' && r.night.on && r.night.mode === 'play' && r.night.worn === 'starmedal' && !r.night.el && !r.night.state;
+    r.ok = r.pbox === 'box' && r.pnight.on && r.pnight.worn === 'magnifier' && !r.pnight.el && !r.pnight.state && r.box2 === 'box' && r.night.on && r.night.mode === 'play' && r.night.worn === 'starmedal' && !r.night.el && !r.night.state;
     rows.push(r);
   }
-  check('another friend sitting down while the box shows: the one he played with wears the prize; night falling while it shows: the table closes and the friend wears it, no box left over the night', rows.every((x) => x.ok), show(rows));
+  check('night falling while the box shows, on the board or over the park: the friend wears it at once (the table closes), no box left over the night', rows.every((x) => x.ok), show(rows));
 }
 
 // ---------------------------------------------------------------------------------------------------- 6. hide and seek: a decoration, over the park
@@ -222,15 +226,51 @@ if (ON(6)) {
     H.close();
     // a decoration won at the table (connect four's tower, its decision and box as the table's end makes them): it opens on
     // the board, and its picture flies to the places tile once the table closes and the park shows
-    const H2 = await park(seed, { connect4: PRIZE_AT - 1 }), G2 = H2.G, fly2 = spy(G2.hud, 'flyNew');
-    const id = G2.wonGame('connect4'); G2.prizeBox.show(id, dino(G2, 1), 'table');
+    const H2 = await park(seed, { connect4: PRIZE_AT - 1, jigsaw: PRIZE_AT - 1 }), G2 = H2.G, fly2 = spy(G2.hud, 'flyNew');
+    G2.persist(); G2.saveT = 0; G2.dirty = false; // (the last write a moment ago: the next waits 2 s, or 20)
+    const id = G2.wonGame('connect4'), disk = stored(H2); G2.prizeBox.show(id, dino(G2, 1), 'table');
+    r.stored = !!disk?.unlocked?.includes('fourtower') && disk.games?.well?.connect4 === PRIZE_AT; // (stored the moment it is decided)
     H2.step(PRIZE_LAND + PRIZE_SELF + PRIZE_SHOW + 0.5);
     r.table = { id, owned: G2.decorOwned.includes('fourtower'), wait: G2.prizeBox.toFly, flewAt: fly2.calls.length };
     G2.closeTable(); H2.step(1.5);
     r.table.flew = fly2.calls.some((c) => c[0] === 'fourtower'); r.table.after = G2.prizeBox.toFly; r.table.tile = G2.hud.cats.place?.classList.contains('new'); fly2.off();
-    r.ok &&= r.table.id === 'fourtower' && r.table.owned && r.table.wait === 'fourtower' && r.table.flewAt === 0 && r.table.flew && r.table.after == null && r.table.tile;
+    // a box over the park (hide and seek's), and he opens the table at once: given now, not shown over the table
+    G2.save.fresh = []; G2.hud.refreshNew(); G2.table.prized = null; // (another visit's: one a visit)
+    const id2 = G2.wonGame('jigsaw'); G2.prizeBox.show(id2, dino(G2, 1), 'park'); H2.step(PRIZE_LAND + 0.2);
+    r.park = { id: id2, el: !!G2.hud.root.querySelector('.prizebox') };
+    G2.openTable(dino(G2, 1), 'park'); H2.step(0.3);
+    r.park.open = G2.mode; r.park.after = !!G2.hud.root.querySelector('.prizebox'); r.park.state = G2.prizeBox.state; r.park.fly = G2.prizeBox.toFly;
+    G2.closeTable(); H2.step(0.3); r.park.tile = G2.hud.cats.place?.classList.contains('new');
+    r.ok &&= r.stored && r.table.id === 'fourtower' && r.table.owned && r.table.wait === 'fourtower' && r.table.flewAt === 0 && r.table.flew && r.table.after == null && r.table.tile
+      && r.park.id === 'puzzlerug' && r.park.el && r.park.open === 'table' && !r.park.after && !r.park.state && r.park.fly == null && r.park.tile;
     rows.push(r); H2.close();
   }
-  check('the tenth hide and seek played well: the peekaboo bush is his, its box over the park once all are let go (it opens by itself), its picture flies to the places pocket, which twinkles; it is not put in the park by itself; a decoration won at the table flies there once the table closes',
+  check('the tenth hide and seek played well: the peekaboo bush is his, its box over the park once all are let go (it opens by itself), its picture flies to the places pocket, which twinkles; it is not put in the park by itself; a decoration won at the table is stored the moment it is decided and flies there once the table closes; a box over the park is given at once when he opens the table',
+    rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 7. the decorations in the park
+if (ON(7)) {
+  const rows = [];
+  for (const seed of seeds(2)) {
+    const H = await park(seed), { G } = H, r = { seed };
+    G.closeTable(); H.quiet(); // (no curious nose pokes them meanwhile)
+    const sfx = spy(G.audio, 'sfx'), it = {};
+    for (const id of ['peekbush', 'puzzlerug', 'belltree', 'fourtower']) it[id] = G.decor.add(id);
+    H.step(2);
+    for (const [id, x] of Object.entries(it)) {
+      const U = x.obj.userData, top = { peekbush: 0, puzzlerug: 0, belltree: 0, fourtower: 0 };
+      const n0 = sfx.calls.length;
+      G.decor.poke(x);
+      for (let i = 0; i < 40; i++) { H.step(0.05); top.peekbush = Math.max(top.peekbush, U.up?.() ? 1 : 0); top.puzzlerug = Math.max(top.puzzlerug, U.hop?.() ?? 0); top.belltree = Math.max(top.belltree, U.swing?.() ?? 0); top.fourtower = Math.max(top.fourtower, U.glow?.() ?? 0); }
+      r[id] = { n: U.pops ?? U.hops ?? U.rings ?? U.drops, top: +top[id].toFixed(2), sounds: sfx.calls.slice(n0).map((c) => c[0] + (c[1]?.n != null ? c[1].n : '')).join(' ') };
+      H.step(2); // (each settles again: the next one's tap)
+    }
+    sfx.off();
+    r.ok = r.peekbush.n === 1 && r.peekbush.top === 1 && /pop/.test(r.peekbush.sounds) && r.puzzlerug.n === 1 && r.puzzlerug.top > 0.1 && /tap/.test(r.puzzlerug.sounds)
+      && r.belltree.n === 1 && r.belltree.top > 0.2 && /note0 note1 note2 note3 note4/.test(r.belltree.sounds) && r.fourtower.n === 1 && r.fourtower.top > 0.5 && /twinkle/.test(r.fourtower.sounds);
+    rows.push(r); H.close();
+  }
+  check('the prize decorations answer a tap in the park: the bush\'s little dinosaur pops up (a pop), the rug\'s pieces hop (clicks), the bell tree\'s bells swing and ring five notes up the scale, a counter drops into the tower and its four flash (a twinkle)',
     rows.every((x) => x.ok), show(rows));
 }
