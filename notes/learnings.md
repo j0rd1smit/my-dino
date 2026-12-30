@@ -3030,3 +3030,17 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   with `STAGE.travel` not waiting for `growing`: a growth started during the iris loses its show. New things on the
   play clock: ask "under a sheet?" and "during a trip?".
 
+
+## Two babies, the last reviews: a gate checked once, and a harness step that updates the page once (#186, #220, 30 Dec 2026)
+
+- **A gate checked when something starts does not cover what happens while it runs.** `STAGE.travel` waiting for
+  `growing` stopped a trip from starting in the second before a growing-up show; the short review then found the half
+  second *inside* the trip (the iris, before the places swap) where a last bite of food still made a baby a kid with
+  nobody left to see it. The fix had to be where the state changes (`_addXp` caps a baby while `travelling`), not only
+  where the trip starts. When a fix adds a gate, ask what can still happen between the gate and the end of what it guards.
+- **`H.step(sec)` in tools/sim updates the HUD once, with the whole `sec`.** Anything in `hud.update` that counts calls
+  (the windows beckon on their 14th one-second turn, `_beckon`) gets one turn, not `sec` turns; a check after
+  `H.step(16)` saw no wiggle although the game was right. Wait for page-side things with `H.until` (it updates the HUD
+  every 8 frames), as the game's own frame loop does.
+- **The notes said "closed" before the review did.** The note for #220 was written with the first fix; the review
+  proved it only narrowed. Write "closed" once a reviewer has tried the race, or write what the fix covers.

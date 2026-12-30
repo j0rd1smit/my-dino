@@ -171,7 +171,8 @@ them grows to the next stage", and as the last resort "just let it grow in the b
   point every `BABY_DRIP` = 3 minutes of play (not times `BABY_RATE`; no stars): from nothing a kid an hour later, with
   the usual growing-up show. A baby in another place grows that way too (the play clock is the park's), but only up to
   the edge of a kid (`BABY_EDGE`): it becomes one where he is, so he sees its show, and the nest follows it there, in
-  the order he knows. (Grown up out of sight, its show would be seen by nobody, and the nest would land here with
+  the order he knows. Its window beckons while it waits there (`Game.atKidEdge`, ui/hud.js `_beckon`), also when a
+  baby lives here (two babies). (Grown up out of sight, its show would be seen by nobody, and the nest would land here with
   nobody having grown.) The same during a trip (`travelling`: the old place's dinosaurs are there until the swap), and
   no trip starts while somebody here is about to grow up (`STAGE.travel` waits for `growing`: a window tapped in the
   second or two before the show does nothing; the show plays here and the nest lands beside it, #220), and while the

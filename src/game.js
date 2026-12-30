@@ -532,6 +532,9 @@ export class Game {
   /** Who lives in an area. */
   livesIn(id) { return this.save.dinos.filter((d) => d.area === id); }
 
+  /** A baby at the edge of a kid (grown by itself in another place, or fed during a trip): it grows up where he is, so it waits for him (its window beckons: ui/hud.js _beckon). */
+  atKidEdge(d) { return stageForXp(d.xp ?? 0) === 0 && (d.xp ?? 0) >= BABY_EDGE - 1e-6; }
+
   /** Can a nest go to this area? A place left, and no other present waiting there (one per area; here a gift box is opened first). */
   _nestFits(id) { return this.roomIn(id) > 0 && (id === this.save.area || !this.save.areas[id]?.pending); }
 

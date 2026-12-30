@@ -303,15 +303,18 @@ for (const seed of seeds()) {
     const save = park([['trex', 100], ['triceratops', 45], ['stegosaurus', 3, 'valley', { babyAt: 30000 - 5 * 60 }], ['velociraptor', 19.5, 'beach', { babyAt: 30000 - 100 * 60 }]],
       { twoBabies: true });
     const H = await open(save, seed), G = H.G, t0 = G.save.playT, B = () => G.save.dinos[3];
+    const win = () => [...G.hud.areasEl.children].find((w) => w.dataset.area === 'beach');
     playTo(H, t0, 5);
-    r.there = { xp: r2(B().xp), baby: isBaby(B()), nest: nestAt(G), present: !!G.present };
+    r.called0 = win()?.classList.contains('call') ?? null; // (not yet: the window has not had its turn, or the baby is short of the edge)
+    const called = H.until(() => win()?.classList.contains('call'), 20); // (a window beckons every 14 s: its baby waits at the edge of a kid, though a baby lives here too)
+    r.there = { xp: r2(B().xp), baby: isBaby(B()), nest: nestAt(G), present: !!G.present, called };
     let show = false;
     G.every(() => { if (G.growShow?.actor?.data === B()) show = true; });
     const went = goTo(H, 'beach'), near = aim(H, B());
     H.until(() => show && !G.growShow, 30);
     const a = G.actors.find((x) => x.data === B()), landed = H.until(() => G.present?.kind === 'egg' && G.present.prop.landed, 15);
     r.here = { went, show, stage: a?.stage, landed, where: nestAt(G), near: near.at };
-    r.ok = r.there.baby && r.there.xp >= XP_KID - 0.02 && !r.there.nest && !r.there.present && r.here.went && r.here.show && r.here.stage === 1
+    r.ok = r.there.baby && r.there.xp >= XP_KID - 0.02 && !r.there.nest && !r.there.present && r.there.called === true && r.here.went && r.here.show && r.here.stage === 1
       && r.here.landed && r.here.where === 'beach' && r.here.near >= 0 && r.here.near < 2.5;
   }
 
@@ -441,7 +444,7 @@ check(`the late eggs (${LATE_EGG} dinosaurs): no second baby; the baby grows by 
   !bad('late').length, bad('late').slice(0, 2));
 check(`…a baby in another place grows by itself up to the edge of a kid and becomes one when he goes there, with its show (${parks(R.away.length)})`,
   !bad('away').length, bad('away').slice(0, 2));
-check(`…and the nest follows it there: none while he is elsewhere, then the show, then the nest beside it (a park that keeps two babies) (${parks(R.follow.length)})`,
+check(`…and the nest follows it there: none while he is elsewhere (its window beckons, though a baby lives here too), then the show, then the nest beside it (a park that keeps two babies) (${parks(R.follow.length)})`,
   !bad('follow').length, bad('follow').slice(0, 2));
 check(`a trip that starts as the baby here would become a kid: it waits (no show nowhere, no nest in the new place) and grows up when he comes back, the nest beside it (${parks(R.trip.length)})`,
   !bad('trip').length, bad('trip').slice(0, 2));
