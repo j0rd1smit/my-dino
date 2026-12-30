@@ -118,7 +118,11 @@ taps three or six in 3–7 s with a near miss now and then, and one who pats one
 no hit rate at chance together); a superhuman sloppy one (six in 7 s with five near misses) in 3 of 20 at the top rung.
 A random game won by luck within its first few taps (fewer than 3 puffs, or fewer than 6 answers for the hit-rate sign)
 cannot be told from a good one and pays: up to about 6 % of random games at rung 0 by the odds of a square picture, 1 in
-60 in the node runs (the tablet's wide pictures are covered less), well under 1 % at the top rung.
+60 in the node runs (the tablet's wide pictures are covered less), well under 1 % at the top rung. #214's "played well"
+(at most 3 taps a difference) does not catch it either: at rung 0, 3 big differences in 6 taps and 9 s (the node test's
+seed 8, 2 darts, half its taps right) is a child who looks and puffs once beside each. It never moves him up (3 puffs
+are all the mistakes allowed at rung 0: the game scores below 0, `skill.js` `score`), and the node check allows it in at most one
+random game in ten (`spotdiff-table.test.mjs`, "random taps at 1–2 a second").
 
 **The first-time hand is never a hint** (owner, #211 2b; until 30 Dec 2026 a game in which it showed was a helped game,
 no level up): it teaches the game, not the answer. **Played well** (#214, `WELL_TAPS`): at most 3 taps on the pictures per

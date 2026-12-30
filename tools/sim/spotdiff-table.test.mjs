@@ -288,8 +288,13 @@ const px = (v) => parseFloat(v) || 0;
       lv0, lv: G.save.games.lv.spotdiff.lv, stars: G.save.stars - stars0, left: G.save.games.stars });
   }
   const R = rows.filter((r) => r.who === 'random'), C = rows.filter((r) => r.who !== 'random');
-  check('spot the difference: random taps at 1–2 a second all over the pictures, on the bottom and the top rung, win the game (the party) but are seen as random (its darts and a hit rate at chance): no star, and his level does not go up (#194)',
-    R.length === SEEDS.length * 2 && R.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.result === 1 && r.random === true && r.why?.includes('dart') && r.why.includes('chance') && r.stars === 0 && r.left === null && r.lv <= r.lv0 + 1e-9), R);
+  // (a random game won by luck within its first few taps, under 3 darts and at most 3 taps a difference (#214's "played
+  // well"), cannot be told from a child who looks: it pays, but never moves him up, and is rare: seed 8's 3 big ones in 6
+  // taps at rung 0; spotdiff.md "random")
+  const flagged = (r) => r.random === true && r.why?.includes('dart') && r.why.includes('chance') && r.stars === 0 && r.left === null;
+  const lucky = (r) => r.random === false && r.darts < 3 && r.taps <= 3 * r.n && r.stars === 1, nLucky = R.filter(lucky).length;
+  check(`spot the difference: random taps at 1–2 a second all over the pictures, on the bottom and the top rung, win the game (the party) but are seen as random (its darts and a hit rate at chance): no star, and his level does not go up (#194); except a game luck won in its first few taps (under 3 darts, at most 3 taps a difference: played well, #214), which cannot be told from a look and pays, in at most one game in ten (${nLucky} of ${R.length})`,
+    R.length === SEEDS.length * 2 && R.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.result === 1 && (flagged(r) || lucky(r)) && r.lv <= r.lv0 + 1e-9) && nLucky <= Math.ceil(R.length / 10), R);
   check('spot the difference: children who look are not random, on the bottom and the top rung, and are paid a star: a calm aimed game (now and then a puff near one), one who first pats a wrong spot five times, one who guesses two wrong places a few seconds apart before each find (#194)',
     C.length === SEEDS.length * 6 && C.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.random === false && !r.why?.includes('dart') && r.stars === 1), C);
 }
