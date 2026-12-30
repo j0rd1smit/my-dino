@@ -183,7 +183,7 @@ function tap(T, i, friend = false) {
   g.picked.push(colour(g, i));
   dots(T, g, g.picked.length, g.picked); // (the dot fills in the colour of the stone he picked, right or wrong)
   if (i === g.tune[g.pos]) {
-    g.pos++; T.right();
+    g.pos++; if (friend) T.stepped(); else T.right(); // (the friend's note is not his right answer either, #210)
     if (g.pos === g.tune.length) right(T);
     else { T.actor?.play('yes', true); log(T, 'yes'); } // (a small nod: "yes")
   } else wrong(T, i);
@@ -211,7 +211,7 @@ export default {
   turns: false,
   wideFriend: true, // (the friend's feelings are half this game: the head shake, the "listen!", the dance on his tune)
   clean,
-  endGame(m) { m.played = (m.played | 0) + 1; },
+  endGame(m, r, o = {}) { if (!o.left) m.played = (m.played | 0) + 1; }, // (games he finished: a game he left is not one he played, #210)
 
   /** His level (the table's shared rule, src/dino/skill.js; skill.md 3.1 and 2.4): rungs of LADDER, 3 tunes a game. */
   skill: {

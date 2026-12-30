@@ -83,17 +83,20 @@ check('the first games of memory: a pair the friend turned with him (the hint la
 
 // A child who played these games before their first-time hands came (December 2026, #195, #196) knows them: the hands
 // are learned at his first game after the update, so they never show and never count as help that holds his level back
-// (the review of #195: an old hand at spot the difference stayed at 5.00 instead of 5.56). Only the games he played; a
-// new child keeps all his hands; once per save, so a hand he still has to learn is never learned for him later.
+// (the review of #195: an old hand at spot the difference stayed at 5.00 instead of 5.56). Only the games he played (one
+// he finished: a child who only opened and left them keeps the hands, #210: his level's count `n` counts left games too);
+// a new child keeps all his hands; once per save, so a hand he still has to learn is never learned for him later.
 {
   const rows = [];
   for (const seed of seeds()) {
-    for (const old of [true, false]) {
+    for (const old of ['played', 'left', false]) {
       const H = await makeGame({ scenario: 'games', seed, w: 1000, h: 640, params: PARAMS, edit: (s) => {
         s.learn = {};
         const g = (s.games && typeof s.games === 'object' ? s.games : (s.games = {}));
         delete g.hands; delete g.memory; delete g.ttt; g.lv = {};
-        if (old) { g.memory = { won: 2, lost: 1 }; g.ttt = { left: 2 }; g.lv.song = { lv: 1, sd: 0.5, n: 3 }; g.lv.spotdiff = { lv: 2, sd: 0.5, n: 1 }; g.lv.jigsaw = { lv: 1, sd: 0.5, n: 2 }; }
+        if (old) { g.lv.song = { lv: 1, sd: 0.5, n: 3 }; g.lv.spotdiff = { lv: 2, sd: 0.5, n: 1 }; g.lv.jigsaw = { lv: 1, sd: 0.5, n: 2 }; } // (his level's count: games finished or left)
+        if (old === 'played') { g.memory = { won: 2, lost: 1 }; g.ttt = { left: 2 }; g.song = { played: 3 }; g.spotdiff = { played: 1, pics: [] }; g.jigsaw = { done: 2 }; }
+        if (old === 'left') { g.memory = { left: 1 }; g.ttt = { left: 2 }; g.song = { played: 0 }; g.spotdiff = { played: 0, pics: [] }; g.jigsaw = { done: 0 }; }
       } });
       const { G } = H;
       H.settle();
@@ -112,7 +115,7 @@ check('the first games of memory: a pair the friend turned with him (the hint la
       rows.push({ seed, old, before, after, later: C.learned('card'), hands, added: C.learned('jigsaw'), again: G.save.games.hands?.length });
     }
   }
-  check('the games\' first-time hands: a child who played memory, the song, spot the difference and the jigsaw before they came has those hands learned at his first game (never tic-tac-toe\'s, which he only left); a new child none; and only once a save and hand (a hand added later is done once too)',
-    rows.every((r) => !r.missing && r.before.every((b) => !b) && r.hands.length === 5 && !r.later && r.again === 5 && r.added === r.old
-      && (r.old ? r.after.card && r.after.song && r.after.spot && r.after.jigsaw && !r.after.square : Object.values(r.after).every((v) => !v))), rows);
+  check('the games\' first-time hands: a child who played memory, the song, spot the difference and the jigsaw before they came has those hands learned at his first game (never tic-tac-toe\'s, which he only left; none for a child who only opened and left them all); a new child none; and only once a save and hand (a hand added later is done once too)',
+    rows.every((r) => !r.missing && r.before.every((b) => !b) && r.hands.length === 5 && !r.later && r.again === 5 && r.added === (r.old === 'played')
+      && (r.old === 'played' ? r.after.card && r.after.song && r.after.spot && r.after.jigsaw && !r.after.square : Object.values(r.after).every((v) => !v))), rows);
 }

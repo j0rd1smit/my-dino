@@ -198,10 +198,12 @@ export class Table {
     // (a lift lets that finger's waiting move act at once; a cancelled finger's never acts: tap())
     this._lift ??= (e) => { this.held.delete(e.pointerId); this._lifted(e); };
     this._down ??= (e) => {
-      const now = performance.now();
-      this.downs = this.downs.filter((d) => now - d.t < PALM_MS);
+      // (when the finger landed, by the event's own time: a long frame on a slow tablet between two fingers of one hand
+      // ran their handlers past PALM_MS apart, and the first finger acted (#210); the handler's time if it has none)
+      const now = performance.now(), ts = e.timeStamp, t = Number.isFinite(ts) && ts > 0 && Math.abs(now - ts) < 5000 ? ts : now;
+      this.downs = this.downs.filter((d) => t - d.t < PALM_MS);
       if (this.downs.some((d) => d.id !== e.pointerId)) { this.palmUntil = now + 400; this.pend.length = 0; }
-      this.downs.push({ id: e.pointerId, t: now });
+      this.downs.push({ id: e.pointerId, t });
     };
     addEventListener('pointerup', this._lift, true); addEventListener('pointercancel', this._lift, true);
     addEventListener('pointerdown', this._down, true);
@@ -1004,7 +1006,9 @@ export class Table {
     const done = Array.isArray(g.hands) ? g.hands : [], todo = Object.entries(OLD_HANDS).filter(([, skill]) => !done.includes(skill));
     if (!todo.length) return;
     g.hands = [...done, ...todo.map(([, skill]) => skill)];
-    const played = (k) => (+g.lv?.[k]?.n || 0) > 0 || ['won', 'lost', 'tied'].some((x) => (+g[k]?.[x] || 0) > 0);
+    // (finished games only: the turn games' results, the games alone's own counts (the song's and spot the difference's
+    // `played`, the jigsaw's `done`); never `lv[k].n`, which counts a game he left too: #210)
+    const played = (k) => ['won', 'lost', 'tied', 'played', 'done'].some((x) => (+g[k]?.[x] || 0) > 0);
     for (const [k, skill] of todo) {
       if (!played(k)) continue;
       for (let i = 0; i < 9 && !C.learned(skill); i++) { S.learn ??= {}; S.learn[skill] = (S.learn[skill] ?? 0) + 1; }

@@ -67,7 +67,7 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
   turns only: the tune playing is busy time). `E` = 3 mistakes (a wrong note, which is a replay). `chance` = 1 / stones.
 - The game reports `T.right()` per right note, `T.wrong()` per wrong one, and `T.progress(done, len, { colors, frac })`
   with `frac` = tunes done ÷ 3 (leaving during the third tune after two copied = tired, skill.md). Its own level moves
-  are gone; `save.games.song` keeps only `played` (an old `level` is dropped), the level is `save.games.lv.song`.
+  are gone; `save.games.song` keeps only `played` (games he finished: since #210 not one he left; an old `level` is dropped), the level is `save.games.lv.song`.
 - A game of random fast taps (the node check copies the first tune, then taps a random stone every 0.2 s of game time)
   is flagged by the table (taps while the tune plays and too fast to look): the party plays, no star, never a level up.
   A clean game levels up. A mash from the very start ends kindly after its 8 tries and one miss (counted as three).

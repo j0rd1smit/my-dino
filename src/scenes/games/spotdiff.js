@@ -66,7 +66,7 @@ function found(T, d, friend = false) {
   d.found = true; g.found++; g.look = 0;
   if (!friend) G.coach?.done('spot'); // (he found one himself: the hand's lesson, learned after two; not the friend's)
   for (const r of d.rings) r.classList.add('on');
-  T.right();
+  if (friend) T.stepped(); else T.right(); // (the friend's find is not his right answer: it would raise the hit rate the random-tapping sign reads, #210)
   T.progress(g.found, g.scene.diffs.length);
   G.audio.sfx('chime');
   T.lookAt(d.rings[0]);

@@ -148,3 +148,33 @@ check('the games table: a whole hand (2 to 5 fingers landing within 60 ms, resti
   check('the games table: a hand whose heel lands off the table\'s pieces (beside the board, on the friend) is a palm too: no move in any game',
     rows.length === seeds().length * Object.keys(GAMES).length && rows.every((x) => !x.missing && !x.stuck && x.moves === 0), rows);
 }
+
+// two fingers of one hand that landed 20 ms apart, their handlers run 200 ms apart (a long frame on a slow tablet between
+// them): still a palm, by the events' own times (#210: by the handlers' times the first finger made its move)
+{
+  const rows = [];
+  for (const seed of seeds()) for (const [id, K] of Object.entries(GAMES)) {
+    const H = await lab(seed), r = { seed, id };
+    if (!H) { rows.push({ ...r, missing: 'table' }); continue; }
+    const { G, until } = H, T = G.table;
+    K.before?.();
+    T.palmUntil = 0; T.downs = [];
+    T.start(id);
+    const ready = () => T.kind === id && T.turn === 0 && !T.busy && (K.ready?.(T) ?? true);
+    if (!until(ready, 30)) { rows.push({ ...r, stuck: true }); continue; }
+    const m0 = K.moves(T), [a, b = a] = K.things(T);
+    const mk = (el, pid) => new H.win.PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: pid, isPrimary: pid === 81, pointerType: 'touch', button: 0, buttons: 1, ...at(el) });
+    // (the first finger heard; a long frame starts 5 ms later (its move is not due yet: GRACE) and takes 200 ms; the second
+    // finger lands 20 ms after the first, during it, and is heard when it is over)
+    const e1 = mk(a, 81); a.dispatchEvent(e1); H.clock.t += 5; G.step(0); H.clock.t += 15;
+    const e2 = mk(b, 82); H.clock.t += 185; (b.isConnected ? b : H.win.document.body).dispatchEvent(e2);
+    r.gap = Math.round(e2.timeStamp - e1.timeStamp);
+    H.step(0.1);
+    ev(H, 'pointerup', a, 81); ev(H, 'pointerup', b, 82);
+    H.step(0.6);
+    r.moves = K.moves(T) - m0;
+    rows.push(r);
+  }
+  check('the games table: two fingers of a hand that landed 20 ms apart but were heard 200 ms apart (a long frame between them) are a palm by their own times: no move in any game',
+    rows.length === seeds().length * Object.keys(GAMES).length && rows.every((x) => !x.missing && !x.stuck && x.gap === 20 && x.moves === 0), rows);
+}
