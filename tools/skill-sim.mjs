@@ -1,13 +1,17 @@
 // The shared level rule of the games he plays alone (src/dino/skill.js) against simulated children (notes/games/pt2/skill.md
 // section 4). Pure and seeded, about a second; part of `npm run check`: it exits non-zero when a pass criterion fails.
-//   node tools/skill-sim.mjs        (V=1: every child's numbers)
+//   node tools/skill-sim.mjs        (V=1: every child's numbers; SEED=k: other children of the same kinds, 7 the default)
 // Honest limit: the simulated child is built from the same ideas as the score (slower and more mistakes when it is too
 // hard), so this proves the rule is stable, fast and hard to game, not that a game's T and E fit a real child: those come
 // from the owner's play tests.
 import * as S from '../src/dino/skill.js';
 
 function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const R = rng(7);
+// (each simulated child its own stream, from SEED and its place in KIDS: a change to one child's games does not redraw
+// the others; the review of 858cfa6, where one shared stream moved the quitter's numbers by a few points with any change
+// before it)
+const SEED = +(process.env.SEED ?? 7);
+let R = rng(SEED);
 const gauss = () => Math.sqrt(-2 * Math.log(R() + 1e-12)) * Math.cos(2 * Math.PI * R());
 const poisson = (l) => { let k = 0, p = Math.exp(-l), s = p; const u = R(); while (u > s && k < 50) { k++; p *= l / k; s += p; } return k; };
 const lg = (x) => 1 / (1 + Math.exp(-x));
@@ -80,13 +84,13 @@ const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(
     && !S.struggling([{ t: 20, k: 'nudge' }, { t: 22, k: 'right' }, { t: 25, k: 'right' }], 28) && S.struggling([{ t: 20, k: 'right' }, { t: 22, k: 'nudge' }], 28) && !S.struggling([{ t: 20, k: 'hint' }, { t: 22, k: 'step' }], 28));
   // (gave up on a mistake, #216 and its reviews: E 3 here, so 1.5 mistakes allowed at half done, none before he got anywhere)
   const G = (o) => E({ rung: 2, done: false, left: 'x', acts: 4, active: 12, quit: true, err: 1, right: 3, progress: 0.5, ...o });
-  check('gave up on a mistake (the reviews of #216, B, of e04a133 and of 537a271): his last answer wrong, at most QUIT (10) s before, none right since; too hard only when he left (the ✕), past QUICK (9.5 s: the wrong game, 10.5 s: struggled), after two steps (one wrong tap his only step: the wrong game), and with more mistakes than the game allows for how far he got (E × progress, or its own Eso: at half done 1 is not, 2 is; before he got anywhere 1 is); a game that ended by itself (finished, the cap), the ✕ during its finale or a sweep: no sign',
+  check('gave up on a mistake (the reviews of #216, B, of e04a133 and of 537a271): his last answer wrong, at most QUIT (10) s before, none right since; too hard only when he left (the ✕), past QUICK (9.5 s: the wrong game, 10.5 s: struggled), after two steps (one wrong tap his only step: the wrong game), and with more mistakes than the game allows for how far he got (E × progress for the steps done and the one he is on, at most E, or its own Eso: at half done 1 is not, 2 is; before he got anywhere 1 is, with a third of the game as the step he is on 1 is not and 2 are); a game that ended by itself (finished, the cap), the ✕ during its finale or a sweep: no sign',
     S.QUIT === 10 && S.gaveUp([{ t: 50, k: 'right' }, { t: 55, k: 'wrong' }], 65) && !S.gaveUp([{ t: 50, k: 'right' }, { t: 55, k: 'wrong' }], 66)
     && !S.gaveUp([{ t: 50, k: 'right' }, { t: 55, k: 'wrong' }, { t: 57, k: 'right' }], 60) && S.gaveUp([{ t: 50, k: 'right' }, { t: 55, k: 'wrong' }, { t: 56, k: 'nudge' }], 60) && !S.gaveUp([{ t: 55, k: 'right' }], 60)
     && G({ acts: 2, active: 9.5, progress: 0, right: 1 }) === 'wrong' && G({ acts: 2, active: 10.5, progress: 0, right: 1 }) === 'struggled'
     && G({ acts: 1, right: 0, progress: 0 }) === 'wrong'
     && G({}) === 'bored' && G({ err: 2 }) === 'struggled' && G({ progress: 0.7, err: 2 }) === 'tired' && G({ progress: 0.7, err: 3 }) === 'struggled'
-    && G({ progress: 0, err: 1, right: 1 }) === 'struggled' && G({ progress: 0.2, err: 1 }) === 'struggled' && G({ progress: 0.34, err: 1 }) === 'bored'
+    && G({ progress: 0, err: 1, right: 1 }) === 'struggled' && G({ progress: 0.2, err: 1 }) === 'struggled' && G({ progress: 0.34, err: 1 }) === 'bored' && G({ progress: 0, unit: 1 / 3, err: 1, right: 1 }) === 'bored' && G({ progress: 0, unit: 1 / 3, err: 2, right: 1 }) === 'struggled' && G({ progress: 0.9, unit: 0.5, err: 3 }) === 'tired' && G({ progress: 0.9, unit: 0.5, err: 4 }) === 'struggled'
     && G({ err: 2, Eso: 2 }) === 'bored' && G({ err: 3, Eso: 2 }) === 'struggled'
     && G({ err: 2, left: 'long' }) === 'bored' && G({ err: 2, left: 'sweep' }) === 'away' && !S.quitSign({ done: true, left: 'finished', quit: true, active: 40 }) && !S.quitSign({ done: true, left: 'x', quit: true, active: 40 })
     && G({ err: 2, quit: false }) === 'bored');
@@ -103,10 +107,13 @@ const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(
     b2b.twice === 'tired4,struggled4' && b2b.between === 'tired4,finished,tired4' && b2b.wrong === 'tired4,wrong4,struggled4' && b2b.away === 'tired4,away4,struggled4' && b2b.random === 'tired4,tired4,struggled4'
     && b2b.rung === 'tired4,tired3' && b2b.day === 'tired4,tired4' && b2b.sameDay === 'tired4,struggled4' && b2b.kind === 'finished,tired4' && b2b.cap === 'tired,tired4'
     && b2b.saved.join() === '4,,,,,,', JSON.stringify(b2b));
-  // (hide and seek: a search is wrong covers; three wrong in 30 s count beyond the ones the game expects, per)
-  const hs = (w, r, per) => S.struggling([...Array.from({ length: r }, (_, i) => ({ t: 40 + 8 * i, k: 'right' })), ...Array.from({ length: w }, (_, i) => ({ t: 37 + 2 * i, k: 'wrong' }))].sort((p, q) => p.t - q.t), 66, 0, per);
-  check('struggling with a game\'s expected wrong answers (hide and seek, the review of 537a271): 3 wrong and 2 found in 30 s is a search (3 a hider allowed), not stuck; 12 with 2 found (3 beyond the 9 expected for those two and the one he is on) is, 11 not; with none allowed 3 is',
-    !hs(3, 2, 3) && !hs(11, 2, 3) && hs(12, 2, 3) && hs(3, 2, 0), JSON.stringify([hs(3, 2, 3), hs(11, 2, 3), hs(12, 2, 3), hs(3, 2, 0)]));
+  // (hide and seek: a search is wrong covers; three wrong count when they are the empty covers since his last find, in
+  // the last 30 s, three or more beyond one hider's, per; the review of 858cfa6)
+  const ev2 = (seq) => { let t = 30; return seq.split('').map((c) => ({ t: (t += 2), k: c === 'f' ? 'right' : 'wrong' })); };
+  const hs = (seq, per) => S.struggling(ev2(seq), 30 + 2 * seq.length + 1, 0, per);
+  const hz = { search: hs('wwfwwfwwfww', 3), burst5: hs('wfwwwww', 3), burst6: hs('wfwwwwww', 3), shared: hs('wwfwwfww', 0), old: hs('wwwwwwfww', 3) };
+  check('struggling with a game\'s expected wrong answers (hide and seek, the reviews of 537a271 and 858cfa6): a search of two empty covers a find is not stuck (3 a hider allowed); a burst after a find is: six since it, not five; with none allowed, three wrong in 30 s are; the covers before his last find do not count',
+    !hz.search && !hz.burst5 && hz.burst6 && hz.shared && !hz.old, JSON.stringify(hz));
   const day = S.today(Date.UTC(2026, 11, 28, 12));
   check('today() is a whole local day number', Number.isInteger(day) && day > 20000 && S.today(Date.UTC(2026, 11, 29, 12)) === day + 1);
 }
@@ -122,14 +129,14 @@ function play(kid, L, explore, th) {
   const hints = (R() < lg(1.6 * (d - 0.8)) ? 1 : 0) + (R() < lg(1.6 * (d - 1.8)) ? 1 : 0);
   const quitP = kid.quitter ? lg(2.2 * (d - 0.3)) * 0.8 : lg(2 * (d - 1.6)) * 0.5;
   // (a leave from frustration is the ✕ right after a mistake, when he made one: the game's gaveUp (sig.quit), which counts
-  // only past QUICK s and when he was not doing well (more mistakes than E × progress: skill.js mistakes), or for the
+  // only past QUICK s and when he was not doing well (more mistakes than E × min(1, progress + unit), the steps done and the one he is on: skill.js mistakes), or for the
   // second such game in a row at a rung (quitAt; the real game in tools/sim/level-rule.test.mjs "the quitter"). Stuck by
   // the other signs as before: a hint, or too hard (d > 0.5). The 3 % that leave for other reasons are bored unless it
   // was too hard, which since #216 changes nothing)
   const fed = R() < quitP;
   if (fed || R() < 0.03) {
     const progress = 0.2 + 0.7 * R(), err = poisson((SPEC.E(L) / 2) * care * Math.exp(0.6 * d) * progress), right = Math.max(1, Math.round(6 * progress));
-    return { rung: L, explore, done: false, left: 'x', acts: 6, progress, t: SPEC.T(L) * slow * progress, struggle: hints > 0 || d > 0.5, quit: fed && err > 0, err, right, random: R() < 0.03 }; // (t: the play time so far, which the score needs since #183)
+    return { rung: L, explore, done: false, left: 'x', acts: 6, progress, unit: 1 / 6, t: SPEC.T(L) * slow * progress, struggle: hints > 0 || d > 0.5, quit: fed && err > 0, err, right, random: R() < 0.03 }; // (t: the play time so far, which the score needs since #183)
   }
   return { rung: L, explore, done: true, t: SPEC.T(L) * slow * Math.exp(0.35 * d + 0.3 * gauss()), err: poisson((SPEC.E(L) / 2) * care * Math.exp(0.6 * d)), hints, acts: 10, random: R() < 0.03, progress: 1 };
 }
@@ -146,10 +153,15 @@ const KIDS = [
   { id: 'comeback (ability 3, 14 days away)', th: () => 3, days: 10, perDay: 3, gapAt: 7, gap: 14, steady: true },
 ];
 
-const RUNS = 300;
-for (const kid of KIDS) {
+// (criterion 5's coarse alarm on three leaves in a row of any kind: the mean over seeds 1–20 of unchanged code, 14.5 %, plus
+// three sd at 3000 runs (0.6 points, between seeds and as a binomial alike), rounded up; skill.md "The quitter")
+const LEAVE3 = 0.165;
+const RUNS = 300, QUIT_RUNS = 3000; // (the quitter 3000 times: criterion 5's numbers are a few per cent, 300 runs gave ±2 points)
+for (const [i, kid] of KIDS.entries()) {
+  R = rng(SEED * 1000 + i + 1);
+  const runs = kid.quitter ? QUIT_RUNS : RUNS;
   const o = { reach: [], within: 0, wN: 0, hard: 0, bias: 0, quitLate: 0, gamesLate: 0, games: 0, ex: 0, ex2: 0, jump: 0, tops: [], stars: 0, lag: [], back: [], leave3: 0, seen3: 0 };
-  for (let run = 0; run < RUNS; run++) {
+  for (let run = 0; run < runs; run++) {
     const a = S.fresh();
     let reach = 99, prev = null, g = 0, top = 0, prevEx = false, inRow = 0, had3 = false, seenRow = 0, hadSeen3 = false, seenAt = null;
     for (let dd = 0; dd < kid.days; dd++) {
@@ -191,8 +203,8 @@ for (const kid of KIDS) {
     // (5: three leaves in a row, each with a sign of struggle the game can see, his level not coming down, in at most one
     // run in ten; all three leaves in a row, signs or not, printed beside it: a leave with no sign is boredom by the
     // owner's rule, #216: notes/games/pt2/skill.md "The quitter")
-    if (kid.quitter) check(`${kid.id}: leaves at most 25 % of games after game 5; three leaves in a row, each with a sign of struggle the game can see and the next game at a rung no lower, in at most one run in ten; three leaves in a row of any kind in at most 15 % of runs (5; a regression limit: ${(100 * o.leave3 / RUNS).toFixed(1)} %)`,
-      o.quitLate / o.gamesLate <= 0.25 && o.seen3 / RUNS <= 0.1 && o.leave3 / RUNS <= 0.15, `${info} seen3 ${(o.seen3 / RUNS).toFixed(3)} leave3 ${(o.leave3 / RUNS).toFixed(3)}`);
+    if (kid.quitter) check(`${kid.id}: leaves at most 25 % of games after game 5; three leaves in a row, each with a sign of struggle the game can see and the next game at a rung no lower, in at most one run in ten; three leaves in a row of any kind in at most ${(100 * LEAVE3).toFixed(1)} % of runs (5; a coarse alarm: ${(100 * o.leave3 / runs).toFixed(1)} %)`,
+      o.quitLate / o.gamesLate <= 0.25 && o.seen3 / runs <= 0.1 && o.leave3 / runs <= LEAVE3, `${info} seen3 ${(o.seen3 / runs).toFixed(4)} leave3 ${(o.leave3 / runs).toFixed(4)}`);
     if (kid.gapAt != null) check(`${kid.id}: the first game back is easier, by at most 1.5 rungs`, mean(o.back) < 0 && mean(o.back) >= -1.5, info);
   }
   check(`${kid.id}: never more than one rung between two games; exploring at most 25 % of games, never two in a row (6)`, o.jump <= 1 && o.ex / o.games <= 0.25 && o.ex2 === 0, info);

@@ -80,7 +80,7 @@ const colour = (g, i) => STONES[g.set[i]][0];
 const log = (T, k, i = null) => { const g = T.g; if (g) g.log.push({ k, t: +T.game.time.toFixed(2), emote: T.actor?.emote ? T.actor.emoteName : null, ...(i != null ? { i } : {}) }); };
 
 /** The shared row of dots (the table's T.progress): one a note of this tune, done ones in the colour of their stone. */
-function dots(T, g, done, cols) { T.progress(done, g.tune.length, { colors: cols, frac: g.tunesDone / TUNES }); }
+function dots(T, g, done, cols) { T.progress(done, g.tune.length, { colors: cols, frac: g.tunesDone / TUNES, unit: 1 / TUNES }); }
 
 /** Stone i lights up and sings (hold: seconds it stays lit). */
 function sing(T, i, hold = 0.42) {

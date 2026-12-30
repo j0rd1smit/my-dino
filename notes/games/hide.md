@@ -156,12 +156,14 @@ alone (`save.games.lv.hide`; an old save's `save.games.hide.level` is where he s
 - Why it ended: `'finished'` (three rounds), `'x'`, `'sweep'` (2½ minutes without a tap; a minute until play test 3), `'long'` (five minutes in all),
   `'night'`. How (`skill.js` `ending`, #216, `pt2/skill.md` 2.5): the sweep and the night are "called away" (nothing
   moves; until 30 Dec 2026 a sweep after a hint read as too hard); struggling just before (a peek with no find after
-  it, three wrong spots beyond the ones it expects, or no find for 30 s, in the last 30 s of active time) makes a leave
+  it, a burst of wrong spots after a find, or no find for 30 s, in the last 30 s of active time) makes a leave
   "too hard" (−0.7), and so does giving up on a wrong spot (the ✕ within 10 s of it, no find since) past the first 10 s
   when not doing well or for the second game in a row today at that rung (`skill.js` gaveUp, tooHard). A search is
   wrong spots, so both count against what the game expects, 2 + rung/2 empty covers a hider (`E_HIDER`; the review of
-  537a271): three wrong in 30 s are three beyond those of the hiders found in the 30 s and the one he is on
-  (`struggling(…, per)`); not doing well is more wrong spots than that for the hiders found so far (`sig.Eso`, `S.Ef`).
+  537a271 and of 858cfa6): stuck is the empty covers since his last find, in the last 30 s, three or more beyond one
+  hider's (`struggling(…, per)`: a burst after a find; a pop-up is no find of his); not doing well is more wrong spots
+  than it expects for the hiders found so far, popped up ones too, and the one he seeks (`sig.Eso`: `S.Ef` plus
+  `E_HIDER(rungNow)` while one is hidden).
   Before, a child with an empty cover before each find read struggling and too hard. The five-minute cap is no leave of
   his: it never carries the quit sign (`skill.js` quitSign: the ✕ only; else two capped games, each with a wrong spot
   near the end, moved a child doing well down). Left

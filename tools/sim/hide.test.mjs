@@ -452,41 +452,68 @@ if (ON(4)) {
   check('hide and seek: the five-minute cap with 7 of 9 found and a wrong cover 4 s before it, after a game that ended with the quit sign: the cap is no leave of his (no quit sign), tired: his level stays',
     foundC === 1 && sigC?.left === 'long' && !sigC.done && sigC.err >= 1 && sigC.quit && sigC.quitBefore && sigC.how === 'tired' && recC.lv === 2 && recC.quit == null, { foundC, sigC, recC });
 
-  // a child searching as the game expects (two empty covers before each find, a tap every 4 s: it expects 2.5 to 3 a
-  // hider at rung 2) who leaves at 7 of 9, the ✕ 3 s after an empty cover: not stuck (three wrong in 30 s count beyond the
-  // covers it expects for the finds there and the one he is on) and doing well (fewer empty covers than it expects for the
-  // hiders he found): tired, his level stays. Before the review of 537a271 it read struggling (five empty covers in 30 s)
-  // and too hard. One who finds one in the first round (one empty cover before it), then one more and leaves: within the
-  // 2.5 it expects for that hider (the game's own count: by E × progress it was more), bored; two before it and three
-  // after: more than it expects (the quit sign, not stuck): struggled, down. (A tap aimed at an empty cover can find a
-  // hider standing in front of it: at least so many found, SEED=10)
-  const wrongTap = (g) => { const w0 = g.sig.wrong; for (const sp of g.spots) { if (g.hiders.some((h) => h.spot === sp)) continue; tapAt(H, sp.pos.clone().setY(sp.h * 0.5)); if (g.sig.wrong > w0) return true; } return false; };
-  const calm = [];
-  for (const last of ['wrong', 'early', 'quitter']) {
+  // how a search ends (the reviews of 537a271 and 858cfa6): a search is empty covers, so the game counts them against
+  // what it expects, 2 + rung/2 a hider (rung 2: 2.5 in the warm-up round, 3 after). Not doing well: more than that for
+  // the hiders found (found or popped up) and the one he seeks (sig.Eso). Stuck: the empty covers since his last find, in
+  // the last 30 s, 3 or more beyond one hider's. Each row is a scenario (rounds played, empty covers before each find,
+  // finds in the last round, empty covers after, a pop-up first); its found count and empty covers are checked before
+  // its outcome (a row that did not play as meant says so: want). The empty covers are tapped where no hider can take
+  // the tap (on its cover, in front of none)
+  const coverTap = (g) => {
+    const all = g.hiders.map((x) => x.a);
+    for (const sp of g.spots) {
+      if (g.hiders.some((h) => h.spot === sp)) continue;
+      for (const k of [0.5, 0.3, 0.7, 0.15, 0.85]) {
+        const [x, y] = H.xy(sp.pos.clone().setY(sp.h * k));
+        if (G._pickActor(G._ray(x, y), all) || g._spotAt(x, y) !== sp) continue;
+        const w0 = g.sig.wrong; H.ev('pointerdown', x, y); H.ev('pointerup', x, y); if (g.sig.wrong > w0) return true;
+      }
+    }
+    return false;
+  };
+  const rows = [
+    // a search as the game expects, left at 7 of 9 just after an empty cover: tired (before 537a271's review: stuck and too hard)
+    { row: 'calm', R: 3, per: 2, k: 1, after: 1, found: 7, err: 15, how: 'tired', stuck: false, old: true },
+    // one found, one empty cover after: within the 2.5 for that hider and the one he seeks (by E × progress, the steps done only, it was more)
+    { row: 'early', R: 1, per: 1, k: 1, after: 1, found: 1, err: 2, how: 'bored', stuck: false },
+    // the review of 858cfa6: one empty cover, a find, two more, the ✕ (it counted the found one only: struggled)
+    { row: 'one find, two after', R: 1, per: 1, k: 1, after: 2, found: 1, err: 3, how: 'bored', stuck: false },
+    // more than it expects for the found one and the one he seeks, not stuck: the quit sign, struggled
+    { row: 'quitter', R: 1, per: 2, k: 1, after: 4, found: 1, err: 6, how: 'struggled', stuck: false },
+    // a burst of six after a find: stuck (3 beyond the 2.5 of one hider), struggled
+    { row: 'burst', R: 1, per: 1, k: 1, after: 6, found: 1, err: 7, how: 'struggled', stuck: true },
+    // one popped up by itself first, then four empty covers: the pop-up is a hider found too (Eso 5): bored
+    { row: 'pop', R: 1, pop: true, per: 0, k: 0, after: 4, found: 1, err: 4, how: 'bored', stuck: false, Eso: 5 },
+    // the warm-up round counts its own rung (rungNow 1: 2.5 a hider): two found, eight empty covers, more than 7.5: struggled
+    { row: 'warm-up rung', R: 1, per: 3, k: 2, after: 2, found: 2, err: 8, how: 'struggled', stuck: false, Eso: 7.5 },
+  ];
+  const ends = [];
+  for (const w of rows) {
     H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
     setRung(G, 2);
     await start(H);
-    const R = last === 'wrong' ? 3 : 1, per = last === 'early' ? 1 : 2;
-    for (let r = 1; r <= R; r++) {
+    let g = null;
+    for (let r = 1; r <= w.R; r++) {
       H.until(() => P(G)?.round === r && P(G).phase === 'seek', 40); step(1);
-      const g = P(G);
-      for (let k = 0; k < 8 && g.round === r && g.phase === 'seek' && g.hiders.filter((x) => !x.found).length > (r < 3 ? (last !== 'wrong' ? g.hiders.length - 1 : 0) : 2); k++) {
-        for (let j = 0; j < per; j++) { wrongTap(g); step(4); }
+      g = P(G);
+      if (w.pop && r === w.R) { g.helped = true; g.sig.pops++; g._found(g.hiders.find((x) => !x.found), true); step(3); } // (as the ladder's last step pops one up: hide.js _ladder)
+      const want = r < w.R ? g.hiders.length : w.k;
+      for (let f = 0; f < want && g.phase === 'seek'; f++) {
+        for (let j = 0; j < w.per; j++) { coverTap(g); step(4); }
         const h = g.hiders.find((x) => !x.found && tapPoint(H, x)); if (!h) break; tapHider(H, h); step(g.hiders.every((x) => x.found) ? 1.5 : 4);
       }
     }
-    const g = P(G);
-    if (last === 'wrong') { step(1); wrongTap(g); }
-    if (last !== 'wrong') for (let j = 0; j < (last === 'early' ? 1 : 3); j++) { step(2); wrongTap(g); }
+    for (let j = 0; j < w.after; j++) { step(w.pop ? 3 : 2); coverTap(g); }
     step(3); G.hud.xPress();
     H.until(() => G.mode === 'play' && !G.parkGame, 30);
-    const s = G.table.lastSig, rec = lvRec(G), old = !!g && SK.struggling(g.sig.ev.filter((e) => !e.st), g.sig.active); // (old: the shared three wrong in 30 s, no covers allowed)
-    const ok = last === 'early' ? s?.how === 'bored' && s.quit && !s.struggle && s.right >= 1 && s.err <= s.Eso && s.err > s.E * s.progress && rec.lv === 2
-      : last === 'quitter' ? s?.how === 'struggled' && s.quit && !s.struggle && s.right >= 1 && s.err > s.Eso && rec.lv < 2 : s?.how === 'tired' && s.right >= 7 && s.quit && !s.struggle && s.hints === 0 && s.err < s.Eso && rec.lv === 2 && old;
-    calm.push({ last, ok, old, how: s?.how, right: s?.right, err: s?.err, Eso: s?.Eso, E: s?.E, progress: s?.progress, quit: s?.quit, struggle: s?.struggle, hints: s?.hints, t: s?.t, lv: rec.lv });
+    const s = G.table.lastSig, rec = lvRec(G), old = !!g && SK.struggling(g.sig.ev.filter((e) => !e.st), g.sig.active); // (old: three wrong in 30 s with no covers allowed)
+    const found = (s?.right ?? 0) + (s?.pops ?? 0), played = found === w.found && s?.err === w.err && (!w.pop || s.pops === 1);
+    const ok = played && s.how === w.how && s.quit && !!s.struggle === w.stuck && (w.how === 'struggled' ? rec.lv < 2 : rec.lv === 2) && (w.Eso == null || s.Eso === w.Eso) && (w.old == null || old === w.old)
+      && (w.row !== 'early' || s.err > s.E * s.progress);
+    ends.push({ row: w.row, ok, want: played ? undefined : `the scenario did not play as meant: ${w.found} found and ${w.err} empty covers wanted`, how: s?.how, found, pops: s?.pops, err: s?.err, Eso: s?.Eso, E: s?.E, progress: s?.progress, quit: s?.quit, struggle: s?.struggle, old, t: s?.t, lv: rec.lv });
   }
-  check('hide and seek, a search as the game expects (two empty covers a find, the review of 537a271): 7 of 9 found and the ✕ 3 s after an empty cover: not stuck, doing well (the game expects more empty covers): tired, his level stays; one found and one empty cover more, the ✕: within what it expects for that hider, bored; three more: struggled, down',
-    calm.every((r) => r.ok), calm);
+  check('hide and seek, how a search ends (the reviews of 537a271 and 858cfa6): a search as the game expects, left at 7 of 9: tired; one found and one or two empty covers after: bored; one found and four after: struggled; six after a find: stuck, struggled; a pop-up counts as found (four covers after it: bored); the warm-up round counts its own rung (two found, eight covers: struggled)',
+    ends.every((r) => r.ok), ends);
 }
 
 // ----------------------------------------------------------------------------------- 5. nobody stuck on its way (#190)

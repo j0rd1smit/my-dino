@@ -715,8 +715,11 @@ export class HideSeek {
     const ev = S.ev.filter((e) => !e.st), unseen = S.ev.length - ev.length;
     // (noUp: found by tapping every spot (elim), or one popped up by itself, the game's own helped find, whose peeks he may
     // never have seen (behind a fern): never up, as the table's friend's step, #219; the review of #216, P8)
+    // (seeking: a hider still hidden in a round he searches: its empty covers are expected too, the step he is on, as the
+    // table's sig.unit; the review of 858cfa6)
+    const seeking = this.phase === 'seek' && this.hiders.some((h) => !h.found);
     const sig = { game: 'hide', rung: this.rung, explore: this.explore, done, t: +S.active.toFixed(1), err: S.wrong, right: S.finds, hints: S.hints - unseen, acts: S.finds + S.wrong,
-      progress: +progress.toFixed(2), left, struggle: SK.struggling(ev, S.active, 0, E_HIDER(this.rungNow)), quit: SK.gaveUp(ev, S.active), Eso: +S.Ef.toFixed(2), random: rnd.random || rnd.why.includes('grass'), why: rnd.why, taps: S.taps.length, again: S.again,
+      progress: +progress.toFixed(2), left, struggle: SK.struggling(ev, S.active, 0, E_HIDER(this.rungNow)), quit: SK.gaveUp(ev, S.active), Eso: +(S.Ef + (seeking ? E_HIDER(this.rungNow) : 0)).toFixed(2), random: rnd.random || rnd.why.includes('grass'), why: rnd.why, taps: S.taps.length, again: S.again,
       pops: S.pops, grass: S.grass, elim: S.elim, noUp: S.elim || S.pops > 0, hiders: S.n, T: +S.T.toFixed(1), E: S.E, rounds: this.round };
     // (the same rule as the table's games alone: how it ended, played well, the level: dino/skill.js; #216, #214)
     const spec = { top: TOP, T: () => Math.max(1, S.T), E: () => Math.max(0.5, S.E), well };
