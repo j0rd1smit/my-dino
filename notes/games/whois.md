@@ -143,7 +143,9 @@ it or after he leaves. The game reports, and the table measures the rest (README
   every first pick right moves him up, and he stays under rung 2 (`tools/sim/whois-rules.test.mjs`).
 - Leaving: the table's rule (`skill.js` `ending`, #216). Within 10 s or fewer than two picks: the wrong game, nothing.
   Left within 30 s of a hint that counted (the act-out, the nudge) with no right pick after it, three wrong picks, or
-  within 10 s of a wrong pick with no right one since (he gave up on it: `skill.js` QUIT): too hard (down).
+  within 10 s of a wrong pick with no right one since (he gave up on it: `skill.js` gaveUp, QUIT), past the first 10 s
+  and with no more right picks than wrong ones or under 60 % done, or when his last who is it ended the same way (one
+  slip is tired, two in a row too hard): too hard (down).
   Left late (2 of 3 rounds found), not struggling: tired, nothing moves but this rung is kept as a cap for a few days;
   earlier, not struggling: bored, nothing moves. Put away untouched or the night: called away, nothing.
 - `save.games.whois` keeps only `{ played, calm, last }` (and wave 1's `level`, read once for the first rung).

@@ -17,7 +17,7 @@
 // would hit (for random tapping), the seconds without progress before a hint, the seconds untouched before the game is put
 // away, the seconds a step of his may take at a rung without it being a pause (#216), its "played well" number (#214).
 // sig (the table collects it, table.js _sigEnd): { rung, explore, done, t, active, err, hints, acts, progress, left,
-// struggle, random, helped?, behind?, noUp?, good? }.
+// struggle, quit, random, helped?, behind?, noUp?, good? } (struggle: struggling(), quit: gaveUp(), on his events).
 import { pageParams } from '../engine/params.js';
 
 export const DEF = { sd0: 1.2, sdMin: 0.5, sdMax: 1.2, R: 0.7, span: 2.5, upDamp: 0.9, explore: 0.2, drift: 0.04, warm: 0.1, warmMax: 1 };
@@ -25,7 +25,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v, d) => (Number.isFinite(v) ? v : d);
 
 /** A new record (at rung `start`). */
-export function fresh(start = 0) { return { lv: start, sd: DEF.sd0, day: null, n: 0, ys: [], ex: false, cap: null, capDay: null, last: null }; }
+export function fresh(start = 0) { return { lv: start, sd: DEF.sd0, day: null, n: 0, ys: [], ex: false, cap: null, capDay: null, last: null, quit: false }; }
 
 /** A tidy record from whatever a save holds (an old or broken one starts fresh; a known level keeps it, a little unsure). */
 export function clean(raw, start = 0) {
@@ -40,6 +40,7 @@ export function clean(raw, start = 0) {
   a.cap = Number.isFinite(raw.cap) ? raw.cap : null;
   a.capDay = Number.isFinite(raw.capDay) ? raw.capDay : null;
   a.last = Number.isFinite(raw.last) ? raw.last : null;
+  a.quit = raw.quit === true; // (his last game of this kind ended with the quit sign: tooHard; none, or anything else, no)
   return a;
 }
 
@@ -89,7 +90,8 @@ export function pick(a, spec, day, rnd = Math.random) {
 // How a game ended (#216, #211; pt2/skill.md 2.5). Guesses, with their reasons there (the owner: "just make a reasonable guess"):
 export const QUICK = 10; // s of active play: left sooner, it was the wrong game (picked by mistake, not now)
 export const LONG = 30; // s of active play (and at least half the game's expected time): a long try
-export const QUIT = 10; // s: left this soon after a wrong answer, none right since: he gave up on it, struggling (the review of #216, B)
+export const QUIT = 10; // s: left this soon after a wrong answer, none right since: he gave up on it (gaveUp; tooHard says when it counts)
+export const TIRED = 0.6; // done this share or more, not stuck: tired (the game is long for him), not too hard
 export const PAUSE_X = 2; // a hint for a pause (the idle nudge) counts once the pause is this many times the game's own; who is it's act-out comes then (#219)
 
 /**
@@ -98,9 +100,10 @@ export const PAUSE_X = 2; // a hint for a pause (the idle nudge) counts once the
  *   'helped'     finished, but the friend did a step with him (the hint ladder's last rung, #192): never up (#211 1c);
  *                'struggled' when he was stuck before its step (tooHard then: sig.helpStruggled) or at the end (owner, #219 1b)
  *   'away'       called away: put away untouched (the sweep) or the night came: no change
- *   'struggled'  stuck when he left (a hint, three wrong, no step for 30 s: struggling()), or a long try with hints and
- *                little done, or a turn game left while behind: a step down, also with fewer than two steps (a turn
- *                game's staircase moves on its result: a loss when he was behind, nothing when not, opponent.js endGame)
+ *   'struggled'  stuck when he left (a hint, three wrong, no step for 30 s: struggling()), or gave up on a mistake while
+ *                not doing well (gaveUp, tooHard), or a long try with hints and little done, or a turn game left while
+ *                behind: a step down, also with fewer than two steps (a turn game's staircase moves on its result: a
+ *                loss when he was behind, nothing when not, opponent.js endGame)
  *   'wrong'      the wrong game: left within QUICK s or before his second step: no change (a turn game: QUICK s of the
  *                game's time, sig.span, the dinosaur's turns too; his own turns alone are seconds, #216's review D3)
  *   'tired'      left near the end, not stuck: no change, but not longer for three days (the cap)
@@ -114,20 +117,40 @@ export function ending(sig, spec = {}) {
   if (tooHard(sig, spec)) return 'struggled';
   if (acts < 2 || (sig.turns ? sig.span ?? active : active) < QUICK) return 'wrong';
   if (sig.behind) return 'struggled'; // (a turn game left while it was ahead: a child who drops the games he is losing would only report wins)
-  return prog >= 0.6 ? 'tired' : 'bored';
+  return prog >= TIRED ? 'tired' : 'bored';
 }
 
+/** The quit sign of a game that ended: gave up on a mistake (sig.quit: gaveUp) past the wrong game's QUICK s. */
+const quitSign = (sig) => !!sig.quit && (sig.turns ? sig.span ?? sig.active ?? sig.t ?? 0 : sig.active ?? sig.t ?? 0) >= QUICK;
+
 /**
- * Would leaving now say "too hard" (#216)? Stuck (struggling()) after two steps or a long try; or a long try with a hint
- * and little done. Also asked at the friend's step (#219 1b: a game it helped finish can still move him down).
+ * Would leaving now say "too hard" (#216)? Stuck (struggling()) after two steps or a long try; or gave up on a mistake
+ * (quitSign) after two steps while not doing well (under TIRED done, or as many wrong answers as right), or for the
+ * second game of this kind in a row (sig.quitBefore: the record's quit, adapt); or a long try with a hint and little
+ * done. Also asked at the friend's step (#219 1b: a game it helped finish can still move him down; no quit there: it is
+ * no leave).
  */
 export function tooHard(sig, spec = {}) {
   const active = sig.active ?? sig.t ?? 0, acts = sig.acts ?? 0, prog = sig.progress ?? 0; // (active: the real seconds, where a game scaled t: who is it's digs)
   const long = active >= Math.max(LONG, 0.5 * (spec?.T ? spec.T(sig.rung) : 0));
+  // (gave up on a mistake: the quitter, who would never move down, the tests' review of #216, B. Not in the first QUICK s,
+  // the owner's wrong game (#216); for a child doing well whose last tap missed only when his last game of this kind
+  // ended so too: one slip is tired, a pattern is too hard (the focused review of e04a133; the coordinator's decision:
+  // without it the quitter stayed at a rung he quits, tools/skill-sim.mjs criterion 5)
+  const quit = quitSign(sig) && (prog < TIRED || (sig.err ?? 0) >= (sig.right ?? 0) || !!sig.quitBefore);
   // (a quick leave while stuck is "too hard": else a child who gives up fast on a game too hard for him would never move
   // down, tools/skill-sim.mjs "quits when frustrated", #183)
-  if (sig.struggle && (acts >= 2 || long)) return true;
+  if ((sig.struggle || quit) && (acts >= 2 || long)) return true;
   return (sig.hints ?? 0) >= 1 && long && prog < 0.5; // (minutes with the hints and one piece placed: #216)
+}
+
+/**
+ * Did he give up on a mistake (skill.md 2.1)? His last answer was wrong, at most QUIT s ago, none right since (one who
+ * mis-tapped and played on made a right step since). Only a sign: tooHard says when it counts. ev, now: as struggling().
+ */
+export function gaveUp(ev, now) {
+  let w = ev.length - 1; while (w >= 0 && ev[w].k !== 'right' && ev[w].k !== 'step' && ev[w].k !== 'wrong') w--;
+  return w >= 0 && ev[w].k === 'wrong' && now - ev[w].t <= QUIT;
 }
 
 /** Does a pause of `waited` s on his turn make a pause's hint count (#216)? Only when clearly longer than the game's own. */
@@ -161,7 +184,11 @@ export function score(sig, spec) {
 
 /** A game ended (or was left): the record moves. Returns whether it pays a star (played well: not random, #180, #214). */
 export function adapt(a, sig, spec) {
+  if (sig.quitBefore === undefined) sig.quitBefore = !!a.quit; // (the table sets it before its own ending())
   let { y, w, tired, how } = score(sig, spec);
+  // (the quit sign of this game for the next one (tooHard); the wrong game and a game he was called away from say
+  // nothing, so they leave it as it was; a finished game clears it)
+  if (how !== 'wrong' && how !== 'away') a.quit = quitSign(sig);
   const rated = !sig.random;
   if (sig.random) { y = Math.min(0, y); w *= 0.5; } // (random tapping never levels him up; a half step down: maybe he does not get it)
   if (sig.good === false) y = Math.min(0, y); // (a game not played well never moves him up, #214)
@@ -203,8 +230,7 @@ export function randomTapping({ taps = [], right = 0, wrong = 0, chance = null, 
 
 /**
  * Was he struggling just before he left (skill.md 2.1)? A hint with no right step after it, three wrong answers, or no
- * right one for 30 s, all within the last 30 s; or a wrong answer in the last QUIT s with no right one since (he gave up
- * on a mistake: the quitter, the review of #216, B; one who mis-tapped and played on made a right step since). ev: [{ t, k: 'right' | 'step' | 'wrong' | 'hint' | 'nudge' }], now and start in the
+ * right one for 30 s, all within the last 30 s. ev: [{ t, k: 'right' | 'step' | 'wrong' | 'hint' | 'nudge' }], now and start in the
  * same clock (s). A 'nudge' (a pause's hint) is here only when it counted: his pause was clearly longer than a step takes
  * and he came back, or his next step took it (#216): a sign of struggling like any hint. One he played on from (a right
  * step after it) is not: active time stops in a long pause, so an early look stayed "recent" (the review of #216, B5).
@@ -212,11 +238,9 @@ export function randomTapping({ taps = [], right = 0, wrong = 0, chance = null, 
 export function struggling(ev, now, start = 0) {
   const ok = (e) => e.k === 'right' || e.k === 'step'; // ('step': his move in a turn game, the table's placed())
   const recent = ev.filter((e) => now - e.t <= 30);
-  let last = ev.length - 1; while (last >= 0 && !ok(ev[last])) last--; // (not findLastIndex: Safari before 15.4 has none, and every game's end ran this)
+  let last = ev.length - 1; while (last >= 0 && !ok(ev[last])) last--;
   if (ev.some((e, i) => i > last && now - e.t <= 30 && (e.k === 'hint' || e.k === 'nudge'))) return true;
   if (recent.filter((e) => e.k === 'wrong').length >= 3) return true;
-  let w = ev.length - 1; while (w >= 0 && !ok(ev[w]) && ev[w].k !== 'wrong') w--;
-  if (w >= 0 && ev[w].k === 'wrong' && now - ev[w].t <= QUIT) return true;
   const lastRight = ev.filter(ok).reduce((m, e) => Math.max(m, e.t), start);
   return now - lastRight >= 30 && ev.some((e) => e.k !== 'nudge'); // (only the idle nudge: he did nothing, not "stuck")
 }

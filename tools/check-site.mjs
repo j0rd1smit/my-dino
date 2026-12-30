@@ -5,7 +5,7 @@
 // - the service worker's offline list matches the files of the game
 // - English and Dutch have the same text keys
 // - JSON files parse, and nothing in the site uses an absolute path (the site lives in a sub-folder)
-// - the game uses none of ES2023's array calls (older tablets)
+// - the game uses no array calls newer than what it already needs (Safari 15.4 / Chrome 98)
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -43,11 +43,13 @@ for (const f of ['index.html', 'about/index.html', 'about/nl/index.html', 'css/s
   for (const m of text.matchAll(/(?:src|href)=["']\/[^/"']|url\(\s*["']?\/[^/]|(?:fetch|register|import)\(\s*["']\/[^/]|from\s+["']\/[^/]/g)) problems.push(`${f}: absolute path "${m[0]}" breaks when the site is served from a sub-folder`);
 }
 
-// ES2023's array calls: a tablet on Safari before 15.4 throws there (skill.js struggling() did, at every game's end, and
-// the ✕ could not close the table: the review of #216); a loop does the same
+// The game already needs Safari 15.4 / Chrome 98 (Array at() in save.js, structuredClone in species.js; findLast too).
+// Calls newer than that throw on a tablet that runs the rest of the game, at the moment they run (a game's end, a save):
+// toSorted, toReversed, toSpliced and an array's with() (Safari 16, Chrome 110), Object / Map.groupBy (Safari 17.4,
+// Chrome 117). A loop or a copy does the same (the review of #216)
 for (const f of src) {
   const text = readFileSync(f, 'utf8');
-  for (const m of text.matchAll(/\.(findLast|findLastIndex|toSorted|toReversed|toSpliced)\(|\b(?:Object|Map)\.groupBy\(/g)) problems.push(`${f}: "${m[0]}" is too new for older tablets (Safari before 15.4): use a loop`);
+  for (const m of text.matchAll(/\.(toSorted|toReversed|toSpliced|with)\(|\b(?:Object|Map)\.groupBy\(/g)) problems.push(`${f}: "${m[0]}" is newer than the browsers the game needs (Safari 15.4, Chrome 98): use a loop or a copy`);
 }
 
 for (const f of ['manifest.webmanifest', 'package.json', 'version.json']) {

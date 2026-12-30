@@ -385,23 +385,45 @@ if (on('spot')) {
     sd.every((r) => r.ok) && paid <= Math.ceil(sd.length / 3), show(sd));
 }
 // ------------------------------------------------------------------ 4b. the quitter (#183; the review of #216, B)
-// A child for whom the game is too hard and who gives up fast: a find, then a puff or two, and the ✕ a few seconds after
-// the last puff, three games in a row. Not stuck by the long signs (no hint yet, no three puffs, no 30 s without a find),
-// and the game was left soon after a mistake: that is too hard, his level comes down (else he would never move down)
+// A child for whom the game is too hard and who gives up: a find, then a puff or two, and the ✕ a few seconds after the
+// last puff (13–17 s in), three games in a row. Not stuck by the long signs (no hint yet, no three puffs, no 30 s without
+// a find), but he left soon after a mistake, past the wrong game's 10 s and not doing well: too hard, his level comes down
+// (else he would never move down). Not the quitter (the focused review of e04a133): the same within 10 s is the wrong
+// game (the owner's rule wins); a child doing well whose last tap was a puff is tired
 if (on('quit')) {
   const rows = [];
   for (const seed of SEEDS) {
-    const rec = { lv: 4.4, sd: 0.5, last: 4, ys: [], n: 9 }, lvs = [], hows = [];
+    const rec = { lv: 4.4, sd: 0.5, last: 4, ys: [], n: 9 }, lvs = [], hows = [], ts = [];
     for (let k = 0; k < 3; k++) {
       const H = await spot(seed + 10 * k, null, rec);
       if (!H) break;
-      H.step(3); findOne(H);
-      for (let j = 0; j <= k % 2; j++) { H.step(2); at(H, 0, ...free(H.T, j)); }
+      H.step(6); findOne(H);
+      for (let j = 0; j <= k % 2; j++) { H.step(4); at(H, 0, ...free(H.T, j)); }
       H.step(3); xPress(H);
       const s = H.T.lastSig;
-      hows.push(s?.how); Object.assign(rec, lvOf(H.G, 'spotdiff')); lvs.push(r2(rec.lv));
+      hows.push(s?.how); ts.push(s?.t); Object.assign(rec, lvOf(H.G, 'spotdiff')); lvs.push(r2(rec.lv));
     }
-    rows.push({ seed, ok: lvs.length === 3 && hows.every((h) => h === 'struggled') && lvs[2] <= 4.4 - 0.5, hows, lvs });
+    rows.push({ seed, ok: lvs.length === 3 && hows.every((h) => h === 'struggled') && ts.every((t) => t >= 12 && t <= 20) && lvs[2] <= 4.4 - 0.5, hows, ts, lvs });
+    // within 10 s (4.5 s): a find and a puff, or two puffs, then the ✕: the wrong game, nothing moves
+    for (const how of ['find,puff', 'puff,puff']) {
+      const H = await spot(seed, 2);
+      if (!H) { rows.push({ seed, how, ok: false, missing: 'game' }); continue; }
+      const lv0 = { ...lvOf(H.G, 'spotdiff') };
+      H.step(1.5); if (how === 'find,puff') findOne(H); else at(H, 0, ...free(H.T, 1));
+      H.step(1.5); at(H, 0, ...free(H.T)); H.step(1.5); xPress(H);
+      const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
+      rows.push({ seed, how, ok: s?.how === 'wrong' && s.t < 10 && s.quit && lv.lv === lv0.lv && lv.sd === lv0.sd, got: s?.how, t: s?.t, quit: s?.quit, lv0: lv0.lv, lv: lv?.lv });
+    }
+    // doing well: a find every 3 s, all but one found, a puff, the ✕ 3 s later: tired (his level stays), not too hard
+    for (const rung of [2, 4]) {
+      const H = await spot(seed, rung);
+      if (!H) { rows.push({ seed, how: `well${rung}`, ok: false, missing: 'game' }); continue; }
+      const lv0 = { ...lvOf(H.G, 'spotdiff') }, n = lab(H.T).diffs.length;
+      for (let k = 0; k < n - 1; k++) { H.step(3); findOne(H); }
+      H.step(2); at(H, 0, ...free(H.T)); H.step(3); xPress(H);
+      const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
+      rows.push({ seed, how: `well${rung}`, ok: s?.how === 'tired' && s.quit && s.right === n - 1 && lv.lv === lv0.lv, got: s?.how, n, right: s?.right, quit: s?.quit, lv0: lv0.lv, lv: lv?.lv });
+    }
     // not him: a puff, then a find (he played on), the ✕ 3 s later; or a puff and the ✕ 11 s later (more than QUIT):
     // not stuck, bored, his level stays
     for (const how of ['on', 'later']) {
@@ -415,7 +437,36 @@ if (on('quit')) {
       rows.push({ seed, how, ok: s?.how === 'bored' && !s.struggle && lv.lv === lv0.lv, got: s?.how, t: s?.t, struggle: s?.struggle, lv0: lv0.lv, lv: lv?.lv });
     }
   }
-  check('the quitter (#183): a find, a puff or two, the ✕ a few seconds later, three games at a rung too hard: each is "too hard" (left soon after a mistake, nothing right since), and his level is half a rung lower or more by the third; a puff he played on from (a find since), or one 11 s before the ✕, is no such sign: bored, his level stays',
+  // one slip is tired, a pattern too hard (the back-to-back rule, skill.js tooHard): the well game above twice in a row,
+  // its record carried as a reload carries it (JSON, the save's cleaner, the table's own): the second one is too hard and
+  // his level comes down; with a finished game between them both are tired (back to back only); the wrong game or one he
+  // was called away from between them says nothing (the first one's sign stays); a save whose record says quit: true makes the first well game the
+  // second of the pattern, an odd value ('yes', 1) does not
+  const twice = [];
+  const well = (H) => { const n = lab(H.T).diffs.length; for (let k = 0; k < n - 1; k++) { H.step(3); findOne(H); } H.step(2); at(H, 0, ...free(H.T)); H.step(3); xPress(H); };
+  const clean = (H) => { for (let k = 0; k < 12 && !H.T.g?.over; k++) { H.step(3); findOne(H); } H.until(() => phase(H.T) === 'menu', 20); };
+  const wrong = (H) => { H.step(1.5); at(H, 0, ...free(H.T, 1)); H.step(1.5); at(H, 0, ...free(H.T)); H.step(1.5); xPress(H); };
+  const away = (H) => { H.step(3); findOne(H); H.until(() => phase(H.T) === 'menu', 200); };
+  const want = { 'well,well': ['tired', 'struggled'], 'well,clean,well': ['tired', 'finished', 'tired'], 'well,wrong,well': ['tired', 'wrong', 'struggled'], 'well,away,well': ['tired', 'away', 'struggled'],
+    'true:well': ['struggled'], 'yes:well': ['tired'], '1:well': ['tired'] };
+  for (const seed of SEEDS) for (const [seq, exp] of Object.entries(want)) {
+    const [odd, games] = seq.includes(':') ? seq.split(':') : [null, seq];
+    let rec = { ...sure(4), ...(odd ? { quit: odd === 'true' ? true : odd === '1' ? 1 : odd } : {}) };
+    const hows = [], quits = [], lvs = [r2(rec.lv)];
+    for (const [k, g] of games.split(',').entries()) {
+      const H = await spot(seed + 10 * k, null, rec);
+      if (!H) break;
+      ({ well, clean, wrong, away })[g](H);
+      const s = H.T.lastSig;
+      rec = JSON.parse(JSON.stringify(lvOf(H.G, 'spotdiff')));
+      hows.push(s?.how); quits.push(rec.quit); lvs.push(r2(rec.lv));
+    }
+    const down = hows.map((h, i) => (h === 'struggled' ? lvs[i + 1] < lvs[i] - 0.1 : lvs[i + 1] >= lvs[i] - 1e-9));
+    twice.push({ seed, seq, ok: hows.join() === exp.join() && down.every(Boolean) && quits.at(-1) === true, hows, quits, lvs });
+  }
+  check('one slip is tired, a pattern too hard (the back-to-back rule, #216): the well game with a puff at the end twice in a row (the record carried as a reload carries it): tired, then too hard and his level lower; with a finished game between: tired, finished, tired; with the wrong game or one he was called away from between: its sign stays (too hard); a saved quit: true counts, an odd value (\'yes\', 1) does not',
+    twice.every((r) => r.ok), show(twice));
+  check('the quitter (#183): a find, a puff or two, the ✕ a few seconds later (12–20 s in), three games at a rung too hard: each is "too hard" (gave up on a mistake: nothing right since, not doing well), his level half a rung lower or more by the third; not so a puff he played on from (a find since) or one 11 s before the ✕ (bored), the same within 10 s (the wrong game), or a child who found all but one (tired): his level stays',
     rows.every((r) => r.ok), show(rows));
 }
 if (on('song')) {

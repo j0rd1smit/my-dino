@@ -1000,10 +1000,11 @@ export class Table {
     // help, #216's reviews B2, P6; also when the friend's step finished the game while he was away, P1)
     const ev = seenEv(s);
     const sig = { game: s.k, rung: this.rung, explore: this.explore, done, t: +s.active.toFixed(1), active: +s.active.toFixed(1), err: s.wrong, tries: s.tries ?? 0, right: s.right, hints: s.hints - unseenN(s), acts: s.right + s.wrong + s.moves,
-      progress: prog, left: why, struggle: SK.struggling(ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length, helped: s.helped, helpStruggled: s.helpStruggled,
+      progress: prog, left: why, struggle: SK.struggling(ev, s.active), quit: SK.gaveUp(ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length, helped: s.helped, helpStruggled: s.helpStruggled,
       behind: !!P?.turns && !done && r < 0, turns: !!P?.turns, span: +(this.game.time - s.t0).toFixed(1) }; // (span: the game's seconds, its turns too: D3)
     P?.skill?.adjust?.(this, sig); // (a game's own correction of its signals: who is it's extra digs)
     SK.playedWell(sig, P?.skill, this); // (#214: sig.well, its number; sig.good)
+    if (P?.skill && !P.turns) sig.quitBefore = !!this.game.save.games.lv?.[s.k]?.quit; // (his last game of this kind ended with the quit sign: a pattern, skill.js tooHard)
     sig.how = SK.ending(sig, P?.skill);
     sig.star = sig.good;
     this.lastSig = sig;
