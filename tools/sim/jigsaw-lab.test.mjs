@@ -627,7 +627,12 @@ if (ON('dragresize')) {
           // rule has it (12 % of a piece); the scatter's own pieces never overlap)
           const Lo = J.L().loose, me = Lo.find((q) => q.i === i), ov = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
           r.over = me ? +(Math.max(0, ...Lo.filter((q) => q !== me).map((q) => ov(me, q))) / (p * p)).toFixed(3) : 0;
-          r.bad = J.layout().bad.filter((b) => b[0] !== 'overlap' || (!L.tight && b[1] !== i && b[2] !== i));
+          // (the piece he let go may lie on the frame's edge as much as the game's own drop rule lets any drop: under 12 % of a
+          // piece, jigsaw.js `onEdge`; its knob over the edge hides nothing. Every other piece: none. The nightly's seeds 9 and
+          // 10 left 1–3 % of a piece's knob over the edge on a tablet, after the parts before had dealt other pictures)
+          const Fr = { x0: J.L().frame[0], y0: J.L().frame[1], x1: J.L().frame[0] + J.L().frame[2], y1: J.L().frame[1] + J.L().frame[2] };
+          r.edge = me ? +(ov(me, Fr) / (p * p)).toFixed(3) : 0;
+          r.bad = J.layout().bad.filter((b) => (b[0] !== 'overlap' || (!L.tight && b[1] !== i && b[2] !== i)) && !(b[0] === 'frame' && b[1] === i && r.edge <= 0.12));
           T.palmUntil = 0; J.dragSlot(i, i); step(0.5);
           r.placed = J.L().placed[i];
           const mine = how === 'drag' ? 1 : 0; // (a drag on to the frame after the change: his mistake, counted)

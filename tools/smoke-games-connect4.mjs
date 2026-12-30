@@ -31,12 +31,16 @@ export async function steps({ browser, base, check, labPage }) {
   await state(`(game.table.showMenu(), game.save.games.connect4 = { ...(game.save.games.connect4 ?? {}), childFirst: true }, game.table.palmUntil = 0, game.table.start('connect4'), game.table.rnd = () => 0.99, game.table.g.s = 0, 1)`);
   const at = (c, r = 0) => state(`(() => { const L = game.table.g.lay, B = game.table.board.getBoundingClientRect(); return [B.left + L.x + (${c} + 0.5) * L.cell, B.top + L.y + (5 - ${r} + 0.5) * L.cell, L.cell]; })()`);
   const finger = (type, c) => at(c).then(([x, y]) => state(`document.querySelector('.c4col[data-c="${c}"]').dispatchEvent(new PointerEvent('${type}', { bubbles: true, pointerId: 7, clientX: ${x}, clientY: ${y} }))`));
-  const breathe = (c) => state(`getComputedStyle(document.querySelector('.c4col[data-c="${c}"]'), '::before').animationName`);
+  // (the breathing is set by the table's frame, plugin.tick: read it only after a frame of the game has run since the
+  // turn changed. The first turn opens inside the test's own call to start(), and the nightly of 30 Dec 2026 read
+  // "none" there on a busy runner that drew no frame between that call and the read)
+  const frame = () => state('game.time').then((t) => until(`game.time > ${t}`, 5000));
+  const breathe = (c) => frame().then(() => state(`getComputedStyle(document.querySelector('.c4col[data-c="${c}"]'), '::before').animationName`));
   const look = {};
   for (let k = 0; k < 4; k++) {
     await until(`game.table.state.turn === 0 && !game.table.state.busy`, 30000);
     if (k === 0) look.his = await breathe(4);
-    if (k === 1) look.after = await state(`(() => { const c = document.querySelector('.c4col[data-c="5"]'); return { wiggle: c.classList.contains('wiggle'), anim: getComputedStyle(c, '::before').animationName }; })()`); // (the column he tapped in its turn: its wiggle over, it breathes again)
+    if (k === 1) look.after = await frame().then(() => state(`(() => { const c = document.querySelector('.c4col[data-c="5"]'); return { wiggle: c.classList.contains('wiggle'), anim: getComputedStyle(c, '::before').animationName }; })()`)); // (the column he tapped in its turn: its wiggle over, it breathes again)
     if (k === 3) {
       const shot = async () => { const [x0, y0] = await at(0, 2), [x1, y1, cell] = await at(6, 0); return tp.screenshot({ clip: { x: x0 - cell, y: y0 - cell, width: x1 - x0 + 2 * cell, height: y1 - y0 + 2 * cell } }).then((b) => ({ b: b.toString('base64'), x0: x0 - cell, y0: y0 - cell })); };
       const cells = [await at(1), await at(6)];

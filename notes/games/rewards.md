@@ -1,8 +1,9 @@
-# What the games pay: one design for stars and growth (#217, a proposal for the owner)
+# What the games pay: one design for stars and growth (#217, decided by the owner)
 
-30 Dec 2026. Nothing here is built. It brings together what was already proposed in `pt3/economy.md` part 2, the
-owner's answers since then (#180, #186, #214), and the release (`pt3/release.md`, #191). The owner's questions are at
-the end, each with the recommended answer.
+30 Dec 2026. Nothing here is built yet. It brings together what was already proposed in `pt3/economy.md` part 2, the
+owner's answers since then (#180, #186, #214), and the release (`pt3/release.md`, #191). **The owner said yes to all four
+questions the same day**, with one change: a game's prize comes after **10** games of that kind played well, not 3
+("Decided", at the end).
 
 ## What the owner asked for
 
@@ -32,7 +33,7 @@ Growth is not capped. For comparison, a wish he does pays 2 growth and 1 star (`
 | below the "played well" threshold (#214: random tapping, no tune copied, misses per find over the limit …) | the party only, the same as today's random game |
 | played well, that he chose himself | while the cap allows: 1 star and 1 growth for the friend. **The cap covers growth too** (new): 3 games' worth, then only the party until he does a wish in the park |
 | played well, **that a dinosaur asked for** (a game wish, R1 in `pt3/economy.md`) | that dinosaur's wish is done: 1 star and 2 growth for it, as any wish; the cap refills (it is care) |
-| optional, R2: the third game of a kind he played well | that game's own prize, once (a crown, a medal …), off the ladder |
+| R2: the tenth game of a kind he played well (the owner: 10, not 3) | that game's own prize, once (a crown, a medal …), off the ladder |
 
 Why this one:
 - **Earned**: nothing below the threshold, and the threshold is about how he played, not whether he won, so a fair
@@ -61,7 +62,13 @@ a mistake, and nothing for him to fail. It only leaves his level alone.
    and seek)? (Recommended: yes, as listed; built after the release, not with it.)
 4. **A game the friend helped finish** pays like any played-well game? (Recommended: yes.)
 
-## What to build after the answers (with the release, #191)
+## Decided (the owner, 30 Dec 2026, on #217)
+
+1. Game wishes: **yes**. 2. The cap covers growth: **yes**. 3. Prizes: **yes, as listed, after 10 games of that kind
+played well** (counted per game in its record; built after the release). 4. A game the friend helped finish pays as
+played well: **yes** (and leaves his level alone, #211; built in the level rule's `helped` ending).
+
+## What to build (the cap and game wishes with the release, #191; the prizes after it)
 
 As `pt3/economy.md` "What to build" items 1–4, plus: `_payStar` pays growth only while the cap allows; every pay goes
 through the "played well" gate of #214. Node checks: the 4th free game pays nothing; a wish done refills the cap; a game
