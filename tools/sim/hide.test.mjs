@@ -315,6 +315,13 @@ if (ON(3)) {
   const slow = G.table.lastSig, recS = lvRec(G);
   check('hide and seek: a slow random tapper (a tap every 2 to 3 s anywhere, three rounds): not played well (#214: too many taps a find, or most popped up), no star, his level does not go up',
     slow?.left && !slow.good && !slow.star && slow.y <= 0 && recS.lv <= 1 + 1e-9, { slow, recS });
+
+  // its own number (#214), case by case: half the hiders found by him at most 4 taps a find; one who found 2 of 6 himself
+  // with a tap each (the rest popped up) did not; taps on ones found already (glad, no search: `again`) are not counted
+  const { well: W } = await import('../../src/scenes/games/hide.js');
+  const wl = { few: W({ right: 2, hiders: 6, taps: 2 }), half: W({ right: 3, hiders: 6, taps: 3 }), many: W({ right: 6, hiders: 6, taps: 30 }), glad: W({ right: 6, hiders: 6, taps: 30, again: 9 }), none: W({ right: 0, hiders: 6, taps: 0 }) };
+  check('hide and seek, played well (#214): at least half the hiders found by him (2 of 6, the rest popped up: no), at most 4 taps a find (30 for 6: no); his taps on ones already found are not counted (30 with 9 of them: yes)',
+    !wl.few.ok && wl.half.ok && !wl.many.ok && wl.glad.ok && !wl.none.ok, wl);
 }
 
 // ----------------------------------------------------------------------------------------- 4. the ways it ends early
@@ -347,14 +354,32 @@ if (ON(4)) {
   setRung(G, 2);
   await start(H);
   const g2 = P(G);
-  g2._wrong(g2.spots.find((s) => !g2.hiders.some((h) => h.spot === s))); g2._wrong(g2.spots.find((s) => !g2.hiders.some((h) => h.spot === s))); g2.step = 2; g2.findT = 999;
+  const empty = () => g2.spots.find((s) => !g2.hiders.some((h) => h.spot === s));
+  g2._wrong(empty()); g2._wrong(empty()); g2._wrong(empty()); g2.step = 2; g2.findT = 999; // (three wrong spots: stuck, as the rule sees it)
   H.until(() => g2.ladder.some((x) => x.k === 'peek'), 10);
   g2.idle += 149; // (2½ minutes without a tap: the last second on the game's clock)
   H.until(() => G.mode === 'play' && !G.parkGame, 15);
   const idle = clean(G), recI = lvRec(G), sigI = G.table.lastSig;
   // (#216: put away untouched is "called away", also when he was stuck just before: nothing changes)
   check('hide and seek: night ends it at once (a cover in mid-wiggle back as it was); 2½ minutes without a tap end it kindly (called away: his level stays, also stuck just before, #216); both leave nothing behind',
-    isClean(night) && night.after <= 0.1 && night.wig === 0 && isClean(idle) && sigI.left === 'sweep' && sigI.how === 'away' && sigI.y === 0 && recI.lv === 2, { night, idle, sigI, recI });
+    isClean(night) && night.after <= 0.1 && night.wig === 0 && isClean(idle) && sigI.left === 'sweep' && sigI.struggle && sigI.how === 'away' && sigI.y === 0 && recI.lv === 2, { night, idle, sigI, recI });
+
+  // called away without the sweep: a calm round, then a minute untouched in the second (the hiders' own ladder rustles,
+  // peeks and pops meanwhile), then the ✕ with no tap first: the peeks were for nobody, not hints; not stuck: bored, his
+  // level stays (the review of #216, B2)
+  H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
+  setRung(G, 1);
+  await start(H);
+  H.until(() => P(G)?.round === 1 && P(G).phase === 'seek', 40); step(1); findAll(H);
+  H.until(() => P(G)?.round === 2 && P(G).phase === 'seek', 30);
+  const live0 = P(G)?.sig.hints ?? 0;
+  step(60);
+  const live = (P(G)?.sig.hints ?? 0) - live0;
+  G.hud.xPress();
+  H.until(() => G.mode === 'play' && !G.parkGame, 20);
+  const sigA = G.table.lastSig, recA = lvRec(G);
+  check('hide and seek: a minute untouched in the second round (its peeks shown to nobody), then the ✕: no hints counted, not stuck: bored, his level stays (#216)',
+    live >= 1 && sigA.left === 'x' && sigA.hints === 0 && !sigA.struggle && sigA.how === 'bored' && recA.lv === 1, { live, sigA, recA });
 }
 
 // ----------------------------------------------------------------------------------- 5. nobody stuck on its way (#190)
@@ -499,7 +524,7 @@ if (ON(6)) {
     const cand = open.map((x) => [x, tapPoint(H, x)]).filter(([x, p]) => p && g._spotAt(p[0], p[1]) === x.spot && !behind(x, p));
     // (no such cover on this park: the second tap goes on the found one itself, where it runs by then)
     const [t, pt] = cand[0] ?? (() => { const x = open.find((y) => tapPoint(H, y)); return [x, x && tapPoint(H, x)]; })();
-    const w0 = g.wrong, s0 = g.sig.wrong, a0 = g.again ?? 0, tp0 = new Set(g.tapped);
+    const w0 = g.wrong, s0 = g.sig.wrong, a0 = g.again ?? 0, sa0 = g.sig.again, tp0 = new Set(g.tapped);
     let sfx = 0; const sf = G.audio.sfx.bind(G.audio); G.audio.sfx = (...x) => { sfx++; return sf(...x); };
     // (and on the found one: a point where only it is, no hider still hidden and no cover of one: there a find beats a
     // glad one, as it should; a park after #210 had its body only over another one's cover, and the tap found that one)
@@ -512,12 +537,12 @@ if (ON(6)) {
       return null;
     };
     if (pt) { H.ev('pointerdown', pt[0], pt[1]); H.ev('pointerup', pt[0], pt[1]); H.step(0.15); const p2 = cand.length ? pt : gladAt(t.a) ?? pt; H.ev('pointerdown', p2[0], p2[1]); H.ev('pointerup', p2[0], p2[1]); H.step(0.1); }
-    const res = { pt: !!pt, found: t.found, wrong: g.wrong - w0, sigWrong: g.sig.wrong - s0, again: (g.again ?? 0) - a0, tapped: g.tapped.size - tp0.size };
+    const res = { pt: !!pt, found: t.found, wrong: g.wrong - w0, sigWrong: g.sig.wrong - s0, again: (g.again ?? 0) - a0, sigAgain: g.sig.again - sa0, tapped: g.tapped.size - tp0.size };
     const ph = g.phase; g.phase = 'home'; const n0 = sfx; H.ev('pointerdown', 20, 700); H.ev('pointerup', 20, 700); res.homeAnswers = sfx > n0; g.phase = ph;
     G.audio.sfx = sf;
     res.cands = cand.length;
-    check('hide and seek: a double tap on a find counts no wrong spot (the found one is glad), and a tap while they go home or cheer still answers',
-      res.pt && res.found && res.wrong === 0 && res.sigWrong === 0 && res.again >= 1 && res.homeAnswers, res);
+    check('hide and seek: a double tap on a find counts no wrong spot (the found one is glad; for "played well" it is no search either, #214), and a tap while they go home or cheer still answers',
+      res.pt && res.found && res.wrong === 0 && res.sigWrong === 0 && res.again >= 1 && res.sigAgain === res.again && res.homeAnswers, res);
   }
 
   // a wiggle (a rustle, a wrong spot) leaves the thing as it was: a toy's own size and lean (the big ball is drawn at

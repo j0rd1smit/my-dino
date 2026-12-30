@@ -289,14 +289,43 @@ const px = (v) => parseFloat(v) || 0;
   }
   const R = rows.filter((r) => r.who === 'random'), C = rows.filter((r) => r.who !== 'random');
   // (a random game won by luck within its first few taps, under 3 darts and at most 3 taps a difference (#214's "played
-  // well"), cannot be told from a child who looks: it pays, but never moves him up, and is rare: seed 8's 3 big ones in 6
-  // taps at rung 0; spotdiff.md "random")
-  const flagged = (r) => r.random === true && r.why?.includes('dart') && r.why.includes('chance') && r.stars === 0 && r.left === null;
-  const lucky = (r) => r.random === false && r.darts < 3 && r.taps <= 3 * r.n && r.stars === 1, nLucky = R.filter(lucky).length;
-  check(`spot the difference: random taps at 1–2 a second all over the pictures, on the bottom and the top rung, win the game (the party) but are seen as random (its darts and a hit rate at chance): no star, and his level does not go up (#194); except a game luck won in its first few taps (under 3 darts, at most 3 taps a difference: played well, #214), which cannot be told from a look and pays, in at most one game in ten (${nLucky} of ${R.length})`,
-    R.length === SEEDS.length * 2 && R.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.result === 1 && (flagged(r) || lucky(r)) && r.lv <= r.lv0 + 1e-9) && nLucky <= Math.ceil(R.length / 10), R);
+  // well"), cannot be told from a child who looks: it pays and may move him up a little (a fifth of a rung at most:
+  // seed 13's three big ones in 5 taps at rung 0, 0 → 0.10), and is rare; spotdiff.md "random". What holds over many
+  // games is below: ten in a row stay at the bottom)
+  const flagged = (r) => r.random === true && r.why?.includes('dart') && r.why.includes('chance') && r.stars === 0 && r.left === null && r.lv <= r.lv0 + 1e-9;
+  const lucky = (r) => r.random === false && r.darts < 3 && r.taps <= 3 * r.n && r.stars === 1 && r.lv <= r.lv0 + 0.2, nLucky = R.filter(lucky).length;
+  check(`spot the difference: random taps at 1–2 a second all over the pictures, on the bottom and the top rung, win the game (the party) but are seen as random (its darts and a hit rate at chance): no star, and his level does not go up (#194); except a game luck won in its first few taps (under 3 darts, at most 3 taps a difference: played well, #214), which cannot be told from a look: it pays and may move him up a little, in at most one game in ten (${nLucky} of ${R.length})`,
+    R.length === SEEDS.length * 2 && R.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.result === 1 && (flagged(r) || lucky(r))) && nLucky <= Math.ceil(R.length / 10), R.filter((r) => !(flagged(r) || lucky(r))).concat(R.filter(lucky)));
   check('spot the difference: children who look are not random, on the bottom and the top rung, and are paid a star: a calm aimed game (now and then a puff near one), one who first pats a wrong spot five times, one who guesses two wrong places a few seconds apart before each find (#194)',
     C.length === SEEDS.length * 6 && C.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.random === false && !r.why?.includes('dart') && r.stars === 1), C);
+}
+
+// ------------------------------------------------------------------ luck over many games (#194, #214)
+// A random tapper (1–2 taps a second, anywhere) plays ten games in a row from a new record: his level stays at the bottom
+// (under rung 1 after every game) and most games pay nothing (at most 3 of 10), whatever luck a single game had
+{
+  const rows = [];
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
+    const { G, T } = H;
+    let z = 101 + seed * 977; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    const lvs = [], paid = [];
+    for (let k = 0; k < 10; k++) {
+      H.until(() => phase(T) === 'menu', 30);
+      G.save.games.stars = null; T.palmUntil = 0;
+      T.start('spotdiff');
+      if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) break;
+      const s = lab(T), t0 = G.time;
+      while (phase(T) === 'spotdiff' && T.g && !T.g.over && G.time - t0 < 150) { at(H, rnd() < 0.5 ? 0 : 1, rnd() * s.W, rnd() * s.H); H.step(0.5 + rnd() * 0.5); }
+      H.until(() => phase(T) === 'end' || phase(T) === 'menu', 30);
+      lvs.push(+G.save.games.lv.spotdiff.lv.toFixed(2)); paid.push(G.save.games.stars === 2 ? 1 : 0);
+    }
+    const n = paid.reduce((a, b) => a + b, 0);
+    rows.push({ seed, ok: lvs.length === 10 && lvs.every((v) => v < 1) && n <= 3, lvs, paid: n });
+  }
+  check(`spot the difference: a random tapper's ten games in a row from a new record: his level stays under rung 1 after every one, and at most 3 of 10 pay a star (${rows.reduce((a, r) => a + (r.paid ?? 0), 0)} of ${rows.length * 10} paid; max level ${Math.max(...rows.flatMap((r) => r.lvs ?? [0]))})`,
+    rows.length === SEEDS.length && rows.every((r) => r.ok), rows.filter((r) => !r.ok));
 }
 
 // ------------------------------------------------------------------ the first time shows how (#196)
@@ -329,7 +358,7 @@ const px = (v) => parseFloat(v) || 0;
       let first = null, during = null;
       H.until(() => shows(G, c0).length, 12);
       if (shows(G, c0).length) first = +(G.time - t0).toFixed(2);
-      const pend = T._sig?.pend ?? 0; // (not even a hint waiting for a long pause: #211 2b)
+      const pend = T._sig?.pend?.length ?? 0; // (not even a hint waiting for a long pause: #211 2b)
       if (k === 0 && G.coach.cur?.skill === 'spot') { // (the first time he taps beside it while it shows: a puff, and the hand goes)
         const L = lab(T); let p = null;
         for (let i = 0; i < 400 && !p; i++) { const x = 8 + ((i * 37) % 97) / 97 * (L.W - 16), y = 8 + ((i * 61) % 89) / 89 * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + 6)) p = [x, y]; }

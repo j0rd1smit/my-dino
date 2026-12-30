@@ -89,31 +89,43 @@ export function pick(a, spec, day, rnd = Math.random) {
 // How a game ended (#216, #211; pt2/skill.md 2.5). Guesses, with their reasons there (the owner: "just make a reasonable guess"):
 export const QUICK = 10; // s of active play: left sooner, it was the wrong game (picked by mistake, not now)
 export const LONG = 30; // s of active play (and at least half the game's expected time): a long try
-export const PAUSE_X = 2; // a hint for a pause (the idle nudge, who is it's act-out) counts once the pause is this many times the game's own
+export const PAUSE_X = 2; // a hint for a pause (the idle nudge) counts once the pause is this many times the game's own; who is it's act-out comes then (#219)
 
 /**
  * How the game ended, decided once for every game (the games alone here, in adapt; the turn games in the table's _level):
  *   'finished'   played to the end: his level moves on how it went
- *   'helped'     finished, but the friend did a step with him (the hint ladder's last rung, #192): no change (#211 1c)
+ *   'helped'     finished, but the friend did a step with him (the hint ladder's last rung, #192): never up (#211 1c);
+ *                'struggled' when he was stuck before its step (tooHard then: sig.helpStruggled) or at the end (owner, #219 1b)
  *   'away'       called away: put away untouched (the sweep) or the night came: no change
  *   'struggled'  stuck when he left (a hint, three wrong, no step for 30 s: struggling()), or a long try with hints and
  *                little done; a turn game left while behind: a step down, also with fewer than two steps
- *   'wrong'      the wrong game: left within QUICK s or before his second step: no change
+ *   'wrong'      the wrong game: left within QUICK s or before his second step: no change (a turn game: QUICK s of the
+ *                game's time, sig.span, the dinosaur's turns too; his own turns alone are seconds, #216's review D3)
  *   'tired'      left near the end, not stuck: no change, but not longer for three days (the cap)
  *   'bored'      played a while, not stuck, left: no change (it was not too hard)
  */
 export function ending(sig, spec = {}) {
   if (sig.left === 'sweep' || sig.left === 'night') return 'away';
-  if (sig.done) return sig.helped ? 'helped' : 'finished';
+  // (the friend's step: never up; stuck before it, or still stuck when it finished the game, a step down: #219 1b)
+  if (sig.done) return !sig.helped ? 'finished' : sig.helpStruggled || tooHard(sig, spec) ? 'struggled' : 'helped';
+  const active = sig.active ?? sig.t ?? 0, acts = sig.acts ?? 0, prog = sig.progress ?? 0;
+  if (tooHard(sig, spec)) return 'struggled';
+  if (acts < 2 || (sig.turns ? sig.span ?? active : active) < QUICK) return 'wrong';
+  if (sig.behind) return 'struggled'; // (a turn game left while it was ahead: a child who drops the games he is losing would only report wins)
+  return prog >= 0.6 ? 'tired' : 'bored';
+}
+
+/**
+ * Would leaving now say "too hard" (#216)? Stuck (struggling()) after two steps or a long try; or a long try with a hint
+ * and little done. Also asked at the friend's step (#219 1b: a game it helped finish can still move him down).
+ */
+export function tooHard(sig, spec = {}) {
   const active = sig.active ?? sig.t ?? 0, acts = sig.acts ?? 0, prog = sig.progress ?? 0; // (active: the real seconds, where a game scaled t: who is it's digs)
   const long = active >= Math.max(LONG, 0.5 * (spec?.T ? spec.T(sig.rung) : 0));
   // (a quick leave while stuck is "too hard": else a child who gives up fast on a game too hard for him would never move
   // down, tools/skill-sim.mjs "quits when frustrated", #183)
-  if (sig.struggle && (acts >= 2 || long)) return 'struggled';
-  if ((sig.hints ?? 0) >= 1 && long && prog < 0.5) return 'struggled'; // (minutes with the hints and one piece placed: #216)
-  if (acts < 2 || active < QUICK) return 'wrong';
-  if (sig.behind) return 'struggled'; // (a turn game left while it was ahead: a child who drops the games he is losing would only report wins)
-  return prog >= 0.6 ? 'tired' : 'bored';
+  if (sig.struggle && (acts >= 2 || long)) return true;
+  return (sig.hints ?? 0) >= 1 && long && prog < 0.5; // (minutes with the hints and one piece placed: #216)
 }
 
 /** Does a pause of `waited` s on his turn make a pause's hint count (#216)? Only when clearly longer than the game's own. */
@@ -152,7 +164,10 @@ export function adapt(a, sig, spec) {
   if (sig.random) { y = Math.min(0, y); w *= 0.5; } // (random tapping never levels him up; a half step down: maybe he does not get it)
   if (sig.good === false) y = Math.min(0, y); // (a game not played well never moves him up, #214)
   let k = ((a.sd * a.sd) / (a.sd * a.sd + DEF.R * DEF.R)) * w;
-  const e = sig.rung + DEF.span * y;
+  let e = sig.rung + DEF.span * y;
+  // (a game that may not move him up does not, also at a rung above his level, an explore: there y = 0 still pulls
+  // towards the rung; the review of #214, B3)
+  if ((sig.random || sig.good === false || (sig.hints ?? 0) > 0 || sig.noUp || sig.helped) && e > a.lv) e = a.lv;
   if (e > a.lv) k *= DEF.upDamp; // (up slower than down: too hard costs a toddler more than too easy)
   if (sig.explore && y < 0) k *= 0.5; // (a peek one rung up that went badly costs little)
   a.lv = clamp(a.lv + k * (e - a.lv), 0, spec.top + 0.49);
@@ -185,14 +200,17 @@ export function randomTapping({ taps = [], right = 0, wrong = 0, chance = null, 
 }
 
 /**
- * Was he struggling just before he left (skill.md 2.1)? A hint, three wrong answers, or no right one for 30 s, all within
- * the last 30 s. ev: [{ t, k: 'right' | 'wrong' | 'hint' | 'nudge' }], now and start in the same clock (s). A 'nudge' (a
- * pause's hint) is here only when it counted: his pause was clearly longer than a step takes and he came back (#216).
+ * Was he struggling just before he left (skill.md 2.1)? A hint with no right step after it, three wrong answers, or no
+ * right one for 30 s, all within the last 30 s. ev: [{ t, k: 'right' | 'step' | 'wrong' | 'hint' | 'nudge' }], now and start in the
+ * same clock (s). A 'nudge' (a pause's hint) is here only when it counted: his pause was clearly longer than a step takes
+ * and he came back, or his next step took it (#216): a sign of struggling like any hint. One he played on from (a right
+ * step after it) is not: active time stops in a long pause, so an early look stayed "recent" (the review of #216, B5).
  */
 export function struggling(ev, now, start = 0) {
-  const recent = ev.filter((e) => now - e.t <= 30);
-  if (recent.some((e) => e.k === 'hint' || e.k === 'nudge')) return true;
+  const ok = (e) => e.k === 'right' || e.k === 'step'; // ('step': his move in a turn game, the table's placed())
+  const recent = ev.filter((e) => now - e.t <= 30), last = ev.findLastIndex(ok);
+  if (ev.some((e, i) => i > last && now - e.t <= 30 && (e.k === 'hint' || e.k === 'nudge'))) return true;
   if (recent.filter((e) => e.k === 'wrong').length >= 3) return true;
-  const lastRight = ev.filter((e) => e.k === 'right').reduce((m, e) => Math.max(m, e.t), start);
+  const lastRight = ev.filter(ok).reduce((m, e) => Math.max(m, e.t), start);
   return now - lastRight >= 30 && ev.some((e) => e.k !== 'nudge'); // (only the idle nudge: he did nothing, not "stuck")
 }

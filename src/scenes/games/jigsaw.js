@@ -321,7 +321,7 @@ function place(T, x) {
   for (const s of g.slots) s.classList.remove('hint');
   const n = g.pieces.filter((y) => y.placed).length;
   g.since = 0; g.next = 0; g.hint = 0; g.hintX = null; g.sig.placed = n;
-  T.right(); T.progress(n, g.pieces.length); // (his signals; the table's row of rings, and its progress clock starts again)
+  T.right(x.el); T.progress(n, g.pieces.length); // (his signals, x.el: a hint that showed this piece counts, #216; the table's row of rings, and its progress clock starts again)
   T.game.audio.sfx('pop'); T.after(0.12, () => T.game.audio.sfx('note', { n: Math.min(5, n % 6), gain: 0.6 }));
   T.busy = true; // (a moment: the table's idle hint can come again later)
   if (n === g.pieces.length) { T.lookAtHim(); T.after(0.5, () => { g.done = true; T.finish(); }); return; }
@@ -532,7 +532,7 @@ export default {
     g.next = g.since + HINT2;
   },
 
-  result: (T) => (T.g?.done ? 1 : null),
+  result: (T) => (T.g?.done || (T.g?.pieces?.length && T.g.pieces.every((x) => x.placed)) ? 1 : null), // (all in: done, also the ✕ in the 0.5 s before the party, which the table counts as finished)
 
   /** Stuck (the table's progress clock) or idle (its 20 s nudge): the first hint (the table wiggles the piece this returns and counts the hint). */
   nudge(T) {

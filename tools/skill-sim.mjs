@@ -32,12 +32,28 @@ const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(
   // how it ended (#216): the wrong game, bored, called away and the friend's step change nothing; a long try with hints and
   // little done is too hard, also with one step; a game that scaled its t (who is it's digs): the real seconds count
   const E = (sig) => S.ending(sig, spec);
-  check('how a game ended (#216): the wrong game, bored, called away (the sweep, the night), the friend\'s step: no change; struggled: down',
+  check('how a game ended (#216): the wrong game, bored, called away (the sweep, the night), the friend\'s step (not stuck): no change; struggled: down',
     E({ done: false, acts: 1, t: 4 }) === 'wrong' && E({ done: false, acts: 6, t: 8 }) === 'wrong' && E({ done: false, acts: 6, t: 40 }) === 'bored' && S.score({ done: false, acts: 6, t: 40 }, spec).w === 0
     && E({ done: false, acts: 9, t: 60, struggle: true, left: 'sweep' }) === 'away' && E({ done: false, acts: 9, t: 60, struggle: true, left: 'night' }) === 'away'
     && E({ done: true, helped: true, rung: 1, t: 10 }) === 'helped' && S.score({ done: true, helped: true, rung: 1, t: 10, err: 0, hints: 0 }, spec).w === 0
     && E({ done: false, acts: 1, t: 50, hints: 2, progress: 0.1 }) === 'struggled' && E({ done: false, acts: 1, t: 50, hints: 2, progress: 0.6 }) !== 'struggled' && E({ done: false, acts: 1, t: 20, hints: 2, progress: 0.1 }) === 'wrong'
     && E({ done: false, acts: 6, t: 8, active: 18 }) === 'bored' && E({ done: false, acts: 6, t: 30, behind: true }) === 'struggled' && E({ done: false, acts: 1, t: 30, behind: true }) === 'wrong');
+  // (each threshold just under and just over: QUICK 10 s, LONG 30 s, PAUSE_X 2; a long try is also half the game's T: a
+  // jigsaw of 150 s is not long at 60 s; a turn game's "wrong game" counts its own seconds, the dinosaur's turns too, D3)
+  const long = { top: 6, T: () => 150, E: () => 3 };
+  check('the thresholds (#216): QUICK 10 s (9.5 the wrong game, 10.5 bored), LONG 30 s (stuck after one step: 29 s the wrong game, 31 s struggled), half of T (60 s of a 150 s game with a hint and little done: bored), PAUSE_X 2 (a 10 s pause: 19.5 s no, 20.5 s counts)',
+    E({ done: false, acts: 3, active: 9.5 }) === 'wrong' && E({ done: false, acts: 3, active: 10.5 }) === 'bored'
+    && E({ done: false, acts: 1, active: 29, struggle: true }) === 'wrong' && E({ done: false, acts: 1, active: 31, struggle: true }) === 'struggled'
+    && S.ending({ done: false, acts: 3, active: 60, hints: 1, progress: 0.1 }, long) === 'bored' && S.ending({ done: false, acts: 3, active: 80, hints: 1, progress: 0.1 }, long) === 'struggled'
+    && !S.pauseCounts(19.5, { pause: () => 10 }, 0) && S.pauseCounts(20.5, { pause: () => 10 }, 0));
+  check('a turn game left behind (#216, D3): the wrong game by the game\'s seconds, the dinosaur\'s turns too (his own 6 s of 30: a loss; 8 s in all: the wrong game)',
+    E({ done: false, turns: true, acts: 4, active: 6, span: 30, behind: true }) === 'struggled' && E({ done: false, turns: true, acts: 4, active: 6, span: 8, behind: true }) === 'wrong');
+  check('the friend\'s step (#211 1c, #219 1b): a game it helped finish never moves him up; stuck before its step or at the end: a step down',
+    E({ done: true, helped: true, acts: 5, active: 40 }) === 'helped' && E({ done: true, helped: true, helpStruggled: true, acts: 5, active: 40 }) === 'struggled'
+    && E({ done: true, helped: true, struggle: true, acts: 5, active: 150 }) === 'struggled' && S.score({ done: true, helped: true, rung: 1, t: 10, err: 0, hints: 0 }, spec).w === 0);
+  const ex = (o) => { const a = S.clean({ lv: 2.3, sd: 0.7, last: 2 }); S.adapt(a, { done: true, rung: 3, explore: true, t: 15, active: 15, err: 0, hints: 0, acts: 4, ...o }, spec); return a.lv; };
+  check('a game that may not move him up does not, also one rung above his level (an explore; the review of #214, B3): not played well, random, a hint, noUp',
+    ex({ good: false }) <= 2.3 && ex({ random: true }) <= 2.3 && ex({ hints: 1 }) <= 2.3 && ex({ noUp: true }) <= 2.3 && ex({ err: 3, good: false }) <= 2.3 && ex({}) > 2.6, JSON.stringify([ex({ good: false }), ex({ random: true }), ex({}), ex({ err: 3, good: false })]));
   check('left while struggling: too hard; left late, not stuck: tired (no change, the length capped)', S.score({ done: false, acts: 9, t: 60, struggle: true }, spec).y === -0.7 && S.score({ done: false, acts: 9, t: 60, progress: 0.8 }, spec).tired && S.score({ done: false, acts: 9, t: 60, progress: 0.8 }, spec).w === 0);
   check('a pause counts only when clearly longer than the game\'s own (#216)', !S.pauseCounts(20, { pause: () => 14 }, 0) && S.pauseCounts(29, { pause: () => 14 }, 0) && S.pauseCounts(0.1, {}, 0));
   const pw = (sig, W) => S.playedWell(sig, { well: W && (() => W) });
@@ -53,8 +69,9 @@ const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(
   const calm = S.randomTapping({ taps: Array.from({ length: 12 }, (_, i) => ({ t: i * 1.5, ready: true })), right: 10, wrong: 2, chance: 0.25, reacts: [1.2, 0.9, 1.6] });
   const one = S.randomTapping({ taps: Array.from({ length: 14 }, (_, i) => ({ t: i * 0.2, ready: true })), right: 10, wrong: 2, chance: 0.25 });
   check('random tapping: a mash (fast, at chance, while it was not his turn) is flagged; a child who looks is not; one sign alone is not enough', mash.random && !calm.random && !one.random, JSON.stringify({ mash, calm, one }));
-  check('struggling: a hint or three wrong in the last 30 s, or no right for 30 s',
-    S.struggling([{ t: 50, k: 'hint' }], 60) && S.struggling([{ t: 55, k: 'wrong' }, { t: 56, k: 'wrong' }, { t: 57, k: 'wrong' }], 60) && S.struggling([{ t: 10, k: 'right' }, { t: 41, k: 'wrong' }], 45) && !S.struggling([{ t: 50, k: 'right' }, { t: 55, k: 'wrong' }], 60));
+  check('struggling: a hint with no right step after it, or three wrong in the last 30 s, or no right for 30 s; a hint he played on from (a right step after it, his move in a turn game) is not (B5)',
+    S.struggling([{ t: 50, k: 'hint' }], 60) && S.struggling([{ t: 55, k: 'wrong' }, { t: 56, k: 'wrong' }, { t: 57, k: 'wrong' }], 60) && S.struggling([{ t: 10, k: 'right' }, { t: 41, k: 'wrong' }], 45) && !S.struggling([{ t: 50, k: 'right' }, { t: 55, k: 'wrong' }], 60)
+    && !S.struggling([{ t: 20, k: 'nudge' }, { t: 22, k: 'right' }, { t: 25, k: 'right' }], 28) && S.struggling([{ t: 20, k: 'right' }, { t: 22, k: 'nudge' }], 28) && !S.struggling([{ t: 20, k: 'hint' }, { t: 22, k: 'step' }], 28));
   const day = S.today(Date.UTC(2026, 11, 28, 12));
   check('today() is a whole local day number', Number.isInteger(day) && day > 20000 && S.today(Date.UTC(2026, 11, 29, 12)) === day + 1);
 }

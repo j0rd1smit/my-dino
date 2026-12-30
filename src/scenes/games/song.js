@@ -185,7 +185,7 @@ function tap(T, i, friend = false) {
   g.picked.push(colour(g, i));
   dots(T, g, g.picked.length, g.picked); // (the dot fills in the colour of the stone he picked, right or wrong)
   if (i === g.tune[g.pos]) {
-    g.pos++; if (friend) T.stepped(); else T.right(); // (the friend's note is not his right answer either, #210)
+    g.pos++; if (friend) T.stepped(); else T.right(s); // (the friend's note is not his right answer either, #210; s: a hint that showed this stone counts, #216)
     if (g.pos === g.tune.length) right(T);
     else { T.actor?.play('yes', true); log(T, 'yes'); } // (a small nod: "yes")
   } else wrong(T, i);

@@ -470,12 +470,12 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     const nudge = { el: c.cards.find((b) => b.classList.contains('wiggle'))?.dataset.sp ?? null, sig: c.sig.nudged, since: +(T.g.clock - c.shownAt).toFixed(2), hints: T.state.sig.hints };
     // (by then his look is past 15 s: the act-out counts, and the nudge: two hints, #216)
     rows.nudge.push(row(seed, { ok: !quiet && nudge.el === c.R.target[0] && nudge.sig && nudge.since >= 19.9 && nudge.since < 21.5 && nudge.hints === 2, early, nudge, target: c.R.target[0] }));
-    // (he then picks a wrong one and the right one, and leaves at the next round: two answers, so the leaving counts)
+    // (he then picks the two wrong ones, and leaves: two answers, so the leaving counts; no right pick after the help, so he
+    // was stuck when he left, B5)
     const lv0 = G.save.games.lv.whois.lv, played0 = G.save.games.whois.played;
-    K.card(K.wrongIdx()); K.unlocked();
-    K.card(c.R.choices.findIndex((p) => p[0] === c.R.target[0]));
-    H.until(() => T.g?.at === 1 && K.cur()?.on, 20);
-    const at1 = T.g?.at;
+    K.card(K.wrongIdx()); K.unlocked(); H.step(0.5);
+    K.card(K.wrongIdx()); K.unlocked(); H.step(0.5);
+    const at1 = T.g?.at === 0 && !c.done ? 1 : -1;
     G.hud.xPress();
     H.until(() => G.mode === 'play', 10);
     const left = { mode: G.mode, sig: T.lastSig, lv: G.save.games.lv.whois.lv, played: G.save.games.whois.played };
@@ -487,7 +487,7 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     rows.act.length && rows.act.every((r) => r.ok), report(rows.act));
   check(`who is it: stuck for 20 s, the right picture wiggles (the friend helps), and not before; by then the act-out and the nudge are two hints (a look past twice a round's, #216) (${rows.nudge.length} parks)`,
     rows.nudge.length && rows.nudge.every((r) => r.ok), report(rows.nudge));
-  check(`who is it: left with the ✕ just after it had to help him (act-outs, the nudge, a wrong pick): the shared rule reads it as too hard, his level goes down; no game counted (${rows.left.length} parks)`,
+  check(`who is it: left with the ✕ just after it had to help him (the act-out, the nudge, then two wrong picks and no right one): the shared rule reads it as too hard, his level goes down; no game counted (${rows.left.length} parks)`,
     rows.left.length && rows.left.every((r) => r.ok), report(rows.left));
 }
 

@@ -67,7 +67,7 @@ function found(T, d, friend = false) {
   d.found = true; g.found++; g.look = 0;
   if (!friend) G.coach?.done('spot'); // (he found one himself: the hand's lesson, learned after two; not the friend's)
   for (const r of d.rings) r.classList.add('on');
-  if (friend) T.stepped(); else T.right(); // (the friend's find is not his right answer: it would raise the hit rate the random-tapping sign reads, #210)
+  if (friend) T.stepped(); else T.right(d.hints[0]); // (the friend's find is not his right answer: it would raise the hit rate the random-tapping sign reads, #210; d.hints[0]: what the nudge shows, #216)
   T.progress(g.found, g.scene.diffs.length);
   G.audio.sfx('chime');
   T.lookAt(d.rings[0]);
@@ -130,7 +130,7 @@ export default {
     // played well (#214): his taps on the pictures per difference he found himself, at most 3 (a child who looks taps the
     // one he sees, and guesses a place or two first now and then; a slow random tapper needs 6 on average and stays under
     // 3 in one game in five, pt2/skill.md 2.6)
-    well: (sig, T) => { const n = T?.g?.taps?.length ?? 0, f = sig.right ?? 0; return { v: f ? n / f : Infinity, ok: f > 0 && n <= WELL_TAPS * f }; },
+    well: (sig, T) => { const n = T?.g?.taps?.filter((t) => t.o !== 'bump').length ?? 0, f = sig.right ?? 0; return { v: f ? n / f : Infinity, ok: f > 0 && n <= WELL_TAPS * f }; }, // (a tap on one found already bumps its ring: the game's answer, no mistake; the review of #214, B4)
     // (his darts: one more sign for the table's "two of"; with a hit rate at chance, the table's own sign, it is random play)
     signs: (T) => { const g = T.g, L = g?.lay; return g && L && darts(g.taps, Math.min(L.W, L.H)) >= DARTS ? ['dart'] : []; },
   },

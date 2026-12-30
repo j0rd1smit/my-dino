@@ -153,6 +153,13 @@ function headPts(m) {
   return (b._headPts = out.length >= 12 ? out : null);
 }
 
+/** A game's events (its table signals s) without the hints counted since his last touch (unseen: shown to nobody if he never comes back, B2). */
+function seenEv(s) {
+  if (!s.unseen) return s.ev;
+  let k = s.unseen;
+  return [...s.ev].reverse().filter((e) => !((e.k === 'nudge' || e.k === 'hint') && k-- > 0)).reverse();
+}
+
 export class Table {
   constructor(game) {
     this.game = game;
@@ -588,7 +595,16 @@ export class Table {
   /** The badges show whose turn it is (0 his, 1 its, null nobody's), without a new turn (memory: his pair, his go again). */
   sides(turn) { this._sides(turn); }
   /** His piece is on the board (a game may say so at once; pass() says it anyway): his mark locks until the menu. */
-  placed() { this.locked = true; if (this._sig) this._sig.moves++; } // (a step of his for the level rule: a turn game left before his second is the wrong game, #216)
+  /**
+   * His piece is on the board (a card turned, a mark set, a counter dropped): his mark locks. For the level rule a step of
+   * his (a turn game left before his second is the wrong game, #216), on the card, square or column `on` (a pause's hint
+   * that showed it counts, B1); not the friend's (`friend`: the ladder's last rung did it with him, the review of #216).
+   */
+  placed(on = null, friend = false) {
+    this.locked = true;
+    const s = this._sig; if (!s || friend) return;
+    s.moves++; this._took(on); s.ev.push({ t: s.active, k: 'step' }); // ('step': his move, progress for struggling())
+  }
   /** The game is over (the plugin's result says how): the feelings, the star, then the menu. */
   finish() { if (this.root?.dataset.phase !== 'end') { this.busy = true; this._end(); } }
   myMarkPic() { return markPic(this.myMark); }
@@ -804,7 +820,8 @@ export class Table {
   _level(why, r) {
     const P = this.plugin, sig = this._sigEnd(why, r);
     const done = sig ? sig.done : why === 'finished';
-    const hold = !!(P?.turns && sig && sig.how !== 'finished' && sig.how !== 'struggled'); // (#216, #211 1c)
+    // (#216; the friend's step never moves him up: a game it helped him win holds, one he was stuck in and lost counts, #219)
+    const hold = !!(P?.turns && sig && ((sig.how !== 'finished' && sig.how !== 'struggled') || (sig.helped && r > 0)));
     P?.endGame?.(this.rec, r, { left: !done, hold }, this);
     return sig;
   }
@@ -819,8 +836,9 @@ export class Table {
   _sigStart(k) {
     const P = PLUGINS[k];
     this._oldHands();
-    // (moves: his pieces in a turn game; pend: hints for a pause not counted yet; unseen: those counted since his last touch; helped: the friend did a step)
-    this._sig = { k, active: 0, right: 0, wrong: 0, hints: 0, done: 0, total: 0, taps: [], reacts: [], ev: [], ready: false, readyAt: null, lastRight: 0, stuckHint: false, moves: 0, pend: 0, unseen: 0, helped: false };
+    // (moves: his pieces in a turn game; pend: hints for a pause not counted yet, each with what it showed; unseen: hints
+    // counted since his last touch; helped: the friend did a step; helpStruggled: he was stuck then; t0: the game's start)
+    this._sig = { k, active: 0, right: 0, wrong: 0, hints: 0, done: 0, total: 0, taps: [], reacts: [], ev: [], ready: false, readyAt: null, lastRight: 0, stuckHint: false, moves: 0, pend: [], unseen: 0, helped: false, helpStruggled: false, t0: this.game.time };
     this.lad = { on: false, n: 0, t: 0, why: null, el: null }; this._nudged = false; // (a new game: a new ladder)
     this.rung = null; this.explore = false;
     if (P?.skill && !P.turns) {
@@ -884,8 +902,11 @@ export class Table {
     if (!this.lad?.on && !s.stuckHint && s.active - s.lastRight > stuck) this._ladder('stuck');
   }
 
-  /** A right step (a piece placed, a right note, a difference found, …): the progress clock and the hint ladder start again. */
-  right() { const s = this._sig; if (!s) return; s.right++; s.ev.push({ t: s.active, k: 'right' }); this.stepped(); }
+  /**
+   * A right step (a piece placed, a right note, a difference found, …): the progress clock and the hint ladder start again.
+   * on: the thing he stepped on (the element the game's nudge would return for it): a pause's hint that showed it counts.
+   */
+  right(on = null) { const s = this._sig; if (!s) return; this._took(on); s.right++; s.ev.push({ t: s.active, k: 'right' }); this.stepped(); }
   /** A step of his, or one the friend did with him (a card turned, a mark set, the dig open): the hint ladder ends, the progress clock starts again. */
   stepped() {
     if (this.lad) { this.lad.on = false; this.lad.n = 0; this.lad.t = 0; this.lad.el = null; } // (the next ladder shows what helps then: a step changes it)
@@ -898,27 +919,38 @@ export class Table {
    */
   wrong(k = 'wrong') {
     const s = this._sig; if (!s) return;
+    this._took(null); // (not the step a pause's hint showed: it is dropped)
     if (k === 'try') { s.tries = (s.tries ?? 0) + 1; return; }
     s.wrong++; s.ev.push({ t: s.active, k: 'wrong' });
   }
   /**
    * A hint was given (the table's ladder counts its own; a game's own hints call this). k 'nudge': a hint for a pause (the
-   * table's idle nudge, who is it's act-out): it counts only once his pause on this turn is clearly longer than the game's
-   * own pause per step (skill.pause, dino/skill.js pauseCounts, #216), never if he steps or touches first, and never as a
-   * sign of struggling.
+   * table's idle nudge, who is it's act-out), with `on`, the thing it showed (pt2/skill.md 2.5, #216): it counts once his
+   * pause on this turn is clearly longer than the game's own pause per step (skill.pause, dino/skill.js pauseCounts), or
+   * when his next step is the right one on what it showed (he took it: the review of #216, B1); his next other step drops
+   * it, and so does a touch when it showed nothing. Once counted it is a hint like any other, a sign of struggling until
+   * he makes a right step (dino/skill.js struggling). Any hint counted while he does not touch is unseen until he does:
+   * gone if he never comes back (called away, B2).
    */
-  hint(k = 'hint') {
+  hint(k = 'hint', on = null) {
     const s = this._sig; if (!s) return;
-    if (k === 'nudge') { s.pend++; this._pause(); return; }
-    s.hints++; s.ev.push({ t: s.active, k });
+    if (k === 'nudge') { s.pend.push(on); this._pause(); return; }
+    this._count(k, false);
   }
+  /** A hint counts. seen: his own step took it (he is here); else unseen until he touches. */
+  _count(k, seen) { const s = this._sig; s.hints++; if (!seen) s.unseen++; s.ev.push({ t: s.active, k }); }
   /** The pause's hints waiting: they count once his pause (his turn untouched, waitT) is clearly longer than the game's. */
   _pause() {
-    const s = this._sig; if (!s?.pend || !SK.pauseCounts(this.waitT, this.plugin?.skill, this.rung)) return;
-    for (; s.pend > 0; s.pend--) { s.hints++; s.unseen++; s.ev.push({ t: s.active, k: 'nudge' }); }
+    const s = this._sig; if (!s?.pend.length || !SK.pauseCounts(this.waitT, this.plugin?.skill, this.rung)) return;
+    for (let n = s.pend.splice(0).length; n > 0; n--) this._count('nudge', false);
   }
-  /** He touched the table: the pause's hints not counted yet never count; the ones counted stand (he came back). */
-  _back() { const s = this._sig; if (s) { s.pend = 0; s.unseen = 0; } }
+  /** He touched the table: the hints counted stand (he came back); a pause's hint that showed nothing never counts, one that showed a thing waits for his next step. */
+  _back() { const s = this._sig; if (s) { s.unseen = 0; s.pend = s.pend.filter(Boolean); } }
+  /** His step on `on` (null: a wrong one): a pause's hint that showed that thing counts (he took it); the rest never count. */
+  _took(on) {
+    const s = this._sig; if (!s?.pend.length) return;
+    for (const p of s.pend.splice(0)) if (p && on && (p === on || p.contains?.(on) || on.contains?.(p))) this._count('nudge', true);
+  }
   /**
    * How far the game is: done of total. In a game alone it also draws ONE shared row of rings at the top of the board
    * (the same look and place in every game, in place of a row of its own): done ones filled, the next one breathing.
@@ -955,11 +987,12 @@ export class Table {
     const prog = s.frac ?? (s.total ? s.done / s.total : 0);
     // (the ✕ during its finale, everything found or placed, is a finished game, not "left tired": review 2)
     const done = why === 'finished' || (why === 'x' && prog >= 1);
-    // (a pause's hints in the untouched stretch he never came back from: called away, not help, #216)
-    let ev = s.ev;
-    if (!done && s.unseen) { let k = s.unseen; ev = [...s.ev].reverse().filter((e) => !(e.k === 'nudge' && k-- > 0)).reverse(); }
+    // (hints in the untouched stretch he never came back from, the table's or a game's own on its clock: called away, not
+    // help, #216; the review's B2)
+    const ev = done ? s.ev : seenEv(s);
     const sig = { game: s.k, rung: this.rung, explore: this.explore, done, t: +s.active.toFixed(1), active: +s.active.toFixed(1), err: s.wrong, tries: s.tries ?? 0, right: s.right, hints: s.hints - (done ? 0 : s.unseen), acts: s.right + s.wrong + s.moves,
-      progress: prog, left: why, struggle: SK.struggling(ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length, helped: s.helped, behind: !!P?.turns && !done && r < 0 };
+      progress: prog, left: why, struggle: SK.struggling(ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length, helped: s.helped, helpStruggled: s.helpStruggled,
+      behind: !!P?.turns && !done && r < 0, turns: !!P?.turns, span: +(this.game.time - s.t0).toFixed(1) }; // (span: the game's seconds, its turns too: D3)
     P?.skill?.adjust?.(this, sig); // (a game's own correction of its signals: who is it's extra digs)
     SK.playedWell(sig, P?.skill, this); // (#214: sig.well, its number; sig.good)
     sig.how = SK.ending(sig, P?.skill);
@@ -1015,14 +1048,14 @@ export class Table {
     }
     if (!this._give(n)) { L.t = LADDER[L.n] - 3; return; } // (nothing to show now: again in 3 s)
     L.n = n; L.t = 0;
-    // (each rung is a hint: a game he needed help with never moves him up, dino/skill.js. Untouched: a nudge, never a sign
-    // of struggling, review 1 C)
-    this.hint(L.why === 'idle' ? 'nudge' : 'hint');
+    // (each rung is a hint: a game he needed help with never moves him up, dino/skill.js. Untouched: a hint for a pause, on
+    // what it showed: the pause rule, #216)
+    this.hint(L.why === 'idle' ? 'nudge' : 'hint', L.el);
   }
   /** Rung n: true when it was given. */
   _give(n) {
     const P = this.plugin, L = this.lad;
-    if (n >= 4) { const ok = !!P?.help?.(this); if (ok && this._sig) this._sig.helped = true; return ok; } // (a game it helped finish moves nothing: #211 1c)
+    if (n >= 4) { const ok = !!P?.help?.(this); if (ok && this._sig) this._helped(); return ok; } // (a game it helped finish never moves him up: #211 1c, #219)
     const c = P?.nudge?.(this, n);
     if (!c || !c.isConnected) return false;
     L.el = c;
@@ -1032,6 +1065,16 @@ export class Table {
     if (n >= 2) this.actor?.play('peek', true);
     if (n >= 3) this._walkTo(c);
     return true;
+  }
+  /**
+   * The friend's step: the game never moves him up; stuck before it (a leave now would be "too hard"), it can move him down
+   * (owner, #219 1b). Only what he was there for: the hints of an untouched stretch are not his struggle (B2).
+   */
+  _helped() {
+    const s = this._sig, P = this.plugin;
+    s.helped = true;
+    const prog = s.frac ?? (s.total ? s.done / s.total : 0);
+    s.helpStruggled ||= SK.tooHard({ rung: this.rung, active: s.active, acts: s.right + s.wrong + s.moves, hints: s.hints - s.unseen, progress: prog, struggle: SK.struggling(seenEv(s), s.active) }, P?.skill);
   }
   /** A soft ring of light round the thing for a few seconds (a box of its own over it: the thing's own animations stay as they are). */
   _halo(c) {

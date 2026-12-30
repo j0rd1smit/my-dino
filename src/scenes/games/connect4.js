@@ -25,7 +25,7 @@ function counter(T, who) {
 }
 
 /** A counter falls into column c (who: 0 him, 1 it); then the next turn, or the end. */
-function drop(T, c, who) {
+function drop(T, c, who, friend = false) {
   const g = T.g, r = C.landing(g.b, c);
   if (r < 0) return false;
   if (who === 0) { // his move ends its mood: he blocked its four → foiled; he missed his own → phew (play test 2: its feelings during the game)
@@ -33,7 +33,7 @@ function drop(T, c, who) {
     if (its >= 0 && c === its && c !== his) T.feel?.('foiled', null, 0.3); else if (his >= 0 && c !== his) T.feel?.('phew', null, 0.3); else T.feel?.('calm');
   }
   g.b[r * C.COLS + c] = who;
-  if (who === 0) T.placed?.(); // (his counter is down: his mark locks at once, not at pass(): review 1 F)
+  if (who === 0) T.placed?.(g.cols[c], friend); // (his counter is down: his mark locks at once, not at pass(): review 1 F; the column: a hint that showed it, #216; friend: the ladder's last rung dropped it)
   g.moves++;
   const d = counter(T, who);
   d.dataset.r = r; d.dataset.c = c;
@@ -220,7 +220,7 @@ export default {
     if (g.hold) unhold(g); // (a finger resting on the board: its ghost goes, the friend drops)
     T.busy = true;
     T.lookAt(g.cols[c]);
-    T.point(g.cols[c], () => { if (T.g !== g || T.turn !== 0 || C.over(g.b)) return; T.busy = false; drop(T, c, 0); });
+    T.point(g.cols[c], () => { if (T.g !== g || T.turn !== 0 || C.over(g.b)) return; T.busy = false; drop(T, c, 0, true); });
     return true;
   },
 
