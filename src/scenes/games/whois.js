@@ -388,8 +388,8 @@ function paw(T, c, d, big) {
 function round(T) {
   const g = T.g, R = g.rounds[g.at], G = T.game;
   for (const e of g.roundEls ?? []) e.remove();
-  const c = g.cur = { R, t0: g.clock, cards: [], on: false, opening: false, shownAt: 0, lockUntil: 0, done: false, lastAct: 0, charaded: false, helpT: -9,
-    sig: { kind: R.kind, target: R.target[0], wrong: 0, fast: false, rushed: false, asked: false, charade: false, nudged: false, t: 0, first: false, done: false } };
+  const c = g.cur = { R, t0: g.clock, cards: [], on: false, opening: false, shownAt: 0, lockUntil: 0, done: false, lastAct: 0, charaded: false,
+    sig: { kind: R.kind, target: R.target[0], wrong: 0, fast: false, rushed: false, charade: false, nudged: false, t: 0, first: false, done: false } };
   g.log.push(c.sig);
   c.clue = R.kind === 'dig' ? digClue(T, c) : quickClue(T, c);
   c.cards = R.choices.map((p, i) => {
@@ -490,10 +490,9 @@ function found(T, c, i, friend = false) {
 }
 
 /** The friend acts the mystery out: a roar, a stamp and a charge, a long neck, a tail swish, a honk, a bonk, little hops. */
-function charade(T, c, asked) {
+function charade(T, c) {
   const g = T.g, A = T.actor; if (!A || c.done) return;
-  if (asked) c.sig.asked = true; else { c.sig.charade = true; c.charaded = true; }
-  c.helpT = g.clock;
+  c.sig.charade = true; c.charaded = true;
   T.hint(); // (it showed him: a game with a hint never moves him up)
   const act = charadeOf(c.R.target[0]);
   T.lookAtHim();
@@ -596,13 +595,9 @@ export default {
     return g;
   },
 
-  /** A tap on the friend (table.js tapScene): "help me" once the pictures are there, it acts the mystery out; before, its hello. */
-  tapDino(T) {
-    const g = T.g, c = g?.cur;
-    if (!c?.on || c.done || g.clock - c.helpT <= 2.5) return false;
-    charade(T, c, true);
-    return true;
-  },
+  // (a tap on the friend is a pat, as in every game: the table's giggle, never a hint. It used to mean "help me" and act
+  // the mystery out; the owner, 30 Dec 2026, #215: "a 3 year old will not understand it … we will want to pet the dino
+  // during the game". His help comes unasked: the act-out when he hesitates, then the table's hint ladder.)
 
   layout(T, w, h) { if (!T.g) return; T.g.lay = { w, h }; layout(T); },
   dinoTurn() {},
@@ -642,7 +637,7 @@ export default {
     g.clock += dt;
     c.clue.tick?.(dt);
     // hesitation: the friend acts the mystery out once on its own (8 s; 12 s from level 3)
-    if (c.on && !c.done && !c.charaded && g.clock - c.lastAct > HESITATE[g.level >= 3 ? 1 : 0]) charade(T, c, false);
+    if (c.on && !c.done && !c.charaded && g.clock - c.lastAct > HESITATE[g.level >= 3 ? 1 : 0]) charade(T, c);
   },
 
   end() { return 1.0; },

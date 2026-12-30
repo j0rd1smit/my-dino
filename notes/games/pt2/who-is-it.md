@@ -221,7 +221,7 @@ it is his digging buddy). All of this uses what exists: the emotes, `audio.voice
    anky), so the sound helps at level 0 and gives nothing away between look-alikes later. Exactly the strength a hint
    should have.
 2. **Charades: it acts the mystery out.** When he hesitates (8 s after the choices came; 12 s from level 3), or **at any
-   time when he taps the companion** (a tap on it is now a hello; in this game it is "help me"), it acts out the
+   time when he taps the companion** (a tap on it is now a hello; in this game it was "help me" until #215: now a pat, as everywhere), it acts out the
    mystery's family:
    - big meat-eaters: `roar`; horned faces: `huff` (a stamp and a head-down charge); long necks: a **neck stretch** (new
      emote, ~10 lines: head up high, slow sway); armour: a **tail swish** (new, ~10 lines, or `playbow` with the tail up);

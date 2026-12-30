@@ -154,9 +154,12 @@ it or after he leaves. The game reports, and the table measures the rest (README
    away (he waited 8 s); later it narrows three to two; at level 4 it says only "a crested one". The two new emotes are one
    delimited block in `src/dino/emotes.js`.
 3. It digs along in the dig, looks where he should look after a wrong pick, cheers the right one, "it's me!".
-4. A tap on the friend reaches the game through the table's `tapDino(T)` hook (table.js `tapScene`: the dinosaur the finger
-   hit in the 3-D picture is the friend, a game is on and not ending; the game returns true when it took the tap, else the
-   table's hello). Wave 1 overrode `T.tapScene` on the table object instead.
+4. A tap on the friend is a pat, as in every game: the table's giggle (`tapScene`), never a hint. It used to mean "help
+   me" (the game's `tapDino(T)` hook acted the mystery out and counted a hint), so a child who patted his dinosaur never
+   levelled up. The owner (30 Dec 2026, #215): "Patting the dino should not give a hint. A 3 year old will not understand
+   it … because we will want to pet the dino during the game." His help comes unasked: the act-out when he hesitates
+   (8 s), then the table's hint ladder. A light-bulb button for help is the owner's fallback, only if a play test shows
+   he waits too long.
 
 ## Layout
 The game lays itself out in the board rect the table gives (`layout(T, w, h)`): on the table for games alone that is the

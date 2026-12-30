@@ -394,13 +394,15 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     H.until(() => (T.g.charades ?? 0) > 0, 30);
     const auto = { charades: T.g.charades, emote: T.actor.emoteName, since: +(T.g.clock - c.shownAt).toFixed(2), log: { ...c.sig } };
     H.step(2.6);
-    // (a real finger on the friend in the 3-D picture, where the game's own picking finds it: game.js hands it to the table)
-    const at = H.spotOn(T.actor);
+    // (a real finger on the friend in the 3-D picture, where the game's own picking finds it: game.js hands it to the
+    // table. It is a pat, never a hint: #215, the owner)
+    const at = H.spotOn(T.actor), hints0 = T.state.sig.hints, wave0 = T.waveT;
     if (at) { H.ev('pointerdown', at[0], at[1], 9); H.clock.t += 80; H.ev('pointerup', at[0], at[1], 9); }
-    const asked = { charades: T.g.charades, log: { ...c.sig }, hints: T.state.sig.hints, own: Object.prototype.hasOwnProperty.call(T, 'tapScene') };
+    H.step(0.3);
+    const pat = { charades: T.g.charades, hints: T.state.sig.hints, hints0, patted: T.waveT > wave0, own: Object.prototype.hasOwnProperty.call(T, 'tapScene') };
     rows.act.push(row(seed, {
-      ok: c0.level === 1 && auto.charades === 1 && auto.since >= 7.9 && auto.since < 9 && auto.emote === want && auto.log.charade && !!at && asked.charades === 2 && asked.log.asked && asked.hints >= 2 && !asked.own,
-      act, auto, at, asked: { charades: asked.charades, asked: asked.log.asked, hints: asked.hints, own: asked.own } }));
+      ok: c0.level === 1 && auto.charades === 1 && auto.since >= 7.9 && auto.since < 9 && auto.emote === want && auto.log.charade && !!at && pat.charades === 1 && pat.hints === hints0 && hints0 >= 1 && pat.patted && !pat.own,
+      act, auto, at, pat }));
     // stuck: 20 s of his turn without a touch
     const quiet = H.until(() => T._nudged === true || !!c.cards.find((b) => b.classList.contains('wiggle')) || T.g.clock - c.shownAt >= 18.5, 20) && T.g.clock - c.shownAt < 18.5;
     const early = { nudged: !!T._nudged, wiggle: c.cards.filter((b) => b.classList.contains('wiggle')).map((b) => b.dataset.sp), since: +(T.g.clock - c.shownAt).toFixed(2) };
@@ -417,10 +419,10 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     H.until(() => G.mode === 'play', 10);
     const left = { mode: G.mode, sig: T.lastSig, lv: G.save.games.lv.whois.lv, played: G.save.games.whois.played };
     rows.left.push(row(seed, {
-      ok: at1 === 1 && left.mode === 'play' && left.sig?.left === 'x' && left.sig.acts === 2 && left.sig.struggle && left.sig.hints >= 3 && left.lv < lv0 && left.played === played0,
+      ok: at1 === 1 && left.mode === 'play' && left.sig?.left === 'x' && left.sig.acts === 2 && left.sig.struggle && left.sig.hints >= 2 && left.lv < lv0 && left.played === played0,
       at1, lv0, played0, left }));
   }
-  check(`who is it: when he hesitates the friend acts the mystery out (8 s after the pictures came); a finger on the friend asks it again (through the table's tapDino hook); each act-out is a hint for the shared rule (${rows.act.length} parks)`,
+  check(`who is it: when he hesitates the friend acts the mystery out (8 s after the pictures came); each act-out is a hint for the shared rule; a finger on the friend is a pat (it giggles), never another act-out or a hint (#215) (${rows.act.length} parks)`,
     rows.act.length && rows.act.every((r) => r.ok), report(rows.act));
   check(`who is it: stuck for 20 s, the right picture wiggles (the friend helps), and not before (${rows.nudge.length} parks)`,
     rows.nudge.length && rows.nudge.every((r) => r.ok), report(rows.nudge));
