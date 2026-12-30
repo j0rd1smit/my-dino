@@ -3103,3 +3103,11 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   song's "after the first tune". Each now has a check that kills it; a note that claims a rule names the check.
 - **ES2023 calls break older tablets at the worst place.** `findLastIndex` ran at every game's end; on Safari before 15.4
   it throws, and the ✕ could not close the table. `npm run check` now refuses `findLast`, `toSorted` and the like in `src`.
+
+## Three helpers' node suites at once ran the machine out of memory (30 Dec 2026)
+
+- One node test file (happy-dom and the whole game) takes 0.6–1.5 GB; `npm run test:node` runs 4 at a time. Three
+  helpers each running the full suite (plus a pace run) passed 16 GB, and the kernel killed a test process. A killed
+  worker looks like a crash with no FAIL line, not like a failing check. With more than one session or helper on the
+  machine, run the suite as `JOBS=2 npm run test:node` (tools/sim/run.mjs reads `JOBS`), and rerun a file that died
+  without an assertion alone before calling it a failure. Reviewers: single files, one at a time.
