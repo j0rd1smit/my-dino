@@ -149,7 +149,7 @@ jobs:
   full:
     if: github.event_name == 'schedule' || inputs.full
     runs-on: ubuntu-latest
-    timeout-minutes: 35 # (the full suite took 19–24 min on CI in December 2026: room for a slow runner; it never holds up a deploy)
+    timeout-minutes: 60 # (the full suite took 19–24 min on CI in December 2026, the re-run of failed sections at most 3 × 8 min: room for a slow runner; it never holds up a deploy)
     concurrency:
       group: full-smoke
       cancel-in-progress: true
@@ -169,11 +169,20 @@ jobs:
           if command -v google-chrome >/dev/null; then echo "PW_CHANNEL=chrome" >> "$GITHUB_ENV"
           else npx playwright install --with-deps chromium; fi
       - name: Play the whole smoke test (once, no retry)
+        id: smoke
         if: steps.fresh.outputs.run == 'yes'
         run: |
           node tools/serve.mjs > serve.log 2>&1 &
           for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8123/ && break; sleep 0.25; done
           npm test
+      # a section that failed runs once more on its own, only to label it in the summary: "fails alone too" (real) or
+      # "passes alone" (a race with the sections before it). Not a retry: the run stays red, a flaky step is a bug (#184)
+      - name: Failed sections once more, alone (a label, not a retry)
+        if: ${{ !cancelled() && steps.smoke.outcome == 'failure' }}
+        timeout-minutes: 26
+        run: |
+          curl -sf -o /dev/null http://localhost:8123/ || { node tools/serve.mjs > serve2.log 2>&1 & for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8123/ && break; sleep 0.25; done; }
+          node tools/rerun-failed.mjs
       # every node test on 10 parks (the gate runs 3; hide and seek four times its own parks): a rule broken on some
       # parks only shows here (about 2 min)
       - name: The real game in node on 10 seeds

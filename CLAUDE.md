@@ -67,6 +67,7 @@ Quick start:
 - `npm start` serves the repo on http://localhost:8123 (no build; plain ES modules).
 - `node tools/shot.mjs '/dev/lab.html?all=1' out.png` takes a headless screenshot (software WebGL).
 - `npm run test:node` runs the real game in plain node (`tools/sim/`: no browser, seeded, stepped by the test; seconds, in the CI gate). New checks of game rules and behaviour go here first; the browser is for layout, pixels and end to end (`notes/testing.md`, #184).
+- `npm run test:changed` runs the node files and browser sections that touch what changed since origin/main (`-- --dry` says which and why; `notes/testing.md` step 6): the loop while working, not a gate.
 - `npm run check` is the fast browser-free check (syntax, imports, offline file list, EN/NL keys); the deploy runs it too.
 - `npm test` runs the full Playwright smoke test (server must be running; about 20 minutes, in sections: `node tools/smoke.mjs tug toys2` runs only those, and a failure ends only its section); `npm run test:quick` the one-minute CI gate. Its pages use the test flags `?seed=1&fixed=1&calm=…` and wait in game time (`notes/learnings.md`, "Writing smoke steps"). The test flags work only in a dev build (a local server, CI's test runs): the deploy marks the published copy live and drops them there (`src/engine/params.js`, #218).
 - `dev/scenarios.html` (and `/?try=<id>`) opens ready-made parks from `dev/scenarios.json` in a separate test save slot, with QR codes for a real tablet.

@@ -89,9 +89,17 @@ first session).
    - `whatIsAt(x, y)` split out of the pointer handler, so aim and touch are one call (needs its own review).
 6. **The gates.** *Decided by the owner, 30 Dec 2026* (#184). The node tiers are in the CI gate, and a new feature gets
    node checks there (CLAUDE.md). The quick smoke runs with `?seed=1&fixed=1` and waits in game time (smoke-lib
-   `gameWait`), now that the test flags are off on the live site (#218): 35 s instead of 40. Still to do:
-   `npm run test:changed` runs the steps that touch the changed files; the nightly re-runs failures alone to classify
-   them.
+   `gameWait`), now that the test flags are off on the live site (#218): 35 s instead of 40.
+   - `npm run test:changed` (`tools/test-changed.mjs`; `-- --dry` only says which and why; `BROWSER=0` node only):
+     the node files and browser sections that touch what changed since origin/main. A node file is picked when it
+     changed, a helper it imports changed, or it names a changed module (its path, or the module's name as the start of
+     the file's name); when no file names a module, the ones naming a module that imports it. A helper several games
+     share (dino/skill.js) picks every game's files; a core module (the game, the engine, the harness) or a module
+     nobody names picks them all. Browser: a smoke module its section, the games "games", other game code "story",
+     css the whole suite. A help while working; the gates before a push stay as CLAUDE.md says.
+   - The nightly's second look (`tools/rerun-failed.mjs`, after a red full run): each failed section once more alone
+     (at most 3), labelled in the run summary "fails alone too" (real) or "passes alone" (a race with the sections
+     before it: a flaky step, file it). A label, never a retry: the run stays red.
 
 ## Where it stands
 
@@ -211,6 +219,7 @@ not bugs. Baseline: 41.6 min local, 26 min CI, about 53 noise causes against 24 
   browser steps. *Decided 30 Dec 2026* (the owner: "make the CI as useful as possible, just make sure that the gates
   are not flaky there"): a new feature gets node checks, which run in the CI gate; browser steps only for layout,
   pixels and end to end, in the full suite. The quick smoke gets `?seed=1&fixed=1` once the test flags are off on the
-  live site (#218); `test:changed` and the nightly re-run of a failed section are wanted (#184).
+  live site (#218, done); `test:changed` and the nightly re-run of a failed section are wanted (#184, done: step 6
+  above).
 - **A new dev dependency**, happy-dom (tests only; nothing is shipped to the game). *Taken on 29 Dec 2026* (the owner:
   "i leave it up to you to decide"): added, with `npm run test:node` in the CI gate (5 s); easy to take out again.
