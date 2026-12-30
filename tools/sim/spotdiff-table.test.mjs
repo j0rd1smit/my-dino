@@ -294,6 +294,81 @@ const px = (v) => parseFloat(v) || 0;
     C.length === SEEDS.length * 6 && C.every((r) => !r.missing && r.played === r.rung && r.ended && r.done && r.random === false && !r.why?.includes('dart') && r.stars === 1), C);
 }
 
+// ------------------------------------------------------------------ the first time shows how (#196)
+// (until he has found two, the coach's 'spot': after 5 s of looking without a find the pointing hand taps on a difference;
+// it goes when he taps, and it counts as help. The pictures' boxes as a page lays them out: node has no rectangles; the
+// hand drawn there is the browser's)
+{
+  /** The pictures' boxes from the game's own layout (what the coach's hand aims at). */
+  const boxes = (T) => { for (const e of T.root.querySelectorAll('.sdpic')) { const st = e.style, x = px(st.left), y = px(st.top), w = px(st.width), h = px(st.height); e.getBoundingClientRect = () => ({ left: x, top: y, width: w, height: h, right: x + w, bottom: y + h, x, y }); } };
+  /** The hand's shows of 'spot' after log entry c0, and whether each tapped the middle of a difference still to find then. */
+  const shows = (G, c0) => G.coach.log.slice(c0).filter((e) => e.skill === 'spot');
+  /** A tap at (x, y) of picture p's own px, through its box (the game subtracts the box's corner). */
+  const atBox = (H, p, x, y) => { const b = H.T.root.querySelector(`.sdpic[data-p="${p}"]`).getBoundingClientRect(); return at(H, p, b.left + x, b.top + y); };
+  const onDiff = (T, e) => { const L = lab(T); return L.diffs.some((d) => [0, 1].some((k) => { const b = T.root.querySelector(`.sdpic[data-p="${k}"]`).getBoundingClientRect(); return Math.hypot(b.left + d.x - e.x, b.top + d.y - e.y) <= 1.5; })); };
+  const rows = [], quick = [];
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
+    const { G, T } = H, row = { seed, steps: [] };
+    rows.push(row);
+    if (G.save.learn) delete G.save.learn.spot;
+    G.coach.ready();
+    T.start('spotdiff');
+    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { row.missing = 'game'; continue; }
+    boxes(T);
+    // three times: he looks (does nothing) for 12 s (the hand at 5 s, 2.6 s long; the next 8 s after it), then taps the one
+    // the hand showed (else the first still to find). The first time he also taps beside it while the hand shows
+    for (let k = 0; k < 3 && phase(T) === 'spotdiff'; k++) {
+      const c0 = G.coach.log.length, t0 = G.time, learn = G.save.learn?.spot ?? 0, hints0 = T._sig?.hints ?? 0;
+      let first = null, during = null;
+      H.until(() => shows(G, c0).length, 12);
+      if (shows(G, c0).length) first = +(G.time - t0).toFixed(2);
+      if (k === 0 && G.coach.cur?.skill === 'spot') { // (the first time he taps beside it while it shows: a puff, and the hand goes)
+        const L = lab(T); let p = null;
+        for (let i = 0; i < 400 && !p; i++) { const x = 8 + ((i * 37) % 97) / 97 * (L.W - 16), y = 8 + ((i * 61) % 89) / 89 * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + 6)) p = [x, y]; }
+        atBox(H, 1, ...p);
+        during = { gone: G.coach.cur?.skill !== 'spot', misses: lab(T).misses };
+      }
+      H.until(() => G.time - t0 >= 12, 13);
+      const S = shows(G, c0), L = lab(T), d = L.diffs.find((q) => !q.found && S.length && [0, 1].some((p) => { const b = T.root.querySelector(`.sdpic[data-p="${p}"]`).getBoundingClientRect(); return Math.hypot(b.left + q.x - S[0].x, b.top + q.y - S[0].y) <= 1.5; })) ?? L.diffs.find((q) => !q.found);
+      row.steps.push({ learn, first, during, n: S.length, on: S.every((e) => onDiff(T, e)), hints: (T._sig?.hints ?? 0) - hints0 });
+      atBox(H, 0, d.x, d.y);
+      row.steps.at(-1).gone = G.coach.cur?.skill !== 'spot' && !G.coach.offers.size; // (the next look starts at this find)
+    }
+    row.learn = G.save.learn?.spot ?? 0;
+    H.until(() => phase(T) === 'menu', 20);
+    row.sig = T.state.lastSig && { hints: T.state.lastSig.hints, y: T.state.lastSig.y };
+    // the next game: no hand, however long he looks
+    T.palmUntil = 0; T.start('spotdiff');
+    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { row.missing = 'the next game'; continue; }
+    boxes(T);
+    const c1 = G.coach.log.length;
+    H.step(20);
+    row.next = shows(G, c1).length;
+  }
+  // a fresh child who finds one every 3 s never needs it: no hand (gently), and he learns it all the same
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { quick.push({ seed, missing: 'table' }); continue; }
+    const { G, T } = H;
+    if (G.save.learn) delete G.save.learn.spot;
+    G.coach.ready();
+    T.start('spotdiff');
+    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { quick.push({ seed, missing: 'game' }); continue; }
+    boxes(T);
+    const c0 = G.coach.log.length;
+    for (const d of lab(T).diffs) { H.step(3); atBox(H, 1, d.x, d.y); }
+    H.until(() => phase(T) === 'menu', 20);
+    quick.push({ seed, shows: shows(G, c0).length, learn: G.save.learn?.spot ?? 0, hints: T.state.lastSig?.hints });
+  }
+  check('spot the difference: the first time, after 5 s of looking without a find the hand taps on a difference still to find, goes when he taps, and counts as help; after two found (the coach\'s skill learned) it never comes again, in that game nor the next (#196)',
+    rows.every((r) => !r.missing && r.steps.length === 3 && r.steps[0].learn === 0 && r.steps[1].learn === 1 && r.steps[2].learn === 2 && r.learn >= 3
+      && r.steps.slice(0, 2).every((u) => u.first >= 4.9 && u.first <= 5.6 && u.n >= 1 && u.on && u.gone && u.hints >= 1) && r.steps[0].during?.gone === true && r.steps[0].during.misses === 1 && r.steps[2].n === 0 && r.next === 0 && r.sig?.hints >= 2 && r.sig.y <= 0), rows);
+  check('spot the difference: a child who finds one every 3 s never sees the first-time hand (it waits for 5 s of looking), and has learned it after his first game (#196)',
+    quick.every((r) => !r.missing && r.shows === 0 && r.learn >= 2 && r.hints === 0), quick);
+}
+
 // ------------------------------------------------------------------ a phone (landscape) at the top rung
 {
   const rows = [];

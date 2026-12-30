@@ -21,6 +21,15 @@ becomes boring; keep him engaged" (wave 2, below).
   a chime, the dinosaur cheers (a hop for every other find), a ring fills in the table's one row at the top (how many
   are left, without numbers; the game's own row of stars is gone). Tapped again: its ring bumps, nothing counts twice.
 - **A tap on nothing:** a tiny white puff where he tapped. No sound, nothing lost; counted for his level (`T.wrong()`).
+- **The first time shows how** (#196, the play-test-3 review S3: nothing told a first-timer to tap where they differ):
+  until he has found two (the coach's skill `spot`, `save.learn.spot`, as who is it's dig and the song's first stone),
+  after 5 s of looking without a find (a game's own clock: `g.look`, from the start or his last find, only while it is
+  his to play) the pointing hand taps on the middle of the easiest difference still to find (its kind, then the biggest
+  circle), in the picture that shows the thing (a missing one: the other picture), and the dinosaur looks at it. Again
+  8, 12, 16 and 24 s after it ends while he waits; it goes when he taps a picture (`coach.hide('spot')`), and every find
+  counts towards learning it (`coach.done('spot')`), shown or not: a child who finds them himself never sees it. It gives
+  one away, so a show counts as help (the table's hint of the idle kind, `T.hint('nudge')`): that game does not move his
+  level up, which for a first game on the bottom rung changes nothing. Nothing points while something covers the spot.
 - **Stuck:** 20 s untouched (the table's nudge) or 35 s of looking without a find (`skill.stuck`): the place of the next
   difference glows softly in both pictures and the dinosaur looks at it (a hint: that game does not move his level up).
   2½ minutes untouched: the table puts the game away (45 s until play test 3).
@@ -99,6 +108,9 @@ no hit rate at chance together); a superhuman sloppy one (six in 7 s with five n
 A random game won by luck within its first few taps (fewer than 3 puffs, or fewer than 6 answers for the hit-rate sign)
 cannot be told from a good one and pays: up to about 6 % of random games at rung 0 by the odds of a square picture, 1 in
 60 in the node runs (the tablet's wide pictures are covered less), well under 1 % at the top rung.
+
+**The first-time hand is help:** a game in which it showed is a helped game (no level up; the star is paid as for any
+game not tapped at random).
 
 **Not built (the levels work, #189; owner's decision):** the rest of #194's ideas for a wider range from easy to hard:
 smaller hit circles on the higher rungs (the 64 px floor matters only at rung 0), wrong taps counted towards something a

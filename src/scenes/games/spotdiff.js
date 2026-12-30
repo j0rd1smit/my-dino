@@ -8,7 +8,9 @@
 // cheers, a ring fills in the table's row at the top (how many are left, without numbers). A tap on nothing: a tiny puff
 // where he tapped, nothing else (counted, never shown as a mistake). Stuck (the table's nudge): the place of one
 // difference glows in both pictures. Tapping all over at random finds them too (the circles are generous): the game tells
-// the table's random-tapping rule what it sees (`darts`, #194), so such a game ends in the party but pays no star.
+// the table's random-tapping rule what it sees (`darts`, #194), so such a game ends in the party but pays no star. The
+// first time (until he has found two: the coach's skill 'spot', #196), after LOOK s of looking without a find, the
+// pointing hand taps gently on one difference ("tap where they differ").
 import { SPECIES_IDS } from '../../dino/species.js';
 import { deal, prepare, draw, spot, RUNGS, RECENT, ASPECT } from './spotdiff-pic.js';
 
@@ -27,6 +29,8 @@ function pool(T) {
 // comes less than DART_S after his last tap and lands more than DART_D (of the picture's short side) away from it: a tap
 // that did not look. A child who looks taps seconds apart; one who pats the same wrong spot is not darting.
 const DART_S = 1.5, DART_D = 0.15, DARTS = 3;
+const LOOK = 5; // s of looking without a find before the first-time hand points at one (gently: he may well find it first)
+let games = 0; // (a number per game: the hand's key is new for every difference of every game)
 /** His darts in a game's taps ([{ t, x, y, o: 'find' | 'bump' | 'puff' }], x and y in a picture's own px; U: its short side). */
 export function darts(taps, U) {
   let n = 0;
@@ -59,7 +63,8 @@ function tapAt(T, p, x, y) {
 
 function found(T, d) {
   const g = T.g, G = T.game;
-  d.found = true; g.found++;
+  d.found = true; g.found++; g.look = 0;
+  G.coach?.done('spot'); // (he found one himself: the hand's lesson, learned after two)
   for (const r of d.rings) r.classList.add('on');
   T.right();
   T.progress(g.found, g.scene.diffs.length);
@@ -84,6 +89,26 @@ function place(T) {
     for (const e of d.hints) Object.assign(e.style, { left: `${s.x - s.r}px`, top: `${s.y - s.r}px`, width: `${s.r * 2}px`, height: `${s.r * 2}px` });
     for (const e of d.rings) Object.assign(e.style, { left: `${s.x - s.ring}px`, top: `${s.y - s.ring}px`, width: `${s.ring * 2}px`, height: `${s.ring * 2}px` });
   }
+}
+
+/** The difference the first-time hand shows: the easiest still to find (the kind and size, then the biggest circle). */
+function easiest(g) {
+  const L = g.lay, r = (d) => spot(d, g.scene, L.W, L.H).r;
+  return g.scene.diffs.filter((d) => !d.found).sort((a, b) => a.d - b.d || r(b) - r(a))[0] ?? null;
+}
+/**
+ * Where the hand taps for difference d: its middle in the picture that shows the thing (a missing one: the other), on the
+ * screen and with nothing over it; else null (the coach waits).
+ */
+function handAt(T, d) {
+  const g = T.g, L = g?.lay; if (!L) return null;
+  const pic = g.pics[d.alt ? d.side : 1 - d.side], r = pic.getBoundingClientRect();
+  if (!r.width) return null;
+  const s = spot(d, g.scene, L.W, L.H), x = r.left + (s.x * r.width) / L.W, y = r.top + (s.y * r.height) / L.H;
+  if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return null;
+  const top = document.elementFromPoint?.(x, y);
+  if (top && top !== pic && !pic.contains(top)) return null;
+  return { x, y, up: y < Math.min(84, innerHeight * 0.1) };
 }
 
 /** What a blind tap hits at a rung (the share of a picture the hit circles cover; measured on square pictures, the most crowded). */
@@ -129,12 +154,13 @@ export default {
     if (scene.rung != null) T.rung = scene.rung; // (no place had a painting for his rung: the lower one played is the one scored, as the jigsaw's smaller board)
     rec.pics = [...rec.pics, scene.sig].slice(-RECENT);
     prepare(scene, T.game.icons);
-    const g = { rec, rung: scene.rung ?? rung, scene, found: 0, misses: 0, nudges: 0, over: false, lay: null, drawn: null, taps: [] };
+    const g = { id: ++games, rec, rung: scene.rung ?? rung, scene, found: 0, misses: 0, nudges: 0, over: false, lay: null, drawn: null, taps: [], look: 0, show: null };
     g.pics = [0, 1].map((k) => {
       const p = el('div', 'sdpic'); p.dataset.p = k;
       p.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         if (!T.touched() || T.busy) return;
+        T.game.coach?.hide('spot'); // (he taps: the hand goes)
         const r = p.getBoundingClientRect();
         tapAt(T, k, e.clientX - r.left, e.clientY - r.top);
       });
@@ -167,6 +193,23 @@ export default {
   },
 
   result: (T) => (T.g?.over ? 1 : null),
+
+  /**
+   * The first time shows how (#196): until he has found two (the coach's 'spot'), after LOOK s of looking without a find
+   * the pointing hand taps on the easiest one still to find, now and then (the coach's gaps), until he taps. It finds one
+   * for him, so it counts as help (the table's hint, of the idle nudge's kind: never a sign of struggling): that game does
+   * not move his level up.
+   */
+  tick(T, dt) {
+    const g = T.g, C = T.game.coach;
+    if (!C || !g?.lay || g.over || T.busy || C.learned('spot')) return;
+    if ((g.look += dt) < LOOK) return;
+    const d = g.show && !g.show.found ? g.show : (g.show = easiest(g));
+    if (!d) return;
+    const j = g.scene.diffs.indexOf(d), k = d.alt ? d.side : 1 - d.side;
+    C._want('spot', { key: `spot:${g.id}:${j}`, at: () => handAt(T, d), gesture: 'tap', prio: 90, when: () => T.g === g && !g.over && !d.found,
+      onShow: () => { T.hint('nudge'); T.lookAt(d.hints[k]); } });
+  },
   nudge(T) {
     const g = T.g, d = g.scene.diffs.find((x) => !x.found); if (!d) return null;
     g.nudges++;
@@ -175,7 +218,7 @@ export default {
   },
   state: (T) => {
     const g = T.g, L = g.lay, sc = g.scene;
-    return { rung: g.rung, n: sc.diffs.length, found: g.found, misses: g.misses, nudges: g.nudges, over: g.over, side: L?.side, W: L?.W, H: L?.H, darts: L ? darts(g.taps, Math.min(L.W, L.H)) : 0,
+    return { rung: g.rung, n: sc.diffs.length, found: g.found, misses: g.misses, nudges: g.nudges, over: g.over, side: L?.side, W: L?.W, H: L?.H, darts: L ? darts(g.taps, Math.min(L.W, L.H)) : 0, look: +g.look.toFixed(2),
       sig: sc.sig, place: sc.place, time: sc.time, things: sc.things,
       diffs: sc.diffs.map((d) => ({ kind: d.kind, k: sc.items[d.i].k, to: d.alt?.k, d: d.d, small: d.small, side: d.side, found: d.found, ...(L ? spot(d, sc, L.W, L.H) : {}) })) };
   },

@@ -253,8 +253,8 @@ stuck-hints stay as they are (they are for being stuck, not for the first time).
 | **Who is it?** | the first round ever: 5 s after the pictures are in, the friend looks at the right one, it wiggles, the hand taps it (the first round only: it teaches "tap a picture"); **the dig** (the owner: "not clear you need to wipe"): already being built (the friend's pawful, then the rub hand) | the first round; the dig whenever it comes (its round is now at random) | `gWhois` (2 games); `dig` (exists: 2 digs) |
 | **Hide and seek** | round 1 of the first game: the hint ladder starts lower (the giggle and the tail at 4 s); at 8 s a hand on the most visible hider's visible bit | first game | `gHide` (2 games) |
 | **Jigsaw** | a glide from a corner piece to its place, 2 s in, again after 8 s without a piece placed | first two games | `gJigsaw` (2) |
-| **Copy the song** | his first turn of his first tune: a hand taps the first stone of the tune after 3 s untouched | first two games | `gSong` (2) |
-| **Spot the difference** | game 1: the next difference glows after 8 s without a find (not 35 s) and a hand taps it, once; game 2: the glow at 15 s, no hand | first two games | `gSpot` (2) |
+| **Copy the song** | **built (#195)**: his turn opens with a hand tapping the first stone of the tune (at once: the tune has just shown it), as the dig: wanted by the game itself, not through a `T.teach` | until he has copied 2 tunes | `song` (2 tunes; `song.md`) |
+| **Spot the difference** | **built (#196)**: after 5 s of looking without a find a hand taps the easiest one still to find (again after 8, 12 … s while he waits), as the dig; no earlier glow | until he has found 2 | `spot` (2 finds; `spotdiff.md`) |
 | **Tic-tac-toe** | his first turn: a hand on a free square; with two of his in a row and the third free, a hand on the third after 4 s (the owner's own plan) | first two games | `gTtt` (2) |
 | **Connect four** | his first turn: a hand taps the middle column; with three in a row and the fourth free, a hand on that column after 4 s | first two games | `gFour` (2) |
 
