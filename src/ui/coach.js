@@ -56,11 +56,18 @@ export const SKILLS = {
   dig: { need: 2, gaps: [0, 5, 8, 12, 16] }, // (who is it's dig: rub the sand away; play test 3: "not clear you need to wipe")
   song: { need: 2, gaps: [0, 5, 8, 12, 16] }, // (copy the song: tap the first stone after the tune; learned after two tunes copied, #195)
   spot: { need: 2, gaps: [0, 8, 12, 16, 24] }, // (spot the difference: tap where they differ, after 5 s of looking; learned after two found, #196)
-  card: { need: 2, gaps: [1, 6, 10, 15, 20] }, square: { need: 2, gaps: [1, 6, 10, 15, 20] }, // (memory: turn a card; tic-tac-toe: tap a square; the table's first games, #196)
+  card: { need: 2, gaps: [3, 6, 10, 15, 20] }, square: { need: 2, gaps: [1, 6, 10, 15, 20] }, // (memory: his turn of two cards, the hand 3 s into it, learned after two turns; tic-tac-toe: tap a square; the table's first games, #196, #191)
   jigsaw: { need: 2 }, // (the jigsaw: a glide from a piece to its place, until he has dragged two in; #196)
   table: { need: 2 }, // (the games button, with the first game: learned once he has opened the table twice, #191)
   gamePick: { need: 2, gaps: [1.5, 8, 15, 25, 40] }, // (the table's menu: a hand on the new game's picture, until he has started two games from it, #191)
+  // the first-game lessons (#191, notes/games/pt3/release.md 3): each learned after two finished games of its own (the table counts them)
+  gWhois: { need: 2, gaps: [0, 6, 10, 15, 20] }, // (who is it: in a first round, 5 s after the pictures, the hand taps the right one)
+  gHide: { need: 2, gaps: [0, 8, 12, 16, 24] }, // (hide and seek: round 1 of the first game, at 8 s a hand on the most visible hider)
+  gTtt: { need: 2, gaps: [4, 8, 12, 16, 24] }, // (tic-tac-toe: two of his in a row and the third free, after 4 s a hand on the third)
+  gFour: { need: 2, gaps: [1, 6, 10, 15, 20] }, // (connect four: his first turn the middle column; three in a row, after 4 s the fourth's column)
 };
+/** The hand a game's picture gets on the table's menu the first time it is there, new (#191): that game's own first lesson. */
+export const NEW_GAME_SKILL = { memory: 'card', whois: 'gWhois', hide: 'gHide', ttt: 'square', jigsaw: 'jigsaw', spotdiff: 'spot', song: 'song', connect4: 'gFour' };
 /** The skill a new button's arrival teaches (Hud.arrive). */
 export const ARRIVE_SKILL = { food: 'feed', toys: 'toys', night: 'moon', look: 'look', place: 'place', album: 'album', whistle: 'whistle', dress: 'door', visit: 'door', games: 'table' };
 
@@ -454,6 +461,7 @@ const CUES = [
       else if (w.kind === 'place') wishTile(G, C, w, 'place', 'place');
       else if (w.kind === 'sleepy' && !G.hud.open) C._want('moon', { key: `moon#${C.idOf(w)}`, ...tile(G, 'sleep'), prio: 60 });
       else if (['teeth', 'trick', 'wash', 'outfit'].includes(w.kind) && !G.present) wishTile(G, C, w, 'visit', 'door'); // (done in the close-up: the door)
+      else if (w.kind === 'game' && !G.present && !G.hud.open && !G.hud.gamesBtn.hidden) C._want('table', { key: `table:wish#${C.idOf(w)}`, ...G.hud.btnCue(G.hud.gamesBtn), prio: 60 }); // (a game wish, #217: the games button)
     }
     // a sore one: the plaster is in the close-up (#135)
     if (!G.present) for (const a of G.actors) if (a.data.ouch && !a.asleep && !a.removed && !G.wishes.of(a)) { wishTile(G, C, a, 'visit', 'door'); break; }
@@ -483,13 +491,20 @@ const CUES = [
   (G, C) => {
     if (G.mode === 'play' && G.garden?.thirsty && !G.garden.pour && !G.hud.can.hidden) C._want('water', { key: 'water', at: G.hud.can });
   },
-  // the games table's menu (#191): a hand on the picture of a game that came in a box and has not been picked yet (it
-  // twinkles), else on the first one, until he has started two games from the menu. In his own park: the lab is a lab
+  // the games table's menu (#191): a hand on the picture of the game the friend asked for (a game wish: it glows), else of
+  // a game that came in a box and has not been picked yet (it twinkles), else on the first one, until he has started two
+  // games from the menu. A game that came later (gamePick learned by then): one hand on its twinkling picture, the first
+  // time the menu shows it (that game's own first lesson, NEW_GAME_SKILL; once a visit). In his own park: the lab is a lab
   (G, C) => {
     const T = G.table;
     if (G.mode !== 'table' || !T?.root || T.kind || T.root.dataset.phase !== 'menu' || G.labOn?.('games')) return;
-    const b = T.root.querySelector('.ggame.new') ?? T.root.querySelector('.ggame');
-    if (b) C._want('gamePick', { key: 'gamePick', at: b, prio: 80, when: () => b.isConnected && !T.kind && T.root?.dataset.phase === 'menu' });
+    const menu = () => !T.kind && T.root?.dataset.phase === 'menu';
+    const nw = T.root.querySelector('.ggame.new'), b = T.root.querySelector('.ggame.ask') ?? nw ?? T.root.querySelector('.ggame');
+    if (b && !C.learned('gamePick')) { C._want('gamePick', { key: 'gamePick', at: b, prio: 80, when: () => b.isConnected && menu() }); return; }
+    const k = nw?.dataset.game, skill = NEW_GAME_SKILL[k];
+    C.newShown ??= new Set();
+    if (!skill || C.newShown.has(k)) return;
+    C._want(skill, { key: 'new:' + k, at: nw, prio: 80, gaps: [1.5], when: () => nw.isConnected && menu(), onShow: () => C.newShown.add(k) });
   },
   // the whistle's row is open: a face
   (G, C) => {

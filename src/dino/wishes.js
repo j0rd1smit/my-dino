@@ -14,6 +14,7 @@
 // Kinds:  food (item = a food it likes)   cuddle   play (item = a toy)   sleepy   outfit (item = a hat it is not wearing)
 //         place (item = its favourite decoration, which has been tidied away)   teeth (after a meal: a toothbrush)
 //         trick (item = 'paw' | 'sit' | 'spin' | 'speak' | 'bow' | 'roll' | 'jump' | 'flop': one this dinosaur knows, dino/tricks.js)   wash (it is muddy: the sponge)
+//         game (item = a table game he has: 'memory', 'whois', 'hide' …; its menu picture in the bubble, #217)
 // Who fulfils them:
 //   food    Actor (eating food that was given to it) · Visit (feeding by hand)
 //   cuddle  Actor.pet · Visit.rubbing
@@ -24,6 +25,7 @@
 //   teeth   Visit (brushing in the close-up)
 //   trick   Visit.trick (the picture in the close-up's play row, or a gesture)
 //   wash    Visit (the sponge in the close-up scrubs the last patch of mud off: dino/mud.js)
+//   game    Table._payGame (that game finished with it, played well: scenes/table.js) · HideSeek._end (scenes/games/hide.js)
 import { t, dinoText } from '../engine/i18n.js';
 import { favouriteOf } from './favourites.js';
 import { knownTricks, trickFor } from './tricks.js';
@@ -47,6 +49,12 @@ const LATEST = { food: 0, toys: 40, visit: 80, night: 150, look: 240, dress: 420
  * Toys a dinosaur can wish for (if they are in the toy box): every one of them (owner, December 2026). Each is answered the
  * same way, by taking it out of the pocket (Game.useItem → brought): music is a dance, the rest come into the park.
  */
+/**
+ * A game wish (#217, notes/games/pt3/economy.md R1): at most one per GAME_WISH_GAP seconds of park play (`save.playT`;
+ * `save.games.wishAt` the last), never in the first GAME_WISH_IN seconds of a visit, one pick in 1 / GAME_WISH_P when it may
+ * come; never at night, with a box waiting, or when the table cannot open.
+ */
+export const GAME_WISH_GAP = 600, GAME_WISH_IN = 120, GAME_WISH_P = 0.1;
 const WISH_TOYS = ['ball', 'bubbles', 'stick', 'trampoline', 'frisbee', 'drum', 'kite', 'music', 'tugrope', 'bigball', 'sandpit', 'seesaw', 'sprinkler', 'hulahoop', 'bowling', 'ballpit'];
 
 export class Wishes {
@@ -90,7 +98,29 @@ export class Wishes {
     if (kind === 'play') return G.opened('toys') && this._toys().length > 0;
     if (kind === 'sleepy') return G.opened('night') && !this.slept && this.dayT > 240 && this.sessT > 60;
     if (kind === 'wash') return G.opened('visit');
+    if (kind === 'game') {
+      const S = G.save;
+      if (G.labOn?.('games') || !G.table || this.sessT < GAME_WISH_IN || (S.playT ?? 0) - (S.games?.wishAt ?? -1e9) < GAME_WISH_GAP) return false;
+      if (G.night || G.present || G.presentFlying || G.here?.pending || !G.gamesOn?.() || !G.director.free('table')) return false;
+      return this._games().length > 0;
+    }
     return false;
+  }
+
+  /**
+   * The table's games he has (in his park: the lab's are a lab) whose bubble picture is ready. A game's picture is its
+   * menu picture on its tile (Table.giftPic), made once a page, one a call (a snapshot of a dinosaur can cost a slow
+   * tablet 100 ms); it is drawn again half a second after it is made (one may finish later), and a bubble keeps the
+   * picture it was first drawn with: a game is wished for once its picture is a second old.
+   */
+  _games() {
+    const G = this.game, m = (this.pics ??= new Map());
+    let made = false;
+    return G.table.games().filter((k) => {
+      let e = m.get(k);
+      if (!e && !made) { made = true; m.set(k, (e = { pic: G.table.giftPic(k), at: G.time })); }
+      return !!e && G.time - e.at >= 1;
+    });
   }
 
   /** Hats, glasses and neck pieces from the dress-up box that this dinosaur is not wearing. */
@@ -187,6 +217,7 @@ export class Wishes {
     else if (a.lastWish !== 'trick' && G.opened('visit') && (G.save.tips.trick ?? 0) > 0 && Math.random() < 0.1) kind = 'trick'; // "look what I can do!" (once tricks have been seen)
     else if (a.lastWish !== 'outfit' && this._outfits(a).length && Math.random() < 0.16) kind = 'outfit'; // "I want that hat" (now and then)
     else if (a.lastWish !== 'place' && this._place(a) && Math.random() < 0.2) kind = 'place'; // "where is my pond?" (now and then, while it is tidied away)
+    if (kind !== 'sleepy' && this._can('game') && Math.random() < GAME_WISH_P) kind = 'game'; // "play memory with me!" (#217: now and then, at most one per 10 minutes of play)
     return this.start(a, kind);
   }
 
@@ -200,7 +231,15 @@ export class Wishes {
     if (kind === 'place') { item ??= this._place(actor); if (!item) return null; }
     if (kind === 'trick') item = item ? trickFor(actor.spec, item, actor.data) : pick(knownTricks(actor.spec, actor.data)); // (its own tricks: a T. rex bows, an Ankylosaurus rolls over, #83; and any it has learned, #108)
     if (kind === 'wash') { if (!actor.mud) return null; actor.mud.asked = true; }
-    const icon = kind === 'wash' ? G.icon('sponge') : kind === 'cuddle' ? G.icon('pet') : kind === 'sleepy' ? G.icon('moon') : kind === 'teeth' ? G.icon('toothbrush') : kind === 'trick' ? G.icon(item) : kind === 'outfit' ? G.icons.outfit(item) : kind === 'place' ? G.icons.decor(item) : G.icon(item); // (a hungry one always shows its food: the empty bowl was too hard, owner #81)
+    if (kind === 'game') {
+      const S = G.save, ks = this._games(), last = S.games?.wishK;
+      item ??= pick(ks.length > 1 ? ks.filter((k) => k !== last) : ks); // (not the same game twice in a row)
+      if (!item || !G.table?.games().includes(item)) return null;
+      if (!this.pics.has(item)) this.pics.set(item, { pic: G.table.giftPic(item), at: G.time }); // (asked by name, a test: its picture now)
+      S.games = S.games && typeof S.games === 'object' ? S.games : {};
+      S.games.wishAt = S.playT ?? 0; S.games.wishK = item; // (the next one waits GAME_WISH_GAP of play from here)
+    }
+    const icon = kind === 'game' ? this.pics.get(item).pic : kind === 'wash' ? G.icon('sponge') : kind === 'cuddle' ? G.icon('pet') : kind === 'sleepy' ? G.icon('moon') : kind === 'teeth' ? G.icon('toothbrush') : kind === 'trick' ? G.icon(item) : kind === 'outfit' ? G.icons.outfit(item) : kind === 'place' ? G.icons.decor(item) : G.icon(item); // (a hungry one always shows its food: the empty bowl was too hard, owner #81)
     const N = actor.data.needs;
     if (kind === 'food') N.food = Math.min(N.food, 0.35); // really hungry: it will eat, not burp
     if (kind === 'sleepy') this.slept = true;
@@ -231,6 +270,7 @@ export class Wishes {
     }
     a.stop(); a.setState('idle'); a.idleFor = rand(2.5, 4); a.faceCamera();
     this.mime(w);
+    if (w.kind === 'game') { G.hud?.nudgeGames?.(); return; } // (the games button wiggles: the way to the table)
     G.hint?.(w.kind === 'play' ? 'fun' : w.kind === 'sleepy' ? 'sleep' : w.kind === 'cuddle' ? 'cuddle' : w.kind === 'teeth' || w.kind === 'trick' || w.kind === 'wash' ? 'care' : w.kind === 'outfit' ? 'dress' : w.kind === 'place' ? 'place' : 'food', a);
   }
 
@@ -257,13 +297,14 @@ export class Wishes {
       if (G.opened('visit')) { G.select(a, true); H.foldPocket(); G.openVisit(a, 'bubble'); } else H.nudge('visit');
     } else if (w.kind === 'cuddle') C.poke('pet', `pet:wish#${id}`);
     else if (w.kind === 'sleepy') { H.foldPocket(); H.nudge('sleep'); C.poke('moon', `moon#${id}`); }
+    else if (w.kind === 'game') { H.foldPocket(); if (!G.openTable(a, 'wish')) H.nudgeGames?.(); } // (#217: the table opens with it seated and its game glowing)
     return true;
   }
 
   /** It shows what it wishes for (a sound and a move that go with the bubble): now and then by itself, and when it is tapped. */
   mime(w) {
     const a = w.actor;
-    if (w.kind === 'food') { a.say('hungry'); a.play('sniff'); } else if (w.kind === 'cuddle') { a.say('purr'); a.play('peek'); } else if (w.kind === 'play') { a.say('chirp'); a.play('hop'); } else if (w.kind === 'outfit') { a.say('chirp'); a.play('spin'); } else if (w.kind === 'place') { a.say('hungry'); a.play('peek'); } else if (w.kind === 'wash') { a.say('giggle'); a.play('shiver'); } else if (w.kind === 'teeth') { a.say('chirp'); a.play('giggle'); } else if (w.kind === 'trick') { a.say('chirp'); a.play(w.item === 'spin' ? 'spin' : 'hop'); } else a.play('yawn');
+    if (w.kind === 'food') { a.say('hungry'); a.play('sniff'); } else if (w.kind === 'cuddle') { a.say('purr'); a.play('peek'); } else if (w.kind === 'play') { a.say('chirp'); a.play('hop'); } else if (w.kind === 'outfit') { a.say('chirp'); a.play('spin'); } else if (w.kind === 'place') { a.say('hungry'); a.play('peek'); } else if (w.kind === 'wash') { a.say('giggle'); a.play('shiver'); } else if (w.kind === 'teeth') { a.say('chirp'); a.play('giggle'); } else if (w.kind === 'trick') { a.say('chirp'); a.play(w.item === 'spin' ? 'spin' : 'hop'); } else if (w.kind === 'game') { a.say('chirp'); a.play('hop'); } else a.play('yawn');
   }
 
   /**
@@ -273,7 +314,7 @@ export class Wishes {
   did(actor, kind, item = null) {
     const w = this.of(actor);
     if (!w || w.kind !== kind) return false;
-    if ((kind === 'play' || kind === 'outfit' || kind === 'place' || kind === 'trick') && item && w.item !== item) return false;
+    if ((kind === 'play' || kind === 'outfit' || kind === 'place' || kind === 'trick' || kind === 'game') && item && w.item !== item) return false;
     // a toy that was lying about already: it is happy, but the star is for bringing it (like food found on the ground)
     if (kind === 'play' && !w.given) { this._end(w, false, true); return false; }
     this._end(w, true);
@@ -350,7 +391,7 @@ export class Wishes {
     G.fx.clearBubble(a);
     a.wishAt = G.time;
     this.gap = w.intro ? rand(6, 10) : Math.max(this.gap, rand(15, 35)); // the first wishes follow each other briskly
-    if (w.kind === 'food') N.food = Math.max(N.food, 0.8); else if (w.kind === 'cuddle') N.love = 1; else if (w.kind === 'play' || w.kind === 'outfit' || w.kind === 'place') N.fun = 1;
+    if (w.kind === 'food') N.food = Math.max(N.food, 0.8); else if (w.kind === 'cuddle') N.love = 1; else if (w.kind === 'play' || w.kind === 'outfit' || w.kind === 'place' || w.kind === 'game') N.fun = 1;
     if (byChild) this._pay(a, w.kind);
     else if (!silent && !a.busy && !a.frozen) {
       a.play('peek'); // "oh well" – and off it goes to help itself

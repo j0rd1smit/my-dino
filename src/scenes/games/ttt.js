@@ -116,12 +116,23 @@ const X = {
    */
   how(T) {
     const C = T.game.coach, k = 'square';
-    if (!C || C.learned(k)) return;
-    if (T.turn !== 0 || T.busy || T.root.dataset.phase === 'end') { if (C.cur?.skill === k) C.hide(k); return; }
-    const g = T.g, ok = (c) => c?.isConnected && g.b[+c.dataset.i] == null;
-    if (!ok(g.howEl)) { const list = T.g.cells.filter((_, i) => g.b[i] == null); g.howEl = list[Math.floor(list.length / 2)] ?? null; }
-    if (g.howEl) C._want(k, { key: k, at: { el: g.howEl, dy: 0.4 }, gesture: 'tap', prio: 90 }); // (its finger well on it)
+    if (!C) return;
+    const mine = T.turn === 0 && !T.busy && T.root.dataset.phase !== 'end' && !T.lad?.on; // (the hint ladder on: its hints alone)
+    if (!mine) { for (const x of [k, 'gTtt']) if (C.cur?.skill === x) C.hide(x); return; }
+    const g = T.g;
+    if (!C.learned(k)) {
+      const ok = (c) => c?.isConnected && g.b[+c.dataset.i] == null;
+      if (!ok(g.howEl)) { const list = T.g.cells.filter((_, i) => g.b[i] == null); g.howEl = list[Math.floor(list.length / 2)] ?? null; }
+      if (g.howEl) C._want(k, { key: k, at: { el: g.howEl, dy: 0.4 }, gesture: 'tap', prio: 90 }); // (its finger well on it)
+    }
+    // his first two games in his park (#191, the owner's own plan): two of his in a row and the third free, after 4 s of his
+    // turn a hand on the third (a key a turn: each turn's 4 s start again). Learned after two finished games (the table:
+    // the plugin's `lesson`); never a hint for his level (#211): the table never hears of it
+    if (!T.teach || C.learned('gTtt')) return;
+    const i = O.finishing(g.b, 0);
+    if (i >= 0) C._want('gTtt', { key: `gTtt:${T.moveNo}`, at: { el: g.cells[i], dy: 0.4 }, gesture: 'tap', prio: 90, when: () => !T.lad?.on && g.b[i] == null });
   },
+  lesson: 'gTtt',
 
   result: (T) => (O.tttOver(T.g.b) ? O.tttResult(T.g.b) : null),
 

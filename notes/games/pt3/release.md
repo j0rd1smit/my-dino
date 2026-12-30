@@ -51,9 +51,12 @@ per-game lessons (the menu: `Table.games()`, his games in the order they came, t
 picture at the menu, his own park only); step 9 (`save-compat.mjs`'s pure checks, `tools/sim/games-release.test.mjs`,
 `pace.mjs` with `SIM=1`, `FROM=` and a mark per game; the scenarios `games-first`, `games-catchup`, `his-park`); step 10.
 
-**Not built yet**: step 8, the first-game lessons (section 3) of who is it (beyond its dig), hide and seek and connect
-four, and "one hand on a new game's picture even when `gamePick` is learned" (the twinkle carries it); answer 7, his
-levels and mark in the transfer link (a follow-up with #189 step 4); the star cap and the games' own wishes (#217).
+**Built in phase 2** (#191, #217, 30 Dec 2026): step 8, the first-game lessons of section 3 (as built: "Section 3 as
+built" below), the hand on a new game's picture even when `gamePick` is learned, the game wishes and the cap on growth
+(`notes/games/rewards.md`, "What was built"), the parents' guide line, and pace's bot answering game wishes.
+
+**Not built yet**: answer 7, his levels and mark in the transfer link (a follow-up with #189 step 4); the prizes after
+ten games of a kind (#217 decision 3).
 
 ## The recommendation (29 Dec 2026, before the answers)
 
@@ -299,7 +302,29 @@ stuck-hints stay as they are (they are for being stuck, not for the first time).
 | **Tic-tac-toe** | his first turn: a hand on a free square; with two of his in a row and the third free, a hand on the third after 4 s (the owner's own plan) | first two games | `gTtt` (2) |
 | **Connect four** | his first turn: a hand taps the middle column; with three in a row and the fourth free, a hand on that column after 4 s | first two games | `gFour` (2) |
 
-Rules for these: the per-game hands run in the table's mode (`offer(…, { mode: 'table' })`; hide and seek in `'hide'`),
+### Section 3 as built (phase 2, #191)
+
+Skill ids appended at the end of `SKILL_IDS` (`src/engine/save.js`): `gWhois`, `gHide`, `gTtt`, `gFour` (need 2 each:
+`src/ui/coach.js`). Memory, the jigsaw, the song and spot the difference keep their skills (`card`, `jigsaw`, `song`,
+`spot`), so `gMemory`, `gJigsaw`, `gSong`, `gSpot` were not added. The lessons that change a game's flow (memory's
+show, who is it's look and hand, hide and seek's lower ladder and hand, the line hands of tic-tac-toe and connect four,
+the new-game hand) are his own park's only: `Table.teach` (`!labOn('games')`), `HideSeek.teach` (the same, and his first
+game: `rec.rounds` 0); the lab plays the games as they are. Every hand: never a hint for his level (the table's signals
+never hear of it, #211), hidden while the table's hint ladder is on (one thing pointing at a time), drawn through the
+coach (its budget, one new thing at a time). A finished game counts once for the game's skill (`Table._level` →
+`coach.done(plugin.lesson)`; hide and seek's `_end`).
+
+| Game | As built | Learned (skill) | Checks |
+| --- | --- | --- | --- |
+| Memory | his first game in his park (no game played, `card` not learned): the dinosaur goes first and turns the pair nearest the middle, its footprint 1.3 s on each card (to its pile, and it goes again); his turns: the hand taps a down card 3 s in (`card` gaps 3, 6, 10 …) and his second card 0.8 s after the first (never the first one's pair); the next game is his to start (turn about) | `card`: two of his turns | `games-lessons`, `table-first` |
+| Who is it | the first round of a game while `gWhois` is unlearned: 5 s after the pictures the friend looks at the right one (2.5 s, then back at him), it wiggles, the hand taps it; his tap ends it; none in round 2 | `gWhois`: 2 finished games | `games-lessons` |
+| Hide and seek | round 1 of his first game: `LESSON_LADDER` 2, 4 s (the rustle, the giggle and the tail) on the hider that shows most of those a tap can find; 8 s after the last find the hand taps a bit of it a tap finds (`_bit`: its hit spheres farthest out of cover, else its cover; `_finds` is `tap`'s own picking) until he finds one or the peeks start | `gHide`: 2 finished games | `hide-lesson` |
+| Jigsaw | the glide 2 s in, again 8 s after it went while no piece went in, and 8 s after each piece placed (a key a piece) | `jigsaw`: two pieces dragged in | `jigsaw-lab` (coach, again) |
+| Tic-tac-toe | the first turns: the square hand (as before); then, while `gTtt` is unlearned, two of his in a row with the third free: after 4 s the hand on the third (`opponent.finishing`) | `gTtt`: 2 finished games | `games-lessons` |
+| Connect four | his first turn: the middle column (1 s); three in a row with the fourth free: after 4 s that column (`connect4.winning`) | `gFour`: 2 finished games | `games-lessons` |
+| A game that came later | one hand on its twinkling picture the first time the menu shows it this page session (`coach.newShown`), with that game's own skill (`NEW_GAME_SKILL`); none when that skill is learned | (its game's) | `games-lessons` |
+
+Rules for these (the plan, before building): the per-game hands run in the table's mode (`offer(…, { mode: 'table' })`; hide and seek in `'hide'`),
 on the table's DOM (drawn above `.gtable`, as the dig's hand is); a game alone (who is it, jigsaw, song, spot
 the difference) calls them through one new table helper, `T.teach(cue)`, which adds the game's skill; the game reports
 "done" through the table (`T.finish` with `'finished'` counts the game; who is it's dig counts a rub). "Show the hints
@@ -413,8 +438,8 @@ dinosaurs (many wishes, many stars): that is still one new game every two or thr
 ## 6. What to build
 
 In this order; each step keeps `main` playable (an empty games list is today's game). (30 Dec 2026: built as said in
-"Decided, and what was built" at the top; steps 1 and 9's rungs and catch-up became the play-clock track, step 8 and
-the per-game skills of step 2 are still to do.)
+"Decided, and what was built" at the top; steps 1 and 9's rungs and catch-up became the play-clock track; step 8 and
+the per-game skills of step 2 in phase 2, "Section 3 as built".)
 
 1. **`src/ladder.js`**: the eight ids in `UNLOCK_ORDER` at rungs 22, 26, 31, 35, 40, 45, 50, 58 (for a wave, only the
    ready ones; the others' rungs stay free); `GAME_GIFTS` (gift id → the table's game id: `tictactoe → ttt`,

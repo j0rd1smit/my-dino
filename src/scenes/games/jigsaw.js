@@ -379,12 +379,17 @@ function hint2(T) {
 }
 
 /**
- * The first games show how (#196, as who is it's dig): the coach's hand glides from a loose piece to its place, until he
- * has dragged two pieces in himself (the coach's skill 'jigsaw', learned for good). The piece: the one the hints point at,
- * else one that fits next to pieces already in (no dice: the same piece every frame).
+ * The first games show how (#196, as who is it's dig; #191): the coach's hand glides from a loose piece to its place 2 s
+ * into the game, and again after HOW_AGAIN s without a piece placed, until he has dragged two pieces in himself (the
+ * coach's skill 'jigsaw', learned for good). The piece: the one the hints point at, else one that fits next to pieces
+ * already in, a corner first (no dice: the same piece every frame). Out of the way of the table's hint (its ladder).
  */
+const HOW_AGAIN = 8;
 function showHow(T) {
   const g = T.g, n = g.side, at = (r, c) => g.pieces[r * n + c];
+  const done = g.pieces.filter((y) => y.placed).length;
+  if (T.lad?.on) { if (T.game.coach?.cur?.skill === 'jigsaw') T.game.coach.hide('jigsaw'); return; } // (the table's hint on: it alone)
+  if (done ? g.since < HOW_AGAIN : g.clock <= 2) return;
   let x = [g.hintX, g.coachX].find((y) => y && !y.placed);
   if (!x) {
     let bs = -1;
@@ -398,7 +403,8 @@ function showHow(T) {
   if (!x) return;
   const pt = (f) => () => { const L = T.g?.lay, B = T.board.getBoundingClientRect(); if (!L || T.g !== g || x.placed) return null; const q = f(L); return { x: B.left + q.x + L.p / 2, y: B.top + q.y + L.p / 2 }; };
   // (the hand teaches the game, not the answer: never a hint for his level, owner #211 2b)
-  T.game.coach?._want('jigsaw', { key: 'jigsaw', gesture: 'glide', from: pt(() => x), at: pt((L) => home(x, L)), prio: 90 });
+  // (a key a piece placed: after each, the hand waits HOW_AGAIN s again; then its back-off, 8, 8, 12 … s)
+  T.game.coach?._want('jigsaw', { key: done ? `jigsaw:${done}` : 'jigsaw', gesture: 'glide', from: pt(() => x), at: pt((L) => home(x, L)), prio: 90, gaps: [0, 8, 8, 12, 16], when: () => !T.lad?.on });
 }
 
 // ------------------------------------------------------------------ the picture
@@ -528,7 +534,7 @@ export default {
     if (T.idle < 15) g.sig.t += dt;
     g.clock = (g.clock ?? 0) + dt;
     if (g.drag) return; // (never while he drags)
-    if (g.clock > 2 && !T.game.coach?.learned('jigsaw')) showHow(T); // (the first games: the hand shows the drag)
+    if (!T.game.coach?.learned('jigsaw')) showHow(T); // (the first games: the hand shows the drag)
     g.since += dt;
     if (g.hint < 1 || g.since < g.next) return;
     hint2(T);

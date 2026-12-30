@@ -175,6 +175,14 @@ export class Table {
   }
 
   get active() { return !!this.root; }
+  /**
+   * The first-game lessons that change a game (#191, notes/games/pt3/release.md 3: memory's first turn, who is it's look,
+   * the line hands of tic-tac-toe and connect four, hide and seek's earlier ladder) come in his own park only: the lab is
+   * a lab, its tests play the games as they are.
+   */
+  get teach() { return !this.game.labOn?.('games'); }
+  /** The game the friend at the table wishes to play (a game wish, #217): it glows on the menu, and finishing it is the wish. */
+  get asked() { const w = this.actor ? this.game.wishes?.of(this.actor) : null; return w?.kind === 'game' && this.games().includes(w.item) ? w.item : null; }
 
   // ------------------------------------------------------------------ open, close
   /** via: 'park' (the button: one of those here sits down, at random, not the last one); 'visit' (with that dinosaur, no faces to swap: unused since the close-up door went). */
@@ -240,6 +248,9 @@ export class Table {
   _partner(tapped = null) {
     const G = this.game, here = G.actors.filter((x) => !x.removed && !x.asleep && x.data.area === G.save.area);
     if (tapped && here.includes(tapped)) return tapped;
+    // (one that wishes to play a game he has: it comes, its game glows, #217; the button answers the wish as its bubble does)
+    const asker = here.find((x) => { const w = G.wishes?.of(x); return w?.kind === 'game' && this.games().includes(w.item); });
+    if (asker) return asker;
     const fresh = here.length > 1 ? here.filter((a) => a.data.id !== G.save.games?.with) : here;
     return fresh.length ? fresh[Math.floor(Math.random() * fresh.length)] : null;
   }
@@ -441,9 +452,10 @@ export class Table {
       const row = el('div', 'ggames');
       const ks = this.games();
       row.dataset.n = ks.length; // (more than two: smaller pictures, in rows)
-      const fresh = G.save.fresh ?? [];
+      const fresh = G.save.fresh ?? [], ask = this.asked;
       for (const k of ks) {
-        const b = el('button', `ggame${k === last ? ' again' : ''}${fresh.includes(giftOf(k)) ? ' new' : ''}`); // (new: a game that came in a box, until he picks it: #191)
+        // (new: a game that came in a box, until he picks it: #191; ask: the one the friend wishes to play, the only glow then, #217)
+        const b = el('button', `ggame${k === ask ? ' ask' : k === last && !ask ? ' again' : ''}${fresh.includes(giftOf(k)) ? ' new' : ''}`);
         b.dataset.game = k;
         b.append(PLUGINS[k].pic(this));
         b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (this._palm()) return; G.audio.sfx('pop'); G.coach?.done('gamePick'); G.notNew(giftOf(k)); this.start(k); });
@@ -782,7 +794,7 @@ export class Table {
     // done: wishes.js _pay). Stars without a cap piled up at the table into a shower of presents on the way out, "unearned";
     // a boost to the park's stars afterwards was tried and dropped (owner, 27 and 28 Dec 2026). Not for a game tapped
     // through at random (#214: the table's "two of" signs; the party still plays)
-    if (sig?.star !== false) this._payStar();
+    if (sig?.star !== false) this._payGame();
     const extra = P?.end?.(this, r) ?? 0; // (memory: his pairs counted out loud)
     // (long enough for its whole feeling, and for the game's own end (endT): the menu cuts what is still waiting)
     const T = extra + Math.max(P.endT ? P.endT(this) : END_T - 1, r > 0 ? (swoon ? SWOON_END : SAD_END) : r === 0 ? 4.2 : 0);
@@ -804,7 +816,7 @@ export class Table {
     G.audio.sfx('twinkle'); A.play('cheer', true); this._after(1.3, () => A.play('hop', true));
     const extra = P.end?.(this, r) ?? 0;
     // (a game tapped at random, or not played well, pays no star and no growth: the party still plays, #180, #214)
-    if (sig?.star !== false) this._payStar();
+    if (sig?.star !== false) this._payGame();
     // a game that ends on a picture (`linger`: the jigsaw) stays while he touches it, and for a few seconds after (owner's
     // play test 3: "I want to look a little longer at the image; if I press, it should not go yet"), a minute at most
     let waited = 0;
@@ -815,9 +827,21 @@ export class Table {
     this._after(Math.max(END_T - 1, 2.6 + extra), go);
   }
 
+  /**
+   * A finished game played well pays (#217, notes/games/rewards.md): the friend asked for this very game (a game wish) →
+   * the wish is done, a star and 2 growth for it (wishes.js _pay, which refills the cap), instead of the game's own star;
+   * else the capped star. Below the threshold nothing is paid (the callers' sig.star) and a wish runs on in the park.
+   */
+  _payGame() {
+    const G = this.game, a = this.actor;
+    if (a && this.kind && G.wishes?.did(a, 'game', this.kind)) { G.persist?.(); return; }
+    this._payStar();
+  }
+
+  /** The game's own star and its growth, GAME_STARS of them until he takes care of a dinosaur again (the cap covers the growth too, #217: an hour at the table grows nobody). */
   _payStar() {
     const G = this.game, S = G.save.games, left = Number.isFinite(S.stars) ? S.stars : GAME_STARS;
-    G.reward(this.actor, 'game', 1, left > 0 ? 1 : 0);
+    if (left > 0) G.reward(this.actor, 'game', 1, 1);
     S.stars = Math.max(0, left - 1);
     G.persist?.();
   }
@@ -846,7 +870,7 @@ export class Table {
     if (!this.kind || !this.g || this.root?.dataset.phase === 'end') return;
     const sig = this._level(why, this.plugin?.result(this) ?? 0);
     this._stopPlugin();
-    if (sig?.done && sig.star) this._payStar();
+    if (sig?.done && sig.star) this._payGame();
     this.kind = null; this.g = null;
   }
 
@@ -862,6 +886,7 @@ export class Table {
     // (#216; the friend's step never moves him up: a game it helped him win holds, one he was stuck in and lost counts, #219)
     const hold = !!(P?.turns && sig && ((sig.how !== 'finished' && sig.how !== 'struggled') || (sig.helped && r > 0)));
     P?.endGame?.(this.rec, r, { left: !done, hold }, this);
+    if (done && P?.lesson) this.game.coach?.done(P.lesson); // (a finished game: its first-game lesson counts, learned after two, #191)
     return sig;
   }
 
@@ -1287,7 +1312,7 @@ export class Table {
       last: this.last ?? null, games: this.game.save.games ?? null,
       lab: this.plugin && this.g ? this.plugin.state(this) : null, all: this.games(), kinds: Object.fromEntries(this.games().map((id) => [id, kindOf(id)])),
       mood: this.actor?.mood ?? null, felt: this.felt?.log ?? [], moveNo: this.moveNo ?? 0, itLost: this.itLost ?? 0,
-      solo: this.solo, locked: !!this.locked, rung: this.rung ?? null, lastSig: this.lastSig ?? null,
+      solo: this.solo, locked: !!this.locked, rung: this.rung ?? null, lastSig: this.lastSig ?? null, ask: this.root ? this.asked : null,
       sig: this._sig ? { active: +this._sig.active.toFixed(2), right: this._sig.right, wrong: this._sig.wrong, hints: this._sig.hints, done: this._sig.done, total: this._sig.total, taps: this._sig.taps.length } : null };
   }
 }

@@ -62,6 +62,12 @@ function installBot(P, minutes, session, nSpecies, xpAdult, games = []) {
   // the watcher: keen for watch[0] s, then hands off for watch[1] s (from the first moment the park is just the park:
   // nothing open, no show, no night: that is where he puts the tablet down), and again
   let phase = 'on', phaseT = 0;
+  // game wishes (#217): every one that starts; the child who answers it opens the table from its bubble and plays there
+  // for 60–120 s, then the game's end is a stub (the wish done, as a game finished well pays it: scenes/table.js _payGame)
+  B.gw = [];
+  const ws0 = G.wishes.start.bind(G.wishes);
+  G.wishes.start = (...a) => { const w = ws0(...a); if (w?.kind === 'game') B.gw.push({ t: B.t, k: w.item, ans: null }); return w; };
+  let tableT = 0, tableFor = 0;
   const go = (id) => { if (G.canTravel?.(id)) { touch(); B.trips++; G._swapArea(id); G._greet(); G.after(1.5, () => G._checkMeter()); } }; // (the swap without the window's animation: nobody draws here)
   G.step = (dt) => {
     step(dt);
@@ -116,6 +122,15 @@ function installBot(P, minutes, session, nSpecies, xpAdult, games = []) {
     if (G.growShow) return;
     if (G.night) { nightT += dt; if (nightT > 10 && G.sunReady) { nightT = 0; touch(); G.setNight(false); } return; }
     if (G.mode === 'visit') { visitT += dt; touch(); if (G.visit.wash) G.visit.scrub(); if (G.visit.brush) G.visit.takeBrush(); if (visitT > (G.visit.wash || G.visit.brush ? 25 : 7)) { visitT = 0; G.closeVisit(); } return; } // (washing: rub, rub, rub)
+    if (G.mode === 'table') { // (at the table for a game wish: a finger on it all along; then the game's end)
+      tableT += dt; touch(); G.table.idle = 0;
+      if (tableT > tableFor) {
+        const T = G.table, a = T.actor, k = T.asked;
+        if (a && k && G.wishes.did(a, 'game', k)) { const e = B.gw.find((x) => x.ans == null && x.k === k); if (e) e.ans = B.t; }
+        G.closeTable(); tableT = 0;
+      }
+      return;
+    }
     if (G.mode !== 'play') return;
     if (G.present?.prop?.landed) { presentT += dt; if (presentT > P.present) { presentT = 0; touch(); G.openPresent(); } return; }
     presentT = 0;
@@ -137,6 +152,7 @@ function installBot(P, minutes, session, nSpecies, xpAdult, games = []) {
         else if (w.kind === 'sleepy') { nightT = 0; G.setNight(true); } else if (w.kind === 'outfit') { if (G.openDress()) { G.wear(w.item); G.closeDress(); G.hud.closeTray(); } } else if (w.kind === 'place') G.usePlace?.(w.item);
         else if (w.kind === 'wash') { G.select?.(a, true); if (G.openVisit()) { visitT = 0; G.visit.sponge(); } }
         else if (w.kind === 'teeth' || w.kind === 'trick') { G.select?.(a, true); if (G.openVisit() && G.visit.actor === a) { visitT = 0; if (w.kind === 'teeth') G.visit.takeBrush(); else G.visit.trick(w.item); } } // (the toothbrush: scrub, scrub; a trick: its picture)
+        else if (w.kind === 'game') { G.wishes.showMe(a); if (G.mode === 'table') { tableT = 0; tableFor = rnd(60, 120); } } // (its bubble: the table, #217)
         actT = 2; break;
       }
       if (actT < 0) actT = 1;
@@ -158,7 +174,7 @@ function installBot(P, minutes, session, nSpecies, xpAdult, games = []) {
 
 const results = [];
 /** What a run measured (in the page, or in node). */
-const collect = (B, G) => ({ marks: B.marks, log: B.log, events: B.events, still: Math.round(B.still ?? 0), trips: B.trips, games: B.games, offs: B.offs, held: B.held ?? null, alone: B.alone ?? null,
+const collect = (B, G) => ({ marks: B.marks, log: B.log, events: B.events, still: Math.round(B.still ?? 0), trips: B.trips, games: B.games, offs: B.offs, held: B.held ?? null, alone: B.alone ?? null, gw: B.gw ?? [],
   hand: G.coach ? { perMin: Array.from(G.coach.stats.perMin, (x) => x ?? 0), n: Object.entries(G.save.learn ?? {}).filter(([k]) => G.coach.learned(k)).length, bySkill: G.coach.stats.bySkill } : null });
 const finish = (name, r, out, errors) => {
   // the longest stretch without any event, and how many sessions (SESSION minutes, else 5) had none
@@ -248,6 +264,10 @@ console.log(`| skills learned at the end (of ${SKILL_N}) | ${results.map((r) => 
 const gameAt = (r) => GAME_ORDER.map((g) => r.marks['game: ' + g]).filter((x) => x != null);
 console.log(`| games: 2nd hatch → first game → 3rd hatch (min) | ${results.map((r) => `${r.marks['dinosaur 2 hatched'] ?? '–'} → ${r.marks['game: ' + GAME_ORDER[0]] ?? '–'} → ${r.marks['dinosaur 3 hatched'] ?? '–'}`).join(' | ')} |`);
 console.log(`| games: minutes between one and the next | ${results.map((r) => { const t = gameAt(r); return t.length > 1 ? t.slice(1).map((x, i) => (x - t[i]).toFixed(1)).join(', ') : '–'; }).join(' | ')} |`);
+// game wishes (#217: at most one per 10 minutes of park play): how many came, how many he answered, per hour of play, and
+// the minutes of play they came at
+console.log(`| game wishes asked / answered (per hour) | ${results.map((r) => `${r.gw.length} / ${r.gw.filter((x) => x.ans != null).length} (${(r.gw.length / (MINUTES / 60)).toFixed(1)} / ${(r.gw.filter((x) => x.ans != null).length / (MINUTES / 60)).toFixed(1)})`).join(' | ')} |`);
+console.log(`| game wishes: minutes they came at | ${results.map((r) => (r.gw.length ? r.gw.map((x) => (x.t / 60).toFixed(0) + (x.ans != null ? '' : '×')).join(', ') : '–')).join(' | ')} |`);
 console.log('');
 for (const r of results) for (const l of r.log) console.log(`${r.name} @${l.min} min: ${l.stars} stars on the meter, ${l.gifts} gift boxes, ${l.wishes} wishes answered · ${l.dinos}`);
 if (results.some((r) => r.errors.length)) { console.log('\nPAGE ERRORS'); for (const r of results) for (const e of r.errors) console.log(r.name, e); process.exit(1); }

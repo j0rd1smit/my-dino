@@ -9,6 +9,9 @@ song, connect four. The table's menu shows the games he has, in the order they c
 `?slot=<name>&labs=games#s=<link>`, the menu has every game at once. `Game.labOn('games')` is false whenever there is no
 slot, so a save or an address asking for the lab outside a slot gets only his own games (`tools/sim/games-release.test.mjs`;
 without a game, no button: `table-ownpark.test.mjs`). Scenarios of the release: `games-first`, `games-catchup`, `his-park`.
+**Phase 2** (#191, #217): every game's first-game lesson in his own park (`pt3/release.md`, "Section 3 as built"), the
+game wishes and the cap on growth ([rewards.md](rewards.md), "What was built"). Not yet: the prizes after ten games of a
+kind; his levels in the transfer link.
 
 ## What is built
 - **The games table** (`src/scenes/table.js`): a scene of its own, mode `table`. The park's buttons go (only the red ✕
@@ -240,7 +243,8 @@ staircase (a game they tap at random pays no star, but its win still raises `s`)
 - [review-ux.md](review-ux.md), [review-design.md](review-design.md): the UX and game-design reviews of the first build.
   Their "fix now" points are in; the rest is below.
 - `sim/`: the critic's simulations.
-- [rewards.md](rewards.md): what the games pay, stars and growth together (#217, a proposal waiting for the owner).
+- [rewards.md](rewards.md): what the games pay, stars and growth together (#217: decided; the cap and the game wishes built
+  with the release, the prizes still to build).
 
 ## Release plan (owner, 28 Dec 2026, after the first play test of the lab; built 30 Dec 2026, #191)
 - **Nothing goes into the real game until the owner has tried it in the lab** (owner, 28 Dec 2026), each game on its own.
@@ -261,11 +265,15 @@ staircase (a game they tap at random pays no star, but its win still raises `s`)
   about a second after the turn opens and again calmly while it waits; coach skills `card` and `square`, learned once he
   has done it himself twice: memory's two cards of his first turn, tic-tac-toe's first two marks; the friend's help, the
   hint ladder's last rung, never counts; the hand goes when his turn does). The hint ladder (above) comes on top, after
-  its 20 s, as in every game. Not yet: the dinosaur turning two cards first, the hand on his third square. Checked in
-  node: `tools/sim/table-first.test.mjs`. The song, the jigsaw and spot the difference: their own (#196).
+  its 20 s, as in every game. Checked in node: `tools/sim/table-first.test.mjs`. The song, the jigsaw and spot the
+  difference: their own (#196). **Phase 2** (#191): his first memory the dinosaur goes first and shows a pair, the card
+  hand 3 s into his turn and on his second card; the hand on the third square of his two in a row, connect four's middle
+  column and fourth column, who is it's first round, hide and seek's first round, the jigsaw's glide again; a new game's
+  picture gets its hand even with `gamePick` learned (`pt3/release.md`, "Section 3 as built"; `tools/sim/games-lessons.test.mjs`,
+  `games-lessons-lab.test.mjs`, `hide-lesson.test.mjs`).
 - **Stars: a short boost, capped.** After a finished game, care in the park earns stars faster for a few minutes; the extra
   stars from boosts are capped, so playing many games never ends in a shower of presents (owner: "limit the number of
-  stars he can get from it").
+  stars he can get from it"). (Became the cap, #180, and with #217 a cap on growth too and the game wishes: rewards.md.)
 - **Not only two-player games** (owner: "we should not overfit on 2 player games"). Games he plays alone with the dinosaurs
   watching, cheering or helping (a sniff at the right spot after a while: nothing to fail). Candidates, best first for a
   three-year-old who knows every dinosaur's name:

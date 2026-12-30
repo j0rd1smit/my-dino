@@ -987,6 +987,13 @@ export class Hud {
     b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
   }
 
+  /** The games button wiggles: a dinosaur wishes to play a game (#217), the button is the way to the table. */
+  nudgeGames() {
+    const b = this.gamesBtn;
+    if (!b || b.hidden || this.game.mode !== 'play') return;
+    b.classList.remove('nudge'); void b.offsetWidth; b.classList.add('nudge');
+  }
+
   // ---------------------------------------------------------------- the hand
   // The pointing hand is drawn here and owned by the coach (ui/coach.js): it decides what it shows,
   // when and where; these only draw it. It never takes a touch (`.hand` has pointer-events: none).
@@ -1578,6 +1585,7 @@ export class Hud {
     const chains = [
       box('pg-chain', svg('star'), el('u', '', '›'), svg('gift')),
       box('pg-chain', baby(), el('u', '', '›'), svg('nest')),
+      box('pg-chain', svg('gift'), el('u', '', '›'), Object.assign(this.game.table?.menuPic?.() ?? el('i'), { className: 'flat' })), // (the games, #191: in a gift box, the games button's picture)
       box('pg-chain', copyCanvas(I.outfit('orangecrown')), copyCanvas(I.decor('lampion')), copyCanvas(I.outfit('santahat'))), // (holiday gifts, src/holidays.js)
     ];
     const earn = el('div', 'pg-earn');

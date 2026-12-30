@@ -3122,3 +3122,21 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   song's "after the first tune". Each now has a check that kills it; a note that claims a rule names the check.
 - **ES2023 calls break older tablets at the worst place.** `findLastIndex` ran at every game's end; on Safari before 15.4
   it throws, and the ✕ could not close the table. `npm run check` now refuses `findLast`, `toSorted` and the like in `src`.
+
+## The games' first-game lessons and game wishes (#191 phase 2, #217; 30 Dec 2026)
+
+- **A hand must point where a tap does what it shows.** Hide and seek's lesson hand first went on the most visible
+  hider's hit sphere farthest out of its cover; in his park another hider stood in front of it there, and a tap on the
+  hand found that one instead. The hand's point is now checked with the game's own picking (`HideSeek._finds`, the same
+  as `tap`), and the lesson aims at the most visible hider a tap can find. A node check that taps at the hand's point
+  (`hide-lesson.test.mjs`) found it; one that tapped "the hider" by the test's own picking would not have.
+- **One thing pointing at a time, also against a game's own hints.** A lesson hand and the table's hint ladder (the
+  glow, the footprints, the friend's step) on the board together tell a toddler two things. Every lesson hand hides while
+  `T.lad.on`, and hide and seek's stops once its peeks start; the "ignoring child" checks count frames with both.
+- **A game's modules come late in the browser.** `Table.games()` lists only the games whose plugin is loaded; on a fresh
+  page that is memory alone for a few seconds (the lab's module loads in the background, `_gamesUp`). Game wishes pick
+  from `games()`, so they are never for a game the table cannot open yet; a node test does not see this (the harness
+  loads the games first), a browser screenshot did.
+- **A test slot is one per process** (as `table-ownpark` found): the park's lessons and the lab's "no lessons" checks
+  are two files (`games-lessons.test.mjs`, `games-lessons-lab.test.mjs`); a second `makeGame` with the other slot in the
+  same process quietly got no table.

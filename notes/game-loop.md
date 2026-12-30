@@ -635,9 +635,41 @@ before: a game counts as a gift, `giftCount`), but *when* is the play clock's an
   640 stars) memory at 0.4–0.8, who is it at 17 / 29 / 37, hide and seek at 35 / 54 / 70, tic-tac-toe at 55 / 78, the
   jigsaw at 74 (keen): one at a time, 16–36 minutes apart, never a row. ("Other gifts" are any: a grown-up's favourite
   thing and a holiday thing count too, so the ignoring child's who is it came after one gift box and a big present.)
-- Left for later (release.md): the first-game lessons of the games beyond memory, tic-tac-toe, the jigsaw, the song and
-  spot the difference (#196 built those), his levels in the transfer link (decision 7, with #189 step 4), the star cap
-  and the games' own wishes (#217).
+- **First-game lessons** (phase 2, #191; `notes/games/pt3/release.md`, "Section 3 as built"): in his own park each game's
+  first games show how with the pointing hand, through the coach (learned after two finished games, or two turns or
+  pieces of his own), never a hint for his level, never while the game's own hint ladder is on, none in the lab. His
+  first memory the dinosaur goes first and shows a pair.
+- **Game wishes** (#217, `notes/games/rewards.md`, "What was built"): a dinosaur asks for a game he has (`Wishes._can
+  ('game')`: at most one per 10 minutes of park play, `GAME_WISH_GAP`; not in a visit's first 2 minutes; not at night,
+  with a box waiting or in the lab; then one wish pick in ten). Its bubble opens the table with it seated and that game
+  glowing; the game finished and played well is the wish done (a star and 2 growth for it, the cap refilled), instead of
+  the game's own star. Free games pay a star **and a growth point** three times (`GAME_STARS`), then nothing until a wish
+  is done, so time at the table never grows the park much and never brings an egg closer (every egg clock is
+  `save.playT`, park play only; `tools/sim/game-wish.test.mjs`: two hours at the table, every clock as it was).
+- **Measured with game wishes** (`SIM=1 node tools/pace.mjs 240 2`, 30 December 2026; the bot answers a game wish it
+  takes on by opening the table from the bubble, 60–120 s there, then the game's end as a stub):
+
+  | | keen 1 | keen 2 | casual 1 | casual 2 | ignoring 1 | ignoring 2 | watcher 1 | watcher 2 |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | game wishes asked / answered | 10 / 10 | 11 / 10 | 12 / 8 | 13 / 4 | 10 / 0 | 14 / 0 | 4 / 3 | 6 / 2 |
+  | asked per hour | 2.5 | 2.8 | 3.0 | 3.3 | 2.5 | 3.5 | 1.0 | 1.5 |
+  | 2nd dinosaur | 2.7 | 3.2 | 2.9 | 3.2 | 5.2 | 3.4 | 2.5 | 2.7 |
+  | memory | 3.4 | 3.4 | 3.3 | 3.5 | 6.5 | 4.4 | 2.7 | 9.0 |
+  | 3rd dinosaur | 10.6 | 10.0 | 11.2 | 15.1 | 13.3 | 12.9 | 26.3 | 26.7 |
+  | 5th dinosaur | 38.9 | 38.2 | 46.3 | 59.1 | 45.5 | 43.8 | 106.6 | 114.8 |
+  | 8th dinosaur | 77.5 | 72.1 | 104.8 | 111.5 | 105.9 | 101.0 | 219.5 | – |
+  | connect four | 149.7 | 156.4 | 176.9 | 156.4 | 185.2 | 173.9 | – | – |
+
+  Up to memory every number is the same as before them (none can come before the first game). From there the runs
+  part ways (a game wish's die is one more draw), and no egg came sooner beyond noise: the third dinosaur at 10.0–15.1
+  minutes for the keen and casual children (before: 9.4–12.0), 12.9–13.3 for the ignoring one (12.0–14.1), 26.3–26.7
+  for the watcher (18.6–19.1: its runs drifted most; it answers its first game wish at 19 minutes and the table time
+  stands outside the play clock). The first came 4–19 minutes into the game for the children who answer, then one
+  every 13–29 minutes, now and then longer (the 10-minute gap and the one-in-ten pick): about 2.5–3.5 an hour, 1–1.5
+  for the watcher. The games themselves came 16–34 minutes apart as before (the watcher 35–55); the pointing hand stayed
+  within its budget (the busiest minute 7.2 s).
+- Left for later (release.md): his levels in the transfer link (decision 7, with #189 step 4); the prizes after ten
+  games of a kind (#217, decision 3).
 
 **The sights channel** (#109). Fourteen later binocular sights arrive on the play clock (`save.playT`:
 only play mode counts; not night, not time standing still, not a reward, a growing-up show or a

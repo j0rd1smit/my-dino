@@ -1862,7 +1862,9 @@ export class Game {
   /** Is the table his? In a test slot that asks for the lab (every game), or once a gift box brought him a game (#191). */
   gamesOn() { return this.labOn('games') || (this.opened('games') && this.save.unlocked.some(isGame)); }
 
-  /** a: who plays (from the close-up: that one); null: he picks at the table (the park's button). */
+  /** a: who plays (from the close-up: that one); null: he picks at the table (the park's button). via 'wish': a game wish's
+   *  bubble tapped (#217): that one sits down, its game glows; the table is the park's (the faces to swap), the button's
+   *  lesson not counted (he did not press it). */
   openTable(a = null, via = 'park') {
     if (!this.gamesOn() || this.mode === 'table' || !this.director.free('table') || this.night) return false;
     this.director.let('games'); // (the hold after a games box: he found the table, the next moment may come)
@@ -1876,7 +1878,7 @@ export class Game {
     const tapped = this.selected && this.ringT > 0 ? this.selected : null;
     this.select(null);
     this.setMode('table');
-    this.table.open(a, via, tapped);
+    this.table.open(a, via === 'wish' ? 'park' : via, tapped);
     this.audio.sfx('whoosh');
     return true;
   }

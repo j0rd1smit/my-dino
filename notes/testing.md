@@ -160,6 +160,16 @@ first session).
     an older copy's save, the lab outside a slot, the link, a park with everything, reloads, the night; 21 mutants, all
     caught). `SIM=1 node tools/pace.mjs` plays pace.mjs's children in node (about ten times quicker; `FROM=save.json`
     starts from a park); its "hand seconds" count mostly the hands on the park's own things (node has no layout for the buttons).
+  - The release's phase 2 (#191, #217, 30 Dec 2026): `games-lessons.test.mjs` (7 checks in his park: memory's show and
+    hands, never the pair of his first card, who is it's first round, tic-tac-toe's and connect four's line hands, the
+    new game's hand, an ignoring child never held up, the hand never with the hint ladder), `games-lessons-lab.test.mjs`
+    (1: none of them in the lab; its own process, as the test slot is a module constant), `hide-lesson.test.mjs` (3:
+    hide and seek's first round, with the software pixels), `game-wish.test.mjs` (6: when a game wish may come, the
+    bubble to the table to the pay, left early and mashed, hide and seek asked for, the cap, two hours at the table),
+    `jigsaw-lab`'s part `again`; the shared kit in `lib-lessons.mjs`. 40 single mutants: 33 caught (one by a crash),
+    6 equivalent (a guard twice: the cue's own `when`, `coach._want`'s learned check, the director's `free('table')`;
+    each pair taken out together is caught, 7 double mutants), 1 left: the jigsaw glide's key a piece (it resets the
+    back-off after each piece; no check reaches a long enough game).
   - The pointing hand (29 Dec 2026): `tools/sim/coach.test.mjs` (16 checks), `coach-feed.test.mjs` (10) and
     `coach-screens.test.mjs` (21), each check failing on a mutant of its rule (48 mutants, none survived) and passing
     on 10 seeds (about 11 s in `run.mjs` at 3 seeds). `tools/smoke-coach.mjs` went from 492 to 185 lines and from 44 to

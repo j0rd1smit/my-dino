@@ -177,6 +177,13 @@ it or after he leaves. The game reports, and the table measures the rest (README
    he waits too long. A pat during the act-out waits for it to end (`charade()` holds the table's `waveT` 2.3 s): the
    giggle used to cut his clue short while it still counted as a hint (review of #181).
 
+5. **The first rounds** (#191, the first-game lesson, in his own park only: `T.teach`): while the coach's `gWhois` is
+   unlearned, in the first round of a game, 5 s after the pictures are all in (`TEACH_AT`) and before he taps one, the
+   friend looks at the right picture (2.5 s, then back at him), the picture wiggles, and the coach's hand taps it, again
+   while he looks; never while the table's hint ladder is on, never in round 2. His tap ends it (any picture: the tap is
+   what it teaches), and it is his own answer, not a hint (#211). A finished game counts (`lesson: 'gWhois'`), learned
+   after two. Checked: `tools/sim/games-lessons.test.mjs`.
+
 ## Layout
 The game lays itself out in the board rect the table gives (`layout(T, w, h)`): on the table for games alone that is the
 wide board from the friend's narrow column to the ✕ and the full-screen button, below the shared row of rings (the table

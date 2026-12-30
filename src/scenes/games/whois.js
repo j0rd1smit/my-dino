@@ -445,6 +445,7 @@ function tap(T, i) {
   if (!b.classList.contains('in') || c.done || b.classList.contains('fade') || g.clock < c.lockUntil) { T.nope(b); return; }
   const [sp, seed, stage] = c.R.choices[i], dt = c.on ? g.clock - c.shownAt : 0, firstPick = c.sig.wrong === 0;
   c.lastAct = g.clock;
+  if (!c.tapped) { c.tapped = true; G.coach?.hide('gWhois'); } // (he tapped a picture: what the first round's hand teaches, #191)
   if (firstPick && dt < RUSH) c.sig.fast = true;
   if (sp === c.R.target[0]) { found(T, c, i); return; }
   // another one: it shakes its head ("not me!", its own voice), its name is said, it steps back dimmed (out of this round)
@@ -491,6 +492,28 @@ function found(T, c, i, friend = false) {
     g.over = true;
     T.finish();
   });
+}
+
+/**
+ * The first round of his first games in his park (#191, notes/games/pt3/release.md 3: it teaches "tap a picture"): 5 s
+ * after the pictures are in, if he has tapped none, the friend looks at the right one, it wiggles, and the coach's hand
+ * taps it (again after 6, 10 … s while he waits). Not a hint (#211): the table never hears of it (no T.hint, his pick after
+ * it is his own). Learned after two finished games (the table counts `lesson`); out of the way of the hint ladder.
+ */
+const TEACH_AT = 5;
+function teach(T, c) {
+  const g = T.g, C = T.game.coach;
+  if (T.lad?.on && C?.cur?.skill === 'gWhois') C.hide('gWhois'); // (the hint ladder on: its hints alone)
+  if (!g.teach || g.at !== 0 || !c.on || c.done || c.tapped || !C || C.learned('gWhois') || g.clock - c.shownAt < TEACH_AT) return;
+  const b = c.cards.find((x) => x.dataset.sp === c.R.target[0] && !x.classList.contains('fade'));
+  if (!b) return;
+  if (!c.taught) {
+    c.taught = true;
+    T.lookAt(b);
+    b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle');
+    T.after(2.5, () => { if (g.cur === c && !c.done) T.lookAtHim(); });
+  }
+  C._want('gWhois', { key: 'gWhois#' + C.idOf(c), at: { el: b, dy: 0.45 }, gesture: 'tap', prio: 90, when: () => g.cur === c && !c.done && !c.tapped && !T.lad?.on });
 }
 
 /** The friend acts the mystery out: a roar, a stamp and a charge, a long neck, a tail swish, a honk, a bonk, little hops. */
@@ -594,7 +617,7 @@ export default {
     const G = T.game, level = clamp(T.rung ?? 0, 0, MAX_LEVEL);
     const own = T.pics(SPECIES_IDS.length).filter(([sp]) => G.save.dinos.some((d) => d.sp === sp));
     const g = { rec, level, explore: !!T.explore, calm0: rec.calm ?? 6, rounds: forced ? (typeof forced === 'function' ? forced(level, own, T.rnd) : forced) : deal(level, own, T.rnd, rec.last),
-      at: 0, log: [], clock: 0, extra: 0, over: false, lay: null, cur: null, charades: 0 };
+      at: 0, log: [], clock: 0, extra: 0, over: false, lay: null, cur: null, charades: 0, teach: !!T.teach };
     forced = null;
     LIVE.set(rec, g);
     T.g = g; // (round() reads it: the table sets it again from what start returns)
@@ -646,7 +669,9 @@ export default {
     c.clue.tick?.(dt);
     // hesitation: the friend acts the mystery out once on its own (twice a round's look: 15 s, 18 s with 4 pictures, #219)
     if (c.on && !c.done && !c.charaded && g.clock - c.lastAct > HESITATE(g.level)) charade(T, c);
+    teach(T, c);
   },
+  lesson: 'gWhois',
 
   end() { return 1.0; },
 
