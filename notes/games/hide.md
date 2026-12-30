@@ -47,7 +47,8 @@ the measuring and the game). Tests: `tools/sim/hide.test.mjs` (the rules in node
   spot and changes nothing (review: a double tap counted as a wrong spot). On a spot with nobody: it wiggles (a prop rocks; the scenery cannot move, so leaves puff out), butterflies or a little
   bird (a tweet and notes) come out, and **the hider nearest to that spot giggles and lifts its tail** (a "warmer",
   pt2/emotions.md 3; it used to be one at random). On the grass: a small ripple, the helper looks there, and the nearest
-  hider lifts its tail too (its giggle at most every 1.5 s).
+  hider lifts its tail too (its giggle at most every 1.5 s). A raised tail comes down while it peeks (its peek was
+  measured under the ✕ with the tail down: #210).
 - **Stuck: the hint ladder** (owner's play test 2: "a graceful fallback in case he cannot find one, e.g. some hints,
   peeking out or something"; pt2/emotions.md 3; wave 2, 28 Dec 2026). Aimed at **the hardest-hidden one** (the smallest
   share showing; it stays the one until found) **of those whose peek he can see** (any else: the fourth review found a
@@ -64,6 +65,10 @@ the measuring and the game). Tests: `tools/sim/hide.test.mjs` (the rules in node
   version is the giggle's sniff and the long peek's walk (not a ladder of its own beside this one). **A step straight
   towards the hider** (emotions.md's sketch, and the first version) **put the counter in front of it**: measured every
   frame of the peek that followed, a tenth of its head showed with the counter there and nearly half without.
+  "In front of" counts the room above a hider for its peek: as high as its peek was measured to reach where it lies
+  (`_peekFit` keeps the top of its box over the whole swing, `peek.y1`; #210: the old guess, 0.3 of its height over the
+  crouched box, kept 2.16 m free above a grown brachiosaurus whose peek reaches 2.64 m; the swing's sampled boxes miss up
+  to 7 cm of its top, so the room is 5% more: `_peekRoom`; node part 12 checks every frame).
   With no free side (all four would stand in front of a hider still hidden: `sniffBlocked`) it sniffs where it stands.
   Found in the second before the helper sets off: it does not go (it would sniff an empty cover).
   A hider with no cover at all (a park with no spot, never seen) lies in plain sight and its rustle is only the
@@ -85,12 +90,17 @@ the measuring and the game). Tests: `tools/sim/hide.test.mjs` (the rules in node
   already home wave, and after about 2 s everything is as before (the dinosaurs free and walking back inside the fence, the props gone,
   mode `'play'`). Night ends it at once. One that hid outside the fence first walks back in, still the game's,
   and the game lets go once they are there (5 s at most: `_walkIn`; #183: let go far out, the fence slid it in at up to
-  18 times walking speed). Its walk ends inside the fence (`Actor.goTo` keeps a target there while the game holds it),
-  at a bit with room round it (`_roomy`, checking the spot really walked to: two walked to the same bit and, let go,
+  18 times walking speed). Its walk ends on the line it would come back in to once let go (`Actor.inside`, comeBackIn's:
+  its body's width and a step inside the fence; it arrives within 0.1 m of it, comeBackIn walks on only above 0.3: #210,
+  before it walked to just inside the fence, stopped, and walked on again when let go; node part 10),
+  at a bit with room round it (`_roomy`: 24 tries along the fence, 0.4 m apart, and with none free the roomiest, never
+  the first; #210, a node park had two walk to spots 0.15 m apart; checking the spot really walked to: two walked to the same bit and, let go,
   shoved apart at 3½ times walking speed; the node tests on one park, and the review of #190 that the first fix checked
   a spot on the line 2.5 m out that nobody walked to). Room is looked for only for one that must walk in, beside its spot
   along the fence; one already standing where it may (the row at the front after a ✕ while they count) stays put: the
-  personal-space circles are wider than the row's gaps, and two of three walked 0.4–1.6 m aside (node part 13).
+  personal-space circles are wider than the row's gaps, and two of three walked 0.4–1.6 m aside (node part 13; with four
+  grown-ups on an upright screen, measured against comeBackIn's line, the outer two walked, one 1.8 m aside: #210's
+  review). Let go, one of the row that near the fence steps in once on its own (comeBackIn).
 
 ## His level: the shared rule (wave 2, 28 Dec 2026)
 **Everybody hides, every round** (owner's play test 2: "sometimes not all dinos hide, that feels strange"; since play
@@ -162,13 +172,21 @@ placement has a little chance in it, so a round may get one more or one fewer.) 
 - **Measured**: the dinosaur drawn white, everything else black (then everything else away) into a 256-px-wide target,
   pixels counted (`measure()`): share = visible / visible-when-alone, both **where it lies now** (until 29 Dec every
   slide was divided by its size at the first one: a brachiosaurus slid along showed up to 1.4 × the measured share).
-  About 7 ms a draw in software WebGL; a hider costs about 15 draws, done behind the dark.
+  About 7 ms a draw in software WebGL; a hider costs about 15 draws, done behind the dark. Its peek is tried at each
+  spot that could win (`_peekFit`: up to 3 heights, each a swing of 16 posed boxes, `bodyBox`, ~0.4 ms each): 18–93
+  boxes, 7–39 ms a placing. **Accepted while he seeks** (#210 item 8): a hider placed again after the screen turned
+  (`_resized`) is placed in one frame, one hider a frame, twice at most each: a stutter of that frame right after a turn,
+  when the picture jumps anyway; spreading it over frames would leave the hider in sight or under the ✕ meanwhile.
 - **What does not count as cover** (found by the node tests on ten seeds, 29 Dec 2026): the park's passing creatures
   (`Sights.movers()`: a turtle crawling in front when a hider was placed left it showing half as much later); the ones
   still waiting in the row (hidden for the length of the one call that places a hider, so never drawn so). It is placed
   **on the ground** (the giggle's hop before the dark is cleared first: measured a hop high, it showed about 0.6 of
   that), and once everybody is placed each one is measured again: one a later hider lies in front of, showing less
-  than 0.75 of its share, is placed again (a few a round at most: `_recheck`).
+  than 0.75 of its share, is placed again (a few a round at most: `_recheck`). Other dinosaurs do count as cover, so one
+  placed behind a hider that is then placed again shows more (#210, a node park: a T. rex at 0.17 showed 0.22 once the
+  brachiosaurus in front had moved): showing more than 1.25 of its share, it keeps its place when that is still within
+  0.06 of what his rung asks, and its record becomes what shows (the helper helps the hardest one by that record); far
+  more, it is placed again.
 
 ### Measurements (valley, tablet: the 16 species, baby and grown-up, in each of the 8 spots)
 Median share that shows; "ok" = the rule found a placement between 0.04 and 0.45 (or the pixel minimum).
@@ -273,7 +291,11 @@ since nobody hides near the real one in the test parks).
 **The screen turning mid-round** (#201, review pt3 H1: the spots were chosen for the camera's shape at hide time): when
 the world's view changes size the camera snaps to the new park view (`_snapCam`, as at the start, no 1.3 s glide) and
 every hider still hidden is measured again (`_resized` → `_recheck`, one a frame): one now covered (under the ✕ or the
-strip, middle off the picture) or showing nothing is placed again behind a spot (twice at most per hider per change),
-also while he seeks (the picture jumped anyway). Before, in node: a tablet turned upright left a hider's middle at
-−1.04 (off the left edge), a phone turned upright two at −1.86 and −2.12 with nothing of them showing; he could not
-find them but by the hints. `tools/sim/hide.test.mjs` part 9.
+strip, middle off the picture) or showing only a sliver at the picture's edge is placed again behind a spot (twice at
+most per hider per change), also while he seeks (the picture jumped anyway). Before, in node: a tablet turned upright
+left a hider's middle at −1.04 (off the left edge), a phone turned upright two at −1.86 and −2.12 with nothing of them
+showing; he could not find them but by the hints. `tools/sim/hide.test.mjs` part 9. "A sliver at the edge": none of
+what shows lies inside the picture less its outer 3% (`INNER`; it reaches the top, where the strip and the ✕ have their
+own rule). The camera sways ±0.12 m all the time, so a sliver there comes and goes (#210, a node park: 82 px when
+measured, none 2.5 s later; the rule used to be "nothing shows"). No park has the case since the node parks changed, so
+part 9 checks the rule with a measure that says so.

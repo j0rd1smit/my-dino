@@ -504,7 +504,7 @@ export default {
     if (moved && g.drag) { // (a piece held while the screen changes (a turn, a phone's address bar): the drag's numbers were the old board's (#210))
       const D = g.drag, k = L.p / was.p;
       D.dx *= k; D.dy *= k; // (the finger on the same point of the piece)
-      D.x0 = D.x.x; D.y0 = D.x.y; D.to = null; // (where it lies now on the new board: a tap or a lost lift puts it back there)
+      D.x0 = D.x.x; D.y0 = D.x.y; D.to = null; // (where the new board scattered it, not the old board's pixels: a lift within a fifth of a piece of it is a tap and puts it back there)
       D.re = { cx: D.cx, cy: D.cy }; // (where the finger was: a lift there is no drop he aimed, the frame came under it)
       follow(T); // (and it stays under the finger)
     }

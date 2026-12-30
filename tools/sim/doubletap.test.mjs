@@ -10,7 +10,10 @@ let runs = 0;
 for (let seed = 1; seed <= 8; seed++) {
   const { G, clock, step, ev, quiet, spotOn, settle } = await makeGame({ scenario: 'play-together', seed });
   settle();
-  const a = G.actors[seed % G.actors.length];
+  // (the seed's dinosaur, or the next one a finger can reach: one behind another from the camera has no spot to tap, as
+  // the stegosaurus of seed 8 behind the triceratops, once node's object ids stopped sharing the game's random numbers, #210)
+  quiet(); step(0.6); // (the park at rest and the camera on it: right after settle its picture is not yet where it will be)
+  const n = G.actors.length, a = Array.from({ length: n }, (_, k) => G.actors[(seed + k) % n]).find((x) => spotOn(x)) ?? G.actors[seed % n];
   const taps = (gaps, fingers = 1) => {
     quiet(a); step(0.6);
     const p = spotOn(a);

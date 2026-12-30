@@ -62,6 +62,10 @@ export async function makeGame({ save = null, scenario = null, edit = null, seed
   const clock = { t: 1000 }; // (performance.now is the test's: a double tap is two numbers)
   globalThis.performance.now = () => clock.t;
   const { Game } = await import(new URL('src/game.js', ROOT).href);
+  // the games lab loaded before any game, as every game after the first in a process found it: the first one opened its
+  // table, waited for the files on the wall clock while the test stepped it, and so stepped a number of frames that
+  // varied with the machine's load and its park with them (#210 item 11)
+  await (await import(new URL('src/scenes/table.js', ROOT).href)).loadLab();
   const S = await import(new URL('src/engine/save.js', ROOT).href);
   const { expandLadder } = await import(new URL('src/ladder.js', ROOT).href);
   if (scenario) {

@@ -44,6 +44,7 @@ const WANT_SPOTS = 10, MAX_PROPS = 6, MIN_PROPS = 3;
 const SHOW = [0.22, 0.18, 0.14, 0.11, 0.09];
 const TOP = SHOW.length - 1; // his rungs: 0 … TOP (the shared level rule, dino/skill.js: one move a game)
 const SHOW_MIN = 0.04, SHOW_MAX = 0.45; // never all hidden (unfair at three); a spot that leaves more than this out is no spot for it (a little one far away may show more: PX_MIN)
+const INNER = { x0: -0.94, x1: 0.94, y0: -0.94 }; // the picture less its edges, the camera's sway twice over (±0.12 m: 0.03 of it): what shows there stays in sight (the top: the strip, covered())
 const PX_MIN = 0.0005; // and at least this share of the screen shows (a baby far away: a few pixels are not "a bit of tail"; about 22 × 22 px on a tablet)
 const FAR_BEHIND = 4.5; // m behind the fence: scenery further back is too far to hide in
 const DARK = 4.4; // seconds the screen is dark while they hide and the voice counts to five
@@ -687,15 +688,23 @@ export class HideSeek {
   /**
    * All placed: one a frame measured again as it lies now, everybody in place. One that a later hider lies in front of
    * shows much less than it was put there to show, and finds a new place (a few times a round at most; the node tests,
-   * ten seeds: as little as half of it showed).
+   * ten seeds: as little as half of it showed). One that shows much more (in the dark: what hid it was another hider, put
+   * somewhere else since) keeps its place when that is still about what his rung asks, and its record says what shows (the
+   * hardest one is the one helped: #210, a node park, a T. rex behind the brachiosaurus at 0.17 showed 0.22 once the
+   * brachiosaurus had moved); it finds a new place when it shows far more than asked.
    */
   _recheck() {
     const h = this.hiders.find((x) => x.place && !x.checked && !x.found);
     if (!h) return false;
     h.checked = true;
-    const r = measure(this.game, h.a.model.group), now = r.vis / Math.max(1, r.total);
-    const lost = this.turned && (covered(this.game, h.a) || !r.vis) && (h.redo ?? 0) < 2; // (after the screen turned, _resized: off the picture, under the ✕ or the strip; twice at most)
-    if (lost || (now < 0.75 * h.place.f && this.moved < this.hiders.length)) {
+    const r = measure(this.game, h.a.model.group, 256, null, this.turned ? INNER : null), now = r.vis / Math.max(1, r.total);
+    // (after the screen turned, _resized: off the picture, under the ✕ or the strip, or what shows of it only a sliver at the
+    // new edge: the camera's sway took it in and out of the picture (#210, a node park: 82 px when measured, 0 two seconds
+    // later); twice at most)
+    const lost = this.turned && (covered(this.game, h.a) || r.masked < PX_MIN * r.px) && (h.redo ?? 0) < 2;
+    const more = this.phase === 'dark' && now > 1.25 * h.place.f;
+    if (more && (Math.abs(now - this.show) <= 0.06 || this.moved >= this.hiders.length)) h.place.f = now;
+    else if (lost || ((now < 0.75 * h.place.f || more) && this.moved < this.hiders.length)) {
       if (lost) h.redo = (h.redo ?? 0) + 1; else this.moved++;
       h.place = null; h.spot = null; h.peek = null;
       for (const x of this.hiders) x.checked = false; // (where it goes now may lie in front of another: all once more)
@@ -752,11 +761,12 @@ export class HideSeek {
     const G = this.game, m = a.model;
     let fit = null;
     for (const top of PEEK_TOP) {
-      if (this._peekUnderX(a, top)) break; // (its look at him and the long peek's wave or nod, every moment of them: the second review of #190)
+      if (this._peekUnderX(a, top)) break;
+      const reach = this._reach; // (its look at him and the long peek's wave or nod, every moment of them: the second review of #190)
       for (const k in m.pose) m.pose[k] = 0;
       m.pose.crouch = top; m.snap(); m.update(0.016); m.group.updateMatrixWorld(true);
       if (covered(G, a)) break; // (higher would not help)
-      const hs = headShows(G, a), f = { top, shows: hs.shows && hs.k >= PEEK_SURE, covered: false, k: hs.k }; // (a margin over headShows' own 0.35: the real peek turns its head to him, and showed 0.33 where this measured 0.39)
+      const hs = headShows(G, a), f = { top, shows: hs.shows && hs.k >= PEEK_SURE, covered: false, k: hs.k, y1: reach }; // (y1: how high it reaches in that peek, _blocks' room above it) // (a margin over headShows' own 0.35: the real peek turns its head to him, and showed 0.33 where this measured 0.39)
       if (!fit || (f.shows && !fit.shows) || (f.shows === fit.shows && hs.k > fit.k + 0.05)) fit = f; // (one that shows first: review, a 0.42 kept over a 0.46)
       if (hs.k >= PEEK_K) break; // (with a margin: in the real peek its head turns to the camera, which shows a little less of it)
     }
@@ -769,10 +779,11 @@ export class HideSeek {
   /**
    * Risen to `top` as the peeks play it (emotes.js peekEmote): its head turned up to him (actor._look), its tail wagging
    * and, in the long peek, an arm waving or a head nodding, sampled over a whole swing: does any corner of it (measured
-   * as posed: bodyBox) reach under the ✕?
+   * as posed: bodyBox) reach under the ✕? Leaves in `_reach` the highest its box came (metres; 0 when nothing was measured).
    */
   _peekUnderX(a, top) {
     const G = this.game, m = a.model, x = xRect(G);
+    this._reach = 0;
     if (!x) return false;
     const arm = m.pawPose?.leg === 'arm', t0 = m.time;
     for (const k in m.pose) m.pose[k] = 0;
@@ -787,7 +798,7 @@ export class HideSeek {
       m.pose.armWave = wave && arm ? 1 : 0; m.pose.nod = wave && !arm ? 0.7 : 0; m.snap();
       for (let j = 0; j < 8 && !under; j++) { // (over the slowest swing: a grown-up's wag, 6 rad/s; the nod 9, the arm 10)
         m.time = t0 + (j * TAU) / 6 / 8; m.update(0); m.group.updateMatrixWorld(true);
-        const box = bodyBox(m.group);
+        const box = bodyBox(m.group); this._reach = Math.max(this._reach, box.max.y);
         for (let i = 0; i < 8 && !under; i++) {
           const v = ndc(G, i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
           if (v.z < 1 && v.x > x.x0 && v.y > x.y0) under = true;
@@ -954,6 +965,12 @@ export class HideSeek {
     if (to) this._after(1.1, () => { if (!h.found && this.phase === 'seek' && this.helper === c && !c.removed) c.goTo(to, { arrive: 0.2, then: () => { c.facePoint(h.a.pos); c.play('sniff', true); } }); }); // (found meanwhile: no walk to an empty cover; review)
   }
 
+  /**
+   * How high a hider's peek reaches where it lies (metres), as _peekFit measured it, 5 % over: the swing is sampled, and
+   * a grown brachiosaurus's real peek came 7 cm (3 %) over the measure (node part 12). null: not measured.
+   */
+  _peekRoom(q) { return q.peek?.y1 ? q.peek.y1 * 1.05 : null; }
+
   /** Would `c` standing at p hide any hider still hidden from the camera (its box on the screen over the hider's, and nearer)? */
   _blocks(c, p) {
     const G = this.game, cam = G.camera.position, H = c.model.dims.height * c.model.scale, R = c.radius;
@@ -961,8 +978,8 @@ export class HideSeek {
     const cb = { x0: Math.min(...pts.map((v) => v.x)), x1: Math.max(...pts.map((v) => v.x)), y0: Math.min(...pts.map((v) => v.y)), y1: Math.max(...pts.map((v) => v.y)) };
     return this.hiders.some((q) => {
       if (q.found || !q.place) return false;
-      const B = bodyBox(q.a.model.group);
-      const vs = []; for (let i = 0; i < 8; i++) vs.push(ndc(G, i & 1 ? B.max.x : B.min.x, (i & 2 ? B.max.y + q.a.model.dims.height * q.a.model.scale * 0.3 : B.min.y), i & 4 ? B.max.z : B.min.z)); // (its box, and room above for its peek)
+      const B = bodyBox(q.a.model.group), up = Math.max(B.max.y, this._peekRoom(q) ?? B.max.y + q.a.model.dims.height * q.a.model.scale * 0.3);
+      const vs = []; for (let i = 0; i < 8; i++) vs.push(ndc(G, i & 1 ? B.max.x : B.min.x, i & 2 ? up : B.min.y, i & 4 ? B.max.z : B.min.z)); // (its box, and room above for its peek: as high as its peek was measured to reach where it lies (_peekRoom), else a guess, 0.3 of its height; the guess was short for a grown brachiosaurus, 2.16 m of room for a peek to 2.64 m: #210)
       const qb = { x0: Math.min(...vs.map((v) => v.x)), x1: Math.max(...vs.map((v) => v.x)), y0: Math.min(...vs.map((v) => v.y)), y1: Math.max(...vs.map((v) => v.y)) };
       const over = cb.x1 > qb.x0 && cb.x0 < qb.x1 && cb.y1 > qb.y0 && cb.y0 < qb.y1;
       return over && Math.hypot(p.x - cam.x, p.z - cam.z) < Math.hypot(q.a.pos.x - cam.x, q.a.pos.z - cam.z);
@@ -1044,18 +1061,23 @@ export class HideSeek {
   /**
    * Before they are let go: one that hid outside the fence walks back in first, still the game's (let go out there, the
    * fence slid it in at up to 18 times walking speed: #183), to the line it comes back in to (Actor.inside), with room
-   * round it; then all are let go (after 5 s at the latest).
+   * round it; then all are let go (after 5 s at the latest). One that stands where it may stand already (the row at the
+   * front, one hidden inside the fence) stays: let go, it steps in once more on its own if it is that near the fence.
    */
   _walkIn() {
     const G = this.game, W = G.world, far = [];
     for (const a of this.touched) {
       if (a.removed) continue;
-      // (to the line it comes back in to once let go (Actor.inside, comeBackIn): it walked to just inside the fence, stopped,
-      // and walked on again when let go, and the room was looked for at a spot that was not its last, #210)
+      // (where it may stand already, as the row at the front: it stays; room is looked for only for one that must walk, the
+      // review of the fourth review. Measured against comeBackIn's line instead, the outer two of four grown-ups in the row
+      // on an upright screen walked, one 1.8 m aside: #210's review)
+      if ((a._reachable?.(a.pos.clone(), 'walk') ?? a.pos).distanceTo(a.pos) <= 0.05) continue;
+      // (to the line it comes back in to once let go (Actor.inside, comeBackIn), and right onto it (arrive 0.1: comeBackIn
+      // walks on above 0.3): it walked to just inside the fence, stopped, and walked on again when let go, and the room was
+      // looked for at a spot that was not its last, #210)
       const p = a.inside?.() ?? W.clamp(a.pos.clone(), a.radius + 0.6);
-      if (p.distanceTo(a.pos) <= 0.3) continue; // (inside already (as comeBackIn has it), as the row at the front: it stays; room is looked for only for one that must walk, the review of the fourth review)
       const back = this._roomy(a, p);
-      if (back.distanceTo(a.pos) > 0.05) { far.push(a); a.goTo(back, { then: () => a.setState('idle') }); }
+      if (back.distanceTo(a.pos) > 0.05) { far.push(a); a.goTo(back, { arrive: 0.1, then: () => a.setState('idle') }); }
     }
     if (!far.length) { this._release(); return; }
     this.walking = far; this.walkT = 0;
@@ -1069,15 +1091,21 @@ export class HideSeek {
    */
   _roomy(a, p) {
     const G = this.game, to = (q) => a._reachable?.(q, 'walk') ?? q, line = (q) => a.inside?.(q) ?? this.game.world.clamp(q.clone(), a.radius + 0.6);
-    const free = (q) => G.actors.every((o) => { if (o === a || o.removed) return true; const t = o.target ?? o.pos; return Math.hypot(q.x - t.x, q.z - t.z) >= a.sepR + a.sepOff + o.sepR + o.sepOff; }); // (shoulder and hip circles, whichever way they face: Actor's personal space)
+    // (how much room: the least, over the others, of how far it is from where each stands or walks to over how far their
+    // shoulder and hip circles, whichever way they face, reach together (Actor's personal space); 1 and more: free)
+    const room = (q) => Math.min(Infinity, ...G.actors.filter((o) => o !== a && !o.removed).map((o) => { const t = o.target ?? o.pos; return Math.hypot(q.x - t.x, q.z - t.z) / (a.sepR + a.sepOff + o.sepR + o.sepOff); }));
     const first = to(p);
-    if (free(first)) return first;
+    let best = first, most = room(first);
+    if (most >= 1) return first;
     const l = Math.hypot(p.x, p.z) || 1, tx = -p.z / l, tz = p.x / l; // (along the fence: across the line from the middle; the way in was no direction for one just outside, p = a.pos: the fourth review)
-    for (let i = 1; i <= 16; i++) {
-      const s = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4, q = to(line(new V3(p.x + tx * s, 0, p.z + tz * s)));
-      if (free(q)) return q;
+    for (let i = 1; i <= 24; i++) {
+      const s = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4, q = to(line(new V3(p.x + tx * s, 0, p.z + tz * s))), k = room(q);
+      if (k >= 1) return q;
+      if (k > most) { best = q; most = k; }
     }
-    return first;
+    // (nowhere free within 4.8 m: where there is most room, not the first spot (#210, a node park: two hiders walked in to
+    // spots 0.15 m apart, the line between the others too short for 16 tries, and were shoved apart at 3 times walking speed)
+    return best;
   }
 
   /** Everything back as it was: the dinosaurs free (inside the fence again), the props gone, the mode 'play'. */

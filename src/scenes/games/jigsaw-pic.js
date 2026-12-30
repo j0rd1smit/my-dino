@@ -7,7 +7,7 @@
 // (mountains, clouds, birds, a sun or a moon and stars) and the ground is sprinkled with flowers and tufts, so that even
 // at 36 pieces no two pieces look alike. `recipe()` picks one that is not among the last pictures (the record keeps ten).
 import { THEMES, THEME_IDS } from '../../world/world.js';
-import { DinoModel } from '../../dino/model.js';
+import { DinoModel, PICTURE } from '../../dino/model.js';
 import { applyOutfit } from '../../dino/outfits.js';
 
 export const PIC = 800; // px: the picture's canvas (a 620 px frame on a desktop; a tablet's 450 px frame at 2× is sharp enough)
@@ -74,7 +74,7 @@ function sprite(icons, d) {
   if (sprites.has(key)) return sprites.get(key);
   let out = null;
   try {
-    const m = new DinoModel(d.sp, { seed: d.seed }, d.stage);
+    const m = new DinoModel(d.sp, { seed: d.seed }, d.stage, PICTURE);
     if (d.outfit && Object.values(d.outfit).some(Boolean)) applyOutfit(m, d.outfit);
     m.blinkT = 99; // (never caught mid-blink)
     m.group.rotation.y = d.pose === 'walk' ? 1.35 : 1.0; // (head to the right; a walk more from the side)

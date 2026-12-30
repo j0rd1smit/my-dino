@@ -18,7 +18,7 @@
 // things further apart (sizes go with the short side, places with the width and the height).
 import * as THREE from '../../three.js';
 import { THEMES, THEME_IDS } from '../../world/world.js';
-import { DinoModel } from '../../dino/model.js';
+import { DinoModel, PICTURE } from '../../dino/model.js';
 import { applyOutfit } from '../../dino/outfits.js';
 import { seeded } from './jigsaw-pic.js';
 
@@ -370,7 +370,7 @@ function dinoSprites(icons, d, outfits) {
  */
 function render(icons, d, outfits, grow, key) {
   const models = outfits.map((o) => {
-    const m = new DinoModel(d.sp, { seed: d.seed }, d.stage);
+    const m = new DinoModel(d.sp, { seed: d.seed }, d.stage, PICTURE);
     if (o && Object.values(o).some(Boolean)) applyOutfit(m, o);
     m.blinkT = 99;
     m.group.rotation.y = d.pose === 'walk' ? 1.35 : 1.0;

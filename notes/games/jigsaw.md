@@ -136,10 +136,15 @@ where the new board has too few cells at that size the loose pieces' cells overl
 the pieces shrink (#201, review pt3 J4, reproduced in node: a 5 × 5 at 45 px on an 844 × 390 phone went to 41 px when
 the address bar came in (844 × 340), 37 px at 667 × 375 and 40 px upright; a tablet's 6 × 6 at 67 px went to 36 px on a
 phone; now 44 px each time, and back to 45 / 67 px on the first size).
+On real phones that floor case does not come (#210, node: jigsaw-lab `phones`): on every common phone in landscape (568 ×
+320 to 932 × 430), its biggest puzzle (3 × 3 on the smallest, 4 × 4, 5 × 5 from 844 × 390) and the address bar coming in
+(56 px less) keep the pieces at 44 px or more; on five of the nine the loose pieces' cells then overlap (`tight`).
 A piece **held while the screen changes** stays under the finger, at the same point of it (the drag's grab offset
-scales with the piece; `follow` at the re-layout), and the place it came from is where the new layout put it, so a tap
-or a lost lift puts it there, not at the old board's pixels. A lift where the finger was when the screen changed is no
-mistake of his, though the new frame came under it there: it slides off (#210; node: jigsaw-lab `dragresize`).
+scales with the piece; `follow` at the re-layout). The place it came from is where the new layout scattered it, not
+the old board's pixels: a lift within a fifth of a piece of that place is a tap and puts it back there. A lift (or a
+lost lift) where the finger was when the screen changed is no mistake of his, though the new frame came under it there:
+it slides off. Dragged on from there onto the frame and lifted, it is his mistake again (#210; node: jigsaw-lab
+`dragresize`, `frame`/`same`: the same finger id coming down again drops the held piece by the same rules).
 
 ## What to look at in the next play test
 - Are the pictures varied enough, and is a picture with two or three dinosaurs fun or too busy at 16?

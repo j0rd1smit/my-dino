@@ -2872,3 +2872,27 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   clauses, and the check still passed. Use `/* */` inside expressions.
 - **CSS animation ends do not exist in node.** The connect four wiggle class, removed on `animationend`, could only be
   checked in the browser step (`smoke-games-connect4.mjs`): a node mutant survived.
+
+## The games leftovers and a node park that depended on the file (#210, 30 Dec 2026)
+
+- **three.js draws from `Math.random`.** Its id maker takes 4 random numbers for every object made, from whatever
+  `Math.random` is: in node, the game's seeded stream. How many objects a game makes depends on what earlier games in the
+  process left in the modules' caches, so the same seed gave one park alone and another in a whole file. Count where a
+  seeded stream's numbers go (a stack per call) before blaming timers: here 0 of 878,120 came from the wall clock.
+- **A cache that outlives a game spends random numbers once.** The seesaw's seat sizes and the games' pictures are kept
+  for the process; their models drew their breath and blink only for the first game that drew them. Things that are
+  drawn once and kept get a fixed random source (`PICTURE`). And a module that loads on the first use only (the games
+  lab) costs the first game frames the next games do not spend: load it before any game.
+- **The camera sways.** `world.js` moves it ±0.12 m all the time, so a hider showing only a sliver at the picture's edge
+  is in sight one second and out the next. A rule about "what shows" needs a margin at the edges.
+- **A fixture must be a state the game can be in.** The tug test froze the big dinosaur where the rope's end lay (a
+  dinosaur at play is never frozen), and the tug gave up before it began: the test failed for a reason no child sees.
+  Hide and seek's "a double tap on a find" fell back to a tap on the found one's body over another hider's cover, where
+  finding that other one is right.
+- **A check that a park gives a case can be vacuous after the parks change.** Part 10 relied on a park with a hider
+  5.8 m out; after the fix above none was past 2.6 m. Make the case (move one out) instead of hoping a seed has it; and
+  when a rule's case no longer happens in any park (the sliver at the edge), test the rule with a measure that says so.
+- **A fix can be two fixes.** The walk-in search grew from 16 to 24 tries and fell back to the roomiest spot instead of
+  the first; each alone fixed the park, so a mutant of either survived. Give each half its own check.
+- **Check that the server serves your checkout.** A full browser run started while another worktree's server held port
+  8123 and tested the wrong files: `sameCheckout` in `tools/smoke-lib.mjs` now compares four files and stops at once.

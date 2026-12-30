@@ -108,7 +108,9 @@ failed one (a lost context, an empty or stale picture) uses its own for that pic
 The rungs are the ladder above (0–6); which rung he plays is the table's: `skill.pick` before the game (`T.rung`, kept in
 `save.games.lv.whois`; never more than one rung from the last game; now and then one up to explore), `skill.adapt` after
 it or after he leaves. The game reports, and the table measures the rest (README "His level and signals"):
-- `T.right()` a found one, `T.wrong()` every wrong pick (a tap on a dimmed one only wiggles: not counted), `T.hint()` each
+- `T.right()` a found one (the friend's pick at the ladder's last rung only `T.stepped()`: the ladder ends and the
+  progress clock starts again, but it is not his right answer, as in spot the difference and the song: #210),
+  `T.wrong()` every wrong pick (a tap on a dimmed one only wiggles: not counted), `T.hint()` each
   time the friend acts the mystery out (on its own after 8–12 s, or when he taps it), `T.progress(found, rounds)`. The
   table's hint ladder counts each of its rungs as a hint (so a helped round never moves him up).
 - The skill spec (`whois-deal.js` `SKILL`): expected active seconds `rounds × (3 + 1.5 × pictures) + 20` (the dig's digging

@@ -370,13 +370,15 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     if (!(await K.start()) || !K.ready(0)) { rows.push(row(seed, { missing: 'round 1 never showed its pictures' })); continue; }
     const c = K.cur(), r0 = T._sig?.right ?? 0, at0 = T.g.at;
     const gave = H.until(() => T.plugin.help(T), 10);
+    // (the ladder on and the progress clock long stopped, as when the friend comes: its pick ends the one and restarts the other)
+    if (T.lad) { T.lad.on = true; T.lad.n = 3; } if (T._sig) { T._sig.lastRight = -99; T._sig.stuckHint = true; }
     H.until(() => c.done, 5);
-    const r = { gave, done: !!c.done, right: (T._sig?.right ?? 0) - r0, helped: !!c.sig.helped };
+    const r = { gave, done: !!c.done, right: (T._sig?.right ?? 0) - r0, helped: !!c.sig.helped, ladder: !!T.lad?.on, clock: T._sig?.lastRight > -99 && !T._sig?.stuckHint };
     H.until(() => T.g?.at === at0 + 1, 10);
     r.next = T.g?.at === at0 + 1;
-    rows.push(row(seed, { ok: r.gave && r.done && r.right === 0 && r.helped && r.next, ...r }));
+    rows.push(row(seed, { ok: r.gave && r.done && r.right === 0 && r.helped && r.next && !r.ladder && r.clock, ...r }));
   }
-  check(`who is it: the friend picks the right picture with him (the ladder's last rung): the round is done and the next comes, but it is not one of his right answers (#210) (${rows.length} parks)`,
+  check(`who is it: the friend picks the right picture with him (the ladder's last rung): the round is done, the hint ladder ends and the progress clock starts again, and the next round comes, but it is not one of his right answers (#210) (${rows.length} parks)`,
     rows.length && rows.every((r) => r.ok), report(rows));
 }
 

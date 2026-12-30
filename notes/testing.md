@@ -153,7 +153,16 @@ first session).
   6 (the gates) are next; step 6 has a decision for the owner (below).
 - Limits of node: no layout (`getBoundingClientRect` is zero), no pixels, no CSS animations (`animate` finishes at
   once), no sound, no real reload; `setTimeout` in game code runs on node's real timers, not the test's steps; games made
-  one after another in one file share the modules' own state (`notes/learnings.md`). `untilAsync` waits for a module or
+  one after another in one file share the modules' own state (`notes/learnings.md`). **The same seed gives the same park
+  whatever ran before it in the process** (#210 item 11, 30 Dec 2026; `same-park.test.mjs` guards it): before, a part run
+  alone (`PART=10`) saw other parks than in the whole file, for three reasons, each fixed. three.js's object ids drew 4 of
+  the game's random numbers per object, and how many objects a game made depended on the module caches earlier games had
+  filled (`tools/sim/hooks.mjs` gives the id maker a counter of its own, in node only). A model drawn once and kept for the
+  process (the seesaw's seat sizes, the jigsaw's and spot the difference's pictures) drew its breath and blink only in the
+  game that drew it (`PICTURE` in `src/dino/model.js`: a picture's model draws none). And the first game of a file opened
+  the games table before the lab's modules were in, and stepped 8 frames more waiting for them (the harness loads the lab
+  before any game: `loadLab` in `src/scenes/table.js`). Wall-clock timers draw none of the game's random numbers (0 of
+  878,120 counted), and slowing module loads by 30–40 ms changed nothing. `untilAsync` waits for a module or
   a file on the wall clock once its game time is spent, and a wait that runs out prints `WAIT-TIMEOUT` and fails the run.
   An error thrown in the game's own event handlers does reach the test: happy-dom hands it to the window's `error`
   event, which the harness counts as a failure (`PAGE-ERROR` lines and a closing `FAIL`). The visitors (`tools/sim/visitors.test.mjs`: 13 checks, 10 mutants caught; the browser keeps the perch's picture and a real click on the Pteranodon, 50 s → 11 s) and the holiday gifts (`tools/sim/holiday.test.mjs`: 10 checks, 13 mutants caught; `tools/smoke-holiday.mjs`, 36 s, is gone) followed. Two survivors stay on purpose: a holiday box always has an id, so the stars rule's `kind !== 'holiday'` half cannot be told apart; with the tree's star dark its baubles still light the tree. The story's middle (`tools/sim/story-park.test.mjs`, helper J2, 57 checks) is in; its browser checks go with the rest of the story. The rest of the story is in node too: `story-start` (J1, 55 checks), `story-play` and `story-play-saves` (J3, 54), `story-areas`, `story-time` and `story-phone` (J4, 61), each check caught by a mutant of the rule it claims and passing on 10 seeds (in main, with the harness's test flags: 7 files, 227 checks, 53 s at 3 seeds, 153 s at 10). What the helpers found on the way: the browser's 224 (food nobody gave) passed without testing anything, its 893 (a snack nobody may take) passed with a snack anybody could take, and 1676 (the smallest dinosaur easy to touch) cannot fail at that framing. The browser story is cut to what needs the page next.

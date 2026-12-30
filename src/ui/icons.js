@@ -6,7 +6,7 @@ import * as THREE from '../three.js';
 import { makeItemMesh } from '../world/items.js';
 import { outfitPreview, applyOutfit } from '../dino/outfits.js';
 import { makeDecor } from '../world/decor.js';
-import { DinoModel } from '../dino/model.js';
+import { DinoModel, PICTURE } from '../dino/model.js';
 import { THEMES } from '../world/world.js';
 import { fxTexture, starPath } from '../world/fx.js';
 
@@ -135,7 +135,7 @@ export class Icons {
     const worn = outfit ? Object.entries(outfit).filter(([, v]) => v).sort().map(([k, v]) => `${k}=${v}`).join(',') : '';
     const look = `dino:${sp}:${seed}:${stage}${worn ? ':' + worn : ''}`;
     return this._cached(`dino:${sp}:${seed}:${stage}:${silhouette ? 1 : 0}${worn ? ':' + worn : ''}`, () => {
-      const m = new DinoModel(sp, { seed }, stage);
+      const m = new DinoModel(sp, { seed }, stage, PICTURE);
       if (worn) applyOutfit(m, outfit);
       m.group.rotation.y = 0.95; // head to the right of the picture
       m.update(0.016); m.snap(); m.update(0.016);

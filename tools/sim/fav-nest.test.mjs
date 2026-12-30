@@ -176,26 +176,27 @@ for (const seed of seeds()) {
       return Math.hypot(ax + dx * t - o.pos.x, az + dz * t - o.pos.z) < o.solid + a.radius * 0.6 - 0.15;
     });
     const send = () => { a.stop(); a.pos.copy(start); a.setState('idle'); a.idleFor = 1e9; a.favNow = true; a.cool.fav = 0; a.cool.dropBy = 1e9; return FV.go(a) && a.fav?.it === it ? a.fav : null; };
+    // (the way points: the walk's legs short of the spot, from the first (planned as it sets off, inside send: the review of
+    // #210 found the first leg, the one round the wall, never looked at); how far the deepest one lies in a decoration's
+    // reach, the plan's own closed disc: its push, the walker's radius × 0.6 out, less the 0.15 m the soft push gives; a plan
+    // from where the push left it pressed against one relaxes that one at its start: a few cm)
+    const legs = [], goTo = a.goTo.bind(a);
+    a.goTo = (p, o = {}) => { if (o.state === 'tofav' && o.arrive === 0.3) legs.push(p.clone()); return goTo(p, o); };
     let Fv = send(), ws = null;
-    if (!Fv) { wall.push({ seed, when, go: false }); continue; }
+    if (!Fv) { a.goTo = goTo; wall.push({ seed, when, go: false }); continue; }
     if (when === 'ring') { // (round its thing, 1.9 m out: seven decorations, touching)
       FV._end(Fv); a.fav = null; ws = [];
       for (const [k, id] of ['hedge', 'sunrock', 'fossil', 'fountain', 'tent', 'lanterns', 'waterfall', 'swing'].filter((x) => x !== F).slice(0, 7).entries()) {
         const o = D.add(id), ang = (k / 7) * Math.PI * 2; put(o, it.pos.x + Math.cos(ang) * 1.9, it.pos.z + Math.sin(ang) * 1.9); ws.push(o);
       }
-      Fv = send();
-      if (!Fv) { wall.push({ seed, when, go: false }); continue; }
+      legs.length = 0; Fv = send();
+      if (!Fv) { a.goTo = goTo; wall.push({ seed, when, go: false }); continue; }
     } else if (when === 'before') { // (its spot known, the wall goes down and it sets off again)
       const spot = Fv.spot.clone(); FV._end(Fv); a.fav = null;
-      ws = across(spot, true); Fv = send();
-      if (!Fv) { wall.push({ seed, when, go: false }); continue; }
-    } else { until(() => a.state === 'tofav' && a.stateT > 0.5, 3); ws = across(a.target ?? Fv.spot); }
+      ws = across(spot, true); legs.length = 0; Fv = send();
+      if (!Fv) { a.goTo = goTo; wall.push({ seed, when, go: false }); continue; }
+    } else { until(() => a.state === 'tofav' && a.stateT > 0.5, 3); ws = across(a.target ?? Fv.spot); legs.length = 0; } // (walking: the legs planned before the wall was there do not count)
     const blocked = blocks(ws, Fv.spot), t0 = G.time, v1 = FV.visits, spot = f2(Fv.spot);
-    // (the way points: the walk's legs short of the spot; how far the deepest one lies in a decoration's reach, the plan's own
-    // closed disc: its push, the walker's radius × 0.6 out, less the 0.15 m the soft push gives; a plan from where the push
-    // left it pressed against one relaxes that one at its start: a few cm)
-    const legs = [], goTo = a.goTo.bind(a);
-    a.goTo = (p, o = {}) => { if (o.state === 'tofav' && o.arrive === 0.3) legs.push(p.clone()); return goTo(p, o); };
     let walk = null;
     const went = until(() => { if (walk == null && a.state !== 'tofav') walk = +(G.time - t0).toFixed(1); return FV.visits > v1 || a.fav !== Fv; }, 60) && FV.visits > v1;
     a.goTo = goTo;

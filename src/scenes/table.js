@@ -24,7 +24,8 @@ import { EMOTES } from '../dino/emotes.js';
 // The lab's own games load only when the table first opens (only in a test slot): a child's game never loads them, and an
 // error in one cannot touch his park (structure review, 28 Dec 2026)
 let LAB_GAMES = [], PLUGINS = {}, labLoad = null;
-const loadLab = () => (labLoad ??= import('./games/index.js').then((m) => { LAB_GAMES = m.LAB_GAMES; PLUGINS = m.PLUGINS; }, (e) => { console.warn('games lab: not loaded', e); }));
+/** (exported for the node harness, which loads them once before any game: tools/sim/harness.mjs) */
+export const loadLab = () => (labLoad ??= import('./games/index.js').then((m) => { LAB_GAMES = m.LAB_GAMES; PLUGINS = m.PLUGINS; }, (e) => { console.warn('games lab: not loaded', e); }));
 
 const V3 = THREE.Vector3;
 /** Each game's first-time hand (its coach skill), learned at once for a child who played the game before it came. */

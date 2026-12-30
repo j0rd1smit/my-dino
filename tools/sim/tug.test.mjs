@@ -276,14 +276,17 @@ async function steps() {
     C.ready();
     C.lay(); C.big().frozen = true; // (the big one does not fetch meanwhile)
     K.wait(() => C.rope()?.phase === 'lie', 30, 'the rope lies on the grass');
-    const g = C.start(); C.toPull(g);
+    // (frozen, and away from the rope: one frozen where an end of the rope lay kept the other from it, and the tug ended
+    // before it began; a park after #210 had the T. rex 0.8 m from an end, and a dinosaur at play is never frozen)
+    { const r = C.rope(), b = C.big(), W = G.world.bounds; b.pos.set(-Math.sign(r.pos.x || 1) * W.rx * 0.6, 0, -W.rz * 0.5); }
+    const g = C.start(), pulling = C.toPull(g);
     const h0 = I.homed; I.spawnBall(); I.spawnStick();
     K.wait(() => I.sticks[0] && !I.sticks[0].flying, 30, 'the stick lands');
     I.spawnDrum(); const t0 = G.time;
     K.wait(() => I.homed > h0 || G.time - t0 > 6, 7);
-    const cap = { out: I.toysOut().map((t) => t.type).sort().join(' '), homed: I.homed - h0, rope: !!I.ropes[0] && !I.ropes[0].gone, game: !!g && !g.done && T.game === g, log: g?.log.join(' '), why: g?.why };
+    const cap = { pulling, out: I.toysOut().map((t) => t.type).sort().join(' '), homed: I.homed - h0, rope: !!I.ropes[0] && !I.ropes[0].gone, game: !!g && !g.done && T.game === g, log: g?.log.join(' '), why: g?.why };
     C.big().frozen = false;
-    note('the toy cap holds with the rope out: one too many, the oldest unused toy goes home, never the rope in a tug', cap.homed === 1 && cap.out.split(' ').length === 3 && cap.rope && cap.game, cap);
+    note('the toy cap holds with the rope out: one too many, the oldest unused toy goes home, never the rope in a tug', cap.pulling && cap.homed === 1 && cap.out.split(' ').length === 3 && cap.rope && cap.game, cap);
     T.end('test');
   }
 

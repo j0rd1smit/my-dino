@@ -13,7 +13,7 @@
 // model.seatAt gets the grass under its feet every frame (model.js), so a foot rests on the grass, never in it.
 import * as THREE from '../three.js';
 import { GeoBuf, col } from './props.js';
-import { DinoModel } from '../dino/model.js';
+import { DinoModel, PICTURE } from '../dino/model.js';
 import { screenView, onScreen } from '../dino/together.js';
 
 const V3 = THREE.Vector3, DEG = Math.PI / 180;
@@ -106,7 +106,7 @@ const _v = new V3(), _w = new V3(), _q = new THREE.Quaternion(), _q2 = new THREE
 export function seatSize(sp, stage) {
   const key = sp + ':' + stage;
   if (SIZES.has(key)) return SIZES.get(key);
-  const m = new DinoModel(sp, { seed: 1 }, stage);
+  const m = new DinoModel(sp, { seed: 1 }, stage, PICTURE);
   const P = m.pose;
   for (const k in P) P[k] = 0;
   P.seat = 1; P.lookPitch = -0.12;

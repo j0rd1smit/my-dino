@@ -4,7 +4,7 @@
 // too easy" (owner's play test 2, notes/games/pt2/who-is-it.md §0).
 // Kept here (not in ui/icons.js) so the game is one folder: it uses the Icons' public snapshot and cache.
 import * as THREE from '../../three.js';
-import { DinoModel } from '../../dino/model.js';
+import { DinoModel, PICTURE } from '../../dino/model.js';
 
 const V3 = THREE.Vector3;
 const SIZE = 320; // px: the square it is rendered in, before the crop
@@ -20,7 +20,7 @@ export function dinoSide(I, sp, seed = 1, stage = 2, silhouette = false) {
   const look = `side:${sp}:${seed}:${stage}`, key = `${look}:${silhouette ? 1 : 0}`;
   let fresh = null; // (the places of this call's own render, when it had to draw)
   const canvas = I._cached(key, () => {
-    const m = new DinoModel(sp, { seed }, stage);
+    const m = new DinoModel(sp, { seed }, stage, PICTURE);
     m.group.rotation.y = Math.PI / 2; // (side on, head to the right)
     m.update(0.016); m.snap(); m.update(0.016);
     m.group.updateMatrixWorld(true);

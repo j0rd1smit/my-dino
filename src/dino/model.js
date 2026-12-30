@@ -56,13 +56,21 @@ const RATE = {
   seat: 4, // sitting in a seat (the seesaw): the seat body (seatUp), hind legs dangling over the seat's front rim (model.seatAt)
 };
 
+/**
+ * The random source of a picture's model (an icon, a card, a game's picture, a size measured once): its breath, blink and
+ * sway start the same every time, and it draws none of the game's random numbers. A picture is drawn once and kept, so
+ * a game that found it kept drew fewer of them than one that drew it: with a seed, another park (#210 item 11, node).
+ */
+export const PICTURE = () => 0.5;
+
 export class DinoModel {
   /**
    * @param {string} speciesId
    * @param {{seed:number}} genes
    * @param {number} stage 0 baby · 1 kid · 2 adult
+   * @param {() => number} rnd where its breath, blink and sway start (PICTURE for a picture: see there)
    */
-  constructor(speciesId, genes, stage = 2) {
+  constructor(speciesId, genes, stage = 2, rnd = Math.random) {
     this.speciesId = speciesId;
     this.genes = genes;
     this.stage = stage;
@@ -72,11 +80,11 @@ export class DinoModel {
     this.pose = {};
     this.cur = {};
     for (const k of Object.keys(RATE)) { this.pose[k] = 0; this.cur[k] = 0; }
-    this.time = Math.random() * 10;
-    this.phase = Math.random();
-    this.blinkT = 1 + Math.random() * 3;
+    this.time = rnd() * 10;
+    this.phase = rnd();
+    this.blinkT = 1 + rnd() * 3;
     this.blink = 0;
-    this.breath = Math.random() * TAU;
+    this.breath = rnd() * TAU;
     this.eyeLook = new THREE.Vector2();
     this._build();
   }
