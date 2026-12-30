@@ -382,30 +382,34 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     rows.length && rows.every((r) => r.ok), report(rows));
 }
 
-// ============================================================================ the act-out and his look (#216)
-// A child who looks a while before he picks: the act-out comes at 8 s, he picks the right one at 10 s, every round. A look
-// that long is part of playing (twice a round's 7.5 s at this level, 15 s, before it counts): no hint, the game is his.
+// ============================================================================ the act-out and his look (#216, #219)
+// The act-out comes at twice a round's look and pick (SKILL.pause: 7.5 s with 3 pictures, so 15 s; owner, #219 2b). A
+// child who looks 12 s before he picks the right one, every round, never sees it: no hint, the game is his. One who taps
+// the table at 13 s (a touch, no pick), sees the act-out at 15 s and then picks the right one: the act-out showed him the
+// answer, his pick took it, so it counts as help (the review of #216, B1), though his pause since the touch is short.
 {
   const rows = [];
-  for (const seed of seeds()) {
+  const touch = (T, H) => { const o = { bubbles: true, cancelable: true, clientX: 2, clientY: 2, pointerId: 11, isPrimary: true, pointerType: 'touch', button: 0 }; T.board.dispatchEvent(new H.win.PointerEvent('pointerdown', { ...o, buttons: 1 })); H.clock.t += 80; T.board.dispatchEvent(new H.win.PointerEvent('pointerup', { ...o, buttons: 0 })); };
+  for (const seed of seeds()) for (const who of ['looks', 'takes']) {
     const K = await game({ seed, rung: 1 });
     const { G, H } = K, T = G.table;
-    if (!(await K.start())) { rows.push(row(seed, { missing: 'the game' })); continue; }
-    let acts = 0, rounds = 0;
+    if (!(await K.start())) { rows.push(row(seed, { who, missing: 'the game' })); continue; }
+    let acts = 0, rounds = 0, at = [];
     for (let k = 0; k < 3; k++) {
       if (!K.ready(k)) break;
       const c = K.cur(), n0 = T.g.charades ?? 0;
-      H.until(() => (T.g.charades ?? 0) > n0, 12);
+      if (who === 'looks') H.until(() => T.g.clock - c.shownAt >= 12, 14);
+      else { H.until(() => T.g.clock - c.shownAt >= 13, 15); touch(T, H); H.until(() => (T.g.charades ?? 0) > n0, 4); at.push(+(T.g.clock - c.shownAt).toFixed(1)); H.step(1); }
       acts += (T.g.charades ?? 0) - n0;
-      H.until(() => T.g.clock - c.shownAt >= 10, 5);
       K.card(c.R.choices.findIndex((p) => p[0] === c.R.target[0]));
       H.until(() => c.done, 5); rounds++;
     }
     H.until(() => T.state.phase === 'end' || T.state.phase === 'menu', 20);
     const s = T.lastSig;
-    rows.push(row(seed, { ok: rounds === 3 && acts >= 2 && s?.done && s.hints === 0 && s.err === 0 && s.how === 'finished' && s.good, rounds, acts, hints: s?.hints, how: s?.how, y: s?.y, good: s?.good }));
+    const ok = rounds === 3 && s?.done && s.err === 0 && s.how === 'finished' && s.good && (who === 'looks' ? acts === 0 && s.hints === 0 && s.y > 0 : acts === 3 && at.every((x) => x >= 14.9 && x < 16) && s.hints === 3 && s.y <= 0);
+    rows.push(row(seed, { ok, who, rounds, acts, at, hints: s?.hints, how: s?.how, y: s?.y, good: s?.good }));
   }
-  check(`who is it: he looks 10 s before each pick, the friend acting it out at 8 s: a look that long is part of playing (#216), never a hint; the game is his, played well (${rows.length} parks)`,
+  check(`who is it: the act-out comes at twice a round's look (15 s with 3 pictures, #219): a child who looks 12 s before each pick never sees it, no hint, his level goes up; one who touches the table at 13 s and picks the right one just after the act-out took its help: a hint each round, never up (#216's review B1) (${rows.length} games)`,
     rows.length && rows.every((r) => r.ok), report(rows));
 }
 
@@ -433,6 +437,11 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
   }
   check(`who is it: played well (#214): a game of 3 rounds with 2 wrong picks pays its star; with 3 (a random picker's game) the party plays, no star (${rows.length / 2} parks)`,
     rows.length && rows.every((r) => r.ok), report(rows));
+  // (a game of 4 rounds, rung 5 and up, allows one more: 3 wrong picks played well, 4 not; its rule, case by case)
+  D ??= await import('../../src/scenes/games/whois-deal.js');
+  const S = D.SKILL, w = (rung, err) => S.well({ rung, err }).ok, four = [5, 6].filter((r) => D.LEVELS?.[r]?.rounds === 4 || S.E(r) === 3);
+  check('who is it: played well (#214) in a game of 4 rounds (rung 5 and up): 3 wrong picks are within it, 4 are not; in 3 rounds 2 are, 3 are not',
+    four.length === 2 && four.every((r) => w(r, 3) && !w(r, 4)) && w(1, 2) && !w(1, 3), { four, r5: [w(5, 3), w(5, 4)], r1: [w(1, 2), w(1, 3)] });
 }
 
 // ============================================================================ 6–8. the friend helps; he leaves
@@ -460,8 +469,8 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     H.step(0.3);
     const pat = { charades: T.g.charades, hints: T.state.sig.hints, hints0, patted: T.waveT > wave0, own: Object.prototype.hasOwnProperty.call(T, 'tapScene') };
     rows.act.push(row(seed, {
-      // (#216: the act-out at 8 s is not a hint yet: it counts once his look is clearly longer than a round's, 2 × 7.5 s at level 1)
-      ok: c0.level === 1 && auto.charades === 1 && auto.since >= 7.9 && auto.since < 9 && auto.emote === want && auto.during === want && auto.log.charade && !!at && pat.charades === 1 && pat.hints === hints0 && hints0 === 0 && pat.patted && !pat.own,
+      // (#219: the act-out comes at twice a round's look, 2 × 7.5 s at level 1, and counts then: his look is that long)
+      ok: c0.level === 1 && auto.charades === 1 && auto.since >= 14.9 && auto.since < 16 && auto.emote === want && auto.during === want && auto.log.charade && !!at && pat.charades === 1 && pat.hints === hints0 && hints0 === 1 && pat.patted && !pat.own,
       act, auto, at, pat }));
     // stuck: 20 s of his turn without a touch
     const quiet = H.until(() => T._nudged === true || !!c.cards.find((b) => b.classList.contains('wiggle')) || T.g.clock - c.shownAt >= 18.5, 20) && T.g.clock - c.shownAt < 18.5;
@@ -483,7 +492,7 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
       ok: at1 === 1 && left.mode === 'play' && left.sig?.left === 'x' && left.sig.acts === 2 && left.sig.struggle && left.sig.hints >= 2 && left.lv < lv0 && left.played === played0,
       at1, lv0, played0, left }));
   }
-  check(`who is it: when he hesitates the friend acts the mystery out (8 s after the pictures came); it is a hint for the shared rule only once his look is clearly longer than a round's (#216), not yet at 8 s; a finger on the friend is a pat (it giggles), never another act-out or a hint (#215), and a pat during the act-out does not cut it short (${rows.act.length} parks)`,
+  check(`who is it: when he hesitates the friend acts the mystery out (15 s after the pictures came: twice a round's look, #219), and his look being that long it is a hint (#216); a finger on the friend is a pat (it giggles), never another act-out or a hint (#215), and a pat during the act-out does not cut it short (${rows.act.length} parks)`,
     rows.act.length && rows.act.every((r) => r.ok), report(rows.act));
   check(`who is it: stuck for 20 s, the right picture wiggles (the friend helps), and not before; by then the act-out and the nudge are two hints (a look past twice a round's, #216) (${rows.nudge.length} parks)`,
     rows.nudge.length && rows.nudge.every((r) => r.ok), report(rows.nudge));
