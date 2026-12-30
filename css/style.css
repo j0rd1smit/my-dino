@@ -678,3 +678,17 @@ svg { width: 100%; height: 100%; display: block; }
 .gmark > svg { width: 100%; height: 100%; }
 .gconf { position: absolute; width: 12px; height: 8px; border-radius: 2px; pointer-events: none; z-index: 5; animation: gconf 1.6s cubic-bezier(.2,.6,.4,1) forwards; }
 @keyframes gconf { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--dx), calc(var(--dy) + 180px)) rotate(var(--r)); opacity: 0; } }
+/* a game's prize (#217, ui/prize.js): a gift box lands on the board (after hide and seek: over the park); one tap opens it,
+   or it opens by itself; the prize pops up out of it, then goes to the friend (a wearable) or to the places pocket */
+.prizebox { position: absolute; width: var(--ps, 140px); height: var(--ps, 140px); margin: calc(var(--ps, 140px) * -.5) 0 0 calc(var(--ps, 140px) * -.5); pointer-events: auto; z-index: 4; touch-action: none; }
+.prizebox .pbox { position: absolute; inset: 0; filter: drop-shadow(0 6px 8px #0006); animation: plend .55s cubic-bezier(.3, 1.6, .5, 1) both, pwait 1.1s ease-in-out .6s infinite; }
+.prizebox .pbox svg { width: 100%; height: 100%; display: block; }
+@keyframes plend { 0% { transform: translateY(-60%) scale(.3); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes pwait { 0%, 100% { transform: none; } 30% { transform: translateY(-8%) rotate(-5deg) scale(1.05); } 60% { transform: rotate(4deg); } }
+.prizebox:is([data-step="open"], [data-step="gone"]) .pbox { animation: popen .5s ease-out forwards; }
+@keyframes popen { 0% { transform: scale(1); opacity: 1; } 40% { transform: scale(1.25, .8); } 100% { transform: scale(.6) translateY(30%); opacity: 0; } }
+.prizebox .ppic { position: absolute; inset: -12%; background: #fff; border-radius: 22%; box-shadow: 0 0 0 6px #ffe27a, 0 0 40px 18px #ffe27acc; animation: arrive .6s ease-out both; }
+.prizebox .ppic canvas { width: 100%; height: 100%; display: block; }
+.prizebox[data-step="gone"] { pointer-events: none; }
+.prizebox[data-step="gone"] .ppic { animation: pgone .55s ease-in forwards; }
+@keyframes pgone { to { transform: translateY(-45%) scale(.4); opacity: 0; } }

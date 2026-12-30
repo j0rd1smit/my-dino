@@ -1,7 +1,7 @@
 # What the games pay: one design for stars and growth (#217, decided by the owner)
 
-30 Dec 2026. **The cap on growth and the game wishes are built** (with the release, #191 phase 2: "What was built", at
-the end); the prizes after ten games are not yet. It brings together what was already proposed in `pt3/economy.md` part 2, the
+30 Dec 2026. **All of it is built**: the cap on growth and the game wishes with the release (#191 phase 2), the prizes
+after ten games of a kind played well the same day (#217 decision 3; "What was built", at the end). It brings together what was already proposed in `pt3/economy.md` part 2, the
 owner's answers since then (#180, #186, #214), and the release (`pt3/release.md`, #191). **The owner said yes to all four
 questions the same day**, with one change: a game's prize comes after **10** games of that kind played well, not 3
 ("Decided", at the end).
@@ -106,4 +106,59 @@ wish pays once, to the dinosaur that asked; a game below the threshold pays noth
   them (the table opened from the bubble, 60–120 s there, then the game's end as a stub) and plays free games (one
   table visit in three it starts itself, one game, paid as a game played well); numbers in `notes/game-loop.md`, "The
   games".
-- Not built: the prizes after ten games of a kind played well (decision 3).
+
+## What was built: the games' prizes (30 Dec 2026, #217 decision 3)
+
+- **The count** (`src/prizes.js`, `save.games.well`: `{ memory: n, … }` by the table's game id): one more for every game
+  of that kind **played well**, the table's own gate for its pay (#214: finished, not tapped at random, the game's own
+  number; any friend, any result; a game the friend helped finish counts, decision 4). Counted where every game's end
+  comes once: `Table._level` (`sig.done && sig.star`; the ✕ during the finale is a finished game) and `HideSeek._end`
+  (`res.star`). Left, swept, ended by the night, tapped at random or played badly: not counted. Kept by `cleanGames`
+  (`cleanWell`: whole numbers 1 … 9999, any lower-case id, so a newer copy's game is not lost) and carried by the link
+  (below). An old save starts at 0 for every game: its records counted finished games, not games played well, and the
+  games had only just come out (nothing to make up).
+- **The prize** (`Game.wonGame`): at the end of the **10th** game of a kind played well (`PRIZE_AT`), that game's prize,
+  **once ever** (a second ten gives nothing): memory a gold **star medal** on a red-and-white ribbon (`starmedal`, neck),
+  who is it a **magnifying glass** over one eye (`magnifier`), hide and seek a **peekaboo bush** with two big eyes
+  peeking out (`peekbush`; a tap: a rustle and a little green dinosaur's head pops up out of the top, "boo!", with a
+  giggle), tic-tac-toe a **crown of noughts and crosses** (`xocrown`: red X's and blue O's on its points, a red velvet
+  cap), the jigsaw a **jigsaw-piece rug** (`puzzlerug`: four big pieces, red, blue, yellow and green, a white footprint on
+  each; a tap: they hop in turn), spot the difference big round purple **spectacles** (`spectacles`), copy the song a
+  little **bell tree** (`belltree`: five bells in the song's colours; a tap: they swing in turn and ring up the scale),
+  connect four a **four-in-a-row tower** (`fourtower`: the game's blue frame upright, his yellow four in a row shining; a
+  tap: a yellow counter drops in with a clack and the four flash). The outfits fit every species and stage
+  (`tools/check-outfits.mjs` sweeps them with every other); the decorations stand in the park like any other (walked
+  round; the rug lies flat and is walked over).
+- **At most one in a visit** to the table (`Table.prized`, cleared by `Table.open`; a hide-and-seek game started from it
+  is part of that visit). A second one due in the same visit is owed (ten or more, not his): it comes at the end of the
+  next game of its kind played well in a later visit.
+- **Only into a pocket he has** (the holiday things' rule: a wearable needs the dress-up box, a decoration the places
+  pocket): the count goes on, and the prize comes with the next game of its kind played well once the pocket is open.
+- **His at once**: the moment it is decided it is in `save.unlocked` and `save.fresh` (its pocket's twinkle), and the save
+  is stored. The box is only the show of it, so nothing can lose it: a reload, the ✕, night, another friend.
+- **The box** (`src/ui/prize.js`, `PrizeBox`): 1.2 s after the end (the party first) a gift box lands on the board (a third
+  of its shorter side, 96–180 px; after hide and seek: over the park, once all are let go) and bounces; **one tap**
+  anywhere on it opens it, and untouched it **opens by itself** after 4 s (it never waits for him). The prize's picture
+  pops up out of it for 1.4 s, then goes where it lives: a **wearable onto the friend he played with** (a sparkle, the
+  dress sound, a cheer and a spin; it is in the dress-up box too), a **decoration to the places pocket** (its picture flies
+  to the places tile; from the table, once the table closes and the park shows; it is not put in the park by itself).
+  The table's menu waits until the box is done (at most a few seconds). Cut short, the wearable goes on at once: the ✕ or
+  the table closing (on the friend in the park, with its sparkle), another friend sitting down (on the one he played
+  with), night (no box in the dark: hide and seek's night ending gives it at once). Timers: the game's (`G.after`, owner
+  the box), not the table's (`Table.start` clears those).
+- **Off the ladder**, like the holiday things: no stars, no growth, no rung. `nextLadder` and `gameDue` look past the
+  prizes in `unlocked` (the toy rule's last two gifts, the two gifts between games); `giftCount` and `hasAll` already
+  counted only the ladder.
+- **The link carries both**: the prizes in `unlocked` (their numbers appended to `LINK_IDS`), and the counts as the third
+  part of the link's last element (`[babies, levels, well]`, in `LEVEL_IDS` order, 0 for none, trailing zeros left out;
+  capped at 999). Both, because how near each prize is is progress too: a park moved to a tablet the day before its tenth
+  memory would otherwise start again at 0. The cost is at most eight small numbers; an older link has no third part and
+  opens with none, an older copy ignores it.
+- **Checks**: `tools/sim/game-prize.test.mjs` (6 checks in his park: what counts, a random and a left game not; the tenth
+  memory, stored before its box shows, the box's steps, worn, the menu waiting, no star or growth of its own, a second
+  ten, a reload; one a visit and owed, a tap opening it, a pocket closed; cut short by the ✕ and the ✕ during the
+  finale; another friend, night; hide and seek's bush over the park and a decoration from the table to the places tile),
+  `tools/save-compat.mjs` (the count cleaned, nonsense dropped, the link round trip, the ladder unchanged with every prize
+  in `unlocked` wherever it stands, the toy rule), `tools/check-outfits.mjs` (every prize an outfit or a decoration that
+  builds and answers a tap, numbered in the link, in no other list).
+

@@ -106,6 +106,21 @@ for (const id of ids.length ? ids : Object.keys(SPECIES)) {
     const own = days.reduce((n, d) => n + [-2, -1, 0, 1, 2, 3].filter((k) => holidayAt(near(d, k))?.h === h).length, 0);
     if (own < h.items.length) problems.push(`holiday ${h.id} ${y}: only ${own} day(s) of its own for ${h.items.length} thing(s)`);
   }
+  // the games' prizes (src/prizes.js, #217): each an outfit (swept above with every other) or a decoration that builds and
+  // ticks and answers a tap, numbered in the link, and in no other list (not on the ladder, no holiday thing)
+  const { PRIZES, PRIZE_ITEMS } = await import('../src/prizes.js');
+  const { UNLOCK_ORDER, GAME_ORDER } = await import('../src/ladder.js');
+  for (const id of PRIZE_ITEMS) {
+    if (!OUTFITS[id] && !DECOR_IDS.includes(id)) problems.push(`game prize ${id} is neither an outfit nor a decoration`);
+    else if (DECOR_IDS.includes(id)) {
+      try { const o = makeDecor(id); o.userData.tick?.(o, 0, 0.016, 0, 0); o.userData.kick = 1; o.userData.tick?.(o, 0.1, 0.016, 0, 0); if (!o.userData.poke) problems.push(`game prize ${id}: a tap does nothing (userData.poke)`); } catch (e) { problems.push(`game prize ${id} does not build: ${e.message}`); }
+    }
+    if (!LINK_IDS.includes(id)) problems.push(`game prize ${id} is missing from LINK_IDS (engine/save.js): append it at the end`);
+    if (UNLOCK_ORDER.includes(id) || GAME_ORDER.includes(id) || HOLIDAY_ITEMS.includes(id)) problems.push(`game prize ${id} is also a gift on the ladder or a holiday thing`);
+    if (!/^[a-z]{1,24}$/.test(id)) problems.push(`game prize ${id}: lower-case letters only (save.fresh keeps only those)`);
+  }
+  if (new Set(PRIZE_ITEMS).size !== PRIZE_ITEMS.length) problems.push('a game prize is the prize of two games');
+  if (Object.keys(PRIZES).length !== 8) problems.push(`every game has its prize (8): ${Object.keys(PRIZES)}`);
 }
 for (const w of warnings) problems.push(`a warning while building: ${w}`);
 if (problems.length) {

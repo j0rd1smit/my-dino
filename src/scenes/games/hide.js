@@ -788,6 +788,8 @@ export class HideSeek {
     // the one he played with asked for this game (a game wish, #217): finished and played well, the wish is done (its star and
     // growth, the cap refilled: wishes.js _pay); below it nothing, and the wish runs on in the park
     if (res.star && this.friend && !this.friend.removed) sig.wish = !!G.wishes?.did(this.friend, 'game', 'hide'); // (res.star: a finished game only, skill.js adapt)
+    // and it counts towards its prize (src/prizes.js, #217 decision 3): the tenth brings the peekaboo bush, shown once all are let go (_release)
+    if (res.star) this.prize = G.wonGame?.('hide') ?? null;
     if (done) G.coach?.done('gHide'); // (a finished game: the first-game lesson counts, learned after two, #191)
     this.lastSig = sig; HideSeek.lastSig = sig;
     if (G.table) G.table.lastSig = sig;
@@ -900,6 +902,8 @@ export class HideSeek {
     this._hud?.remove(); this._hud = null;
     if (G.parkGame === this) G.parkGame = null;
     if (G.mode === 'hide') G.setMode('play');
+    // the tenth game played well: its prize's box over the park (ui/prize.js); at night it is simply his (no box in the dark)
+    if (this.prize) { const id = this.prize; this.prize = null; if (G.night) G.prizeBox?.now(id, this.friend); else G.prizeBox?.show(id, this.friend, 'park'); }
   }
 
   state() {

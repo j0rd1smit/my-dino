@@ -188,6 +188,7 @@ export class Table {
   open(actor, via, tapped = null) {
     const G = this.game;
     this.via = via; this.idle = 0;
+    this.prized = null; this.prize = null; // (a new visit: room for one game's prize again, src/prizes.js; Game.wonGame)
     this.root = el('div', 'gtable');
     this.root.dataset.via = via;
     this.board = el('div', 'gboard');
@@ -257,6 +258,7 @@ export class Table {
   /** The dinosaur he plays with comes to the table. */
   seat(a) {
     const G = this.game;
+    if (this.actor !== a) G.prizeBox?.finish(); // (a prize's box still showing: the friend he played with wears it now, ui/prize.js)
     if (this.actor && this.actor !== a) this._release(this.actor);
     if (this.itLostBy !== a.data.id) { this.itLost = 0; this.itLostBy = a.data.id; } // (its losses in a row are this friend's, a closed table between or not: review 1 I)
     this.actor = a; a.hopK = TABLE_HOP; a.swishK = TABLE_SWISH; a.dipK = TABLE_DIP;
@@ -681,6 +683,7 @@ export class Table {
     if (!this.actor || !this.games().includes(k)) return; // (a lab game not loaded yet, or not his: nothing, never another game)
     if (PLUGINS[k]?.park) { const a = this.actor, rec = this._rec(k), G = this.game; G.closeTable(); PLUGINS[k].play(G, a, rec); return; } // (a game played in the park: the table closes, games/hide.js)
     const G = this.game, m = this._rec(k);
+    G.prizeBox?.finish(); // (a prize's box still showing is done: it would sit on the new game's board)
     this.rec = m; // (cleaned once here: the end and leaving move this same object, never a fresh copy)
     this.kind = k; this.idle = 0; this.waits = []; this.busy = false; this.locked = false;
     this.moveNo = 0; this.felt = { n: {}, at: {}, log: [], slot: -1 }; this._mood(null); // (its feelings: feel())
@@ -799,10 +802,25 @@ export class Table {
     // a boost to the park's stars afterwards was tried and dropped (owner, 27 and 28 Dec 2026). Not for a game tapped
     // through at random (#214: the table's "two of" signs; the party still plays)
     if (sig?.star !== false) this._payGame();
+    this._showPrize();
     const extra = P?.end?.(this, r) ?? 0; // (memory: his pairs counted out loud)
     // (long enough for its whole feeling, and for the game's own end (endT): the menu cuts what is still waiting)
     const T = extra + Math.max(P.endT ? P.endT(this) : END_T - 1, r > 0 ? (swoon ? SWOON_END : SAD_END) : r === 0 ? 4.2 : 0);
-    this._after(T, () => { this.mine.classList.remove('won'); this.theirs.classList.remove('won'); delete this.root.dataset.result; this.showMenu(k); });
+    this._afterPrize(T, () => { this.mine.classList.remove('won'); this.theirs.classList.remove('won'); delete this.root.dataset.result; this.showMenu(k); });
+  }
+
+  /** The tenth game of this kind played well brought its prize (_level, Game.wonGame): its box lands on the board (ui/prize.js). */
+  _showPrize() {
+    if (!this.prize) return;
+    this.game.prizeBox?.show(this.prize, this.actor, 'table');
+    this.prize = null;
+  }
+
+  /** fn after t seconds, and once a prize's box on the board is done (it opens by itself: a few seconds at most). */
+  _afterPrize(t, fn) {
+    let waited = 0;
+    const go = () => { if (this.game.prizeBox?.cur && (waited += 0.5) < 12) { this._after(0.5, go); return; } fn(); };
+    this._after(t, go);
   }
 
   /**
@@ -821,6 +839,7 @@ export class Table {
     const extra = P.end?.(this, r) ?? 0;
     // (a game tapped at random, or not played well, pays no star and no growth: the party still plays, #180, #214)
     if (sig?.star !== false) this._payGame();
+    this._showPrize();
     // a game that ends on a picture (`linger`: the jigsaw) stays while he touches it, and for a few seconds after (owner's
     // play test 3: "I want to look a little longer at the image; if I press, it should not go yet"), a minute at most
     let waited = 0;
@@ -828,7 +847,7 @@ export class Table {
       if (P.linger && this.root && (this.idle < LINGER || this.held.size) && (waited += 0.5) < 60) { this._after(0.5, go); return; }
       delete this.root.dataset.result; this.showMenu(k);
     };
-    this._after(Math.max(END_T - 1, 2.6 + extra), go);
+    this._afterPrize(Math.max(END_T - 1, 2.6 + extra), go);
   }
 
   /**
@@ -875,6 +894,7 @@ export class Table {
     const sig = this._level(why, this.plugin?.result(this) ?? 0);
     this._stopPlugin();
     if (sig?.done && sig.star) this._payGame();
+    this._showPrize(); // (the ✕ during the finale of the tenth game played well: the table closes now, and the park shows it, ui/prize.js parkAgain)
     this.kind = null; this.g = null;
   }
 
@@ -894,6 +914,9 @@ export class Table {
     const hold = !!(P?.turns && sig && ((sig.how !== 'finished' && sig.how !== 'struggled') || (sig.helped && r > 0) || sig.shown || (sig.random && r > 0)));
     P?.endGame?.(this.rec, r, { left: !done, hold }, this);
     if (done && P?.lesson) this.game.coach?.done(P.lesson); // (a finished game: its first-game lesson counts, learned after two, #191)
+    // a game played well (the pay's gate: finished, not random, the game's own well, #214; any friend, any result, helped
+    // or not) counts towards its prize; the tenth brings it (src/prizes.js, #217 decision 3), shown by the end (_showPrize)
+    if (sig?.done && sig.star && this.kind) this.prize = this.game.wonGame?.(this.kind) ?? null;
     return sig;
   }
 
