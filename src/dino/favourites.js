@@ -138,7 +138,7 @@ function inDecor(G, a, it, p, slack = 0) {
 const GIVE = 0.15; // (the push is soft, (overlap) × 6 a second: a walker leans about 0.2 m into one, and squeezed through gaps that much narrower)
 export function wayTo(G, a, p, it = null, slack = 0.12) {
   const body = a.radius * 0.6, B = G.world.bounds, x0 = a.pos.x, z0 = a.pos.z;
-  const discs = [...(G.obstacles ?? []).map((q) => [q.pos, q.radius]), ...G.decor.list.filter((o) => o !== it && o.solid && !o.held && o.user !== a).map((o) => [o.pos, o.solid])]
+  const discs = [...(G.obstacles ?? []).map((q) => [q.pos, q.radius + a.radius * 0.1]), ...G.decor.list.filter((o) => o !== it && o.solid && !o.held && o.user !== a).map((o) => [o.pos, o.solid])] // (a gift box pushes from radius × 0.7: Actor._move)
     .map(([q, r]) => [q.x, q.z, r + body - GIVE, Math.hypot(x0 - q.x, z0 - q.z) - 0.02, Math.hypot(p.x - q.x, p.z - q.z) - slack]);
   // (a point is open unless it is deeper in one than where it stands now and than the spot: the way out, the way in)
   const open = (x, z) => discs.every(([qx, qz, R, r0, r1]) => Math.hypot(x - qx, z - qz) >= Math.min(R, r0, r1));
@@ -150,15 +150,23 @@ export function wayTo(G, a, p, it = null, slack = 0.12) {
   const cell = (x, z) => [Math.round((x + ox) / C), Math.round((z + oz) / C)];
   const [si, sj] = cell(x0, z0), [gi, gj] = cell(p.x, p.z), id = (i, j) => j * nx + i;
   const inside = (x, z) => (x * x) / (rx * rx) + (z * z) / (rz * rz) <= 1;
-  const ok = new Int8Array(nx * nz).fill(-1), cost = new Float32Array(nx * nz).fill(Infinity), from = new Int32Array(nx * nz).fill(-1);
-  const free = (i, j) => { const k = id(i, j); if (ok[k] < 0) ok[k] = (inside(X(i), Z(j)) || (Math.abs(i - si) <= 1 && Math.abs(j - sj) <= 1) || (Math.abs(i - gi) <= 1 && Math.abs(j - gj) <= 1)) && open(X(i), Z(j)) ? 1 : 0; return ok[k] === 1; };
+  const ok = new Int8Array(nx * nz).fill(-1), cost = new Float64Array(nx * nz).fill(Infinity), from = new Int32Array(nx * nz).fill(-1);
+  const near = (i, j, ci, cj) => Math.abs(i - ci) <= 1 && Math.abs(j - cj) <= 1;
+  const free = (i, j) => { // (its own cell and the spot's are always open (a spot near an edge: its cell's middle lies deeper in, the review); round them, the fence does not count)
+    const k = id(i, j);
+    if (ok[k] < 0) ok[k] = (i === si && j === sj) || (i === gi && j === gj) || ((inside(X(i), Z(j)) || near(i, j, si, sj) || near(i, j, gi, gj)) && open(X(i), Z(j))) ? 1 : 0;
+    return ok[k] === 1;
+  };
   const h = (i, j) => Math.hypot(i - gi, j - gj);
   const heap = [[h(si, sj), si, sj]]; cost[id(si, sj)] = 0;
   const push = (e) => { heap.push(e); let c = heap.length - 1; while (c > 0) { const q = (c - 1) >> 1; if (heap[q][0] <= heap[c][0]) break; [heap[q], heap[c]] = [heap[c], heap[q]]; c = q; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
   let found = false;
+  const shut = new Uint8Array(nx * nz);
   for (let n = 0; heap.length && n < 20000; n++) {
     const [, i, j] = pop(), k = id(i, j);
+    if (shut[k]) continue; // (an older, longer way to a cell already done)
+    shut[k] = 1;
     if (i === gi && j === gj) { found = true; break; }
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
       const a2 = i + di, b2 = j + dj;
@@ -167,6 +175,7 @@ export function wayTo(G, a, p, it = null, slack = 0.12) {
       if (c < cost[k2]) { cost[k2] = c; from[k2] = k; push([c + h(a2, b2), a2, b2]); }
     }
   }
+  if (!found) return null; // (no way in: walled round, or the spot inside one)
   const path = [];
   for (let k = id(gi, gj); k >= 0 && k !== id(si, sj); k = from[k]) path.push([X(k % nx), Z(Math.floor(k / nx))]);
   path.reverse(); path[path.length - 1] = [p.x, p.z];
@@ -1196,14 +1205,15 @@ export class Favourites {
    * through gaps the plan thinks too narrow). Again from where it is when it got stuck on the way (behave): a plan from
    * inside a decoration (one put down on it) led out through it, and the push left the walker short of a waypoint (#209).
    */
-  _walk(actor, F) {
-    const way = wayTo(this.game, actor, F.spot, F.it) ?? [];
-    const there = () => actor.goTo(F.spot, { arrive: 0.14, state: 'tofav', then: () => {
+  _walk(actor, F, way = wayTo(this.game, actor, F.spot, F.it) ?? []) {
+    // (each leg starts its own stuck window: not the last leg's point, the review)
+    const there = () => { F.last = true; actor._ck = null; actor.goTo(F.spot, { arrive: 0.14, state: 'tofav', then: () => {
       if (actor.fav !== F) { actor.setState('idle'); actor.idleFor = 0.5; return; }
       actor.setState('fav');
       actor.faceTo = F.face;
-    } });
-    const next = (k) => (k >= way.length ? there() : actor.goTo(way[k], { arrive: 0.3, state: 'tofav', then: () => { if (actor.fav !== F) { actor.setState('idle'); actor.idleFor = 0.5; } else next(k + 1); } }));
+    } }); };
+    F.last = false;
+    const next = (k) => (k >= way.length ? there() : (actor._ck = null, actor.goTo(way[k], { arrive: 0.3, state: 'tofav', then: () => { if (actor.fav !== F) { actor.setState('idle'); actor.idleFor = 0.5; } else next(k + 1); } })));
     next(0);
   }
 
@@ -1215,7 +1225,13 @@ export class Favourites {
     if (F.def.height) a.hopY = F.def.height(a, F.it); // (a thing one stands on)
     if (a.state === 'tofav') {
       P.tailWag = 0.8;
-      if (a.target && a.stateT > 2 && a._stuck() && (F.replans = (F.replans ?? 0) + 1) <= 2) this._walk(a, F); // (stuck on the way: a new plan from here, twice at most; #209)
+      // (stuck on the way: a new plan from here, twice at most (#209). None (walled in), or straight while it already walks
+      // straight to its spot (a friend standing on it): nothing new, it walks on and gives up after 16 s as before; a new
+      // walk would start its clock again: the review)
+      if (a.target && a.stateT > 2 && a._stuck() && (F.replans = (F.replans ?? 0) + 1) <= 2) {
+        const way = wayTo(G, a, F.spot, F.it);
+        if (way && (way.length || !F.last)) this._walk(a, F, way);
+      }
       return;
     }
     // stay put (friends may nudge) and wait until it has turned the right way
