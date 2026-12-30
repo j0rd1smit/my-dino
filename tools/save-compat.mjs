@@ -379,6 +379,16 @@ for (const file of files) {
   check(g && g.mark === 'egg' && g.stars === 2 && g.with === 1 && Object.keys(g.lv ?? {}).length === 8 && g.lv.song.lv === 2.1235 && g.lv.song.capDay === 20399 && g.jigsaw.done === 4 && g.shadow.level === 3,
     `a long games record did not survive a reload: ${JSON.stringify(g)?.slice(0, 300)}`);
 }
+// …and one still past GAMES_MAX (24000) once tidied (lists cut to 12, strings to 200): the pictures seen and the logs go
+// first, the levels, the mark and the rest stay (#183's review: the case above tidies down to 3 KB and never got there)
+{
+  const big = { with: 1, mark: 'egg', stars: 2, lv: { song: { lv: 2, day: 20400 } } };
+  for (let i = 0; i < 20; i++) big[`g${i}`] = { done: 3, pics: Array.from({ length: 12 }, (_, j) => `p${j}-${'y'.repeat(190)}`), log: Array.from({ length: 12 }, (_, j) => ({ t: j, note: 'z'.repeat(150) })) };
+  check(20 * 12 * 190 > 24000, 'the over-size games record is not big enough to reach the limit');
+  const g = sanitize(migrate(JSON.parse(JSON.stringify({ ...JSON.parse(readFileSync(resolve(root, 'tools/fixtures/save-v6.json'), 'utf8')), games: big })))).games;
+  check(g && g.mark === 'egg' && g.stars === 2 && g.lv?.song?.lv === 2 && g.g0?.done === 3 && g.g19?.done === 3 && !('pics' in g.g0) && !('log' in g.g19) && JSON.stringify(g).length <= 24000,
+    `an over-size games record lost more than its pictures and logs: ${JSON.stringify(g)?.slice(0, 300)}`);
+}
 
 // nonsense in the save slot must never crash the game
 for (const junk of [null, 42, 'x', [], {}, { dinos: 'no' }, { v: 99, dinos: [{ sp: 'unicorn' }, null, { sp: 'trex', xp: 'many' }] }]) {

@@ -40,6 +40,8 @@ of the plan in `README.md`).
   - on the frame anywhere else, half on the frame, or on another loose piece: it slides to the nearest free cell (a
     soft whoosh, no failure sound): wrong pieces never cover the faint picture or each other;
   - anywhere else on the table: it stays where he put it (a soft plop), pulled fully onto the board.
+  - a drag the browser took away, or whose lift was lost (an app switch: a new finger a second later lets it go), is
+    dropped where it was, by the same rules, but on the frame it is no mistake of his (#183's review: it counted one).
 - **The first games show how** (#196, as who is it's dig): 2 s into a game the coach's hand glides from a loose piece
   to its place (the piece the hints point at, else one that fits next to pieces already in; coach skill `jigsaw`,
   default gaps 1.5, 8, 15, 25, 40 s, prio 90), and goes when his finger takes a piece. It is help (a hint: a game it

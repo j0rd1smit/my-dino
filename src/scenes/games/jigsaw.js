@@ -297,7 +297,7 @@ function drop(T, e) {
   const onFrame = cx > F.x0 && cx < F.x1 && cy > F.y0 && cy < F.y1;
   const onPiece = g.pieces.some((y) => y !== x && !y.placed && overlap(e0, ext(y, L)) > 0.12 * L.p * L.p);
   const onEdge = overlap(e0, F) > 0.12 * L.p * L.p; // (lying half on the frame: it would hide the picture)
-  if (onFrame) { g.sig.miss++; T.wrong(); } // (the frame, not its place: the mistake the level rule counts)
+  if (onFrame && e.type !== 'pointercancel') { g.sig.miss++; T.wrong(); } // (the frame, not its place: the mistake the level rule counts; not a drag the browser took away or whose lift was lost, left where it was: #183's review)
   if (onFrame || onPiece || onEdge) { slide(T, x, freeCell(T, x, cx, cy)); T.game.audio.sfx('whoosh', { gain: 0.5 }); return; }
   put(x, L);
   T.game.audio.sfx('plop', { gain: 0.5 });
