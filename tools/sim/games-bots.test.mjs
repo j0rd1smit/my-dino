@@ -44,7 +44,7 @@ const atRung = (G, k, lv, childFirst) => { G.save.games[k] = { v: 2, lo: { lv, s
 const his = (T, k) => T.kind === k && T.turn === 0 && !T.busy && T.root.dataset.phase === k;
 const over = (T, k) => T.kind !== k || T.root.dataset.phase !== k;
 
-const mem = { games: 0, turns: 0, mind: [], rung: [], friend: 0, T: L.memTally() }, ttt = { games: 0, moves: 0, wins: 0, missed: 0, bad: 0, rung: [], work: 0, slice: 0, slices: 0, waited: 0 };
+const mem = { games: 0, turns: 0, mind: [], rung: [], friend: 0, T: L.memTally() }, ttt = { games: 0, moves: 0, wins: 0, missed: 0, bad: 0, rung: [], work: 0, slice: 0, slices: 0, waited: 0, its: 0, afterWait: 0, badMarks: [] };
 // its looks that give a square away (table.js _mood: the eye flick, the nervous darts), in every game played below, and
 // asked for directly at the floor and the top of each ladder
 const tells = { seen: [], asked: [] };
@@ -125,9 +125,20 @@ for (const seed of seeds()) {
     return i;
   };
   // (the work for its next move, one slice a frame from the table's tick: the most in one; its move waiting for it)
-  const ttick = TTT.tick, tturn = TTT.dinoTurn;
+  const ttick = TTT.tick, tturn = TTT.dinoTurn, tmark = TTT.mark, lastMark = new WeakMap(), waitedIn = new WeakSet();
   TTT.tick = (T2, dt) => { const w0 = TB.worked(), o = ttick(T2, dt), d = TB.worked() - w0; ttt.slice = Math.max(ttt.slice, d); if (d) ttt.slices++; return o; };
-  TTT.dinoTurn = (T2) => { const o = tturn(T2); if (T2.g?.wait) ttt.waited++; return o; };
+  TTT.dinoTurn = (T2) => { const o = tturn(T2); if (T2.g?.wait) { ttt.waited++; waitedIn.add(T2.g); } return o; };
+  // (its marks as they land: on an empty square, on its turn, one a turn (the mark before it his, or none yet); a move that
+  // waited for its work too)
+  TTT.mark = (T2, i, who, friend) => {
+    const g = T2.g;
+    if (who === 1 && g) {
+      ttt.its++; if (waitedIn.has(g)) ttt.afterWait++;
+      if (g.b[i] != null || T2.turn !== 1 || lastMark.get(g) === 1) ttt.badMarks.push({ i, was: g.b[i], turn: T2.turn, last: lastMark.get(g), rung: g.rung });
+    }
+    if (g) lastMark.set(g, who);
+    return tmark(T2, i, who, friend);
+  };
   try {
     // (rung 8 with slices of 5 positions: the work for its move is not done when its turn comes, so the move waits)
     for (const [lv, first, work] of [[0, true], [3, false], [6, true], [8, true, 5], [9, false]]) {
@@ -160,7 +171,7 @@ for (const seed of seeds()) {
       }
       if (until(() => T.root.dataset.phase === 'menu', 30)) ttt.games++;
     }
-  } finally { TTT.think = tthink; TTT.tick = ttick; TTT.dinoTurn = tturn; TTT.work = TB.WORK; }
+  } finally { TTT.think = tthink; TTT.tick = ttick; TTT.dinoTurn = tturn; TTT.mark = tmark; TTT.work = TB.WORK; }
 
   // ---------------------------------------------------------------- connect four
   // (its search on a clock of 1000 positions a ms within a frame, the frame's own time between frames: a machine of that
@@ -258,9 +269,10 @@ console.log(`  --  memory in the game: ${mem.games} games, ${MT.turns} turns of 
 check('the opponents in the game · memory, at rungs 0 to 13 against a child tapping at random: its never-rules hold (a pair face up in its sure window taken, the endgame taken, never a card it knows is wrong, never the two just shown); its mind has seen every card turned, his and its own, in the turn it was up (the table\'s own record); the rung is his record\'s',
   mem.games === 6 * n && MT.turns > 40 * n && MT.n1_1o >= 2 * n && MT.n1_1 === 0 && MT.n1_2 === 0 && MT.n2o > 0 && MT.n2 === 0 && MT.n3 === 0 && MT.n4 === 0 && MT.bad === 0 && !mem.mind.length && mem.rung.every(Boolean) && !mem.wrong && mem.friend >= n,
   { games: mem.games, stuck: mem.stuck, T: MT, mind: mem.mind.slice(0, 2), rung: mem.rung });
-check(`the opponents in the game · tic-tac-toe, at rungs 0 to 9: it always takes a win in one; every move on a free square; the rung is his record's; the work for its moves is done ahead in slices from the frame loop (at most ${TB.WORK} positions and one small board's past it a frame: ${ttt.slice}), its move itself is a lookup (the first one after the module loads too: no search in one frame; the work during his turn covers every square he can take), and with slices too small to be done when its turn comes its move waits for them`,
+check(`the opponents in the game · tic-tac-toe, at rungs 0 to 9: it always takes a win in one; every move on a free square; the rung is his record's; the work for its moves is done ahead in slices from the frame loop (at most ${TB.WORK} positions and one small board's past it a frame: ${ttt.slice}), its move itself is a lookup (the first one after the module loads too: no search in one frame; the work during his turn covers every square he can take), and with slices too small to be done when its turn comes its move waits for them; every mark of its lands on an empty square, on its turn, one a turn (the moves that waited too)`,
   ttt.games === 5 * n && ttt.wins > 0 && ttt.missed === 0 && ttt.bad === 0 && ttt.rung.every(Boolean) && !ttt.wrong && ttt.friend >= 1
-    && ttt.work === 0 && ttt.ahead === 0 && ttt.aheadN >= 10 * n && ttt.slices > 20 && ttt.slice > 0 && ttt.slice <= TB.WORK + 210 && ttt.waited >= 1, ttt); // (waited: the first seed, the memos cold)
+    && ttt.work === 0 && ttt.ahead === 0 && ttt.aheadN >= 10 * n && ttt.slices > 20 && ttt.slice > 0 && ttt.slice <= TB.WORK + 210 && ttt.waited >= 1 // (waited: the first seed, the memos cold)
+    && ttt.its >= 10 * n && ttt.afterWait >= 1 && !ttt.badMarks.length, { ...ttt, badMarks: ttt.badMarks.slice(0, 5) });
 // (the tells: on the lower 60 % of each ladder, ladder.js TELL; at the top the face alone)
 const low = (x) => x.rung <= TELLS[x.k], floor = tells.asked.filter((x) => low(x)), tops = tells.asked.filter((x) => !low(x));
 console.log(`  --  its looks: ${tells.seen.length} moods in the games (${tells.seen.filter((x) => x.flicks > 0).length} with a look), at rungs ${[...new Set(tells.seen.filter((x) => x.flicks > 0).map((x) => x.k + ' ' + x.rung))].join(', ')} with one, ${[...new Set(tells.seen.filter((x) => !x.flicks).map((x) => x.k + ' ' + x.rung))].join(', ')} without`);
@@ -279,6 +291,8 @@ check('the opponents in the game · connect four, at rungs 0 to 12: its never-ru
     && c4.past.pose > 20 && c4.past[1000] + c4.past[100] === 0 && c4.drop.pose.length >= n && c4.drop.pose.every((x) => x.turn >= 3.05 && x.go > 0.7) && c4.rung.every(Boolean) && !c4.wrong && c4.friend >= 1 && c4.held.length === 2 * n && c4.held.every((x) => x.ok),
   { ...c4, top: [top(1000), top(100)] });
 console.log(`  --  his blunders (the game's, the test's): ${Object.entries(HIS).map(([k, v]) => `${k} ${v.game.bl}/${v.game.dec}, ${v.test.bl}/${v.test.dec} in ${v.moves} moves`).join('; ')}`);
-check('the opponents in the game · his blunders, as the game hands them to the ladder (a win or a known pair missed, a block missed, the endgame missed), are the ones the test counts on the board before each tap of his, move by move, in all three games; a child tapping at random makes some',
-  Object.values(HIS).every((v) => same(v.game, v.test) && !v.off.length && v.moves >= 4 * n && v.test.bl > 0 && v.test.dec >= v.test.bl), Object.fromEntries(Object.entries(HIS).map(([k, v]) => [k, { ...v, off: v.off.slice(0, 5) }])));
+// (some blunders: over the three games at one seed, a random child can play a seed's connect four without one; each game
+// from two seeds)
+check('the opponents in the game · his blunders, as the game hands them to the ladder (a win or a known pair missed, a block missed, the endgame missed), are the ones the test counts on the board before each tap of his, move by move, in all three games; a child tapping at random makes some (in each game from two seeds on)',
+  Object.values(HIS).every((v) => same(v.game, v.test) && !v.off.length && v.moves >= 4 * n && (n < 2 || v.test.bl > 0) && v.test.dec >= v.test.bl) && Object.values(HIS).reduce((a, v) => a + v.test.bl, 0) > 0, Object.fromEntries(Object.entries(HIS).map(([k, v]) => [k, { ...v, off: v.off.slice(0, 5) }])));
 for (const [P, end] of ENDS) P.endGame = end;

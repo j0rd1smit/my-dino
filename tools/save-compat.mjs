@@ -235,6 +235,15 @@ for (const file of files) {
   const back = as({ ttt: { ...fresh, lo: { lv: 0, step: 1.2, dir: -1, wins: 0 }, lost: 3 } }), BL = await list(back), bm = await decodeSave(await encodeSave(back));
   check(SL.length === 17 && sm.games === undefined && BL.length === 18 && same(BL[17], [0, [null, 0]]) && bm.games?.ttt?.lo.lv === 0 && bm.games.ttt.lo.step === 1,
     `a game whose level never moved does not travel as none (it would arrive at the floor with a 1-rung step), or one back at the floor does not travel as rung 0: ${JSON.stringify([SL.length, sm.games, BL.at(-1), bm.games])}`);
+  // (and the other side of "never moved": one game from a new record, by the ladder itself. A win: rung 1, its step still
+  // 2; a loss: still at the floor with its step 2, but it moved (dir −1): rung 0 travels)
+  const { LADDERS } = await import(resolve(root, 'src/dino/ladder.js'));
+  const one = (r) => { const x = LADDERS.ttt.fresh(); LADDERS.ttt.end(x, { r, bl: 0, dec: 0 }, 0, 1); return x; };
+  const won = as({ ttt: one(1) }), WL = await list(won), wm = await decodeSave(await encodeSave(won));
+  const lost = as({ ttt: one(-1) }), LL = await list(lost), lm = await decodeSave(await encodeSave(lost));
+  check(same(one(1).lo, { lv: 1, step: 2, dir: 1, wins: 1 }) && same(WL[17], [0, [null, 1]]) && wm.games?.ttt?.lo.lv === 1 && wm.games.ttt.lo.step === 1
+    && same(one(-1).lo, { lv: 0, step: 2, dir: -1, wins: 0 }) && same(LL[17], [0, [null, 0]]) && lm.games?.ttt?.lo.lv === 0 && lm.games.ttt.lo.step === 1,
+    `one game from a new record does not travel (a win: rung 1; a loss: rung 0, it moved): ${JSON.stringify([one(1).lo, WL.at(-1), wm.games?.ttt?.lo, one(-1).lo, LL.at(-1), lm.games?.ttt?.lo])}`);
   check(LEVEL_IDS.slice(0, 8).join() === 'memory,ttt,connect4,whois,jigsaw,song,spotdiff,hide', 'LEVEL_IDS changed: a game may only be added at the end (old links would give his level to another game)');
 }
 

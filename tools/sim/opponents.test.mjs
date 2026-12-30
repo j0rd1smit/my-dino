@@ -9,6 +9,9 @@ import * as L from './lib-bots.mjs';
 import { check } from './t.mjs';
 
 const SEEDS = Math.max(1, +process.env.SEEDS || 3), HEAVY = SEEDS >= 10, K = SEEDS / 3;
+// (fewer seeds than the default three: fewer games a cell, noisier rises; the slack grows as the noise does, ×√(3/SEEDS):
+// 4 points more at one seed, 1 at two)
+const LOOSE = SEEDS < 3 ? Math.round(6 * (Math.sqrt(3 / SEEDS) - 1)) : 0;
 const pc = (x) => Math.round(100 * x);
 const row = (a) => a.map((x) => String(pc(x)).padStart(3)).join(' ');
 /**
@@ -80,8 +83,8 @@ function rises(table, max) {
   check(`memory, the floors and the top: an older toddler scores ≥ 60 % at rungs 0–1, a toddler ≥ 55 % at rung 0; a sharp grown-up about half at the top (35–65 %: a fair fight), a plain grown-up less`,
     table['older toddler (4)'][0] >= 0.6 && table['older toddler (4)'][1] >= 0.6 && table['toddler (3)'][0] >= 0.55 && top >= 0.35 && top <= 0.65 && table.adult[MB.TOP] < top,
     { olderToddler: table['older toddler (4)'].slice(0, 2).map(pc), toddler0: pc(table['toddler (3)'][0]), sharpTop: pc(top), adultTop: pc(table.adult[MB.TOP]) });
-  const up = rises(table, HEAVY ? 5 : 6);
-  check(`memory, no rung is easier than the one below by more than ${HEAVY ? 5 : 6} points, for any player (where it is in play for him: between 10 and 90 %)`, !up.length, up);
+  const memMax = HEAVY ? 5 : 6 + LOOSE, up = rises(table, memMax);
+  check(`memory, no rung is easier than the one below by more than ${memMax} points, for any player (where it is in play for him: between 10 and 90 %)`, !up.length, up);
 }
 
 // ================================================================== tic-tac-toe
@@ -181,8 +184,8 @@ function rises(table, max) {
   check('tic-tac-toe, the floor and the top: an older toddler ≥ 60 % at rung 0; nobody wins a game at rungs 8–9; a sharp grown-up about half at the top (35–65 %: draws), a plain grown-up less',
     table['older toddler (4)'][0] >= 0.6 && Object.values(table).every((ps) => !ps.wonAtTop) && topP >= 0.35 && topP <= 0.65 && table.adult[TB.TOP] < topP,
     { olderToddler0: pc(table['older toddler (4)'][0]), sharpTop: pc(topP), adultTop: pc(table.adult[TB.TOP]) });
-  const up = rises(table, HEAVY ? 5 : 6);
-  check(`tic-tac-toe, no rung is easier than the one below by more than ${HEAVY ? 5 : 6} points, for any player`, !up.length, up);
+  const tttMax = HEAVY ? 5 : 6 + LOOSE, up = rises(table, tttMax);
+  check(`tic-tac-toe, no rung is easier than the one below by more than ${tttMax} points, for any player`, !up.length, up);
   // (the move that wins him the game is no decision: every won game has one, so every win would be clean)
   const tw = TB.blunders([0, 0, null, 1, 1, null, null, null, null], 2), tm = TB.blunders([0, 0, null, 1, 1, null, null, null, null], 8);
   const tb = TB.blunders([0, null, null, 1, 1, null, null, null, 0], 5);
@@ -206,9 +209,9 @@ function rises(table, max) {
     const cold = await import(`../../src/dino/ttt-bot.js?cold=${rung}${who}`), c0 = cold.worked(); cold.move(at.at(-1).slice(), rung, Math.random); w.cold = cold.worked() - c0;
     warm.push(w);
   }
-  check(`tic-tac-toe, its thinking ahead: the empty board's answers kept are the search's (rungs 0, 1, 8, 9); on a module just loaded its first move from the empty board does no search, and \`ready\` does the work for its next move in slices of at most ${TB.WORK} positions and one small board past it (a move without it: hundreds to thousands at once), after which the move is a lookup`,
+  check(`tic-tac-toe, its thinking ahead: the empty board's answers kept are the search's (rungs 0, 1, 8, 9); on a module just loaded its first move from the empty board does no search, and \`ready\` does the work for its next move in slices of at most ${TB.WORK} positions and one small board past it (rung 9, its values worked out first: the trap's slices, one game played out past it, at most 7 plies) (a move without it: hundreds to thousands at once), after which the move is a lookup`,
     open.every(([, ok]) => ok) && TB.OPENING.every((o, r) => (o == null) === (r >= 2 && r <= 7))
-    && warm.every((w) => (w.who === 0 || w.B || w.first === 0) && w.most <= TB.WORK + 210 && w.after.every((x) => x === 0) && (w.who === 1 && !w.B ? w.slices === 1 : w.slices > (w.B ? 1 : 10) && w.cold > 200)),
+    && warm.every((w) => (w.who === 0 || w.B || w.first === 0) && w.most <= TB.WORK + (w.rung === 9 ? 9 : 210) && w.after.every((x) => x === 0) && (w.who === 1 && !w.B ? w.slices === 1 : w.slices > (w.B ? 1 : 10) && w.cold > 200)),
     { open: open.filter(([, ok]) => !ok), warm });
 }
 
@@ -328,8 +331,8 @@ function rises(table, max) {
     const top = table['strong adult'][CB.TOP];
     check('connect four, the top: a strong grown-up (searching 6 moves ahead) scores about half (35–65 %: a fair fight), a sharp one less', top >= 0.35 && top <= 0.65 && table['sharp adult'][CB.TOP] < top, { strongTop: pc(top), sharpTop: pc(table['sharp adult'][CB.TOP]) });
   }
-  const up = rises(table, HEAVY ? 6 : 10);
-  check(`connect four, no rung is easier than the one below by more than ${HEAVY ? 6 : 10} points, for any player (fewer games a cell: more slack)`, !up.length, up);
+  const c4Max = HEAVY ? 6 : 10 + LOOSE, up = rises(table, c4Max);
+  check(`connect four, no rung is easier than the one below by more than ${c4Max} points, for any player (fewer games a cell: more slack)`, !up.length, up);
   check('connect four, his blunders: a win in one he left, a block he missed (two threats: a decision, not a blunder); his winning move is no decision', (() => {
     const b = board(['.......', '.......', '.......', 'x......', 'x.o....', 'x.oo...']);
     const k = board(['.......', '.......', '.......', '.......', '.......', 'xooo...']); // (its three in a row: his block at 4)

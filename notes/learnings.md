@@ -3116,3 +3116,6 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **A record made by opening a game is not a level.** The link sent rung 0 for a game opened and left at once, which
   arrived with a 1-rung step instead of a new record's 2 and made the longer link; "never played" in the notes meant
   "no record", which the code did not.
+- **A state flag needs a check where it bites.** `wait` not cleared made the dinosaur mark its own square every frame
+  after a waited move; every check counted moves, wins and work, none looked at the marks themselves. Check the effect
+  (each mark on an empty square, on its turn, one a turn), not only the counts around it.

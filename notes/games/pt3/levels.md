@@ -1055,6 +1055,13 @@ the wrong position on its own turn (no case of its turn after the first move); t
 slices were measured by the same count: the trap's slices are now counted on their own); the work keyed by whose turn
 only, or warmed as if it were always its turn (its move then waited and still looked up: the work during his turn is
 now checked against every square he can take).
+A second look at those checks (four that did not test what they claimed): its waiting move with `wait` never cleared
+marked its own square again some 35 times and no check looked at its marks (games-bots now checks every mark of its:
+an empty square, its turn, one a turn); the link's "never moved" was pinned on one side only (a record after one win
+and after one loss now travel as rungs 1 and 0); the trap's slices sat far under a bound made for the value walk
+(rung 9's are now held to 200 + 9); and two counts did not hold at one seed (a random child's blunders, now over the
+three games at one seed; the rung-to-rung rises, whose slack now grows with fewer games a cell). Mutants: 7 more, 6
+caught; the one left drops `dinoCell`'s own turn guard, which nothing reaches (it is only called on its turn).
 
 **Open**
 - **The youngest toddler at memory** loses four in a row in about 1 park in 4, from the floor itself (he wins 69 % there;
