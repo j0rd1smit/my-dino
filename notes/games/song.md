@@ -70,6 +70,15 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
   are gone; `save.games.song` keeps only `played` (games he finished: since #210 not one he left; an old `level` is dropped), the level is `save.games.lv.song`.
 - A game of random fast taps (the node check copies the first tune, then taps a random stone every 0.2 s of game time)
   is flagged by the table (taps while the tune plays and too fast to look): the party plays, no star, never a level up.
+  **Played well** (#214, `WELL_AFTER`): a tune copied, then at least half his notes right; no tune copied (the kind end)
+  pays no star. #214 asked for "one or more rounds copied"; that alone would pay a random tapper in about 44 % of games
+  (a first tune of 2 in 4 stones comes by luck within the 8 tries), so the rule adds what luck cannot keep up: half his
+  notes right after that first tune (a child who copied one and plays on carefully is paid; the review of #214 kept it). A slow random tapper (a stone every 1.5–2.5 s: not flagged) copies a first tune by luck in about 44 % of
+  games (18 % once the song is learned) and then hits about one note in four: about 4 % of games paid, none moved up
+  (`tools/sim/level-rule.test.mjs`). Only his notes after the first copied tune count: 8 tries while learning, then one
+  wrong note in each later tune, is 7 of 9, played well (with the tries it would be 9 of 19). The idle nudge always counts
+  here (`skill.pause` 2.4–2.9 s: the nudge's wait is no pause, #216): a wrong stone after it does not drop it. Both
+  checked in `tools/sim/song-table.test.mjs` (13; the tests' review of #216, A4, A6).
   A clean game levels up. A mash from the very start ends kindly after its 8 tries and one miss (counted as three).
 
 ## Shared files touched (small, delimited)

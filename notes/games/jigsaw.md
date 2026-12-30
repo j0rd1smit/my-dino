@@ -44,8 +44,8 @@ of the plan in `README.md`).
     dropped where it was, by the same rules, but on the frame it is no mistake of his (#183's review: it counted one).
 - **The first games show how** (#196, as who is it's dig): 2 s into a game the coach's hand glides from a loose piece
   to its place (the piece the hints point at, else one that fits next to pieces already in; coach skill `jigsaw`,
-  default gaps 1.5, 8, 15, 25, 40 s, prio 90), and goes when his finger takes a piece. It is help (a hint: a game it
-  showed does not move his level up, as spot the difference's hand). A piece he **drags** into its
+  default gaps 1.5, 8, 15, 25, 40 s, prio 90), and goes when his finger takes a piece. It is never a hint (owner, #211
+  2b: it teaches the game, not the answer; before 30 Dec 2026 a game it showed could not move him up). A piece he **drags** into its
   place counts for the lesson (`coach.done('jigsaw')`); one the friend walked over that he only tapped in does not.
   Learned after two: no hand any more, in any game (the grown-ups' "show the hints again" brings it back).
 - **A sliding piece can be caught** (#201, review pt3 J3: the finger used to be ignored): a finger on a piece that is
@@ -112,7 +112,12 @@ The rungs: **between two sizes the ghost picture fades** (the half step):
 
 - Time: n·(3 + 0.12 n) s, ×1.15 with the faint ghost. Mistakes (`T.wrong()`): a drop on the frame away from its place
   (a drop on the table is just putting it down). `T.right()` a piece in, `T.hint()` the walk (the table counts its own
-  nudge, the first hint). A game he needed a hint in never moves him up; leaving late (≥ 60 % in) is "tired" (a 3-day cap
+  nudge, the first hint). A walk while he does not touch waits for him: it counts once he moves a piece again (a step of his: the pre-push
+  review of #216, P6), none if the game ends first (called away, not stuck; B2). The ✕ in the half second between the
+  last piece and the party ends a finished game (`result` 1: all pieces in). Played well (#214): half the pieces dragged
+  in himself. The piece the friend walked over is his own only when his drag alone would have snapped it in (near its
+  place); tapped in, or nudged a little sideways into the walk's slack, it is the friend's (`tapIn`; a smear of 0.3 of a
+  piece paid the star: the pre-push review of #216, P4). A game he needed a hint in never moves him up; leaving late (≥ 60 % in) is "tired" (a 3-day cap
   on that rung, skill.md); random drags cannot finish it (the snap needs a piece near its place) and their drops on the
   frame make the mistakes count far past E, so they never move him up (checked).
 - **A small screen cuts it smaller** (the 44 px rule): the rung really played is the highest of that size at or below the

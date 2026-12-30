@@ -294,7 +294,10 @@ function drop(T, e) {
   // (the piece the friend walked over: dropped near its place, or only tapped, it goes in; after a walk it can still be more
   // than a piece away, and a child who only taps waited 70–95 s a piece: review pt3 #8)
   const helped = g.hint >= 2 && g.hintX === x && (off < 1.1 * L.p || moved < 0.2 * L.p);
-  if (off < Math.max(g.snap * L.p, 30) || helped) { if (moved >= 0.2 * L.p) T.game.coach?.done('jigsaw'); place(T, x); return; } // (dragged in himself: the coach's lesson; not a tap on the walked piece)
+  // (his own only when his drag alone would have snapped it in; the walked piece tapped or smeared in is the friend's:
+  // "played well" counts his, #214; the review of #216, P4: a sideways smear of 0.3 pieces counted as his)
+  const snaps = off < Math.max(g.snap * L.p, 30), walked = g.hint >= 2 && g.hintX === x, his = snaps && (moved >= 0.2 * L.p || !walked);
+  if (snaps || helped) { if (!his) g.sig.tapIn = (g.sig.tapIn | 0) + 1; else if (moved >= 0.2 * L.p) T.game.coach?.done('jigsaw'); place(T, x); return; } // (dragged in himself: the coach's lesson; tapIn: in by the friend's walk)
   if (moved < 0.2 * L.p && D.to) { slide(T, x, D.to, 0.2); return; } // (a tap on a sliding piece: it goes on where it was going, not left half on the frame)
   if (moved < 0.2 * L.p) { x.x = D.x0; x.y = D.y0; put(x, L); T.game.audio.sfx('plop', { gain: 0.4 }); return; } // (a tap: nothing moved, nothing wrong)
   // (the whole piece back on the board: none half off its edge)
@@ -321,7 +324,7 @@ function place(T, x) {
   for (const s of g.slots) s.classList.remove('hint');
   const n = g.pieces.filter((y) => y.placed).length;
   g.since = 0; g.next = 0; g.hint = 0; g.hintX = null; g.sig.placed = n;
-  T.right(); T.progress(n, g.pieces.length); // (his signals; the table's row of rings, and its progress clock starts again)
+  T.right(x.el); T.progress(n, g.pieces.length); // (his signals, x.el: a hint that showed this piece counts, #216; the table's row of rings, and its progress clock starts again)
   T.game.audio.sfx('pop'); T.after(0.12, () => T.game.audio.sfx('note', { n: Math.min(5, n % 6), gain: 0.6 }));
   T.busy = true; // (a moment: the table's idle hint can come again later)
   if (n === g.pieces.length) { T.lookAtHim(); T.after(0.5, () => { g.done = true; T.finish(); }); return; }
@@ -394,8 +397,8 @@ function showHow(T) {
   }
   if (!x) return;
   const pt = (f) => () => { const L = T.g?.lay, B = T.board.getBoundingClientRect(); if (!L || T.g !== g || x.placed) return null; const q = f(L); return { x: B.left + q.x + L.p / 2, y: B.top + q.y + L.p / 2 }; };
-  // (the hand is help: a game it showed does not move his level up, as spot the difference's; the review of #196)
-  T.game.coach?._want('jigsaw', { key: 'jigsaw', gesture: 'glide', from: pt(() => x), at: pt((L) => home(x, L)), prio: 90, onShow: () => T.hint('nudge') });
+  // (the hand teaches the game, not the answer: never a hint for his level, owner #211 2b)
+  T.game.coach?._want('jigsaw', { key: 'jigsaw', gesture: 'glide', from: pt(() => x), at: pt((L) => home(x, L)), prio: 90 });
 }
 
 // ------------------------------------------------------------------ the picture
@@ -419,6 +422,10 @@ export default {
     T: (r) => { const n = RUNGS[r][0] ** 2; return n * (3 + 0.12 * n) * (faint(r) ? 1.15 : 1); }, // (expected active seconds: 4 → 14, 9 → 37, 16 → 79, 25 → 150, 36 → 264; ×1.15 with the faint ghost)
     E: (r) => 1 + RUNGS[r][0] ** 2 / 2, // (drops on the frame away from their place, allowed)
     stuck: STUCK, // (the table's progress clock: no piece placed for 45 s of active time, even while he moves pieces about → the first hint)
+    pause: (r) => { const n = RUNGS[r][0] ** 2; return (3 + 0.12 * n) * (faint(r) ? 1.15 : 1); }, // (s a piece, as in T: the 20 s nudge always counts, #216)
+    // played well (#214): at least half the pieces put in by him (a drag), not by a tap on the piece the friend walked over:
+    // with taps alone (the walks every 25 s) a random tapper finishes too
+    well: (sig, T) => { const g = T?.g, n = g?.pieces?.length || 1, v = ((g?.sig?.placed ?? 0) - (g?.sig?.tapIn ?? 0)) / n; return { v, ok: v >= 0.5 }; },
     sweep: 240, // (a long game: four minutes untouched before it is put away, not the table's 2½; play test 3: "only on really long")
   },
   endGame(m, r, o = {}) {
@@ -528,7 +535,7 @@ export default {
     g.next = g.since + HINT2;
   },
 
-  result: (T) => (T.g?.done ? 1 : null),
+  result: (T) => (T.g?.done || (T.g?.pieces?.length && T.g.pieces.every((x) => x.placed)) ? 1 : null), // (all in: done, also the ✕ in the 0.5 s before the party, which the table counts as finished)
 
   /** Stuck (the table's progress clock) or idle (its 20 s nudge): the first hint (the table wiggles the piece this returns and counts the hint). */
   nudge(T) {

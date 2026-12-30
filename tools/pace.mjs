@@ -144,9 +144,11 @@ function installBot(P, minutes, session, nSpecies, xpAdult, games = []) {
     // free play: a tap here, a stroke there; the careless child also pours food and throws the ball
     tapT -= dt;
     if (tapT < 0) { tapT = rnd(P.tapEvery * 0.6, P.tapEvery * 1.4); touch(); const a = pick(G.actors.filter((x) => !x.asleep && !x.frozen)); if (a) { if (Math.random() < 0.6) a.tap(); else for (let i = 0; i < 3; i++) a.pet(0.5); } }
-    // areas: a beckoning window (a nest waits there, or the baby lives there and none here) is followed like a wish
+    // areas: a beckoning window (a nest waits there, or the baby lives there and none here, or a baby there waits at the
+    // edge of a kid: ui/hud.js _beckon) is followed like a wish
     const baby = (d) => (d.xp ?? 0) < 20;
-    const call = G.areasOwned.find((id) => id !== S.area && (S.areas[id]?.pending?.kind === 'egg' || (!G.livesIn(S.area).some(baby) && G.livesIn(id).some(baby))));
+    const call = G.areasOwned.find((id) => id !== S.area && (S.areas[id]?.pending?.kind === 'egg' || (!G.livesIn(S.area).some(baby) && G.livesIn(id).some(baby))
+      || G.livesIn(id).some((d) => G.atKidEdge(d))));
     if (call) { beckonT += dt; if (beckonT > P.react + 14) { beckonT = 0; if (Math.random() < P.travel) go(call); } } else beckonT = 0;
     wanderT -= dt;
     if (wanderT < 0) { wanderT = rnd(P.wander * 40, P.wander * 80); const other = G.areasOwned.filter((id) => id !== S.area); if (other.length) go(pick(other)); }

@@ -5,6 +5,7 @@
 // - the service worker's offline list matches the files of the game
 // - English and Dutch have the same text keys
 // - JSON files parse, and nothing in the site uses an absolute path (the site lives in a sub-folder)
+// - the game uses none of ES2023's array calls (older tablets)
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -40,6 +41,13 @@ for (const f of src) if (!core.includes(f)) problems.push(`sw.js: ${f} is missin
 for (const f of ['index.html', 'about/index.html', 'about/nl/index.html', 'css/style.css', 'manifest.webmanifest', 'sw.js', ...src]) {
   const text = readFileSync(f, 'utf8');
   for (const m of text.matchAll(/(?:src|href)=["']\/[^/"']|url\(\s*["']?\/[^/]|(?:fetch|register|import)\(\s*["']\/[^/]|from\s+["']\/[^/]/g)) problems.push(`${f}: absolute path "${m[0]}" breaks when the site is served from a sub-folder`);
+}
+
+// ES2023's array calls: a tablet on Safari before 15.4 throws there (skill.js struggling() did, at every game's end, and
+// the ✕ could not close the table: the review of #216); a loop does the same
+for (const f of src) {
+  const text = readFileSync(f, 'utf8');
+  for (const m of text.matchAll(/\.(findLast|findLastIndex|toSorted|toReversed|toSpliced)\(|\b(?:Object|Map)\.groupBy\(/g)) problems.push(`${f}: "${m[0]}" is too new for older tablets (Safari before 15.4): use a loop`);
 }
 
 for (const f of ['manifest.webmanifest', 'package.json', 'version.json']) {

@@ -35,8 +35,10 @@
 //   end(T, r)  optional: something of its own at the end (counting out loud, a song); returns the extra seconds it needs
 //   endT(T)    optional (turns): how long its end shows before the menu, its feeling aside (else 3.6 s; memory: longer while
 //              his pairs are counted out loud)
-//   endGame(rec, r, {left}, T)  optional: move its level by the result (left: he walked away in the middle; T the table:
-//              memory and tic-tac-toe read the skill the game was played at, T.g.s)
+//   endGame(rec, r, {left, hold}, T)  optional: its own counts, and a turn game's level by the result (left: he walked away
+//              in the middle; hold: the table's level rule says this ending moves nothing, dino/skill.js `ending`; T the
+//              table: memory and tic-tac-toe read the skill the game was played at, T.g.s). Called once a game, from the
+//              table's _level (#181)
 //   markChanged(T)  optional: he tapped his badge for another mark; redraw his pieces already on the board (only before his
 //              first piece is down: then the mark locks, T.locked; T.placed() locks it at once, pass() at the end of his turn)
 //   stop(T)    optional: the game is put away (ended, left, the table closed): remove what it put outside T.board
@@ -47,7 +49,9 @@
 //              "His level"): { top, T(rung), E(rung), chance?(rung), stuck?, sweep?, start? }. The table picks the rung
 //              before start (T.rung) and moves his record after the end or a leave (save.games.lv[id]). start may be a
 //              function of save.games (the first rung from an older record); signs?(T) a game's own signs of random play
-//              (names; each counts as one more of skill.js's "two of"). A surface he smears (the dig's sand) carries
+//              (names; each counts as one more of skill.js's "two of"); pause(rung) the seconds a step may take before a
+//              pause's hint counts (#216); well(sig, T) → { v, ok } its "played well" number and threshold (#214: below it,
+//              no star, no growth, never a level up; notes/games/README.md). A surface he smears (the dig's sand) carries
 //              data-smear: its touches are play, never counted as taps.
 // What the table gives it (T): T.game, T.actor (the dinosaur), T.board, T.mine / T.theirs (the badges with their piles),
 // T.rnd(), T.after(s, fn) (dropped when the game ends), T.lookAt(el), T.lookAtHim(), T.point(el, then) (its footprint on it), T.nope(el) (a tap that cannot do

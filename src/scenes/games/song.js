@@ -32,6 +32,7 @@ const SETS = { 4: [0, 2, 3, 5], 6: [0, 1, 2, 3, 5, 6], 8: [0, 1, 2, 3, 4, 5, 6, 
 // the ladder (skill.md 3.1): [stones, the first tune's length]; when the stones go up, the tune gets one note shorter
 const LADDER = [[4, 2], [4, 3], [6, 2], [6, 3], [8, 3], [8, 4], [9, 4], [9, 5]];
 const PER_NOTE = { 4: 0.9, 6: 1.1, 8: 1.3, 9: 1.4 }; // s of his turn a note (the expected time: skill.md 2.4)
+const WELL_AFTER = 0.5; // played well (#214): at least this share of his notes right after the first tune he copied
 // the grids a count may take (the biggest stones win): [cols, rows]; a single row of 4 lies in a gentle zig-zag
 const GRIDS = { 4: [[4, 1], [2, 2]], 6: [[3, 2], [2, 3], [6, 1]], 8: [[4, 2], [2, 4]], 9: [[3, 3]] };
 const TUNES = 3; // tunes in a game
@@ -180,10 +181,11 @@ function tap(T, i, friend = false) {
   sing(T, i);
   T.lookAt(s);
   if (friend) log(T, 'help', i); else g.taps++; // (the friend's note is not one of his taps)
+  if (!friend && g.tunesDone > 0) { g.after[1]++; if (i === g.tune[g.pos]) g.after[0]++; } // (his notes once he has copied a tune: played well, #214)
   g.picked.push(colour(g, i));
   dots(T, g, g.picked.length, g.picked); // (the dot fills in the colour of the stone he picked, right or wrong)
   if (i === g.tune[g.pos]) {
-    g.pos++; if (friend) T.stepped(); else T.right(); // (the friend's note is not his right answer either, #210)
+    g.pos++; if (friend) T.stepped(); else T.right(s); // (the friend's note is not his right answer either, #210; s: a hint that showed this stone counts, #216)
     if (g.pos === g.tune.length) right(T);
     else { T.actor?.play('yes', true); log(T, 'yes'); } // (a small nod: "yes")
   } else wrong(T, i);
@@ -226,6 +228,11 @@ export default {
     // every note has 8 tries and 1 miss, and with only that 1 his level went up (the fourth review)
     adjust: (T, sig) => { if (T.g?.how === 'kind') { sig.noUp = true; sig.err = Math.max(sig.err, 3); } },
     chance: (r) => 1 / (LADDER[r] ?? LADDER[0])[0],
+    pause: (r) => 1.5 + PER_NOTE[(LADDER[r] ?? LADDER[0])[0]], // (s: to start his tune, as in T; the 20 s nudge always counts, #216)
+    // played well (#214): a tune copied (none: the kind end, owner: "no reward when getting it all wrong"), and at least
+    // half his notes right once he had copied one (WELL_AFTER). A random tapper copies a first tune of 2 in 4 stones by luck
+    // in 44 % of games (8 tries and a miss) but then gets about one note in four right (pt2/skill.md 2.6)
+    well: (sig, T) => { const g = T?.g, [r, n] = g?.after ?? [0, 0], v = g?.tunesDone ? (n ? r / n : 1) : 0; return { v, ok: v >= WELL_AFTER }; },
   },
 
   pic() {
@@ -244,7 +251,7 @@ export default {
 
   start(T) {
     const rung = Math.max(0, Math.min(LADDER.length - 1, T.rung ?? 0)), [n, L] = LADDER[rung];
-    const g = { id: ++games, rung, set: SETS[n], tune: [], pos: 0, phase: 'tune', tunesDone: 0, replays: 0, misses: 0, tries: 0, taps: 0, done: false, litN: [], picked: [], playN: 0, log: [] };
+    const g = { id: ++games, rung, set: SETS[n], tune: [], pos: 0, phase: 'tune', tunesDone: 0, replays: 0, misses: 0, tries: 0, taps: 0, after: [0, 0], done: false, litN: [], picked: [], playN: 0, log: [] };
     for (let k = 0; k < L; k++) g.tune.push(nextNote(T, g.tune, n));
     g.stones = g.set.map((si, i) => {
       const [c, , sym, sc] = STONES[si];

@@ -102,11 +102,11 @@ for (const seed of seeds()) {
     }
     until(() => T.state.phase === 'end' || T.state.phase === 'menu', 15);
     const sig = T.lastSig, lv = G.save.games.lv?.whois?.lv ?? 0, n = rungs.length;
-    Object.assign(r, { charades, hints: sig?.hints, n, y: sig?.y, lv0: r1(lv0), lv: r1(lv), done: sig?.done });
+    Object.assign(r, { charades, hints: sig?.hints, n, y: sig?.y, lv0: r1(lv0), lv: r1(lv), done: sig?.done, how: sig?.how });
     // (40 s of his active time since the last step: in the first round the look before the pictures counts too, about 1 s:
     // the table opens his turn as the game starts)
     const ladder = (s) => s.length === 4 && s.every((x, i) => x[1] === i + 1) && s[0][0] >= 37.5 && s[0][0] <= 41 && [15, 20, 25].every((g, i) => Math.abs(s[i + 1][0] - s[i][0] - g) < 0.6);
-    r.ok = !r.missing && r.rounds.length === 2 && r.rounds.every((x) => ladder(x.rungs) && x.helped && x.done && x.why.join() === 'stuck') && sig?.done && sig.hints === n + charades && sig.y <= 0 && lv <= lv0 + 1e-9;
+    r.ok = !r.missing && r.rounds.length === 2 && r.rounds.every((x) => ladder(x.rungs) && x.helped && x.done && x.why.join() === 'stuck') && sig?.done && sig.hints === n && sig.y <= 0 && lv <= lv0 + 1e-9;
     who.push(r);
   }
   // ---------------------------------------------------------------- the same without its last rung (a game without one)
@@ -136,8 +136,11 @@ check('the games table\'s hint ladder, never touched (tic-tac-toe): its last run
   ttt.length === seeds().length && ttt.every((x) => x.ok), ttt);
 check('the games table\'s hint ladder in a game alone (who is it), a child who keeps tapping but never picks: 40 s without a step, then 15, 20, 25 s: the friend picks the right picture with him; the next round the ladder comes again; the game ends',
   who.length === seeds().length && who.every((x) => x.ok), who);
-check('the level rule counts the rungs: each is a hint (with the friend\'s act-outs, all of the game\'s hints), so the helped game never moves him up',
-  who.length === seeds().length && who.every((x) => !x.missing && x.hints === x.n + x.charades && x.n >= 8 && x.y <= 0 && x.lv <= x.lv0 + 1e-9), who.map(({ seed, hints, n, charades, y, lv0, lv }) => ({ seed, hints, n, charades, y, lv0, lv })));
+// (#216: the friend's act-out shows the answer; while he keeps touching it waits for his pick, which never comes (the
+// friend's pick is not his): never a hint. #219 1b: the game the friend helped finish after he was stuck a minute and a
+// half steps down, as a leave while stuck would; never up)
+check('the level rule counts the rungs: each is a hint, the friend\'s act-outs he never answered with a pick are not (#216); the game it helped finish after he was stuck steps down (#219)',
+  who.length === seeds().length && who.every((x) => !x.missing && x.hints === x.n && x.charades >= 1 && x.n >= 8 && x.how === 'struggled' && x.y === -0.7 && x.lv <= x.lv0), who.map(({ seed, hints, n, charades, y, lv0, lv, how }) => ({ seed, hints, n, charades, y, lv0, lv, how })));
 check('the games table\'s hint ladder in a game without a last rung: 1, 2, 3, it ends 25 s after the third, and the next stuck stretch starts it again',
   bare.length === seeds().length && bare.every((x) => x.ok), bare);
 

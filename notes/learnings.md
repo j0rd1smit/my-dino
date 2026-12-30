@@ -3049,3 +3049,76 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - `allDone` used to mean "nothing to give now". With a track on a clock, "nothing now" and "nothing ever" differ: a park
   waiting for its next game is not done, and its stars must stop at one box's price meanwhile, or a later version (whose
   start trusts `allDone` to cut them) would pay a row of boxes.
+
+## Two babies, the last reviews: a gate checked once, and a harness step that updates the page once (#186, #220, 30 Dec 2026)
+
+- **A gate checked when something starts does not cover what happens while it runs.** `STAGE.travel` waiting for
+  `growing` stopped a trip from starting in the second before a growing-up show; the short review then found the half
+  second *inside* the trip (the iris, before the places swap) where a last bite of food still made a baby a kid with
+  nobody left to see it. The fix had to be where the state changes (`_addXp` caps a baby while `travelling`), not only
+  where the trip starts. When a fix adds a gate, ask what can still happen between the gate and the end of what it guards.
+- **`H.step(sec)` in tools/sim updates the HUD once, with the whole `sec`.** Anything in `hud.update` that counts calls
+  (the windows beckon on their 14th one-second turn, `_beckon`) gets one turn, not `sec` turns; a check after
+  `H.step(16)` saw no wiggle although the game was right. Wait for page-side things with `H.until` (it updates the HUD
+  every 8 frames), as the game's own frame loop does.
+- **The notes said "closed" before the review did.** The note for #220 was written with the first fix; the review
+  proved it only narrowed. Write "closed" once a reviewer has tried the race, or write what the fix covers.
+
+## One level rule for every ending: what the mutants and the slow tapper taught (#181, #216, #211, #214; 30 Dec 2026)
+
+- **A rule with two paths needs a test for each path alone.** "Struggled" is reached by "stuck at the end after a long
+  try" and by "a long try with a hint and little done". The first test (a minute touching the board, the hints) met
+  both, so a mutant that removed either survived. Two more cases (stuck before the first hint; two of five found after a
+  hint, not stuck at the end) killed them. Write the case that only one path can reach.
+- **A star rule needs a slow random tapper, not a fast one.** The table's random signs (rate, early, fast, darts) only
+  see fast taps; a tap every 2–3 s anywhere passes them all and, before #214, won the song, spot the difference and hide
+  and seek with a star. A test of "played well" drives one (seeded, its own dice) and allows the luck the numbers
+  leave (`level-rule.test.mjs` counts it and bounds it).
+- **"Never a hint" is checked where it starts, not where it ends.** With the pause rule a hint for a pause waits
+  (`_sig.pend`) and is dropped when he touches, so a first-time hand that wrongly called `T.hint('nudge')` left no hint
+  in a test where he taps soon after: both hand checks passed with the old code back. They now also check that nothing
+  is pending while the hand shows.
+- **A test that clicks memory's first card again and again never ends a game.** The calm player in a test has to
+  remember (turn a card still down, then its pair), or the game loops until the test's time runs out.
+
+## The level rule's two reviews: what they taught (#216, #214, #219; 30 Dec 2026)
+
+- **A hint is judged by what he did next, not by the clock alone.** The pause rule first asked only "was his pause long?",
+  so a child who waited 22 s for the glow and tapped the lit difference was "playing". A hint carries what it showed
+  (`T.hint('nudge', el)`); the next step decides: the right step on it took the help, any other step drops it.
+- **Every clock a game runs on its own is a clock he may not be there for.** The table dropped its own hints shown to
+  nobody, but the jigsaw's walk and hide and seek's peeks counted on their own clocks: a child called away came back to
+  "struggled". Any hint that shows while he does not touch is unseen until he touches, whoever gave it.
+- **A check of "nothing moves" must stand where something would move.** Tic-tac-toe left mid-game has no result (r is
+  null, so 0), and the staircase never moves on a 0: the 'wrong' and 'away' rows passed with `hold` broken. They now play
+  memory while behind (r < 0), where a missing `hold` steps the staircase down. Likewise the friend's step at a level of
+  2.4, where "finished with hints" would pull towards 2.
+- **"His steps" means his.** `placed()` counted the friend's card, mark and counter as his, so a child who never touched
+  memory and left behind after the friend's pair lost a game. A step the ladder's last rung did carries `friend`.
+- **Pin every threshold from both sides.** QUICK, LONG, PAUSE_X and the "half of T" in a long try survived a change of a
+  few seconds; a pure case just under and just over each (`tools/skill-sim.mjs`) kills them.
+- **Luck is a property of many games.** "A random tapper never moves up" failed at the 13th and 17th seed: three big
+  differences in five taps is a good game. The check that holds is over ten games in a row (under rung 1, at most 3 of
+  10 paid), with a small bound for one lucky game.
+
+## The level rule's pre-push reviews: what they taught (#216, #214, #219; 30 Dec 2026)
+
+- **"Unseen until he touches" was the wrong test; "until he steps" is the one.** A touch on his way back made a minute of
+  hints count, and a ✕ two seconds later read "struggled". And the rule held only while the game was not done: a game
+  the friend's step finished while he was away kept every hint, and `ending` called it too hard. Each hint now carries
+  whether he was there (`st`, `away` in the table's and hide and seek's events), and the end always drops the ones no
+  step of his followed (P1, P3, P6).
+- **A helped find that is not "the friend's step" still helps.** Hide and seek's pop-up ends a hider the same way, but
+  its peeks behind a fern were no hint, so nothing held the level: up a whole rung. Every way a game does a step for
+  him needs `noUp` (P8).
+- **A game's own "his or the friend's" line must be as strict as its star.** The jigsaw took the walked piece as his
+  after any drag of a fifth of a piece; a smear sideways paid the star. His own is now what his drag alone would have
+  snapped in (P4).
+- **A model's assumption must be checked in the real game.** skill-sim's quitter passed because the model said a
+  frustrated leave is always seen as struggling; the game's `struggling()` had no sign for "gave up right after a
+  mistake". A node check of the real game with that child failed; the fourth sign (QUIT) fixed it (the tests' review B).
+- **Mutants show which lines no check reaches.** Six survived whole files: `_took(null)` in `wrong()`, the hints at the
+  friend's step, the `friend` flag of tic-tac-toe and connect four, the act-out at 4 pictures, the song's pause, the
+  song's "after the first tune". Each now has a check that kills it; a note that claims a rule names the check.
+- **ES2023 calls break older tablets at the worst place.** `findLastIndex` ran at every game's end; on Safari before 15.4
+  it throws, and the ✕ could not close the table. `npm run check` now refuses `findLast`, `toSorted` and the like in `src`.

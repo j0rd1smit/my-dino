@@ -110,9 +110,16 @@ The rungs are the ladder above (0–6); which rung he plays is the table's: `ski
 it or after he leaves. The game reports, and the table measures the rest (README "His level and signals"):
 - `T.right()` a found one (the friend's pick at the ladder's last rung only `T.stepped()`: the ladder ends and the
   progress clock starts again, but it is not his right answer, as in spot the difference and the song: #210),
-  `T.wrong()` every wrong pick (a tap on a dimmed one only wiggles: not counted), `T.hint()` each
-  time the friend acts the mystery out (on its own after 8–12 s, or when he taps it), `T.progress(found, rounds)`. The
-  table's hint ladder counts each of its rungs as a hint (so a helped round never moves him up).
+  `T.wrong()` every wrong pick (a tap on a dimmed one only wiggles: not counted), `T.hint('nudge', picture)` when the
+  friend acts the mystery out, `T.progress(found, rounds)`. The act-out is a hint for a pause (#216, `pt2/skill.md` 2.5),
+  and comes at twice a round's look (`HESITATE` = PAUSE_X × `SKILL.pause`: 3 + 1.5 × pictures, so 15 s with 3 pictures,
+  18 s with 4; owner, #219 2b; until then 8 s, 12 s from level 3, and free below the pause): his look is that long, so it
+  counts. If he touched the table meanwhile it waits for his next pick: the right one took it (a hint, the review of #216
+  B1), a wrong one drops it, and so does the friend's pick (the tests' review of #216, D: else it counted at his next
+  long look). A pat on the friend neither counts nor drops it (#215). A child who looks 12 s (16 s with 4 pictures) and
+  picks the right one never sees it (both checked). The table's hint ladder counts each of its rungs as a hint (so a helped round never moves him
+  up), and a game the friend's pick helped finish never moves him up: down when he was stuck at its pick or at the end,
+  else nothing (#211 1c, #219 1b).
 - The skill spec (`whois-deal.js` `SKILL`): expected active seconds `rounds × (3 + 1.5 × pictures) + 20` (the dig's digging
   is active; 42.5 s at rung 0, 56 s at rung 6); mistakes allowed 2 for 3 rounds, 3 for 4 (about one wrong round in three is
   his level); **chance `2/(pictures + 1)`**: a blind tapper never taps a dimmed one twice, so with 3 pictures he is right on
@@ -128,9 +135,17 @@ it or after he leaves. The game reports, and the table measures the rest (README
   who knows them all and taps at once, never wrongly, is not (fast alone is one sign). The game's own answer to rushing is
   unchanged: the next look is 0.5 s longer (up to 1.8 s more) and the pictures then come one at a time with their names.
 - A game tapped at random still ends in the party, but pays no star and never moves him up (the table's rule, #180).
-- Leaving: the table's rule. Fewer than two picks: no information. Left within 30 s of a hint (an act-out, the nudge) or
-  three wrong picks: too hard (down). Left late (2 of 3 rounds found), not struggling: tired, this rung is kept as a cap for
-  a few days.
+  **Played well** (#214, `SKILL.well`): at most 2 wrong picks in 3 rounds, 3 in 4 (the mistakes allowed); more, the
+  party, no star, never up. A slow random picker stays within it in about 37 % of games (3 pictures, 3 rounds) and 14 %
+  (4 and 4): luck this game cannot tell from a good look. So a game with **any wrong pick never moves him up**
+  (`SKILL.adjust` sets `noUp`; the pre-push review of #216, P5: a slow random picker moved up in 6 of 24 games, one wrong
+  pick +0.38); the star stays as above. Ten games in a row of a slow random picker from a new record: only a game with
+  every first pick right moves him up, and he stays under rung 2 (`tools/sim/whois-rules.test.mjs`).
+- Leaving: the table's rule (`skill.js` `ending`, #216). Within 10 s or fewer than two picks: the wrong game, nothing.
+  Left within 30 s of a hint that counted (the act-out, the nudge) with no right pick after it, three wrong picks, or
+  within 10 s of a wrong pick with no right one since (he gave up on it: `skill.js` QUIT): too hard (down).
+  Left late (2 of 3 rounds found), not struggling: tired, nothing moves but this rung is kept as a cap for a few days;
+  earlier, not struggling: bored, nothing moves. Put away untouched or the night: called away, nothing.
 - `save.games.whois` keeps only `{ played, calm, last }` (and wave 1's `level`, read once for the first rung).
 - `tools/whois-sim.mjs` (in `npm run check`, under a second) plays 300 runs × 30 games (3 a day) per simulated child through
   skill.js's pick/adapt/randomTapping with the game's real deal, spec and rushing sign, modelling the table's signals (the
@@ -145,20 +160,20 @@ it or after he leaves. The game reports, and the table measures the rest (README
 
 ## The friend's job
 1. It calls at the start of every round; the mystery answers, muffled.
-2. **Charades:** after 8 s without a pick once the pictures are all there (12 s from level 3), once a round on its own,
-   or whenever he taps it once the pictures are there (at most every 2.5 s; before that a tap is its hello), it acts out
+2. **Charades:** after twice a round's look without a pick once the pictures are all there (15 s with 3 pictures, 18 s
+   with 4; #219: until then 8 s, 12 s from level 3), once a round, on its own (a tap on it is a pat: item 4), it acts out
    the mystery's family: big meat-eaters `roar`; horned faces `huff` (a stamp and a shake); long necks `stretch` (new: the
    head up high, a slow sway); armour `swish` (new: the tail up, swinging side to side; at the table the body swings a
    quarter as far and the tail sweeps on its own, so a long neck's head stays in its column: #200, playtest-3.md); crests a honk (`ooh` and its call);
    the dome `bonk`; the small two-legged ones two `hop`s; Therizinosaurus `wave` (the long claws). At level 0 that gives it
-   away (he waited 8 s); later it narrows three to two; at level 4 it says only "a crested one". The two new emotes are one
+   away (he waited 15 s); later it narrows three to two; at level 4 it says only "a crested one". The two new emotes are one
    delimited block in `src/dino/emotes.js`.
 3. It digs along in the dig, looks where he should look after a wrong pick, cheers the right one, "it's me!".
 4. A tap on the friend is a pat, as in every game: the table's giggle (`tapScene`), never a hint. It used to mean "help
    me" (the game's `tapDino(T)` hook acted the mystery out and counted a hint), so a child who patted his dinosaur never
    levelled up. The owner (30 Dec 2026, #215): "Patting the dino should not give a hint. A 3 year old will not understand
    it … because we will want to pet the dino during the game." His help comes unasked: the act-out when he hesitates
-   (8 s), then the table's hint ladder. A light-bulb button for help is the owner's fallback, only if a play test shows
+   (15 s, 18 s with 4 pictures: #219), then the table's hint ladder. A light-bulb button for help is the owner's fallback, only if a play test shows
    he waits too long. A pat during the act-out waits for it to end (`charade()` holds the table's `waveT` 2.3 s): the
    giggle used to cut his clue short while it still counted as a hint (review of #181).
 
@@ -203,7 +218,8 @@ Not a picture and not a 3-D render: it is drawn in 2-D from the species' own sha
 - One game with the dig as the last round, or two games on one engine (the round kinds are data: two menu entries with a
   kind filter would do it)?
 - The wrong one's own shadow in the corner after a wrong pick: a help, or too much?
-- The friend acting out on its own after 8 s and on a tap: both, or only on a tap?
+- The friend acting out on its own after 8 s and on a tap: both, or only on a tap? (Answered: on its own only, a tap is a
+  pat, #215; at twice a round's look, #219.)
 - "On its back, legs up" in the dig (level 4+): funny or confusing?
 - The peek is grey in the shade (colour would match the pictures' colours): does it read as "hiding"?
 - Is 3 rounds the right length (about 1.5 minutes with the dig)?

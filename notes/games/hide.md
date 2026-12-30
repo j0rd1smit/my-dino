@@ -154,8 +154,18 @@ alone (`save.games.lv.hide`; an old save's `save.games.hide.level` is where he s
   not seeking, a fast first tap after the light), or this game's own: most taps on the bare grass in a fast burst (> 6
   in 3 s, > 60 % of the taps). Random never moves him up.
 - Why it ended: `'finished'` (three rounds), `'x'`, `'sweep'` (2½ minutes without a tap; a minute until play test 3), `'long'` (five minutes in all),
-  `'night'` (no information). Struggling just before (a peek, three wrong spots, or no find for 30 s, in the last 30 s of
-  active time) makes a leave "too hard" (−0.7); left early (fewer than two taps that count) says nothing.
+  `'night'`. How (`skill.js` `ending`, #216, `pt2/skill.md` 2.5): the sweep and the night are "called away" (nothing
+  moves; until 30 Dec 2026 a sweep after a hint read as too hard); struggling just before (a peek with no find after
+  it, three wrong spots, or no find for 30 s, in the last 30 s of active time) makes a leave "too hard" (−0.7); left
+  early (within 10 s, or fewer than two taps that count) or bored says nothing. Peeks shown while he taps (under 15 s since his
+  last tap) count; peeks from an untouched stretch (15 s or more) count only once he searches again (a find, a wrong spot, the
+  grass; a tap on one found already is no search): the ✕ after such a stretch, or the last one popping up and ending the
+  game while he is away, counts none of them (the reviews of #216, B2, P3, P6).
+- **Played well** (#214, `hide.js` `well`): at least half the hiders found himself (not popped up) at 4 taps a find at
+  most (a tap on one found already makes it glad: no search, not counted; the review of #214, B4). Below it: never up, and `sig.star` false. Hide and seek pays no star yet (below), so today it only holds the level;
+  the pop-ups are not "the friend's step" (#211 1c), but a game where one popped up never moves him up (`noUp`, as the
+  friend's step: its peeks may have been hidden behind a fern, so no hint held it; one moved him up a whole rung, the
+  pre-push review of #216, P8); down still when he struggled. An owner question (the coordinator's report, 30 Dec 2026).
 - The last game's signals: `game.table.lastSig` (and `HideSeek.lastSig`), as for the table's games.
 A little one far away shows more than that (see "never fewer pixels" below).
 
