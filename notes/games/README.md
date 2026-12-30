@@ -216,6 +216,7 @@ Not built yet (skill.md): the dev panel and log, "played again at once", the opp
 - [review-ux.md](review-ux.md), [review-design.md](review-design.md): the UX and game-design reviews of the first build.
   Their "fix now" points are in; the rest is below.
 - `sim/`: the critic's simulations.
+- [rewards.md](rewards.md): what the games pay, stars and growth together (#217, a proposal waiting for the owner).
 
 ## Release plan (owner, 28 Dec 2026, after the first play test of the lab)
 - **Nothing goes into the real game until the owner has tried it in the lab** (owner, 28 Dec 2026), each game on its own.
