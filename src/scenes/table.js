@@ -28,7 +28,7 @@ const loadLab = () => (labLoad ??= import('./games/index.js').then((m) => { LAB_
 
 const V3 = THREE.Vector3;
 /** Each game's first-time hand (its coach skill), learned at once for a child who played the game before it came. */
-const OLD_HANDS = { memory: 'card', ttt: 'square', song: 'song', spotdiff: 'spot' };
+const OLD_HANDS = { memory: 'card', ttt: 'square', song: 'song', spotdiff: 'spot', jigsaw: 'jigsaw' };
 const GAMES = ['memory', 'ttt']; // (the order never changes: a child who cannot read finds things by where they are); then the lab's own games (games/index.js)
 // The menu's order: the games against the dinosaur first (memory, tic-tac-toe, then the lab's turns: true games), then
 // the ones he plays alone, then the ones that leave the table for the park (hide and seek), each kind in games/index.js's

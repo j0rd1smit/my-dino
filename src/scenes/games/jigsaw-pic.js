@@ -70,7 +70,7 @@ function make(pool, side, seed) {
 // ------------------------------------------------------------------ the dinosaurs: posed 3-D models, rendered flat
 const sprites = new Map(); // (a few, reused: the same dinosaur in the same pose is drawn once)
 function sprite(icons, d) {
-  const key = `${d.sp}:${d.seed}:${d.stage}:${d.pose}:${d.outfit ? Object.values(d.outfit).join(',') : ''}`;
+  const key = `${d.sp}:${d.seed}:${d.stage}:${d.pose}:${d.outfit ? Object.values(d.outfit).filter(Boolean).join(',') : ''}`; // (what it wears, not its empty slots: two keys for one look would read as a stale copy)
   if (sprites.has(key)) return sprites.get(key);
   let out = null;
   try {
@@ -81,9 +81,18 @@ function sprite(icons, d) {
     for (let i = 0; i < 90; i++) m.labUpdate(d.pose, i / 60, 1 / 60);
     // (the renderer drawn at 400 px for it, as whois-pics does: the icons' own 192 px stretched looked blurry, review 2)
     icons._init(); const R = icons.renderer, n0 = icons.size; R.setSize(400, 400, false);
-    let cv; try { cv = icons.snapshot(m.group, { dir: [0.2, 0.18, 1], margin: 1.02, size: 400 }); } finally { R.setSize(n0, n0, false); }
+    // (under a key of its own, as the icons' cache draws: the snapshot's stale-picture guard compares it with the last
+    // picture, and a stale or empty copy is drawn once more, then left out; #183: a stale copy could show the wrong dinosaur)
+    let cv = null; const k0 = icons._key;
+    try {
+      for (let k = 0; k < 2 && !cv; k++) {
+        icons.failed = false; icons._key = 'jigsaw:' + key;
+        try { cv = icons.snapshot(m.group, { dir: [0.2, 0.18, 1], margin: 1.02, size: 400 }); } finally { icons._key = k0; }
+        if (icons.failed) cv = null;
+      }
+    } finally { R.setSize(n0, n0, false); }
     m.dispose();
-    out = trim(cv);
+    out = cv && trim(cv);
   } catch (e) { console.warn('jigsaw: a dinosaur not drawn', e); }
   if (sprites.size > 24) sprites.delete(sprites.keys().next().value);
   if (out) sprites.set(key, out);

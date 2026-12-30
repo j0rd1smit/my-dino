@@ -2813,3 +2813,17 @@ window. Step a second or two after such a setup before reading a "nothing came y
   and `opacity: 1`, as whois-rules does for the dig. Without the opacity the hand silently never came.
 - **A hint that counts as a step can break an older test** (#192): the dig opened by the friend's pawful now resets the
   stuck clock, so a test that waited for the stuck ladder in a dig round had to force a quick round first.
+
+## A resize is a mid-game event, not a start-up one (#201, review pt3 J4 and H1, 29 Dec 2026)
+
+Two games planned for the screen's shape once and kept that plan when it changed: the jigsaw re-laid its pieces with
+no floor under their size (a phone's address bar alone took a 5 × 5 from 45 to 41 px, under the 44 px rule), and hide
+and seek kept every hider where it was hidden for the old camera (a phone turned upright: two of four off the picture,
+nothing of them showing). Both were cheap to find in node: `resize(H, w, h)` from tools/sim/lib-story.mjs mid-game, then
+measure. Ask of every plan made "for this screen" what happens when the screen changes under it (a phone's address bar
+counts: it changes the height in the middle of play). After a resize in node, **the harness's `H.xy` and `H.spotOn` still
+project for the first size** (it keeps its own width and height): a test that taps after a resize projects with the
+game's camera and the new size itself (hide.test.mjs part 9).
+Also from #201: **a "busy" flag that makes a piece ignore a finger is a stuck child waiting to happen**; the jigsaw's
+`sliding` was one. Let the finger win, and give each animation its own number so the end of a cut-short one cannot
+cut short the next.

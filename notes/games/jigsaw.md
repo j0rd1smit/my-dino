@@ -40,6 +40,16 @@ of the plan in `README.md`).
   - on the frame anywhere else, half on the frame, or on another loose piece: it slides to the nearest free cell (a
     soft whoosh, no failure sound): wrong pieces never cover the faint picture or each other;
   - anywhere else on the table: it stays where he put it (a soft plop), pulled fully onto the board.
+- **The first games show how** (#196, as who is it's dig): 2 s into a game the coach's hand glides from a loose piece
+  to its place (the piece the hints point at, else one that fits next to pieces already in; coach skill `jigsaw`,
+  default gaps 1.5, 8, 15, 25, 40 s, prio 90), and goes when his finger takes a piece. A piece he **drags** into its
+  place counts for the lesson (`coach.done('jigsaw')`); one the friend walked over that he only tapped in does not.
+  Learned after two: no hand any more, in any game (the grown-ups' "show the hints again" brings it back).
+- **A sliding piece can be caught** (#201, review pt3 J3: the finger used to be ignored): a finger on a piece that is
+  sliding (off the frame, or walked over by the friend) takes it where it is drawn at that moment (`slidAt`: the slide's
+  ease-in-out on the game's clock), and it is dropped as any other piece; only tapped, it goes on to where it was sliding
+  (no mistake, never left half on the frame). Every slide has its own number, so the end of a caught slide does not cut
+  a later one short.
 - **Stuck** (owner: "45 s and no action"): **the table's progress clock** (`skill.stuck: 45`: active seconds since the
   last `T.right()`, also while he moves pieces about; it replaced the jigsaw's own 45 s clock in wave 2, which did the
   same in game time). At **45 s** the piece that fits best (next to pieces already in, else a
@@ -61,7 +71,10 @@ A picture is a recipe (`recipe()`), drawn on an 800 px canvas (`draw()`):
   (three in ten) a baby. **In a pose**: happy, roar, sit, bow, jump (drawn in the air), eat, walk, sleep (with sleep
   bubbles), trumpet, stomp, sit up, look or paw, facing left or right. Each is a real `DinoModel` posed with
   `labUpdate(pose)` and rendered at 400 px by the icon renderer (`icons.snapshot`), trimmed to its drawn pixels
-  (`m.blinkT = 99`: never caught mid-blink); kept in a small cache.
+  (`m.blinkT = 99`: never caught mid-blink); kept in a small cache. Each render runs under a key of its own
+  (`icons._key = 'jigsaw:…'`), so the icons' stale-picture guard compares it with the last picture; a copy it turns
+  down (stale or empty) is drawn once more, then the dinosaur is left out rather than drawn wrong (#183: these renders
+  skipped the guard).
 - **a place**: the park's six themes (`THEMES`: their sky, far hills, hills, ground, plants and flowers; the sea on the
   beach and the island, a smoking volcano where the place has one, snowy pines in the snow);
 - **a time of day**: day (twice as likely), morning, evening (a big low sun, everything warmer), night (stars, a moon,
@@ -113,7 +126,11 @@ Measured (28 Dec 2026, today's table with the badges): a phone in landscape (boa
 6 × 6 at 58 px. On the bigger boards of the table for games he plays alone (table-ux.md §1: phone 578 × 371, tablet
 776 × 779), the same rule gives 5 × 5 on a phone and 6 × 6 on a tablet (a smoke step checks `_choose` at those sizes).
 The size is chosen once, when the puzzle starts; turning the screen in the middle keeps the pieces in, redraws them at
-the new size and lays the loose ones out again.
+the new size and lays the loose ones out again (`replan`), **never below 44 px** (or the start's size, if that was
+less): where the new board has too few cells at that size the loose pieces' cells overlap (`lay.tight`) rather than
+the pieces shrink (#201, review pt3 J4, reproduced in node: a 5 × 5 at 45 px on an 844 × 390 phone went to 41 px when
+the address bar came in (844 × 340), 37 px at 667 × 375 and 40 px upright; a tablet's 6 × 6 at 67 px went to 36 px on a
+phone; now 44 px each time, and back to 45 / 67 px on the first size).
 
 ## What to look at in the next play test
 - Are the pictures varied enough, and is a picture with two or three dinosaurs fun or too busy at 16?

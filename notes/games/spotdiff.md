@@ -123,7 +123,7 @@ cannot be told from a good one and pays: up to about 6 % of random games at rung
 **The first-time hand is help:** a game in which it showed is a helped game (no level up; the star is paid as for any
 game not tapped at random). A child who played spot the difference before the hand came has it learned at his first
 game after the update, so it never shows for him (`table.js` `_oldHands`, once a save: `games.hands`; the same for
-memory's card, tic-tac-toe's square and the song; the review of #195 saw an old player's level held at 5.00).
+memory's card, tic-tac-toe's square, the song and the jigsaw; the review of #195 saw an old player's level held at 5.00).
 
 **Not built (the levels work, #189; owner's decision):** the rest of #194's ideas for a wider range from easy to hard:
 smaller hit circles on the higher rungs (the 64 px floor matters only at rung 0), wrong taps counted towards something a

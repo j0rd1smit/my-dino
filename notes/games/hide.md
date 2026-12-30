@@ -31,6 +31,9 @@ the measuring and the game). Tests: `tools/sim/hide.test.mjs` (the rules in node
 - **Nobody gets stuck** (owner's play test 3: "stuck behind rocks"): one walking or running somewhere that has not come
   0.25 m nearer in 1.5 s hops there with a puff and does what it was going to do (`_unstick`; an emote that holds it
   still on purpose is not being stuck; it stops dead where it lands, no slide).
+- **A whole hand finds one at most** (#183): fingers landing within 150 ms of each other (as at the games table) are a
+  palm; the first finger counts, the others answer with a soft boop and find nobody, no wrong spot (heard on the window
+  before the game hands the finger to `tap()`; each finger used to be a tap and find its hider).
 - **His taps** (every tap answers): on a hider's visible bit, or anywhere on the picture of the spot it is behind:
   **found** — it stands up with a hop and a chirp ("boo!"), stars and sparkles, a giggle, then runs home to its place in
   the row; its face in the strip lights up. **The first one found helps him look** (the helper): it looks where he taps,
@@ -75,7 +78,9 @@ the measuring and the game). Tests: `tools/sim/hide.test.mjs` (the rules in node
   on forever"): after the third, a bigger party and everyone goes back to playing. Five minutes in all also ends it kindly.
 - **Leaving**: the red ✕, or 2½ minutes without a tap: whoever is still hidden stands up, waves and giggles, the ones
   already home wave, and after about 2 s everything is as before (the dinosaurs free and walking back inside the fence, the props gone,
-  mode `'play'`). Night ends it at once.
+  mode `'play'`). Night ends it at once. One that hid farther out than a dinosaur may walk back from (`WATCH_OUT`,
+  2.5 m past the fence) first walks to that line, still the game's, and the game lets go once it is there (5 s at most:
+  `_walkIn`; #183: let go out there, the fence slid it in at up to 18 times walking speed).
 
 ## His level: the shared rule (wave 2, 28 Dec 2026)
 **Everybody hides, every round** (owner's play test 2: "sometimes not all dinos hide, that feels strange"; since play
@@ -251,3 +256,14 @@ smallest babies** (a baby Velociraptor, 0.73 m): a tail tip of 20–30 px; only 
 He liked hiders at the very edge of the screen, but none may lie under the ✕ (top right). `inView` keeps spots out of
 the ✕'s rectangle (it used to guard the top *left*, where the ✕ was before #133), and `_hide` skips a place where any
 corner of the hider's box lands under the ✕ or its middle is off the picture (`covered()`; the smoke checks every hider).
+With no spot that hides it the hider lies down in plain sight in front of a free spot, or where it stands: the first of
+those not under the ✕ (#183: this way out had no ✕ check). The long peek with a wave (the ladder's fourth step) is
+checked in node every frame against the ✕ as css/style.css places it (part 12; also with a ✕ three times its size,
+since nobody hides near the real one in the test parks).
+**The screen turning mid-round** (#201, review pt3 H1: the spots were chosen for the camera's shape at hide time): when
+the world's view changes size the camera snaps to the new park view (`_snapCam`, as at the start, no 1.3 s glide) and
+every hider still hidden is measured again (`_resized` → `_recheck`, one a frame): one now covered (under the ✕ or the
+strip, middle off the picture) or showing nothing is placed again behind a spot (twice at most per hider per change),
+also while he seeks (the picture jumped anyway). Before, in node: a tablet turned upright left a hider's middle at
+−1.04 (off the left edge), a phone turned upright two at −1.86 and −2.12 with nothing of them showing; he could not
+find them but by the hints. `tools/sim/hide.test.mjs` part 9.
