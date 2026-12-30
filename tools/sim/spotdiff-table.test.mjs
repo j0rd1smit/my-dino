@@ -23,10 +23,11 @@ const r1 = (x) => +(+x).toFixed(1);
 /**
  * The lab's park (the browser's labPage): the test flags, no meter, no wishes, no games of their own, no tricks to learn;
  * the table open with the T. rex (id 1) at its menu, the lab's games loaded. lv: his spot the difference record
- * (save.games.lv.spotdiff) before the table opens. → the harness handles and T, or null (said why).
+ * (save.games.lv.spotdiff) before the table opens, of this ladder (old: as it is, a record of the ladder before #194 has
+ * no version). → the harness handles and T, or null (said why).
  */
-async function labTable(seed, { w = 1180, h = 820, lv = null } = {}) {
-  const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS, edit: lv ? (s) => { s.games = { ...(s.games ?? {}), lv: { spotdiff: { v: SD.skill.v, ...lv } } }; } : null }); // (v: a record of this ladder, not mapped from the one before #194)
+async function labTable(seed, { w = 1180, h = 820, lv = null, old = false } = {}) {
+  const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS, edit: lv ? (s) => { s.games = { ...(s.games ?? {}), lv: { spotdiff: old ? lv : { v: SD.skill.v, ...lv } } }; } : null }); // (v: a record of this ladder, not mapped from the one before #194)
   const { G } = H;
   G._checkMeter = () => {}; G.wishes.off = true; G.together.off = true;
   for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
@@ -222,6 +223,29 @@ const TOP = M.RUNGS.length - 1;
   }
   check('spot the difference: the calm-down comes on the third puff at a new spot within 2 s, not the second; a tap while the pictures rest finds nothing and is a try; then his turn again; three puffs over more than 2 s, or pats on one spot, never rest them (#194)',
     row.free >= 8 && row.two === false && row.three === true && row.busy === true && row.restTap === 'rest' && row.restFind === false && row.over === true && row.slow === false && row.pats === false && row.rests === 1, row);
+}
+
+// ------------------------------------------------------------------ an old level at the table (#189 step 6, the review)
+// (the table hands the game's own ladder to skill.js clean: an old record, with no version, opens one rung up on the
+// longer ladder, where the same paintings are, and says its version from then on; a new record says it at once. Every
+// other record here carries the version, so without this a table that forgot the ladder would pass: old players would
+// get the new floor of two big ones again)
+{
+  const rows = [];
+  for (const old of [true, false]) {
+    const H = await labTable(SEEDS[0], old ? { old: true, lv: { lv: 3, sd: 0.5, last: 3, ys: [], n: 9 } } : {});
+    if (!H) { rows.push({ old, missing: 'table' }); continue; }
+    const { G, T } = H;
+    T.start('spotdiff');
+    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { rows.push({ old, missing: 'game' }); await H.close(); continue; }
+    const r = G.save.games.lv.spotdiff;
+    rows.push({ old, lv: r.lv, last: r.last, v: r.v, rung: T.rung, explore: T.explore, played: lab(T).rung });
+    T.showMenu?.();
+    await H.close();
+  }
+  const [o, n] = rows;
+  check('spot the difference: an old level (no version) opens one rung up on the longer ladder at the table, with its paintings, and says its version from then on; a new one says it at once (#189, #194)',
+    o?.lv === 4 && o.last === 4 && o.v === SD.skill.v && (o.explore || (o.rung === 4 && o.played === 4)) && n?.v === SD.skill.v && n.lv === 0, rows);
 }
 
 // ------------------------------------------------------------------ the first game, on a tablet (one game a seed)

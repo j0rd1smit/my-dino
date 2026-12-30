@@ -328,7 +328,11 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   that grew maps an older version's level onto itself, `skill.js` `clean`; null for the first ladder, trailing nulls
   dropped, left out when every one is: a level arrives with the version it was sent in, so a new copy's level is not
   mapped twice, and an old copy's link, with none, is mapped once. An older copy given a new link reads the level as
-  its own ladder's rung: a little harder there). An older cached copy of the game (from before the release: #191 and #189 step 4 went
+  its own ladder's rung: a little harder there, and it keeps the level without its version, so when that tablet
+  later takes the new copy the level is mapped a second time (the review of 30 Dec 2026: one rung too hard for spot the
+  difference, which his next games undo; a table that spreads the rungs wider, as who is it's would, makes it more).
+  A known limit: it needs a link opened on a tablet with an old copy cached, and a fix would send the levels in the
+  first ladder's scale with the exact level and its version in the fifth part). An older cached copy of the game (from before the release: #191 and #189 step 4 went
   out together) keeps a `{ v: 2, lo }` record it is given (its `cleanGames` copies plain data), and opens the games
   table only in a test slot (its `Game.labOn` needs `?try` or `?slot`, a slot with a save of its own): in his park it
   never plays a game, so it can never rebuild an `{ s, … }` record there (checked in its code, 30 Dec 2026))]`

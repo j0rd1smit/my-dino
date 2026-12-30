@@ -602,7 +602,7 @@ function linkExtra(save) {
   while (lv.length && lv.at(-1) == null) lv.pop();
   const well = LEVEL_IDS.map((k) => { const n = G.well?.[k]; return typeof n === 'number' && Number.isFinite(n) && n >= 1 ? Math.min(WELL_LINK, Math.floor(n)) : 0; });
   while (well.length && !well.at(-1)) well.pop();
-  const vs = lv.map((x, i) => { const v = G.lv?.[LEVEL_IDS[i]]?.v; return x != null && !(LEVEL_IDS[i] in TOPS) && Number.isInteger(v) && v > 1 ? v : null; });
+  const vs = lv.map((x, i) => { const v = G.lv?.[LEVEL_IDS[i]]?.v; return x != null && !(LEVEL_IDS[i] in TOPS) && Number.isInteger(v) && v > 1 && v < 100 ? v : null; }); // (as fromExtra takes them)
   while (vs.length && vs.at(-1) == null) vs.pop();
   const babies = save.twoBabies === true ? 1 : 0, mark = MARK_IDS.indexOf(G.mark);
   const out = [babies, lv, Math.max(0, mark), well, vs];
