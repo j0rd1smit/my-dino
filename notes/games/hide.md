@@ -155,11 +155,12 @@ alone (`save.games.lv.hide`; an old save's `save.games.hide.level` is where he s
   in 3 s, > 60 % of the taps). Random never moves him up.
 - Why it ended: `'finished'` (three rounds), `'x'`, `'sweep'` (2½ minutes without a tap; a minute until play test 3), `'long'` (five minutes in all),
   `'night'`. How (`skill.js` `ending`, #216, `pt2/skill.md` 2.5): the sweep and the night are "called away" (nothing
-  moves; until 30 Dec 2026 a sweep after a hint read as too hard); struggling just before (a peek, three wrong spots, or
-  no find for 30 s, in the last 30 s of active time) makes a leave "too hard" (−0.7); left early (within 10 s, or fewer
-  than two taps that count) or bored says nothing.
+  moves; until 30 Dec 2026 a sweep after a hint read as too hard); struggling just before (a peek with no find after
+  it, three wrong spots, or no find for 30 s, in the last 30 s of active time) makes a leave "too hard" (−0.7); left
+  early (within 10 s, or fewer than two taps that count) or bored says nothing. Peeks shown while he does not touch are
+  unseen until he taps: the ✕ after a stretch he never came back from counts none of them (the review of #216, B2).
 - **Played well** (#214, `hide.js` `well`): at least half the hiders found himself (not popped up) at 4 taps a find at
-  most. Below it: never up, and `sig.star` false. Hide and seek pays no star yet (below), so today it only holds the level;
+  most (a tap on one found already makes it glad: no search, not counted; the review of #214, B4). Below it: never up, and `sig.star` false. Hide and seek pays no star yet (below), so today it only holds the level;
   the pop-ups are not "the friend's step" (#211 1c): a game where some popped up still counts for his level as before
   (their hints: never up; down when he struggled). An owner question (the coordinator's report, 30 Dec 2026).
 - The last game's signals: `game.table.lastSig` (and `HideSeek.lastSig`), as for the table's games.

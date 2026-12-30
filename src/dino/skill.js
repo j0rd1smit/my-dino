@@ -98,7 +98,8 @@ export const PAUSE_X = 2; // a hint for a pause (the idle nudge) counts once the
  *                'struggled' when he was stuck before its step (tooHard then: sig.helpStruggled) or at the end (owner, #219 1b)
  *   'away'       called away: put away untouched (the sweep) or the night came: no change
  *   'struggled'  stuck when he left (a hint, three wrong, no step for 30 s: struggling()), or a long try with hints and
- *                little done; a turn game left while behind: a step down, also with fewer than two steps
+ *                little done, or a turn game left while behind: a step down, also with fewer than two steps (a turn
+ *                game's staircase moves on its result: a loss when he was behind, nothing when not, opponent.js endGame)
  *   'wrong'      the wrong game: left within QUICK s or before his second step: no change (a turn game: QUICK s of the
  *                game's time, sig.span, the dinosaur's turns too; his own turns alone are seconds, #216's review D3)
  *   'tired'      left near the end, not stuck: no change, but not longer for three days (the cap)

@@ -3019,3 +3019,23 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   is pending while the hand shows.
 - **A test that clicks memory's first card again and again never ends a game.** The calm player in a test has to
   remember (turn a card still down, then its pair), or the game loops until the test's time runs out.
+
+## The level rule's two reviews: what they taught (#216, #214, #219; 30 Dec 2026)
+
+- **A hint is judged by what he did next, not by the clock alone.** The pause rule first asked only "was his pause long?",
+  so a child who waited 22 s for the glow and tapped the lit difference was "playing". A hint carries what it showed
+  (`T.hint('nudge', el)`); the next step decides: the right step on it took the help, any other step drops it.
+- **Every clock a game runs on its own is a clock he may not be there for.** The table dropped its own hints shown to
+  nobody, but the jigsaw's walk and hide and seek's peeks counted on their own clocks: a child called away came back to
+  "struggled". Any hint that shows while he does not touch is unseen until he touches, whoever gave it.
+- **A check of "nothing moves" must stand where something would move.** Tic-tac-toe left mid-game has no result (r is
+  null, so 0), and the staircase never moves on a 0: the 'wrong' and 'away' rows passed with `hold` broken. They now play
+  memory while behind (r < 0), where a missing `hold` steps the staircase down. Likewise the friend's step at a level of
+  2.4, where "finished with hints" would pull towards 2.
+- **"His steps" means his.** `placed()` counted the friend's card, mark and counter as his, so a child who never touched
+  memory and left behind after the friend's pair lost a game. A step the ladder's last rung did carries `friend`.
+- **Pin every threshold from both sides.** QUICK, LONG, PAUSE_X and the "half of T" in a long try survived a change of a
+  few seconds; a pure case just under and just over each (`tools/skill-sim.mjs`) kills them.
+- **Luck is a property of many games.** "A random tapper never moves up" failed at the 13th and 17th seed: three big
+  differences in five taps is a good game. The check that holds is over ten games in a row (under rung 1, at most 3 of
+  10 paid), with a small bound for one lucky game.
