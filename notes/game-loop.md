@@ -479,6 +479,12 @@ box 84 at 561, the island (box 86) at 581, box 90 and "every gift unlocked" at *
 and 14 hatched at 478, 573 and 652; later sights 10–13 at 565, 618, 683 and 748. Longest stretch without an event
 46 min (was 63), 48 of 156 five-minute sessions without one (was 57).
 
+Measured again on 30 December 2026 (the same 90 gifts, one run, `node tools/pace.mjs 700 1 keen`): box 60 at 341, box 72
+at 436, box 84 at 551, the island at 568, box 90 and "every gift unlocked" at **603** (10 hours); dinosaur 14 hatched at
+567; later sights 10–12 at 572, 629 and 691. Longest stretch without an event 63 min, 37 five-minute sessions without one
+(all after the last gift). Two runs, 603 and 628 minutes: the 10-hour target of #112 is reached, and #112 is closed. More content
+makes it longer still: whether it should is the owner's call.
+
 **Standing toys keep out of each other** (review, 26 December 2026). A toy out of the pocket or put down by hand keeps
 off the sandpit, seesaw, sprinkler, hoop, pins and ball pit as well as the decorations (`Items._standing`, only when a
 toy itself is placed: dinosaurs still run into them). In a big park they never overlap now (40 tries, before 14–28); a

@@ -12,7 +12,7 @@
 // first time (until he has found two: the coach's skill 'spot', #196), after LOOK s of looking without a find, the
 // pointing hand taps gently on one difference ("tap where they differ").
 import { SPECIES_IDS } from '../../dino/species.js';
-import { deal, prepare, draw, spot, RUNGS, RECENT, ASPECT } from './spotdiff-pic.js';
+import { deal, prepare, drawn, draw, spot, RUNGS, RECENT, ASPECT } from './spotdiff-pic.js';
 
 const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 
@@ -150,10 +150,11 @@ export default {
 
   start(T, rec) {
     const rung = Math.max(0, Math.min(RUNGS.length - 1, T.rung ?? 0));
-    const scene = deal(rung, pool(T), rec.pics, T.rnd);
+    let scene = deal(rung, pool(T), rec.pics, T.rnd);
+    prepare(scene, T.game.icons);
+    if (!drawn(scene)) { scene = deal(rung, [], rec.pics, T.rnd); prepare(scene, T.game.icons); } // (a dinosaur not drawn: a painting without any, never a difference he cannot see)
     if (scene.rung != null) T.rung = scene.rung; // (no place had a painting for his rung: the lower one played is the one scored, as the jigsaw's smaller board)
     rec.pics = [...rec.pics, scene.sig].slice(-RECENT);
-    prepare(scene, T.game.icons);
     const g = { id: ++games, rec, rung: scene.rung ?? rung, scene, found: 0, misses: 0, nudges: 0, over: false, lay: null, drawn: null, taps: [], look: 0, show: null };
     g.pics = [0, 1].map((k) => {
       const p = el('div', 'sdpic'); p.dataset.p = k;

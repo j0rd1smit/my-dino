@@ -27,6 +27,8 @@ let LAB_GAMES = [], PLUGINS = {}, labLoad = null;
 const loadLab = () => (labLoad ??= import('./games/index.js').then((m) => { LAB_GAMES = m.LAB_GAMES; PLUGINS = m.PLUGINS; }, (e) => { console.warn('games lab: not loaded', e); }));
 
 const V3 = THREE.Vector3;
+/** Each game's first-time hand (its coach skill), learned at once for a child who played the game before it came. */
+const OLD_HANDS = { memory: 'card', ttt: 'square', song: 'song', spotdiff: 'spot' };
 const GAMES = ['memory', 'ttt']; // (the order never changes: a child who cannot read finds things by where they are); then the lab's own games (games/index.js)
 // The menu's order: the games against the dinosaur first (memory, tic-tac-toe, then the lab's turns: true games), then
 // the ones he plays alone, then the ones that leave the table for the park (hide and seek), each kind in games/index.js's
@@ -969,6 +971,7 @@ export class Table {
 
   _sigStart(k) {
     const P = PLUGINS[k];
+    this._oldHands();
     this._sig = { k, active: 0, right: 0, wrong: 0, hints: 0, done: 0, total: 0, taps: [], reacts: [], ev: [], ready: false, readyAt: null, lastRight: 0, stuckHint: false };
     this.lad = { on: false, n: 0, t: 0, why: null, el: null }; this._nudged = false; // (a new game: a new ladder)
     this.rung = null; this.explore = false;
@@ -979,6 +982,23 @@ export class Table {
       this.rung = p.rung; this.explore = p.explore;
     }
     if (this.prog) { this.prog.remove(); this.prog = null; }
+  }
+
+  /**
+   * The games' first-time hands came in December 2026 (#195, #196). A child who had played one of these games before
+   * knows it: its hand is learned at once, so he never sees it and it never counts as help that holds his level back
+   * (the review: an old hand at spot the difference stayed at 5.00 instead of 5.56). Once per save (`games.hands`): a
+   * new child's first game sets it with nothing played, and his own hands come as they should.
+   */
+  _oldHands() {
+    const S = this.game.save, g = S.games, C = this.game.coach;
+    if (!g || typeof g !== 'object' || g.hands) return;
+    g.hands = 1;
+    const played = (k) => (+g.lv?.[k]?.n || 0) > 0 || ['won', 'lost', 'tied', 'left'].some((x) => (+g[k]?.[x] || 0) > 0);
+    for (const [k, skill] of Object.entries(OLD_HANDS)) {
+      if (!played(k) || !C) continue;
+      for (let i = 0; i < 9 && !C.learned(skill); i++) { S.learn ??= {}; S.learn[skill] = (S.learn[skill] ?? 0) + 1; }
+    }
   }
 
   _tapSig(e) {

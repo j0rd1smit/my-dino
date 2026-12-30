@@ -80,3 +80,36 @@ check('the first games of memory and tic-tac-toe: on his turn the hand taps a ca
   rows.length === seeds().length * 2 && rows.every((x) => x.ok), rows);
 check('the first games of memory: a pair the friend turned with him (the hint ladder\'s last rung) does not count as his: the hand still has to teach it',
   helped.length === seeds().length && helped.every((x) => x.ok), helped);
+
+// A child who played these games before their first-time hands came (December 2026, #195, #196) knows them: the hands
+// are learned at his first game after the update, so they never show and never count as help that holds his level back
+// (the review of #195: an old hand at spot the difference stayed at 5.00 instead of 5.56). Only the games he played; a
+// new child keeps all his hands; once per save, so a hand he still has to learn is never learned for him later.
+{
+  const rows = [];
+  for (const seed of seeds()) {
+    for (const old of [true, false]) {
+      const H = await makeGame({ scenario: 'games', seed, w: 1000, h: 640, params: PARAMS, edit: (s) => {
+        s.learn = {};
+        const g = (s.games && typeof s.games === 'object' ? s.games : (s.games = {}));
+        delete g.hands; delete g.memory; delete g.ttt; g.lv = {};
+        if (old) { g.memory = { won: 2, lost: 1 }; g.lv.song = { lv: 1, sd: 0.5, n: 3 }; g.lv.spotdiff = { lv: 2, sd: 0.5, n: 1 }; }
+      } });
+      const { G } = H;
+      H.settle();
+      G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
+      G.together.off = true; if (G.learning) G.learning.nextAt = 1e9;
+      if (!G.openTable(G.actors.find((a) => a.data.id === 1), 'park') || !(await H.untilAsync(() => G.table.state.all.length > 2, 10))) { rows.push({ seed, old, missing: 'table' }); continue; }
+      const T = G.table, C = G.coach;
+      const before = ['card', 'square', 'song', 'spot'].map((k) => C.learned(k));
+      T.start('ttt'); H.step(0.5);
+      const after = Object.fromEntries(['card', 'square', 'song', 'spot'].map((k) => [k, C.learned(k)]));
+      // later: the same save, its learning lost (a hand he still has to learn), then another game: not learned for him
+      delete G.save.learn.card; T.showMenu(); T.palmUntil = 0; T.start('memory'); H.step(0.5);
+      rows.push({ seed, old, before, after, later: C.learned('card'), hands: G.save.games.hands });
+    }
+  }
+  check('the games\' first-time hands: a child who played memory, the song and spot the difference before they came has those hands learned at his first game (never tic-tac-toe\'s, which he never played); a new child none; and only once a save',
+    rows.every((r) => !r.missing && r.before.every((b) => !b) && r.hands === 1 && !r.later
+      && (r.old ? r.after.card && r.after.song && r.after.spot && !r.after.square : !r.after.card && !r.after.song && !r.after.spot && !r.after.square)), rows);
+}

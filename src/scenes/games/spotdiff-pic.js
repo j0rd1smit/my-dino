@@ -278,7 +278,7 @@ function make(rung, pool, seed, at = null) {
     const it = thing(k);
     if (placeFill(sc, it, placed, rnd)) sc.items.push(it);
   }
-  if (sc.items.filter((it) => it.k === 'dino').length < 2) return null;
+  if (pool.length && sc.items.filter((it) => it.k === 'dino').length < 2) return null; // (an empty pool: a painting without dinosaurs, when they cannot be drawn, drawn() above)
   const things = [...new Set(sc.items.map((it) => it.k))].sort();
   sc.things = things;
   sc.sig = `${place}:${time}:${sc.items.filter((it) => it.k === 'dino').map((it) => it.d.sp).sort().join('+')}:${things.join('.')}`;
@@ -419,6 +419,19 @@ function crop(cvs) {
   return cvs.map((cv) => { const c = document.createElement('canvas'); c.width = x1 - x0 + 2; c.height = y1 - y0 + 2; c.getContext('2d').drawImage(cv, x0, y0, c.width, c.height, 0, 0, c.width, c.height); return c; });
 }
 /** Render the dinosaurs of a painting (both pictures) before drawing it. */
+/**
+ * Every dinosaur of the painting was drawn, both of a hat's or a swap's pair too. A render that failed twice (a tablet's
+ * GPU drawing nothing, #183) leaves a dinosaur out of both pictures: as a difference it was invisible and still had its
+ * circle to tap (the review of #196). The game then deals a painting without dinosaurs.
+ */
+export function drawn(scene) {
+  return scene.items.every((it, i) => {
+    if (it.k !== 'dino') return true;
+    const sp = scene.sprites?.[i], d = scene.diffs.find((x) => x.i === i);
+    return !!sp?.[0] && (!d?.alt?.d || (d.alt.d.sp === it.d.sp && d.alt.d.outfit === it.d.outfit) || !!sp[1]);
+  });
+}
+
 export function prepare(scene, icons) {
   scene.sprites = scene.items.map((it, i) => {
     if (it.k !== 'dino') return null;

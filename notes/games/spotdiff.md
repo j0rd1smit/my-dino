@@ -62,8 +62,10 @@ no place at all had one would a lower rung's painting come, and the game then co
   tries again): better nothing than a stale copy that hides a hat difference (the plain one a copy of the dinosaur
   before) or shows one kind twice in a swap, and never one picture of a pair alone. Checked with pretend pixels in node
   (`tools/sim/spotdiff-render.test.mjs`); in a page 40 paintings (109 dinosaurs, 8 hat differences) gave no false
-  alarm. If every render keeps failing (a broken renderer), that painting has no dinosaurs, and a dinosaur's difference
-  then cannot be seen (its circle still counts a tap). The jigsaw's pictures still skip the guard (`jigsaw-pic.js`).
+  alarm. **A dinosaur not drawn is never in the game** (the review of #196: it was an invisible difference whose circle
+  still counted a tap): when any dinosaur of the painting, or either of a hat's or a swap's pair, could not be drawn
+  (`drawn(scene)`), the game deals a painting without dinosaurs at the same rung (`deal(rung, [])`: `make` allows none
+  only for an empty pool). Node: `spotdiff-render.test.mjs`, every render stale when a game starts.
 
 ## The kinds of difference
 Each has a difficulty: the kind (missing, colour 0; hat, another thing, big/small 1; facing the other way, a number 2;
@@ -119,7 +121,9 @@ cannot be told from a good one and pays: up to about 6 % of random games at rung
 60 in the node runs (the tablet's wide pictures are covered less), well under 1 % at the top rung.
 
 **The first-time hand is help:** a game in which it showed is a helped game (no level up; the star is paid as for any
-game not tapped at random).
+game not tapped at random). A child who played spot the difference before the hand came has it learned at his first
+game after the update, so it never shows for him (`table.js` `_oldHands`, once a save: `games.hands`; the same for
+memory's card, tic-tac-toe's square and the song; the review of #195 saw an old player's level held at 5.00).
 
 **Not built (the levels work, #189; owner's decision):** the rest of #194's ideas for a wider range from easy to hard:
 smaller hit circles on the higher rungs (the 64 px floor matters only at rung 0), wrong taps counted towards something a

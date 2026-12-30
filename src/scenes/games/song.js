@@ -35,6 +35,7 @@ const PER_NOTE = { 4: 0.9, 6: 1.1, 8: 1.3, 9: 1.4 }; // s of his turn a note (th
 // the grids a count may take (the biggest stones win): [cols, rows]; a single row of 4 lies in a gentle zig-zag
 const GRIDS = { 4: [[4, 1], [2, 2]], 6: [[3, 2], [2, 3], [6, 1]], 8: [[4, 2], [2, 4]], 9: [[3, 3]] };
 const TUNES = 3; // tunes in a game
+const TRIES = 8; // wrong notes before his first copied tune that are only tries, while he is learning the song (#195)
 const REPLAYS = 2; // a tune played again this often, and a miss once more: the game ends kindly (once a tune has been copied)
 const GAP = 0.62; // s between two notes the first time; each replay 35 % slower
 const MAX_D = 210; // px: a stone on a desktop
@@ -128,13 +129,17 @@ function right(T) {
  * A wrong note (emotions.md 2a): the stone wobbles and dims, a soft "wah-wah", a big head shake (two swings the second
  * time), then "listen!" (eyes wide, a look at him, then at the first stone, a paw up, ding-ding), the stones shimmer,
  * and the tune again, slower. The third miss of a tune: no head shake, a curious tilt, and the game ends kindly. Before
- * he has copied a tune in this game it is a try, not a miss (#195): the same "listen!" and replay, any number of times,
- * never counted for his level nor towards the end.
+ * he has copied a tune in this game, while he is still learning the song (its hand, #195), it is a try, not a miss: the
+ * same "listen!" and replay, up to TRIES of them, never towards the end. Not once he knows it: a rung too hard for him
+ * then went on with no end (11 head shakes in 94 s; the review). Every wrong note is counted for the table's signs (a
+ * random tapper's hit rate), tries too.
  */
 function wrong(T, i) {
-  const g = T.g, A = T.actor, s = g.stones[i], n = g.replays, counts = g.tunesDone > 0;
+  const g = T.g, A = T.actor, s = g.stones[i], n = g.replays;
+  const counts = g.tunesDone > 0 || g.tries >= TRIES || !!T.game.coach?.learned('song');
   g.phase = 'again'; T.busy = true;
-  if (counts) { g.misses++; T.wrong(); } else g.tries++;
+  T.wrong();
+  if (counts) g.misses++; else g.tries++;
   s.classList.remove('miss'); void s.offsetWidth; s.classList.add('miss');
   T.after(0.6, () => s.classList.remove('miss'));
   log(T, counts ? 'miss' : 'try');

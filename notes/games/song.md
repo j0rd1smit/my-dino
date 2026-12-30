@@ -34,12 +34,13 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
   once low to high and the first one glows a moment longer; 2.4 s the tune again, 35 % slower (the first note 0.25 s
   later). The second miss of the same tune: `headshake2` (two swings), the replay at 2.0 s. The third: no head shake (it
   never escalates), a curious `tilt`, and the game ends kindly (the same party). Nothing is lost: same tune, same dots.
-- **Before he has copied a tune in this game a wrong note is a try, not a miss** (#195: a first-timer who tapped around
-  was out after three misses in about 20 s, 4 games in 6 with no tune copied): the same wah-wah, head shake (`headshake2`
-  from the second), "listen!" and replay, any number of times (each replay no slower than the second), never the kind
-  ending, not counted for his level (`T.wrong()` only for a miss; `g.tries` counts the tries, and the song's own mash
-  sign counts them as answers). A game therefore ends only once he has copied a tune (or when he leaves: the ✕, the 2½
-  minute sweep, the night).
+- **Before he has copied a tune in this game, while he is still learning the song, a wrong note is a try, not a miss**
+  (#195: a first-timer who tapped around was out after three misses in about 20 s, 4 games in 6 with no tune copied):
+  the same wah-wah, head shake (`headshake2` from the second), "listen!" and replay (each replay no slower than the
+  second), never the kind ending. At most `TRIES` (8) of them; and none once he knows the song (`coach.learned('song')`):
+  the review of the merge saw a rung too hard for a child who knows it go on with no end (11 head shakes in 94 s). Every
+  wrong note, try or miss, is a wrong step for the table's signs (`T.wrong()`: a random tapper's hit rate); `g.tries`
+  counts the tries, and the song's own mash sign counts them as answers.
 - While the tune plays (and in the first frame before it), a tap boops softly and **its stone glows softly** (a white
   ring that grows and fades, 0.55 s, on `::after` so it never takes a singing stone's light; #195, review G2: "a toddler
   tapping along thinks the stones are broken"): nothing that reads as wrong. The table counts it as "not his turn"
@@ -65,7 +66,7 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
   are gone; `save.games.song` keeps only `played` (an old `level` is dropped), the level is `save.games.lv.song`.
 - A game of random fast taps (the node check copies the first tune, then taps a random stone every 0.2 s of game time)
   is flagged by the table (taps while the tune plays and too fast to look): the party plays, no star, never a level up.
-  A clean game levels up. A mash from the very start goes on until he copies a tune or leaves (his tries do not end it).
+  A clean game levels up. A mash from the very start ends kindly after its 8 tries and three misses.
 
 ## Shared files touched (small, delimited)
 - `table.js` `progress(done, total, opts)`: optional `colors` and `frac` (README "His level and signals").

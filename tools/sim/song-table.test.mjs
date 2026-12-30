@@ -287,8 +287,8 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     rows.push({ seed, t: +(G.time - t0).toFixed(1), phase: phase(T), tunesDone: g?.tunesDone, misses: g?.misses, tries: g?.tries, wrong: T._sig?.wrong, how: g?.how ?? null, turns,
       learn: G.save.learn?.song ?? 0 });
   }
-  check('copy the song: a first-timer who taps the wrong stone at every turn for 30 s is still playing (his tries are not misses: no game over, nothing counted against him), and every one of his turns opened with the hand on the first stone of the tune',
-    rows.every((x) => !x.missing && x.t >= 30 && x.phase === 'song' && x.how == null && x.tunesDone === 0 && x.misses === 0 && x.wrong === 0 && x.tries >= 4 && x.learn === 0
+  check('copy the song: a first-timer who taps the wrong stone at every turn for 30 s is still playing (his tries are not misses: no game over; each is counted for the table\'s signs, a random tapper\'s hit rate, the #195 merge\'s review), and every one of his turns opened with the hand on the first stone of the tune',
+    rows.every((x) => !x.missing && x.t >= 30 && x.phase === 'song' && x.how == null && x.tunesDone === 0 && x.misses === 0 && x.wrong === x.tries && x.tries >= 4 && x.learn === 0
       && x.turns.length >= 5 && x.turns.every((u) => u.hand.length >= 1 && u.hand.every(([hx, hy]) => hx === u.want[0] && hy === u.want[1]) && u.after <= 0.2)), rows);
 }
 
@@ -313,9 +313,9 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     H.until(() => phase(T) === 'end', 20);
     row.end = { how: g.how, misses: g.misses, err: T.state.lastSig?.err, random: T.state.lastSig?.random };
   }
-  check('copy the song: four wrong notes before the first tune is copied are tries (the tune again each time, never the end; not counted for his level); once a tune is copied a wrong note is a miss again, and the third ends the game kindly',
-    rows.every((x) => !x.missing && x.before.tries === 4 && x.before.misses === 0 && x.before.wrong === 0 && x.before.replays === 4 && x.before.phase === 'song' && x.before.how == null
-      && x.after.tunesDone === 1 && x.after.tries === 4 && x.after.misses === 1 && x.after.wrong === 1 && x.end.how === 'kind' && x.end.misses === 3 && x.end.err === 3), rows);
+  check('copy the song: four wrong notes before the first tune is copied are tries (the tune again each time, never the end; counted only for the table\'s signs); once a tune is copied a wrong note is a miss again, and the third ends the game kindly',
+    rows.every((x) => !x.missing && x.before.tries === 4 && x.before.misses === 0 && x.before.wrong === 4 && x.before.replays === 4 && x.before.phase === 'song' && x.before.how == null
+      && x.after.tunesDone === 1 && x.after.tries === 4 && x.after.misses === 1 && x.after.wrong === 5 && x.end.how === 'kind' && x.end.misses === 3 && x.end.err === 7), rows);
 }
 
 // ------------------------------------------------------------------ 11. the hand is learned after two tunes copied, then no more (#195, #196)
@@ -354,4 +354,33 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
   check('copy the song: until he has copied two tunes the hand taps the first stone at his turn; after two (the coach\'s skill learned) it never comes again, in that game nor the next',
     rows.every((x) => !x.missing && x.turns.length === 3 && x.turns[0].learn === 0 && x.turns[1].learn === 1 && x.turns[2].learn === 2 && x.learn === 3
       && x.turns.slice(0, 2).every((u) => u.hand.length >= 1 && u.hand.every(([hx, hy]) => hx === u.want[0] && hy === u.want[1])) && x.turns[2].hand.length === 0 && x.next === 0), rows);
+}
+
+// ------------------------------------------------------------------ 12. tries are for learning, and few (the #195 merge's review)
+// (a child who knows the song, on a rung too hard for him, wrong at every turn: before, tries went on with no end, 11
+// head shakes in 94 s; now his wrong notes are misses and the third ends the game kindly. A first-timer who is wrong at
+// every turn: his tries stop at 8, and the game then ends kindly too)
+{
+  const rows = [];
+  for (const seed of SEEDS) {
+    for (const knows of [true, false]) {
+      const H = await labTable(seed);
+      if (!H) { rows.push({ seed, knows, missing: 'table' }); continue; }
+      const { G, T } = H;
+      G.save.learn ??= {};
+      if (knows) G.save.learn.song = 2; else delete G.save.learn.song;
+      startAt(H, knows ? 4 : 0);
+      const t0 = G.time;
+      while (G.time - t0 < 150 && phase(T) === 'song') {
+        if (!his(H, 20) || phase(T) !== 'song') break;
+        const g = T.g;
+        tapStone(H, (g.tune[g.pos] + 1) % g.stones.length); // (always the wrong stone)
+      }
+      H.until(() => phase(T) === 'end', 10);
+      const g = T.g;
+      rows.push({ seed, knows, t: +(G.time - t0).toFixed(1), phase: phase(T), how: g?.how ?? null, tries: g?.tries, misses: g?.misses });
+    }
+  }
+  check('copy the song: a child who knows the song, wrong at every turn on a rung too hard for him, ends kindly after three misses (no tries); a first-timer wrong at every turn has 8 tries, then the game ends kindly',
+    rows.every((x) => !x.missing && x.phase === 'end' && x.how === 'kind' && (x.knows ? x.tries === 0 && x.misses === 3 && x.t < 60 : x.tries === 8 && x.misses >= 1)), rows);
 }
