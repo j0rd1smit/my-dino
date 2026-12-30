@@ -43,7 +43,7 @@ function peekEmote(dur, wave) {
 export const EMOTES = {
   hop: {
     dur: 0.9,
-    start(a) { a.say('happy'); },
+    start(a) { voice(a, 'happy'); }, // (voice(): the games table's caps can quiet it, #183)
     tick(a, u) {
       const P = a.model.pose;
       a.hopY = Math.abs(Math.sin(u * TAU)) * a.hopHeight * (u < 0.5 ? 1 : 0.7);
@@ -69,7 +69,7 @@ export const EMOTES = {
 
   giggle: {
     dur: 1.3,
-    start(a) { a.say('giggle'); },
+    start(a) { voice(a, 'giggle'); },
     tick(a, u) {
       const P = a.model.pose;
       P.wiggle = 1; P.lidL = 0.85; P.lidU = 0.25; P.tailWag = 1;
@@ -515,7 +515,7 @@ export const EMOTES = {
     tick(a, u) {
       const P = a.model.pose;
       const wow = bump(u, 0, 0.35), nods = ramp(u, 0.3, 0.4);
-      if (a._ph === 0 && u > 0.3) { a._ph = 1; a.say('chirp'); }
+      if (a._ph === 0 && u > 0.3) { a._ph = 1; voice(a, 'chirp'); }
       P.lidU = 0; P.lidL = 0.7 * nods; P.jaw = 0.4 * wow + 0.15 * nods; P.squash = -0.04 * wow; P.lookPitch = -0.1 * wow;
       P.brow = -0.3 * wow; P.nod = nods * (1 - ramp(u, 0.9, 1)); P.tailWag = 0.6;
     },
@@ -528,7 +528,7 @@ export const EMOTES = {
 
   oops: { // its own miss: "uh-oh!" … shrugged off
     dur: 1.0,
-    start(a) { a.say('uhoh'); },
+    start(a) { voice(a, 'uhoh'); },
     tick(a, u) {
       const P = a.model.pose;
       const oh = bump(u, 0, 0.5);
@@ -611,7 +611,8 @@ export const EMOTES = {
  */
 export const MOODS = {
   nervous: { // he can win next move: wide worried eyes, a small fast fidget, a sweat drop now and then (3 at most); the table darts its look between the danger and him
-    start(a) { a._swT = 1.6; a._swN = 0; },
+    // (the gulp that starts it flicks its own drop(s): they count, and the next comes 2.5 s after it; it could make 4, #183)
+    start(a) { const g = a.emote && a.emoteName === 'gulp'; a._swT = g ? 2.75 : 1.6; a._swN = g ? (a._drops ?? 1) : 0; },
     tick(a, P, t, dt) {
       P.brow = -0.8; P.lidU = 0; P.lidL = 0.1; P.jaw = 0.03; P.crouch = Math.max(P.crouch, 0.06);
       P.bodyRoll += 0.05 * Math.sin(t * 19); P.squash += 0.025 * Math.sin(t * 13); P.shake = Math.max(P.shake, 0.08);
