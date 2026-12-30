@@ -114,20 +114,42 @@ const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(
   const hz = { search: hs('wwfwwfwwfww', 3), burst5: hs('wfwwwww', 3), burst6: hs('wfwwwwww', 3), shared: hs('wwfwwfww', 0), old: hs('wwwwwwfww', 3) };
   check('struggling with a game\'s expected wrong answers (hide and seek, the reviews of 537a271 and 858cfa6): a search of two empty covers a find is not stuck (3 a hider allowed); a burst after a find is: six since it, not five; with none allowed, three wrong in 30 s are; the covers before his last find do not count',
     !hz.search && !hz.burst5 && hz.burst6 && hz.shared && !hz.old, JSON.stringify(hz));
+  // (the longer ladders, #189, levels.md 2.5: the gallop, unsure again, the free fall, rung by rung)
+  const P = (o, rnd = () => 0.99) => S.pick(S.clean({ lv: 9, sd: 0.6, last: 3, ...o }), { top: 13 }, 0, rnd);
+  const gal = [0, 1, 2, 3, 9].map((run) => P({ run }).rung), fell = [P({ lv: 0.6, fall: true }).rung, P({ lv: 0.6 }).rung, P({ lv: 0.6, fall: true, cap: 2 }).rung, P({ lv: 5.4, fall: true }).rung];
+  const exp = [P({ lv: 4.2, run: 1, ys: [0.7, 0.7] }, () => 0), P({ lv: 5.2, run: 1, ys: [0.7, 0.7] }, () => 0)];
+  check('the gallop (#189): his level far above the last rung, the next game is one rung up, 2 after one clean fast game, 3 after two in a row, never more; an explore stays within it',
+    gal.join() === '4,5,6,6,6' && exp[0].rung === 5 && exp[0].explore && exp[1].rung === 5 && !exp[1].explore, JSON.stringify({ gal, exp }));
+  check('the free fall (#189): his level far below the last rung, after a struggle the next game drops as far as the level says (a tired cap does not lift it; the way up stays one rung), else one rung', fell.join() === '1,2,1,4', JSON.stringify(fell));
+  const run = (sigs) => { const a = S.clean({ lv: 2, sd: 0.5, last: 2, day: 100 }); return sigs.map((o) => { S.adapt(a, { rung: 2, done: true, t: 10, active: 10, err: 0, hints: 0, acts: 6, progress: 1, left: 'finished', ...o }, spec); return `${a.run}${a.fall ? 'f' : ''}${a.sd === S.DEF.sd0 ? 'u' : ''}`; }).join(); };
+  const runs = { clean: run([{}, {}, {}]), edge: run([{ t: 22.7 }, { t: 24.9 }]), hint: run([{}, { hints: 1 }]), slow: run([{}, { t: 40 }]), err: run([{}, { err: 1 }]), random: run([{}, { random: true }]), notWell: run([{}, { good: false }]),
+    wrong: run([{}, { done: false, left: 'x', t: 4, active: 4, acts: 1 }, {}]), away: run([{}, { done: false, left: 'sweep', t: 40, active: 40 }, {}]),
+    struggled: run([{ done: false, left: 'x', t: 40, active: 40, struggle: true, progress: 0.3 }, {}]), hints2: run([{ hints: 2, t: 40 }, { hints: 1, t: 40 }]),
+    fallKept: run([{ done: false, left: 'x', t: 40, active: 40, struggle: true, progress: 0.3 }, { done: false, left: 'sweep', t: 40, active: 40 }]) };
+  check('the gallop\'s run and the fall in the record (#189): a clean fast game counts one (y ≥ 0.6: 0.62 does, 0.58 does not), two in a row make the level unsure again (sd back to sd0); a hint, a slow game, a mistake, a random one or one not played well end the run; the wrong game and one he was called away from keep the run and the fall; a struggle or two hints mark a fall, the next game that says something clears it',
+    runs.clean === '1,2u,3u' && runs.edge === '1,0' && runs.hint === '1,0' && runs.slow === '1,0' && runs.err === '1,0' && runs.random === '1,0' && runs.notWell === '1,0' && runs.wrong === '1,1,2u' && runs.away === '1,1,2u'
+    && runs.struggled === '0f,1' && runs.hints2 === '0f,0' && runs.fallKept === '0f,0f'
+    && S.clean({ run: 2, fall: true }).run === 2 && S.clean({ run: 2, fall: true }).fall && S.clean({ run: 'x', fall: 1 }).run === 0 && !S.clean({ run: 'x', fall: 1 }).fall && S.fresh().run === 0 && !S.fresh().fall, JSON.stringify(runs));
   const day = S.today(Date.UTC(2026, 11, 28, 12));
   check('today() is a whole local day number', Number.isInteger(day) && day > 20000 && S.today(Date.UTC(2026, 11, 29, 12)) === day + 1);
 }
 
 // ---------------------------------------------------------------- 2. simulated children (a song-like ladder of 9 rungs)
-const SPEC = { top: 8, T: (L) => 20 + 8 * L, E: (L) => 2 + 0.5 * L };
+const SPEC9 = { top: 8, T: (L) => 20 + 8 * L, E: (L) => 2 + 0.5 * L };
+// (the longer ladders of #189: 14 rungs from a 3-year-old's first game to a grown-up's, notes/games/pt3/levels.md 2.5)
+const SPEC14 = { top: 13, T: (L) => 20 + 6 * L, E: (L) => 2 + 0.4 * L };
+let SPEC = SPEC9;
 
-/** One game of a child of ability th (rungs) at rung L. */
+/**
+ * One game of a child of ability th (rungs) at rung L. A grown-up (kid.adult) rarely walks away from a hard one, and far
+ * below his level is much faster than T (levels-solosim.mjs's model).
+ */
 function play(kid, L, explore, th) {
   const d = L - th;
   if (kid.random || (kid.mixed && R() < 0.33)) return { rung: L, explore, done: true, t: SPEC.T(L) * 0.4, err: SPEC.E(L) * 3, hints: 0, acts: 20, random: R() < 0.9, progress: 1 };
-  const slow = kid.slow ?? 1, care = kid.care ?? 1;
+  const slow = kid.slow ?? 1, care = kid.care ?? 1, quick = kid.adult ? Math.min(0, d + 1.5) * 0.25 : 0;
   const hints = (R() < lg(1.6 * (d - 0.8)) ? 1 : 0) + (R() < lg(1.6 * (d - 1.8)) ? 1 : 0);
-  const quitP = kid.quitter ? lg(2.2 * (d - 0.3)) * 0.8 : lg(2 * (d - 1.6)) * 0.5;
+  const quitP = kid.quitter ? lg(2.2 * (d - 0.3)) * 0.8 : lg(2 * (d - 1.6)) * (kid.adult ? 0.15 : 0.5);
   // (a leave from frustration is the ✕ right after a mistake, when he made one: the game's gaveUp (sig.quit), which counts
   // only past QUICK s and when he was not doing well (more mistakes than E × min(1, progress + unit), the steps done and the one he is on: skill.js mistakes), or for the
   // second such game in a row at a rung (quitAt; the real game in tools/sim/level-rule.test.mjs "the quitter"). Stuck by
@@ -138,7 +160,7 @@ function play(kid, L, explore, th) {
     const progress = 0.2 + 0.7 * R(), err = poisson((SPEC.E(L) / 2) * care * Math.exp(0.6 * d) * progress), right = Math.max(1, Math.round(6 * progress));
     return { rung: L, explore, done: false, left: 'x', acts: 6, progress, unit: 1 / 6, t: SPEC.T(L) * slow * progress, struggle: hints > 0 || d > 0.5, quit: fed && err > 0, err, right, random: R() < 0.03 }; // (t: the play time so far, which the score needs since #183)
   }
-  return { rung: L, explore, done: true, t: SPEC.T(L) * slow * Math.exp(0.35 * d + 0.3 * gauss()), err: poisson((SPEC.E(L) / 2) * care * Math.exp(0.6 * d)), hints, acts: 10, random: R() < 0.03, progress: 1 };
+  return { rung: L, explore, done: true, t: SPEC.T(L) * slow * Math.exp(0.35 * d + quick + 0.3 * gauss()), err: poisson((SPEC.E(L) / 2) * care * Math.exp(0.6 * d)), hints, acts: 10, random: R() < 0.03, progress: 1 };
 }
 
 const KIDS = [
@@ -151,6 +173,12 @@ const KIDS = [
   { id: 'slow and careful (ability 3)', th: () => 3, slow: 1.6, care: 0.5, days: 10, perDay: 3, steady: true },
   { id: 'fast and sloppy (ability 3)', th: () => 3, slow: 0.6, care: 2, days: 10, perDay: 3, steady: true },
   { id: 'comeback (ability 3, 14 days away)', th: () => 3, days: 10, perDay: 3, gapAt: 7, gap: 14, steady: true },
+  // (on a 14-rung ladder, #189: the children as before, and the grown-ups the gallop is for; 30 games each)
+  { id: '14 rungs: toddler (ability 0.5)', long: true, th: () => 0.5, days: 10, perDay: 3, steady: true },
+  { id: '14 rungs: child (ability 3)', long: true, th: () => 3, days: 10, perDay: 3, steady: true },
+  { id: '14 rungs: child (ability 6)', long: true, th: () => 6, days: 10, perDay: 3, six: true },
+  { id: '14 rungs: adult (ability 11)', long: true, th: () => 11, days: 10, perDay: 3, adult: true, slow: 0.8 },
+  { id: '14 rungs: sharp adult (ability 13)', long: true, th: () => 13, days: 10, perDay: 3, adult: true, slow: 0.7 },
 ];
 
 // (criterion 5's coarse alarm on three leaves in a row of any kind: the mean over seeds 1–20 of unchanged code, 14.5 %, plus
@@ -159,18 +187,34 @@ const LEAVE3 = 0.165;
 const RUNS = 300, QUIT_RUNS = 3000; // (the quitter 3000 times: criterion 5's numbers are a few per cent, 300 runs gave ±2 points)
 for (const [i, kid] of KIDS.entries()) {
   R = rng(SEED * 1000 + i + 1);
+  SPEC = kid.long ? SPEC14 : SPEC9;
   const runs = kid.quitter ? QUIT_RUNS : RUNS;
-  const o = { reach: [], within: 0, wN: 0, hard: 0, bias: 0, quitLate: 0, gamesLate: 0, games: 0, ex: 0, ex2: 0, jump: 0, tops: [], stars: 0, lag: [], back: [], leave3: 0, seen3: 0 };
+  // (6: up: at most the gallop allows (1, then 2 and 3 after one and two clean fast games in a row; jump: the most), a bigger
+  // step up (bad); down: more than one rung only after a struggle (bad if not), and after one as far as his level says
+  // (bad if held back: falls counts the free falls seen, so a check that never met one says so))
+  const o = { reach: [], within: 0, wN: 0, hard: 0, bias: 0, quitLate: 0, gamesLate: 0, games: 0, ex: 0, ex2: 0, jump: 0, up: 0, down: 0, gallop: 0, falls: 0, bad: [], tops: [], stars: 0, lag: [], back: [], leave3: 0, seen3: 0 };
   for (let run = 0; run < runs; run++) {
     const a = S.fresh();
-    let reach = 99, prev = null, g = 0, top = 0, prevEx = false, inRow = 0, had3 = false, seenRow = 0, hadSeen3 = false, seenAt = null;
+    let reach = 99, prev = null, g = 0, top = 0, prevEx = false, inRow = 0, had3 = false, seenRow = 0, hadSeen3 = false, seenAt = null, run = 0, fall = false;
     for (let dd = 0; dd < kid.days; dd++) {
       const day = 1000 + dd + (kid.gapAt != null && dd >= kid.gapAt ? kid.gap : 0), th = kid.th(dd);
       for (let k = 0; k < kid.perDay; k++, g++) {
+        const pre = S.clean(a); S.decay(pre, day); // (the record as pick sees it: its level, cap and last rung)
         const { rung: L, explore: ex } = S.pick(a, SPEC, day, R);
+        if (pre.last != null) {
+          const up = run >= 2 ? 3 : run >= 1 ? 2 : 1, want = Math.min(Math.max(0, Math.min(SPEC.top, Math.round(pre.lv))), pre.last + up, pre.cap ?? 99);
+          if (L - pre.last > up) o.bad.push(`up ${pre.last}→${L} after ${run} clean`);
+          if (L < pre.last - 1 && !fall) o.bad.push(`down ${pre.last}→${L} with no struggle`);
+          if (fall && want < pre.last - 1) { o.falls++; if (L !== want) o.bad.push(`a fall held back ${pre.last}→${L}, the level says ${want}`); }
+          if (L - pre.last > 1) o.gallop++;
+          o.up = Math.max(o.up, L - pre.last); o.down = Math.max(o.down, pre.last - L);
+        }
         // (criterion 5: a leave with a sign counts towards the row when the rung he plays next is not lower)
         if (seenAt != null) { seenRow = L >= seenAt ? seenRow + 1 : 0; if (seenRow >= 3) hadSeen3 = true; seenAt = null; }
         const s = play(kid, L, ex, th), r = S.adapt(a, s, SPEC);
+        // (6's own count, from how each game went, not the record's: clean fast is a rated game with y ≥ 0.6; a fall, a
+        // game that ended "struggled" or with two hints; a game that says nothing (the wrong game, called away) keeps both)
+        if (r.how !== 'wrong' && r.how !== 'away') { run = r.rated && r.y >= 0.6 ? run + 1 : 0; fall = r.how === 'struggled' || (s.hints ?? 0) >= 2; }
         if (r.star) o.stars++;
         if (ex) { o.ex++; if (prevEx) o.ex2++; } prevEx = ex;
         if (prev != null) o.jump = Math.max(o.jump, Math.abs(L - prev)); prev = L; top = Math.max(top, L);
@@ -199,6 +243,9 @@ for (const [i, kid] of KIDS.entries()) {
       check(`${kid.id}: within ±1 rung of him by game 6 (median) and 10 (one run in ten) (1)`, pc(o.reach, 0.5) <= 6 && pc(o.reach, 0.9) <= 10, info);
       check(`${kid.id}: games 6+: ≥ 85 % within ±1, ≤ 10 % too hard, on average between 0.8 below him and at him (2, 7)`, within >= 0.85 && hard <= 0.1 && bias <= 0 && bias >= -0.8, info);
     }
+    // (the long ladder's older child and grown-ups, #189, levels.md 2.5: the gallop finds a grown-up in about 12 games, was 17)
+    if (kid.six) check(`${kid.id}: within ±1 rung of him by game 8 (median) and 12 (one run in ten); games 6+: ≥ 85 % within ±1, ≤ 10 % too hard (8)`, pc(o.reach, 0.5) <= 8 && pc(o.reach, 0.9) <= 12 && within >= 0.85 && hard <= 0.1, info);
+    if (kid.adult) check(`${kid.id}: within ±1 rung of him by game ${kid.th() > 12 ? 14 : 12} (median); games 6+: ≤ 10 % too hard (8)`, pc(o.reach, 0.5) <= (kid.th() > 12 ? 14 : 12) && hard <= 0.1, info);
     if (kid.improver) check(`${kid.id}: from day 4 on average at most 1.5 rungs behind him (4)`, mean(o.lag) <= 1.5, info);
     // (5: three leaves in a row, each with a sign of struggle the game can see, his level not coming down, in at most one
     // run in ten; all three leaves in a row, signs or not, printed beside it: a leave with no sign is boredom by the
@@ -207,7 +254,8 @@ for (const [i, kid] of KIDS.entries()) {
       o.quitLate / o.gamesLate <= 0.25 && o.seen3 / runs <= 0.1 && o.leave3 / runs <= LEAVE3, `${info} seen3 ${(o.seen3 / runs).toFixed(4)} leave3 ${(o.leave3 / runs).toFixed(4)}`);
     if (kid.gapAt != null) check(`${kid.id}: the first game back is easier, by at most 1.5 rungs`, mean(o.back) < 0 && mean(o.back) >= -1.5, info);
   }
-  check(`${kid.id}: never more than one rung between two games; exploring at most 25 % of games, never two in a row (6)`, o.jump <= 1 && o.ex / o.games <= 0.25 && o.ex2 === 0, info);
+  check(`${kid.id}: never more than 3 rungs up from one game to the next, 2 only after a clean fast game and 3 after two in a row; more than one down only after a struggle, and then as far as his level says; exploring at most 25 % of games, never two in a row (6)`,
+    o.up <= 3 && !o.bad.length && o.ex / o.games <= 0.25 && o.ex2 === 0, `${info} up ${o.up} down ${o.down} gallops ${o.gallop} falls ${o.falls}${o.bad.length ? ` bad ${o.bad.length}: ${o.bad.slice(0, 3).join('; ')}` : ''}`);
 }
 
 console.log(failed ? `skill-sim: ${failed} check(s) FAILED` : 'skill-sim: ok – the level rule finds every simulated child\'s level, a random tapper stays at the bottom without stars');

@@ -3329,3 +3329,29 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **One node test file: `npm run test:node game-prize`** (or `node --import ./tools/sim/register.mjs tools/sim/<file>`
   with `SEEDS=` and `PART=`). `node tools/sim/x.test.mjs` alone fails with a WebGL error: `run.mjs` adds the import.
 
+## Spot the difference's longer ladder (#194, #189 step 6; 30 Dec 2026)
+
+- **A ladder that grows below its floor moves every record a test writes.** Once the game says its ladder's version, a
+  record without one is the old ladder's and is mapped one rung up: `level-rule`'s "rung 2" games played rung 3, and my
+  own probe of random tappers measured rung 1 and called it rung 0 (its "level went up" was the mapping). A test or probe
+  that sets a level says the version (`{ v: SD.skill.v, … }`); the old cases moved one rung up, where the same paintings
+  and numbers are.
+- **A per-difference rule is coarse at the floor.** "At most 3 taps a difference" let a child who patted one wrong spot
+  five times keep his star at 3 differences (8 of 9) and lose it at 2 (7 of 6). Counting tries (a run of taps on one spot
+  is one) fixed the case without loosening the rule for a tapper who moves.
+- **"The same spot" measured from the last tap chains.** Taps 50 px apart are each "near the last", so a slow sweeper
+  would have made one try of a whole row. Measured from the run's first tap, a smear is many tries. The calm-down had
+  the mirror bug: "a puff at another place than the tap before" never counted a finger smeared over the picture (each tap
+  22 px from the last), the very mash it is for. One definition of a spot now serves both (`newSpots`).
+- **Near the packing limit, a rare fallback is the first sign.** Ten differences with gaps checked over every picture
+  shape fill about half a picture, the limit for random placement: a painting worked 1–3 % of the time at a place, and
+  1 deal in 1 560 fell back to a lower rung. Spacing by the rung's own (smaller) circles, 300 tries a place on the top
+  rungs instead of 80, and 0.75 × at the top made the fallback go (none in the nightly's 5 200 deals).
+- **Fewer differences, more luck.** Two big ones at the new floor need only two lucky taps: random tapping at 1–3 a
+  second that wins before any sign can show went from about 1 game in 60 at the old floor to 1 in 12. Measure a new
+  floor's random play, not only its children who look.
+- **A whole-game check does not pin a rule's edges.** The mash and children checks passed with 5 puffs to a burst, a
+  200 px "spot", a spot measured from the last tap, a bump counted as a try, the top rungs spaced by the bottom rungs'
+  circles and kinds not filtered by rung (mutants): a game of random taps has the calm-down either way. Each rule got a
+  check at its edge (the second puff does not rest, the third does; tries of hand-made tap lists; which kinds a rung may
+  deal; the tries a top-rung painting needs).

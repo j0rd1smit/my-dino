@@ -578,12 +578,15 @@ const WELL_LINK = 999;
 export const MARK_IDS = ['binoc', 'apple', 'heart', 'star', 'flower'];
 /**
  * The link's last element: [two babies (1, else 0), his levels in LEVEL_IDS order (null: none), his mark (MARK_IDS index),
- * his games played well of each kind in LEVEL_IDS order (0: none)]; null when none of them. The mark is sent when it is
- * not the first or when the counts follow it (then 0 for the first); the counts only when there are some. A game against
- * the dinosaur whose level never moved (no record, or one as new: a game he left, held endings, draws) sends null, so it
- * arrives as new too (a 2-rung step; a rung sent arrives with a 1-rung step), and such a park makes the shorter link.
- * The counts travel as well as the prizes (in unlocked): a park that moves keeps how near each game's prize is (#217).
- * (An older copy reads the first two and drops the rest: he taps his badge again there, and its counts start at 0.)
+ * his games played well of each kind in LEVEL_IDS order (0: none), the ladder versions of the games alone's levels in
+ * LEVEL_IDS order (#189: a game whose ladder grew maps an older version's level onto it, dino/skill.js clean; null for a
+ * level of the first ladder)]; null when none of them. Each part is sent only when it or a part after it has something
+ * (the first mark 0, no counts [], no versions left out). A game against the dinosaur whose level never moved (no
+ * record, or one as new: a game he left, held endings, draws) sends null, so it arrives as new too (a 2-rung step; a rung
+ * sent arrives with a 1-rung step), and such a park makes the shorter link. The counts travel as well as the prizes (in
+ * unlocked): a park that moves keeps how near each game's prize is (#217). (An older copy reads the parts it knows and
+ * drops the rest: he taps his badge again there, its counts start at 0, and a level without its version is taken for
+ * the first ladder's.)
  */
 function linkExtra(save) {
   const G = save.games && typeof save.games === 'object' ? save.games : {};
@@ -599,21 +602,23 @@ function linkExtra(save) {
   while (lv.length && lv.at(-1) == null) lv.pop();
   const well = LEVEL_IDS.map((k) => { const n = G.well?.[k]; return typeof n === 'number' && Number.isFinite(n) && n >= 1 ? Math.min(WELL_LINK, Math.floor(n)) : 0; });
   while (well.length && !well.at(-1)) well.pop();
+  const vs = lv.map((x, i) => { const v = G.lv?.[LEVEL_IDS[i]]?.v; return x != null && !(LEVEL_IDS[i] in TOPS) && Number.isInteger(v) && v > 1 ? v : null; });
+  while (vs.length && vs.at(-1) == null) vs.pop();
   const babies = save.twoBabies === true ? 1 : 0, mark = MARK_IDS.indexOf(G.mark);
-  if (well.length) return [babies, lv, Math.max(0, mark), well];
-  if (mark > 0) return [babies, lv, mark];
-  return babies || lv.length ? [babies, lv] : null;
+  const out = [babies, lv, Math.max(0, mark), well, vs];
+  while (out.length > 2 && (out.at(-1) === 0 || (Array.isArray(out.at(-1)) && !out.at(-1).length))) out.pop(); // (the parts with nothing at the end)
+  return out.length > 2 || babies || lv.length ? out : null;
 }
 /** The link's last element back into the save's fields: twoBabies and the games' records (a level known, a step of one rung). */
 function fromExtra(e) {
   if (!Array.isArray(e)) return {};
-  const out = {}, lv = Array.isArray(e[1]) ? e[1] : [], games = {};
+  const out = {}, lv = Array.isArray(e[1]) ? e[1] : [], vs = Array.isArray(e[4]) ? e[4] : [], games = {}; // (vs: the levels' ladder versions, #189)
   if (e[0] === 1) out.twoBabies = true;
   LEVEL_IDS.forEach((k, i) => {
     const x = lv[i];
     if (typeof x !== 'number' || !Number.isFinite(x)) return;
     if (k in TOPS) games[k] = { ...LADDERS[k].fresh(), lo: { lv: Math.max(0, Math.min(TOPS[k], Math.round(x))), step: 1, dir: 0, wins: 0 } };
-    else (games.lv ??= {})[k] = { lv: Math.max(0, Math.min(LEVEL_MAX, Math.round(x))), sd: 0.8 };
+    else (games.lv ??= {})[k] = { lv: Math.max(0, Math.min(LEVEL_MAX, Math.round(x))), sd: 0.8, ...(Number.isInteger(vs[i]) && vs[i] > 1 && vs[i] < 100 ? { v: vs[i] } : {}) }; // (v: its ladder's version, #189; none: the first)
   });
   if (Number.isInteger(e[2]) && e[2] > 0 && MARK_IDS[e[2]]) games.mark = MARK_IDS[e[2]]; // (the first, or a newer copy's mark this one lacks: the default)
   const well = Array.isArray(e[3]) ? e[3] : []; // (an older link has none)

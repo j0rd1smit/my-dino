@@ -262,6 +262,51 @@ for (const file of files) {
   const odd = await Promise.all([[0, [], 99], [0, [], 'star'], [0, [], -1], [0, [], 2.5], [0, []]].map((e) => fromRaw(raw(e)).catch((e2) => ({ err: String(e2) }))));
   check(odd.every((m2) => !m2.err && m2.games?.mark === undefined), `a mark this copy does not know (or none) does not open as binoculars: ${JSON.stringify(odd.map((m2) => m2.err ?? m2.games))}`);
   check(MARK_IDS.slice(0, 5).join() === 'binoc,apple,heart,star,flower', 'MARK_IDS changed: a mark may only be added at the end (old links would give him another mark)');
+  // (a game alone's ladder that grew, #189: a level travels with its ladder's version (the last element's fifth part,
+  // after the mark and the counts: 0 and [] when only it needs them), so it is not mapped twice on arrival; a level of the first ladder sends none, and a park whose levels are all of it makes the link it made before)
+  const grown = as({ lv: { whois: { lv: 9.4, sd: 0.6, v: 2 }, song: { lv: 3.4, sd: 0.6 }, hide: { lv: 7, v: 3 } } }), GL = await list(grown), gm = await decodeSave(await encodeSave(grown));
+  const first = as({ lv: { whois: { lv: 2.4, sd: 0.6 } } }), FL = await list(first), fm = await decodeSave(await encodeSave(first));
+  // (all five parts at once, each in its place: the mark, the counts and the version)
+  const all5 = as({ mark: 'star', well: { whois: 3 }, lv: { whois: { lv: 9.4, sd: 0.6, v: 2 } } }), AL = await list(all5), am = await decodeSave(await encodeSave(all5));
+  check(same(AL[17], [0, [null, null, null, 9], 3, [0, 0, 0, 3], [null, null, null, 2]]) && am.games?.mark === 'star' && same(am.games.well, { whois: 3 }) && am.games.lv?.whois?.v === 2 && am.games.lv.whois.lv === 9,
+    `the mark, the counts and a level's version do not travel together: ${JSON.stringify([AL.at(-1), am.games])}`);
+  const oddV = await decodeSave(await encodeSave(as({ lv: { whois: { lv: 3, v: 2.5 }, jigsaw: { lv: 3, v: 'x' } } })));
+  check(same(GL[17], [0, [null, null, null, 9, null, 3, null, 7], 0, [], [null, null, null, 2, null, null, null, 3]]) && gm.games?.lv?.whois?.v === 2 && gm.games.lv.whois.lv === 9 && gm.games.lv.hide.v === 3 && !('v' in gm.games.lv.song)
+    && same(FL[17], [0, [null, null, null, 2]]) && !('v' in fm.games.lv.whois) && !('v' in oddV.games.lv.whois) && !('v' in oddV.games.lv.jigsaw),
+    `a level does not travel with its ladder's version (or one of the first ladder sends one): ${JSON.stringify([GL.at(-1), gm.games?.lv, FL.at(-1), fm.games?.lv, oddV.games?.lv])}`);
+}
+
+// a longer ladder keeps a known level's difficulty (#189, notes/games/pt3/levels.md 4 step 6): a record carries the version
+// of the ladder it was made on (none: 1); dino/skill.js clean walks an older one up through the game's OLD_TO_NEW tables,
+// its level (between two rungs: as far between their new places; past the old top: as far past), last rung, cap and quit
+// rung; a record of this ladder or a newer copy's stays as it is; a new one gets the version; stable on a second clean
+{
+  const SK = await import(resolve(root, 'src/dino/skill.js'));
+  const spec = { v: 3, OLD_TO_NEW: { 1: [1, 3, 5], 2: [0, 1, 2, 3, 4, 6, 7] } }, two = { v: 2, OLD_TO_NEW: { 1: [1, 3, 5] } };
+  const a = SK.clean({ lv: 1.5, sd: 0.6, last: 1, cap: 2, quit: 0, n: 4, ys: [0.3] }, 0, two), b = SK.clean({ lv: 2.4, last: 2 }, 0, two), c = SK.clean({ lv: 1.5, last: 2, cap: 2 }, 0, spec);
+  const kept = SK.clean({ lv: 4.2, last: 4, v: 2 }, 0, two), newer = SK.clean({ lv: 4.2, v: 5 }, 0, two), plain = SK.clean({ lv: 1.5, last: 1 }), fresh = SK.clean(null, 2, two);
+  check(a.lv === 4 && a.last === 3 && a.cap === 5 && a.quit === 1 && a.v === 2 && a.sd === 0.6 && a.n === 4 && same(a.ys, [0.3]) && b.lv === 5.4 && b.last === 5
+    && c.lv === 4 && c.last === 6 && c.cap === 6 && c.v === 3 && kept.lv === 4.2 && kept.last === 4 && kept.v === 2 && newer.lv === 4.2 && newer.v === 5
+    && plain.lv === 1.5 && !('v' in plain) && fresh.lv === 2 && fresh.v === 2 && !('v' in SK.clean(null)) && same(SK.clean(a, 0, two), a) && SK.remap(0, [1, 3]) === 1 && SK.remap(-2, [1, 3]) === 1,
+    `an old level does not land on its rung of the longer ladder: ${JSON.stringify({ a, b, c, kept, newer, plain, fresh })}`);
+}
+
+// spot the difference's longer ladder (#194, levels.md 3.3): its rungs 1–7 are the old 0–6, so an old record (no version)
+// keeps its difficulty: a level of 3.4 (four differences, one may be small) plays rung 4.4's, its last rung, cap and quit
+// one up; a level past the old top stays as far past it; one from this ladder (v 2: a park saved after #194, or a link
+// from it) is not mapped again; a new record starts at the bottom (two big ones) and says its version; the transfer link
+// carries a v-2 level with its version, so it arrives on the same rung
+{
+  const SK = await import(resolve(root, 'src/dino/skill.js'));
+  const SD = (await import(resolve(root, 'src/scenes/games/spotdiff.js'))).default.skill;
+  const old = SK.clean({ lv: 3.4, sd: 0.6, last: 3, cap: 2, quit: 3, n: 12, ys: [0.2] }, 0, SD), top = SK.clean({ lv: 6.4, last: 6 }, 0, SD), low = SK.clean({ lv: 0, last: 0 }, 0, SD);
+  const now = SK.clean({ lv: 3.4, last: 3, v: 2 }, 0, SD), fresh = SK.clean(null, 0, SD);
+  const as = (games) => sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 90 }], games: { mark: 'egg', ...games } });
+  const sent = as({ lv: { spotdiff: { lv: 5.2, sd: 0.6, last: 5, v: 2 } } }), arrived = await decodeSave(await encodeSave(sent)), back = SK.clean(arrived.games?.lv?.spotdiff, 0, SD);
+  const before = as({ lv: { spotdiff: { lv: 5.2, sd: 0.6, last: 5 } } }), arrivedOld = SK.clean((await decodeSave(await encodeSave(before))).games?.lv?.spotdiff, 0, SD);
+  check(SD.v === 2 && old.lv === 4.4 && old.last === 4 && old.cap === 3 && old.quit === 4 && old.v === 2 && old.n === 12 && top.lv === 7.4 && top.last === 7 && low.lv === 1 && low.last === 1
+    && now.lv === 3.4 && now.last === 3 && fresh.lv === 0 && fresh.v === 2 && back.lv === 5 && back.v === 2 && arrived.games?.lv?.spotdiff?.v === 2 && arrivedOld.lv === 6 && arrivedOld.v === 2,
+    `spot the difference: an old level does not keep its difficulty on the longer ladder: ${JSON.stringify({ old, top, low, now, fresh, back, arrivedOld })}`);
 }
 
 // the games played well of each kind (#217, src/prizes.js: the tenth brings that game's prize): kept as whole numbers by

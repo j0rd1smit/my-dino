@@ -1,7 +1,8 @@
 # Play test 3: levels. Opponents that know the rules, a longer ladder in every game, a level for a 3-year-old and for his grandfather
 
 A proposal (29 Dec 2026) for #189 and play test 3 groups II and III (`../playtest-3.md`). **Built so far (30 Dec 2026):
-steps 1–3 of section 4, the three opponents as pure modules with node checks, not wired into the table yet: section 8.**
+steps 1–3 of section 4, the three opponents as pure modules with node checks (section 8), wired into the table in step 4
+(8.6); step 5, the solo games' gallop and free fall (section 4); step 6 for spot the difference (3.3, #194).**
 The owner's answers to section 6 are there too. The
 numbers come from simulations in plain node, kept next to this note as `levels-*.mjs` (how to run them: section 7). The
 simulated players are made-up models, so the numbers compare rules with each other; they are not a promise about a real
@@ -486,30 +487,40 @@ Notes:
 - **What keeps it fun**: his own photos and places, the friend's hints (the owner: "useful and well done") and the
   finished picture.
 
-### 3.3 Spot the difference (`spotdiff-pic.js` RUNGS; today 0–6)
-**Today:** 3–6 differences; a difficulty per kind (gone and colour 0; hat, swap and size 1; flip and count 2; moved 3)
-and per size (big 0, mid 1, small 2); hit circle `MIN_R` 0.13.
+### 3.3 Spot the difference (`spotdiff-pic.js` RUNGS; 0–12 since #194, before 0–6)
+**Before #194:** 3–6 differences; a difficulty per kind (gone and colour 0; hat, swap and size 1; flip and count 2;
+moved 3) and per size (big 0, mid 1, small 2); hit circle `MIN_R` 0.13.
 
-| New rung | One knob | Today |
-|---|---|---|
-| 0 | **2** differences, big, gone or colour | new |
-| 1 | 3, big, gone or colour | 0 |
-| 2 | + hat, swap, size | 1 |
-| 3 | 4; flip and count; one may be small | 2 |
-| 4 | at least one small | 3 |
-| 5 | 5; moved | 4 |
-| 6 | difficulty up to 4 | 5 |
-| 7 | 6 | 6 |
-| 8 | 7; more things in the picture (fill 12) | new |
-| 9 | **a shade**: the same colour lighter or darker (a new kind, difficulty 4) | new |
-| 10 | 8; half of them small | new |
-| 11 | **a detail**: a stripe more, a flower's petals, a spot on a hat (a new kind) | new |
-| 12 | 10; mostly small and subtle; fill 14 | new |
+**Built (#194, 30 Dec 2026)**, as planned below with two changes found on the way: rung 9 keeps 7 differences (the shade
+is its one knob), and the circles get smaller from rung 8 (the owner's "smaller hit circles on the higher rungs"). Each
+rung an object, one field per knob (`n, kinds, maxD, small, minSmall, easy, fill, dinos, hit`); the full table with T, E
+and chance is in `../spotdiff.md` ("His level"). An old level maps through `OLD_TO_NEW` = [1 … 7] (ladder version 2).
+
+| New rung | One knob | Before | Built |
+|---|---|---|---|
+| 0 | **2** differences, big, gone or colour | new | 2, fill 6, two dinosaurs, in the outer thirds; T 22 s, E 2 |
+| 1 | 3, big, gone or colour | 0 | the same |
+| 2 | + hat, swap, size | 1 | the same |
+| 3 | 4; flip and count; one may be small | 2 | the same |
+| 4 | at least one small | 3 | the same |
+| 5 | 5; moved | 4 | the same |
+| 6 | difficulty up to 4 | 5 | the same |
+| 7 | 6 | 6 | the same |
+| 8 | 7; more things in the picture (fill 12) | new | 7, fill 12, circles × 0.9; T 100 s |
+| 9 | **a shade**: the same colour lighter or darker (a new kind, difficulty 4) | new | 7 + shade, hardest 5; T 115 s |
+| 10 | 8; half of them small | new | 8, 4 small, circles × 0.85; T 130 s |
+| 11 | **a detail**: a stripe more, a flower's petals, a spot on a hat (a new kind) | new | + detail (a stripe, berries, a band, a ribbon, a face …), hardest 6, fill 13; T 145 s |
+| 12 | 10; mostly small and subtle; fill 14 | new | 10, 6–7 small, none easy, fill 14, circles × 0.75; T 180 s |
 
 Notes:
-- The hit circle stays at least `MIN_R`, and a wrong tap is never punished.
+- The hit circle stays at least `MIN_R` up to rung 7 (× 0.9 to 0.75 above, never under 32 px), and a wrong tap is never
+  punished: a burst of them rests the pictures for a breath (`../spotdiff.md`, the calm-down).
 - What keeps it fun: the scenes, now with the sleeper in a basket with "z z Z". The top rungs use more things in the
   picture, not tinier ones.
+- Measured in node (`tools/sim/spotdiff-table.test.mjs`): every rung dealt at six picture sizes (no fallback in 5 200
+  deals, SEEDS=10) and played to its end by a child who looks; the top in about 35 s by that model (T 180 s). Random taps at
+  1–2 a second are random at every rung; a lucky win in the first few taps at rung 0 (8 % of such games) is the one
+  hole left (`../spotdiff.md`, "random").
 
 ### 3.4 Copy the song (`song.js` LADDER [stones, first tune]; today 0–7)
 **Today:** 4, 6, 8 and 9 stones; first tunes of 2–5 notes; three tunes a game, each one note longer; a fixed tempo
@@ -569,6 +580,7 @@ Notes:
 Each step is node-tested before it touches the table. **Steps 1–3 are built** (30 Dec 2026, section 8: the modules are
 `src/dino/memory-bot.js`, `ttt-bot.js` and `c4-bot.js`; step 3's file is not `connect4.js`, a name already used twice).
 **Step 4 is built** (30 Dec 2026, section 8.6), with the wiring of steps 1–3 into the games (`src/scenes/games/`).
+**Step 5 is built** (30 Dec 2026, below).
 **Step 7 is dropped** (owner: no pace logging).
 
 1. **`src/dino/memory-bot.js`** (pure, new; from `levels-mem.mjs`):
@@ -620,6 +632,30 @@ Each step is node-tested before it touches the table. **Steps 1–3 are built** 
 
    `tools/skill-sim.mjs` check 6 becomes "never more than 3 rungs up; down as far as the level says after a struggle",
    and gets an adult (ability 11 on a 14-rung ladder: within ±1 by game 12, median).
+   **Built** (30 Dec 2026): `skill.js` `CLEAN` 0.6, `GALLOP` [1, 2, 3] (`upTo(run)`), `FALL_HINTS` 2; the record keeps
+   `run` and `fall` (the wrong game and one he was called away from leave both; any other game that is not clean fast
+   ends the run). An explore stays inside the gallop's bound (it used to be capped at one rung). With it the mechanism of
+   step 6: `clean(raw, start, spec)` maps a record of an older ladder (`spec.v`, `spec.OLD_TO_NEW`, `remap`), and the
+   transfer link carries each level's ladder version (the fifth part of its last element, after the mark and the prize counts; none for the first ladder), so a level sent
+   from a new copy is not mapped twice. Measured (`tools/skill-sim.mjs`, SEED 7, 300 runs of 30 games):
+
+   | Player (14 rungs) | his level within ±1 by game (median, 1 in 10) | games 6–30 within ±1 | too hard |
+   |---|---|---|---|
+   | toddler (0.5) | 1 (1) | 99 % | 0 % |
+   | child (3) | 3 (5) | 99 % | 0 % |
+   | child (6) | 6 (9) | 95 % | 0 % |
+   | adult (11) | **12 (17)** (was 17 (22)) | 73 % | 0 % |
+   | sharp adult (13) | 14 (19) | 65 % | 0 % |
+
+   The adult's median is 12 at every seed from 1 to 20 (1 in 10: 15–18): on the bound. The sketch's 11 came from
+   lifting the one-rung clamp at each new sitting, which `skill.js` never did. The +3 never happens in the simulated
+   games (the most is +2): one clean fast game says at most 2 rungs above its own (y ≤ 0.8, span 2.5), so the level is
+   rarely 3 ahead of the last rung; the gallop's 3 is checked by hand-made records (part 1). Every older criterion holds
+   (the 9-rung children; the quitter's coarse alarm 13.6 %, was 15.7 %). Mutants: 22 on the rule, all caught after two
+   test changes (a clean fast game just over and just under 0.6; the check keeps its own count of the run and the fall
+   from the games, not the record's), one equivalent guard taken out (`rated &&`: a random game's y is never above 0);
+   12 on the mapping and the link, 11 caught, the one left the link reader's guard on a version (the writer never sends
+   a bad one).
 6. **The solo ladders**, one game at a time. Each game's ladder becomes a list of objects (one field per knob, as
    `whois-deal.js` LEVELS already is), and its `SKILL.T` and `E` cover the new rungs.
    - Who is it: offset, mirror and scale of the dig in `whois.js` and `fossil-draw.js`; `skeleton(sp, stage)`.
@@ -635,7 +671,7 @@ Each step is node-tested before it touches the table. **Steps 1–3 are built** 
    |---|---|
    | Who is it | 1, 3, 5, 6, 9, 10, 11 |
    | Jigsaw | 1, 2, 3, 5, 6, 9, 9, 11 |
-   | Spot the difference | 1–7 |
+   | Spot the difference | 1–7 (**built**, #194: `spotdiff.js` `skill.v` 2) |
    | Song | 1–8 |
    | Hide and seek | 1, 2, 3, 5, 6 |
 7. **Log pace** in the table's signals (median seconds a move, his and the bot's turn apart) and read it after the next
