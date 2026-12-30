@@ -3289,3 +3289,27 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   skill.js keeps that rule for the games alone, but the table's `_level` hold never read `sig.random`, so mashing at
   tic-tac-toe or connect four moved the rung 0 → 1. A rule the notes give "to every game" needs a check in each place
   that applies it.
+
+## The games' prizes: a tap the node page cannot refuse, and "once ever" needs a second visit (#217, 30 Dec 2026)
+
+- **A node tap is dispatched on the element, so it cannot see CSS that refuses a finger.** The prize's box had
+  `.prizebox { pointer-events: auto }`, but `#hud > * { pointer-events: none }` outweighs a class by its id: a real
+  finger fell through the box to the board, and it only ever opened by itself after four seconds. Every node check
+  passed (happy-dom has no cascade for `pointer-events`; `el.dispatchEvent` reaches the listener anyway). The browser
+  step's `tp.mouse.click` on the box's middle found it, together with `document.elementFromPoint` there. A new thing a
+  child taps in the HUD needs `#hud > .thing { pointer-events: auto }` (as `.bar`, `.right` and the others), and one
+  browser step with a real click, not a dispatched event.
+- **"Once ever" needs a second visit in the test.** With "at most one a visit" in the same rule, a second ten in the
+  same visit gave nothing because of the visit flag, and a mutant that dropped "not his already" passed. Test a
+  once-ever rule where every other gate is open: a new visit, the pocket open, the count past ten.
+- **A test of "waits for the box" must leave the box untouched.** A tapped box is over in 1.4 s, before the menu's own
+  delay, so a menu that never waited passed. Only a box left to open by itself (4 s + 1.4 s) shows the wait.
+- **"Stored at once" is tested by reading the stored save before the next autosave.** `persistSoon` and `persist` look
+  the same in a stored save read a few seconds later; set `saveT = 0` and read the store at the decision.
+- **A guard another guard covers is a mutant that cannot fail: take it out.** `sig.done && sig.star` (a star needs a
+  finished game), the table's `seat`/`start` finishing a box (the menu, the only way to them, waits for the box) and hide
+  and seek's own night branch (`Game.setNight` finishes any box) were all equivalent; each went, with a note in the code
+  where the covering guard is.
+- **One node test file: `npm run test:node game-prize`** (or `node --import ./tools/sim/register.mjs tools/sim/<file>`
+  with `SEEDS=` and `PART=`). `node tools/sim/x.test.mjs` alone fails with a WebGL error: `run.mjs` adds the import.
+

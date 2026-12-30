@@ -112,7 +112,7 @@ wish pays once, to the dinosaur that asked; a game below the threshold pays noth
 - **The count** (`src/prizes.js`, `save.games.well`: `{ memory: n, … }` by the table's game id): one more for every game
   of that kind **played well**, the table's own gate for its pay (#214: finished, not tapped at random, the game's own
   number; any friend, any result; a game the friend helped finish counts, decision 4). Counted where every game's end
-  comes once: `Table._level` (`sig.done && sig.star`; the ✕ during the finale is a finished game) and `HideSeek._end`
+  comes once: `Table._level` (`sig.star`, which is false for a game not finished; the ✕ during the finale is a finished game) and `HideSeek._end`
   (`res.star`). Left, swept, ended by the night, tapped at random or played badly: not counted. Kept by `cleanGames`
   (`cleanWell`: whole numbers 1 … 9999, any lower-case id, so a newer copy's game is not lost) and carried by the link
   (below). An old save starts at 0 for every game: its records counted finished games, not games played well, and the
@@ -143,8 +143,9 @@ wish pays once, to the dinosaur that asked; a game below the threshold pays noth
   dress sound, a cheer and a spin; it is in the dress-up box too), a **decoration to the places pocket** (its picture flies
   to the places tile; from the table, once the table closes and the park shows; it is not put in the park by itself).
   The table's menu waits until the box is done (at most a few seconds). Cut short, the wearable goes on at once: the ✕ or
-  the table closing (on the friend in the park, with its sparkle), another friend sitting down (on the one he played
-  with), night (no box in the dark: hide and seek's night ending gives it at once). Timers: the game's (`G.after`, owner
+  the table closing (on the friend in the park, with its sparkle), the table opening again over hide and seek's box in
+  the park, night (no box in the dark: `Game.setNight` gives a box at once, on the board or over the park). Nothing at
+  the menu can cut it short (another friend, another game), as the menu waits for the box. Timers: the game's (`G.after`, owner
   the box), not the table's (`Table.start` clears those).
 - **Off the ladder**, like the holiday things: no stars, no growth, no rung. `nextLadder` and `gameDue` look past the
   prizes in `unlocked` (the toy rule's last two gifts, the two gifts between games); `giftCount` and `hasAll` already
@@ -154,10 +155,14 @@ wish pays once, to the dinosaur that asked; a game below the threshold pays noth
   capped at 999). Both, because how near each prize is is progress too: a park moved to a tablet the day before its tenth
   memory would otherwise start again at 0. The cost is at most eight small numbers; an older link has no third part and
   opens with none, an older copy ignores it.
-- **Checks**: `tools/sim/game-prize.test.mjs` (6 checks in his park: what counts, a random and a left game not; the tenth
-  memory, stored before its box shows, the box's steps, worn, the menu waiting, no star or growth of its own, a second
-  ten, a reload; one a visit and owed, a tap opening it, a pocket closed; cut short by the ✕ and the ✕ during the
-  finale; another friend, night; hide and seek's bush over the park and a decoration from the table to the places tile),
+- **Checks**: `tools/sim/game-prize.test.mjs` (8 checks in his park: the owner's 10; what counts, a random and a left
+  game not; the tenth memory, stored before its box shows, the box's steps, worn, the dress-up tile's twinkle, the menu
+  waiting, no star or growth of its own, a second ten in a later visit, a reload; one a visit and owed (the menu waiting
+  for an untouched box), a tap opening it, a pocket closed; cut short by the ✕ (its sparkle in the park) and the ✕
+  during the finale; night with a box on the board and over the park; hide and seek's bush over the park, stored the
+  moment it is decided, a decoration from the table to the places tile, the table opening over a park box; the four
+  decorations' taps), the games section's browser step (`tools/smoke-games.mjs`, phone and tablet: the box lands on the
+  board in full, on top and clear of the ✕, a real click opens it, the friend wears the medal),
   `tools/save-compat.mjs` (the count cleaned, nonsense dropped, the link round trip, the ladder unchanged with every prize
   in `unlocked` wherever it stands, the toy rule), `tools/check-outfits.mjs` (every prize an outfit or a decoration that
   builds and answers a tap, numbered in the link, in no other list).
