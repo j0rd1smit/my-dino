@@ -432,6 +432,22 @@ if (ON(4)) {
   const sigP = G.table.lastSig, recP = lvRec(G);
   check('hide and seek: away in the last round while the last one peeks and pops up by itself, ending the game: its peeks were for nobody (no hints), the pop never moves him up: his level stays (P3, P8)',
     sigP?.done && sigP.left === 'finished' && sigP.pops >= 1 && sigP.hints === 0 && sigP.noUp && sigP.y <= 0 && recP.lv === 2, { h3, sigP, recP });
+  // the five-minute cap with 7 of 9 found and one wrong cover 4 s before it: a child doing well whose last tap missed did
+  // not give up on it: tired (near the end), not "too hard" (the focused review of e04a133: it read struggled, a step down)
+  H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
+  setRung(G, 2);
+  await start(H);
+  for (let r = 1; r <= 3; r++) {
+    H.until(() => P(G)?.round === r && P(G).phase === 'seek', 40); step(1);
+    const g = P(G);
+    for (let k = 0; k < 8 && g.hiders.filter((x) => !x.found).length > (r < 3 ? 0 : 2); k++) { const h = g.hiders.find((x) => !x.found && tapPoint(H, x)); if (!h) break; tapHider(H, h); step(0.6); }
+  }
+  const gC = P(G), foundC = gC?.hiders.filter((x) => x.found).length, emptyC = gC?.spots.find((sp) => !gC.hiders.some((h) => h.spot === sp && !h.found));
+  if (gC) { gC.played = 296; gC._wrong(emptyC); }
+  H.until(() => G.mode === 'play' && !G.parkGame, 30);
+  const sigC = G.table.lastSig, recC = lvRec(G);
+  check('hide and seek: the five-minute cap with 7 of 9 found and a wrong cover 4 s before it: not "too hard" (he was doing well), tired: his level stays',
+    foundC === 1 && sigC?.left === 'long' && !sigC.done && sigC.err >= 1 && sigC.quit && sigC.how === 'tired' && recC.lv === 2, { foundC, sigC, recC });
 }
 
 // ----------------------------------------------------------------------------------- 5. nobody stuck on its way (#190)

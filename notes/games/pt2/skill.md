@@ -144,7 +144,7 @@ one thing the simulator cannot know.
 | a mistake right after a hint | a miss within 5 s of a hint | the hint did not help: really too hard | counts as two misses |
 | the same wrong answer twice | same wrong target in a round | confusion (look-alikes) | a normal miss; logged (the merged game may want it) |
 | **left early, nothing done** | < 2 steps, or < 10 s active, and not struggling (built so 29 Dec 2026, #183: a quick leave while stuck is "left while struggling"; 2.5: "the wrong game") | not interested now (or picked by mistake) | **no information**: nothing moves |
-| **left while struggling** | a hint with no hit after it, ≥ 3 misses, or no hit for 30 s, all within the last 30 s; or a miss in the last QUIT = 10 s with no hit since (he gave up on a mistake); also a long try with a hint and under half done (2.5) | too hard | y = −0.7 |
+| **left while struggling** | a hint with no hit after it, ≥ 3 misses, or no hit for 30 s, all within the last 30 s; or he gave up on a mistake (a miss in the last QUIT = 10 s, no hit since) past the first 10 s while not doing well (under 60 % done, or as many misses as hits); also a long try with a hint and under half done (2.5) | too hard | y = −0.7 |
 | **left late, not struggling** | progress ≥ 60 % | tired: the game is too long for him | nothing moves (before 30 Dec 2026: y = −0.15), but the 3-day cap on this rung (no longer game) |
 | left in the middle | anything else | bored (owner, #216) | nothing moves (before 30 Dec 2026: y = −0.35) |
 | the idle sweep | 150 s untouched (the table's sweep; the jigsaw's 240 s) | called away | nothing moves (#216; before: as "left", struggle decided) |
@@ -265,7 +265,7 @@ turns). Hide and seek, a park game, calls the same functions itself. `T.state.la
 | helped | finished, and the hint ladder's last rung (the friend's step) did one of the steps; not "struggled" (next row) | nothing; never up; the party and the star (if played well) stay | owner, #211 1c and #219 1b: the step may win the game for him, so it never moves him up |
 | called away | the sweep (150 s untouched; the jigsaw's 240 s) or the night | nothing | he was not there. Hints from an untouched stretch with no step of his after them do not count either (below) |
 | the wrong game | under QUICK = 10 s of play, or under 2 steps of his own (right + wrong + his pieces in a turn game; the friend's step is not his), and not "struggled" below. A turn game's 10 s are the game's own, the dinosaur's turns too | nothing | picked by mistake or not now: he never met the difficulty. A turn game: six quick cards in 4 s of his own over 20 s of the game are a game played (the review of #216, D3) |
-| struggled | stuck when he left (2.1: a hint with no right step after it, 3 misses, or no right for 30 s, in the last 30 s; or a miss in the last QUIT = 10 s with nothing right since) after 2 steps or a long try; or a long try with a hint and under half done; or a game the friend's step finished when he was that stuck at its step or at the end (#219 1b); or a turn game left behind after his first steps | a step down (y = −0.7). A turn game: a loss when he was behind (its result, r < 0); when not behind nothing moves (a staircase moves only on a result) | owner, #216: a long try with hints and little done is too hard, also with fewer than 2 steps; #219 1b: the friend's step does not hide the struggle before it |
+| struggled | stuck when he left (2.1: a hint with no right step after it, 3 misses, or no right for 30 s, in the last 30 s; or a miss in the last QUIT = 10 s with nothing right since, only past QUICK and while not doing well: under 60 % done or as many misses as right steps) after 2 steps or a long try; or a long try with a hint and under half done; or a game the friend's step finished when he was that stuck at its step or at the end (#219 1b); or a turn game left behind after his first steps | a step down (y = −0.7). A turn game: a loss when he was behind (its result, r < 0); when not behind nothing moves (a staircase moves only on a result) | owner, #216: a long try with hints and little done is too hard, also with fewer than 2 steps; #219 1b: the friend's step does not hide the struggle before it |
 | tired | not stuck, ≥ 60 % done | nothing, but the 3-day cap | the game is long for him, not hard |
 | bored | not stuck, played a while, under 60 % done | nothing | owner, #216: he played a while without struggling and left. Not "too hard" |
 
@@ -431,21 +431,32 @@ In the style of `opponent-sim.mjs`: pure, seeded, part of `npm run check` (about
 **The simulated child** has an ability θ in rungs. At rung L (d = L − θ): active time = T(L)·e^(0.35 d)·noise, mistakes
 ~ Poisson(E(L)/2 · e^(0.6 d)), a hint with chance logistic(1.6 (d − 0.8)), a second with logistic(1.6 (d − 1.8)), leaving
 with chance logistic(2 (d − 1.6))·0.5 (plus 3 % for no reason), struggling when he leaves at d > 0.5. 300 runs per child,
-30–45 games over 10–15 days (3 a day). Since #216 (`tools/skill-sim.mjs`) a leave **from frustration** is always
-struggling (a quitter's own leaves too, whatever d): he quits because he is stuck, and the table sees that when he goes
-(a hint with no step after it, wrong answers, no step for 30 s, or a leave within QUIT = 10 s of a wrong answer with
-none right since; 2.1). Before #216 the model only called it struggling at d > 0.5 or with a hint, and it did not
-matter: a leave in the middle, not stuck, was y = −0.35 and moved him down anyway. Now that "bored" moves nothing, the
-old line kept the quitter at a rung he quits: three leaves in a row in 15.7 % of runs (the sim is seeded; criterion 5
-allows one run in ten; with the line, 1.7 %).
+30–45 games over 10–15 days (3 a day).
 
-The model's assumption was not true of the game at first (the tests' review of #216, B): a child who quits a second or
-two after a wrong answer, soon after a right one, showed none of the three signs: 'bored' (or 'the wrong game' under
-10 s), nothing moved, three games in a row at a rung too hard (`tools/sim/level-rule.test.mjs` "the quitter"). So
-`struggling()` has a fourth sign: **a wrong answer in the last QUIT = 10 s with no right one since**. A child who
-mis-tapped once and played on made a right step since; one who left 11 s or more after his miss is not caught by it
-(bored, as before). A puff and the ✕ within a few seconds and nothing else is still the wrong game (under 2 steps). The
-game now moves that quitter down half a rung or more by his third game. A leave for no reason (the 3 %) is struggling only as before. Children:
+**The quitter** (#216 and its reviews). Before #216 the model called a leave struggling at d > 0.5 or with a hint, and
+it did not matter: a leave in the middle, not stuck, was y = −0.35 and moved him down anyway. Once "bored" moved
+nothing, that line kept the quitter at a rung he quits: three leaves in a row in 15.7 % of runs (criterion 5 allows
+one run in ten). The first fix only changed the model (a frustrated leave is always struggling: 1.7 %), but the game
+did not see it (the tests' review of #216, B): a child who quits a second or two after a wrong answer, soon after a
+right one, showed none of `struggling()`'s signs, and three games in a row at a rung too hard moved nothing
+(`tools/sim/level-rule.test.mjs` "the quitter"). So the game has a sign for it, `gaveUp()`: **his last answer wrong,
+at most QUIT = 10 s before he left, none right since**. It made the leave "too hard" anywhere at first, and the focused
+review of that commit found it too broad: a find and a puff and the ✕ at 4.5 s was "struggled" where the owner's rule
+says the wrong game (#216), and a child who found 3 of 4 every 3 s and puffed once before the ✕ went down a rung
+instead of "tired" (worst where mistakes are ordinary: the jigsaw's drops on the frame, hide and seek's wrong covers,
+its five-minute cap). The coordinator's decision: `tooHard` counts it only **past QUICK = 10 s** (the wrong game wins
+before) and **while he was not doing well**: under TIRED = 60 % done, or as many wrong answers as right ones. A child
+who mis-tapped once and played on made a right step since; one who left 11 s or more after his miss is bored, as
+before. The game moves that quitter (a find, a puff or two, the ✕ 13–17 s in) down half a rung or more by his third game.
+
+The model now does what the game does: a frustrated leave comes right after his last mistake (when he made one; the
+mistakes so far ~ Poisson(E(L)/2 · e^(0.6 d) · progress), his right steps 6 · progress), and the game counts it only
+past 10 s of play and under 60 % done or as many mistakes as right steps; stuck by the other signs as before (a hint,
+d > 0.5). Measured (seeded, 300 runs): three leaves in a row in **12.7 % of runs: criterion 5 (one run in ten) fails**.
+For comparison, with the same model: the sign counted anywhere (as in e04a133) 7.0 %, past 10 s only 7.3 %; the "not
+doing well" condition is what costs it: a quitter who leaves late in a game that is going well is "tired" (the 3-day
+cap on that rung), not moved down. Left as measured, not widened again (the coordinator, 30 Dec 2026): an owner
+question. A leave for no reason (the 3 %) is struggling only as before. Children:
 
 | child | ability | measured with the sketch (median) | naive rule (like today's) |
 | --- | --- | --- | --- |
@@ -454,7 +465,7 @@ game now moves that quitter down half a rung or more by his third game. A leave 
 | random tapper | — | rung 0 in every run; no star in 90 % of games | climbs to the top rung (8) |
 | a third of games random | 2 | 98 % within ±1 | 20 % within, 80 % too hard |
 | improver | 0.5 → 5 in 15 days | follows 1.1 rungs behind | 1.1 rungs above him (too hard) |
-| quits when frustrated | 2 | leaves 16 % of games | leaves 50 % |
+| quits when frustrated | 2 | leaves 19 % of games; three leaves in a row in 12.7 % of runs (criterion 5 fails, above) | leaves 50 % |
 | slow and careful (×1.6 slower, ½ the mistakes) | 3 | 97 % within ±1, 0.5 below | 65 %, 35 % too hard |
 | fast and sloppy (×0.6, 2× mistakes) | 3 | 93 % within ±1, 0.7 below | 65 % |
 | comeback after 14 days | 3 | first game back 1.2 rungs lower, at his level again in 2–3 games | 1.3 rungs above |

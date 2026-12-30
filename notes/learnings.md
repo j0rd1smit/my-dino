@@ -3055,9 +3055,15 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   snapped in (P4).
 - **A model's assumption must be checked in the real game.** skill-sim's quitter passed because the model said a
   frustrated leave is always seen as struggling; the game's `struggling()` had no sign for "gave up right after a
-  mistake". A node check of the real game with that child failed; the fourth sign (QUIT) fixed it (the tests' review B).
+  mistake". A node check of the real game with that child failed; a sign for it (`gaveUp`, QUIT) fixed it (the tests'
+  review B), at first too broadly: it beat the owner's "wrong game" in the first 10 s, and moved a child doing well
+  down for one last puff. A new sign must be checked against every rule it can override, not only the case it was made
+  for; and the sim must model the narrowed sign too (criterion 5 then failed: 12.7 %, an owner question).
 - **Mutants show which lines no check reaches.** Six survived whole files: `_took(null)` in `wrong()`, the hints at the
   friend's step, the `friend` flag of tic-tac-toe and connect four, the act-out at 4 pictures, the song's pause, the
   song's "after the first tune". Each now has a check that kills it; a note that claims a rule names the check.
-- **ES2023 calls break older tablets at the worst place.** `findLastIndex` ran at every game's end; on Safari before 15.4
-  it throws, and the ✕ could not close the table. `npm run check` now refuses `findLast`, `toSorted` and the like in `src`.
+- **Know the browser floor before calling a call "too new".** The review flagged `findLastIndex` as the only ES2023 call;
+  but the game already needs Safari 15.4 / Chrome 98 (`Array.at` in the save's sanitize, `structuredClone` in
+  `species.js`), and `findLast` is within it. What is past the floor throws on a tablet that runs everything else, at
+  the moment it runs: `npm run check` refuses `toSorted`, `toReversed`, `toSpliced`, an array's `with()` (Safari 16) and
+  `groupBy` (Safari 17.4) in `src`.
