@@ -180,9 +180,24 @@ first session).
     ready, hide and seek left and played badly, another game, the close-up), `games-release.test.mjs` (a nest elsewhere
     after a games box), `jigsaw-lab`'s `again` (the same piece's next hand: 8 s, not the fourth hand's 12). Guards that
     another guard already covered were taken out of the code instead (`_can('game')`'s night and boxes: `STAGE.table`;
-    hide and seek's `done &&`). 35 single mutants on the new lines, all caught (three only after a change to
-    the test: the last game's pick pinned with the die, hide and seek's breath set by the game itself rather than carried
-    over from the menu, and the hide and seek wish's part failing instead of crashing).
+    hide and seek's `done &&`). 35 single mutants on the new lines were caught (three only after a change to the test:
+    the last game's pick pinned with the die, hide and seek's breath set by the game itself rather than carried over from
+    the menu, and the hide and seek wish's part failing instead of crashing). That was not "all": the second review's
+    own mutants left six (at SEEDS=1): tic-tac-toe's and connect four's "the square/column it showed, the turn it
+    showed it" (no other square or later turn was ever played), hide and seek's `if (h.taught)` (no find before the
+    hand), the ✕ cue's `when` (no game started while the hand was up or due), and nothing checked the ✕'s hand in the lab.
+  - The second review (30 Dec 2026): `games-lessons.test.mjs` 9 checks (another square or column than the one shown,
+    and the shown one a turn later, hold nothing; a game started while the ✕'s hand is up sends it away, one started a
+    second before the next is due keeps it away; one lesson at a time at the menu: before his first pick only the
+    picture's hand, a newly come game's hand before the ✕'s, its lesson known the ✕'s alone), `games-lessons-lab` (the
+    ✕'s hand at the lab's menu, and no other), `hide-lesson` (a lesson game found before the hand does not hold the
+    level), `games-release` (the games hold after a trip there and straight back: off there, on again here, a nest due
+    here lands only after its minute). 22 single mutants on the new and the reviewed lines: 19 caught (three of the lab's
+    only once the check listed every hand there, not only the ✕'s), 3 equivalent or nearly: an ended hold deleted or
+    kept (it never holds again), the ✕ cue's `!fresh` (the new picture's hand has the higher prio and comes 1.5 s in,
+    long before the ✕'s 10 s; the guard matters only if it cannot show) and `menu() &&` in its `when` (a game starts
+    the table's idle clock again, so `T.idle > EXIT_IDLE` alone already fails). A hold with no place (`area == null`:
+    everywhere) survived too, as no caller used it: taken out.
   - The pointing hand (29 Dec 2026): `tools/sim/coach.test.mjs` (16 checks), `coach-feed.test.mjs` (10) and
     `coach-screens.test.mjs` (21), each check failing on a mutant of its rule (48 mutants, none survived) and passing
     on 10 seeds (about 11 s in `run.mjs` at 3 seeds). `tools/smoke-coach.mjs` went from 492 to 185 lines and from 44 to

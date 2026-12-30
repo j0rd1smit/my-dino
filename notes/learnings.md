@@ -3156,7 +3156,19 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   the wishes' visit clock (`sessT`: no game wish in the first 2 minutes, no sleepy wish in the first) ran on from the
   last visit. One `Game.newVisit` now starts both; a new per-visit clock goes there.
 - **A named hold belongs to a place.** The minute a games box holds the next moment back is for the table here; it held
-  a nest waiting in another place too (59 s instead of 3). Travel lets it go.
+  a nest waiting in another place too (59 s instead of 3). Letting it go on travel was the wrong fix: a trip there and
+  straight back dropped it, and a nest due here landed 5 s later, under the table's first hand (#187's case again). The
+  hold now names its place (`holdFor(why, sec, area)`, its end a game time): off elsewhere, on again back here. A hold
+  for "until he does X" has two questions: where it holds, and what ends it; travel answers the first, not the second.
+- **Two hands that each wait only for the other's gap take turns.** The coach's "one new thing at a time" lets the way
+  out (`close`) through, as a way out is never held back; at the table's menu the ✕'s hand and the picture's lesson hand
+  alternated (a picture at 1.5 s, the ✕ at 10, the picture at 15.6, the ✕ at 21 …): two lessons at once for a child who
+  has not picked yet. "Never held back" is for a child stuck in a screen; the menu closes itself at 90 s, so there the ✕
+  waits for the menu's own lessons (`gamePick`, a newly come game's picture). A rule that exempts something says where.
+- **"All caught" covers only the mutants tried.** Round 1's mutants flipped whole conditions; the second review dropped
+  one clause of an `a && b` (the move check, the square match) or swapped a narrow field for a wider one (`h.taught` →
+  `this.lesson`), and those survived: no check played another square, a later turn, or a find before the hand. For each
+  clause of a guard, a check where the rest holds and that clause alone fails.
 - **A premise in a note goes stale when the order changes.** release.md said the ✕ needs no hand at the table because
   `close` is learned long before rung 22; the release moved memory to the second box, and the note's reason with it. A
   note that argues from "by then" names what it depends on, so a later change can find it.

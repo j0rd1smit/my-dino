@@ -116,8 +116,10 @@ One answer to "is the stage free?", and the big moments worked out from the save
   became pauses: `hold(2.5)` after the start, `hold(1.5)` after a trip or the first touch after time stood still,
   `hold(1)` after every star (the box flies once the star is in the meter), `hold(1.6)` after a growing-up show,
   `hold(3)` after a gift's scene, `hold(3.5)` in the morning. A **named hold** can be let go early: `holdFor(why, sec)`
-  and `let(why)` (`held()` asks); a games box holds the next moment 60 s, `holdFor('games', 60)`, and `openTable` lets it
-  go (#191: a nest landing under the hand would put the table's button to sleep, #187). Holds are not saved.
+  and `let(why)` (`held()` asks), in one place (`holdFor(why, sec, area)`: its end a game time, it holds nothing
+  elsewhere and holds again back there); a games box holds the next moment in its place 60 s,
+  `holdFor('games', 60, area)`, and `openTable` lets it go (#191: a nest landing under the hand would put the table's
+  button to sleep, #187). Holds are not saved.
 - **Logic on game time**: `hud.flyStar` and `hud.flyPresent` are pictures; the present's landing is
   `G.after(1.7, _presentArrived)`, which still lands it only in the park (else it waits in the save). The present's
   picture waits at its end point until the game takes it away (`flyPresent` returns that function; at most 8 s): on a

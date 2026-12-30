@@ -7,7 +7,8 @@
 // his first turn the middle column; three in a row, after 4 s the fourth's column. A hand that shows the answer (who is
 // it's, tic-tac-toe's, connect four's: he takes what it showed) holds his level for that game (Table.shown); a game he
 // leaves never counts for the lesson. A game that came later: one hand on its twinkling picture at the menu, even with
-// the menu's own hand learned. The way out at the menu: the ✕ breathes, and a hand on it after 10 s without a pick. (Hide and seek's: hide-lesson.test.mjs; the
+// the menu's own hand learned. The way out at the menu: the ✕ breathes, and a hand on it after 10 s without a pick, once
+// the menu's own lessons are done (one lesson at a time). (Hide and seek's: hide-lesson.test.mjs; the
 // jigsaw's: jigsaw-lab.test.mjs 'again'; memory's and tic-tac-toe's first hands: table-first.test.mjs; none of these in
 // the games lab: games-lessons-lab.test.mjs, as a test slot is read once a process, when its module loads.)
 import { hushConsole } from './harness.mjs';
@@ -180,11 +181,21 @@ function whoisThrough(H) {
     const c = await line(3); r.later = c?.hand ?? null;
     const s2 = s(); T.palmUntil = 0; press(H, T.g.cells[2]); step(0.3); until(() => T.root.dataset.phase === 'menu', 30);
     r.own = { shown: T.lastSig?.shown, s2, s3: s() };
+    // only the square it showed, only the turn it showed it (a park of its own, the lesson not learned): another square than
+    // the one shown holds nothing; nor does the shown one a turn later, before that turn's hand
+    const X = await table(seed, { learn: { table: 2, gamePick: 2, square: 2 } }), XT = X.G.table, XC = X.G.coach;
+    const shows = () => { XT.palmUntil = 0; (X.G.save.games.ttt ??= {}).childFirst = true; XT.start('ttt'); boxes(XT); X.until(() => ready(XT, 'ttt'), 20); Object.assign(XT.g.b, { 0: 0, 1: 0, 4: 1, 8: 1 }); XT.moveNo++; return X.until(() => XC.cur?.skill === 'gTtt' && XC.cur.at?.el === XT.g.cells[2], 14); }; // (the second game's turn: the same key as the first's, its back-off)
+    r.elsewhere = { hand: shows() }; XT.palmUntil = 0; press(X, XT.g.cells[3]); X.step(0.3);
+    Object.assign(r.elsewhere, { his: XT.g.b[3] === 0, shown: !!XT._sig?.shown });
+    XT._leaveGame('x'); XT.showMenu(); XT.lastSig = null;
+    r.late = { hand: shows() }; r.late.went = X.until(() => !XC.cur, 5); XT.moveNo++; XT.palmUntil = 0; press(X, XT.g.cells[2]); X.step(0.3); // (its hand gone, the next turn's not yet come)
+    r.late.won = X.until(() => XT.root.dataset.phase === 'end', 5) && XT.root.dataset.result === 'me'; X.until(() => XT.root.dataset.phase === 'menu', 30); r.late.shown = XT.lastSig?.shown;
     r.ok = r.left.on && r.left.n === 0 && a?.hand >= 3.9 && a.hand <= 5 && a.on && r.won && r.noHint && r.n1 === 1 && r.held.shown === true && r.held.s1 === r.held.s0
-      && b?.hand != null && r.n2 === 2 && r.later == null && r.own.shown === false && r.own.s3 > r.own.s2;
+      && b?.hand != null && r.n2 === 2 && r.later == null && r.own.shown === false && r.own.s3 > r.own.s2
+      && r.elsewhere.hand && r.elsewhere.his && r.elsewhere.shown === false && r.late.hand && r.late.went && r.late.won && r.late.shown === false;
     rows.push(r);
   }
-  check('tic-tac-toe, his first games in his park: two of his in a row and the third free, after 4 s the hand on the third; his win with it is no hint, and holds the friend\'s level (it showed him the answer; his own win later moves it up); a game he leaves does not count; learned after two finished games, then never',
+  check('tic-tac-toe, his first games in his park: two of his in a row and the third free, after 4 s the hand on the third; his win with it is no hint, and holds the friend\'s level (it showed him the answer; his own win later moves it up; another square, or that square a turn later, holds nothing); a game he leaves does not count; learned after two finished games, then never',
     rows.length === seeds().length && rows.every((x) => x.ok), show(rows));
 }
 
@@ -221,11 +232,25 @@ function whoisThrough(H) {
     begin(); line(); const s2 = s(); T.palmUntil = 0; press(H, T.g.cols[0]); step(0.3); until(() => T.root.dataset.phase === 'menu', 30);
     r.n2 = G.save.learn.gFour ?? 0; r.own = { shown: T.lastSig?.shown, s2, s3: s() };
     begin(); r.later = until(() => C.cur?.skill === 'gFour', 6);
+    // only the column it showed, only the turn it showed it (a park of its own): another column holds nothing; nor does the
+    // shown one a turn later, before that turn's hand
+    const X = await table(seed), XT = X.G.table, XC = X.G.coach;
+    const shows = () => {
+      XT.palmUntil = 0; (X.G.save.games.connect4 ??= {}).childFirst = true; XT.start('connect4'); boxes(XT); X.until(() => ready(XT, 'connect4'), 20);
+      const b = XT.g.b; b.fill(null); for (const y of [0, 1, 2]) b[y * COLS] = 0; b[1] = 1; b[2] = 1; b[COLS + 1] = 1; XT.moveNo++;
+      return X.until(() => XC.cur?.skill === 'gFour' && XC.cur.at?.el === XT.g.cols[0], 14); // (the second game's turn: the same key as the first's, its back-off)
+    };
+    r.elsewhere = { hand: shows() }; XT.palmUntil = 0; press(X, XT.g.cols[5]); X.step(0.3);
+    Object.assign(r.elsewhere, { his: XT.g.b[5] === 0, shown: !!XT._sig?.shown });
+    XT._leaveGame('x'); XT.showMenu(); XT.lastSig = null;
+    r.late = { hand: shows() }; r.late.went = X.until(() => !XC.cur, 5); XT.moveNo++; XT.palmUntil = 0; press(X, XT.g.cols[0]); X.step(0.3); // (its hand gone, the next turn's not yet come)
+    r.late.won = X.until(() => XT.root.dataset.phase === 'end', 5) && XT.root.dataset.result === 'me'; X.until(() => XT.root.dataset.phase === 'menu', 30); r.late.shown = XT.lastSig?.shown;
     r.ok = r.first != null && r.first <= 2 && r.mid && r.dropped && r.gone && r.four >= 3.9 && r.four <= 5 && r.col && r.won && r.noHint && r.n1 === 1 && r.held.shown === true && r.held.s1 === r.held.s0
-      && r.n2 === 2 && r.own.shown === false && r.own.s3 > r.own.s2 && !r.later;
+      && r.n2 === 2 && r.own.shown === false && r.own.s3 > r.own.s2 && !r.later
+      && r.elsewhere.hand && r.elsewhere.his && r.elsewhere.shown === false && r.late.hand && r.late.went && r.late.won && r.late.shown === false;
     rows.push(r);
   }
-  check('connect four, his first games in his park: his first turn the hand taps the middle column; three in a row, after 4 s the fourth\'s column; his win with it is no hint, and holds the friend\'s level (it showed him the answer; his own win moves it up); learned after two finished games',
+  check('connect four, his first games in his park: his first turn the hand taps the middle column; three in a row, after 4 s the fourth\'s column; his win with it is no hint, and holds the friend\'s level (it showed him the answer; his own win moves it up; another column, or that column a turn later, holds nothing); learned after two finished games',
     rows.length === seeds().length && rows.every((x) => x.ok), show(rows));
 }
 
@@ -258,9 +283,9 @@ function whoisThrough(H) {
 // ---------------------------------------------------------------------------------------------------- the way out at the menu
 {
   // a child who has not learned the ✕ (close): at the table's menu it breathes, and after 10 s there without a pick a hand
-  // on it (as in a close-up, ui/coach.js); never in a game (no breath, no hand), nor while the friend asks for a game on
-  // the menu (a game wish: that is what he came for); a wish for a game that is not on this table holds nothing back.
-  // Learned: neither
+  // on it (as in a close-up, ui/coach.js); never in a game (no breath, no hand: a game he starts while it is up sends it
+  // away, one he starts just before the next was due keeps it away), nor while the friend asks for a game on the menu (a
+  // game wish: that is what he came for); a wish for a game that is not on this table holds nothing back. Learned: neither
   const rows = [];
   for (const seed of seeds()) {
     const H = await table(seed), r = { seed };
@@ -271,11 +296,16 @@ function whoisThrough(H) {
     T.showMenu(); boxes(T);
     r.breathes = x.classList.contains('learn');
     r.hand = out(12); r.on = C.cur?.at === x;
-    until(() => !C.cur, 5);
-    // a game: no breath, no hand however long he sits there untouched
-    (G.save.games.ttt ??= {}).childFirst = true; T.palmUntil = 0; T.start('ttt'); boxes(T);
+    // a game, started while the hand is up: it goes at once; no breath, no hand however long he sits there untouched
+    const game = () => { (G.save.games.ttt ??= {}).childFirst = true; T.palmUntil = 0; T.start('ttt'); boxes(T); };
+    game(); step(0.7); r.upGone = C.cur?.key !== 'close:table';
     r.game = { breathes: x.classList.contains('learn'), hand: until(() => C.cur?.skill === 'close', 20) };
     T._leaveGame('x'); T.showMenu(); boxes(T); r.back = x.classList.contains('learn');
+    // the next hand about to come (its back-off: 8 s after the last), a game started a second before it: it never comes
+    r.next = out(15) != null; until(() => !C.cur, 5);
+    const K = C.keys.get('close:table'); r.due = !!K && until(() => C.clock - K.endAt >= 7, 9);
+    game(); r.soon = until(() => C.cur?.key === 'close:table', 5);
+    T._leaveGame('x');
     // the friend asks for memory: no hand; the same wish for a game this table does not have: the hand
     until(() => !C.cur, 5);
     const w = W.start(T.actor, 'game', 'memory'); if (w) w.actT = 1e9;
@@ -286,10 +316,38 @@ function whoisThrough(H) {
     until(() => !C.cur, 5); G.save.learn.close = 3; T.showMenu(); boxes(T);
     r.learned = { breathes: x.classList.contains('learn'), hand: out(15) };
     step(0.1);
-    r.ok = r.breathes && r.hand >= 9.9 && r.hand <= 11.5 && r.on && !r.game.breathes && !r.game.hand && r.back && r.asked === 'memory' && r.askHand == null
+    r.ok = r.breathes && r.hand >= 9.9 && r.hand <= 11.5 && r.on && r.upGone && !r.game.breathes && !r.game.hand && r.back && r.next && r.due && !r.soon && r.asked === 'memory' && r.askHand == null
       && r.other.asked === null && r.other.hand != null && !r.learned.breathes && r.learned.hand == null;
     rows.push(r);
   }
-  check('the way out at the table\'s menu (the ✕ not learned): it breathes, and after 10 s there without a pick a hand on it; in a game neither; none while the friend asks for a game on the menu (a wish for a game not on this table holds nothing back); learned: neither',
+  check('the way out at the table\'s menu (the ✕ not learned): it breathes, and after 10 s there without a pick a hand on it; in a game neither (a game he starts sends it away, or keeps the next one away); none while the friend asks for a game on the menu (a wish for a game not on this table holds nothing back); learned: neither',
+    rows.length === seeds().length && rows.every((x) => x.ok), show(rows));
+}
+{
+  // one lesson at a time at the menu: on his first visits (a picture not yet picked) only the picture's hand comes, never
+  // the ✕'s, however long he sits there (the table closes itself at 90 s); with that learned and a newly come game on it,
+  // its picture's hand first, then the ✕'s (10 s untouched); its lesson known (a linked park): the ✕'s alone, as ever
+  const rows = [];
+  const xBox = (G) => { const x = G.hud.xBtn; x.getBoundingClientRect = () => ({ left: 904, top: 16, width: 80, height: 80, right: 984, bottom: 96, x: 904, y: 16 }); x.style.opacity = '1'; };
+  const hands = (H, sec) => { const { G, step } = H, C = G.coach, n0 = C.log.length, t0 = C.clock; for (let i = 0; i < sec * 10 && G.mode === 'table'; i++) { step(0.1); boxes(G.table); } return C.log.slice(n0).map((l) => `${l.skill}@${r1(l.t - t0)}`); };
+  for (const seed of seeds()) {
+    const r = { seed };
+    const H = await table(seed, { learn: { table: 2 } });
+    if (!H) { rows.push({ ...r, missing: 'table' }); continue; }
+    xBox(H.G); H.G.table.showMenu(); boxes(H.G.table);
+    r.first = hands(H, 80);
+    const N = await table(seed, { edit: (s) => { s.fresh = ['tictactoe']; } });
+    xBox(N.G); N.G.table.showMenu(); boxes(N.G.table);
+    r.fresh = hands(N, 16);
+    const K = await table(seed, { learn: { table: 2, gamePick: 2, square: 2 }, edit: (s) => { s.fresh = ['tictactoe']; } });
+    xBox(K.G); K.G.table.showMenu(); boxes(K.G.table);
+    r.known = hands(K, 13);
+    const at = (l, k) => { const e = l.find((x) => x.startsWith(k + '@')); return e ? +e.split('@')[1] : null; };
+    r.ok = at(r.first, 'gamePick') != null && at(r.first, 'close') == null
+      && at(r.fresh, 'square') != null && at(r.fresh, 'close') >= 9.9 && at(r.fresh, 'close') <= 12 && at(r.fresh, 'square') < at(r.fresh, 'close')
+      && r.known.join() === 'close@10';
+    rows.push(r);
+  }
+  check('one lesson at a time at the menu: before his first pick only the picture\'s hand, never the ✕\'s; a newly come game\'s picture\'s hand first, then the ✕\'s after 10 s (its lesson known: the ✕\'s alone)',
     rows.length === seeds().length && rows.every((x) => x.ok), show(rows));
 }

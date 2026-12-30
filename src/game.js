@@ -580,7 +580,6 @@ export class Game {
   goToArea(id, from = null, then = null) {
     if (!this.canTravel(id)) return false;
     this.travelling = true;
-    this.director.let('games'); // (the minute a games box holds back the next moment is for the table here; he went elsewhere: a nest waiting there may land, #191's review)
     this.hud.closeTray();
     this._clearHeld();
     this._dropPointers();
@@ -1158,7 +1157,7 @@ export class Game {
     loadLab();
     for (const a of this.actors) if (!a.asleep && !a.busy) { a.faceCamera(); a.play('cheer'); }
     this.after(2.4, () => this.hud.flyNew(id, this.table.giftPic(id)));
-    this.director.holdFor('games', 60);
+    this.director.holdFor('games', 60, this.save.area); // (the table's minute in this place: elsewhere a nest waiting may land)
     this.persist();
   }
 

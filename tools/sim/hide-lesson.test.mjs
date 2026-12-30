@@ -112,17 +112,19 @@ const playThrough = (H) => { for (let r = 1; r <= 3; r++) { if (!H.until(() => P
     let g = await begin(H);
     if (!g) { rows.push({ ...r, missing: 'seek' }); continue; }
     H.step(2); G.hud.xPress(); r.left = H.until(() => !P(G), 30); r.n0 = G.save.learn.gHide ?? 0; H.step(2);
-    g = await begin(H);
+    // a lesson game in which he finds them all himself before the hand's 8 s: it does not hold his level (the hand showed nothing)
+    g = await begin(H); r.lesson1 = g?.lesson; const t1 = G.coach.clock;
     r.fin1 = playThrough(H); r.n1 = G.save.learn.gHide ?? 0;
+    r.first = { hands: G.coach.log.filter((x) => x.skill === 'gHide' && x.t >= t1).length, pops: G.table.lastSig?.pops, shown: G.table.lastSig?.shown, noUp: G.table.lastSig?.noUp };
     H.step(2);
     g = await begin(H);
     r.lesson2 = g?.lesson; const n = g?.ladder.length ?? 0;
     r.hand2 = H.until(() => G.coach.cur?.skill === 'gHide', 12); r.r1 = g?.ladder.slice(n).map((x) => `${x.k}@${x.t}`);
     r.fin2 = playThrough(H); r.n2 = G.save.learn.gHide ?? 0; r.learned = G.coach.learned('gHide'); r.shown2 = G.table.lastSig?.shown;
-    r.ok = r.left && r.n0 === 0 && r.shown2 === false && r.fin1 && r.n1 === 1 && r.lesson2 === false && !r.hand2 && r.r1?.[0]?.startsWith('rustle@8') && r.fin2 && r.n2 === 2 && r.learned;
+    r.ok = r.left && r.n0 === 0 && r.shown2 === false && r.fin1 && r.n1 === 1 && r.lesson1 === true && r.first.hands === 0 && r.first.pops === 0 && r.first.shown === false && r.lesson2 === false && !r.hand2 && r.r1?.[0]?.startsWith('rustle@8') && r.fin2 && r.n2 === 2 && r.learned;
     rows.push(r);
   }
-  check('hide and seek: a game he leaves does not count for the lesson, a finished game does; the second game has none (its round 1 as ever: a rustle at 8 s, no hand) and does not hold his level; after two it is learned',
+  check('hide and seek: a game he leaves does not count for the lesson, a finished game does (all found by him before the hand: it does not hold his level); the second game has none (its round 1 as ever: a rustle at 8 s, no hand) and does not hold his level; after two it is learned',
     rows.every((x) => x.ok), show(rows));
 }
 

@@ -46,7 +46,7 @@ const menu = async (H) => {
 const shut = (H) => { const { G, until } = H; if (G.mode === 'table') G.closeTable(); until(() => G.mode === 'play', 10); };
 const scenario = (id) => JSON.parse(readFileSync(new URL('../../dev/scenarios.json', import.meta.url), 'utf8')).find((x) => x.id === id).save;
 
-const R = { first: [], next: [], one: [], old: [], heal: [], lab: [], link: [], all: [], reload: [], night: [], away: [] };
+const R = { first: [], next: [], one: [], old: [], heal: [], lab: [], link: [], all: [], reload: [], night: [], away: [], back: [] };
 for (const seed of seeds()) {
   // 1. two dinosaurs (a kid and a baby), the meter full: the box holds memory; its picture goes to the new button, which
   //    arrives with the hand; nothing else lands until he opens the table or a minute has gone; the table has memory alone
@@ -209,6 +209,22 @@ for (const seed of seeds().slice(0, 2)) {
   for (let i = 0; i < 300 && landed == null; i++) { step(0.1); if (G.save.area === 'beach' && G.present?.kind === 'egg') landed = +((i + 1) / 10).toFixed(1); }
   R.away.push({ seed, got, held, went, landed });
 }
+// 11b. …but it is the table's place's minute, not his first trip's: there and straight back, the hold is off there and on
+//      again here (its clock ran on while he was away), and a nest due here waits for its end (#187's case, #191's review)
+for (const seed of seeds().slice(0, 2)) {
+  const H = await makeGame({ scenario: 'games-first', seed }), { G, step, until } = H;
+  calm(H);
+  const got = box(H), A = G.save.area, other = G.areasOwned.find((x) => x !== A), end = G.director.holds.games?.t;
+  step(4);
+  const went = G.goToArea(other); until(() => !G.travelling && G.save.area === other, 20); step(1);
+  const there = G.director.held(), back = G.goToArea(A);
+  until(() => !G.travelling && G.save.area === A, 20);
+  const here = G.director.held();
+  G._eggDue = () => true; G._eggArea = () => A; // (a nest is due, for this place)
+  let landed = null;
+  for (let i = 0; i < 900 && landed == null; i++) { step(0.1); if (G.save.area === A && G.present?.kind === 'egg') landed = G.time; }
+  R.back.push({ seed, got, other, went, back, there, here, end: end != null, after: landed == null ? null : +(landed - end).toFixed(1) });
+}
 
 const ok1 = (r) => !r.before.btn && !r.before.on && r.before.next === 'memory' && !r.before.opens && r.got === 'memory' && r.at.open && r.at.gameAt != null && Math.abs(r.at.gameAt - r.at.playT) < 5 && r.at.fresh.includes('memory')
   && r.arrive.shown && r.arrive.glow && r.arrive.skill === 'table' && r.arrive.twinkle;
@@ -234,3 +250,5 @@ check('a reload with the box waiting, half way through its scene and after memor
 check('at night a full meter sends no box and the table stays shut; in the morning the box comes', R.night.every((r) => !r.dark.present && !r.dark.pending && !r.dark.opens && r.day), R.night);
 check('…the minute after a games box holds nothing back in another place: a nest waiting there lands within seconds of his going there',
   R.away.every((r) => r.got === 'memory' && r.held && r.went && r.landed != null && r.landed <= 10), R.away);
+check('…and in its own place it holds on after a trip there and back: off there, on again here, a nest due here lands only once its minute is over',
+  R.back.every((r) => r.got === 'memory' && r.other && r.went && r.back && !r.there && r.here && r.end && r.after != null && r.after >= 0 && r.after <= 15), R.back);

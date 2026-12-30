@@ -43,7 +43,7 @@ comes in an ordinary gift box (answer 8), paid with stars, the box's price by it
 `GAME_EVERY` 15, `GAME_GAP` 2, `nextGift`, `hasAll`, `giftCount`); step 2 without the per-game tutorial skills (only
 `table` and `gamePick` appended to `SKILL_IDS`; `games` to `OPEN_KEYS`; the eight ids to `LINK_IDS`; `gameAt`
 sanitized to a number within 0 … playT); step 3 (`applyUnlock` → `_gameArrived`: `fresh`, `gameAt`, the flight, the
-button's arrival or its glow again, a cheer, the director's named hold `holdFor('games', 60)` let go by `openTable`;
+button's arrival or its glow again, a cheer, the director's named hold `holdFor('games', 60, area)` (in the box's place only: a nest waiting elsewhere lands there; back here it holds again) let go by `openTable`;
 `_gamesUp` at the start heals the button's flag and loads the games' modules; `gamesOn()` = the lab or a game he has;
 `allDone` only with every game in; the waiting meter capped at one box's price); step 4 without `T.teach` and the
 per-game lessons (the menu: `Table.games()`, his games in the order they came, the lab all; `giftPic`; the twinkle
@@ -352,12 +352,18 @@ the hand, the first game teaches itself. The differences are all handled by what
   visit, then nothing: no nagging, the boxes go on with games in them, the table waits.
 - The way out. (Corrected after the review of phase 2: the plan said "the ✕ needs no new hand: by rung 22 `close` is
   as good as always learned"; memory now comes in the second box, before `close`, three uses of the ✕, is sure to be
-  learned.) While `close` is not learned the ✕ breathes at the table's menu (`Table.showMenu`; not in a game) and in
-  hide and seek (`Hud.setMode`), as in a close-up; and on the menu, after the coach's way-out wait (10 s untouched,
-  `EXIT_IDLE`) without a pick and with nothing asked there (no game wish for a game on the menu, `Table.asked`), the
-  hand shows the ✕ (`coach.js`, the table menu's cue; the close-up's rule). Never in the middle of a game. The ✕ at
-  the table counts for `close` (`hud.js`), and the table still closes itself after 90 s untouched on its menu. Checked:
-  `games-lessons.test.mjs` ("the way out at the table's menu"), `hide-lesson.test.mjs` (the breath).
+  learned.) While `close` is not learned the ✕ breathes at the table's menu (`Table.showMenu`; not in a table game:
+  there the board is the thing to look at, and a breath at its corner pulls the eye off a turn) and in hide and seek
+  (`Hud.setMode`), as in a close-up: hide and seek fills the screen with the park as a close-up does, nothing else on
+  it shows the way back, and the game is long (three rounds), so the breath is the only sign there is a way out. On
+  the menu, after the coach's way-out wait (10 s untouched, `EXIT_IDLE`) without a pick, with nothing asked there (no
+  game wish for a game on the menu, `Table.asked`) and none of the menu's own lessons still to come (the hand on a
+  picture before his first picks, `gamePick`, or on a newly come game's picture: one lesson at a time, they took turns
+  before the second review), the hand shows the ✕ (`coach.js`, the table menu's cue; the close-up's rule). Never in the
+  middle of a game: one he starts sends a hand on screen away and keeps the next away. The ✕ at the table counts for
+  `close` (`hud.js`), and the table still closes itself after 90 s untouched on its menu. Checked:
+  `games-lessons.test.mjs` ("the way out at the table's menu", "one lesson at a time at the menu"),
+  `games-lessons-lab.test.mjs` (the lab's menu too), `hide-lesson.test.mjs` (the breath).
 
 ## 4. Pace
 

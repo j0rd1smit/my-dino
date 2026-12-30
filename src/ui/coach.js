@@ -496,19 +496,20 @@ const CUES = [
   // games from the menu. A game that came later (gamePick learned by then): one hand on its twinkling picture, the first
   // time the menu shows it (that game's own first lesson, NEW_GAME_SKILL; once a visit). In his own park: the lab is a lab.
   // And the way out as in a close-up (the way-out cue above): the menu untouched EXIT_IDLE s without a pick, nothing asked
-  // there (a game wish's game on it), a hand on the ✕ (never in a game; the lab too). The table still closes itself at 90 s
+  // there (a game wish's game on it), the menu's own lesson hand (gamePick, a new game's) no longer to come (one lesson
+  // at a time: they took turns, #191's review), a hand on the ✕ (never in a game; the lab too, which has no menu
+  // lessons). The table still closes itself at 90 s
   (G, C) => {
     const T = G.table;
     if (G.mode !== 'table' || !T?.root || T.kind || T.root.dataset.phase !== 'menu') return;
-    const menu = () => !T.kind && T.root?.dataset.phase === 'menu';
-    if (T.idle > EXIT_IDLE && !T.asked) C._want('close', { key: 'close:table', at: G.hud.xBtn, prio: 55, gaps: EXIT_GAPS, when: () => menu() && T.idle > EXIT_IDLE });
-    if (G.labOn?.('games')) return;
+    const menu = () => !T.kind && T.root?.dataset.phase === 'menu', lab = !!G.labOn?.('games');
     const nw = T.root.querySelector('.ggame.new'), b = T.root.querySelector('.ggame.ask') ?? nw ?? T.root.querySelector('.ggame');
-    if (b && !C.learned('gamePick')) { C._want('gamePick', { key: 'gamePick', at: b, prio: 80, when: () => b.isConnected && menu() }); return; }
     const k = nw?.dataset.game, skill = NEW_GAME_SKILL[k];
     C.newShown ??= new Set();
-    if (!skill || C.newShown.has(k)) return;
-    C._want(skill, { key: 'new:' + k, at: nw, prio: 80, gaps: [1.5], when: () => nw.isConnected && menu(), onShow: () => C.newShown.add(k) });
+    const pick = !lab && !!b && !C.learned('gamePick'), fresh = !lab && !!skill && !C.newShown.has(k) && !C.learned(skill);
+    if (T.idle > EXIT_IDLE && !T.asked && !pick && !fresh) C._want('close', { key: 'close:table', at: G.hud.xBtn, prio: 55, gaps: EXIT_GAPS, when: () => menu() && T.idle > EXIT_IDLE });
+    if (pick) { C._want('gamePick', { key: 'gamePick', at: b, prio: 80, when: () => b.isConnected && menu() }); return; }
+    if (fresh) C._want(skill, { key: 'new:' + k, at: nw, prio: 80, gaps: [1.5], when: () => nw.isConnected && menu(), onShow: () => C.newShown.add(k) });
   },
   // the whistle's row is open: a face
   (G, C) => {

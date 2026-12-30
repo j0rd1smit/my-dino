@@ -606,8 +606,9 @@ before: a game counts as a gift, `giftCount`), but *when* is the play clock's an
   coach skill `table`, learned once he has opened the table twice), a later game pops and glows it again (the hand only
   while `table` is not learned). The button and the game's picture at the table twinkle until he has picked it (`save.fresh`);
   at the table's menu a hand on the new game's picture until he has started two games from the menu (`gamePick`). Then
-  the next moment (a nest, a box, a big present) waits a minute, or until he opens the table (`director.holdFor('games')`):
-  a nest landing now would put the table to sleep under the hand (#187).
+  the next moment (a nest, a box, a big present) waits a minute in that place, or until he opens the table
+  (`director.holdFor('games', 60, area)`): a nest landing now would put the table to sleep under the hand (#187). In
+  another place a nest waiting there lands as ever; back here the rest of the minute holds again.
 - **Measured** (`SIM=1 node tools/pace.mjs 240 2`, the children in node, 30 December 2026; minutes of the session clock).
   The first game always lands between the second and the third dinosaur; the gaps are 16–22 minutes for the keen child,
   17–30 for the casual one, 17–34 for one who ignores the wishes (the watcher's are 34–49: hands off, time stands still):
