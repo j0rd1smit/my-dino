@@ -1,6 +1,6 @@
 // The dinosaur across the table at tic-tac-toe, on a ladder of rungs (#189; design: notes/games/pt3/levels.md §1.4 and
-// §4.2). Pure: no DOM. Not wired into the table yet (src/scenes/games/ttt.js still plays opponent.js `tttMove`).
-// Board b[9]: null, 0 (him) or 1 (the dinosaur), as in opponent.js.
+// §4.2). Pure: no DOM. src/scenes/games/ttt.js plays it; his rung is dino/ladder.js's.
+// Board b[9]: null, 0 (him) or 1 (the dinosaur).
 //
 // The never-rule at every rung: it takes a win in one. Its believable mistakes at the easy rungs: it does not see his line
 // (a diagonal more often), plays a square that builds nothing of its own (tame), misses a fork. At the easiest rungs a

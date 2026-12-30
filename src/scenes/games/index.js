@@ -37,8 +37,8 @@
 //              his pairs are counted out loud)
 //   endGame(rec, r, {left, hold}, T)  optional: its own counts, and a turn game's level by the result (left: he walked away
 //              in the middle; hold: the table's level rule says this ending moves nothing, dino/skill.js `ending`; T the
-//              table: memory and tic-tac-toe read the skill the game was played at, T.g.s). Called once a game, from the
-//              table's _level (#181)
+//              table: memory, tic-tac-toe and connect four read the rung the game was played at and his blunders, T.g.rung
+//              and T.g.his, for dino/ladder.js `end`). Called once a game, from the table's _level (#181)
 //   markChanged(T)  optional: he tapped his badge for another mark; redraw his pieces already on the board (only before his
 //              first piece is down: then the mark locks, T.locked; T.placed() locks it at once, pass() at the end of his turn)
 //   stop(T)    optional: the game is put away (ended, left, the table closed): remove what it put outside T.board

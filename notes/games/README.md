@@ -38,10 +38,11 @@ the child's own park can never show it, whatever a save or the address carries (
   a phone), always in the same order: the games against the dinosaur first (memory, tic-tac-toe, then the lab's
   `turns: true` games), then the ones he plays alone, then the park's (hide and seek), each kind in `games/index.js`
   order (`kindOf`; nothing is hard-coded, a new game joins its kind). The one just played glows in place.
-- **Memory** (`src/scenes/games/memory.js`): dinosaurs on the cards (his own first, **in the outfits he gave them**: owner, 28 Dec 2026; the kinds he has not hatched are plain; `icons.dino(…, outfit)`, then the other species), **5 to 15 pairs**: one more after he beats
-  a dinosaur at s ≥ 0.5, one fewer after 3 losses in 4 (owner: 3–6 was "far too little to make it remotely interesting").
-  The grid is the one that gives the biggest cards (15 pairs on a phone: cards about 50 px wide). A pair is another go and
-  its name is said; the piles grow into columns; at the end his pairs are counted out loud.
+- **Memory** (`src/scenes/games/memory.js`): dinosaurs on the cards (his own first, **in the outfits he gave them**: owner, 28 Dec 2026; the kinds he has not hatched are plain; `icons.dino(…, outfit)`, then the other species), **5 to 15 pairs**, from his rung
+  (`memory-bot.js` `MEM_RUNGS`: 5 pairs at the floor, 15 from rung 12; owner: 3–6 was "far too little to make it remotely
+  interesting"). The grid is the one that gives the biggest cards (15 pairs on a phone: cards about 50 px wide). At rungs
+  0–1 they **take turns** (a pair does not play again, for either: no draws with 5 pairs); from rung 2 a pair is another
+  go. A pair's name is said; the piles grow into columns; at the end his pairs are counted out loud.
 - **Tic-tac-toe** (`src/scenes/games/ttt.js`): his mark against its own footprints (three toes; round for the six round-footed species).
 - **His mark:** a tap on his badge goes round binoculars (the default, owner 28 Dec), an apple, a heart, a star and a flower (saved, `save.games.mark`; on the
   board too). It shows in both games. **It locks once his first piece is on the board** (play test 2: connect four's mix
@@ -118,30 +119,38 @@ the child's own park can never show it, whatever a save or the address carries (
   column that helps (`connect4.js` `C.hint`: his four, its block, a safe middle) and his counter drops. The friend's step
   is never his own for the first-time hands (a song tune it helped with teaches no hand, nor a difference it found).
   Checked in node: `tools/sim/table-ladder.test.mjs`, `tools/sim/table-help.test.mjs`.
-- **The opponent** (`src/dino/opponent.js`, pure; its successors on a ladder of rungs, `memory-bot.js`, `ttt-bot.js` and
-  `c4-bot.js`, are built and node-tested but not played yet: `pt3/levels.md` section 8, #189): one skill `s` per game. His loss: `s −= step`; his win: `s += step/2`
-  (so it settles where he wins about two in three); a draw nothing. **The step finds his level fast** (owner: "he should not
-  get bored by always winning before he loses sometimes, same the other way around"): it starts at 0.3, shrinks ×0.6 each
-  time the result turns (a win after a loss or the other way round), never below 0.1, and grows ×1.5 after three wins in
-  a row (he got better). Starts at 0.2 (tic-tac-toe 0.1). Two losses in a row play 0.15 easier; a game he leaves while
-  behind counts as a loss once he has played (2 steps of his own, not the friend's, and 10 s of the game, its turns
-  too: before that it was the wrong game). A game left
-  early or ahead, put away untouched, ended by the night, or finished with the friend's step is counted (won, lost, left)
-  and turns who starts, but the staircase holds (#216, #211 1c: the table's `_level`, `endGame(…, { hold })`). Memory: remembers a seen card with chance s; guesses wrong on purpose with chance 1 − s; plays
-  at 0 while he has no pair and it has one. Tic-tac-toe: takes a win 0.3 + 0.6·s, blocks 0.15 + 0.7·s, likes the middle
-  s, else (chance 1 − s) a square that builds nothing of its own.
-  `tools/opponent-sim.mjs` (in `npm run check`) plays it against simulated children, 400 runs × 30 games each, and also
-  checks the streaks. Measured (28 Dec 2026): his first loss comes in game 2–6 (median), the longest run of wins in a row
-  is 3–5 (median; 5–7 for one run in ten), losses in a row at most 2–3 for one run in ten; games 11–30: 57–64 % his
-  (a draw counted half). Memory pairs after 30 games: a child who remembers nothing stays at 5; one who remembers 70 %
-  reaches 15.
+- **The opponents** (#189, `pt3/levels.md` sections 1, 2, 8): a bot per game that **knows the rules at every rung**
+  (`src/dino/memory-bot.js`, `ttt-bot.js`, `c4-bot.js`, pure: it never misses a pair face up in its last turn or the
+  endgame, never misses a win in one, always stops his tower and his early rows; the easy rungs lose by kind levers, not by
+  silly moves) on a ladder of rungs (memory 0–13, tic-tac-toe 0–9, connect four 0–12; the top a fair fight for the
+  strongest grown-up model, owner's answer 5). The table plays it through the plugin's `think`: memory shows the bot's
+  mind every card turned, his and its own, with the turn; connect four's search is a generator stepped once a frame from
+  the start of its turn (8 ms a slice), and at the top rung a search still running after its "hmm" shows the thinking
+  face again. **His rung** is `src/dino/ladder.js` (pure, from the sketch's finder), one level per save (owner's answer
+  4): a win climbs half a step (a rung more when it was clean: no blunder of his, a moment for one, in memory most of the
+  pairs his), a loss steps down a whole step (and **a rung more after a loss in a row**: the owner's rule, a run of losses
+  stays short), a draw nothing. The step starts at 2 rungs, shrinks ×0.6 each time the result turns, never below 0.5,
+  and grows ×1.5 after three wins in a row. His blunders come from the bots' `blunders`, on his own moves (not the
+  friend's step). A game he leaves while behind counts as a loss once he has played (2 steps of his own, not the
+  friend's, and 10 s of the game, its turns too: before that it was the wrong game). A game left early or ahead, put
+  away untouched, ended by the night, or finished with the friend's step is counted (won, lost, left) and turns who
+  starts, but his level holds (#216, #211 1c: the table's `_level`, `endGame(…, { hold })`). Checked in node:
+  `tools/sim/ladder.test.mjs` (the rule by hand, and 30-game parks of every player model: a first-time toddler wins
+  his first game 72 / 89 / 93 % at memory / tic-tac-toe / connect four, every child settles at 59–67 % of his points,
+  a child at connect four who sees a line 3 times in 10 loses four in a row in 5 % of parks, 26 % without the rung
+  more), `tools/sim/games-bots.test.mjs` (the bots through the real table), `tools/sim/opponents.test.mjs` (the bots'
+  bands). The bot that came before (`opponent.js`, one skill `s` a game) is kept for the sketches as
+  `pt3/levels-old.mjs`.
 - **Stars, capped:** a finished game, win or lose, **played well** (#214, `pt2/skill.md` 2.6: not at random, and each
   game's own number) pays a star and a little growth (also when the ✕ ends its finale), but only 3 stars until he takes care of
   a dinosaur again (a wish done resets it: `save.games.stars`, wishes.js `_pay`). Before: a star per 30 s like free play
   (the stars waited while he played and came as a shower of presents on the way out, "unearned"), then none plus a short
   boost to the park's stars afterwards; the owner dropped the boost (28 Dec 2026).
-- **Saved:** `save.games = { memory, ttt, with, mark, stars }` and `save.labs`, kept by sanitize's keepUnknown (no version
-  change; the transfer link does not carry them).
+- **Saved:** `save.games = { memory, ttt, connect4, with, mark, stars, lv }` and `save.labs`, kept by sanitize's
+  keepUnknown (no version change). A game against the dinosaur keeps `{ v: 2, lo: { lv, step, dir, wins }, t, last,
+  streak, won, lost, tied, left, childFirst }` (`ladder.js` `clean`, run by `cleanGames` on every load); an older record
+  (`{ s, step, pairs, … }`) starts again at the floor with its counts kept (no `s` maps to a rung of the same strength:
+  found again in 2–5 games). The transfer link carries his rung in every game and twoBabies (`architecture.md`).
 
 ## The lab's own games (28 Dec 2026)
 
@@ -161,8 +170,8 @@ initial version such that I can play test them in dev and give feedback on how t
   (`faces`, `gone`, `score`; `board`). Tests watch their steps through the module's object (`memory.settle`,
   `memory.flip`, `ttt.mark`). The hooks are optional and found by name, so a renamed or dropped one switches its
   behaviour off silently: `tools/sim/table-hooks.test.mjs` watches each from the outside (the glance before its move in
-  both games, eager in memory's close finish, the count of his pairs and the end that waits for it, no pair added after a
-  win at an eased skill); each check fails on its hook dropped or renamed on either side (11 mutants, 30 Dec 2026).
+  both games, eager in memory's close finish, the count of his pairs and the end that waits for it, his blunders handed
+  to the ladder); each check fails on its hook dropped or renamed on either side (11 mutants, 30 Dec 2026).
 - `turns: true` games (connect four) end in a winner like memory. `turns: false` games are played *together*: he plays,
   the dinosaur watches, helps and cheers, and the end is a party for both (no loser).
 - Tests: `tools/smoke-games-<id>.mjs` (its `steps`), run by the games section after the table's own steps;
@@ -175,21 +184,21 @@ initial version such that I can play test them in dev and give feedback on how t
 | Jigsaw | #174 | built (`jigsaw.js`, pictures `jigsaw-pic.js`): a different scene every game (1–3 dinosaurs of any kind posed, a place, time of day, weather, props; the last ten never again), 4/9/16/25/36 real jigsaw pieces (knobs and holes), the frame in a corner and one piece per cell round it, a hint after 45 s without a piece placed (the table's progress clock); a phone caps it where pieces would be under 44 px. On the shared level rule (wave 2): 8 rungs, the ghost picture in the frame fading as the half step between sizes. Notes: `jigsaw.md` |
 | Copy the song | #173 | built (`song.js`): 4, 6, 8 or 9 singing stones (each its own colour, note and picture), three tunes that grow a note each, on the shared level rule (8 rungs); the dots of the shared row show the tune and his picks; a wrong note: wah-wah, a big head shake, "listen!", the replay (slower), but only a try until he has copied a tune (#195); the first tunes show how (the coach's hand on the first stone, skill `song`); the end: the dinosaur dances to his tune. Notes: `song.md` |
 | Spot the difference | #171 | built (`spotdiff.js`, paintings `spotdiff-pic.js`): a different painting every game (six places, four times of day, weather, 29 kinds of thing, 2–4 posed dinosaurs, his own in their outfits; the last ten never again), 3–6 differences of eight kinds (missing, colour, another thing, a hat, facing the other way, big/small, a number, moved), never overlapping nor covered, on the shared level rule (7 rungs); the first time the coach's hand taps on one after 5 s of looking (skill `spot`, learned after two found, #196); random tapping pays no star (its darts, #194). Notes: `spotdiff.md` |
-| Connect four | #177, #201 | built (`connect4.js`): 7 × 6, the whole column is the button, its moves in `src/dino/connect4.js` (tic-tac-toe's record and steps, starting at its easiest; from s 0.4 it looks one move ahead). Against simulated children in `tools/sim/connect4-opponent.test.mjs` (#181; tic-tac-toe's bands, 400 runs of 30 games): a child who takes his four and blocks with chance 0.3 / 0.6 / 0.9 wins 63 / 79 / 90 % of his first three games and 58 / 63 / 64 % of games 11–30; the one at 0.3 loses 4 in a row (1 in 10) where the owner's rule says 3, from the shared level steps (connect four has almost no draws to break a run): left for #189. A child who never sees a line wins about 4 in 10 (not checked, as in tic-tac-toe). By hand before (28 Dec): a child tapping at random wins about half at s 0, a third at 0.1, a fifth at 0.3. #201 (review pt3 C1, C2): one strong colour a side, **his yellow `#ffd21f`, its crimson `#cc1f4a`** (the two creams were ΔE ≈ 8; now ΔE 98, and 64 / 92 seen with deuteranopia / protanopia, Machado 2009; light against dark too), the mark stays inside as a picture; a four in a row gets a white line through it, its counters a white ring, the rest fades. On his turn the open columns **breathe** (as memory's cards; not while a counter falls, on its turn or at the end); his **finger down shows a ghost** of his counter over the column under it, following the finger, and the counter **drops where the finger lifts** (a lift on a full column wiggles it; a cancelled touch or a palm drops nothing; a second finger while one holds is ignored, and a hold whose lift was lost frees after a quiet second, as the jigsaw's drag). The idle nudge wiggles the column that helps (`hint`: his four, else blocking its four, else a middle one that does not hand it a four), not a random one |
+| Connect four | #177, #201 | built (`connect4.js`): 7 × 6, the whole column is the button, the rules in `src/dino/connect4.js`, its moves `src/dino/c4-bot.js` (13 rungs, the opponents above; #189). A child who takes his four and blocks with chance 0.3 (`ladder.test.mjs`, 400 parks of 30 games) wins 72 % of his first three games and 67 % of games 11–30, and loses 4 in a row in 5 % of parks (the rung more after a loss in a row: without it 26 %; connect four has almost no draws to break a run). Before #189 (28 Dec): the bot of the `s` staircase, a child tapping at random won about half at s 0. #201 (review pt3 C1, C2): one strong colour a side, **his yellow `#ffd21f`, its crimson `#cc1f4a`** (the two creams were ΔE ≈ 8; now ΔE 98, and 64 / 92 seen with deuteranopia / protanopia, Machado 2009; light against dark too), the mark stays inside as a picture; a four in a row gets a white line through it, its counters a white ring, the rest fades. On his turn the open columns **breathe** (as memory's cards; not while a counter falls, on its turn or at the end); his **finger down shows a ghost** of his counter over the column under it, following the finger, and the counter **drops where the finger lifts** (a lift on a full column wiggles it; a cancelled touch or a palm drops nothing; a second finger while one holds is ignored, and a hold whose lift was lost frees after a quiet second, as the jigsaw's drag). The idle nudge wiggles the column that helps (`hint`: his four, else blocking its four, else a middle one that does not hand it a four), not a random one |
 | Hide and seek | #176 | built (`hide.js`, its spots and measuring `hide-spots.js`, played in the park: mode 'hide', `game.parkGame`): dark, they hide behind scenery and props that grow for the game, a bit sticking out; the spike's measurements in `hide.md` (`tools/hide-spike.mjs`). Wave 2: the hint ladder (a rustle, a giggle and the tail, a peek that is measured to show the head, a long peek with a wave, a pop-up), a wrong tap's "warmer", the shared level rule (once a game) |
 
 Menu order: roughly the easiest first (who is it, jigsaw, song, spot the difference, connect four, hide and seek), after
 memory and tic-tac-toe (whose shadow and the fossil dig were the first two until play test 2 merged them). Reviews of 28 Dec 2026 (structure and break): fixed (memory hid `T.pics`, the
 jigsaw's window listeners, the lab loaded in every child's game, records swapped mid-game, the nudge once per game, a tap
 during the shadow party, hide and seek alone in a place); left for later then, all done since (#181): memory and
-tic-tac-toe as plugins (`memory.js`, `ttt.js`), connect four in opponent-sim (`tools/sim/connect4-opponent.test.mjs`),
+tic-tac-toe as plugins (`memory.js`, `ttt.js`), connect four's opponent checked in node (now `ladder.test.mjs`),
 `hide.js` split (the spots, the props, the measuring and the placement rule are `hide-spots.js`; hide.js keeps the game
 and re-exports them), fossil.js split (the drawing is `fossil-draw.js`, the game became who is it); small shared helpers
 and the owner's question below.
 
 ## His level and signals in the games he plays alone (`src/dino/skill.js`, play test 2)
-The shared level rule of `pt2/skill.md` (from its sketch), for the `turns: false` games; the opponent games keep their
-staircase (`opponent.js`). Pure: `pick(rec, spec, today, rnd)` before a game, `adapt(rec, sig, spec)` after it,
+The shared level rule of `pt2/skill.md` (from its sketch), for the `turns: false` games; the opponent games have their
+own (`ladder.js`, above). Pure: `pick(rec, spec, today, rnd)` before a game, `adapt(rec, sig, spec)` after it,
 `randomTapping({ taps, right, wrong, chance, reacts })` (at least two of: > 3 taps a second over 3 s, right at chance + 0.15
 over ≥ 6 answers, ≥ 4 taps while it was not his turn, a median reaction under 0.6 s), `struggling(ev, now)` (a hint, three
 wrong, or no right for 30 s, in the last 30 s of active time), `clean`, `today`, `decay` (days away: less sure, a warm-up
@@ -225,7 +234,7 @@ against nine simulated children with the pass criteria of skill.md section 4; it
    active time and the reaction time start when the answers are there. A tap on the friend is always the table's pat
    (a giggle or a wave), never a game's move or hint (#215; the `tapDino` hook went with who is it's "help me").
 Not built yet (skill.md): the dev panel and log, "played again at once", the opponent games' random flag on the
-staircase (a game they tap at random pays no star, but its win still raises `s`).
+ladder (a game they tap at random pays no star, but its win still raises his rung).
 
 ## Documents
 - [design.md](design.md): the first design (fit, games ranked, the opponent, the flag). [critique.md](critique.md): its critique.

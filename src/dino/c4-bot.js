@@ -1,5 +1,6 @@
 // The dinosaur across the table at connect four, on a ladder of rungs (#189; design: notes/games/pt3/levels.md §1.5 and
-// §4.3). Pure: no DOM. Not wired into the table yet (src/scenes/games/connect4.js still plays src/dino/connect4.js).
+// §4.3). Pure: no DOM. src/scenes/games/connect4.js plays it (`think`, stepped from the frame loop); his rung is
+// dino/ladder.js's.
 // The board is connect4.js's: b[r * 7 + c], row 0 at the bottom; null, 0 (him) or 1 (the dinosaur).
 //
 // The never-rules at every rung: it takes its own win in one that runs straight up or along a row, and it stops his

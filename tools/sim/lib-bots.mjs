@@ -86,19 +86,20 @@ export function memRules(g, seenAt, last, a, b, sure, T) {
 export const memTally = () => ({ turns: 0, bad: 0, n1_1: 0, n1_1o: 0, n1_2: 0, n1_2o: 0, n2: 0, n2o: 0, n2m: 0, n2mo: 0, n3: 0, n4: 0, extra: 0, pairs: 0 });
 
 /**
- * One game of memory at `rung` against a player model. → { r: his result (1, 0, −1), score }. T: the dinosaur's
- * never-rules (memRules); also counts pairs and extra turns after a pair (the take-turns rule).
+ * One game of memory at `rung` against a player model. → { r: his result (1, 0, −1), score, his: { bl, dec } (his
+ * blunders and the moments for one, by the bot's `blunders` as the table counts them), big (most of the pairs his) }.
+ * T: the dinosaur's never-rules (memRules); also counts pairs and extra turns after a pair (the take-turns rule).
  */
 export function memGame(kid, rung, hisFirst, rnd, T = null, bot = MB) {
   const R = bot.MEM_RUNGS[rung], n = 2 * R.pairs, faces = [];
   for (let i = 0; i < R.pairs; i++) faces.push(i, i);
   for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [faces[i], faces[j]] = [faces[j], faces[i]]; }
   const g = { faces, gone: Array(n).fill(false), turn: 0, cols: bot.colsFor(n) };
-  const seenAt = Array(n).fill(-1), M = bot.mind(n), K = kidMind(n), score = [0, 0];
+  const seenAt = Array(n).fill(-1), M = bot.mind(n), K = kidMind(n), score = [0, 0], his = { bl: 0, dec: 0 };
   let last = [], who = hisFirst ? 0 : 1, guard = 0;
   while (g.gone.some((x) => !x) && guard++ < 5000) {
     let a, b;
-    if (who === 0) [a, b] = kidTurn(g, seenAt, K, kid, rnd);
+    if (who === 0) { [a, b] = kidTurn(g, seenAt, K, kid, rnd); const q = MB.blunders(g, M, a, b); his.bl += q.n1x + q.n2; his.dec += q.n1xo + q.n2o; }
     else { [a, b] = bot.choose(g, M, rung, rnd); if (T) memRules(g, seenAt, last, a, b, R.sure, T); }
     for (const i of [a, b]) { kidLook(K, kid, i, g.turn, rnd); bot.look(M, i, g.faces[i], g.turn); }
     seenAt[a] = seenAt[b] = g.turn; last = [a, b]; g.turn++;
@@ -108,7 +109,7 @@ export function memGame(kid, rung, hisFirst, rnd, T = null, bot = MB) {
     if (T && pair) { T.pairs++; if (next === who) T.extra++; }
     who = next;
   }
-  return { r: Math.sign(score[0] - score[1]), score };
+  return { r: Math.sign(score[0] - score[1]), score, his, big: score[0] >= 0.7 * R.pairs };
 }
 
 // ------------------------------------------------------------------ tic-tac-toe
@@ -123,13 +124,13 @@ export const TTT_KIDS = {
   'sharp adult': { perfect: true, noise: 0.03 },
 };
 const tttKid = (b, P, rnd) => (P.perfect ? (P.noise && rnd() < P.noise ? TB.modelMove(b, { win: 1, block: 1, blockD: 1 }, rnd, 0) : pick(TB.perfect(b, 0), rnd)) : TB.modelMove(b, P, rnd, 0));
-/** One game. → { r, its: { winChances, winMissed, moves } }. */
+/** One game. → { r, its: { winChances, winMissed, moves }, his: { bl, dec } (his blunders, as the table counts them) }. */
 export function tttGame(kid, rung, hisFirst, rnd, bot = TB) {
-  const b = Array(9).fill(null), its = { winChances: 0, winMissed: 0, moves: 0, bad: 0 };
+  const b = Array(9).fill(null), its = { winChances: 0, winMissed: 0, moves: 0, bad: 0 }, his = { bl: 0, dec: 0 };
   let who = hisFirst ? 0 : 1;
   while (!TB.over(b)) {
     let i;
-    if (who === 0) i = tttKid(b, kid, rnd);
+    if (who === 0) { i = tttKid(b, kid, rnd); const q = TB.blunders(b, i); his.bl += q.bl; his.dec += q.dec; }
     else {
       const w = TB.wins(b, 1);
       i = bot.move(b, rung, rnd); its.moves++;
@@ -138,7 +139,7 @@ export function tttGame(kid, rung, hisFirst, rnd, bot = TB) {
     }
     b[i] = who; who = 1 - who;
   }
-  return { r: TB.result(b), its };
+  return { r: TB.result(b), its, his };
 }
 
 // ------------------------------------------------------------------ connect four
@@ -181,15 +182,16 @@ export function c4Kid(b, P, rnd, who = 0) {
 }
 /**
  * One game. → { r, its: never-rule counters: its own straight/row win there (vh) and missed, his tower there and not
- * stopped, his row in the early game there and not stopped, think time }. opts.now: a clock for the top rung.
+ * stopped, his row in the early game there and not stopped, think time; his: { bl, dec } with opts.his }. opts.now: a
+ * clock for the top rung.
  */
 export function c4Game(kid, rung, hisFirst, rnd, opts = {}, bot = CB) {
-  const b = CB.fresh(), its = { vh: 0, vhMissed: 0, tower: 0, towerMissed: 0, early: 0, earlyMissed: 0, moves: 0, ms: 0, msMax: 0, bad: 0 };
+  const b = CB.fresh(), its = { vh: 0, vhMissed: 0, tower: 0, towerMissed: 0, early: 0, earlyMissed: 0, moves: 0, ms: 0, msMax: 0, bad: 0 }, his = { bl: 0, dec: 0 };
   let who = hisFirst ? 0 : 1, res = 0;
   for (;;) {
     if (CB.open(b).length === 0) break;
     let c;
-    if (who === 0) c = c4Kid(b, kid, rnd, 0);
+    if (who === 0) { c = c4Kid(b, kid, rnd, 0); if (opts.his) { const q = CB.blunders(b, c); his.bl += q.bl; his.dec += q.dec; } }
     else {
       const t0 = performance.now();
       c = bot.move(b, rung, rnd, opts);
@@ -202,7 +204,7 @@ export function c4Game(kid, rung, hisFirst, rnd, opts = {}, bot = CB) {
     if (CB.fourKind(b, r, c)) { res = who === 0 ? 1 : -1; break; }
     who = 1 - who;
   }
-  return { r: res, its };
+  return { r: res, its, his };
 }
 /** The never-rules (levels.md §1.1 and the owner's answer 3), read by the test, for its column c on board b. */
 export function c4Rules(b, c, T) {

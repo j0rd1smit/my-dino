@@ -86,7 +86,8 @@ exactly that). So: the band, unless the owner says otherwise (decision 1).
 **The order: easy first** (judged for a three-year-old at each game's easiest rung, from the games' notes):
 - **Memory first.** The game he knows from home; one tap a card; and the table's own premise (play *with* your
   dinosaur) comes first. Its rule teaches itself: the dinosaur's own turn shows two cards being turned. Its opponent
-  plays at its weakest while he has no pair yet and it has one, so he wins his first game almost surely (`opponent-sim`: first loss in game 2–6).
+  starts at its easiest (since #189: 5 pairs, take turns, it remembers only the last turn), so a first-time toddler wins
+  his first game about 7 times in 10 and an older toddler 9 in 10 (`levels.md` 8.6).
   Condition: its easiest board must be small (today it starts at 5 pairs, 10 cards: a lot for three; `levels.md` widens
   the ladder down). If it stays at 5 pairs, **who is it?** goes first instead (decision 2).
 - **Who is it?** second: no loser, he knows every dinosaur's name, three pictures; the dig is the sponge's smear (with
@@ -206,11 +207,10 @@ hours of his play. For him:
   *link* from the new copy is refused there ("made by a newer game", the rule for every new gift since 26 Dec) until the
   page updates; that is right. (A copy from before the lab's `cleanGames`, 28 Dec, keeps `save.games` only while it is
   under 4000 characters, keepUnknown's limit: levels could be lost there, never progress.)
-- **A second device** (a link or a file): the games, their order, the button and the tutorials learned travel; the
-  levels do not, so on the new device each game starts at its first rung and the opponents at their start, and the
-  level finder climbs back within two or three games (big steps first, `skill.js`, `opponent.js`). His mark goes back to
-  the binoculars. Optional (decision 7): one more element at the end of the link's list (per game he has: the rung or
-  the skill, rounded; his mark), which older copies ignore (they read the list by position and stop at their last).
+- **A second device** (a link or a file): the games, their order, the button and the tutorials learned travel; **his
+  levels travel too** (decision 7, owner: "yes smart add it"; built with #189: the link's last element, his rung in each
+  game, `architecture.md` "Transfer link"), so each game starts at his rung with a one-rung step; the counts start
+  fresh. His mark goes back to the binoculars (not carried).
 
 ### A release in waves
 The owner tries each game in the lab before it goes in. The rungs above are reserved for all eight; a game that is not

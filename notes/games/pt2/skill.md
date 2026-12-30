@@ -30,8 +30,8 @@ Why now and not "just fix the seven rules":
 - Today's rules are each broken in a different way (table below). The same three bugs keep coming back: levels that only
   go up, a random tapper who levels up, and leaving that means nothing or the wrong thing.
 
-What it does **not** replace: the opponent staircase (`opponent.js`) for memory, tic-tac-toe and connect four. That
-tunes the opponent's skill `s` to a win rate (two in three), is measured in `opponent-sim.mjs`, and works. Those games
+What it does **not** replace: the opponent staircase for memory, tic-tac-toe and connect four (then `opponent.js`,
+since #189 `ladder.js`, `pt3/levels.md` 8.6). That tunes the opponent to a win rate (two in three) and works. Those games
 only get the shared signals that matter to them: random tapping (no step up), leaving (what counts as a loss), and
 connect four's floor (R1).
 
@@ -256,8 +256,8 @@ and the score just picks the sand depth (low priority: today's exposure rule is 
 
 One rule for every game, `skill.js` `ending(sig, spec)`, and one place that applies it: the table's `_level` at every
 end (finished, the ✕, the sweep, the night). A game alone moves its level (`adapt`); a turn game its staircase
-(`opponent.js` `endGame`, which gets `hold` when the ending moves nothing: the game is still counted, who starts still
-turns). Hide and seek, a park game, calls the same functions itself. `T.state.lastSig.how` says which it was.
+(the plugin's `endGame`, which hands `hold` to `ladder.js` `end` when the ending moves nothing: the game is still
+counted, who starts still turns; #189 replaced `opponent.js`'s staircase, the endings stay). Hide and seek, a park game, calls the same functions itself. `T.state.lastSig.how` says which it was.
 
 | Ending | When | What moves | Why |
 | --- | --- | --- | --- |

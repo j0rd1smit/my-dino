@@ -6,8 +6,8 @@
 // one of them at random, not the last one when others are here, sits down at once; the faces on the table swap who plays). (A picture in the close-up's play pocket was tried
 // and dropped: "an odd fit alongside the tricks", the owner.) At the table: the games as pictures, always in the same
 // order; a tap starts one. Every game is a module of its own in scenes/games/ (the interface: games/index.js): memory
-// and tic-tac-toe (games/memory.js, games/ttt.js: real rules, a real winner; the dinosaur goes easy and finds his level,
-// fast, dino/opponent.js) come with the table; the lab's own games load when it first opens. Turn and turn about who
+// and tic-tac-toe (games/memory.js, games/ttt.js: real rules, a real winner; the dinosaur plays at his rung and finds his
+// level, fast: dino/memory-bot.js, ttt-bot.js, ladder.js) come with the table; the lab's own games load when it first opens. Turn and turn about who
 // starts. His mark: binoculars; a tap on his badge changes it (an apple, a heart, a star, a flower).
 // Whose turn shows on the board itself: his turn, the cards breathe; its turn, the board dims and the dinosaur leans over
 // to the card it picks. Every tap answers (a card that cannot be turned now wiggles; during its turn it holds up a paw).
@@ -639,7 +639,7 @@ export class Table {
     this.board.className = `gboard g-${k}`;
     this.root.classList.toggle('solo', this.solo);
     this.g = P.start(this, m) ?? {};
-    // turn and turn about who starts: a record with childFirst (the staircase of opponent.js flips it in endGame), else the table flips its own
+    // turn and turn about who starts: a record with childFirst (ladder.js flips it in endGame), else the table flips its own
     const cf = typeof m.childFirst === 'boolean';
     this.turn = !P.turns ? 0 : (cf ? m.childFirst : (m._first ?? 0) === 0) ? 0 : 1;
     if (P.turns && !cf) m._first = 1 - (m._first ?? 0);
@@ -717,7 +717,7 @@ export class Table {
   _end() {
     const G = this.game, A = this.actor, r = this._score(), k = this.kind, m = this.rec, P = this.plugin;
     const sig = this._level('finished', r);
-    this.last = { game: k, r, s: m.s };
+    this.last = { game: k, r, rung: this.g?.rung ?? null, lv: m.lo?.lv ?? null }; // (the rung it played at; his level after the game)
     if (P && !P.turns) return this._endTogether(P, r, sig);
     this._sides(null);
     this._mood(null);
@@ -814,7 +814,7 @@ export class Table {
   /**
    * Where the level moves (#181): every game's end, finished or left, comes here once. His signals (_sigEnd) say how it
    * ended (dino/skill.js `ending`, #216) and whether it was played well (#214); a game alone's record moves there
-   * (skill.js adapt), a turn game's staircase here (its endGame, dino/opponent.js; `hold`: the ending moves nothing), and
+   * (skill.js adapt), a turn game's staircase here (its endGame, dino/ladder.js; `hold`: the ending moves nothing), and
    * every game keeps its own counts in its endGame. Returns the signals (sig.star: it pays a star), or null.
    */
   _level(why, r) {

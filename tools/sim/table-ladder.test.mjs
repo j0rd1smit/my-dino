@@ -54,7 +54,8 @@ for (const seed of seeds()) {
     until(() => rungs.length >= 3, 40); step(1.2);
     r.feet = T.board.querySelectorAll('.gfoot').length;
     until(() => rungs.length >= 4, 30);
-    r.pair = until(() => T.g.score[0] === s0 + 1 && !T.busy, 6); // (the friend turned a pair with him: his pile)
+    r.pair = until(() => T.g.score[0] === s0 + 1, 6); // (the friend turned a pair with him: his pile)
+    r.pair &&= until(() => T.turn === 0 && !T.busy, 30); // (his turn again: at the floor they take turns, #189, so its turn comes first)
     r.rungs = seq(rungs, t0); r.why = [...new Set(rungs.map((x) => x.why))];
     // untouched on: nothing more (never nagged), the game not swept yet
     const n4 = rungs.length; step(40);

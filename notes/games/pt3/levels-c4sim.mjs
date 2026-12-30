@@ -1,6 +1,6 @@
 // Connect four: today's dinosaur (src/dino/connect4.js move) and the proposed ladder (c4.mjs) against simulated players.
 //   N=400 node c4sim.mjs [rungs…]
-import * as OLD from '../../../src/dino/connect4.js';
+import * as OLD from './levels-old.mjs';
 import * as C from './levels-c4.mjs';
 
 export const KIDS = {
@@ -26,7 +26,7 @@ export function game(kid, bot, hisFirst, rnd, stat) {
       his.push({ win: w.length > 0, took: w.some((x) => x.c === c), threat: k.length > 0, blocked: k.length === 1 && k[0].c === c });
     } else {
       const w = C.wins(b, 1), t0 = performance.now();
-      c = bot.P ? C.move(b, bot.P, rnd, 1) : OLD.move(b, bot.s, rnd);
+      c = bot.P ? C.move(b, bot.P, rnd, 1) : OLD.c4Move(b, bot.s, rnd);
       const dt = performance.now() - t0;
       if (stat) { stat.ms = Math.max(stat.ms, dt); stat.sum += dt; stat.n++; if (w.length) { stat.wc++; if (!w.some((x) => x.c === c)) { stat.wm++; if (w.some((x) => x.k !== 'd')) stat.wmVH++; } } }
     }

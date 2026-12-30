@@ -568,8 +568,8 @@ Notes:
 ## 4. What to build, in order
 Each step is node-tested before it touches the table. **Steps 1–3 are built** (30 Dec 2026, section 8: the modules are
 `src/dino/memory-bot.js`, `ttt-bot.js` and `c4-bot.js`; step 3's file is not `connect4.js`, a name already used twice).
-Their wiring into the games (the `src/scenes/games/` parts of steps 1–3) waits for step 4. **Step 7 is dropped**
-(owner: no pace logging).
+**Step 4 is built** (30 Dec 2026, section 8.6), with the wiring of steps 1–3 into the games (`src/scenes/games/`).
+**Step 7 is dropped** (owner: no pace logging).
 
 1. **`src/dino/memory-bot.js`** (pure, new; from `levels-mem.mjs`):
    - `MEM_RUNGS`;
@@ -602,7 +602,7 @@ Their wiring into the games (the `src/scenes/games/` parts of steps 1–3) waits
    `end(rec, { r, bl, dec, big }, rung, now)`. It replaces `playSkill` and `endGame`'s staircase in `opponent.js` for all
    three games. The `open` option switches between one level (99) and two levels by sitting (2), after the owner's answer
    (6.4).
-   **Connect four needs a quicker way down** (30 Dec 2026, `tools/sim/connect4-opponent.test.mjs`): with today's steps a
+   **Connect four needs a quicker way down** (30 Dec 2026, `tools/sim/connect4-opponent.test.mjs`, now `ladder.test.mjs`): with today's steps a
    child at q 0.3 loses 4 games in a row 1 time in 10 (the owner's rule says 3). Tic-tac-toe's draws break such a run;
    connect four almost never draws. So the finder should step down faster in a game without draws, for example a full
    extra rung down after two losses in a row. The owner chose one level per save (answer 4): the `open` option stays 99.
@@ -610,6 +610,9 @@ Their wiring into the games (the `src/scenes/games/` parts of steps 1–3) waits
    **Migration:** an old `{ s, … }` record starts fresh: the new floor with a 2-rung step, found again in 2–5 games.
    Today's bot at a given s is far weaker than any proposed rung, so no s maps to a rung of the same strength. The games
    are lab-only today, so only the lab save slot has such records. `tools/save-compat.mjs` gets an old-record fixture.
+   **Built** (8.6): `fresh()`, `clean(raw)`, `rung(rec)`, `end(rec, { r, bl, dec, big, left, hold }, rung, now)` per game
+   (`ladder(id)`, `LADDERS`); no `open`, `hi` or `S` (one level), and a loss after a loss steps a rung further down in
+   all three games (`DOWN2`), not only connect four.
 5. **`src/dino/skill.js`**:
    - `pick()` allows up to +2 or +3 rungs after clean fast games (`ys` ≥ 0.6), and any drop after a game marked
      struggling or with two hints;
@@ -734,6 +737,7 @@ The questions as they were put:
 | `levels-finder.mjs` | today's staircase, the proposed one (one or two levels, pace), alone and household | `node levels-finder.mjs [memory\|ttt\|connect4]` (needs the tables; `TABLES=` for another path) |
 | `levels-compare.mjs` | the same, compact, for a list of option sets | `node levels-compare.mjs '[{"today":1},{"open":99},{"open":2}]'` |
 | `levels-solosim.mjs` | `skill.js` (imported from `src/`) on a 14-rung ladder: today against gallop, unsure again, free fall, and the dropped variants | `node levels-solosim.mjs` (5 s) |
+| `levels-old.mjs` | the bot before #189 (`src/dino/opponent.js` until step 4, and the old connect four `move` as `c4Move`), "today" in the sims above | imported |
 
 Limits:
 - All players are models. A real child is noisier and also gets the table's hints, which none of the models use, so a
@@ -747,8 +751,8 @@ Limits:
 
 ## 8. Built: the three opponents (30 Dec 2026, steps 1–3)
 
-Three pure modules, not wired into the table yet (the table still plays `opponent.js` and `connect4.js`; the wiring and
-the level finder come after the table's level rule changes, step 4):
+Three pure modules, played at the table since step 4 (8.6: the plugins call them through their `think`; `opponent.js`
+went, its old bot kept for the sketches as `levels-old.mjs`):
 
 | Module | API | Rungs |
 |---|---|---|
@@ -768,7 +772,8 @@ was last face up (the table shows it every card turned). From that it has a beli
 gets a *strength*, the rest is spread evenly over the faces still on the table (`belief()`). The strength is 1 in the
 turns the never-rules make sure (`sure`: the last turn, or the last two), then it fades by `keep` a turn:
 `keep^(age − sure)`. So forgetting moves the belief back towards even, slowly at the high rungs (keep 0.97 at the top: a
-card 10 turns old is still 78 % sure) and fast at the floor (keep 0.1: a card two turns old 10 %).
+card 10 turns old is still 78 % sure) and fast at the floor (keep 0 at rung 0: only the last turn; 0.3 at rung 1: a
+card two turns old 30 %).
 
 It plays by sampling, not by taking the likeliest card. A pair it half remembers is tried with the chance it remembers
 both cards (`strength × strength`); after its first card the partner is turned with the chance it remembers the
@@ -795,15 +800,17 @@ Never a card it knew was wrong (0). How often it finds such a pair, by rung (%):
 
 | Rung | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| seen 1–3 turns before the window | 14 | 27 | 18 | 36 | 51 | 65 | 61 | 73 | 81 | 79 | 85 | 95 | 98 | 100 |
-| seen longer ago | 0 | 0 | 0 | 1 | 10 | 20 | 24 | 40 | 49 | 55 | 62 | 76 | 81 | 96 |
+| seen 1–3 turns before the window | 0 | 36 | 18 | 36 | 51 | 65 | 61 | 73 | 81 | 79 | 85 | 95 | 98 | 100 |
+| seen longer ago | 0 | 1 | 0 | 1 | 10 | 20 | 24 | 40 | 49 | 55 | 62 | 76 | 81 | 96 |
+
+(Rungs 0–1 since step 4, from a run of 400 games a rung: 8.6.)
 
 **The ladder and the bands** (1333 games a cell):
 
 | Rung | What changes | no memory | toddler | older toddler | child | adult | sharp adult |
 |---|---|---|---|---|---|---|---|
-| 0 | 4 pairs, take turns; sure of the last turn, keep 0.1 | 36 | 59 | 79 | 91 | 95 | 94 |
-| 1 | 6 pairs; sure of two turns, keep 0.15 | 11 | 32 | 67 | 91 | 99 | 98 |
+| 0 | 5 pairs, take turns; sure of the last turn only (keep 0) | 36 | 69 | 92 | 100 | 100 | 100 |
+| 1 | keep 0.3 (now and then an older card) | 27 | 53 | 83 | 98 | 98 | 99 |
 | 2 | 5 pairs, the real rule (a pair plays again); the last turn | 13 | 34 | 60 | 84 | 94 | 95 |
 | 3 | 6 pairs; two turns, keep 0.25 | 4 | 18 | 47 | 78 | 92 | 95 |
 | 4 | older cards: keep 0.55, slip 0.6 | 4 | 15 | 42 | 73 | 90 | 94 |
@@ -825,7 +832,8 @@ Never a card it knew was wrong (0). How often it finds such a pair, by rung (%):
 - A slip depends on how faded the card is, not a flat chance for every old card.
 - A blind guess may also be an old card it has forgotten, not only one nobody turned.
 - N2 also holds when its own first card was the last one nobody had seen.
-- Rungs 0–1 (take turns) are part of the ladder, numbered as in 1.3.
+- Rungs 0–1 (take turns) are part of the ladder, numbered as in 1.3. Since step 4 both deal 5 pairs (they were 4 and 6,
+  1.3's numbers: 8.6, rungs 0–1 above from 400 games a cell).
 - **The top is near perfect, not perfect** (owner, answer 5: a fair fight). Perfect recall gives the sharp adult 33 %;
   keep 0.97 with sharp 3 gives him 43 %.
 
@@ -909,11 +917,11 @@ the model has no rung above; one could be added (6 then 8 plies without noise: a
   search (checked on a clock that counts positions, so a busy machine cannot fail it; on the real clock the middle step
   is about 8 ms, the worst printed); the deadline stops a deeper search when it runs out, and on a slow clock it plays
   depth 6.
-- **The bands**: the floors (an older toddler 79 / 67 % at memory 0–1, 93 % at tic-tac-toe 0, 92 / 80 % at connect
+- **The bands**: the floors (an older toddler 92 / 83 % at memory 0–1 since step 4, 93 % at tic-tac-toe 0, 92 / 80 % at connect
   four 0–1), the tops (about half for the strongest grown-up model of each game: memory 43 %, tic-tac-toe 49 % in draws,
   connect four 46 %), and no rung easier than the one below by more than 5 points (6 in connect four's smaller cells)
   where the game is in play for a player (10–90 %; far below his level a small board's luck decides: the sharp adult
-  94 → 98 % at memory's 4- and 6-pair rungs). The drops are larger where a player's level is (the child at memory
+  94 → 98 % at memory rungs 4–5, 6 → 8 pairs). The drops are larger where a player's level is (the child at memory
   8 → 9: 42 → 26 %; at connect four 6 → 7 → 8: 36 → 15 → 1 %).
 - **Mutants** (each rule broken by hand, the file run, the rule put back): 26 tried, 26 caught. Memory: no sure window
   (the explicit rule removed and the window 90 % sure), the window one turn short, no endgame rule, the endgame not
@@ -933,6 +941,98 @@ the model has no rung above; one could be added (6 then 8 plies without noise: a
 - A plain grown-up (the "adult" model) is at his 50 % around memory rung 10, tic-tac-toe 6 and connect four 7; the tops
   are tuned for the strongest model. If the grandfather is stronger than the strong adult at connect four, the ladder
   needs one more rung.
-- The finder (step 4): the quicker way down in connect four (above, step 4), and the cliffs (connect four 6–8 for a
-  child).
+- The finder: built (8.6). The cliffs stay (connect four 6–8 for a child).
 
+
+### 8.6 Step 4: the opponents at the table, and his rung (30 Dec 2026)
+**At the table.** The plugins play the bots through a `think` of their own (the tests replace it):
+- `memory.js`: its two cards from `choose`; every card turned, his and its own, is shown to its mind (`look`) with the
+  turn number when the turn settles; the pairs from his rung's `MEM_RUNGS`; at rungs 0–1 the turn passes after a pair
+  (`again`), for both.
+- `ttt.js`: its square from `move`.
+- `connect4.js`: the search starts when its turn begins, on a copy of the board, and the plugin's `tick` steps it once
+  a frame (a slice of 8 ms: one `next()`; `dinoTurn` steps too when it comes in the same frame, never twice). Its
+  column is dropped when the "hmm" is over (`dinoTurn`, 0.7 s into its turn), or as soon as the search is done after
+  that, with the thinking face again (hushed) while it runs on. A search that throws drops in the middle-most open
+  column.
+- His blunders (`blunders` of each bot) are counted on his own moves before they land (memory: before his two cards
+  are shown to its mind, else every pair he turns looks known), never on the friend's step; the plugin's `endGame` hands
+  them, the rung played and (memory) whether most of the pairs were his to `ladder.js`.
+
+**His rung** (`src/dino/ladder.js`, pure; the sketch's `finder()` with one level, owner's answer 4). A win: up half the
+step, and a rung more when it was clean while the step is 1 or more; a loss: down a step, and **a rung more after a loss
+in a row** (`DOWN2`, every game); a draw: nothing, and it breaks a run of losses. The step starts at 2 rungs, ×0.6 when
+the result turns (at least ½), ×1.5 after three wins in a row (at most 2). A game the level rule holds (`_level`: the
+friend's step won it, called away, the wrong game, bored) is counted and turns who starts, nothing moves; left while
+not behind: nothing moves; left while behind: a loss. Different from the sketch:
+- **Clean** also needs a moment for a blunder (`dec ≥ 1`: a win or a block was there, a pair seen in the last two turns,
+  the endgame). A toddler's win at rung 0 is often blunder-free only because no such moment came, and the extra rung for
+  it lifted him off the floor too fast.
+- The cap of 3 rungs above his last game is gone (with one level it never binds), and so are `open`, `hi` and `S`.
+- The rung more after a loss in a row is in all three games. Connect four needs it (no draws: a child at q 0.3 lost
+  four in a row in 26 % of parks without it, 5 % with it, the owner's rule asks for at most 1 in 20 to 1 in 10).
+  Memory's take-turns floor has no draws either, and tic-tac-toe's toddler gained from it too (finder, 400 parks: the
+  memory older toddler's 4 losses in a row 17 → 5 %, the child's 12 → 3 %; tic-tac-toe's toddler 19 → 9 %, a random
+  tapper 25 → 16 %), at no cost to his first games or where he settles.
+
+**Memory's floor changed.** With 4 pairs and take turns, the toddler drew 45 % of his games at rung 0 (won 39, lost 17),
+against the owner's answer 6 (a draw is fine at the top, not at the easiest levels); 5 pairs cannot draw. Rung 0 is
+now 5 pairs and sure of the last turn only (keep 0, as 1.3 says); rung 1 the same with now and then an older card
+(keep 0.3; it was 6 pairs and sure of two turns, a cliff for the toddler: 59 → 32 %, now 69 → 53 %). Bigger boards at
+the floor do not help the youngest (5–10 pairs: 69–73 % for the toddler model).
+
+**The numbers** (`tools/sim/ladder.test.mjs`: 30 games a park from a new record, the player models of `lib-bots.mjs`;
+memory and tic-tac-toe 400 parks, connect four 150; his points, a draw half):
+
+| Game, player | first game | first three | games 11–30 | 4+ losses in a row (parks) | his rung, games 21–30 | after 5 games |
+|---|---|---|---|---|---|---|
+| Memory, toddler | 72 | 60 | 59 | 24 % | 0.5 | 0.5 |
+| Memory, older toddler | 92 | 77 | 67 | 4 % | 1.8 | 2.1 |
+| Memory, child | 100 | 90 | 64 | 3 % | 5.6 | 5.0 |
+| Memory, sharp adult | 100 | 98 | 69 | 2 % | 11.5 | 9.0 |
+| Tic-tac-toe, toddler | 89 | 69 | 63 | 6 % | 1.1 | 1.5 |
+| Tic-tac-toe, older toddler | 97 | 79 | 64 | 4 % | 2.4 | 3.1 |
+| Tic-tac-toe, child | 99 | 87 | 60 | 1 % | 4.2 | 4.8 |
+| Tic-tac-toe, sharp adult | 100 | 92 | 51 | 0 % | 8 | 6.0 |
+| Connect four, toddler | 93 | 71 | 66 | 9 % | 1 | 1.0 |
+| Connect four, older toddler | 95 | 76 | 67 | 4 % | 1.8 | 2.2 |
+| Connect four, child | 97 | 84 | 67 | 5 % | 3.2 | 3.5 |
+| Connect four, adult | 100 | 98 | 67 | 3 % | 6.3 | 6.8 |
+| Connect four, a child at q 0.3 | | 72 | 67 | 5 % (26 % without the rung more) | | |
+
+The strong adult at connect four (finder, 40 parks): rung 10.2 in games 21–30, 63 % of his points. A toddler loses a
+memory game without a single pair of his own in 2 % of his first ten games. An old record (`{ s, … }`) starts at the
+floor: a child is back at his rung in about 5 games, a grown-up at rung 6–9 after 5.
+
+**Saved**: `games.memory | ttt | connect4` = `{ v: 2, lo: { lv, step, dir, wins }, t, last, streak, won, lost, tied,
+left, childFirst }`, cleaned on every load (`save.js` `cleanGames` → `ladder.js` `clean`: odd values into range, an
+older record fresh with its counts). The transfer link carries his rung in each (`architecture.md`, "Transfer link").
+
+**Thinking at the table** (`tools/sim/games-bots.test.mjs`, on a clock of 1000 positions a ms): the top rung has its
+column 0.08 s into its turn (0.4 s on a tablet ten times slower: the deeper search's 0.4 s), before its "hmm" is over,
+and drops 0.6 s after the "hmm". One slice is 8 ms and at most one plain 4-ply search past it (8.3): 8 517 positions at
+most at 1000 a ms; on the tablet ten times slower that plain search is the larger part (1 524 positions, about 15 ms in
+a frame, during the top rung's 0.4 s).
+
+**Checks**: `ladder.test.mjs` (the rule game by game by hand, the endings, the clamps, `clean`; the table above with
+bounds), `games-bots.test.mjs` (the three bots through the real table at rungs from the floor to the top: the
+never-rules, memory's mind against the table's own record of the cards, the rung played, his blunders against the
+test's own count on the board, the friend's step not his, the slices, the thinking face, connect four's held ending),
+`memory-play`, `table-hooks`, `table-ttt`, `connect4-play`, `level-rule` (the records and the endings in real games),
+`save-compat.mjs` (old records, odd values, the link). Mutants (one at a time, the file put back): 44 tried, 43 caught.
+The one left is memory's own `clean` skipped, which changes nothing in the game: every record has been through
+`cleanGames` when the save loaded. Ten survived the first version of the checks and made them better: a clean win
+without a moment for one, an old record that has a `lo`, the friend's step counted as his (memory, tic-tac-toe), two
+slices in a frame, no thinking face, a drop before the "hmm", a search during its own counter's fall, connect four's
+held ending, and his blunders compared only as sums (a wrong column's count matched by chance). Two memory mutants
+first "failed" connect four's timing check, which measured from the start of its turn (its feeling about his move can
+delay the "hmm"); it now measures from the "hmm".
+
+**Open**
+- **The youngest toddler at memory** loses four in a row in about 1 park in 4, from the floor itself (he wins 69 % there;
+  nothing is easier without breaking a never-rule). A real toddler gets the hint ladder, which no model uses. Owner or
+  the next play test.
+- The finder aims at two wins in three for everyone, so a grown-up settles below the top, where he wins about two in
+  three (the sharp adult at memory rung 11.5 of 13, tic-tac-toe 8 of 9, the strong adult at connect four 10 of 12); the
+  top's fair fight (answer 5) is the strength of the top rung, not where he plays most.
+- On a slow tablet a top-rung frame can carry about 15 ms of search (above).

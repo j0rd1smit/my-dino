@@ -1,5 +1,5 @@
 // The dinosaur across the table at memory, on a ladder of rungs (#189; design: notes/games/pt3/levels.md §1 and §4.1).
-// Pure: no DOM, no three.js. Not wired into the table yet (src/scenes/games/memory.js still plays src/dino/opponent.js).
+// Pure: no DOM, no three.js. src/scenes/games/memory.js plays it; his rung is dino/ladder.js's.
 //
 // What it knows: a mind with, for every card, the face it saw there and the turn it was last face up. The table shows it
 // every card turned, his and its own (`look`), with the turn number (one turn is two cards).
@@ -29,11 +29,12 @@
  * house rule, the table's turn hand-over reads `again`); sure: turns a card face up is certain (the never-rules' window);
  * keep: the share of the belief kept per turn after that (0 forgets at once, 1 never); sharp: how decisively it acts on
  * a half memory (1: it samples its belief as it is); slip: a faded card is reached for one place off (times how faded);
- * unlucky / hide / give: the easy levers (the chance each applies).
+ * unlucky / hide / give: the easy levers (the chance each applies). The take-turns rungs deal an odd number of pairs: no
+ * draw at the easiest rungs (owner, answer 6 of levels.md §6; 4 pairs drew 45 % of a toddler's games, levels.md §8.6).
  */
 export const MEM_RUNGS = [
-  { pairs: 4, turns: true, sure: 1, keep: 0.1, sharp: 1, slip: 0, unlucky: 1, hide: 1, give: 1 }, // 0: the first game; the last turn, now and then the one before
-  { pairs: 6, turns: true, sure: 2, keep: 0.15, sharp: 1, slip: 0, unlucky: 1, hide: 1, give: 1 }, // 1: + two pairs, the last two turns
+  { pairs: 5, turns: true, sure: 1, keep: 0, sharp: 1, slip: 0, unlucky: 1, hide: 1, give: 1 }, // 0: the first game; the last turn only
+  { pairs: 5, turns: true, sure: 1, keep: 0.3, sharp: 1, slip: 0, unlucky: 1, hide: 1, give: 1 }, // 1: + now and then an older card
   { pairs: 5, sure: 1, keep: 0.15, sharp: 1, slip: 0, unlucky: 1, hide: 1, give: 1 }, // 2: the real rule (a pair plays again)
   { pairs: 6, sure: 2, keep: 0.25, sharp: 1, slip: 0, unlucky: 1, hide: 1, give: 1 }, // 3: + its own last turn too
   { pairs: 6, sure: 2, keep: 0.55, sharp: 1, slip: 0.6, unlucky: 1, hide: 1, give: 1 }, // 4: + older cards, often one place off

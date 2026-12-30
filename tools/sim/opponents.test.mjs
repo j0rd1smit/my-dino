@@ -13,8 +13,8 @@ const pc = (x) => Math.round(100 * x);
 const row = (a) => a.map((x) => String(pc(x)).padStart(3)).join(' ');
 /**
  * Every player's points never rise more than `max` points from one rung to the next, where the game is in play for him
- * (between 10 and 90 %: far below his level a small board's luck decides, as the sharp grown-up's 93 → 99 % at memory's
- * 4- and 6-pair floor rungs).
+ * (between 10 and 90 %: far below his level a board's luck decides, as the sharp grown-up's 94 → 99 % at memory rungs
+ * 4–5, 6 → 8 pairs).
  */
 function rises(table, max) {
   const out = [];

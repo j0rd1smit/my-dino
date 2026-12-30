@@ -3081,3 +3081,22 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **Luck is a property of many games.** "A random tapper never moves up" failed at the 13th and 17th seed: three big
   differences in five taps is a good game. The check that holds is over ten games in a row (under rung 1, at most 3 of
   10 paid), with a small bound for one lucky game.
+
+## The opponents at the table and his rung: what the checks taught (#189 step 4, 30 Dec 2026)
+
+- **Count his blunders before the bot sees his cards.** Memory's `blunders` reads the bot's mind; shown his two cards
+  first, every pair he turned looked like a pair he knew, and every miss like a blunder. The check that pins it counts
+  on the board itself (the table's `seenAt`, before each tap) and compares with what the game hands the ladder.
+- **"Clean" needs a moment to be clean in.** A toddler's win at rung 0 had no blunder because no moment for one ever
+  came; with the extra rung for a clean win he left the floor too fast. Clean now also needs a decision (`dec ≥ 1`).
+- **A draw is not a soft result at the floor.** Memory at 4 pairs with take turns drew 45 % of the toddler's games,
+  which the owner does not want at the easiest levels; an odd number of pairs cannot draw.
+- **A test that times "within 2 s of its turn" fails for reasons that have nothing to do with the bot.** The drop came
+  at 2.35 s whenever its feeling about his move delayed the "hmm". Measured from the "hmm" (the event that releases
+  the move), the bound is tight and the mutants of other files stopped "failing" it.
+- **A guard for a slow machine needs a test on a slow machine.** "One slice a frame" and "the thinking face past the
+  hmm" never fired on this fast clock: the top rung is done in 0.08 s. A scripted search of 150 frames (the plugin's
+  `think` replaced) runs past the "hmm" and catches both. A clock that counts positions (1000 or 100 a ms) makes the
+  slice check independent of the machine.
+- **A bot's run of pairs at 15 pairs is longer than a 30 s wait.** A test that waits for his turn must wait for a whole
+  run of the opponent at the top (150 s of game time), or it stops playing and the game never ends.
