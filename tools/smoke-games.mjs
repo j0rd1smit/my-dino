@@ -66,7 +66,7 @@ async function tableUxSteps({ browser, base, check }) {
   // (a page-free look at a box: [left, top, right, bottom] or null when it does not show)
   const BOX = `((e) => { if (!e || !e.isConnected) return null; const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || e.closest('[hidden]')) return null; const r = e.getBoundingClientRect(); return r.width ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null; })`;
   for (const [w, h, dev] of [[844, 390, 'phone'], [1180, 820, 'tablet']]) {
-    const { ctx, state, until, tap, errs } = await labPage({ browser, base, w, h });
+    const { ctx, tp, state, until, tap, errs } = await labPage({ browser, base, w, h });
     // the menu: a grid of big pictures in a fixed order (the games against it first, the park's last), no scroll, one glow
     await state(`(game.table.showMenu('memory'), 1)`);
     const menu = await state(`(() => { const box = ${BOX}, T = game.table, g = [...document.querySelectorAll('.ggame')].map((b) => ({ id: b.dataset.game, b: box(b) })), m = document.querySelector('.gmenu'), x = box(game.hud.xBtn), f = [...document.querySelectorAll('.gface')].map(box).filter(Boolean);
@@ -105,6 +105,29 @@ async function tableUxSteps({ browser, base, check }) {
     await until(`game.table.state.phase === 'menu'`, 20000);
     const back = await state(`(() => { const T = game.table, a = T.actor, v = a.model.boneWorld('head', a.pos.clone()).project(game.camera); return { col: T._box().x1, head: +v.x.toFixed(2) }; })()`);
     check(`games lab · the table (${dev}): back at the menu the friend's column is wide again`, back.col === two.col && back.head > -0.95 && back.head < 2 * back.col - 1, JSON.stringify(back));
+    // a game's prize (#217): at the end of a game its box lands on the board, on top and in full, clear of the ✕; a real tap
+    // opens it, its picture shows, and the friend wears it (when it comes and what cuts it short: node, game-prize.test)
+    {
+      const K = JSON.stringify(solo);
+      await state(`(game.table.showMenu(), game.table.palmUntil = 0, game.table.start(${K}), 1)`);
+      await until(`game.table.state.kind === ${K}`, 10000);
+      await state(`(() => { const S = game.save; S.games.well = { memory: 9 }; S.unlocked = S.unlocked.filter((x) => x !== 'starmedal'); game.table.prized = null;
+        // (memory's tenth decided, then this game's end shows it: the end's own count, if it counts, hands it on)
+        const pre = game.wonGame('memory'), own = game.wonGame; game.wonGame = () => pre; game.table.prize = pre; game.table.finish(); game.wonGame = own; window.__t0 = game.time; return 1; })()`);
+      await until(`game.time > __t0 + 1.5 && !!document.querySelector('.prizebox')`, 10000);
+      const box = await state(`(() => { const box = ${BOX}, e = document.querySelector('.prizebox'), b = box(e), B = box(game.table.board), x = box(game.hud.xBtn), svg = box(e.querySelector('svg'));
+        const top = document.elementFromPoint((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); return { b, B, x, svg, step: game.prizeBox.state?.step, onTop: !!top?.closest('.prizebox'), phase: game.table.state.phase }; })()`);
+      const [cx, cy] = [(box.b[0] + box.b[2]) / 2, (box.b[1] + box.b[3]) / 2];
+      await tp.mouse.click(cx, cy);
+      const open = await state(`({ step: game.prizeBox.state?.step, t: +(game.time - __t0).toFixed(1), pic: (() => { const c = document.querySelector('.prizebox .ppic canvas'); if (!c) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n / (d.length / 4); })() })`);
+      await state('window.__t1 = game.time'); await until('game.time > __t1 + 2.4', 10000);
+      const worn = await state(`(() => { const a = game.table.actor; return { neck: a.data.outfit.neck, parts: a.model.attachments.length, box: !!document.querySelector('.prizebox'), state: game.prizeBox.state }; })()`);
+      await until(`game.table.state.phase === 'menu'`, 20000);
+      const size = box.b ? Math.min(box.b[2] - box.b[0], box.b[3] - box.b[1]) : 0;
+      check(`games lab · the table (${dev}): a game's prize comes in a box that lands on the board (≥ 96 px, in full, on top, clear of the ✕) at the game's end; a real tap opens it, its picture shows, and the friend wears it (the star medal); then the menu`,
+        box.step === 'box' && box.phase === 'end' && size >= 96 && box.b[0] >= box.B[0] - 1 && box.b[2] <= box.B[2] + 1 && box.b[1] >= 0 && box.b[3] <= h && (!box.x || box.b[2] <= box.x[0] || box.b[3] <= box.x[1]) && box.svg && box.onTop
+          && open.step === 'open' && open.t < 1.2 + 4 && open.pic > 0.05 && worn.neck === 'starmedal' && worn.parts > 0 && !worn.box && !worn.state && !errs.length, JSON.stringify({ box, size, open, worn, page: errs }));
+    }
     if (dev === 'tablet') { // a game alone's row of rings: at the top of the board, the board below it (its rules: node, table-lab)
       const K = JSON.stringify(solo);
       await state(`(game.table.showMenu(), game.table.palmUntil = 0, game.table.start(${K}), 1)`);
