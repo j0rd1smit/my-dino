@@ -24,12 +24,16 @@ becomes boring; keep him engaged" (wave 2, below).
 - **A tap on nothing:** a tiny white puff where he tapped. No sound, nothing lost; counted for his level (`T.wrong()`).
 - **The calm-down** (#194; the play-test-3 review S1's "after 3 misses in 2 s, the pictures blink closed for a breath,
   as a playful pause and not a punishment"): three puffs within 2 s, each at a new spot (`newSpots`: a run of taps within
-  24 px of its first is one spot, so a child patting the place he is sure of never sets it off; a finger smeared over the
-  picture does), and the pictures rest for 1.4 s: soft cream lids close over both from top and bottom and open again
-  while the pictures breathe (CSS `sdpic.rest`), and the friend breathes with them (the silent `breathe` emote: a slow
+  48 px of its middle is one spot, so a child patting the place he is sure of does not set it off; a finger smeared over
+  the picture does), none of them before a find among them (no rest straight after a find: the review of 30 Dec 2026 saw
+  the lids cut the friend's cheer), and the pictures rest for 0.9 s of game time: soft cream lids close over both from
+  top and bottom in 0.5 s and stay (CSS `sdpic.rest`), then open in 0.5 s once the rest is over and he may tap again
+  (`sdpic.wake`: the lids follow the game's clock, so on a slow tablet they never look open while a tap still does
+  nothing), and the friend breathes with them (the silent `breathe` emote: a slow
   crouch, eyes half shut, a little puff of air). No sound, nothing scolds, nothing counts as a mistake. Meanwhile a tap
   does nothing but the table's soft boop (as while the friend's footprint is on its way) and is not his turn (`T.busy`:
-  such taps feed the table's "early" sign); it is logged as a try (`o: 'rest'`). It never stacks: only puffs after the
+  such taps feed the table's "early" sign); it is logged (`o: 'rest'`) but is no try: a toddler who sees nothing happen
+  taps again, and the game's own pause must not cost him his star (the review: 2 such taps at the floor did). It never stacks: only puffs after the
   last rest count towards the next, which comes 3 s after the last ended at the earliest (`COOL`); it never comes while
   the friend's step is on its way, after the game is over, or before a find of his (it starts only on a puff). Measured
   in node: random taps at 1–3 a second rest 3–6 times a game on rungs 0–2 (half a minute) and 15–18 times at the top
@@ -191,10 +195,13 @@ tapped at random in his last games, as who is it's fast picks after a rushed one
 no level up): it teaches the game, not the answer. **Played well** (#214, `WELL_TAPS`): at most 3 tries on the pictures per
 difference he found himself, else the party but no star and never up. A tap on a difference found already (its ring
 bumps) is the game's answer, not a search: not counted (the review of #214, B4). **A try** (#194, "wrong taps counted",
-`tries`): a tap at a new spot, so a run of taps on one spot (each within 24 px of the run's first) is one: at the new
-floor's two differences a child who pats a wrong spot five times and then finds both made 7 taps, 3.5 a difference, and
-lost his star; now 3 tries. Measured from the run's first tap, so a finger smeared over the picture is many tries. A tap
-while the pictures rest is a try too. A slow random tapper (one tap every 2–3 s: no
+`tries`): a tap at a new spot, so a run of taps on one spot (each within 48 px of the middle of the run so far) is one:
+at the new floor's two differences a child who pats a wrong spot five times and then finds both made 7 taps, 3.5 a
+difference, and lost his star; now 3 tries. A toddler's pats on one place scatter a fingertip or two (sd 12–18 px): at
+24 px from the run's first tap the review's patter rested in 10 of 18 games at sd 12 and lost the star in 2 of 6 at the
+floor at sd 18; at 48 px from the middle, 1 of 18 and 5 of 18 rested, none lost it (`rev-spot-a/probe1.mjs pat`), and
+the node test's patter scatters sd 12 on both pictures. Measured from the run's middle, not its last tap, so a finger
+smeared over the picture is a new try every third or fourth tap. A tap while the pictures rest is no try. A slow random tapper (one tap every 2–3 s: no
 darts) found them all at 3.3 to 27 taps a difference in the node test (`level-rule.test.mjs` "a slow random tapper",
 over its seeds: a game luck kept at 3 or fewer is paid, the check allows a third of them; by the odds about 20 % of
 games at 3 differences, 10 % at 6, are lucky enough). A game he finishes by following each glow (the nudge lights a
@@ -221,5 +228,10 @@ after a burst of misses (How it plays), and the game's own random sign (its dart
 - The sun turning into the moon by day, a pink tree: silly on purpose. Too silly?
 - Is the step from 3 to 6 differences right, and do 3 big ones start right after his first game?
 - #194: is the new floor right (2 big ones), and does a grown-up get a fair test at the top (10, mostly small, a shade
-  and a detail, smaller circles)? Is the calm-down's resting picture (soft lids for 1.4 s) calm, not a telling-off?
+  and a detail, smaller circles)? Is the calm-down's resting picture (soft lids for about 1.5 s) calm, not a telling-off?
   Is a star for a lucky random game at the floor (about 1 game in 12 of random taps) acceptable?
+- On the smallest phones (a picture's short side under 272 px: 667 × 375, 740 × 360) the 32 px floor of a hit circle
+  overrides the top rungs' smaller circles: at rung 12 about 3 pairs of circles overlap in a painting and they cover half
+  the picture (the review of 30 Dec 2026). A tap between two finds the nearer, so a grown-up may see the ring come up on
+  the other difference. Fewer differences on such small pictures, or leave it (a grown-up's rung, on a phone)?
+- Known and small: a stuck-hint glow that a rest covers (the lids hold 0.9 s of its 2.4 s) still counts as a hint.

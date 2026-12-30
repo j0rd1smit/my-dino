@@ -183,21 +183,23 @@ const TOP = M.RUNGS.length - 1;
 }
 
 // ------------------------------------------------------------------ a try, and the calm-down's edges (#194)
-// (the rules exactly. A try is a tap at a new spot: a bump on one found is none; a run of pats within 24 px of the run's
-// first tap is one; a smear 20 px a step leaves the run's first behind every other tap; taps 50 px apart are each a try;
-// a find ends a run. The calm-down comes on the third puff at a new spot within 2 s (not on the second), not for three
-// that take longer than 2 s, not for pats on one spot; a tap while the pictures rest finds nothing and is a try)
+// (the rules exactly. A try is a tap at a new spot: a bump on one found is none, nor a tap the rest refused; a run of
+// pats within 48 px of the run's middle is one; a smear 25 px a step leaves the run's middle behind every third tap; taps
+// 60 px apart are each a try; a find ends a run. The calm-down comes on the third puff at a new spot within 2 s (not on
+// the second), not for three that take longer than 2 s, not for pats on one spot, not when he found one among them; a
+// tap while the pictures rest finds nothing and is no try)
 {
   const q = (o, x) => ({ t: 0, x, y: 100, o });
   const cases = {
     bump: [[q('find', 100), q('bump', 100), q('bump', 300), q('puff', 500)], 2],
     pats: [[100, 110, 95, 118, 104].map((x) => q('puff', x)), 1],
-    smear: [[100, 120, 140, 160, 180].map((x) => q('puff', x)), 3],
-    sweep: [[100, 150, 200, 250, 300].map((x) => q('puff', x)), 5],
+    smear: [[100, 125, 150, 175, 200, 225, 250].map((x) => q('puff', x)), 3],
+    sweep: [[100, 160, 220, 280, 340].map((x) => q('puff', x)), 5],
     find: [[q('puff', 100), q('find', 105), q('puff', 100)], 3],
+    rest: [[q('puff', 100), q('rest', 300), q('rest', 500), q('puff', 700)], 2],
   };
   const got = Object.fromEntries(Object.entries(cases).map(([k, [taps]]) => [k, tries(taps)]));
-  check('spot the difference: a try is a tap at a new spot: a bump on one found is none, patting one spot is one, a finger smeared over the picture or taps 50 px apart are many, a find ends a run (#194)',
+  check('spot the difference: a try is a tap at a new spot: a bump on one found is none, nor a tap the rest refused; patting one spot is one, a finger smeared over the picture or taps 60 px apart are many, a find ends a run (#194)',
     Object.entries(cases).every(([k, [, n]]) => got[k] === n), got);
 
   const H = await labTable(SEEDS[0], { lv: sure(2) });
@@ -207,22 +209,25 @@ const TOP = M.RUNGS.length - 1;
     T.start('spotdiff');
     if (H.until(() => lab(T)?.W > 0 && !T.busy, 5)) {
       const s = lab(T), free = [];
-      for (let y = 30; y < s.H - 20; y += 45) for (let x = 30; x < s.W - 20; x += 45) if (s.diffs.every((d) => Math.hypot(d.x - x, d.y - y) > d.r + 30)) free.push([x, y]);
+      for (let y = 30; y < s.H - 20; y += 45) for (let x = 30; x < s.W - 20; x += 45) if (s.diffs.every((d) => Math.hypot(d.x - x, d.y - y) > d.r + 30) && free.every(([a, b]) => Math.hypot(a - x, b - y) > 100)) free.push([x, y]); // (each a new spot: far apart)
       const puff = (i) => { at(H, 0, ...free[i]); }, rest = () => !!lab(T).rest;
       row = { free: free.length };
       puff(0); H.step(0.4); puff(1); H.step(0.4); row.two = rest();
       puff(2); row.three = rest(); row.busy = T.busy;
       const d = s.diffs[0], n0 = T.g.taps.length, f0 = T.g.found;
-      at(H, 0, d.x, d.y); row.restTap = T.g.taps.slice(n0).map((t) => t.o).join(); row.restFind = T.g.found !== f0;
-      H.step(1.6); row.over = !rest() && !T.busy;
+      at(H, 0, d.x, d.y); row.restTap = T.g.taps.slice(n0).map((t) => t.o).join(); row.restFind = T.g.found !== f0; row.restTry = tries(T.g.taps) === tries(T.g.taps.slice(0, n0));
+      row.lids = T.root.querySelector('.sdpic.rest') ? 'closed' : 'open';
+      H.step(1.0); row.over = !rest() && !T.busy; row.wake = !!T.root.querySelector('.sdpic.wake') && !T.root.querySelector('.sdpic.rest');
       H.step(3.5); puff(3); H.step(1.1); puff(4); H.step(1.1); puff(5); row.slow = rest();
       H.step(3.5); for (let i = 0; i < 5; i++) { at(H, 0, free[6][0] + (i % 2) * 8, free[6][1]); H.step(0.15); } row.pats = rest();
+      // (puff, puff, a find, puff, all within 1.5 s: the find ends the burst, so no rest straight after it)
+      H.step(3.5); const e = s.diffs[0], f1 = T.g.found; puff(7); H.step(0.4); puff(1); H.step(0.3); at(H, 1, e.x, e.y); H.step(0.3); puff(2); row.afterFind = rest(); row.found2 = T.g.found === f1 + 1;
       row.rests = T.g.rests;
     } else row = { missing: 'game' };
     T.showMenu?.();
   }
   check('spot the difference: the calm-down comes on the third puff at a new spot within 2 s, not the second; a tap while the pictures rest finds nothing and is a try; then his turn again; three puffs over more than 2 s, or pats on one spot, never rest them (#194)',
-    row.free >= 8 && row.two === false && row.three === true && row.busy === true && row.restTap === 'rest' && row.restFind === false && row.over === true && row.slow === false && row.pats === false && row.rests === 1, row);
+    row.free >= 8 && row.two === false && row.three === true && row.busy === true && row.restTap === 'rest' && row.restFind === false && row.restTry === true && row.lids === 'closed' && row.over === true && row.wake === true && row.slow === false && row.pats === false && row.afterFind === false && row.found2 && row.rests === 1, row);
 }
 
 // ------------------------------------------------------------------ an old level at the table (#189 step 6, the review)
@@ -358,7 +363,7 @@ const TOP = M.RUNGS.length - 1;
 
 // ------------------------------------------------------------------ random taps all over a picture, and the calm-down (#194)
 // (fast, as the browser's: a finger dragged over the picture, ten taps a second, row by row and again, as long as the game
-// lasts. A burst of puffs (3 in 2 s at other places) and the pictures rest for a breath (1.4 s; meanwhile a tap does
+// lasts. A burst of puffs (3 in 2 s at other places) and the pictures rest for a breath (0.9 s, then they open; meanwhile a tap does
 // nothing but a soft boop); the next rest 3 s after one ended at the earliest, so they never stack and a game goes on. It
 // ends (the circles are generous), but it was not played: no star, no level up. The stars games may pay are reset first,
 // so an honest game here would pay one)
@@ -392,8 +397,8 @@ const TOP = M.RUNGS.length - 1;
     rows.push({ seed, rung: s.rung, n, taps, found, ended, secs: +(G.time - t0).toFixed(0), rests: rests.length, busy: rests.every((r) => r.busy), lens: [Math.min(...lens), Math.max(...lens)], gap: Math.min(...gaps), restFinds,
       random: sig?.random, why: sig?.why, done: sig?.done, lv: lv?.lv, stars: G.save.stars - stars0, left: G.save.games.stars, next: lab(T)?.rung });
   }
-  check('spot the difference: random taps all over a picture, ten a second, on rung 2 and the top: the pictures rest for a breath after each burst of puffs (1.4 s, no find meanwhile), never two without 3 s between them, and the game still ends (the circles are generous): seen as random, no star, and his level does not go up (#194)',
-    rows.every((r) => !r.missing && r.found === r.n && r.ended && r.rests >= 2 && r.busy && r.lens[0] >= 1.3 && r.lens[1] <= 1.6 && r.gap >= 2.95 && r.restFinds === 0
+  check('spot the difference: random taps all over a picture, ten a second, on rung 2 and the top: the pictures rest for a breath after each burst of puffs (0.9 s, no find meanwhile), never two without 3 s between them, and the game still ends (the circles are generous): seen as random, no star, and his level does not go up (#194)',
+    rows.every((r) => !r.missing && r.found === r.n && r.ended && r.rests >= 2 && r.busy && r.lens[0] >= 0.75 && r.lens[1] <= 1.1 && r.gap >= 2.95 && r.restFinds === 0
       && r.random === true && r.done && r.stars === 0 && r.left === null && r.lv <= r.rung + 1e-4 && r.next <= r.rung), rows);
 }
 
@@ -421,7 +426,10 @@ const TOP = M.RUNGS.length - 1;
     else while (live() && G.time - t0 < 300) {
       const L = lab(T), d = L.diffs.find((x) => !x.found); if (!d) break;
       const free = () => { for (let k = 0; k < 200; k++) { const x = 8 + rnd() * (L.W - 16), y = 8 + rnd() * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + 6)) return [x, y]; } return [4, 4]; };
-      if (who === 'patter' && !taps) { const [x, y] = free(); H.step(2); for (let k = 0; k < 5; k++) { at(H, 0, x + (rnd() - 0.5) * 10, y + (rnd() - 0.5) * 10); taps++; H.step(0.35); } }
+      // (a toddler's pats scatter: sd 12 px around the spot, on either picture as he compares; the review of #194 measured
+      // a rest in 10 of 18 such games when a pat had to land within 24 px of the run's first)
+      const near = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2832 * rnd()) * 12;
+      if (who === 'patter' && !taps) { const [x, y] = free(); H.step(2); for (let k = 0; k < 5; k++) { at(H, k % 2, Math.min(L.W - 2, Math.max(2, x + near())), Math.min(L.H - 2, Math.max(2, y + near()))); taps++; H.step(0.35); } }
       if (who === 'guesser') for (let k = 0; k < 2; k++) { H.step(2 + rnd()); const [x, y] = free(); at(H, rnd() < 0.5 ? 0 : 1, x, y); taps++; }
       H.step(2 + rnd() * 3);
       if (who === 'calm' && rnd() < 0.3) { const a = rnd() * 6.28, q = d.r * (1.3 + rnd() * 0.6); at(H, rnd() < 0.5 ? 0 : 1, Math.min(L.W - 2, Math.max(2, d.x + Math.cos(a) * q)), Math.min(L.H - 2, Math.max(2, d.y + Math.sin(a) * q))); taps++; H.step(0.5 + rnd()); }

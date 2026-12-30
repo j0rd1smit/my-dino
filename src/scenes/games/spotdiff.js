@@ -33,15 +33,19 @@ function pool(T) {
 const DART_S = 1.5, DART_D = 0.15, DARTS = 3;
 // The calm-down (#194; the play-test-3 review S1: "after 3 misses in 2 s, the pictures 'blink' closed for a breath, as a
 // playful pause and not a punishment"): BURST puffs within BURST_S s, each a try at a new spot (`newSpots`: a child
-// patting the one spot he is sure of is not mashing; a finger smeared over the picture is), and the pictures rest for REST s (they
-// close softly like eyes and breathe; the friend breathes with them, without a sound). Meanwhile a tap does nothing but the table's
+// patting the one spot he is sure of is not mashing; a finger smeared over the picture is; puffs before his last find do
+// not count: no rest straight after a find), and the pictures rest for REST s of game time (they
+// close softly like eyes and breathe, and open again once the rest is over, so on a slow tablet they never look open while a
+// tap still does nothing; the friend breathes with them, without a sound). Meanwhile a tap does nothing but the table's
 // soft boop (as while the friend's footprint is on its way) and is not his turn (T.busy: the table counts such taps,
-// its "early" sign). Nothing scolds, nothing is counted as a mistake. It never stacks: only puffs after the last rest
+// its "early" sign). Nothing scolds, nothing is counted as a mistake, and a tap the rest refused is no try (the review:
+// a toddler who sees nothing happen taps again, and the game's own pause must not cost him his star). It never stacks: only puffs after the last rest
 // count towards the next one, which comes COOL s after the last one ended at the earliest.
-const BURST = 3, BURST_S = 2, REST = 1.4, COOL = 3;
+const BURST = 3, BURST_S = 2, REST = 0.9, COOL = 3; // (REST: closing 0.5 s, then closed; the lids open in 0.5 s after it)
 const LOOK = 5; // s of looking without a find before the first-time hand points at one (gently: he may well find it first)
 const WELL_TAPS = 3; // played well (#214): at most this many tries on the pictures per difference he found himself (tries: below)
-const PAT = 24; // px: a tap this near the first of a run of taps on one spot is the same try (a pat: a fingertip's width)
+const PAT = 48; // px: a tap this near the middle of a run of taps on one spot is the same try (a pat: a toddler's taps on
+// one place land a fingertip or two apart, sd 12–18 px: the review of #194, whose patter rested 16 games in 18 at 24 px)
 let games = 0; // (a number per game: the hand's key is new for every difference of every game)
 /** His darts in a game's taps ([{ t, x, y, o: 'find' | 'bump' | 'puff' }], x and y in a picture's own px; U: its short side). */
 export function darts(taps, U) {
@@ -55,28 +59,32 @@ export function darts(taps, U) {
 
 /**
  * Which of a game's taps are tries (#194): a tap at a new spot. Not a bump on one found already (the game's answer, the
- * review of #214 B4), and not a tap on the spot he is patting (within PAT px of the first tap of that run: a child patting
- * the place he is sure of makes one try). Measured from the run's first tap, not the last, so taps a little apart in a
- * row (a finger smeared over the picture) are not one try.
+ * review of #214 B4), not a tap the rest refused, and not a tap on the spot he is patting (within PAT px of the middle of
+ * that run's taps so far: a child patting the place he is sure of makes one try). Measured from the run's middle, not
+ * from its last tap, so taps a little apart in a row (a finger smeared over the picture) are not one try.
  */
 function newSpots(taps) {
-  let at = null;
+  let run = null; // ({ x, y, n }: the middle of the run of taps on one spot, and how many)
   return taps.map((q) => {
-    if (q.o === 'bump') return false;
-    if (q.o !== 'find' && at && Math.hypot(q.x - at.x, q.y - at.y) <= PAT) return false;
-    at = q.o === 'find' ? null : q;
+    if (q.o === 'bump' || q.o === 'rest') return false;
+    if (q.o !== 'find' && run && Math.hypot(q.x - run.x, q.y - run.y) <= PAT) {
+      run.n++; run.x += (q.x - run.x) / run.n; run.y += (q.y - run.y) / run.n;
+      return false;
+    }
+    run = q.o === 'find' ? null : { x: q.x, y: q.y, n: 1 };
     return true;
   });
 }
 /** His tries in a game's taps (for "played well": WELL_TAPS a difference he found). */
 export const tries = (taps) => newSpots(taps).filter(Boolean).length;
-/** Is the last puff the end of a burst (BURST puffs at new spots within BURST_S s, after the last rest and its COOL s)? */
+/** Is the last puff the end of a burst (BURST puffs at new spots within BURST_S s, after the last rest and its COOL s and
+ * after his last find)? */
 function burst(g) {
   const taps = g.taps, t = taps.at(-1)?.t ?? 0;
   if (t < g.restEnd + COOL) return false;
   const tried = newSpots(taps);
   let n = 0;
-  for (let i = taps.length - 1; i >= 0 && t - taps[i].t <= BURST_S && taps[i].t > g.restEnd; i--) if (taps[i].o === 'puff' && tried[i]) n++;
+  for (let i = taps.length - 1; i >= 0 && t - taps[i].t <= BURST_S && taps[i].t > g.restEnd && taps[i].o !== 'find'; i--) if (taps[i].o === 'puff' && tried[i]) n++;
   return n >= BURST;
 }
 
@@ -104,12 +112,12 @@ function tapAt(T, p, x, y) {
 /** The calm-down (BURST above): the pictures and the friend rest for a breath; then his turn again. */
 function rest(T, g) {
   g.rest = true; g.rests++; T.busy = true;
-  for (const p of g.pics) { p.classList.remove('rest'); void p.offsetWidth; p.classList.add('rest'); }
+  for (const p of g.pics) { p.classList.remove('rest', 'wake'); void p.offsetWidth; p.classList.add('rest'); }
   T.lookAtHim(); T.actor?.play('breathe', true);
   T.after(REST, () => {
     if (T.g !== g || !g.rest) return;
     g.rest = false; g.restEnd = +T.game.time.toFixed(2);
-    for (const p of g.pics) p.classList.remove('rest');
+    for (const p of g.pics) { p.classList.remove('rest'); p.classList.add('wake'); } // (the lids open now: closed until the game says)
     if (!g.over) T.busy = false;
   });
 }
@@ -313,12 +321,16 @@ export default {
 .gtable .g-spotdiff .sdhint { opacity: 0; }
 .gtable .g-spotdiff .sdhint.wiggle { animation: sdglow 2.4s ease-in-out; }
 @keyframes sdglow { 0%, 100% { opacity: 0; transform: scale(.8); } 20%, 60% { opacity: 1; transform: scale(1.05); box-shadow: 0 0 26px 12px #fff9, inset 0 0 20px 8px #fff9; } 40%, 80% { opacity: .5; transform: scale(.95); box-shadow: 0 0 14px 6px #fff7; } }
-.gtable .g-spotdiff .sdpic.rest { animation: sdbreath 1.4s ease-in-out; }
-.gtable .g-spotdiff .sdpic.rest::before, .gtable .g-spotdiff .sdpic.rest::after { content: ''; position: absolute; left: 0; right: 0; height: 50%; z-index: 2; pointer-events: none; background: linear-gradient(#fff6e8, #fff6e8b0); animation: sdlid 1.4s ease-in-out forwards; }
-.gtable .g-spotdiff .sdpic.rest::before { top: 0; transform-origin: top; }
-.gtable .g-spotdiff .sdpic.rest::after { bottom: 0; transform-origin: bottom; background: linear-gradient(#fff6e8b0, #fff6e8); }
-@keyframes sdlid { 0% { transform: scaleY(0); opacity: 0; } 35%, 65% { transform: scaleY(.9); opacity: .85; } 100% { transform: scaleY(0); opacity: 0; } }
-@keyframes sdbreath { 0%, 100% { transform: none; } 50% { transform: scale(.97); } }
+.gtable .g-spotdiff .sdpic.rest { animation: sdbreathin .5s ease-in-out forwards; }
+.gtable .g-spotdiff .sdpic.wake { animation: sdbreathout .5s ease-in-out; }
+.gtable .g-spotdiff .sdpic.rest::before, .gtable .g-spotdiff .sdpic.rest::after, .gtable .g-spotdiff .sdpic.wake::before, .gtable .g-spotdiff .sdpic.wake::after { content: ''; position: absolute; left: 0; right: 0; height: 50%; z-index: 2; pointer-events: none; background: linear-gradient(#fff6e8, #fff6e8b0); animation: sdlidin .5s ease-in-out forwards; }
+.gtable .g-spotdiff .sdpic.wake::before, .gtable .g-spotdiff .sdpic.wake::after { animation: sdlidout .5s ease-in-out forwards; }
+.gtable .g-spotdiff .sdpic.rest::before, .gtable .g-spotdiff .sdpic.wake::before { top: 0; transform-origin: top; }
+.gtable .g-spotdiff .sdpic.rest::after, .gtable .g-spotdiff .sdpic.wake::after { bottom: 0; transform-origin: bottom; background: linear-gradient(#fff6e8b0, #fff6e8); }
+@keyframes sdlidin { 0% { transform: scaleY(0); opacity: 0; } 100% { transform: scaleY(.9); opacity: .85; } }
+@keyframes sdlidout { 0% { transform: scaleY(.9); opacity: .85; } 100% { transform: scaleY(0); opacity: 0; } }
+@keyframes sdbreathin { 0% { transform: none; } 100% { transform: scale(.97); } }
+@keyframes sdbreathout { 0% { transform: scale(.97); } 100% { transform: none; } }
 .gtable .g-spotdiff .sdpuff { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #ffffffcc; pointer-events: none; animation: sdpuff .6s ease-out forwards; }
 @keyframes sdpuff { 0% { transform: scale(.3); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
 `,
