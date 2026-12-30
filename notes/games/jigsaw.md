@@ -71,7 +71,10 @@ A picture is a recipe (`recipe()`), drawn on an 800 px canvas (`draw()`):
   (three in ten) a baby. **In a pose**: happy, roar, sit, bow, jump (drawn in the air), eat, walk, sleep (with sleep
   bubbles), trumpet, stomp, sit up, look or paw, facing left or right. Each is a real `DinoModel` posed with
   `labUpdate(pose)` and rendered at 400 px by the icon renderer (`icons.snapshot`), trimmed to its drawn pixels
-  (`m.blinkT = 99`: never caught mid-blink); kept in a small cache.
+  (`m.blinkT = 99`: never caught mid-blink); kept in a small cache. Each render runs under a key of its own
+  (`icons._key = 'jigsaw:…'`), so the icons' stale-picture guard compares it with the last picture; a copy it turns
+  down (stale or empty) is drawn once more, then the dinosaur is left out rather than drawn wrong (#183: these renders
+  skipped the guard).
 - **a place**: the park's six themes (`THEMES`: their sky, far hills, hills, ground, plants and flowers; the sea on the
   beach and the island, a smoking volcano where the place has one, snowy pines in the snow);
 - **a time of day**: day (twice as likely), morning, evening (a big low sun, everything warmer), night (stars, a moon,

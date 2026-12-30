@@ -12,6 +12,7 @@
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { seeds, resize } from './lib-story.mjs';
+import * as PIC from '../../src/scenes/games/jigsaw-pic.js';
 hushConsole();
 
 const PARAMS = 'try=games&calm=weather,games&still=0';
@@ -393,6 +394,20 @@ part('coach', (P) => {
   return { coach: { ok, a, b, c, d } };
 });
 
+part('stale', (P, seed) => {
+  // the picture's dinosaurs are drawn under the icons' stale-picture guard (#183): a key of their own on each snapshot (the
+  // guard compares a picture with the last one only under a key), and a copy the guard turns down drawn once more, then
+  // left out. An icon renderer that turns down every first try and records the keys (node draws no pixels).
+  const keys = [];
+  const fake = { size: 192, renderer: { setSize() {} }, _init() {}, failed: false, _key: null,
+    snapshot(group, o) { keys.push(this._key); this.failed = keys.length % 2 === 1; const c = document.createElement('canvas'); c.width = c.height = o.size; return c; } };
+  const pool = ['parasaurolophus', 'stegosaurus', 'triceratops'].map((sp) => ({ sp, seed: 900 + seed, stage: 2, outfit: null, own: true })); // (seeds of their own: not drawn before)
+  const rec = PIC.recipe(pool, [], 5, (() => { let i = seed; return () => ((i = (i * 9301 + 49297) % 233280) / 233280); })());
+  PIC.draw(rec, fake);
+  const n = rec.cast.length;
+  return { stale: { ok: n >= 1 && keys.length === 2 * n && keys.every((k) => typeof k === 'string' && k.startsWith('jigsaw:')) && fake._key === null, n, keys: keys.slice(0, 4) } };
+});
+
 // ---------------------------------------------------------------- run them: one table per seed
 const CHECKS = [
   ['start', 'start', 'jigsaw: in the menu; it starts at rung 0 of the shared level rule: 4 big pieces with a picture of its own and its strong ghost in the frame, a ring a piece in the shared row; real jigsaw pieces (a knob or a hole on every inner side, the border flat; how they are drawn: the browser)'],
@@ -410,6 +425,7 @@ const CHECKS = [
   ['taps', 'taps', 'jigsaw: a tap on a loose piece leaves it where it was, no mistake; a tap on the piece the friend walked over (on the frame or half on it, out of its snap: before, a mistake that slid it away) puts it in, so a child who taps but never drags is never stuck'],
   ['slide', 'slide', 'jigsaw: a piece sliding (off the frame, or walked over by the friend) can be caught on the way: the finger takes it where it is drawn (part of the way along its slide, no jump) and it goes into its place where it is dropped; dropped on the frame again, its new slide runs its own time; only tapped, it goes on to where it was sliding, no mistake (review pt3 J3: the finger was ignored)'],
   ['coach', 'coach', 'jigsaw: the first games show how (#196): 2 s in the coach\'s hand glides from a loose piece to its place; it goes when his finger takes a piece; a piece he drags in counts for the lesson, one the friend walked over and he only tapped does not; two dragged in and it is learned: no hand for the rest of that game or the next'],
+  ['stale', 'stale', 'jigsaw: the picture\'s dinosaurs are drawn under the icons\' stale-picture guard (a key of their own on every snapshot), and one the guard turns down is drawn once more (#183)'],
   ['taps', 'later', 'jigsaw: a tap on the piece the friend walked over, once another piece went in, leaves it where it lies by its place, no mistake'],
 ];
 const got = Object.fromEntries(CHECKS.map(([, k]) => [k, []]));

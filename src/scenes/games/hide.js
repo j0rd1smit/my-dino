@@ -29,6 +29,9 @@ import { GeoBuf, bush, rock, grassTuft, makeRng, col } from '../../world/props.j
 import { THEMES } from '../../world/world.js';
 import { t } from '../../engine/i18n.js';
 import * as SK from '../../dino/skill.js';
+import { WATCH_OUT } from '../../dino/actor.js';
+
+const PALM_MS = 150; // two fingers down this close together: a palm (as at the games table); the first finds, the rest nobody
 
 const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
@@ -434,6 +437,16 @@ export class HideSeek {
     // the park's own view at once (the table's close-up would glide back for seconds: the spots are chosen for this view)
     G.world.resetZoom(); G.world.release();
     this._snapCam();
+    // a whole hand on the park: the fingers after the first find nobody (#183: each one was a tap, and found hiders); heard
+    // first, on the window, before the game hands the finger to tap()
+    this.downs = []; this.palmUntil = 0;
+    this._onDown = (e) => {
+      const now = performance.now();
+      this.downs = this.downs.filter((d) => now - d.t < PALM_MS);
+      if (this.downs.some((d) => d.id !== e.pointerId)) this.palmUntil = now + 400;
+      this.downs.push({ id: e.pointerId, t: now });
+    };
+    addEventListener('pointerdown', this._onDown, true);
     G.select?.(null);
     G.setMode('hide');
     // his rung: the shared level rule (save.games.lv.hide, like the table's games alone); a save from before it starts at its old level
@@ -468,7 +481,7 @@ export class HideSeek {
     this._snapCam();
     if (this.phase !== 'dark' && this.phase !== 'seek') return; // (before: they hide in spots in view; after: nobody hides)
     for (const h of this.hiders) { h.checked = false; h.redo = 0; }
-    this.recheck = true;
+    this.recheck = true; this.turned = true;
   }
 
   /** It plays along: nothing else steers it (wishes, games, needs) until it is let go. */
@@ -496,7 +509,7 @@ export class HideSeek {
     this.rungNow = this.round === 0 ? Math.max(0, this.rung - 1) : this.rung; // (the first round a rung easier: a warm-up)
     this.round++; this.found = 0; this.findT = 0; this.step = 0; this.target = null; this.tapped = new Set();
     this.hiders = hiders.map((a) => ({ a, spot: null, found: false, place: null, checked: false, side: Math.random() < 0.5 ? 1 : -1 }));
-    this.moved = 0; // (hiders placed again this round: _recheck)
+    this.moved = 0; this.turned = false; // (hiders placed again this round: _recheck)
     this.show = SHOW[this.rungNow];
     this._drawHud(); // (its faces first: the spots keep clear of the strip, stripRect)
     // the spots of this round (props grow out of the ground while it counts)
@@ -586,10 +599,12 @@ export class HideSeek {
       const h = this.hiders.filter((x) => !x.place).reduce((m, x) => (!m || size(x) > size(m) ? x : m), null);
       if (h) this._hide(h);
       else if (!this._recheck() && this.t > DARK) this._light();
+    } else if (this.phase === 'out') {
+      if (this.walking && ((this.walkT += dt) > 5 || this.walking.every((a) => a.removed || !a.target))) { this.walking = null; this._release(); }
     } else if (this.phase === 'home') {
       if (this.t > 1.6 && (this.hiders.every((x) => !x.a.target) || this.t > 5)) this._allFound();
     } else if (this.phase === 'seek') {
-      if (this.recheck && !this._recheck()) this.recheck = false; // (a turned screen: one a frame measured again, and one lost placed again at once: no frame standing up)
+      if (this.recheck && !this._recheck()) this.recheck = this.turned = false; // (a turned screen: one a frame measured again, and one lost placed again at once: no frame standing up)
       const lost = this.hiders.find((x) => !x.found && !x.place); if (lost) this._hide(lost);
       this.findT += dt;
       if (this.idle < GAP_MAX) this.sig.active += dt;
@@ -668,7 +683,7 @@ export class HideSeek {
     if (!h) return false;
     h.checked = true;
     const r = measure(this.game, h.a.model.group), now = r.vis / Math.max(1, r.total);
-    const lost = (covered(this.game, h.a) || !r.vis) && (h.redo ?? 0) < 2; // (off the picture, or under the ✕ or the strip, after the screen turned: _resized; twice at most)
+    const lost = this.turned && (covered(this.game, h.a) || !r.vis) && (h.redo ?? 0) < 2; // (after the screen turned, _resized: off the picture, under the ✕ or the strip; twice at most)
     if (lost || (now < 0.75 * h.place.f && this.moved < this.hiders.length)) {
       if (lost) h.redo = (h.redo ?? 0) + 1; else this.moved++;
       h.place = null; h.spot = null; h.peek = null;
@@ -684,6 +699,7 @@ export class HideSeek {
     // too high, and it showed as little as half of that once it came down: found by the node tests on ten seeds)
     const body = { model: a.model, set: (x, z, hd) => { a.pos.set(x, 0, z); a.heading = hd; a.faceTo = null; a.target = null; a.hopY = 0; a.lunge = 0; a._place(); } };
     a.stop(); if (a.emote) { a.emote.end?.(a); a.emote = null; }
+    const stand = { x: a.pos.x, z: a.pos.z, heading: a.heading }; // (where it stands: the tries below move it)
     const free = this.spots.filter((s) => !used.has(s));
     // big hiders first try big spots; a little one may use any
     const hl = a.model.dims.height * a.model.scale * 0.6;
@@ -705,8 +721,11 @@ export class HideSeek {
       if (r.ok && Math.abs(r.f - this.show) < 0.06 && peek.shows) break;
     }
     if (!best) {
-      const s = free[0] ?? this.spots[0] ?? null; // (no spot at all: it lies down where it stands, in plain sight)
-      best = { s, r: s ? { x: s.pos.x, z: s.pos.z - 1, heading: 0, f: 1, ok: false } : { x: a.pos.x, z: a.pos.z, heading: a.heading, f: 1, ok: false }, peek: { top: 1, shows: false } };
+      // (no spot that hides it: it lies down in plain sight in front of a free spot, or where it stands; never under the ✕:
+      // #183, this way out had no such check)
+      const tries = [...free, ...this.spots.slice(0, 1)].map((s) => [s, { x: s.pos.x, z: s.pos.z - 1, heading: 0 }]).concat([[null, stand]]);
+      const [s, at] = tries.find(([, q]) => { body.set(q.x, q.z, q.heading); a.model.group.updateMatrixWorld(true); return !covered(G, a); }) ?? [null, stand];
+      best = { s, r: { ...at, f: 1, ok: false }, peek: { top: 1, shows: false } };
     }
     h.spot = best.s; h.place = best.r; h.peek = best.peek;
     body.set(best.r.x, best.r.z, best.r.heading);
@@ -746,6 +765,7 @@ export class HideSeek {
     const G = this.game, S = this.sig;
     this.idle = 0; this.taps++;
     if (this.phase === 'seek') S.taps.push({ t: G.time, ready: true }); // (taps while they count, hide or cheer are a keen child, not random play: review 3, 4)
+    if (performance.now() < this.palmUntil) { G.audio.sfx('boop', { gain: 0.15 }); return; } // (a palm: answered softly, nothing found, nothing wrong)
     if (this.phase !== 'seek') { G.audio.sfx('boop', { gain: this.phase === 'cheer' || this.phase === 'home' ? 0.15 : 0.25 }); return; } // (every tap answers)
     if (this.readyAt != null) { S.reacts.push(G.time - this.readyAt); this.readyAt = null; } // (how soon after the light came back)
     const open = this.hiders.filter((h) => !h.found);
@@ -974,7 +994,23 @@ export class HideSeek {
       late++;
     }
     for (const h of home) if (!h.a.removed) h.a.play('wave', true); // (the ones home wave too)
-    this._after(1.8 + late * 0.2, () => this._release());
+    this._after(1.8 + late * 0.2, () => this._walkIn());
+  }
+
+  /**
+   * Before they are let go: one that hid farther out than the fence lets a dinosaur walk back from (WATCH_OUT) walks to
+   * that line first, still the game's (let go out there, the fence slid it in at up to 18 times walking speed: #183);
+   * then all are let go (after 5 s at the latest).
+   */
+  _walkIn() {
+    const W = this.game.world, far = [];
+    for (const a of this.touched) {
+      if (a.removed) continue;
+      const back = W.clamp(a.pos.clone(), a.radius * 0.5 + 0.3, WATCH_OUT);
+      if (back.distanceTo(a.pos) > 0.05) { far.push(a); a.goTo(back, { then: () => a.setState('idle') }); }
+    }
+    if (!far.length) { this._release(); return; }
+    this.walking = far; this.walkT = 0;
   }
 
   /** Everything back as it was: the dinosaurs free (inside the fence again), the props gone, the mode 'play'. */
@@ -982,6 +1018,7 @@ export class HideSeek {
     const G = this.game;
     if (this.phase === 'done') return;
     this.phase = 'done'; this.waits = [];
+    if (this._onDown) removeEventListener('pointerdown', this._onDown, true);
     for (const s of this.spots) if (s.wig > 0 && s.obj && s.base) { s.wig = 0; s.obj.rotation.z = s.base.rz; s.obj.scale.set(s.base.x, s.base.y, s.base.z); } // (a wiggle cut off by the night: its own size and lean back)
     for (const a of this.touched) {
       a.poseHook = null; a.frozen = false; a.peekTop = null;

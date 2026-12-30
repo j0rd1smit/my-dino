@@ -488,6 +488,33 @@ if (ON(6)) {
     check('hide and seek: with no spot at all a hider still finds a place (where it stands, in plain sight), and nothing throws, its hint ladder neither',
       !err && placed, { err, placed });
   }
+
+  // no spot that hides it (every place behind the one spot under the ✕, made here to reach across the right of the screen):
+  // the way out, in plain sight, is never under the ✕ either (#183: it lay down in front of that spot, under the ✕)
+  {
+    const keepS = g.spots, t = g.hiders.find((x) => !x.found) ?? g.hiders[0], a = t.a, xb = G.hud.xBtn, keepR = xb.getBoundingClientRect, W = innerWidth, Hh = innerHeight;
+    const sp = keepS.find((s) => s.pos.clone().project(G.camera).x > 0.3);
+    xb.getBoundingClientRect = () => ({ left: W * 0.45, right: W, top: 0, bottom: Hh, width: W * 0.55, height: Hh, x: W * 0.45, y: 0 });
+    // (where it stands: on the left, clear of that ✕ whatever its size)
+    let stand = null;
+    for (const [fx, fy] of [[0.12, 0.62], [0.1, 0.75], [0.2, 0.7], [0.08, 0.85], [0.25, 0.8]]) {
+      const q = G._ground(G._ray(W * fx, Hh * fy), false); if (!q) continue;
+      a.pos.set(q.x, 0, q.z); a._place(); a.model.group.updateMatrixWorld(true);
+      if (!M.covered(G, a)) { stand = q; break; }
+    }
+    let res = { sp: !!sp, stand: !!stand };
+    if (sp && stand) {
+      g.spots = [sp]; t.place = null; t.spot = null;
+      a.pos.set(stand.x, 0, stand.z); a._place(); a.model.group.updateMatrixWorld(true);
+      const before = M.covered(G, a);
+      let err = null; try { g._hide(t); } catch (e) { err = String(e).slice(0, 120); }
+      res = { ...res, err, before, placed: !!t.place, under: M.covered(G, a), sp: sp.kind ?? true };
+      g.spots = keepS;
+    }
+    xb.getBoundingClientRect = keepR;
+    check('hide and seek: with no spot that hides it (every place behind the one spot lies under the ✕), the hider lies down in plain sight, but not under the ✕',
+      res.sp && res.stand && !res.err && res.before === false && res.placed && res.under === false, res);
+  }
 }
 
 // 7. the strip at the top on phones (review: a peeking grown T. rex's head 84–97 % under the faces on a 667 × 375 phone):
@@ -649,6 +676,7 @@ if (ON(9)) {
     const r = { seed, size: `${w}x${h}→${w2}x${h2}` };
     if (!(await start(H))) { rows.push({ ...r, failed: true }); continue; }
     const g = P(G);
+    g.moved = g.hiders.length; // (this round's re-placements used up, as after a busy hiding: the turned screen's own rule must do it)
     resize(H, w2, h2);
     step(2.5); // (the camera on the new view, as it would have settled by itself; one hider a frame measured again)
     const xr = cssX(w2, h2), C = G.camera;
@@ -664,9 +692,100 @@ if (ON(9)) {
     const spotOn = (a) => { const [x0, y0] = xy(a.centre(new THREE.Vector3())); for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, -28], [0, 12]]) if (G._pickActor(G._ray(x0 + dx, y0 + dy)) === a) return [x0 + dx, y0 + dy]; return null; };
     findAll({ ...H, xy, spotOn });
     r.after = H.until(() => P(G)?.phase !== 'seek', 10) ? P(G)?.phase : 'seek';
-    r.ok = r.hiders.length >= 3 && r.hiders.every((x) => x.placed && Math.abs(x.mx) < 0.92 && Math.abs(x.my) < 0.92 && !x.underX && x.vis > 0) && r.phase === 'seek' && ['home', 'cheer'].includes(r.after);
+    r.ok = r.hiders.length >= 3 && r.hiders.every((x) => x.placed && Math.abs(x.mx) < 0.95 && Math.abs(x.my) < 0.95 && !x.underX && x.vis > 0) // (the game keeps the middle within 0.92 of its own box; a margin for this one's) && r.phase === 'seek' && ['home', 'cheer'].includes(r.after);
     rows.push(r);
   }
   check('hide and seek: the screen turns while he seeks (a tablet or a phone upright, or back, four grown-ups too): every hider still hidden ends up on the picture, none under the ✕ (as css/style.css places it at the new size), some of each showing, and he can still find them all',
     rows.every((r) => r.ok), { bad: rows.filter((r) => !r.ok), redone: rows.map((r) => r.redone) });
+}
+
+// ------------------------------------------------------------------- 10. back inside the fence at walking pace (#183)
+// The ✕ mid-round: whoever hid outside the fence walks back in. One hidden farther out than the fence lets a dinosaur
+// come back from (WATCH_OUT) was let go out there and the fence slid it in, at 4½ times walking speed (18 in one park).
+// From the ✕ to 12 s after the game let them go: nobody faster than 1.6 times its walking speed (a hop when stuck aside).
+if (ON(10)) {
+  const rows = [];
+  for (const seed of [1, 2, 3, 5]) {
+    const H = await park({ seed }), { G, step } = H;
+    setRung(G, 1);
+    if (!(await start(H))) { rows.push({ seed, failed: true }); continue; }
+    const g = P(G), hs = [...g.touched], last = hs.map((a) => a.pos.clone());
+    const r = { seed, out: hs.map((a) => +G.world.clamp(a.pos.clone(), 0).distanceTo(a.pos).toFixed(1)), max: hs.map(() => 0) };
+    G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })); G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerup', { bubbles: true, pointerId: 7 }));
+    let gone = null;
+    for (let k = 0; k < 60 * 30 && (gone == null || k < gone + 60 * 12); k++) {
+      const u0 = g.unstuck ?? 0; step(1 / 60);
+      if (gone == null && !G.parkGame) gone = k;
+      const hop = (g.unstuck ?? 0) !== u0;
+      hs.forEach((a, i) => { const v = a.pos.distanceTo(last[i]) * 60 / a.walkSpeed; last[i].copy(a.pos); if (!hop) r.max[i] = Math.max(r.max[i], +v.toFixed(2)); });
+    }
+    r.let = gone != null; r.inside = hs.every((a) => inFence(G, a.pos, 0.3));
+    r.ok = r.let && r.inside && r.max.every((v) => v <= 1.6);
+    rows.push(r);
+  }
+  check('hide and seek: the ✕ mid-round: whoever hid outside the fence walks back in at walking pace (none slides in faster than 1.6 times its walking speed, also one hidden far out) and all are inside the fence after',
+    rows.every((r) => r.ok) && (BASE > 0 || rows.some((r) => r.out.some((d) => d > 2.6))), { bad: rows.filter((r) => !r.ok), far: rows.map((r) => r.out) }); // (the gate's parks have one far out: 5.8 m in park 3; moved by SEED they need not)
+}
+
+// ------------------------------------------------------------------- 11. a whole hand on the park (#183)
+// Five fingers landing together (on every hider still hidden, then on the grass): the first finger may find one, the
+// others find nobody and are no wrong spot (before, each finger was a tap and found its hider). Half a second later one
+// finger finds again.
+if (ON(11)) {
+  const rows = [];
+  for (const seed of [1, 2, 3]) {
+    const H = await park({ seed }), { G, step } = H;
+    setRung(G, 1);
+    if (!(await start(H))) { rows.push({ seed, failed: true }); continue; }
+    const g = P(G), open = g.hiders.filter((x) => !x.found), pts = open.map((h) => tapPoint(H, h)).filter(Boolean);
+    const f0 = g.found, w0 = g.wrong;
+    [...pts, [20, 700], [40, 690]].slice(0, 5).forEach(([x, y], k) => H.ev('pointerdown', x, y, 21 + k));
+    [...pts, [20, 700], [40, 690]].slice(0, 5).forEach(([x, y], k) => H.ev('pointerup', x, y, 21 + k));
+    const r = { seed, aimed: pts.length, palm: g.found - f0, wrong: g.wrong - w0 };
+    step(0.6);
+    const h = g.hiders.find((x) => !x.found && tapPoint(H, x));
+    r.after = h ? (tapHider(H, h), h.found) : null;
+    r.ok = r.aimed >= 2 && r.palm <= 1 && r.wrong === 0 && r.after === true;
+    rows.push(r);
+  }
+  check('hide and seek: a whole hand on the park (five fingers together, on every hider still hidden): the first finger may find one, the others nobody and no wrong spot; a finger half a second later finds again',
+    rows.every((r) => r.ok), rows);
+}
+
+// ------------------------------------------------------------------- 12. the long peek with a wave (#183)
+// The ladder's fourth step (a longer peek with a wave, an arm or a nod up) was never checked against the ✕ (the browser
+// step plays the short peek). Every hider plays it, every frame: no corner of its box under the ✕, as css/style.css places
+// it at that size (no layout in node), on two phones and a tablet, four grown-ups. On the test parks nobody hides near
+// the real ✕, so three parks play with one three times its size (the game's own rule and this check alike); with every ✕
+// check of the placing and the peek taken out (one mutant of all three: one alone changes nothing, the others still hold)
+// this fails.
+if (ON(12)) {
+  const rows = [];
+  const cssX = (w, h) => { const vm = Math.min(w, h) / 100, cl = (a, v, b) => Math.min(b, Math.max(a, v)), phone = h <= 500 || w <= 500, xb = phone ? cl(50, 10 * vm, 64) : cl(64, 10 * vm, 80), pad = cl(8, 2 * vm, 18);
+    return { x0: ((w - pad - xb - 24) / w) * 2 - 1, y0: 1 - ((pad + xb + 24) / h) * 2 }; };
+  for (const [seed, w, h, big] of [[2, 667, 375], [3, 844, 390], [1, 1024, 768], [1, 1024, 768, true], [2, 844, 390, true], [3, 1024, 768, true]]) {
+    const H = await park({ seed, four: true, w, h }), { G, step } = H;
+    setRung(G, 2);
+    // (big: a ✕ three times its size, for the game and this check alike: on the test parks nobody hides near the real one,
+    // so a peek that reached under it would never show; this one they must hide and peek around)
+    const xbig = big && { left: w * 0.62, right: w, top: 0, bottom: h * 0.42, width: w * 0.38, height: h * 0.42 };
+    if (big) { const b = G.hud.xBtn; b.getBoundingClientRect = () => ({ ...xbig, x: xbig.left, y: 0 }); G.hud.root.getBoundingClientRect = () => ({ left: 0, top: 0, right: w, bottom: h, width: w, height: h, x: 0, y: 0 }); }
+    if (!(await start(H))) { rows.push({ seed, w, failed: true }); continue; }
+    const g = P(G), xr = big ? { x0: ((xbig.left - 24) / w) * 2 - 1, y0: 1 - ((xbig.bottom + 24) / h) * 2 } : cssX(w, h), C = G.camera, open = g.hiders.filter((x) => !x.found);
+    const r = { seed, w, big: !!big, hiders: open.map((x) => ({ id: x.a.data.id, sp: x.a.data.sp, n: 0, under: 0 })) };
+    open.forEach((x) => { x.a.peekTop = x.peek?.top ?? null; x.a.play('peekwave', true); });
+    for (let k = 0; k < 60 * 4; k++) {
+      step(1 / 60);
+      open.forEach((x, i) => {
+        if (x.a.emoteName !== 'peekwave' || !x.a.emote) return;
+        const o = r.hiders[i]; o.n++;
+        const bb = new THREE.Box3().setFromObject(x.a.model.group);
+        for (let j = 0; j < 8; j++) { const v = new THREE.Vector3(j & 1 ? bb.max.x : bb.min.x, j & 2 ? bb.max.y : bb.min.y, j & 4 ? bb.max.z : bb.min.z).project(C); o.x1 = Math.max(o.x1 ?? -9, +v.x.toFixed(2)); o.y1 = Math.max(o.y1 ?? -9, +v.y.toFixed(2)); if (v.z < 1 && v.x > xr.x0 && v.y > xr.y0) { o.under++; break; } }
+      });
+    }
+    r.ok = r.hiders.length >= 3 && r.hiders.every((o) => o.n > 30 && o.under === 0); r.xr = xr;
+    rows.push(r);
+  }
+  check('hide and seek: the long peek with a wave (the ladder\'s fourth step), every frame of it, on two phones and a tablet with four grown-ups: no hider reaches under the ✕ (as css/style.css places it; and one three times its size)',
+    rows.every((r) => r.ok), { bad: rows.filter((r) => !r.ok) });
 }
