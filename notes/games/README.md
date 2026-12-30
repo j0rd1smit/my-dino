@@ -149,7 +149,10 @@ initial version such that I can play test them in dev and give feedback on how t
   `T.pileSize`, `T.moveNo`. Their styles stay in `css/style.css` (`.gcard`, `.gcell`, `.gline`); their state is `T.g`
   (memory: the deal plus `cards`, `up`, `seenAt`, `cardPics`; tic-tac-toe: `b`, `cells`, `lines`) and `T.state.lab`
   (`faces`, `gone`, `score`; `board`). Tests watch their steps through the module's object (`memory.settle`,
-  `memory.flip`, `ttt.mark`).
+  `memory.flip`, `ttt.mark`). The hooks are optional and found by name, so a renamed or dropped one switches its
+  behaviour off silently: `tools/sim/table-hooks.test.mjs` watches each from the outside (the glance before its move in
+  both games, eager in memory's close finish, the count of his pairs and the end that waits for it, no pair added after a
+  win at an eased skill); each check fails on its hook dropped or renamed on either side (11 mutants, 30 Dec 2026).
 - `turns: true` games (connect four) end in a winner like memory. `turns: false` games are played *together*: he plays,
   the dinosaur watches, helps and cheers, and the end is a party for both (no loser).
 - Tests: `tools/smoke-games-<id>.mjs` (its `steps`), run by the games section after the table's own steps;
