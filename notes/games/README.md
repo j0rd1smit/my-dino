@@ -269,8 +269,10 @@ staircase (a game they tap at random pays no star, but its win still raises `s`)
   difference: their own (#196). **Phase 2** (#191): his first memory the dinosaur goes first and shows a pair, the card
   hand 3 s into his turn and on his second card; the hand on the third square of his two in a row, connect four's middle
   column and fourth column, who is it's first round, hide and seek's first round, the jigsaw's glide again; a new game's
-  picture gets its hand even with `gamePick` learned (`pt3/release.md`, "Section 3 as built"; `tools/sim/games-lessons.test.mjs`,
-  `games-lessons-lab.test.mjs`, `hide-lesson.test.mjs`).
+  picture gets its hand even with `gamePick` learned; a game in which he took what a hand showed (who is it, hide and
+  seek, tic-tac-toe, connect four) holds his level (`Table.shown`); while the ✕ is not learned it breathes at the menu and
+  in hide and seek, and a hand shows it after 10 s on the menu without a pick (`pt3/release.md`, "Section 3 as built";
+  `tools/sim/games-lessons.test.mjs`, `games-lessons-lab.test.mjs`, `hide-lesson.test.mjs`).
 - **Stars: a short boost, capped.** After a finished game, care in the park earns stars faster for a few minutes; the extra
   stars from boosts are capped, so playing many games never ends in a shower of presents (owner: "limit the number of
   stars he can get from it"). (Became the cap, #180, and with #217 a cap on growth too and the game wishes: rewards.md.)

@@ -181,8 +181,10 @@ it or after he leaves. The game reports, and the table measures the rest (README
    unlearned, in the first round of a game, 5 s after the pictures are all in (`TEACH_AT`) and before he taps one, the
    friend looks at the right picture (2.5 s, then back at him), the picture wiggles, and the coach's hand taps it, again
    while he looks; never while the table's hint ladder is on, never in round 2. His tap ends it (any picture: the tap is
-   what it teaches), and it is his own answer, not a hint (#211). A finished game counts (`lesson: 'gWhois'`), learned
-   after two. Checked: `tools/sim/games-lessons.test.mjs`.
+   what it teaches), and it is not a hint (#211); but the right picture after the lesson's look (`c.taught`) showed him
+   the answer, so that game holds his level (`Table.shown` → `noUp`; `notes/games/pt3/release.md`, "Section 3 as
+   built"). A finished game counts (`lesson: 'gWhois'`; a game he leaves does not), learned after two. Checked:
+   `tools/sim/games-lessons.test.mjs`.
 
 ## Layout
 The game lays itself out in the board rect the table gives (`layout(T, w, h)`): on the table for games alone that is the

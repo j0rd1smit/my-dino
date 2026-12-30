@@ -447,7 +447,7 @@ function tap(T, i) {
   c.lastAct = g.clock;
   if (!c.tapped) { c.tapped = true; G.coach?.hide('gWhois'); } // (he tapped a picture: what the first round's hand teaches, #191)
   if (firstPick && dt < RUSH) c.sig.fast = true;
-  if (sp === c.R.target[0]) { found(T, c, i); return; }
+  if (sp === c.R.target[0]) { if (c.taught) T.shown?.(); found(T, c, i); return; } // (after the first round's lesson showed it: his level holds, Table.shown)
   // another one: it shakes its head ("not me!", its own voice), its name is said, it steps back dimmed (out of this round)
   c.sig.wrong++; T.wrong();
   if (firstPick && dt < RUSH) { c.sig.rushed = true; g.extra = Math.min(1.8, g.extra + 0.5); } // (rushing: the next look is longer)

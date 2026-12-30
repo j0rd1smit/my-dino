@@ -101,8 +101,10 @@ export class Wishes {
     if (kind === 'game') {
       const S = G.save;
       if (G.labOn?.('games') || !G.table || this.sessT < GAME_WISH_IN || (S.playT ?? 0) - (S.games?.wishAt ?? -1e9) < GAME_WISH_GAP) return false;
-      if (G.night || G.present || G.presentFlying || G.here?.pending || !G.gamesOn?.() || !G.director.free('table')) return false;
-      return this._games().length > 0;
+      // (the stage free for the table: not at night, nor with a box flying or waiting, on the way elsewhere, in a scene or a
+      // show: director.js STAGE.table; nor with a nest waiting here, nor before the games button has come)
+      if (G.here?.pending || !G.gamesOn?.() || !G.director.free('table')) return false;
+      return this._games().some((k) => k !== S.games?.wishK); // (never the game asked for last: when that is the only one ready, none this time)
     }
     return false;
   }
@@ -149,9 +151,9 @@ export class Wishes {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const w = this.list[i], a = w.actor;
       if (a.removed) { this.list.splice(i, 1); continue; }
-      // (a sleepy or a decoration wish cannot be answered in the close-up: it rests there, its time standing still, #135)
+      // (a sleepy, a decoration or a game wish cannot be answered in the close-up: it rests there, its time standing still, #135, #217)
       const playing = !!a.script && a.script === G.together?.game; // (it plays with an old wish, #206: the bubble comes along, its time stands still)
-      const show = live && !a.asleep && (!a.script || playing) && !a.data.ouch && !a.growing && !(G.mode === 'visit' && a === G.visit?.actor && (w.kind === 'sleepy' || w.kind === 'place'));
+      const show = live && !a.asleep && (!a.script || playing) && !a.data.ouch && !a.growing && !(G.mode === 'visit' && a === G.visit?.actor && (w.kind === 'sleepy' || w.kind === 'place' || w.kind === 'game'));
       if (!show) { if (w.bubble) { G.fx.clearBubble(a); w.bubble = null; } continue; }
       if (!playing) w.age += dt;
       if (w.given) { // the toy it asked for is in the park: that is what it wanted
@@ -233,7 +235,7 @@ export class Wishes {
     if (kind === 'wash') { if (!actor.mud) return null; actor.mud.asked = true; }
     if (kind === 'game') {
       const S = G.save, ks = this._games(), last = S.games?.wishK;
-      item ??= pick(ks.length > 1 ? ks.filter((k) => k !== last) : ks); // (not the same game twice in a row)
+      item ??= pick(ks.filter((k) => k !== last)); // (never the same game twice in a row: with only that one ready, no game wish)
       if (!item || !G.table?.games().includes(item)) return null;
       if (!this.pics.has(item)) this.pics.set(item, { pic: G.table.giftPic(item), at: G.time }); // (asked by name, a test: its picture now)
       S.games = S.games && typeof S.games === 'object' ? S.games : {};

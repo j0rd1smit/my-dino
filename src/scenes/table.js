@@ -435,6 +435,7 @@ export class Table {
     this._mood(null);
     this.kind = null; this.g = null; this.idle = 0; this.busy = false; this.locked = false;
     this.board.innerHTML = ''; this.root.dataset.phase = 'menu';
+    G.hud?.xBtn?.classList.toggle('learn', !G.coach?.learned('close')); // (the ✕ breathes on the menu while he has not used it; not in a game, #191)
     this.marker.classList.remove('on');
     this._sides(null);
     this.menu.innerHTML = ''; this.faces.innerHTML = '';
@@ -681,7 +682,7 @@ export class Table {
     this.kind = k; this.idle = 0; this.waits = []; this.busy = false; this.locked = false;
     this.moveNo = 0; this.felt = { n: {}, at: {}, log: [], slot: -1 }; this._mood(null); // (its feelings: feel())
     this.menu.innerHTML = ''; this.board.innerHTML = '';
-    this.root.dataset.phase = k;
+    this.root.dataset.phase = k; G.hud?.xBtn?.classList.remove('learn');
     for (const p of this.root.querySelectorAll('.pile')) p.innerHTML = '';
     this._showMark(); // (his badge: his mark, in every game; a tap changes it)
     const P = PLUGINS[k];
@@ -884,7 +885,8 @@ export class Table {
     const P = this.plugin, sig = this._sigEnd(why, r);
     const done = sig ? sig.done : why === 'finished';
     // (#216; the friend's step never moves him up: a game it helped him win holds, one he was stuck in and lost counts, #219)
-    const hold = !!(P?.turns && sig && ((sig.how !== 'finished' && sig.how !== 'struggled') || (sig.helped && r > 0)));
+    // (and a game in which he took what a first-game lesson's hand showed him, `shown`: it held his level, #191)
+    const hold = !!(P?.turns && sig && ((sig.how !== 'finished' && sig.how !== 'struggled') || (sig.helped && r > 0) || sig.shown));
     P?.endGame?.(this.rec, r, { left: !done, hold }, this);
     if (done && P?.lesson) this.game.coach?.done(P.lesson); // (a finished game: its first-game lesson counts, learned after two, #191)
     return sig;
@@ -1045,6 +1047,15 @@ export class Table {
   }
 
   /**
+   * He took what a first-game lesson's hand showed him (#191; the coordinator's decision on the review of phase 2): who
+   * is it's right picture, tic-tac-toe's third square, connect four's fourth column (hide and seek's hider: its own
+   * `S.shown`). Such a hand teaches the game but shows the answer, so that game holds his level: a turn game's staircase
+   * does not move (`_level`'s hold), a game alone never moves up (`noUp`). Not a hint: the star and the lesson still count.
+   * The one flag of it: `sig.shown`.
+   */
+  shown() { if (this._sig) this._sig.shown = true; }
+
+  /**
    * The game ended or he left (_level): his signals, how it ended (skill.js ending), whether he played it well
    * (playedWell), and a game alone's level moves (adapt). Returns the signals (sig.star: it pays a star) or null. r: the
    * result (a turn game left while behind: struggled).
@@ -1066,7 +1077,8 @@ export class Table {
     const ev = seenEv(s);
     const sig = { game: s.k, rung: this.rung, explore: this.explore, done, t: +s.active.toFixed(1), active: +s.active.toFixed(1), err: s.wrong, tries: s.tries ?? 0, right: s.right, hints: s.hints - unseenN(s), acts: s.right + s.wrong + s.moves,
       progress: prog, left: why, struggle: SK.struggling(ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length, helped: s.helped, helpStruggled: s.helpStruggled,
-      behind: !!P?.turns && !done && r < 0, turns: !!P?.turns, span: +(this.game.time - s.t0).toFixed(1) }; // (span: the game's seconds, its turns too: D3)
+      behind: !!P?.turns && !done && r < 0, turns: !!P?.turns, span: +(this.game.time - s.t0).toFixed(1), shown: !!s.shown }; // (span: the game's seconds, its turns too: D3; shown: Table.shown)
+    if (sig.shown) sig.noUp = true;
     P?.skill?.adjust?.(this, sig); // (a game's own correction of its signals: who is it's extra digs)
     SK.playedWell(sig, P?.skill, this); // (#214: sig.well, its number; sig.good)
     sig.how = SK.ending(sig, P?.skill);

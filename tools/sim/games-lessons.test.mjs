@@ -4,8 +4,10 @@
 // games as they are). Memory: his first game the dinosaur goes first and shows a pair, slowly; the hand comes 3 s into
 // his turn and again for his second card. Who is it: the first round, 5 s after the pictures, the friend looks at the
 // right one, it wiggles, the hand taps it. Tic-tac-toe: two of his in a row, after 4 s a hand on the third. Connect four:
-// his first turn the middle column; three in a row, after 4 s the fourth's column. A game that came later: one hand on
-// its twinkling picture at the menu, even with the menu's own hand learned. (Hide and seek's: hide-lesson.test.mjs; the
+// his first turn the middle column; three in a row, after 4 s the fourth's column. A hand that shows the answer (who is
+// it's, tic-tac-toe's, connect four's: he takes what it showed) holds his level for that game (Table.shown); a game he
+// leaves never counts for the lesson. A game that came later: one hand on its twinkling picture at the menu, even with
+// the menu's own hand learned. The way out at the menu: the ✕ breathes, and a hand on it after 10 s without a pick. (Hide and seek's: hide-lesson.test.mjs; the
 // jigsaw's: jigsaw-lab.test.mjs 'again'; memory's and tic-tac-toe's first hands: table-first.test.mjs; none of these in
 // the games lab: games-lessons-lab.test.mjs, as a test slot is read once a process, when its module loads.)
 import { hushConsole } from './harness.mjs';
@@ -48,10 +50,13 @@ const watch = (H, skill, f, sec, seen) => H.until(() => { if (H.G.coach.cur?.ski
     // he leaves; the next game is his to start, with no show of a pair (turn and turn about)
     T._leaveGame('x'); T.showMenu(); T.palmUntil = 0; T.start('memory');
     r.next = T.turn === 0 && !T.g.demo;
-    r.ok = r.itFirst && r.demo && r.pair && r.slow >= 2.5 && r.again && r.its === 1 && r.hand >= 2.5 && r.hand <= 3.6 && r.second && r.notMate && r.n === 1 && r.noHint && r.next;
+    // a child who knows the game (its lesson learned: a linked park, whose games' records did not come along): no show
+    const K = await table(seed, { learn: { table: 2, gamePick: 2, card: 2 } });
+    K.G.table.palmUntil = 0; K.G.table.start('memory'); r.known = { demo: !!K.G.table.g?.demo };
+    r.ok = r.itFirst && r.demo && r.pair && r.slow >= 2.5 && r.again && r.its === 1 && r.hand >= 2.5 && r.hand <= 3.6 && r.second && r.notMate && r.n === 1 && r.noHint && r.next && !r.known.demo;
     rows.push(r);
   }
-  check('memory, his first game in his park: the dinosaur goes first and turns a pair slowly (its pile, and it goes again); his turn: the hand 3 s in and on his second card (never the pair of his first); one turn counted, no hint; the next game is his to start, no show',
+  check('memory, his first game in his park: the dinosaur goes first and turns a pair slowly (its pile, and it goes again); his turn: the hand 3 s in and on his second card (never the pair of his first); one turn counted, no hint; the next game is his to start, no show; none for a child who knows the game',
     rows.length === seeds().length && rows.every((x) => x.ok), show(rows));
 }
 // an ignoring child is never held up: the hand never shows while the hint ladder is on, the friend's help still turns
@@ -97,6 +102,7 @@ function whoisThrough(H) {
     quickFirst(); T.palmUntil = 0; T.start('whois');
     if (!until(() => T.g.cur?.on, 15)) { rows.push({ ...r, missing: 'pictures' }); continue; }
     boxes(T);
+    const lv = () => G.save.games.lv?.whois?.lv, lv0 = lv();
     const c = T.g.cur, t0 = T.g.clock, b = right(T);
     r.early = until(() => C.cur?.skill === 'gWhois', 4.6);
     r.hand = until(() => C.cur?.skill === 'gWhois', 2) ? r1(T.g.clock - t0) : null;
@@ -110,13 +116,17 @@ function whoisThrough(H) {
     T.palmUntil = 0; press(H, right(T)); step(0.3);
     // finished: one game counted; another finished: learned; then no hand in a first round
     r.fin1 = whoisThrough(H); r.n1 = G.save.learn.gWhois ?? 0;
+    // (he took the picture the hand showed: that game holds his level, Table.shown; the next, his own picks, does not)
+    r.held = { shown: T.lastSig?.shown, y: T.lastSig?.y, lv0, lv1: lv() };
     quickFirst(); T.palmUntil = 0; T.start('whois'); r.fin2 = whoisThrough(H); r.n2 = G.save.learn.gWhois ?? 0;
+    r.held.next = T.lastSig?.shown;
     quickFirst(); T.palmUntil = 0; T.start('whois'); until(() => T.g.cur?.on, 15); boxes(T);
     r.later = until(() => C.cur?.skill === 'gWhois', 9);
-    r.ok = !r.early && r.hand >= 4.9 && r.hand <= 6 && r.on && r.wiggle && r.looks && r.gone && r.mine && r.noHint && !r.round2 && r.fin1 && r.n1 === 1 && r.fin2 && r.n2 === 2 && !r.later;
+    r.ok = !r.early && r.hand >= 4.9 && r.hand <= 6 && r.on && r.wiggle && r.looks && r.gone && r.mine && r.noHint && !r.round2 && r.fin1 && r.n1 === 1 && r.fin2 && r.n2 === 2 && !r.later
+      && r.held.shown === true && r.held.y <= 0 && r.held.lv1 <= r.held.lv0 && r.held.next === false;
     rows.push(r);
   }
-  check('who is it, his first games in his park: the first round, 5 s after the pictures, the friend looks at the right one, it wiggles, the hand taps it; his tap ends it and is his own (no hint); never in round 2; learned after two finished games',
+  check('who is it, his first games in his park: the first round, 5 s after the pictures, the friend looks at the right one, it wiggles, the hand taps it; his tap ends it and is his own (no hint), and that game holds his level (it showed him the answer); never in round 2; learned after two finished games',
     rows.length === seeds().length && rows.every((x) => x.ok), show(rows));
 }
 {
@@ -153,19 +163,28 @@ function whoisThrough(H) {
       const t0 = G.time, hand = until(() => C.cur?.skill === 'gTtt', 6) ? r1(G.time - t0) : null, el = C.cur?.at?.el;
       return { hand, on: el === T.g.cells[2], k };
     };
+    const s = () => G.save.games.ttt?.s;
+    // a game he leaves (his turn, then the ✕): it never counts for the lesson
+    T.palmUntil = 0; (G.save.games.ttt ??= {}).childFirst = true; T.start('ttt'); r.left = { on: until(() => ready(T, 'ttt'), 20) };
+    T._leaveGame('x'); T.showMenu(); r.left.n = G.save.learn.gTtt ?? 0;
     const a = await line(1);
-    r.a = a;
+    r.a = a; const s0 = s();
     T.palmUntil = 0; press(H, T.g.cells[2]); step(0.3);
     r.won = until(() => T.root.dataset.phase === 'end', 5) && T.root.dataset.result === 'me'; r.noHint = noHint(T);
     until(() => T.root.dataset.phase === 'menu', 30);
-    r.n1 = G.save.learn.gTtt ?? 0;
+    // (he took the square the hand showed: the friend's staircase holds, Table.shown; not a step down either)
+    r.n1 = G.save.learn.gTtt ?? 0; r.held = { shown: T.lastSig?.shown, s0, s1: s() };
     const b = await line(2); T.palmUntil = 0; press(H, T.g.cells[2]); step(0.3); until(() => T.root.dataset.phase === 'menu', 30);
     r.n2 = G.save.learn.gTtt ?? 0;
+    // learned: no hand any more, and the same win of his own moves the staircase up
     const c = await line(3); r.later = c?.hand ?? null;
-    r.ok = a?.hand >= 3.9 && a.hand <= 5 && a.on && r.won && r.noHint && r.n1 === 1 && b?.hand != null && r.n2 === 2 && r.later == null;
+    const s2 = s(); T.palmUntil = 0; press(H, T.g.cells[2]); step(0.3); until(() => T.root.dataset.phase === 'menu', 30);
+    r.own = { shown: T.lastSig?.shown, s2, s3: s() };
+    r.ok = r.left.on && r.left.n === 0 && a?.hand >= 3.9 && a.hand <= 5 && a.on && r.won && r.noHint && r.n1 === 1 && r.held.shown === true && r.held.s1 === r.held.s0
+      && b?.hand != null && r.n2 === 2 && r.later == null && r.own.shown === false && r.own.s3 > r.own.s2;
     rows.push(r);
   }
-  check('tic-tac-toe, his first games in his park: two of his in a row and the third free, after 4 s the hand on the third; his win with it is his own (no hint); learned after two finished games, then never',
+  check('tic-tac-toe, his first games in his park: two of his in a row and the third free, after 4 s the hand on the third; his win with it is no hint, and holds the friend\'s level (it showed him the answer; his own win later moves it up); a game he leaves does not count; learned after two finished games, then never',
     rows.length === seeds().length && rows.every((x) => x.ok), show(rows));
 }
 
@@ -185,24 +204,28 @@ function whoisThrough(H) {
     r.mid = C.cur?.at?.el === T.g.cols[3];
     T.palmUntil = 0; press(H, T.g.cols[3]); step(0.3);
     r.dropped = T.g.b[3] === 0; r.gone = C.cur?.skill !== 'gFour';
-    // three of his in a row, the fourth free: after 4 s that column
+    // three of his in a row (up the first column: its fourth is not the middle one), the fourth free: after 4 s that column
     until(() => ready(T, 'connect4'), 20);
-    T.g.b.fill(null); for (const c of [0, 1, 2]) T.g.b[c] = 0; T.g.b[5] = 1; T.g.b[6] = 1; T.g.b[12] = 1; T.moveNo++;
+    const COLS = T.g.cols.length, s = () => G.save.games.connect4?.s, line = () => { T.g.b.fill(null); for (const y of [0, 1, 2]) T.g.b[y * COLS] = 0; T.g.b[1] = 1; T.g.b[2] = 1; T.g.b[COLS + 1] = 1; };
+    line(); T.moveNo++;
     t0 = G.time;
     r.four = until(() => C.cur?.skill === 'gFour', 6) ? r1(G.time - t0) : null;
-    r.col = C.cur?.at?.el === T.g.cols[3];
-    T.palmUntil = 0; press(H, T.g.cols[3]); step(0.3);
+    r.col = C.cur?.at?.el === T.g.cols[0];
+    const s0 = s();
+    T.palmUntil = 0; press(H, T.g.cols[0]); step(0.3);
     r.won = until(() => T.root.dataset.phase === 'end', 5) && T.root.dataset.result === 'me'; r.noHint = noHint(T);
     until(() => T.root.dataset.phase === 'menu', 30);
-    r.n1 = G.save.learn.gFour ?? 0;
-    // a second finished game: learned; the next game's first turn: no hand
-    begin(); T.g.b.fill(null); for (const c of [0, 1, 2]) T.g.b[c] = 0; T.g.b[5] = 1; T.g.b[6] = 1; T.palmUntil = 0; press(H, T.g.cols[3]); step(0.3); until(() => T.root.dataset.phase === 'menu', 30);
-    r.n2 = G.save.learn.gFour ?? 0;
+    // (he dropped where the hand showed: the friend's staircase holds, Table.shown)
+    r.n1 = G.save.learn.gFour ?? 0; r.held = { shown: T.lastSig?.shown, s0, s1: s() };
+    // a second finished game, his own drop before any hand: learned, and his win moves the staircase up; the next game's first turn: no hand
+    begin(); line(); const s2 = s(); T.palmUntil = 0; press(H, T.g.cols[0]); step(0.3); until(() => T.root.dataset.phase === 'menu', 30);
+    r.n2 = G.save.learn.gFour ?? 0; r.own = { shown: T.lastSig?.shown, s2, s3: s() };
     begin(); r.later = until(() => C.cur?.skill === 'gFour', 6);
-    r.ok = r.first != null && r.first <= 2 && r.mid && r.dropped && r.gone && r.four >= 3.9 && r.four <= 5 && r.col && r.won && r.noHint && r.n1 === 1 && r.n2 === 2 && !r.later;
+    r.ok = r.first != null && r.first <= 2 && r.mid && r.dropped && r.gone && r.four >= 3.9 && r.four <= 5 && r.col && r.won && r.noHint && r.n1 === 1 && r.held.shown === true && r.held.s1 === r.held.s0
+      && r.n2 === 2 && r.own.shown === false && r.own.s3 > r.own.s2 && !r.later;
     rows.push(r);
   }
-  check('connect four, his first games in his park: his first turn the hand taps the middle column; three in a row, after 4 s the fourth\'s column; his win is his own (no hint); learned after two finished games',
+  check('connect four, his first games in his park: his first turn the hand taps the middle column; three in a row, after 4 s the fourth\'s column; his win with it is no hint, and holds the friend\'s level (it showed him the answer; his own win moves it up); learned after two finished games',
     rows.length === seeds().length && rows.every((x) => x.ok), show(rows));
 }
 
@@ -230,4 +253,43 @@ function whoisThrough(H) {
   }
   check('a game that came later: one hand on its twinkling picture the first time the menu shows it (gamePick learned), not again that visit; none when he knows its lesson',
     rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- the way out at the menu
+{
+  // a child who has not learned the ✕ (close): at the table's menu it breathes, and after 10 s there without a pick a hand
+  // on it (as in a close-up, ui/coach.js); never in a game (no breath, no hand), nor while the friend asks for a game on
+  // the menu (a game wish: that is what he came for); a wish for a game that is not on this table holds nothing back.
+  // Learned: neither
+  const rows = [];
+  for (const seed of seeds()) {
+    const H = await table(seed), r = { seed };
+    if (!H) { rows.push({ ...r, missing: 'table' }); continue; }
+    const { G, until, step } = H, T = G.table, C = G.coach, x = G.hud.xBtn, W = G.wishes;
+    const out = (sec) => { const t0 = G.time; return until(() => C.cur?.key === 'close:table', sec) ? r1(G.time - t0) : null; };
+    x.getBoundingClientRect = () => ({ left: 904, top: 16, width: 80, height: 80, right: 984, bottom: 96, x: 904, y: 16 }); x.style.opacity = '1'; // (node lays nothing out: the ✕ where the page draws it, shown in full)
+    T.showMenu(); boxes(T);
+    r.breathes = x.classList.contains('learn');
+    r.hand = out(12); r.on = C.cur?.at === x;
+    until(() => !C.cur, 5);
+    // a game: no breath, no hand however long he sits there untouched
+    (G.save.games.ttt ??= {}).childFirst = true; T.palmUntil = 0; T.start('ttt'); boxes(T);
+    r.game = { breathes: x.classList.contains('learn'), hand: until(() => C.cur?.skill === 'close', 20) };
+    T._leaveGame('x'); T.showMenu(); boxes(T); r.back = x.classList.contains('learn');
+    // the friend asks for memory: no hand; the same wish for a game this table does not have: the hand
+    until(() => !C.cur, 5);
+    const w = W.start(T.actor, 'game', 'memory'); if (w) w.actT = 1e9;
+    T.showMenu(); boxes(T); r.asked = T.asked; r.askHand = out(15);
+    if (w) w.item = 'song'; T.idle = 0; r.other = { asked: T.asked, hand: out(12) };
+    if (w) W._end(w, false, true);
+    // learned
+    until(() => !C.cur, 5); G.save.learn.close = 3; T.showMenu(); boxes(T);
+    r.learned = { breathes: x.classList.contains('learn'), hand: out(15) };
+    step(0.1);
+    r.ok = r.breathes && r.hand >= 9.9 && r.hand <= 11.5 && r.on && !r.game.breathes && !r.game.hand && r.back && r.asked === 'memory' && r.askHand == null
+      && r.other.asked === null && r.other.hand != null && !r.learned.breathes && r.learned.hand == null;
+    rows.push(r);
+  }
+  check('the way out at the table\'s menu (the ✕ not learned): it breathes, and after 10 s there without a pick a hand on it; in a game neither; none while the friend asks for a game on the menu (a wish for a game not on this table holds nothing back); learned: neither',
+    rows.length === seeds().length && rows.every((x) => x.ok), show(rows));
 }

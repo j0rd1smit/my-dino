@@ -3140,3 +3140,25 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **A test slot is one per process** (as `table-ownpark` found): the park's lessons and the lab's "no lessons" checks
   are two files (`games-lessons.test.mjs`, `games-lessons-lab.test.mjs`); a second `makeGame` with the other slot in the
   same process quietly got no table.
+- **A hand that shows the answer is help, for his level too** (the review of phase 2). The lessons were "never a hint"
+  (#211) and so moved his level like any game: following who is it's hand, the third square or the fourth's column
+  stepped the friend up (0.2 → 0.35). A lesson hand that shows a move (memory's card, connect four's first middle) is no
+  help; one that shows the answer is: one flag on the ending (`shown`, `Table.shown`) that the level step reads as a hold.
+  Ask of every new hand: does it show a move or this game's answer?
+- **A guard twice is a guard no test can reach.** `Wishes._can('game')` checked night, a box and a flying box, and then
+  `director.free('table')`, which checks all three again: a mutant dropping either survived every possible test. The
+  doubled ones went (one rule in one place: `STAGE.table`), and each fact has a check that fails without the one left;
+  the same for hide and seek's `done && res.star` (`res.star` is only for a finished game).
+- **"Not the same twice" with one choice is "none".** Game wishes skipped the last game asked for only when another was
+  ready; on a page's first minute (one picture made a call) the only ready one could be the last one: the same game
+  twice in a row. A rule against repeating must say what happens when the repeat is all there is.
+- **A visit's clocks start again together.** Back after ten minutes away the coach's per-visit caps started again, but
+  the wishes' visit clock (`sessT`: no game wish in the first 2 minutes, no sleepy wish in the first) ran on from the
+  last visit. One `Game.newVisit` now starts both; a new per-visit clock goes there.
+- **A named hold belongs to a place.** The minute a games box holds the next moment back is for the table here; it held
+  a nest waiting in another place too (59 s instead of 3). Travel lets it go.
+- **A premise in a note goes stale when the order changes.** release.md said the ✕ needs no hand at the table because
+  `close` is learned long before rung 22; the release moved memory to the second box, and the note's reason with it. A
+  note that argues from "by then" names what it depends on, so a later change can find it.
+- **A back-off mutant needs enough repeats.** The jigsaw glide's key per piece only differs from one key for the game
+  at the fourth hand (gaps 8, 8, 12): a check that stops at the third cannot tell them apart.

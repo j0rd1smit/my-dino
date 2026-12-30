@@ -170,6 +170,19 @@ first session).
     6 equivalent (a guard twice: the cue's own `when`, `coach._want`'s learned check, the director's `free('table')`;
     each pair taken out together is caught, 7 double mutants), 1 left: the jigsaw glide's key a piece (it resets the
     back-off after each piece; no check reaches a long enough game).
+  - Its review (30 Dec 2026): two reviewers' mutants left nine of `game-wish.test.mjs`'s guards and five lesson lines
+    untested. Now: `games-lessons.test.mjs` 8 checks (a hand that shows the answer holds the level: the friend's
+    staircase in tic-tac-toe and connect four (and the same win without the hand moves it up), who is it's `noUp`; a left
+    game never counts; connect four's fourth up the first column, not the middle; memory's show not for a child who knows
+    it; the way out at the menu), `hide-lesson.test.mjs` 5 (the hold, a left game, the ✕'s breath, a linked park,
+    seeds 44 and 45 where the most visible hider cannot be tapped), `game-wish.test.mjs` 8 (every guard of `_can('game')`
+    on its own, the visit clock after ten minutes away, never over a sleepy wish, the last game when it is the only one
+    ready, hide and seek left and played badly, another game, the close-up), `games-release.test.mjs` (a nest elsewhere
+    after a games box), `jigsaw-lab`'s `again` (the same piece's next hand: 8 s, not the fourth hand's 12). Guards that
+    another guard already covered were taken out of the code instead (`_can('game')`'s night and boxes: `STAGE.table`;
+    hide and seek's `done &&`). 35 single mutants on the new lines, all caught (three only after a change to
+    the test: the last game's pick pinned with the die, hide and seek's breath set by the game itself rather than carried
+    over from the menu, and the hide and seek wish's part failing instead of crashing).
   - The pointing hand (29 Dec 2026): `tools/sim/coach.test.mjs` (16 checks), `coach-feed.test.mjs` (10) and
     `coach-screens.test.mjs` (21), each check failing on a mutant of its rule (48 mutants, none survived) and passing
     on 10 seeds (about 11 s in `run.mjs` at 3 seeds). `tools/smoke-coach.mjs` went from 492 to 185 lines and from 44 to

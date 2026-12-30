@@ -26,6 +26,7 @@ function mark(T, i, who, friend = false) {
   const hisWin = O.finishing(b, 0), itsWin = O.finishing(b, 1); // (before the move: whose line was open)
   b[i] = who;
   if (who === 0) T.placed(T.g.cells[i], friend); // (the square: a hint that showed it counts, #216; friend: the ladder's last rung set it)
+  if (who === 0 && !friend && T.g.shownAt?.i === i && T.g.shownAt.move === T.moveNo) T.shown?.(); // (the square the first games' hand showed this turn: his level holds, #191)
   const c = T.g.cells[i];
   if (who === 0) c.append(T.myMarkPic()); else c.innerHTML = T.footSvg();
   c.classList.add('set', who === 0 ? 'me' : 'it');
@@ -130,7 +131,7 @@ const X = {
     // the plugin's `lesson`); never a hint for his level (#211): the table never hears of it
     if (!T.teach || C.learned('gTtt')) return;
     const i = O.finishing(g.b, 0);
-    if (i >= 0) C._want('gTtt', { key: `gTtt:${T.moveNo}`, at: { el: g.cells[i], dy: 0.4 }, gesture: 'tap', prio: 90, when: () => !T.lad?.on && g.b[i] == null });
+    if (i >= 0) C._want('gTtt', { key: `gTtt:${T.moveNo}`, at: { el: g.cells[i], dy: 0.4 }, gesture: 'tap', prio: 90, when: () => !T.lad?.on && g.b[i] == null, onShow: () => { g.shownAt = { i, move: T.moveNo }; } }); // (shown: his mark there this turn holds his level, Table.shown)
   },
   lesson: 'gTtt',
 

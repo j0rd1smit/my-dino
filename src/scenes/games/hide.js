@@ -104,7 +104,7 @@ export class HideSeek {
     // his rung: the shared level rule (save.games.lv.hide, like the table's games alone); a save from before it starts at its old level
     const S = (G.save.games = G.save.games && typeof G.save.games === 'object' ? G.save.games : {}), lv = (S.lv = S.lv && typeof S.lv === 'object' ? S.lv : {});
     this.lv = lv.hide = SK.clean(lv.hide, Math.max(0, Math.min(TOP, Math.floor(+this.rec.level || 0))));
-    this.teach = !G.labOn?.('games') && !(+this.rec.rounds > 0); // (his first game in his park: round 1 teaches, LESSON_LADDER; the lab is a lab)
+    this.teach = !G.labOn?.('games') && !(+this.rec.rounds > 0) && !G.coach?.learned('gHide'); // (his first game in his park, the lesson not learned (a park moved by the link carries `learn`, not its games): round 1 teaches, LESSON_LADDER; the lab is a lab)
     const p = SK.pick(this.lv, { top: TOP }, SK.today());
     this.rung = p.rung; this.explore = p.explore;
     this._dark = document.createElement('div'); this._dark.className = 'hidedark';
@@ -551,6 +551,7 @@ export class HideSeek {
     G.coach?.hide('gHide'); // (the lesson's hand goes: he found one, or it popped up)
     if (!helped) {
       S.finds++; this._his(); S.ev.push({ t: S.active, k: 'right' });
+      if (h.taught) S.shown = true; // (the one the lesson's hand showed him: the game holds his level, noUp; table.js Table.shown)
       // found by tapping most of the spots one by one: real play (a three-year-old searching), but it says nothing about
       // seeing a tail, so the game cannot move him up (skill.md 2.4)
       if (this.tapped.size >= 0.7 * this.spots.length) S.elim = true;
@@ -653,7 +654,7 @@ export class HideSeek {
     const C = this.game.coach;
     if (!this.lesson || !C || C.learned('gHide') || this.findT < TEACH_AT || this.step > 2) return;
     const h = this._aim(); if (!h || h.found) return;
-    C._want('gHide', { key: `gHide:${this.found}`, at: () => this._bit(h), gesture: 'tap', prio: 90, mode: 'hide', when: () => this.phase === 'seek' && !h.found && this.step <= 2 && this.lesson });
+    C._want('gHide', { key: `gHide:${this.found}`, at: () => this._bit(h), gesture: 'tap', prio: 90, mode: 'hide', when: () => this.phase === 'seek' && !h.found && this.step <= 2 && this.lesson, onShow: () => { h.taught = true; } });
   }
 
   /**
@@ -773,7 +774,7 @@ export class HideSeek {
     // never have seen (behind a fern): never up, as the table's friend's step, #219; the review of #216, P8)
     const sig = { game: 'hide', rung: this.rung, explore: this.explore, done, t: +S.active.toFixed(1), err: S.wrong, right: S.finds, hints: S.hints - unseen, acts: S.finds + S.wrong,
       progress: +progress.toFixed(2), left, struggle: SK.struggling(ev, S.active), random: rnd.random || rnd.why.includes('grass'), why: rnd.why, taps: S.taps.length, again: S.again,
-      pops: S.pops, grass: S.grass, elim: S.elim, noUp: S.elim || S.pops > 0, hiders: S.n, T: +S.T.toFixed(1), E: S.E, rounds: this.round };
+      pops: S.pops, grass: S.grass, elim: S.elim, noUp: S.elim || S.pops > 0 || !!S.shown, shown: !!S.shown, hiders: S.n, T: +S.T.toFixed(1), E: S.E, rounds: this.round };
     // (the same rule as the table's games alone: how it ended, played well, the level: dino/skill.js; #216, #214)
     const spec = { top: TOP, T: () => Math.max(1, S.T), E: () => Math.max(0.5, S.E), well };
     sig.active = sig.t;
@@ -782,7 +783,7 @@ export class HideSeek {
     sig.y = +res.y.toFixed(2); sig.lv = +this.lv.lv.toFixed(2); sig.how = res.how; sig.star = res.star; // (no star of its own is paid here yet: res.star says whether one would be)
     // the one he played with asked for this game (a game wish, #217): finished and played well, the wish is done (its star and
     // growth, the cap refilled: wishes.js _pay); below it nothing, and the wish runs on in the park
-    if (done && res.star && this.friend && !this.friend.removed) sig.wish = !!G.wishes?.did(this.friend, 'game', 'hide');
+    if (res.star && this.friend && !this.friend.removed) sig.wish = !!G.wishes?.did(this.friend, 'game', 'hide'); // (res.star: a finished game only, skill.js adapt)
     if (done) G.coach?.done('gHide'); // (a finished game: the first-game lesson counts, learned after two, #191)
     this.lastSig = sig; HideSeek.lastSig = sig;
     if (G.table) G.table.lastSig = sig;

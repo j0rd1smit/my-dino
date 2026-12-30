@@ -309,16 +309,26 @@ Skill ids appended at the end of `SKILL_IDS` (`src/engine/save.js`): `gWhois`, `
 `spot`), so `gMemory`, `gJigsaw`, `gSong`, `gSpot` were not added. The lessons that change a game's flow (memory's
 show, who is it's look and hand, hide and seek's lower ladder and hand, the line hands of tic-tac-toe and connect four,
 the new-game hand) are his own park's only: `Table.teach` (`!labOn('games')`), `HideSeek.teach` (the same, and his first
-game: `rec.rounds` 0); the lab plays the games as they are. Every hand: never a hint for his level (the table's signals
+game: `rec.rounds` 0, `gHide` not learned); the lab plays the games as they are. Every hand: never a hint for his level (the table's signals
 never hear of it, #211), hidden while the table's hint ladder is on (one thing pointing at a time), drawn through the
 coach (its budget, one new thing at a time). A finished game counts once for the game's skill (`Table._level` →
-`coach.done(plugin.lesson)`; hide and seek's `_end`).
+`coach.done(plugin.lesson)`; hide and seek's `_end`); a game he leaves never does.
+
+**A hand that shows the answer holds his level** (the coordinator's decision on the review of phase 2; the owner's #211
+(b): "it teaches the game, not the answer"). Who is it's hand on the right picture, hide and seek's on a hider,
+tic-tac-toe's on the third square and connect four's on the fourth's column show that game's answer: when he takes what
+the hand showed (that picture after the lesson's look; that hider; that square or column in the turn the hand showed it),
+the game's ending carries **`shown`**, one flag, documented at `Table.shown` (`src/scenes/table.js`; hide and seek sets its
+own `S.shown`). The level step reads it as a hold: a turn game's staircase does not move either way (`Table._level`'s
+`hold`), a game alone never moves up (`noUp`, `dino/skill.js`). Not a hint: the star and the lesson still count. (Memory's
+card hand, connect four's first-turn hand on the middle and the menu's hands show a move, not an answer: no flag. The
+jigsaw's glide, the song's first stone and spot the difference's hand are as #211 2b left them.)
 
 | Game | As built | Learned (skill) | Checks |
 | --- | --- | --- | --- |
 | Memory | his first game in his park (no game played, `card` not learned): the dinosaur goes first and turns the pair nearest the middle, its footprint 1.3 s on each card (to its pile, and it goes again); his turns: the hand taps a down card 3 s in (`card` gaps 3, 6, 10 …) and his second card 0.8 s after the first (never the first one's pair); the next game is his to start (turn about) | `card`: two of his turns | `games-lessons`, `table-first` |
 | Who is it | the first round of a game while `gWhois` is unlearned: 5 s after the pictures the friend looks at the right one (2.5 s, then back at him), it wiggles, the hand taps it; his tap ends it; none in round 2 | `gWhois`: 2 finished games | `games-lessons` |
-| Hide and seek | round 1 of his first game: `LESSON_LADDER` 2, 4 s (the rustle, the giggle and the tail) on the hider that shows most of those a tap can find; 8 s after the last find the hand taps a bit of it a tap finds (`_bit`: its hit spheres farthest out of cover, else its cover; `_finds` is `tap`'s own picking) until he finds one or the peeks start | `gHide`: 2 finished games | `hide-lesson` |
+| Hide and seek | round 1 of his first game (`rec.rounds` 0 and `gHide` not learned: a park moved by the link carries `learn`, not its games' records): `LESSON_LADDER` 2, 4 s (the rustle, the giggle and the tail) on the hider that shows most of those a tap can find; 8 s after the last find the hand taps a bit of it a tap finds (`_bit`: its hit spheres farthest out of cover, else its cover; `_finds` is `tap`'s own picking) until he finds one or the peeks start | `gHide`: 2 finished games | `hide-lesson` |
 | Jigsaw | the glide 2 s in, again 8 s after it went while no piece went in, and 8 s after each piece placed (a key a piece) | `jigsaw`: two pieces dragged in | `jigsaw-lab` (coach, again) |
 | Tic-tac-toe | the first turns: the square hand (as before); then, while `gTtt` is unlearned, two of his in a row with the third free: after 4 s the hand on the third (`opponent.finishing`) | `gTtt`: 2 finished games | `games-lessons` |
 | Connect four | his first turn: the middle column (1 s); three in a row with the fourth free: after 4 s that column (`connect4.winning`) | `gFour`: 2 finished games | `games-lessons` |
@@ -340,8 +350,14 @@ the hand, the first game teaches itself. The differences are all handled by what
 - A new device with a link: the learned counts came along, no lesson twice.
 - A child who never opens the table: the button glows a minute, the quiet-moment cue shows it at most three times a
   visit, then nothing: no nagging, the boxes go on with games in them, the table waits.
-- The ✕ needs no new hand: by rung 22 `close` (three uses of the ✕) is as good as always learned, the ✕ at the table
-  counts for it too (`hud.js`), and the table closes itself after 90 s untouched on its menu.
+- The way out. (Corrected after the review of phase 2: the plan said "the ✕ needs no new hand: by rung 22 `close` is
+  as good as always learned"; memory now comes in the second box, before `close`, three uses of the ✕, is sure to be
+  learned.) While `close` is not learned the ✕ breathes at the table's menu (`Table.showMenu`; not in a game) and in
+  hide and seek (`Hud.setMode`), as in a close-up; and on the menu, after the coach's way-out wait (10 s untouched,
+  `EXIT_IDLE`) without a pick and with nothing asked there (no game wish for a game on the menu, `Table.asked`), the
+  hand shows the ✕ (`coach.js`, the table menu's cue; the close-up's rule). Never in the middle of a game. The ✕ at
+  the table counts for `close` (`hud.js`), and the table still closes itself after 90 s untouched on its menu. Checked:
+  `games-lessons.test.mjs` ("the way out at the table's menu"), `hide-lesson.test.mjs` (the breath).
 
 ## 4. Pace
 

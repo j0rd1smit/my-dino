@@ -640,34 +640,48 @@ before: a game counts as a gift, `giftCount`), but *when* is the play clock's an
   pieces of his own), never a hint for his level, never while the game's own hint ladder is on, none in the lab. His
   first memory the dinosaur goes first and shows a pair.
 - **Game wishes** (#217, `notes/games/rewards.md`, "What was built"): a dinosaur asks for a game he has (`Wishes._can
-  ('game')`: at most one per 10 minutes of park play, `GAME_WISH_GAP`; not in a visit's first 2 minutes; not at night,
-  with a box waiting or in the lab; then one wish pick in ten). Its bubble opens the table with it seated and that game
-  glowing; the game finished and played well is the wish done (a star and 2 growth for it, the cap refilled), instead of
-  the game's own star. Free games pay a star **and a growth point** three times (`GAME_STARS`), then nothing until a wish
-  is done, so time at the table never grows the park much and never brings an egg closer (every egg clock is
-  `save.playT`, park play only; `tools/sim/game-wish.test.mjs`: two hours at the table, every clock as it was).
-- **Measured with game wishes** (`SIM=1 node tools/pace.mjs 240 2`, 30 December 2026; the bot answers a game wish it
-  takes on by opening the table from the bubble, 60–120 s there, then the game's end as a stub):
+  ('game')`: at most one per 10 minutes of park play, `GAME_WISH_GAP`; not in a visit's first 2 minutes, a visit
+  starting again after ten minutes away; not at night, with a box or a nest waiting or on the way elsewhere, nor in the
+  lab; never the game asked for last; then one wish pick in ten, never over a sleepy one). Its bubble opens the table
+  with it seated and that game glowing; the game finished and played well is the wish done (a star and 2 growth for it,
+  the cap refilled), instead of the game's own star. Free games pay a star **and a growth point** three times
+  (`GAME_STARS`), then nothing until a wish is done. Time at the table runs no egg clock (every egg clock is
+  `save.playT`, park play only; `tools/sim/game-wish.test.mjs`: two hours at the table, every clock as it was), but the
+  growth is real: 3 points a refill for the friend (×`BABY_RATE` for a baby) and a game wish's 2, and any wish done
+  refills the cap. Growth brings a baby to a kid, and that brings the next egg (#186), so games can bring an egg a
+  little closer: a few growth points per wish answered. (Corrected after the review of phase 2: this said "never brings
+  an egg closer".) Measured, with the bot playing free games too: no egg came measurably sooner (below).
+- **Measured with game wishes and free games** (`SIM=1 node tools/pace.mjs 240 2`, 30 December 2026, after the review of
+  phase 2). The bot answers a game wish it takes on by opening the table from the bubble, 60–120 s there, then the game's
+  end as a stub; a child who answers wishes also opens the table himself when its button arrives and one table visit in
+  three after that (one game, paid as a game played well: `Table._payStar`, the cap). "Before": the same code with the
+  bot playing no free games.
 
   | | keen 1 | keen 2 | casual 1 | casual 2 | ignoring 1 | ignoring 2 | watcher 1 | watcher 2 |
   | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-  | game wishes asked / answered | 10 / 10 | 11 / 10 | 12 / 8 | 13 / 4 | 10 / 0 | 14 / 0 | 4 / 3 | 6 / 2 |
-  | asked per hour | 2.5 | 2.8 | 3.0 | 3.3 | 2.5 | 3.5 | 1.0 | 1.5 |
+  | game wishes asked / answered | 13 / 12 | 10 / 10 | 10 / 4 | 10 / 2 | 10 / 0 | 8 / 0 | 6 / 4 | 5 / 4 |
+  | free games (table visits he started) | 7 | 6 | 3 | 2 | 0 | 0 | 3 | 3 |
   | 2nd dinosaur | 2.7 | 3.2 | 2.9 | 3.2 | 5.2 | 3.4 | 2.5 | 2.7 |
   | memory | 3.4 | 3.4 | 3.3 | 3.5 | 6.5 | 4.4 | 2.7 | 9.0 |
-  | 3rd dinosaur | 10.6 | 10.0 | 11.2 | 15.1 | 13.3 | 12.9 | 26.3 | 26.7 |
-  | 5th dinosaur | 38.9 | 38.2 | 46.3 | 59.1 | 45.5 | 43.8 | 106.6 | 114.8 |
-  | 8th dinosaur | 77.5 | 72.1 | 104.8 | 111.5 | 105.9 | 101.0 | 219.5 | – |
-  | connect four | 149.7 | 156.4 | 176.9 | 156.4 | 185.2 | 173.9 | – | – |
+  | 3rd dinosaur | 13.8 | 11.5 | 12.9 | 10.2 | 13.3 | 12.9 | 27.5 | 25.5 |
+  | 3rd dinosaur, before | 10.6 | 10.0 | 11.2 | 15.1 | 13.3 | 12.9 | 26.3 | 26.7 |
+  | 5th dinosaur | 40.3 | 44.3 | 47.1 | 48.9 | 45.5 | 40.0 | 124.2 | 107.1 |
+  | 5th dinosaur, before | 42.4 | 36.9 | 51.1 | 48.6 | 45.5 | 40.0 | 101.2 | 123.3 |
+  | 8th dinosaur | 73.0 | 86.0 | 107.0 | 99.3 | 105.9 | 95.1 | – | – |
+  | 8th dinosaur, before | 81.2 | 79.9 | 109.8 | 97.2 | 105.9 | 95.1 | 229.5 | – |
+  | connect four | 156.1 | 159.5 | 158.1 | 171.1 | 185.2 | 162.3 | – | – |
 
-  Up to memory every number is the same as before them (none can come before the first game). From there the runs
-  part ways (a game wish's die is one more draw), and no egg came sooner beyond noise: the third dinosaur at 10.0–15.1
-  minutes for the keen and casual children (before: 9.4–12.0), 12.9–13.3 for the ignoring one (12.0–14.1), 26.3–26.7
-  for the watcher (18.6–19.1: its runs drifted most; it answers its first game wish at 19 minutes and the table time
-  stands outside the play clock). The first came 4–19 minutes into the game for the children who answer, then one
-  every 13–29 minutes, now and then longer (the 10-minute gap and the one-in-ten pick): about 2.5–3.5 an hour, 1–1.5
-  for the watcher. The games themselves came 16–34 minutes apart as before (the watcher 35–55); the pointing hand stayed
-  within its budget (the busiest minute 7.2 s).
+  Up to memory every number is the same (none can come before the first game); the ignoring child never opens the table
+  and its runs are the same throughout. For the others the eggs moved both ways by a few minutes (the third dinosaur
+  1.5–3.2 minutes later for the keen child, 4.9 sooner and 1.7 later for the casual one): the friend's growth from a
+  game is a few points, and the minutes at the table are minutes without care in the park, which grows the babies more.
+  No egg came sooner beyond noise. (The first measurement of phase 2, before its review, without free games: the third
+  dinosaur at 10.0–15.1 minutes for the keen and casual children, 12.9–13.3 for the ignoring one and 26.3–26.7 for the
+  watcher; phase 1's 9.4–12.0, 12.0–14.1 and 18.6–19.1: the watcher's runs drifted most, it answers its first game wish
+  at 19 minutes and the table's time stands outside the play clock.) The first game wish came 7–15 minutes into the
+  game for the keen child (53 for one casual run), then one every 13–29 minutes, now and then longer: 2.5–3.3 an hour,
+  1.3–1.5 for the watcher. The games themselves came 16–33 minutes apart (the watcher 40–63); the pointing hand stayed
+  within its budget (the busiest minute 7.6 s).
 - Left for later (release.md): his levels in the transfer link (decision 7, with #189 step 4); the prizes after ten
   games of a kind (#217, decision 3).
 

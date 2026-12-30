@@ -68,6 +68,11 @@ function installBot(P, minutes, session, nSpecies, xpAdult, games = []) {
   const ws0 = G.wishes.start.bind(G.wishes);
   G.wishes.start = (...a) => { const w = ws0(...a); if (w?.kind === 'game') B.gw.push({ t: B.t, k: w.item, ans: null }); return w; };
   let tableT = 0, tableFor = 0;
+  // free games (#191's review: they grow the friend too, three paid a refill, scenes/table.js _payStar): a child who
+  // answers wishes opens the table himself when its button arrives (with its hand), and one table visit in three after
+  // that (after every second game wish he answered), at the next quiet moment at least 3 minutes after his last visit:
+  // one game there, its end a stub as above
+  B.fg = 0; let freeDue = 0, wishVisits = 0, lastTable = -1e9, tableFree = false, btnSeen = false;
   const go = (id) => { if (G.canTravel?.(id)) { touch(); B.trips++; G._swapArea(id); G._greet(); G.after(1.5, () => G._checkMeter()); } }; // (the swap without the window's animation: nobody draws here)
   G.step = (dt) => {
     step(dt);
@@ -126,8 +131,9 @@ function installBot(P, minutes, session, nSpecies, xpAdult, games = []) {
       tableT += dt; touch(); G.table.idle = 0;
       if (tableT > tableFor) {
         const T = G.table, a = T.actor, k = T.asked;
-        if (a && k && G.wishes.did(a, 'game', k)) { const e = B.gw.find((x) => x.ans == null && x.k === k); if (e) e.ans = B.t; }
-        G.closeTable(); tableT = 0;
+        if (tableFree) { if (a) { T._payStar(); B.fg++; } }
+        else if (a && k && G.wishes.did(a, 'game', k)) { const e = B.gw.find((x) => x.ans == null && x.k === k); if (e) e.ans = B.t; if (++wishVisits % 2 === 0) freeDue++; }
+        G.closeTable(); tableT = 0; tableFree = false; lastTable = B.t;
       }
       return;
     }
@@ -155,6 +161,11 @@ function installBot(P, minutes, session, nSpecies, xpAdult, games = []) {
         else if (w.kind === 'game') { G.wishes.showMe(a); if (G.mode === 'table') { tableT = 0; tableFor = rnd(60, 120); } } // (its bubble: the table, #217)
         actT = 2; break;
       }
+      // (nothing else to do) a free game: the games button (the table's own menu: one game, the friend whoever sits down)
+      if (!btnSeen && !G.hud.gamesBtn.hidden && G.opened('games')) { btnSeen = true; freeDue++; }
+      if (actT < 0 && freeDue > 0 && B.t - lastTable > 180 && !G.wishes.list.some((w) => w.kind === 'game') && !G.hud.gamesBtn.hidden && G.openTable?.(null, 'park')) {
+        touch(); freeDue--; tableFree = true; tableT = 0; tableFor = rnd(60, 120); actT = 2; return;
+      }
       if (actT < 0) actT = 1;
     }
     // free play: a tap here, a stroke there; the careless child also pours food and throws the ball
@@ -174,7 +185,7 @@ function installBot(P, minutes, session, nSpecies, xpAdult, games = []) {
 
 const results = [];
 /** What a run measured (in the page, or in node). */
-const collect = (B, G) => ({ marks: B.marks, log: B.log, events: B.events, still: Math.round(B.still ?? 0), trips: B.trips, games: B.games, offs: B.offs, held: B.held ?? null, alone: B.alone ?? null, gw: B.gw ?? [],
+const collect = (B, G) => ({ marks: B.marks, log: B.log, events: B.events, still: Math.round(B.still ?? 0), trips: B.trips, games: B.games, offs: B.offs, held: B.held ?? null, alone: B.alone ?? null, gw: B.gw ?? [], fg: B.fg ?? 0,
   hand: G.coach ? { perMin: Array.from(G.coach.stats.perMin, (x) => x ?? 0), n: Object.entries(G.save.learn ?? {}).filter(([k]) => G.coach.learned(k)).length, bySkill: G.coach.stats.bySkill } : null });
 const finish = (name, r, out, errors) => {
   // the longest stretch without any event, and how many sessions (SESSION minutes, else 5) had none
@@ -267,6 +278,7 @@ console.log(`| games: minutes between one and the next | ${results.map((r) => { 
 // game wishes (#217: at most one per 10 minutes of park play): how many came, how many he answered, per hour of play, and
 // the minutes of play they came at
 console.log(`| game wishes asked / answered (per hour) | ${results.map((r) => `${r.gw.length} / ${r.gw.filter((x) => x.ans != null).length} (${(r.gw.length / (MINUTES / 60)).toFixed(1)} / ${(r.gw.filter((x) => x.ans != null).length / (MINUTES / 60)).toFixed(1)})`).join(' | ')} |`);
+console.log(`| free games (table visits he started himself) | ${results.map((r) => r.fg ?? 0).join(' | ')} |`);
 console.log(`| game wishes: minutes they came at | ${results.map((r) => (r.gw.length ? r.gw.map((x) => (x.t / 60).toFixed(0) + (x.ans != null ? '' : '×')).join(', ') : '–')).join(' | ')} |`);
 console.log('');
 for (const r of results) for (const l of r.log) console.log(`${r.name} @${l.min} min: ${l.stars} stars on the meter, ${l.gifts} gift boxes, ${l.wishes} wishes answered · ${l.dinos}`);

@@ -2,8 +2,10 @@
 // park, round 1, the hint ladder starts lower and on the hider that shows most (its cover rustles at 2 s, a giggle and its
 // tail up at 4 s), and 8 s after the last find the coach's hand taps the bit of it that shows, until he finds one or the
 // peeks start (the game's own hints, which count: one thing pointing at a time). The hand and the early rustle and giggle
-// are never hints for his level (#211); round 2 and every later game are as ever; learned after two finished games. The
-// games lab plays it as it is (hide.test.mjs's ladder times: rung 1, 11 s and on). Pixels in software: tools/sim/lib-hide.mjs.
+// are never hints for his level (#211), but a game in which he found the one the hand showed holds his level (it showed
+// him the answer: noUp, Table.shown); round 2 and every later game are as ever; learned after two finished games, never
+// by a game he leaves; none in a park whose lesson came along by the link (its games' records do not). While the ✕ is not
+// learned it breathes during the game. The games lab plays it as it is (hide.test.mjs's ladder times: rung 1, 11 s and on). Pixels in software: tools/sim/lib-hide.mjs.
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { seeds } from './lib-play.mjs';
@@ -23,12 +25,12 @@ async function park(seed, { edit = null } = {}) {
   H.settle(); step(0.5); G.coach.ready();
   return H;
 }
-/** From the table's picture to the moment he may seek (null if it never gets there). */
-async function begin(H) {
+/** From the table's picture to the moment he may seek (null if it never gets there); `before`: just before the start. */
+async function begin(H, before = null) {
   const { G } = H, a = G.actors.find((x) => x.data.id === 1);
   if (G.mode !== 'table' && !G.openTable(a, 'park')) return null;
   if (!(await H.untilAsync(() => G.table.state?.all?.includes('hide') && G.table.state.phase === 'menu', 20))) return null;
-  G.table.palmUntil = 0; G.table.start('hide');
+  before?.(); G.table.palmUntil = 0; G.table.start('hide');
   return H.until(() => P(G)?.phase === 'seek', 60) ? P(G) : null;
 }
 /** A screen point that finds h (the game's own picking), or null. */
@@ -49,10 +51,10 @@ const playThrough = (H) => { for (let r = 1; r <= 3; r++) { if (!H.until(() => P
   const rows = [];
   for (const seed of seeds()) {
     const H = await park(seed), r = { seed };
-    const g = await begin(H);
+    const g = await begin(H, () => H.G.hud.xBtn.classList.remove('learn')); // (the game's own breath, not the menu's carried over)
     if (!g) { rows.push({ ...r, missing: 'seek' }); continue; }
     const { G, until } = H, C = G.coach;
-    r.lesson = g.lesson;
+    r.lesson = g.lesson; r.breathes = G.hud.xBtn.classList.contains('learn'); const lv0 = g.lv?.lv;
     const most = g.hiders.filter((h) => h.place).reduce((m, h) => ((h.place.f ?? 0) > (m.place.f ?? 0) ? h : m));
     // the rustle at 2 s, the giggle at 4 s, on the one that shows most; the hand at 8 s on a bit of it a tap finds
     const t0 = g.findT;
@@ -70,11 +72,15 @@ const playThrough = (H) => { for (let r = 1; r <= 3; r++) { if (!H.until(() => P
     until(() => g.round === 2 && g.phase === 'seek', 40);
     const n = g.ladder.length;
     r.r2hand = until(() => C.cur?.skill === 'gHide', 12); r.r2 = g.ladder.slice(n).map((x) => `${x.k}@${x.t}`);
-    r.ok = r.lesson && r.lad[0]?.startsWith('rustle@2') && r.lad[1]?.startsWith('giggle@4') && r.lad.length === 2 && r.aim && r.hand >= 7.9 && r.hand <= 8.6 && r.point && r.found && r.gone && r.hints === 0
+    // the rest played through: the game holds his level (he found the one the hand showed)
+    findAll(H); if (until(() => g.round === 3 && g.phase === 'seek', 40)) { H.step(1); findAll(H); }
+    r.end = until(() => !P(G), 60); const s = G.table.lastSig;
+    r.held = { done: s?.done, shown: s?.shown, noUp: s?.noUp, y: s?.y, lv0, lv: s?.lv };
+    r.ok = r.breathes && r.end && r.held.done && r.held.shown === true && r.held.noUp && r.held.y <= 0 && r.held.lv <= r1(lv0) && r.lesson && r.lad[0]?.startsWith('rustle@2') && r.lad[1]?.startsWith('giggle@4') && r.lad.length === 2 && r.aim && r.hand >= 7.9 && r.hand <= 8.6 && r.point && r.found && r.gone && r.hints === 0
       && (r.again === 'none' || (r.again >= 7.9 && r.again <= 8.6)) && !r.r2hand && r.r2.length === 1 && r.r2[0].startsWith('rustle@8');
     rows.push(r);
   }
-  check('hide and seek, his first game in his park, round 1: the ladder lower on the one that shows most (a rustle at 2 s, a giggle and its tail at 4 s), the hand 8 s in on a bit of it a tap finds; his tap finds it (his own find, no hint) and the hand goes; again 8 s after that find; round 2 as ever (a rustle at 8 s, no hand)',
+  check('hide and seek, his first game in his park, round 1: the ladder lower on the one that shows most (a rustle at 2 s, a giggle and its tail at 4 s), the hand 8 s in on a bit of it a tap finds; his tap finds it (his own find, no hint) and the hand goes; again 8 s after that find; round 2 as ever (a rustle at 8 s, no hand); that game holds his level; the ✕ breathes (not learned)',
     rows.length === seeds().length && rows.every((x) => x.ok), show(rows));
 }
 
@@ -102,17 +108,63 @@ const playThrough = (H) => { for (let r = 1; r <= 3; r++) { if (!H.until(() => P
   const rows = [];
   for (const seed of seeds()) {
     const H = await park(seed), r = { seed }, { G } = H;
+    // a game he leaves (the ✕ in round 1): it never counts
     let g = await begin(H);
     if (!g) { rows.push({ ...r, missing: 'seek' }); continue; }
+    H.step(2); G.hud.xPress(); r.left = H.until(() => !P(G), 30); r.n0 = G.save.learn.gHide ?? 0; H.step(2);
+    g = await begin(H);
     r.fin1 = playThrough(H); r.n1 = G.save.learn.gHide ?? 0;
     H.step(2);
     g = await begin(H);
     r.lesson2 = g?.lesson; const n = g?.ladder.length ?? 0;
     r.hand2 = H.until(() => G.coach.cur?.skill === 'gHide', 12); r.r1 = g?.ladder.slice(n).map((x) => `${x.k}@${x.t}`);
-    r.fin2 = playThrough(H); r.n2 = G.save.learn.gHide ?? 0; r.learned = G.coach.learned('gHide');
-    r.ok = r.fin1 && r.n1 === 1 && r.lesson2 === false && !r.hand2 && r.r1?.[0]?.startsWith('rustle@8') && r.fin2 && r.n2 === 2 && r.learned;
+    r.fin2 = playThrough(H); r.n2 = G.save.learn.gHide ?? 0; r.learned = G.coach.learned('gHide'); r.shown2 = G.table.lastSig?.shown;
+    r.ok = r.left && r.n0 === 0 && r.shown2 === false && r.fin1 && r.n1 === 1 && r.lesson2 === false && !r.hand2 && r.r1?.[0]?.startsWith('rustle@8') && r.fin2 && r.n2 === 2 && r.learned;
     rows.push(r);
   }
-  check('hide and seek: a finished game counts for the lesson; the second game has none (its round 1 as ever: a rustle at 8 s, no hand); after two it is learned',
+  check('hide and seek: a game he leaves does not count for the lesson, a finished game does; the second game has none (its round 1 as ever: a rustle at 8 s, no hand) and does not hold his level; after two it is learned',
+    rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 4. a park moved by the link
+{
+  // the lesson learned on another tablet (`learn` travels with the link, the games' records do not): his first hide and
+  // seek in this park has no lesson (the ladder as ever, a rustle at 8 s; no hand)
+  const rows = [];
+  for (const seed of seeds()) {
+    const H = await park(seed, { edit: (s) => { s.learn.gHide = 2; } }), r = { seed };
+    const g = await begin(H);
+    if (!g) { rows.push({ ...r, missing: 'seek' }); continue; }
+    r.lesson = g.lesson; r.teach = g.teach;
+    r.hand = H.until(() => H.G.coach.cur?.skill === 'gHide' || g.ladder.length > 0, 12) && H.G.coach.cur?.skill === 'gHide';
+    r.lad = g.ladder.map((x) => `${x.k}@${x.t}`);
+    r.ok = r.lesson === false && r.teach === false && !r.hand && r.lad[0]?.startsWith('rustle@8');
+    rows.push(r);
+  }
+  check('hide and seek in a park moved by the link with its lesson learned: no lesson (a rustle at 8 s, no hand)',
+    rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 5. one a tap can find
+{
+  // (seeds 44 and 45: the one that shows most cannot be found by a tap from where he looks, another one in front of it)
+  // the lesson aims at the one that shows most among those a tap finds: the ladder and the hand on it, his tap there finds it
+  const rows = [];
+  for (const seed of [44, 45]) {
+    const H = await park(seed), r = { seed };
+    const g = await begin(H);
+    if (!g) { rows.push({ ...r, missing: 'seek' }); continue; }
+    const { G, until } = H, C = G.coach;
+    const by = g.hiders.filter((h) => h.place).sort((p, q) => (q.place.f ?? 0) - (p.place.f ?? 0));
+    r.top = !!g._bit(by[0]);
+    r.hand = until(() => C.cur?.skill === 'gHide', 10);
+    const t = g.target; r.aim = t ? by.indexOf(t) : null; r.lad = g.ladder.every((x) => x.id === t?.a.data.id);
+    const p = C.cur?.at?.(); r.point = !!p && !!t && finds(H, t, [p.x, p.y]);
+    if (p) tap(H, [p.x, p.y]); H.step(0.3);
+    r.found = !!t?.found;
+    r.ok = !r.top && r.hand && r.aim > 0 && r.lad && r.point && r.found;
+    rows.push(r);
+  }
+  check('hide and seek\'s lesson, when the one that shows most cannot be found by a tap: it aims at the one that shows most among those a tap finds (the ladder and the hand), and his tap there finds it',
     rows.every((x) => x.ok), show(rows));
 }

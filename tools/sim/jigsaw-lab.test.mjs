@@ -431,10 +431,15 @@ part('again', (P) => {
   r.placed = J.L().placed[i];
   r.early = until(() => shows() > n, 7.5);
   r.after = until(() => shows() > n, 3) ? r2(T.g.clock - t) : null;
+  // (that piece's hand again 8 s after it went, as the first piece's second came: each piece its own back-off, not the
+  // fourth hand of the game's, which would wait 12 s)
+  until(() => !G.coach.cur, 6); t = T.g.clock; n = shows();
+  r.next = until(() => shows() > n, 14) ? r2(T.g.clock - t) : null;
   // the table's hint on: the hand goes and stays away
-  until(() => !G.coach.cur, 6); T.lad ??= {}; const was = T.lad.on; T.lad.on = true; n = shows();
-  r.withHint = until(() => shows() > n, 20); T.lad.on = was;
-  r.ok = r.back >= 7.5 && r.back <= 10 && r.placed && !r.early && r.after >= 7.9 && r.after <= 10.5 && !r.withHint;
+  // (held on all along: its last rung's own step would end it)
+  until(() => !G.coach.cur, 6); T.lad ??= {}; const was = T.lad.on; n = shows();
+  r.withHint = until(() => { T.lad.on = true; return shows() > n; }, 20); T.lad.on = was;
+  r.ok = r.back >= 7.5 && r.back <= 10 && r.placed && !r.early && r.after >= 7.9 && r.after <= 10.5 && r.next >= 7.5 && r.next <= 10 && !r.withHint;
   return { again: r };
 });
 
@@ -532,7 +537,7 @@ const CHECKS = [
   ['taps', 'taps', 'jigsaw: a tap on a loose piece leaves it where it was, no mistake; a tap on the piece the friend walked over (on the frame or half on it, out of its snap: before, a mistake that slid it away) puts it in, so a child who taps but never drags is never stuck'],
   ['slide', 'slide', 'jigsaw: a piece sliding (off the frame, or walked over by the friend) can be caught on the way: the finger takes it where it is drawn (part of the way along its slide, no jump) and it goes into its place where it is dropped; dropped on the frame again, its new slide runs its own time; only tapped, it goes on to where it was sliding, no mistake (review pt3 J3: the finger was ignored)'],
   ['coach', 'coach', 'jigsaw: the first games show how (#196): 2 s in the coach\'s hand glides from a loose piece to its place (never a hint: it teaches the game, #211 2b); it goes when his finger takes a piece; a piece he drags in counts for the lesson, one the friend walked over and he only tapped does not; two dragged in and it is learned: no hand for the rest of that game or the next'],
-  ['again', 'again', 'jigsaw: the first games (#191): the hand comes again 8 s after the first one went while no piece went in; after a piece went in, not for 8 s, then again; never while the table\'s hint is on'],
+  ['again', 'again', 'jigsaw: the first games (#191): the hand comes again 8 s after the first one went while no piece went in; after a piece went in, not for 8 s, then again, and 8 s after that hand (each piece its own back-off); never while the table\'s hint is on'],
   ['stale', 'stale', 'jigsaw: the picture\'s dinosaurs are drawn under the icons\' stale-picture guard (a key of their own on every snapshot), and one the guard turns down is drawn once more (#183)'],
   ['taps', 'later', 'jigsaw: a tap on the piece the friend walked over, once another piece went in, leaves it where it lies by its place, no mistake'],
   ['well', 'well', 'jigsaw: played well (#214): a child who only taps (each piece in by a tap on the one the friend walked over) finishes with the party but no star; one who drags them in is paid; half dragged in (2 of 4) is paid, one of four is not; the walked piece smeared a little sideways into its place is the friend\'s, not his (no star)'],

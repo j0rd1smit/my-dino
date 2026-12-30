@@ -46,7 +46,7 @@ const menu = async (H) => {
 const shut = (H) => { const { G, until } = H; if (G.mode === 'table') G.closeTable(); until(() => G.mode === 'play', 10); };
 const scenario = (id) => JSON.parse(readFileSync(new URL('../../dev/scenarios.json', import.meta.url), 'utf8')).find((x) => x.id === id).save;
 
-const R = { first: [], next: [], one: [], old: [], heal: [], lab: [], link: [], all: [], reload: [], night: [] };
+const R = { first: [], next: [], one: [], old: [], heal: [], lab: [], link: [], all: [], reload: [], night: [], away: [] };
 for (const seed of seeds()) {
   // 1. two dinosaurs (a kid and a baby), the meter full: the box holds memory; its picture goes to the new button, which
   //    arrives with the hand; nothing else lands until he opens the table or a minute has gone; the table has memory alone
@@ -195,6 +195,20 @@ for (const v of [1, 2, 3, 4, 5, 6]) {
   const day = until(() => G.present?.prop.landed, 40);
   R.night.push({ dark, day });
 }
+// 11. the minute after a games box is for the table here: a nest waiting in another place, he goes there at once, and it
+//     lands there as any nest does (the hold let go on the way)
+for (const seed of seeds().slice(0, 2)) {
+  const H = await makeGame({ scenario: 'games-first', seed }), { G, step } = H;
+  calm(H);
+  const got = box(H);
+  G.save.areas.beach ??= { decor: [], pending: null };
+  G.save.areas.beach.pending = { kind: 'egg', sp: ['stegosaurus'] };
+  step(1);
+  const held = G.director.held(), went = G.goToArea('beach');
+  let landed = null;
+  for (let i = 0; i < 300 && landed == null; i++) { step(0.1); if (G.save.area === 'beach' && G.present?.kind === 'egg') landed = +((i + 1) / 10).toFixed(1); }
+  R.away.push({ seed, got, held, went, landed });
+}
 
 const ok1 = (r) => !r.before.btn && !r.before.on && r.before.next === 'memory' && !r.before.opens && r.got === 'memory' && r.at.open && r.at.gameAt != null && Math.abs(r.at.gameAt - r.at.playT) < 5 && r.at.fresh.includes('memory')
   && r.arrive.shown && r.arrive.glow && r.arrive.skill === 'table' && r.arrive.twinkle;
@@ -218,3 +232,5 @@ check('a park with everything of its day: its stars cut to one box, memory at on
 check('a reload with the box waiting, half way through its scene and after memory came: the same box, memory, the button, the twinkle, the play clock',
   R.reload.every((r) => r.landed && r.back && r.mid.pending === 'gift' && !r.mid.games.length && r.again && r.got === 'memory' && r.after.games.join() === 'memory' && r.after.btn && r.after.twinkle && r.after.gameAt && r.after.m?.join() === 'memory*'), R.reload);
 check('at night a full meter sends no box and the table stays shut; in the morning the box comes', R.night.every((r) => !r.dark.present && !r.dark.pending && !r.dark.opens && r.day), R.night);
+check('…the minute after a games box holds nothing back in another place: a nest waiting there lands within seconds of his going there',
+  R.away.every((r) => r.got === 'memory' && r.held && r.went && r.landed != null && r.landed <= 10), R.away);

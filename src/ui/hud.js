@@ -259,7 +259,9 @@ export class Hud {
   setMode(mode) {
     const was = this.root.dataset.mode;
     this.root.dataset.mode = mode;
-    if (mode !== was && (mode === 'visit' || mode === 'look')) this.xBtn.classList.toggle('learn', !this.game.coach?.learned('close')); // (it breathes while he has not used it)
+    // (it breathes while he has not used it; at the games table only on its menu: Table.showMenu, #191)
+    if (mode !== was && (mode === 'visit' || mode === 'look' || mode === 'hide')) this.xBtn.classList.toggle('learn', !this.game.coach?.learned('close'));
+    else if (mode === 'table' && mode !== was) this.xBtn.classList.remove('learn');
     if (mode === 'look') this.layoutGlass();
     if (was !== mode) this.foldPocket(); // every room starts with its pockets folded
     if (mode === 'visit') this.enterVisit();

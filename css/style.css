@@ -237,7 +237,7 @@ svg { width: 100%; height: 100%; display: block; }
 .pg-out .pg-x { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; margin-right: .4em; vertical-align: middle; border-radius: 50%; background: #e8453c; border: 2px solid #fff; }
 .pg-out .pg-x svg { width: 60%; height: 60%; }
 #hud[data-mode="visit"] .xbtn, #hud[data-mode="look"] .xbtn { display: grid; }
-#hud[data-mode="visit"] .xbtn.learn, #hud[data-mode="look"] .xbtn.learn { animation: breathe 2.4s ease-in-out infinite; }
+#hud:is([data-mode="visit"], [data-mode="look"], [data-mode="table"], [data-mode="hide"]) .xbtn.learn { animation: breathe 2.4s ease-in-out infinite; } /* (the table: on its menu only, Table.showMenu; hide and seek too: #191's review) */
 #hud[data-mode="visit"] .gear, #hud[data-mode="visit"] .full, #hud[data-mode="look"] .gear, #hud[data-mode="look"] .full { display: none; }
 /* binoculars: the park seen through two round windows; one big button puts them down again */
 .glass { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }

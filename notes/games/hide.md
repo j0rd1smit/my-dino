@@ -65,14 +65,17 @@ page: the strip's layout, a real mouse click, the peek on the GPU, the ✕).
   | long peek | 30 s | the same, longer, with a wave (a head bob for the four-legged) and a sparkle over its head (`peekwave`, 3 s) | walks to beside its cover, on a side where it stands in front of no hidden one (`_blocks`, checked where its walk really ends: inside the fence), and sniffs at it; no such side: it sniffs where it is |
   | pops up | 38 s | it stands up, "boo!", and runs home: found, helped | |
   Rung 3: 17, 24, 31, 39, 47 s. Then the ladder starts again for the next one. **His first game in his park** (#191, the
-  first-game lesson; `this.teach`: not in the lab, `rec.rounds` 0): in round 1 the ladder starts lower, `LESSON_LADDER`
+  first-game lesson; `this.teach`: not in the lab, `rec.rounds` 0, `gHide` not learned (a park moved by the link carries
+  `learn` but not its games' records)): in round 1 the ladder starts lower, `LESSON_LADDER`
   2 and 4 s (the rustle, then the giggle and the tail), aimed at the hider that shows most of those a tap can find (one
   standing in front of another takes its taps); 8 s after the last find (`TEACH_AT`) the coach's hand (skill `gHide`, mode
   `hide`) taps the bit of it that shows (`_bit`: of its hit spheres the one farthest out of its cover's picture, else its
   cover half way up, always a point where `tap` would find it: `_finds`), again while he looks, until he finds one or the
   peeks start (they are the ladder's own hints and count, as ever). Round 2 and every later game: the ladder as above.
-  The lesson counts each finished game (`_end`), learned after two; the hand and the early rustle and giggle are never
-  hints. Checked: `tools/sim/hide-lesson.test.mjs`. The counter's sniff walk of the first
+  The lesson counts each finished game (`_end`; a game he leaves does not), learned after two; the hand and the early
+  rustle and giggle are never hints, but a game in which he found the hider the hand showed (`h.taught`, set when it
+  shows) holds his level (`S.shown` → `noUp`: it showed him the answer; `notes/games/pt3/release.md`, "Section 3 as
+  built"). While the ✕ is not learned it breathes during the game. Checked: `tools/sim/hide-lesson.test.mjs`. The counter's sniff walk of the first
   version is the giggle's sniff and the long peek's walk (not a ladder of its own beside this one). **A step straight
   towards the hider** (emotions.md's sketch, and the first version) **put the counter in front of it**: measured every
   frame of the peek that followed, a tenth of its head showed with the counter there and nearly half without.

@@ -34,6 +34,7 @@ function drop(T, c, who, friend = false) {
     if (its >= 0 && c === its && c !== his) T.feel?.('foiled', null, 0.3); else if (his >= 0 && c !== his) T.feel?.('phew', null, 0.3); else T.feel?.('calm');
   }
   g.b[r * C.COLS + c] = who;
+  if (who === 0 && !friend && g.shownAt?.c === c && g.shownAt.move === T.moveNo) T.shown?.(); // (the column the first games' hand showed this turn: his level holds, #191)
   if (who === 0) T.placed?.(g.cols[c], friend); // (his counter is down: his mark locks at once, not at pass(): review 1 F; the column: a hint that showed it, #216; friend: the ladder's last rung dropped it)
   g.moves++;
   const d = counter(T, who);
@@ -239,7 +240,7 @@ export default {
     if (!T.teach || C.learned(k)) return;
     const mid = C4.COLS >> 1, win = C4.winning(g.b, 0), first = !g.b.some((v) => v === 0) && C4.landing(g.b, mid) >= 0;
     if (first) C._want(k, { key: 'gFour:first', at: { el: g.cols[mid], dy: 0.3 }, gesture: 'tap', prio: 90, when: () => !T.lad?.on && !g.hold });
-    else if (win >= 0) C._want(k, { key: `gFour:${T.moveNo}`, at: { el: g.cols[win], dy: 0.3 }, gesture: 'tap', prio: 90, gaps: [4, 8, 12, 16, 24], when: () => !T.lad?.on && !g.hold });
+    else if (win >= 0) C._want(k, { key: `gFour:${T.moveNo}`, at: { el: g.cols[win], dy: 0.3 }, gesture: 'tap', prio: 90, gaps: [4, 8, 12, 16, 24], when: () => !T.lad?.on && !g.hold, onShow: () => { g.shownAt = { c: win, move: T.moveNo }; } }); // (shown: his counter there this turn holds his level, Table.shown)
   },
   lesson: 'gFour',
 

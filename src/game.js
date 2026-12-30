@@ -260,7 +260,7 @@ export class Game {
       if (document.hidden) { this.persist(); flushPhotos(); this.audio.suspend(); this.speech.stop(); this.hiddenAt = Date.now(); } else {
         if (this.stale || saveChanged()) { this.stale = true; location.reload(); return; } // (played on somewhere else meanwhile: that park, not this older one)
         if (this.started) this.audio.resume(); this.last = performance.now();
-        if (Date.now() - (this.hiddenAt ?? Date.now()) > NEW_VISIT_MS) this.coach?.newVisit(); // (back after a long time: a new visit for the hands)
+        if (Date.now() - (this.hiddenAt ?? Date.now()) > NEW_VISIT_MS) this.newVisit(); // (back after a long time: a new visit)
       }
     });
     window.addEventListener('pagehide', () => { this.persist(); flushPhotos(); }); // (the save first: it always wins the storage, #19)
@@ -580,6 +580,7 @@ export class Game {
   goToArea(id, from = null, then = null) {
     if (!this.canTravel(id)) return false;
     this.travelling = true;
+    this.director.let('games'); // (the minute a games box holds back the next moment is for the table here; he went elsewhere: a nest waiting there may land, #191's review)
     this.hud.closeTray();
     this._clearHeld();
     this._dropPointers();
@@ -1859,6 +1860,12 @@ export class Game {
   }
 
   // ------------------------------------------------------------ the games table (#157; released #191)
+  /**
+   * Back after a long time away (the page hidden over NEW_VISIT_MS): a new visit. The coach's per-visit caps start again,
+   * and the visit's clock (`wishes.sessT`: no game wish in a visit's first 2 minutes, #217; nobody sleepy in its first minute).
+   */
+  newVisit() { this.coach?.newVisit(); if (this.wishes) this.wishes.sessT = 0; }
+
   /** Is the table his? In a test slot that asks for the lab (every game), or once a gift box brought him a game (#191). */
   gamesOn() { return this.labOn('games') || (this.opened('games') && this.save.unlocked.some(isGame)); }
 
