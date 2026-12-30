@@ -3311,3 +3311,8 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **Fewer differences, more luck.** Two big ones at the new floor need only two lucky taps: random tapping at 1–3 a
   second that wins before any sign can show went from about 1 game in 60 at the old floor to 1 in 12. Measure a new
   floor's random play, not only its children who look.
+- **A whole-game check does not pin a rule's edges.** The mash and children checks passed with 5 puffs to a burst, a
+  200 px "spot", a spot measured from the last tap, a bump counted as a try, the top rungs spaced by the bottom rungs'
+  circles and kinds not filtered by rung (mutants): a game of random taps has the calm-down either way. Each rule got a
+  check at its edge (the second puff does not rest, the third does; tries of hand-made tap lists; which kinds a rung may
+  deal; the tries a top-rung painting needs).

@@ -14,7 +14,7 @@ import { check } from './t.mjs';
 import { readFileSync } from 'node:fs';
 hushConsole();
 const M = await import('../../src/scenes/games/spotdiff-pic.js');
-const SD = (await import('../../src/scenes/games/spotdiff.js')).default;
+const SD = (await import('../../src/scenes/games/spotdiff.js')).default, { tries } = await import('../../src/scenes/games/spotdiff.js');
 const { SPECIES_IDS } = await import('../../src/dino/species.js');
 const PARAMS = 'try=games&calm=weather,games&still=0';
 const SEEDS = seeds();
@@ -107,12 +107,14 @@ const TOP = M.RUNGS.length - 1;
         sc.diffs.forEach((d) => kinds.add(d.kind)); sc.things.forEach((t) => things.add(t));
         // the rung's rules (a rung below only if no place at all has a painting for it: never seen since #205; counted, and
         // then the painting says its rung)
-        const holds = (Q) => sc.diffs.length === Q.n && !sc.diffs.some((d) => d.d > Q.maxD) && sc.diffs.filter((d) => d.small).length <= Q.small && sc.diffs.filter((d) => d.small).length >= Q.minSmall;
+        const holds = (Q) => sc.diffs.length === Q.n && !sc.diffs.some((d) => d.d > Q.maxD || !Q.kinds.includes(d.kind)) && sc.diffs.filter((d) => d.small).length <= Q.small && sc.diffs.filter((d) => d.small).length >= Q.minSmall;
         if (!holds(R)) {
           if (M.RUNGS.slice(0, rung).some(holds)) fallback.push({ seed, rung, n: sc.diffs.length });
           else bad.push({ seed, rung, rule: sc.diffs.map((d) => d.kind + d.d + (d.small ? 's' : '')) });
         }
         if (new Set(sc.diffs.map((d) => d.i)).size !== sc.diffs.length) bad.push({ seed, rung, twice: true });
+        const nd = sc.items.filter((it) => it.k === 'dino').length; // (its dinosaurs: the rung's, or one more; two at least)
+        if (nd < 2 || nd > R.dinos + 1) bad.push({ seed, rung, dinos: nd });
         // spread: the differences are not all in one part of the picture
         const xs = sc.diffs.map((d) => M.spot(d, sc, 400, 400).x);
         if (Math.max(...xs) - Math.min(...xs) < 120) bad.push({ seed, rung, spread: xs.map(Math.round) });
@@ -144,7 +146,7 @@ const TOP = M.RUNGS.length - 1;
     }
   }
   const per = deals / M.RUNGS.length, cv = cover.map((c) => +(c / per).toFixed(3)), chance = M.RUNGS.map((_, r) => SD.skill.chance(r));
-  check(`spot the difference: dealt on every rung at six picture sizes, no two hit circles overlap (nor a found ring another's circle) where the picture is big enough for the rung's circles (on the smallest, 214 px, two of the top rungs' may touch through the 64 px floor: ${touch.length} pairs), each is at least 64 px across and smaller above the old top, the rung's rules hold (how many, how hard, how many small; a rung lower only if no place had a painting for it in 60 tries each: ${fallback.length} of ${deals}), and the differences are spread out`,
+  check(`spot the difference: dealt on every rung at six picture sizes, no two hit circles overlap (nor a found ring another's circle) where the picture is big enough for the rung's circles (on the smallest, 214 px, two of the top rungs' may touch through the 64 px floor: ${touch.length} pairs), each is at least 64 px across and smaller above the old top, the rung's rules hold (how many, how hard, which kinds, how many small, how many dinosaurs; a rung lower only if no place had a painting for it in 60 tries each: ${fallback.length} of ${deals}), and the differences are spread out`,
     deals === SEEDS.length * 40 * M.RUNGS.length && bad.length === 0 && fallback.length === 0 && touch.every((t) => M.RUNGS[t.rung].hit < 1) && sized.less >= sized.all * 0.6, { n: bad.length, bad: bad.slice(0, 6), fallback, sized, touch: touch.slice(0, 3) });
   // every place about a sixth of the paintings (#205: the snow was 27–30 % on the upper rungs). Pooled over rungs 2–6, where
   // the bias was (200 deals a seed), each place within 0.11–0.23: a perfectly even dealer fails that 0.03 % of the time at
@@ -157,6 +159,69 @@ const TOP = M.RUNGS.length - 1;
     things.size >= 25 && ['gone', 'colour', 'swap', 'hat', 'flip', 'size', 'count', 'moved', 'shade', 'detail'].every((k) => kinds.has(k)), { things: things.size, kinds: [...kinds].sort() });
   check('spot the difference: what a blind tap would hit (the share of a square picture the hit circles cover) is never more than the chance the level rule is told, on every rung',
     cv.every((c, r) => c > 0.05 && c <= chance[r]), { cover: cv, chance });
+}
+
+// ------------------------------------------------------------------ room on the top rungs (#194)
+// (ten differences with their gaps, checked over every picture shape, fill about half a picture: near what random places
+// allow. A painting gets 60 tries at a place before the next place, and a lower rung's painting only after all six; the
+// margin is how many tries a painting needs. Measured at 120 deals a rung: a median of 4–7 on rungs 9–12, never over
+// 47. Spaced by the bottom rungs' circles, or with 80 tries a place, the top's median was 12–18 and 5–11 deals in 120
+// needed a second place: the fallback was 1 deal in 1 560 then)
+{
+  const pool = SPECIES_IDS.map((sp, i) => ({ sp, seed: 1, stage: 2, outfit: null, own: i < 2 }));
+  const rows = [];
+  for (const rung of [9, 10, 11, TOP]) {
+    let z = 4242 + rung * 31 + SEEDS[0] * 7919; const base = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    const tries = [];
+    for (let k = 0; k < 40; k++) { let calls = 0; const sc = M.deal(rung, pool, [], () => (calls++, base())); tries.push(sc.rung != null ? Infinity : calls - 6); } // (6 draws order the places; then one a painting tried)
+    tries.sort((a, b) => a - b);
+    rows.push({ rung, median: tries[tries.length >> 1], over: tries.filter((t) => t > 60).length, max: tries.at(-1) });
+  }
+  check(`spot the difference: the top rungs have room: a painting comes within a few tries at a place (median at most 10 of its 60: ${rows.map((r) => r.median).join(', ')} on rungs 9–${TOP}), so a painting of a lower rung is never needed`,
+    rows.every((r) => r.median <= 10 && r.over <= 1), rows);
+}
+
+// ------------------------------------------------------------------ a try, and the calm-down's edges (#194)
+// (the rules exactly. A try is a tap at a new spot: a bump on one found is none; a run of pats within 24 px of the run's
+// first tap is one; a smear 20 px a step leaves the run's first behind every other tap; taps 50 px apart are each a try;
+// a find ends a run. The calm-down comes on the third puff at a new spot within 2 s (not on the second), not for three
+// that take longer than 2 s, not for pats on one spot; a tap while the pictures rest finds nothing and is a try)
+{
+  const q = (o, x) => ({ t: 0, x, y: 100, o });
+  const cases = {
+    bump: [[q('find', 100), q('bump', 100), q('bump', 300), q('puff', 500)], 2],
+    pats: [[100, 110, 95, 118, 104].map((x) => q('puff', x)), 1],
+    smear: [[100, 120, 140, 160, 180].map((x) => q('puff', x)), 3],
+    sweep: [[100, 150, 200, 250, 300].map((x) => q('puff', x)), 5],
+    find: [[q('puff', 100), q('find', 105), q('puff', 100)], 3],
+  };
+  const got = Object.fromEntries(Object.entries(cases).map(([k, [taps]]) => [k, tries(taps)]));
+  check('spot the difference: a try is a tap at a new spot: a bump on one found is none, patting one spot is one, a finger smeared over the picture or taps 50 px apart are many, a find ends a run (#194)',
+    Object.entries(cases).every(([k, [, n]]) => got[k] === n), got);
+
+  const H = await labTable(SEEDS[0], { lv: sure(2) });
+  let row = { missing: 'table' };
+  if (H) {
+    const { G, T } = H;
+    T.start('spotdiff');
+    if (H.until(() => lab(T)?.W > 0 && !T.busy, 5)) {
+      const s = lab(T), free = [];
+      for (let y = 30; y < s.H - 20; y += 45) for (let x = 30; x < s.W - 20; x += 45) if (s.diffs.every((d) => Math.hypot(d.x - x, d.y - y) > d.r + 30)) free.push([x, y]);
+      const puff = (i) => { at(H, 0, ...free[i]); }, rest = () => !!lab(T).rest;
+      row = { free: free.length };
+      puff(0); H.step(0.4); puff(1); H.step(0.4); row.two = rest();
+      puff(2); row.three = rest(); row.busy = T.busy;
+      const d = s.diffs[0], n0 = T.g.taps.length, f0 = T.g.found;
+      at(H, 0, d.x, d.y); row.restTap = T.g.taps.slice(n0).map((t) => t.o).join(); row.restFind = T.g.found !== f0;
+      H.step(1.6); row.over = !rest() && !T.busy;
+      H.step(3.5); puff(3); H.step(1.1); puff(4); H.step(1.1); puff(5); row.slow = rest();
+      H.step(3.5); for (let i = 0; i < 5; i++) { at(H, 0, free[6][0] + (i % 2) * 8, free[6][1]); H.step(0.15); } row.pats = rest();
+      row.rests = T.g.rests;
+    } else row = { missing: 'game' };
+    T.showMenu?.();
+  }
+  check('spot the difference: the calm-down comes on the third puff at a new spot within 2 s, not the second; a tap while the pictures rest finds nothing and is a try; then his turn again; three puffs over more than 2 s, or pats on one spot, never rest them (#194)',
+    row.free >= 8 && row.two === false && row.three === true && row.busy === true && row.restTap === 'rest' && row.restFind === false && row.over === true && row.slow === false && row.pats === false && row.rests === 1, row);
 }
 
 // ------------------------------------------------------------------ the first game, on a tablet (one game a seed)
