@@ -587,7 +587,7 @@ await until('window.game && !document.getElementById("about").hidden');
 await page.click('#about');
 await page.waitForTimeout(500); // (wall clock: the about page opens)
 check('start screen: the page for parents opens (and the game has not started)', await state('!!document.querySelector(".sheet.pg .pg-badge") && !game.started'));
-check('…with every picture drawn', await state('document.querySelectorAll(".pg-tile").length === 10 && document.querySelectorAll(".pg-step").length === 3 && [...document.querySelectorAll(".sheet.pg canvas")].every((c) => c.width > 0)'));
+check('…with every picture drawn', await state('document.querySelectorAll(".pg-tile").length === 11 && document.querySelectorAll(".pg-step").length === 3 && [...document.querySelectorAll(".sheet.pg canvas")].every((c) => c.width > 0)'));
 await page.click('.sheet.pg .close');
 await until('!document.querySelector(".sheet") && !document.getElementById("start").classList.contains("reading")').catch(timedOut()); // (the sheet slides away: slow on a slow machine)
 check('…and closes back to the start screen, still not started', await state('!document.querySelector(".sheet") && !game.started && !document.getElementById("start").classList.contains("reading")'));

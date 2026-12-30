@@ -26,7 +26,7 @@ the grown-ups panel (hold the gear for a second).
 
 Wrong dinosaur? It shakes its head and shows what it does eat. Pick the food up and try again.
 
-Ways out: the red cross in the top right corner goes back to the park from a close-up, the binoculars, the games table and hide and seek (from a close-up and the binoculars, so does the button that went in). Everything also goes back to the park by itself after a while: the games table closes when nobody touches it (a game is put away after two and a half minutes, the table closes a minute and a half later), and hide and seek ends kindly after a few minutes without a tap.
+Ways out: the red cross in the top right corner goes back to the park from a close-up, the binoculars, the games table and hide and seek (from a close-up and the binoculars, so does the button that went in). Everything also goes back to the park by itself after a while: the games table closes when nobody touches it (a game is put away after two and a half minutes, the jigsaw after four, and the table closes a minute and a half later), and hide and seek ends kindly after a few minutes without a tap.
 
 ### What the pictures mean
 
@@ -85,7 +85,7 @@ Ways out: the red cross in the top right corner goes back to the park from a clo
 
 Verkeerde dino? Hij schudt zijn kop en laat zien wat hij wél eet. Pak het eten weer op en probeer het opnieuw.
 
-Terug: het rode kruisje rechtsboven gaat terug naar het park vanuit een close-up, de verrekijker, de spelletjestafel en verstoppertje (vanuit een close-up en de verrekijker doet de knop waarmee je erin ging dat ook). Alles gaat na een tijdje ook vanzelf terug naar het park: de spelletjestafel gaat dicht als niemand hem aanraakt (een spelletje wordt na tweeënhalve minuut opgeruimd, de tafel gaat anderhalve minuut later dicht), en verstoppertje stopt vanzelf na een paar minuten zonder tikje.
+Terug: het rode kruisje rechtsboven gaat terug naar het park vanuit een close-up, de verrekijker, de spelletjestafel en verstoppertje (vanuit een close-up en de verrekijker doet de knop waarmee je erin ging dat ook). Alles gaat na een tijdje ook vanzelf terug naar het park: de spelletjestafel gaat dicht als niemand hem aanraakt (een spelletje wordt na tweeënhalve minuut opgeruimd, de puzzel na vier, en de tafel gaat anderhalve minuut later dicht), en verstoppertje stopt vanzelf na een paar minuten zonder tikje.
 
 ### Wat de plaatjes betekenen
 
