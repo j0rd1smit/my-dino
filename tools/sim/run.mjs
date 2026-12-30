@@ -48,10 +48,12 @@ const one = ({ f, env }) => new Promise((done) => {
   const t0 = Date.now(), out = [], label = f + (env.SEED ? ` (SEED=${env.SEED})` : '');
   const p = spawn(process.execPath, ['--import', fileURLToPath(new URL('./register.mjs', import.meta.url)), dir + f], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } });
   p.stdout.on('data', (d) => out.push(d)); p.stderr.on('data', (d) => out.push(d));
-  p.on('close', (code) => {
+  p.on('close', (code, signal) => {
     const text = Buffer.concat(out).toString().trimEnd();
     ok += (text.match(/^  ok /gm) ?? []).length; bad += (text.match(/^FAIL /gm) ?? []).length; waits += (text.match(/^WAIT-TIMEOUT /gm) ?? []).length; // (a wait that ran out fails the run, as in the browser's)
-    if (code && !/^FAIL /m.test(text)) { broken++; console.log(`FAIL  ${label} did not run to its end (exit ${code})`); }
+    // (a file killed by a signal closes with code null: node out of memory aborts (SIGABRT), the kernel's OOM killer sends
+    // SIGKILL. The full CI run of 30 Dec 2026 lost level-rule.test.mjs that way and still said "0 failed")
+    if (signal || (code && !/^FAIL /m.test(text))) { broken++; console.log(`FAIL  ${label} did not run to its end (${signal ? 'killed: ' + signal : 'exit ' + code})`); }
     if (!env.SEED) took[f] = +((Date.now() - t0) / 1000).toFixed(1);
     console.log(`--- ${label}: ${((Date.now() - t0) / 1000).toFixed(1)} s\n${text}`);
     done();

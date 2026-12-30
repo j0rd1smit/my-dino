@@ -40,7 +40,15 @@ export async function steps({ browser, base, check, labPage }) {
   for (let k = 0; k < 4; k++) {
     await until(`game.table.state.turn === 0 && !game.table.state.busy`, 30000);
     if (k === 0) look.his = await breathe(4);
-    if (k === 1) look.after = await frame().then(() => state(`(() => { const c = document.querySelector('.c4col[data-c="5"]'); return { wiggle: c.classList.contains('wiggle'), anim: getComputedStyle(c, '::before').animationName }; })()`)); // (the column he tapped in its turn: its wiggle over, it breathes again)
+    // (the column he tapped in its turn: its wiggle over, it breathes again. The wiggle is a 0.45 s CSS animation that ends
+    // on its animationend, on the page's animation clock, which on CI's software WebGL moves only about once a second: the
+    // full CI runs of 30 Dec 2026 still saw it wiggling after the dinosaur's whole turn. Finish it by hand, then let the
+    // page's frames run its end: what is checked is what follows the wiggle, not how long CI takes to draw one)
+    if (k === 1) {
+      await state(`document.querySelector('.c4col[data-c="5"]').getAnimations().forEach((a) => a.animationName === 'c4nope' && a.finish())`);
+      await tp.waitForFunction(() => !document.querySelector('.c4col[data-c="5"]').classList.contains('wiggle'), null, { timeout: 5000, polling: 50 }).catch(() => {});
+      look.after = await frame().then(() => state(`(() => { const c = document.querySelector('.c4col[data-c="5"]'); return { wiggle: c.classList.contains('wiggle'), anim: getComputedStyle(c, '::before').animationName }; })()`));
+    }
     if (k === 3) {
       const shot = async () => { const [x0, y0] = await at(0, 2), [x1, y1, cell] = await at(6, 0); return tp.screenshot({ clip: { x: x0 - cell, y: y0 - cell, width: x1 - x0 + 2 * cell, height: y1 - y0 + 2 * cell } }).then((b) => ({ b: b.toString('base64'), x0: x0 - cell, y0: y0 - cell })); };
       const cells = [await at(1), await at(6)];

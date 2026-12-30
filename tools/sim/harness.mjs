@@ -116,7 +116,13 @@ export async function makeGame({ save = null, scenario = null, edit = null, seed
     for (const [dx, dy] of [[0, 0], [0, -14], [12, 0], [-12, 0], [0, -28], [0, 12], [20, -20], [-20, -20]]) if (G._pickActor(G._ray(x0 + dx, y0 + dy)) === a) return [x0 + dx, y0 + dy];
     return null;
   };
-  return { G, win, clock, step, until, untilAsync, ev, xy, quiet, spotOn, settle: () => { until(() => !G.presentFlying, 20); G.present = null; if (G.here) G.here.pending = null; } };
+  /**
+   * Lets this game go: its window's timers stop and its page is dropped. A game the harness made stays alive otherwise
+   * (about 7 MB each after a collection): level-rule.test.mjs made hundreds at the nightly's SEEDS=10 and ran out of
+   * heap (4 GB) on 30 Dec 2026. Call it when the test is done with this game; never use the game after it.
+   */
+  const close = () => { try { win.happyDOM?.abort?.(); win.close(); } catch { /* gone already */ } };
+  return { G, win, clock, step, until, untilAsync, ev, xy, quiet, spotOn, close, settle: () => { until(() => !G.presentFlying, 20); G.present = null; if (G.here) G.here.pending = null; } };
 }
 
 /** Silence the noise of a page without pictures (no icon renders in node). */

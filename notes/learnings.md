@@ -498,6 +498,15 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   pages' minute untouched run on the game's clock under `?fixed=1` since 30 Dec 2026 (#184 step 5: `hud.iris`,
   `hud._now`): a step that holds a grown-ups' page open while it waits on the wall clock pins it
   (`game.hud.sheetAt = Infinity`), as smoke.mjs does for the QR code and the version.
+- **A CSS animation or transition moves only when the page draws a frame** (30 Dec 2026). CI's Chrome draws the
+  park in software WebGL about once a second, so a 0.15 s fade read 0 after waiting a full second, and a 0.45 s
+  wiggle that ends on its `animationend` was still on after the dinosaur's whole turn: the gear's ring and connect
+  four's breathing column failed every full CI run of that day, also alone, and passed on every laptop. Waiting
+  longer is not the cure (the first fix waited 800 ms more and still read 0). A step that checks what a CSS
+  animation leads to finishes it by hand first (`el.getAnimations().forEach((a) => a.finish())`, only the one it
+  means: `a.animationName === 'c4nope'`) and checks the style that follows; a step that checks the animation's own
+  timing does not belong in the browser suite. The game itself never waits for one to decide anything a child sees
+  (the hold's fill is its own `performance.now()` timer; a wiggle's end only takes a class off).
 - Budgets: a step ≤ 5 s, a section ≤ 30 s, the CI smoke ≤ 90 s. Wait timeouts are 3–5 times
   the normal time, never a flat minute.
 - Read the effect, not the same frame. Wait for a popping-in button's animation. Check that a
@@ -3142,3 +3151,12 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   worker looks like a crash with no FAIL line, not like a failing check. With more than one session or helper on the
   machine, run the suite as `JOBS=2 npm run test:node` (tools/sim/run.mjs reads `JOBS`), and rerun a file that died
   without an assertion alone before calling it a failure. Reviewers: single files, one at a time.
+- **A file killed by a signal was counted as passed** (30 Dec 2026): node out of heap aborts (SIGABRT) and the OOM
+  killer sends SIGKILL; both close the child with `code === null`, and `tools/sim/run.mjs` only counted a non-zero
+  code, so the full CI run said "0 failed" for a level-rule.test.mjs that died before its last checks. run.mjs now
+  counts a signal as a file that did not run to its end.
+- **Each game the harness makes stays alive** (about 7 MB after a collection: its happy-dom window, the scene, its
+  timers). level-rule.test.mjs opens a fresh table for every case and made hundreds at the nightly's SEEDS=10: 4 GB
+  of heap, then the abort above. `makeGame(...).close()` lets one go (the window's timers stop; never use that game
+  after it); level-rule's `labTable` closes the game before. A file that makes many games one after another does the
+  same; a file that holds two at once (two devices and a link) closes each when it is done with both.

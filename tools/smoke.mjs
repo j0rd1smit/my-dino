@@ -285,11 +285,12 @@ lap('binoculars');
   // early, the hint in words, a finger that slides away, the page opening the moment it is full: story-time). On the wall
   // clock: the press and the ring are the page's own.
   const g = await state('(() => { game.hud.closeOverlay(); const r = game.hud.gearBtn.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width]; })()');
-  // (the ring's fade-in is a CSS transition on the page's animation clock, which a busy CI runner can hold back: the full
-  // run of 30 Dec 2026 read opacity 0 at a fixed 500 ms. Wait for it, up to 1 s of the hold's 1.3 s, then read)
+  // (the ring's fade-in is a 0.15 s CSS transition on the page's animation clock, which moves only when the page draws a
+  // frame: CI's software WebGL draws one about a second apart, and every full CI run of 30 Dec 2026 read opacity 0 (once
+  // 0.74), also after waiting 1 s. So the fade is finished here by hand (the Web Animations API) and what is read is
+  // where the page's own style puts the ring while it is held; the fill is the page's own timer, not a CSS animation)
   await page.mouse.move(g[0], g[1]); await page.mouse.down(); await page.waitForTimeout(200);
-  await page.waitForFunction(() => +getComputedStyle(game.hud.gearBtn.querySelector('.hold')).opacity > 0.9, null, { timeout: 800, polling: 50 }).catch(() => {});
-  const mid = await state(`(() => { const b = game.hud.gearBtn, h = b.querySelector('.hold'), r = h.getBoundingClientRect(); return { holding: b.classList.contains('holding'), seen: +getComputedStyle(h).opacity, wide: +(r.width / ${g[2]}).toFixed(2), open: !game.hud.overlay.classList.contains('hidden') }; })()`);
+  const mid = await state(`(() => { const b = game.hud.gearBtn, h = b.querySelector('.hold'); h.getAnimations().forEach((a) => a.finish()); const r = h.getBoundingClientRect(); return { holding: b.classList.contains('holding'), seen: +getComputedStyle(h).opacity, wide: +(r.width / ${g[2]}).toFixed(2), open: !game.hud.overlay.classList.contains('hidden') }; })()`);
   await page.mouse.up(); await page.waitForTimeout(500); // (the ring runs back)
   check('the grown-ups\' gear: held, a ring twice its size fills round it, in plain sight (the hold itself: node)', mid.holding && mid.wide > 2 && mid.seen > 0.9 && !mid.open, JSON.stringify(mid));
   await state('(game.hud.closeOverlay(), 1)');

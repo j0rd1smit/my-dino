@@ -17,8 +17,10 @@ const on = (k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k);
 const SK = await import(new URL('../../src/dino/skill.js', import.meta.url).href);
 
 /** The lab's park, quiet, the table open with the T. rex at its menu. lv: save.games.lv before it opens. */
+let last = null; // (the game before: every case here is done with it when the next one opens; see harness.mjs close)
 async function labTable(seed, { lv = null, w = 1180, h = 820 } = {}) {
-  const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS, edit: lv ? (s) => { s.games = { ...(s.games ?? {}), lv }; } : null });
+  last?.close();
+  const H = last = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS, edit: lv ? (s) => { s.games = { ...(s.games ?? {}), lv }; } : null });
   const { G } = H;
   G._checkMeter = () => {}; G.wishes.off = true; G.together.off = true;
   for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);

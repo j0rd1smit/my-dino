@@ -106,7 +106,8 @@ first session).
 - **Step 1 done** (29 Dec 2026, 7eb564f): waits that run out print `WAIT-TIMEOUT file:line`; every check line ends with
   its seconds; each run writes `test-results/<label>-<time>.json`; the tug reload step checks they really pull.
 - **Step 2 started**: `tools/sim/` (the harness: `harness.mjs` `makeGame({ scenario, seed })` with `step`, `until`, `ev`,
-  `xy`, `quiet(keep)`, `spotOn(a)`; `run.mjs` runs every `*.test.mjs` in its own process, 4 at a time) and
+  `xy`, `quiet(keep)`, `spotOn(a)`, and since 30 Dec 2026 `close()`: lets a game go, for a file that makes many in a
+  row, learnings.md; `run.mjs` runs every `*.test.mjs` in its own process, 4 at a time) and
   `npm run test:node`, in the CI gate. First two ports, the #185 steps: the ball at its feet (60 placements, 1.8 s) and
   the double-tap rhythms (8 seeds × 6 rhythms, 5 s). Each was checked against a broken game (the ball rule switched off;
   a third tap no longer calling the close-up off): both fail as they should. (Their browser steps went under the
