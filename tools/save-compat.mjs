@@ -270,7 +270,7 @@ for (const file of files) {
 // none); the prizes travel in unlocked. A prize is off the ladder:
 // in unlocked it changes no next gift, no game's turn and no count of gifts
 {
-  const { PRIZE_ITEMS, WELL_MAX } = await import(resolve(root, 'src/prizes.js'));
+  const { PRIZE_ITEMS, PRIZES, WELL_MAX } = await import(resolve(root, 'src/prizes.js'));
   const { gameDue } = await import(resolve(root, 'src/ladder.js'));
   const g = sanitize({ v: SAVE_VERSION, dinos: [], games: { well: { memory: 3.7, whois: -2, hide: 'x', ttt: 1e9, jigsaw: 0, newgame: 4, Bad_Key: 5, song: null } } }).games;
   check(same(g?.well, { memory: 3, ttt: WELL_MAX, newgame: 4 }), `the games played well are not cleaned to whole numbers by game id: ${JSON.stringify(g)}`);
@@ -290,7 +290,10 @@ for (const file of files) {
     && alone.games?.mark === 'apple' && alone.games.well === undefined,
     `his mark, levels and counts do not travel each in its own place: ${JSON.stringify([L2.at(-1), m2.games, alone.games])}`);
   check(same(sanitize(migrate(JSON.parse(JSON.stringify(m)))), m), 'a park opened from a link with the games played well changes when it is loaded again');
-  check(PRIZE_ITEMS.every((id) => typeof LINK_IDS.indexOf(id) === 'number' && LINK_IDS.indexOf(id) > 0), 'a game prize has no number in the transfer link');
+  check(PRIZE_ITEMS.every((id) => LINK_IDS.indexOf(id) > 0), 'a game prize has no number in the transfer link');
+  // each game's prize under the table's own id for that game (save.games.well's keys, LEVEL_IDS, GAME_GIFTS' values): a
+  // key under another name (the gift's id, tictactoe for ttt) never counts, its prize never comes and its count never travels
+  check(same(Object.keys(PRIZES).sort(), [...LEVEL_IDS].sort()) && same(Object.keys(PRIZES).sort(), Object.values(GAME_GIFTS).sort()), `the prizes' game ids are not the table's: ${Object.keys(PRIZES)}`);
   // off the ladder: the same next gift, game turn and counts with every prize in unlocked, wherever they stand in it
   const park = { dinos: 3, playT: 99999, gameAt: 0 }, bad = [];
   for (const n of [5, 20, 40, UNLOCK_ORDER.length]) for (const games of [1, 3, GAME_ORDER.length]) {
@@ -389,16 +392,30 @@ for (const file of files) {
   }
   // the numbers a link writes never change meaning: the list only grows at the end. PINNED is a snapshot of
   // the list as it was out in the world: it may lag behind LINK_IDS (it only guards what is already out), so a
-  // new gift does not need a line here; refresh it now and then by copying LINK_IDS.
-  const PINNED = [null, 'en', 'nl', 'egg', 'gift', 'party', 'valley', 'beach', 'snow', 'desert', 'trex', 'triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'parasaurolophus', 'velociraptor', 'spinosaurus',
-    'look', 'cowboy', 'flowerbed', 'trampoline', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms', 'flower', 'medal', 'tophat', 'sandcastle', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller', 'pirate',
-    'glasses', 'bow', 'binocs', 'balloons', 'nest', 'pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock', 'grass', 'log', 'ball', 'bubbles', 'music',
-    'pteranodon', 'dragonfly', 'volcano', 'moon', 'turtle', 'longnecks', 'archaeopteryx', 'lizard', 'plesiosaur', 'snail', 'ammonite', 'mammal', 'shootingstar',
-    'cape', 'lanterns', 'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge', 'frisbee', 'drum', 'jump', 'flop', 'roll',
-    'wizard', 'birdbath', 'bellcollar', 'kite', 'windmill', 'bunnyears', 'tent', 'headphones', 'bowtie',
-    'quetzalcoatlus', 'geyser', 'gallimimus', 'butterflies', 'lava', 'compsognathus', 'mammals', 'deinosuchus', 'fireflies',
-    'perch',
-    'beanie', 'sunflowers', 'snorkel', 'tugrope', 'fountain', 'firehelmet', 'sombrero', 'train', 'swimring', 'minivolcano', 'unicorn'];
+  // new gift does not need a line here; refresh it now and then by copying LINK_IDS (last: 30 Dec 2026, the games' prizes).
+  const PINNED = [null, 'en', 'nl', 'egg', 'gift', 'party', 'valley', 'beach', 'snow', 'desert', 'trex',
+    'triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'parasaurolophus', 'velociraptor', 'spinosaurus',
+    'look', 'cowboy', 'flowerbed', 'trampoline', 'shades', 'pinwheel', 'scarf', 'crown', 'stick', 'mushrooms',
+    'flower', 'medal', 'tophat', 'sandcastle', 'stars', 'snowman', 'cap', 'flowers', 'rainbow', 'propeller',
+    'pirate', 'glasses', 'bow', 'binocs', 'balloons', 'nest', 'pond', 'tree', 'ferns', 'sunrock', 'mud', 'roarrock',
+    'grass', 'log', 'ball', 'bubbles', 'music', 'pteranodon', 'dragonfly', 'volcano', 'moon', 'turtle', 'longnecks',
+    'archaeopteryx', 'lizard', 'plesiosaur', 'snail', 'ammonite', 'mammal', 'shootingstar', 'cape', 'lanterns',
+    'chef', 'fossil', 'hearts', 'swing', 'viking', 'waterfall', 'wings', 'hedge', 'frisbee', 'drum', 'jump', 'flop',
+    'roll', 'wizard', 'birdbath', 'bellcollar', 'kite', 'windmill', 'bunnyears', 'tent', 'headphones', 'bowtie',
+    'quetzalcoatlus', 'geyser', 'gallimimus', 'butterflies', 'lava', 'compsognathus', 'mammals', 'deinosuchus',
+    'fireflies', 'perch', 'beanie', 'sunflowers', 'snorkel', 'tugrope', 'fountain', 'firehelmet', 'sombrero',
+    'train', 'swimring', 'minivolcano', 'unicorn', 'pachycephalosaurus', 'iguanodon', 'bonkstone', 'cones',
+    'bigball', 'sandpit', 'seesaw', 'santahat', 'xmastree', 'chickhat', 'pumpkin', 'holiday', 'oliebollen',
+    'newyearhat', 'kingstar', 'jesterhat', 'heartboppers', 'palmstick', 'orangecrown', 'dutchflag', 'tulips',
+    'picnic', 'panhat', 'pentecostcrown', 'tie', 'bunting', 'fancyhat', 'petcake', 'lampion', 'mitre', 'shoe',
+    'crescentlantern', 'sweets', 'diyas', 'jungle', 'duckhat', 'sprinkler', 'rocket', 'mask', 'slide', 'balloon',
+    'crystals', 'hulahoop', 'umbrellahat', 'cactus', 'clownnose', 'allosaurus', 'styracosaurus', 'diplodocus',
+    'corythosaurus', 'bone', 'stump', 'leafpile', 'blossom', 'microraptor', 'mosasaur', 'rhamphorhynchus',
+    'pachyrhinosaurus', 'dimetrodon', 'hotairballoon', 'backpack', 'conch', 'bowling', 'toadstool', 'carousel',
+    'moustache', 'lighthouse', 'fairylights', 'hardhat', 'ballpit', 'digger', 'dilophosaurus', 'therizinosaurus',
+    'stones', 'fruittree', 'skigoggles', 'island', 'tutu', 'treasure', 'knight', 'snowglobe', 'memory', 'whois',
+    'hideseek', 'tictactoe', 'jigsaw', 'spotdiff', 'song', 'fourrow', 'starmedal', 'magnifier', 'peekbush',
+    'xocrown', 'puzzlerug', 'spectacles', 'belltree', 'fourtower'];
   check(same(LINK_IDS.slice(0, PINNED.length), PINNED), 'LINK_IDS changed: a name may only be added at the end (old links would open wrong)');
   check(new Set(LINK_IDS).size === LINK_IDS.length, 'LINK_IDS has a name twice');
   // everything that can be unlocked, hatched or found has a number in the link (else it travels as a longer name)

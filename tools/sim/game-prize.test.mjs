@@ -98,7 +98,7 @@ if (ON(2)) {
   const rows = [];
   for (const seed of seeds(2)) {
     const H = await park(seed, { memory: PRIZE_AT - 1 }), { G } = H, T = G.table, S = G.save, a = dino(G, 1), r = { seed };
-    const rw = spy(G, 'reward'), stars0 = S.stars, before = a.data.outfit.neck ?? null;
+    const rw = spy(G, 'reward'), gx = spy(G, '_addXp'), stars0 = S.stars, before = a.data.outfit.neck ?? null;
     r.played = memory(H);
     r.n = W(G, 'memory'); r.his = S.unlocked.includes('starmedal'); r.fresh = (S.fresh ?? []).includes('starmedal');
     const disk = stored(H); r.stored = !!disk?.unlocked?.includes('starmedal') && disk?.games?.well?.memory === PRIZE_AT; // (stored when decided)
@@ -110,13 +110,15 @@ if (ON(2)) {
     // (worn; the dress-up tile twinkles, new in there; the box gone)
     r.under = m.under; r.worn = a.data.outfit.neck; r.owned = G.outfitsOwned.includes('starmedal'); r.tile = G.hud.cats.dress.classList.contains('new'); r.gone = !G.hud.root.querySelector('.prizebox:not([data-step="gone"])');
     r.rewards = rw.calls.map((c) => c[1]).join(' '); r.stars = S.stars - stars0; rw.off();
+    // (no growth of its own: every growth in the game and its prize's show is the game's own pay, one call in its reward)
+    r.grew = gx.calls.length; gx.off();
     // a second ten (in a later visit: one a visit would hide it): nothing new
     G.closeTable(); G.openTable(a, 'park'); await atMenu(H);
     S.games.well.memory = 2 * PRIZE_AT - 1;
     const u0 = S.unlocked.length;
     r.again = memory(H); r.n2 = W(G, 'memory'); H.step(PRIZE_LAND + 0.5); r.box2 = G.prizeBox.state; r.u = S.unlocked.length - u0;
     r.ok = r.played && r.n === PRIZE_AT && r.his && r.fresh && r.stored && r.wait === 'wait' && r.worn0 === before && r.landed === 'box' && r.el && r.waits === 'box' && r.self === 'open' && r.pic
-      && m.ok && !r.under && r.worn === 'starmedal' && r.owned && r.tile && r.gone && r.rewards === 'game' && r.stars === 1 && r.again && r.n2 === 2 * PRIZE_AT && !r.box2 && r.u === 0;
+      && m.ok && !r.under && r.worn === 'starmedal' && r.owned && r.tile && r.gone && r.rewards === 'game' && r.stars === 1 && r.grew === 1 && r.again && r.n2 === 2 * PRIZE_AT && !r.box2 && r.u === 0;
     rows.push(r);
     // a reload keeps the count and the prize
     const H2 = await makeGame({ save: stored(H), seed, w: 1000, h: 640 });
