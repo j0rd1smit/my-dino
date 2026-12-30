@@ -1,4 +1,4 @@
-// Connect four (#177, the games lab): the rules and the dinosaur's moves, no drawing (not yet in tools/opponent-sim.mjs: measured by hand, notes/games/README.md).
+// Connect four (#177, the games lab): the rules and the dinosaur's moves, no drawing (against simulated children: tools/sim/connect4-opponent.test.mjs).
 // A board of 7 columns × 6 rows, b[r * 7 + c], row 0 at the bottom; null, 0 (him) or 1 (the dinosaur).
 // It goes easy like tic-tac-toe (opponent.js: the same record and steps): at skill s it takes a win (0.05 + 0.85·s), blocks
 // his four (0.85·s; softer than tic-tac-toe: a long board gives it more chances, and at 0.3 + 0.6·s a child tapping at

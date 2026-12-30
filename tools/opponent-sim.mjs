@@ -4,6 +4,7 @@
 // else plays at random (a child who never sees a line is left out: he knows the game, owner). Each plays 30 adaptive games, 400 runs. Checks: the first three games are mostly his; his share
 // over games 11–30 (a draw counted half) lands near two in three for every child; s never leaves its bounds; memory: under
 // 3 % of his games are lost with no pair at all. Plain wins, draws and losses are printed too.
+// (Connect four's dinosaur has the same checks in tools/sim/connect4-opponent.test.mjs: about 15 s, too slow for check.)
 import * as O from '../src/dino/opponent.js';
 
 function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
