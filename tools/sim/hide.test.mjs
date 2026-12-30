@@ -595,17 +595,22 @@ if (ON(6)) {
         for (let i = 0; i < 10; i++) { g.findT = 0; step(0.1); } // (no hint of the ladder meanwhile: nobody walks to a cover)
         const before = open.map((x) => shareOf(G, x.a)), t = open[0];
         g._found(t);
-        for (let i = 0; i < 80 && (i < 20 || t.a.target); i++) { g.findT = 0; step(0.1); } // (home to the row, at rest)
+        let boo = 0; // (its "boo!" at its hiding place, the second before it sets off home: up on its feet, never lying)
+        for (let i = 0; i < 80 && (i < 20 || t.a.target); i++) { g.findT = 0; step(0.1); if (i < 10 && !t.left && t.a.model.pose.crouch > 0.5) boo++; } // (home to the row, at rest)
         for (let i = 0; i < 10; i++) { g.findT = 0; step(0.1); }
         const rest = open.slice(1), worst = Math.min(...rest.map((x) => { const b = before[open.indexOf(x)]; return b > 0.02 ? shareOf(G, x.a) / b : 1; }));
-        r.finds.push({ who: t.a.data.sp, low: !!g.hiders.find((x) => x.a === t.a)?.low, crouch: +t.a.model.pose.crouch.toFixed(2), worst: +worst.toFixed(2) });
+        // every found one at rest lies down just while it would stand in front of one still hidden: the rule asked afresh
+        // agrees with what it does (one laid down for nothing, or never let up once that one is found, does not)
+        const odd = g.hiders.filter((x) => x.found && x.left && !x.a.target && !!x.low !== g._blocks(x.a, x.a.pos)).map((x) => x.a.data.sp);
+        r.finds.push({ who: t.a.data.sp, low: !!t.low, crouch: +t.a.model.pose.crouch.toFixed(2), worst: +worst.toFixed(2), boo, odd, lying: g.hiders.filter((x) => x.found && x.low).length });
       }
       rowsF.push(r);
     }
     const all = rowsF.flatMap((r) => r.finds ?? []);
-    check('hide and seek: the found ones in the row at the front hide none of the ones still hidden (each keeps at least 0.6 of what showed before the find; one that would stand in front of one lies down there; #212)',
-      rowsF.every((r) => !r.failed) && all.length >= 10 && all.every((f) => f.worst >= 0.6) && all.some((f) => f.low && f.crouch === 1) && all.every((f) => !f.low || f.crouch === 1),
-      { bad: all.filter((f) => f.worst < 0.6), low: all.filter((f) => f.low).length, of: all.length, rows: rowsF.map((r) => r.failed ? r : `${r.seed}${r.four ? '+4' : ''}: ` + r.finds.map((f) => `${f.who}${f.low ? '↓' : ''} ${f.worst}`).join(', ')) });
+    check('hide and seek: the found ones in the row at the front hide none of the ones still hidden (each keeps at least 0.6 of what showed before the find; one that would stand in front of one lies down there, and only that one, and gets up again; never during its "boo!" at its hiding place; #212)',
+      rowsF.every((r) => !r.failed) && all.length >= 10 && all.every((f) => f.worst >= 0.6) && all.some((f) => f.low && f.crouch === 1)
+        && all.every((f) => f.boo === 0 && f.odd.length === 0) && all.filter((f) => f.low).length <= 0.6 * all.length,
+      { bad: all.filter((f) => f.worst < 0.6 || f.boo || f.odd.length), low: all.filter((f) => f.low).length, of: all.length, rows: rowsF.map((r) => r.failed ? r : `${r.seed}${r.four ? '+4' : ''}: ` + r.finds.map((f) => `${f.who}${f.low ? '↓' : ''} ${f.worst}`).join(', ')) });
   }
 }
 
@@ -830,13 +835,20 @@ if (ON(9)) {
       H.settle(); step(0.5); setRung(G, 2);
       if (!(await start(H))) { rowsD.push({ seed, failed: true }); continue; }
       const g = P(G), behind = g.hiders.filter((x) => !x.found && x.spot?.src === 'decor');
-      resize(H, 768, 1024); step(2.5);
+      resize(H, 768, 1024); step(0.2);
+      // (a fifth of a second after the turn: each decoration already where it stops, not easing there (the slide ends by
+      // itself well before 2.5 s, so measured then it says nothing))
+      const decOf = (x) => (x.spot?.obj ? G.decor.list.find((it) => it.obj === x.spot.obj) : null);
+      const slid = new Map(behind.map((x) => { const d = decOf(x); return [x, d ? +d.obj.position.distanceTo(d.pos).toFixed(2) : null]; }));
+      step(2.3);
       for (const x of behind) {
-        const m = M.measure(G, x.a.model.group, 256), now = m.vis / Math.max(1, m.total), d = x.spot?.obj ? G.decor.list.find((it) => it.obj === x.spot.obj) : null;
-        rowsD.push({ seed, sp: x.a.data.sp, placed: !!x.place, f: x.place ? +x.place.f.toFixed(3) : null, now: +now.toFixed(3), slide: d ? +d.obj.position.distanceTo(d.pos).toFixed(2) : null, spot: x.spot ? +Math.hypot(x.spot.pos.x - (d?.pos.x ?? x.spot.pos.x), x.spot.pos.z - (d?.pos.z ?? x.spot.pos.z)).toFixed(2) : null });
+        const m = M.measure(G, x.a.model.group, 256), now = m.vis / Math.max(1, m.total), d = decOf(x);
+        rowsD.push({ seed, sp: x.a.data.sp, placed: !!x.place, f: x.place ? +x.place.f.toFixed(3) : null, now: +now.toFixed(3), slide: slid.get(x), spot: x.spot ? +Math.hypot(x.spot.pos.x - (d?.pos.x ?? x.spot.pos.x), x.spot.pos.z - (d?.pos.z ?? x.spot.pos.z)).toFixed(2) : null });
       }
     }
-    const okD = (r) => r.placed && r.now <= Math.max(1.5 * r.f, r.f + 0.06) && (r.slide == null || r.slide < 0.05);
+    // (shows about what its record says: not more, and not hidden whole by a placing gone wrong (0.6: the camera's sway
+    // moves a share kept at 0.50 between 0.37 and 0.53); its spot where its decoration stands now)
+    const okD = (r) => r.placed && r.now <= Math.max(1.5 * r.f, r.f + 0.06) && r.now >= 0.6 * r.f && (r.slide == null || r.slide < 0.05) && (r.spot == null || r.spot < 0.3);
     check('hide and seek: the screen turns while he seeks in a park with decorations: one hidden behind a decoration ends up hidden as its record says (its cover where it stops, not on its slide there; #210\'s third review)',
       rowsD.filter((r) => !r.failed).length >= 2 && rowsD.every((r) => !r.failed && okD(r)), { bad: rowsD.filter((r) => r.failed || !okD(r)), rows: rowsD });
   }

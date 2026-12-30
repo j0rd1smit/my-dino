@@ -74,11 +74,17 @@ the measuring and the game). Tests: `tools/sim/hide.test.mjs` (the rules in node
   With no free side (all four would stand in front of a hider still hidden: `sniffBlocked`) it sniffs where it stands,
   as it stands, its head turned to the hider (#210: turned round, a grown brachiosaurus took 0.08 more of another's
   share). **The found ones' row** at the front lies low where it would stand in front of a hider still hidden: one found,
-  at rest (the helper too, standing still), lies down while `_blocks` (the helper's rule, with its standing height) says
-  it would hide one, and gets up once that one is found (#212: a T-rex standing in the row hid the last hider whole, 0.19
-  of it showing before; a brachiosaurus took 0.1 of a stegosaurus's 0.2; 2 of 32 node parks, both caught by the rule,
-  which also lays down about a fifth of the finds that would have done no harm). Node part 6: after each find every
-  hider still hidden keeps at least 0.6 of what showed (six parks, the worst 0.88).
+  once it has set off home (`h.left`) and stands still (in the row, or the helper where its walk ends), lies down while
+  `_blocks` (the helper's rule, with its standing height) says it would hide one, and gets up once that one is found
+  (#212: a T-rex standing in the row hid the last hider whole, 0.19 of it showing before; a brachiosaurus took 0.1 of a
+  stegosaurus's 0.2; 2 of 32 node parks, both caught by the rule, which also lays down about a fifth of the finds that
+  would have done no harm). Never during its "boo!" at its hiding place: the first version asked the rule there too, and
+  a found brachiosaurus lay flat behind its cover all through its hop (4 of 30 finds in a review's probe), the find's
+  answer to his tap a second late. While it walks the rule is not asked, and where a walk ends it is asked at once, not
+  half a second later. Node part 6: after each find every hider still hidden keeps at least 0.6 of what showed (six
+  parks, the worst 0.88); none lies during its boo; every found one at rest lies down exactly when the rule asked afresh
+  says so (none laid down for nothing, none left down once that one is found); at most 0.6 of the finds lie down (6 of
+  15).
   Found in the second before the helper sets off: it does not go (it would sniff an empty cover).
   A hider with no cover at all (a park with no spot, never seen) lies in plain sight and its rustle is only the
   helper's look; a cover still wiggling when night ends the game gets its own size and lean back.
@@ -330,9 +336,13 @@ again (node part 9 checks the order), and the recheck sees the true 0.50; the 0.
 had when the round began. Behind a decoration, 6 of 6 hiders were kept or placed while it still moved and showed
 0.32–0.99 of themselves 2.5 s later (their records about 0.19), and the rustle wiggled a cover far away. Now `_resized`
 puts the decorations where they stop (`decor.layout(true)`), takes every decoration's and toy's spot again from its box
-(`boxSpot`, the same rule as `parkSpots`), and counts a hider whose cover moved more than 0.2 m as lost, so it is placed
-again behind the cover where it now stands (node part 9, three parks with seven decorations: each ends up about as its
-record says).
+(`boxSpot`, the box rule `parkSpots` uses; its in-view filter is not asked again, so a spot the turn took out of view
+stays a spot, and its hider, lost, is placed again), and counts a hider whose cover moved more than 0.2 m as lost, so it
+is placed again behind the cover where it now stands (node part 9, three parks with seven decorations, measured a fifth
+of a second after the turn for the slide and 2.5 s after it for the rest: each decoration already still, each spot
+within 0.3 m of its decoration, each hider showing between 0.6 and 1.5 times its record).
+A turn the browser reports as several sizes (iOS late, the address bar) runs `_resized` once for each: each resets the
+two re-placements, but only a lost hider is placed again, so at most a few more re-placements, never a loop.
 Lost comes before "shows more" in the dark; and one whose two re-placements are used up keeps its place and its record,
 not what shows of the sliver, which says nothing of how hard it is (#210's second review: the ladder and the helper took
 it for an easy one).

@@ -2931,4 +2931,8 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **Measure a "small" bug over many parks before you size it.** #212 was filed from one park as "a little harder"
   (0.25 → 0.15 of a hider). A probe over 32 parks found one where a found T-rex in the row hid the last hider whole.
   The same probe then showed the fix (lying down where the helper's own rule says it would stand in front) works in
-  all 32, and that the rule's false alarms cost nothing (it lays down a few that did no harm).
+  all 32, and that its false alarms in the row cost nothing (it lays down a few that did no harm). But it was also asked
+  during the found one's "boo!" at its hiding place, where a false alarm costs the find's whole answer (a brachiosaurus
+  lay flat behind its cover all through its hop): the probe measured only the row, so it saw only the row. Ask what
+  every moment the new rule runs in costs, not only the moment it was made for; and a check that reads back the pose
+  target the rule itself writes cannot fail: compare what it does with the rule asked afresh.

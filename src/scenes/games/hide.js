@@ -677,13 +677,17 @@ export class HideSeek {
       // _peekUnderX, measures it with its tail down (#210; a probe of 72 hiders found none under it either way))
       if (h.lift > 0) { if (!(a.emote && (a.emoteName === 'peekout' || a.emoteName === 'peekwave'))) P.tailLift = 1; h.lift -= dt; }
       if (h.wag > 0) h.wag -= dt;
-    } else if (h?.found && this.phase === 'seek' && !a.target) {
+    } else if (h?.found && this.phase === 'seek') {
       // one found, at rest in the row at the front (or the helper standing still): it lies down there while, standing, it
       // would stand in front of a hider still hidden (the helper's own rule, _blocks, with its standing height, so lying
       // down does not make it stand up again), and gets up once that one is found (#212: a T-rex in the row hid the
-      // last hider whole, 0.19 of it showing before; a brachiosaurus took 0.1 of a stegosaurus's 0.2)
-      if ((h.lowT = (h.lowT ?? 0) - dt) <= 0) { h.lowT = 0.5; h.low = this._blocks(a, a.pos); }
-      if (h.low) P.crouch = 1;
+      // last hider whole, 0.19 of it showing before; a brachiosaurus took 0.1 of a stegosaurus's 0.2). Not during its
+      // "boo!" at its hiding place (h.left: it has set off home; a review saw a helper lie flat behind its cover all
+      // through the hop), and decided afresh where a walk ends, not by a decision taken where it set off
+      if (a.target || !h.left) { h.low = false; h.lowT = 0; } else {
+        if ((h.lowT = (h.lowT ?? 0) - dt) <= 0) { h.lowT = 0.5; h.low = this._blocks(a, a.pos); }
+        if (h.low) P.crouch = 1;
+      }
     }
   }
 
@@ -916,6 +920,7 @@ export class HideSeek {
     const slot = this.found - 1, first = !this.helper;
     if (first) this.helper = a; // (the first one found helps him look for the others)
     this._after(1.1, () => { // and home to the front
+      h.left = true; // (from here on the row's rule may lay it down where it stands still, _pose: not during the boo)
       a.goTo(this._homeAt(slot), { run: true, arrive: 0.35, then: () => { a.faceCamera(); a.play('giggle', true); } });
     });
     this._drawHud();
