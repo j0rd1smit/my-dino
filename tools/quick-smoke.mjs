@@ -8,6 +8,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 
 const T0 = Date.now();
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
+await (await import('./smoke-lib.mjs')).sameCheckout(base); // (not another worktree's server on the port)
 const query = '?autostart=1&q=1&fast=8&nosw=1&still=0'; // (still=0: the steps poke the game from the console, which is no touch: #64)
 const errors = [];
 let lastCheck = '(start)', stepT = Date.now();

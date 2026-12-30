@@ -8,6 +8,25 @@
 // time: when the game seconds are spent, the rest of `ms` is an ordinary poll.
 //   notes/learnings.md, "Writing smoke steps"
 
+/**
+ * A local server must serve this checkout. A server left running from another worktree on the same port answered, the
+ * new one could not listen, and the suite tested that worktree's files (30 Dec 2026: two full runs passed on the wrong
+ * code). A few files compared byte for byte; a remote BASE is not checked. Exits the run when they differ.
+ */
+export async function sameCheckout(base) {
+  if (!/\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(base)) return;
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['index.html', 'src/game.js', 'src/scenes/table.js', 'src/dino/actor.js']) {
+    const here = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+    let served = null;
+    try { served = await (await fetch(`${base}/${f}`)).text(); } catch { /* (no server: the first page load says so) */ return; }
+    if (served !== here) {
+      console.log(`FAIL  the server at ${base} does not serve this checkout (${f} differs): another server holds the port (a worktree's?). Stop it, or set BASE.`);
+      process.exit(2);
+    }
+  }
+}
+
 /** Added to every game address in the suite. ?calm= is chosen per page (see testflags.js). */
 export const TEST_FLAGS = '&seed=1&fixed=1';
 

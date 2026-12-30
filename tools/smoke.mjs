@@ -22,11 +22,12 @@ import { timerSteps } from './smoke-timers.mjs';
 import { recordSaid, runVoice } from './smoke-voice.mjs';
 import { placesSteps } from './smoke-places.mjs';
 import { coachSteps } from './smoke-coach.mjs';
-import { gameWait, advance, sections, timedOut, timedCheck, finishRun } from './smoke-lib.mjs';
+import { gameWait, advance, sections, timedOut, timedCheck, finishRun, sameCheckout } from './smoke-lib.mjs';
 /** One album card a species (the album shows every species, met or not). */
 const N_SPECIES = (await import('../src/dino/species.js')).SPECIES_IDS.length;
 
 const base = (process.env.BASE || 'http://localhost:8123').replace(/\/$/, '');
+await sameCheckout(base); // (not another worktree's server on the port)
 // (still=0: time does not stand still after a minute without a touch, #64 – most steps poke the game from the
 // console, not with a finger. The step about it switches it on again.)
 const query = `?autostart=1&q=1&seed=1&fixed=1&calm=weather,games&fast=8&still=0${process.env.SW === '1' ? '' : '&nosw=1'}`;
