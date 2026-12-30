@@ -381,6 +381,6 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
       rows.push({ seed, knows, t: +(G.time - t0).toFixed(1), phase: phase(T), how: g?.how ?? null, tries: g?.tries, misses: g?.misses, why: T.state.lastSig?.why ?? null, err: T.state.lastSig?.err });
     }
   }
-  check('copy the song: a child who knows the song, wrong at every turn on a rung too hard for him, ends kindly after three misses (no tries); a first-timer wrong at every turn has 8 tries, then three misses end the game kindly; only the misses count against his level, all of them for the hit-rate sign',
-    rows.every((x) => !x.missing && x.phase === 'end' && x.how === 'kind' && x.misses === 3 && x.err === 3 && (x.knows ? x.tries === 0 && x.t < 60 : x.tries === 8 && x.why?.includes('chance'))), rows);
+  check('copy the song: a child who knows the song, wrong at every turn on a rung too hard for him, ends kindly after three misses (no tries); a first-timer wrong at every turn has 8 tries, then his next miss ends the game kindly (9 head shakes at most, never 11: the third review); only the misses count against his level, all of them for the hit-rate sign',
+    rows.every((x) => !x.missing && x.phase === 'end' && x.how === 'kind' && (x.knows ? x.misses === 3 && x.err === 3 && x.tries === 0 && x.t < 60 : x.misses === 1 && x.err === 1 && x.tries === 8 && x.why?.includes('chance'))), rows);
 }

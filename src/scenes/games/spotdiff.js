@@ -161,7 +161,8 @@ export default {
       p.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         const r = p.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-        T.tap(e, () => { if (T.busy) return; T.game.coach?.hide('spot'); tapAt(T, k, x, y); }); // (a palm finds none: table.js tap(), #193; he taps: the hand goes)
+        T.tap(e, () => { if (T.busy) { if (!T.g?.over) T.game.audio.sfx('boop', { gain: 0.15 }); return; } T.game.coach?.hide('spot'); // (while the friend's footprint is on its way: a soft boop, every tap answers; the third review of #192)
+        tapAt(T, k, x, y); }); // (a palm finds none: table.js tap(), #193; he taps: the hand goes)
       });
       T.board.append(p);
       return p;

@@ -122,7 +122,7 @@ function right(T) {
   if (g.tunesDone >= TUNES) { T.after(0.6, () => done(T, 'all')); return; } // (the table's cheer and hop, then the dance on his tune)
   T.after(0.45, () => { T.game.audio.sfx('twinkle'); T.lookAtHim(); A?.play(['cheer', 'hop'][(g.tunesDone - 1) % 2], true); });
   g.tune.forEach((n, k) => T.after(0.6 + k * 0.22, () => sing(T, n, 0.18)));
-  T.after(Math.max(2.3, 0.9 + g.tune.length * 0.22), () => { g.tune.push(nextNote(T, g.tune, g.stones.length)); g.replays = 0; g.tuneMisses = 0; play(T); });
+  T.after(Math.max(2.3, 0.9 + g.tune.length * 0.22), () => { g.tune.push(nextNote(T, g.tune, g.stones.length)); g.replays = 0; play(T); });
 }
 
 /**
@@ -135,16 +135,16 @@ function right(T) {
  * random tapper's hit rate), tries too, but only a miss counts against his level.
  */
 function wrong(T, i) {
-  const g = T.g, A = T.actor, s = g.stones[i], n = g.replays, m = g.tuneMisses ?? 0; // (m: this tune's misses before this one; its tries are not, the review of #195)
+  const g = T.g, A = T.actor, s = g.stones[i], n = g.replays; // (this tune's wrong notes before this one, his tries too: after the 8 tries the next miss ends it kindly, never 3 more head shakes; the third review of #195)
   const counts = g.tunesDone > 0 || g.tries >= TRIES || !!T.game.coach?.learned('song');
   g.phase = 'again'; T.busy = true;
   T.wrong(counts ? 'wrong' : 'try'); // (a try: only for the table's random-tapping hit rate, never against his level)
-  if (counts) { g.misses++; g.tuneMisses = m + 1; } else g.tries++;
+  if (counts) g.misses++; else g.tries++;
   s.classList.remove('miss'); void s.offsetWidth; s.classList.add('miss');
   T.after(0.6, () => s.classList.remove('miss'));
   log(T, counts ? 'miss' : 'try');
   T.after(0.1, () => { T.game.audio.sfx('wahwah'); log(T, 'wahwah'); });
-  if (counts && m >= REPLAYS) { T.after(0.4, () => { A?.play('tilt', true); log(T, 'tilt'); }); T.after(1.5, () => done(T, 'kind')); return; }
+  if (counts && n >= REPLAYS) { T.after(0.4, () => { A?.play('tilt', true); log(T, 'tilt'); }); T.after(1.5, () => done(T, 'kind')); return; }
   const shake = n === 0 ? 'headshake' : 'headshake2', sd = n === 0 ? 1.2 : 0.8;
   T.after(0.25, () => { A?.play(shake, true); log(T, shake); });
   T.after(0.25 + sd, () => { T.lookAtHim(); A?.play('listen', true); log(T, 'listen'); });
@@ -241,7 +241,7 @@ export default {
 
   start(T) {
     const rung = Math.max(0, Math.min(LADDER.length - 1, T.rung ?? 0)), [n, L] = LADDER[rung];
-    const g = { id: ++games, rung, set: SETS[n], tune: [], pos: 0, phase: 'tune', tunesDone: 0, replays: 0, tuneMisses: 0, misses: 0, tries: 0, taps: 0, done: false, litN: [], picked: [], playN: 0, log: [] };
+    const g = { id: ++games, rung, set: SETS[n], tune: [], pos: 0, phase: 'tune', tunesDone: 0, replays: 0, misses: 0, tries: 0, taps: 0, done: false, litN: [], picked: [], playN: 0, log: [] };
     for (let k = 0; k < L; k++) g.tune.push(nextNote(T, g.tune, n));
     g.stones = g.set.map((si, i) => {
       const [c, , sym, sc] = STONES[si];

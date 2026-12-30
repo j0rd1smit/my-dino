@@ -8,6 +8,9 @@ import { check } from './t.mjs';
 import { useSoftPixels, softMeasure, softBuf } from './lib-hide.mjs';
 import { resize } from './lib-story.mjs';
 import * as THREE from '../../src/three.js';
+// (a dinosaur's box as it is posed now: three keeps a skinned mesh's box from its first measuring, whatever the pose was
+// then, and every box here measured that stale one: the review of #190)
+const freshBox = (o) => { o.traverse((m) => { if (m.isSkinnedMesh) m.boundingBox = null; }); return new THREE.Box3().setFromObject(o); };
 hushConsole();
 // (the games' modules load on the wall clock while the first game of the file steps the game: on a busy machine more
 // frames passed before the table's menu came, so the parks differed from run to run and a check failed 1 run in 10.
@@ -556,7 +559,7 @@ if (ON(7)) {
       const g = P(G), st = M.stripRect(G), a = g.hiders.find((x) => x.a.data.sp === 'stegosaurus')?.a, C = G.camera;
       const fw = new THREE.Vector3(); C.getWorldDirection(fw); fw.y = 0; fw.normalize();
       const rt = new THREE.Vector3(-fw.z, 0, fw.x); // (to the right on the picture)
-      const box = () => { a.model.group.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(a.model.group), vs = [];
+      const box = () => { a.model.group.updateMatrixWorld(true); const bb = freshBox(a.model.group), vs = [];
         for (let i = 0; i < 8; i++) vs.push(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).project(C));
         return { x0: Math.min(...vs.map((v) => v.x)), x1: Math.max(...vs.map((v) => v.x)), y0: Math.min(...vs.map((v) => v.y)), y1: Math.max(...vs.map((v) => v.y)) }; };
       const D = 7, side = Math.atan2(-fw.x, -fw.z) + Math.PI / 2;
@@ -607,7 +610,7 @@ if (ON(8)) {
     // (12 m out, its middle about two thirds of the way to the right edge, lifted until its top is in the ✕'s rows: under the ✕
     // with its middle on the picture, so only the ✕ rule can say so)
     const p = C.localToWorld(new V3(Math.tan(THREE.MathUtils.degToRad(C.fov / 2)) * C.aspect * 0.65 * 12, 0, -12)); p.y = 0;
-    const box = () => { a.model.group.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(a.model.group), vs = [];
+    const box = () => { a.model.group.updateMatrixWorld(true); const bb = freshBox(a.model.group), vs = [];
       for (let i = 0; i < 8; i++) vs.push(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).project(C));
       return { mx: vs.reduce((m, v) => m + v.x, 0) / 8, x1: Math.max(...vs.map((v) => v.x)), y1: Math.max(...vs.map((v) => v.y)) }; };
     let up = 0, b2 = null;
@@ -685,7 +688,7 @@ if (ON(9)) {
     step(2.5); // (the camera on the new view, as it would have settled by itself; one hider a frame measured again)
     const xr = cssX(w2, h2), C = G.camera;
     r.hiders = g.hiders.filter((x) => !x.found).map((x) => {
-      const bb = new THREE.Box3().setFromObject(x.a.model.group), vs = [];
+      const bb = freshBox(x.a.model.group), vs = [];
       for (let i = 0; i < 8; i++) vs.push(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).project(C));
       const mx = vs.reduce((m, v) => m + v.x, 0) / 8, my = vs.reduce((m, v) => m + v.y, 0) / 8;
       return { id: x.a.data.id, mx: +mx.toFixed(2), my: +my.toFixed(2), underX: vs.some((v) => v.z < 1 && v.x > xr.x0 && v.y > xr.y0), vis: softMeasure(G, x.a.model.group).vis, placed: !!x.place };
@@ -706,7 +709,9 @@ if (ON(9)) {
 // ------------------------------------------------------------------- 10. back inside the fence at walking pace (#183)
 // The ✕ mid-round: whoever hid outside the fence walks back in. One hidden farther out than the fence lets a dinosaur
 // come back from (WATCH_OUT) was let go out there and the fence slid it in, at 4½ times walking speed (18 in one park).
-// From the ✕ to 12 s after the game let them go: nobody faster than 1.6 times its walking speed (a hop when stuck aside).
+// From the ✕ to 3 s after the game let them go: nobody moves more than 0.6 times its walking speed faster than its own
+// legs carry it (a.speed; a hop when stuck aside is left out). The slide and the shove both came in the first second;
+// later, free again, two passing each other get the park's usual personal-space nudge (up to 0.6, seen 5 to 8 s after).
 if (ON(10)) {
   const rows = [];
   for (const seed of [1, 2, 3, 5]) {
@@ -714,20 +719,22 @@ if (ON(10)) {
     setRung(G, 1);
     if (!(await start(H))) { rows.push({ seed, failed: true }); continue; }
     const g = P(G), hs = [...g.touched], last = hs.map((a) => a.pos.clone());
-    const r = { seed, out: hs.map((a) => +G.world.clamp(a.pos.clone(), 0).distanceTo(a.pos).toFixed(1)), max: hs.map(() => 0) };
+    const r = { seed, out: hs.map((a) => +G.world.clamp(a.pos.clone(), 0).distanceTo(a.pos).toFixed(1)), max: hs.map(() => 0), slide: hs.map(() => 0) };
     G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })); G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerup', { bubbles: true, pointerId: 7 }));
     let gone = null;
-    for (let k = 0; k < 60 * 30 && (gone == null || k < gone + 60 * 12); k++) {
+    for (let k = 0; k < 60 * 30 && (gone == null || k < gone + 60 * 3); k++) {
       const u0 = g.unstuck ?? 0; step(1 / 60);
       if (gone == null && !G.parkGame) gone = k;
       const hop = (g.unstuck ?? 0) !== u0;
-      hs.forEach((a, i) => { const v = a.pos.distanceTo(last[i]) * 60 / a.walkSpeed; last[i].copy(a.pos); if (!hop) r.max[i] = Math.max(r.max[i], +v.toFixed(2)); });
+      // (a slide or a shove: moving faster than its own legs carry it, a.speed; once let go it may trot on its own legs, as
+      // one did 5 s after on SEED=10, which the old measure of plain speed called a slide)
+      hs.forEach((a, i) => { const d = a.pos.distanceTo(last[i]) * 60, v = d / a.walkSpeed, sl = (d - Math.abs(a.speed ?? 0)) / a.walkSpeed; last[i].copy(a.pos); if (!hop) { r.max[i] = Math.max(r.max[i], +v.toFixed(2)); r.slide[i] = Math.max(r.slide[i], +sl.toFixed(2)); } });
     }
     r.let = gone != null; r.inside = hs.every((a) => inFence(G, a.pos, 0.3));
-    r.ok = r.let && r.inside && r.max.every((v) => v <= 1.6);
+    r.ok = r.let && r.inside && r.slide.every((v) => v <= 0.6);
     rows.push(r);
   }
-  check('hide and seek: the ✕ mid-round: whoever hid outside the fence walks back in at walking pace (none slides in faster than 1.6 times its walking speed, also one hidden far out) and all are inside the fence after',
+  check('hide and seek: the ✕ mid-round: whoever hid outside the fence walks back in on its own legs (none slides or is shoved: never more than 0.6 times its walking speed faster than its legs carry it, also one hidden far out) and all are inside the fence after',
     rows.every((r) => r.ok) && (BASE > 0 || rows.some((r) => r.out.some((d) => d > 2.6))), { bad: rows.filter((r) => !r.ok), far: rows.map((r) => r.out) }); // (the gate's parks have one far out: 5.8 m in park 3; moved by SEED they need not)
 }
 
@@ -783,7 +790,7 @@ if (ON(12)) {
       open.forEach((x, i) => {
         if (x.a.emoteName !== 'peekwave' || !x.a.emote) return;
         const o = r.hiders[i]; o.n++;
-        const bb = new THREE.Box3().setFromObject(x.a.model.group);
+        const bb = freshBox(x.a.model.group);
         for (let j = 0; j < 8; j++) { const v = new THREE.Vector3(j & 1 ? bb.max.x : bb.min.x, j & 2 ? bb.max.y : bb.min.y, j & 4 ? bb.max.z : bb.min.z).project(C); o.x1 = Math.max(o.x1 ?? -9, +v.x.toFixed(2)); o.y1 = Math.max(o.y1 ?? -9, +v.y.toFixed(2)); if (v.z < 1 && v.x > xr.x0 && v.y > xr.y0) { o.under++; break; } }
       });
     }

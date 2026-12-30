@@ -2848,8 +2848,17 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   card (a sure miss) while its last rung turned the partner; tic-tac-toe pointed at one square and set his mark on
   another (a fresh random pick). Test the ladder mid-turn and mid-game, not only on a fresh board.
 - **A check with a pose is not the animation.** The hide-and-seek placement checked the peek with the crouch alone;
-  the real peek also turns the head up to him and waves an arm or nods, and the T. rex reached under a big ✕. Measure
-  the pose the emote plays, over a whole swing of anything that oscillates.
+  the real peek also turns the head up to him and waves an arm or nods. Measure the pose the emote plays, over a whole
+  swing of anything that oscillates.
+- **three.js caches a skinned mesh's box.** `Box3.setFromObject` on a `SkinnedMesh` computes its `boundingBox` the first
+  time and keeps it (r187): a crouch, a peek or a head turn never changes it, only rigid children (eyes, outfit pieces)
+  move the box. Hide and seek's "nobody under the ✕" rule and its node test both used it, so the test passed while
+  measuring the same stale box (the third reviewer reset the box and found a triceratops's peek in the ✕'s margin).
+  Use `bodyBox` (`hide.js`: clears `boundingBox` on the skinned meshes first, about 0.35 ms a dinosaur) for any box of
+  a posed dinosaur; a fresh model posed before its first measuring (spot the difference's paintings) is fine.
+- **Check the point the game really uses.** The walk-in's room check looked at the spot asked for, but `Actor.goTo`
+  clamps a target inside the fence while the game holds a hider: the real targets were 1.2–1.7 m away and two still
+  overlapped. Ask the actor (`_reachable`) for where it will go.
 - **A node check can still depend on what ran before it.** Part 10 of `hide.test.mjs` passed alone at SEED=20 and failed
   in the full file: the cause was real (two hiders walked in to the same bit of fence and were shoved apart), and only
   that order of parks reached it. Run a whole file at every nightly seed before calling a part fixed.

@@ -126,11 +126,21 @@ export function stripRect(G) {
 export const inStrip = (st, v) => !!st && v.z < 1 && v.x > st.x0 && v.x < st.x1 && v.y > st.y0;
 
 /**
+ * A dinosaur's box as it is posed now. three.js keeps a skinned mesh's box from the first time it is measured, whatever
+ * its pose was then (`SkinnedMesh.boundingBox`): a crouch, a peek or a head turn never changed it, and every "under the
+ * ✕" check of a hider measured a stale box (the review of #190). About 0.35 ms a dinosaur.
+ */
+export function bodyBox(obj, box = new THREE.Box3()) {
+  obj.traverse((o) => { if (o.isSkinnedMesh) o.boundingBox = null; });
+  return box.setFromObject(obj);
+}
+
+/**
  * A hider where it is: does any of it sit under the ✕ (owner's play test 2), a quarter of its picture under the strip at
  * the top, or its head there (risen to peek), or is its middle off the picture?
  */
 export function covered(G, a) {
-  const box = new THREE.Box3().setFromObject(a.model.group), x = xRect(G), st = stripRect(G);
+  const box = bodyBox(a.model.group), x = xRect(G), st = stripRect(G);
   let mx = 0, n = 0, under = false, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let i = 0; i < 8; i++) {
     const v = ndc(G, i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
@@ -756,9 +766,9 @@ export class HideSeek {
   }
 
   /**
-   * Risen to `top` as the peeks play it (emotes.js peekEmote): its head turned up to him (actor._look) and, in the long
-   * peek, an arm waving or a head nodding, sampled over a whole swing: does any corner of it reach under the ✕? (Checked
-   * with the plain crouch only, the T. rex's long peek reached under a big ✕ in 107 of 180 frames on one park.)
+   * Risen to `top` as the peeks play it (emotes.js peekEmote): its head turned up to him (actor._look), its tail wagging
+   * and, in the long peek, an arm waving or a head nodding, sampled over a whole swing: does any corner of it (measured
+   * as posed: bodyBox) reach under the ✕?
    */
   _peekUnderX(a, top) {
     const G = this.game, m = a.model, x = xRect(G);
@@ -771,11 +781,12 @@ export class HideSeek {
     const pitch = -Math.atan2(c.y - head.y, Math.hypot(c.x - head.x, c.z - head.z));
     m.pose.lookYaw = Math.max(-1.25, Math.min(1.25, yaw)); m.pose.lookPitch = Math.max(-0.6, Math.min(0.7, pitch));
     let under = false;
+    m.pose.tailWag = 1; // (both peeks wag the tail: a long tail swings out sideways)
     for (const wave of [0, 1]) {
       m.pose.armWave = wave && arm ? 1 : 0; m.pose.nod = wave && !arm ? 0.7 : 0; m.snap();
-      for (let j = 0; j < (wave ? 8 : 1) && !under; j++) {
-        m.time = t0 + (j * TAU) / 9 / 8; m.update(0); m.group.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(m.group);
+      for (let j = 0; j < 8 && !under; j++) { // (over the slowest swing: a grown-up's wag, 6 rad/s; the nod 9, the arm 10)
+        m.time = t0 + (j * TAU) / 6 / 8; m.update(0); m.group.updateMatrixWorld(true);
+        const box = bodyBox(m.group);
         for (let i = 0; i < 8 && !under; i++) {
           const v = ndc(G, i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
           if (v.z < 1 && v.x > x.x0 && v.y > x.y0) under = true;
@@ -949,7 +960,7 @@ export class HideSeek {
     const cb = { x0: Math.min(...pts.map((v) => v.x)), x1: Math.max(...pts.map((v) => v.x)), y0: Math.min(...pts.map((v) => v.y)), y1: Math.max(...pts.map((v) => v.y)) };
     return this.hiders.some((q) => {
       if (q.found || !q.place) return false;
-      const B = new THREE.Box3().setFromObject(q.a.model.group);
+      const B = bodyBox(q.a.model.group);
       const vs = []; for (let i = 0; i < 8; i++) vs.push(ndc(G, i & 1 ? B.max.x : B.min.x, (i & 2 ? B.max.y + q.a.model.dims.height * q.a.model.scale * 0.3 : B.min.y), i & 4 ? B.max.z : B.min.z)); // (its box, and room above for its peek)
       const qb = { x0: Math.min(...vs.map((v) => v.x)), x1: Math.max(...vs.map((v) => v.x)), y0: Math.min(...vs.map((v) => v.y)), y1: Math.max(...vs.map((v) => v.y)) };
       const over = cb.x1 > qb.x0 && cb.x0 < qb.x1 && cb.y1 > qb.y0 && cb.y0 < qb.y1;
@@ -1046,20 +1057,22 @@ export class HideSeek {
   }
 
   /**
-   * p, or a spot beside it along the fence with room round it: not in another dinosaur's personal space (where it stands,
-   * or where it walks to). Two hiders walked in to the same bit of fence and, let go, shoved apart at 3½ times walking
-   * speed (the node tests on one park: the review of #190).
+   * Where it really walks to for p (Actor.goTo keeps it inside the fence while the game holds it), or for a spot beside p
+   * along the fence, with room round it: not in another dinosaur's personal space (where it stands, or where it walks
+   * to). Two hiders walked in to the same bit of fence and, let go, shoved apart at 3½ times walking speed (the node
+   * tests on one park); the first fix checked the point asked for, not the one walked to (the review of #190).
    */
   _roomy(a, p) {
-    const G = this.game, W = G.world, m = a.radius * 0.5 + 0.3;
+    const G = this.game, W = G.world, m = a.radius * 0.5 + 0.3, to = (q) => a._reachable?.(q, 'walk') ?? q;
     const free = (q) => G.actors.every((o) => { if (o === a || o.removed) return true; const t = o.target ?? o.pos; return Math.hypot(q.x - t.x, q.z - t.z) >= a.sepR + a.sepOff + o.sepR + o.sepOff; }); // (shoulder and hip circles, whichever way they face: Actor's personal space)
-    if (free(p)) return p;
+    const first = to(p);
+    if (free(first)) return first;
     const dx = p.x - a.pos.x, dz = p.z - a.pos.z, l = Math.hypot(dx, dz) || 1, tx = -dz / l, tz = dx / l; // (along the fence: across the way in)
     for (let i = 1; i <= 16; i++) {
-      const s = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4, q = W.clamp(new V3(p.x + tx * s, 0, p.z + tz * s), m, WATCH_OUT);
+      const s = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4, q = to(W.clamp(new V3(p.x + tx * s, 0, p.z + tz * s), m, WATCH_OUT));
       if (free(q)) return q;
     }
-    return p;
+    return first;
   }
 
   /** Everything back as it was: the dinosaurs free (inside the fence again), the props gone, the mode 'play'. */

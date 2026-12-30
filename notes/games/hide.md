@@ -28,8 +28,10 @@ the measuring and the game). Tests: `tools/sim/hide.test.mjs` (the rules in node
   the peek (`stripRect`: its own rectangle in a page, its CSS sizes in node; the review found a peeking grown T. rex's
   head 84–97 % under the faces on a 667 × 375 phone; the re-review a box a quarter under it that showed mostly there).
   The peek is measured as it plays (`_peekUnderX`): its head turned up to him and the long peek's wave or nod, over a
-  whole swing (with the plain crouch only, a T. rex's long peek reached under a ✕ three times its size in 107 of 180
-  frames on one park).
+  whole swing. Every box of a dinosaur is measured as it is posed now (`bodyBox`): three.js keeps a skinned mesh's box
+  from the first time it is measured, whatever the pose was then, so until the review of #190 (30 Dec 2026) every
+  "under the ✕" check of a hider, the game's and the node tests' alike, measured a stale box that only its eyes and
+  outfit moved.
   Four grown-ups on a phone then find fewer covers and some show more than his rung asks (the easy side).
 - **Nobody gets stuck** (owner's play test 3: "stuck behind rocks"): one walking or running somewhere that has not come
   0.25 m nearer in 1.5 s hops there with a puff and does what it was going to do (`_unstick`; an emote that holds it
@@ -81,11 +83,12 @@ the measuring and the game). Tests: `tools/sim/hide.test.mjs` (the rules in node
   on forever"): after the third, a bigger party and everyone goes back to playing. Five minutes in all also ends it kindly.
 - **Leaving**: the red ✕, or 2½ minutes without a tap: whoever is still hidden stands up, waves and giggles, the ones
   already home wave, and after about 2 s everything is as before (the dinosaurs free and walking back inside the fence, the props gone,
-  mode `'play'`). Night ends it at once. One that hid farther out than a dinosaur may walk back from (`WATCH_OUT`,
-  2.5 m past the fence) first walks to that line, still the game's, and the game lets go once it is there (5 s at most:
-  `_walkIn`; #183: let go out there, the fence slid it in at up to 18 times walking speed). It walks to a bit of that
-  line with room round it (`_roomy`: two walked to the same bit and, let go, shoved apart at 3½ times walking speed; the
-  node tests on one park, the review of #190).
+  mode `'play'`). Night ends it at once. One that hid outside the fence first walks back in, still the game's,
+  and the game lets go once they are there (5 s at most: `_walkIn`; #183: let go far out, the fence slid it in at up to
+  18 times walking speed). Its walk ends inside the fence (`Actor.goTo` keeps a target there while the game holds it),
+  at a bit with room round it (`_roomy`, checking the spot really walked to: two walked to the same bit and, let go,
+  shoved apart at 3½ times walking speed; the node tests on one park, and the review of #190 that the first fix checked
+  a spot on the line 2.5 m out that nobody walked to).
 
 ## His level: the shared rule (wave 2, 28 Dec 2026)
 **Everybody hides, every round** (owner's play test 2: "sometimes not all dinos hide, that feels strange"; since play
