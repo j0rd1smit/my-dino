@@ -13,8 +13,8 @@
 // pointing hand taps gently on one difference ("tap where they differ").
 import { SPECIES_IDS } from '../../dino/species.js';
 import { deal, prepare, drawn, draw, spot, RUNGS, RECENT, ASPECT } from './spotdiff-pic.js';
+import { el } from '../../ui/dom.js';
 
-const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 
 /** Every kind: his own (as he dressed them, their own size), then the kinds he has not hatched (plain). */
 function pool(T) {

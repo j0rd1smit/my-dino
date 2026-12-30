@@ -19,7 +19,7 @@
 //              and game.quiet(keep): the park at rest for a test, one place instead of a copy in every test (#184).
 const params = new URLSearchParams(location.search);
 
-if (params.has('seed')) { // (mulberry32, as in dino/skin.js; copied, not imported: an import would run its modules first, unseeded)
+if (params.has('seed')) { // (mulberry32, as in engine/rng.js; copied, not imported: this must run before any other module's code)
   let a = (Number(params.get('seed')) || 1) >>> 0;
   Math.random = () => {
     a = (a + 0x6d2b79f5) >>> 0;

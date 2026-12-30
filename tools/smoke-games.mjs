@@ -14,18 +14,7 @@ export async function gamesSteps({ browser, base, check }) {
   // connect4-play. What stays here is what only a page has: the park's buttons hiding by CSS, the head where the camera
   // draws it, the dressed card's pixels, the sounds, and the layout below.)
   // 2. the scenario: the button in the park, the table, who plays, a game
-  const ctx = await browser.newContext({ viewport: { width: 1000, height: 640 } });
-  const tp = await ctx.newPage();
-  if (+process.env.CPU > 1) await (await ctx.newCDPSession(tp)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
-  const errs = [];
-  tp.on('pageerror', (e) => errs.push(e.message));
-  tp.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errs.push(m.text()); });
-  const state = (js) => tp.evaluate(js);
-  const until = (js, ms = 60000) => gameWait(tp, js, ms, 100);
-  const tap = (sel) => state(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })); e.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7 })); return true; })()`);
-  await tp.goto(base + '/?try=games&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
-  await until('window.game && game.started && game.mode === "play" && game.actors.length === 3');
-  await state(`(game._checkMeter = () => {}, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.together && (game.together.off = true), game.learning && (game.learning.nextAt = 1e9), 1)`);
+  const { ctx, tp, state, until, tap, errs } = await labOpen({ browser, base });
   const T = (k) => `game.table.state.${k}`;
   await state(`(game.hud.gamesBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), game.hud.gamesBtn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })), 1)`);
   await until(`game.mode === 'table' && ${T('phase')} === 'menu'`, 10000);
@@ -143,10 +132,10 @@ async function tableUxSteps({ browser, base, check }) {
 }
 
 /**
- * A page at the games table in the lab's test slot (the T-rex seated), with a game started when one is named:
- * { ctx, tp, state, until, tap, errs }. tap(selector) puts a finger on the element's middle (down and up).
+ * A calm page in the lab's test slot (the "games" scenario), still in the park: { ctx, tp, state, until, tap, errs }.
+ * tap(selector) puts a finger on the element's middle (down and up). gamesSteps opens the table from here by its button.
  */
-export async function labPage({ browser, base, game = null, w = 1000, h = 640, before = null }) {
+export async function labOpen({ browser, base, w = 1000, h = 640 }) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
   const tp = await ctx.newPage();
   if (+process.env.CPU > 1) await (await ctx.newCDPSession(tp)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.CPU });
@@ -161,11 +150,20 @@ export async function labPage({ browser, base, game = null, w = 1000, h = 640, b
   await tp.goto(base + '/?try=games&autostart=1&q=1&seed=1&fixed=1&calm=weather,games&nosw=1&still=0&fast=4', { waitUntil: 'load' });
   await until('window.game && game.started && game.mode === "play" && game.actors.length === 3');
   await state(`(game._checkMeter = () => {}, game.wishes.off = true, [...game.wishes.list].forEach((w) => game.wishes._end(w, false, true)), game.together && (game.together.off = true), game.learning && (game.learning.nextAt = 1e9), 1)`);
+  return { ctx, tp, state, until, tap, errs };
+}
+
+/**
+ * A page at the games table in the lab's test slot (the friend with id 1 seated: the scenario's T. rex), with a game
+ * started when one is named: labOpen's { ctx, tp, state, until, tap, errs }.
+ */
+export async function labPage({ browser, base, game = null, w = 1000, h = 640, before = null }) {
+  const P = await labOpen({ browser, base, w, h }), { state, until } = P;
   await state(`(game.openTable(game.actors.find((a) => a.data.id === 1), 'park'), 1)`);
   await until(`game.mode === 'table' && game.table.state.phase === 'menu' && game.table.state.actor === 1`, 20000);
   await until(`game.table.state.all.length > 2`, 20000); // (the lab's own games load when the table first opens)
   if (game) { await until(`game.table.state.all.includes(${JSON.stringify(game)})`, 10000); if (before) await state(before); await state(`(game.table.palmUntil = 0, game.table.start(${JSON.stringify(game)}), 1)`); }
-  return { ctx, tp, state, until, tap, errs };
+  return P;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

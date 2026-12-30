@@ -10,8 +10,8 @@
 // (css/style.css: .gcard). Moved here from scenes/table.js (#181): the same code, the same order of random draws.
 import { t, dinoText } from '../../engine/i18n.js';
 import * as O from '../../dino/opponent.js';
+import { el } from '../../ui/dom.js';
 
-const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 const copy = (src) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); return c; };
 const SHOW_MISS = 1.6, SHOW_DINO_MISS = 2.0, SHOW_PAIR = 1.1; // seconds two turned cards stay up
 const MAX_CARD = 140; // px: a desktop does not get a blown-up phone

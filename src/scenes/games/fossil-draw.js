@@ -7,6 +7,7 @@
 // (head, neck, back, tail, legs, arms, feet), so a game can ask how much of the telling part shows, leave bones out, or
 // put a boulder over a part that does not tell.
 import { SPECIES } from '../../dino/species.js';
+import { mulberry32 } from '../../engine/rng.js';
 
 const DEG = Math.PI / 180;
 export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
@@ -393,4 +394,4 @@ export function brushSprite() {
 export const prof = (u) => (u >= 1 ? 0 : u < 0.5 ? 1 - 0.4 * u : 1.6 * (1 - u));
 
 /** A small seeded generator (the menu picture looks the same every time). */
-export function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export const mulberry = mulberry32; // (engine/rng.js)

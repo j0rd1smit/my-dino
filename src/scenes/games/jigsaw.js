@@ -13,8 +13,8 @@
 import { dinoText } from '../../engine/i18n.js';
 import { SPECIES_IDS } from '../../dino/species.js';
 import { recipe, draw, RECENT } from './jigsaw-pic.js';
+import { el } from '../../ui/dom.js';
 
-const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 const MIN_SIDE = 2; // pieces per side, at least
 const MIN_PIECE = 44; // px: a piece smaller than this is too small to drag on a phone (the board plays fewer pieces)
 /**

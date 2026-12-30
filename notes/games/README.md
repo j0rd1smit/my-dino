@@ -158,7 +158,7 @@ initial version such that I can play test them in dev and give feedback on how t
 
 | Game | Issue | State |
 | --- | --- | --- |
-| Who is it? | #172, #170 | built (`whois.js`, play test 2): **replaces whose shadow and the fossil dig.** One mystery clue (side on: a shadow, behind a bush, peeking out, a baby, a close-up; never the choices' picture) and 3–4 colour pictures that come only after looking; 3 rounds, the dig last (the pictures pop in once enough bone shows); a wrong pick shakes its head, says its name and dims; the friend calls, acts the mystery out (a tap on it: the table's `tapDino` hook) and digs along; rungs 0–6 on the shared level rule (wave 2), the table's row of rings. Notes: `whois.md` |
+| Who is it? | #172, #170 | built (`whois.js`, play test 2): **replaces whose shadow and the fossil dig.** One mystery clue (side on: a shadow, behind a bush, peeking out, a baby, a close-up; never the choices' picture) and 3–4 colour pictures that come only after looking; 3 rounds, the dig last (the pictures pop in once enough bone shows); a wrong pick shakes its head, says its name and dims; the friend calls, acts the mystery out when he hesitates (a tap on it is a pat, never a hint: #215) and digs along; rungs 0–6 on the shared level rule (wave 2), the table's row of rings. Notes: `whois.md` |
 | Jigsaw | #174 | built (`jigsaw.js`, pictures `jigsaw-pic.js`): a different scene every game (1–3 dinosaurs of any kind posed, a place, time of day, weather, props; the last ten never again), 4/9/16/25/36 real jigsaw pieces (knobs and holes), the frame in a corner and one piece per cell round it, a hint after 45 s without a piece placed (the table's progress clock); a phone caps it where pieces would be under 44 px. On the shared level rule (wave 2): 8 rungs, the ghost picture in the frame fading as the half step between sizes. Notes: `jigsaw.md` |
 | Copy the song | #173 | built (`song.js`): 4, 6, 8 or 9 singing stones (each its own colour, note and picture), three tunes that grow a note each, on the shared level rule (8 rungs); the dots of the shared row show the tune and his picks; a wrong note: wah-wah, a big head shake, "listen!", the replay (slower), but only a try until he has copied a tune (#195); the first tunes show how (the coach's hand on the first stone, skill `song`); the end: the dinosaur dances to his tune. Notes: `song.md` |
 | Spot the difference | #171 | built (`spotdiff.js`, paintings `spotdiff-pic.js`): a different painting every game (six places, four times of day, weather, 29 kinds of thing, 2–4 posed dinosaurs, his own in their outfits; the last ten never again), 3–6 differences of eight kinds (missing, colour, another thing, a hat, facing the other way, big/small, a number, moved), never overlapping nor covered, on the shared level rule (7 rungs); the first time the coach's hand taps on one after 5 s of looking (skill `spot`, learned after two found, #196); random tapping pays no star (its darts, #194). Notes: `spotdiff.md` |
@@ -204,8 +204,8 @@ against nine simulated children with the pass criteria of skill.md section 4; it
    counts as one more of the "two of": who is it's rushed picks; spot the difference's darts, #194: puffs on nothing
    less than 1.5 s after his last tap and far from it); a surface he smears carries `data-smear` (its touches are
    never counted as taps: the dig). A game whose look comes before the answers keeps `T.busy` on during the look, so his
-   active time and the reaction time start when the answers are there. `tapDino(T)`: a tap on the friend during the game,
-   returning true when the game took it.
+   active time and the reaction time start when the answers are there. A tap on the friend is always the table's pat
+   (a giggle or a wave), never a game's move or hint (#215; the `tapDino` hook went with who is it's "help me").
 Not built yet (skill.md): the dev panel and log, "played again at once", the opponent games' random flag.
 
 ## Documents

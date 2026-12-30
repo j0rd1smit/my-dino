@@ -9,6 +9,7 @@
 import { THEMES, THEME_IDS } from '../../world/world.js';
 import { DinoModel, PICTURE } from '../../dino/model.js';
 import { applyOutfit } from '../../dino/outfits.js';
+import { mulberry32 } from '../../engine/rng.js';
 
 export const PIC = 800; // px: the picture's canvas (a 620 px frame on a desktop; a tablet's 450 px frame at 2× is sharp enough)
 export const RECENT = 10; // pictures remembered: none of these comes back
@@ -19,11 +20,8 @@ const POSES = ['happy', 'roar', 'sit', 'bow', 'jump', 'eat', 'walk', 'sleep', 't
 const SKY_PROPS = ['kite', 'balloons', 'birds', 'butterflies'];
 const GROUND_PROPS = ['ball', 'nest', 'pond', 'mushrooms', 'fence', 'blanket', 'castle', 'snowman', 'eggs', 'log'];
 
-/** A small seeded random (mulberry32): the same seed draws the same picture. */
-export function seeded(seed) {
-  let a = seed >>> 0;
-  return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
+/** A small seeded random (mulberry32, engine/rng.js): the same seed draws the same picture. */
+export const seeded = mulberry32;
 const pick = (rnd, list) => list[Math.floor(rnd() * list.length)];
 
 /**

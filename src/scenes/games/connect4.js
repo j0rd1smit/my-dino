@@ -9,8 +9,8 @@
 // turn, the feelings, the star, the menu. (#201: review pt3 C1, C2.)
 import * as C from '../../dino/connect4.js';
 import * as O from '../../dino/opponent.js';
+import { el } from '../../ui/dom.js';
 
-const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 const MAX_CELL = 96; // px: a desktop does not get a blown-up phone
 // one strong colour a side (review pt3 C1: two creams, told apart only by the picture inside): his yellow, its red, far
 // apart in lightness (L* 86 against 45), so a red/green colour-blind child tells them apart too (simulated deuteranopia
@@ -19,7 +19,7 @@ const HIS = '#ffd21f', ITS = '#cc1f4a';
 
 function counter(T, who) {
   const d = el('div', `c4c ${who ? 'it' : 'me'}`);
-  if (who) { const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(T.footSvg().replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); d.append(img); }
+  if (who) { const img = new Image(); img.src = T.footUrl(); d.append(img); }
   else d.append(T.myMarkPic());
   return d;
 }

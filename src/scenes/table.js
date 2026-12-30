@@ -20,6 +20,7 @@ import { SPECIES_IDS } from '../dino/species.js';
 import { EMOTES } from '../dino/emotes.js';
 import memory from './games/memory.js';
 import ttt from './games/ttt.js';
+import { el } from '../ui/dom.js';
 // Memory and tic-tac-toe come with the table (#181: plugins like the lab's, games/index.js says what a game gives and
 // gets). The lab's own games load only when the table first opens (only in a test slot): a child's game never loads them,
 // and an error in one cannot touch his park (structure review, 28 Dec 2026)
@@ -90,7 +91,6 @@ const MARKS = ['binoc', 'apple', 'heart', 'star', 'flower']; // his mark: a tap 
 /** Round feet (an elephant's print); everybody else walks on three toes. */
 const ROUND_FEET = new Set(['triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'styracosaurus', 'diplodocus']);
 
-const el = (tag, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 const copy = (src) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); return c; };
 
 /** Its footprint (svg): three toes, or a round one. */
@@ -592,6 +592,8 @@ export class Table {
   finish() { if (this.root?.dataset.phase !== 'end') { this.busy = true; this._end(); } }
   myMarkPic() { return markPic(this.myMark); }
   footSvg() { return footSvg(this.actor?.data.sp); }
+  /** Its footprint as a picture's address (an <img> or a canvas's drawImage): the svg with its namespace. */
+  footUrl() { return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(this.footSvg().replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); }
   /** n pictures of dinosaurs [sp, seed, stage]: his own first (the one at the table first), then the other kinds. */
   pics(n) {
     const G = this.game, out = [], seen = new Set();
@@ -669,7 +671,6 @@ export class Table {
   /** A tap on the dinosaur itself (the 3-D picture above the table): hello. */
   tapScene(actor) {
     if (!this.actor || actor !== this.actor) return;
-    if (this.kind && this.root?.dataset.phase !== 'end' && this.plugin?.tapDino?.(this)) return; // (a game may take a tap on its friend: who is it's "help me")
     if (this.root?.dataset.phase === 'end' || (this.actor.emote && ['sad', 'swoon', 'glad'].includes(this.actor.emoteName))) return; // (a tap never cuts its feelings at the end short: review 1 E)
     if (this.game.time < this.waveT) return;
     this.waveT = this.game.time + 1.2;

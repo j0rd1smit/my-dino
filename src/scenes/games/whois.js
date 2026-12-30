@@ -22,6 +22,7 @@ import { dinoText } from '../../engine/i18n.js';
 import { dinoSide, copyCanvas } from './whois-pics.js';
 import { drawSkeleton, paintBed, paintSand, brushSprite, prof, canvas, mulberry } from './fossil-draw.js';
 import { deal, charadeOf, LEVELS, MAX_LEVEL, RUSH, SKILL, rushSigns, calmAfter } from './whois-deal.js';
+import { el } from '../../ui/dom.js';
 
 const GATE = 1.2; // s: a quick clue is looked at before the choices come
 const LOCK = 1.2; // s: after a wrong pick nothing can be picked
@@ -37,7 +38,6 @@ let forced = null;
 /** Tests and screenshots only: the next game deals these rounds (an array as deal() makes them, or (level, own, rnd) → rounds). */
 export function forceNext(f) { forced = f; }
 
-const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const lerp = (a, b, t) => a + (b - a) * t;
 const place = (e, x, y, w, h) => Object.assign(e.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });

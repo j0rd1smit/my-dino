@@ -6,17 +6,9 @@
 //   V: 0 = belly midline … 1 = back midline (mirrored left/right)
 import * as THREE from '../three.js';
 import { U_BODY, DOME_V } from './build.js';
+import { mulberry32 } from '../engine/rng.js';
 
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { mulberry32 }; // (engine/rng.js; props.js and reward.js import it from here)
 
 const hex = (h) => '#' + h.toString(16).padStart(6, '0');
 

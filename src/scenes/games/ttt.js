@@ -7,8 +7,8 @@
 // the hint ladder, the end, the star, the menu. Its styles are the table's (css/style.css: .gcell, .gline). Moved here
 // from scenes/table.js (#181): the same code, the same order of random draws.
 import * as O from '../../dino/opponent.js';
+import { el } from '../../ui/dom.js';
 
-const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 const MAX_TTT = 640; // px: a desktop does not get a blown-up phone
 
 /** His tap on square i (from its pointerdown, through T.tap: a palm sets none, #193). */
@@ -78,7 +78,7 @@ const X = {
     g.drawImage(ap, 20, 20, 48, 48); g.drawImage(ap, 124, 124, 48, 48);
     const img = new Image();
     img.onload = () => { g.drawImage(img, 72, 72, 48, 48); g.drawImage(img, 124, 20, 48, 48); };
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(T.footSvg().replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+    img.src = T.footUrl();
     return c;
   },
 

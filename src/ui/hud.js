@@ -15,10 +15,10 @@ import { qrcode } from '../../vendor/qrcode.mjs';
 import { photoOf, allPhotos, setPhotos, clearPhotos } from '../engine/photos.js';
 import { isPhone, canFullscreen, holdToAct, HOLD_RING, toggleFullscreen, isFullscreen } from '../engine/screen.js';
 import { ARRIVE_SKILL } from './coach.js';
+import { el } from './dom.js';
 
 /** The picture of each game in the close-up's play row. */
 const PLAY_ICON = { catch: 'ball', brush: 'toothbrush' }; // (tricks are drawn symbols: paw, sit, spin, speak, bow, roll)
-const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const pop = (node) => { node.classList.remove('pop'); void node.offsetWidth; node.classList.add('pop'); };
 /** How far (px) a finger moves a pocket picture before it comes out of the pocket and follows the finger (#130: 28 before). */
 const DRAG_START = 20;

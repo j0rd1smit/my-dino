@@ -12,7 +12,7 @@
 // 20 s). Until he has copied two tunes (the coach's skill 'song'), his turn opens with the pointing hand on the first stone
 // ("now you"); a tap while the stones sing gets a soft glow on that stone (never anything that reads as wrong). The end of
 // a game he copied: the dinosaur dances to his tune. His level is the table's shared rule (src/dino/skill.js): a rung of LADDER.
-const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
+import { el } from '../../ui/dom.js';
 
 // The stones, low to high: [colour, note (Hz, one pentatonic scale over two octaves: G A C D E G A C D, so no two clash),
 // its picture (for colour-blind eyes too; no letters), the picture's colour]. Rainbow order with the pitch.
