@@ -183,10 +183,33 @@ function rises(table, max) {
     { olderToddler0: pc(table['older toddler (4)'][0]), sharpTop: pc(topP), adultTop: pc(table.adult[TB.TOP]) });
   const up = rises(table, HEAVY ? 5 : 6);
   check(`tic-tac-toe, no rung is easier than the one below by more than ${HEAVY ? 5 : 6} points, for any player`, !up.length, up);
-  check('tic-tac-toe, his blunders: a win in one he left, a block he missed (two lines cannot both be blocked: a decision, not a blunder)',
-    TB.blunders([0, 0, null, 1, 1, null, null, null, null], 8).bl === 1 && TB.blunders([0, 0, null, 1, 1, null, null, null, null], 2).bl === 0
-    && TB.blunders([0, null, null, 1, 1, null, null, null, 0], 5).bl === 0 && TB.blunders([0, null, null, 1, 1, null, null, null, 0], 2).bl === 1
-    && TB.blunders([null, null, null, null, 0, null, null, null, null], 0).dec === 0);
+  // (the move that wins him the game is no decision: every won game has one, so every win would be clean)
+  const tw = TB.blunders([0, 0, null, 1, 1, null, null, null, null], 2), tm = TB.blunders([0, 0, null, 1, 1, null, null, null, null], 8);
+  const tb = TB.blunders([0, null, null, 1, 1, null, null, null, 0], 5);
+  check('tic-tac-toe, his blunders: a win in one he left, a block he missed (two lines cannot both be blocked: a decision, not a blunder); his winning move is no decision, a block he made is one',
+    tm.bl === 1 && tm.dec === 1 && tw.bl === 0 && tw.dec === 0 && tb.bl === 0 && tb.dec === 1 && TB.blunders([0, null, null, 1, 1, null, null, null, 0], 2).bl === 1
+    && TB.blunders([null, null, null, null, 0, null, null, null, null], 0).dec === 0, { tw, tm, tb });
+  // its thinking ahead (review of #189 step 4: its first move worked out the whole game in one frame, 15–35 ms): the empty
+  // board's answers are kept (OPENING, as the search gives them), and `ready` does the rest in slices. Each case on a module
+  // loaded afresh (its memos empty), as a page that has just opened.
+  const E = Array(9).fill(null), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const open = Array.from({ length: TB.TOP + 1 }, (_, r) => [r, TB.OPENING[r] == null || same(TB.OPENING[r], TB.searched(E.slice(), r))]);
+  const warm = [], B2 = E.map((x, j) => (j === 4 ? 1 : j === 0 ? 0 : null)); // (B2: it took the middle, he a corner; its turn)
+  for (const rung of [0, 1, 8, 9]) for (const [who, B] of [[1, E], [0, E], [1, B2]]) {
+    const F = await import(`../../src/dino/ttt-bot.js?fresh=${rung}${who}${B[4] ?? ''}`), at = B !== E ? [B2] : who === 1 ? [E] : [0, 4, 7].map((i) => E.map((x, j) => (j === i ? 0 : x)));
+    const w = { rung, who, B: B !== E, first: null, slices: 0, most: 0, after: [] };
+    if (who === 1 && B === E) { const w0 = F.worked(); F.move(E.slice(), rung, Math.random); w.first = F.worked() - w0; } // (it starts: no search)
+    if (rung === 9) { const v = F.ready(B, 8, who); while (!v.next().done); } // (the values first, as rung 8 needs them: the slices counted below are the trap's own)
+    const it = F.ready(B, rung, who);
+    for (let x = { done: false }; !x.done;) { const w0 = F.worked(); x = it.next(); w.most = Math.max(w.most, F.worked() - w0); w.slices++; }
+    for (const b of at) { const w0 = F.worked(); F.move(b.slice(), rung, Math.random); w.after.push(F.worked() - w0); } // (then its move: a lookup)
+    const cold = await import(`../../src/dino/ttt-bot.js?cold=${rung}${who}`), c0 = cold.worked(); cold.move(at.at(-1).slice(), rung, Math.random); w.cold = cold.worked() - c0;
+    warm.push(w);
+  }
+  check(`tic-tac-toe, its thinking ahead: the empty board's answers kept are the search's (rungs 0, 1, 8, 9); on a module just loaded its first move from the empty board does no search, and \`ready\` does the work for its next move in slices of at most ${TB.WORK} positions and one small board past it (a move without it: hundreds to thousands at once), after which the move is a lookup`,
+    open.every(([, ok]) => ok) && TB.OPENING.every((o, r) => (o == null) === (r >= 2 && r <= 7))
+    && warm.every((w) => (w.who === 0 || w.B || w.first === 0) && w.most <= TB.WORK + 210 && w.after.every((x) => x === 0) && (w.who === 1 && !w.B ? w.slices === 1 : w.slices > (w.B ? 1 : 10) && w.cold > 200)),
+    { open: open.filter(([, ok]) => !ok), warm });
 }
 
 // ================================================================== connect four
@@ -307,9 +330,11 @@ function rises(table, max) {
   }
   const up = rises(table, HEAVY ? 6 : 10);
   check(`connect four, no rung is easier than the one below by more than ${HEAVY ? 6 : 10} points, for any player (fewer games a cell: more slack)`, !up.length, up);
-  check('connect four, his blunders: a win in one he left, a block he missed (two threats: a decision, not a blunder)', (() => {
+  check('connect four, his blunders: a win in one he left, a block he missed (two threats: a decision, not a blunder); his winning move is no decision', (() => {
     const b = board(['.......', '.......', '.......', 'x......', 'x.o....', 'x.oo...']);
-    return CB.blunders(b, 0).bl === 0 && CB.blunders(b, 1).bl === 1 && CB.blunders(b, 0).dec === 1;
+    const k = board(['.......', '.......', '.......', '.......', '.......', 'xooo...']); // (its three in a row: his block at 4)
+    return CB.blunders(b, 0).bl === 0 && CB.blunders(b, 0).dec === 0 && CB.blunders(b, 1).bl === 1 && CB.blunders(b, 1).dec === 1
+      && CB.blunders(k, 4).bl === 0 && CB.blunders(k, 4).dec === 1 && CB.blunders(k, 6).bl === 1 && CB.blunders(k, 6).dec === 1;
   })());
 }
 

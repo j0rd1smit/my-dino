@@ -130,6 +130,8 @@ const M = {
   id: 'memory',
   turns: true,
   clean: (raw) => LAD.clean(raw),
+  /** Its looks give its squares away (nervous, eager) on the lower rungs only (ladder.js TELL). */
+  tells: (rung) => LAD.tells(rung),
   /** His level (ladder.js): the rung it played at, his blunders, most of the pairs his (a clean win climbs a rung more). */
   endGame: (m, r, o, T) => LAD.end(m, { r, left: o.left, hold: o.hold, ...T.g?.his, big: !!T.g?.score && T.g.score[0] >= 0.7 * (T.g.faces.length / 2) }, T.g?.rung ?? LAD.rung(m), Date.now()),
 

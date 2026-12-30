@@ -172,6 +172,7 @@ export function choose(g, M, rung, rnd) {
  */
 export function blunders(g, M, a, b) {
   const t = g.turn, D = g.faces.map((_, i) => i).filter((i) => !g.gone[i]);
+  if (D.length <= 2) return { n1o: 0, n1: 0, n1xo: 0, n1x: 0, n2o: 0, n2: 0, n3: 0, n4: 0 }; // (the last two cards: no choice, so no decision)
   const recent = (i, k) => M.at[i] >= 0 && t - M.at[i] <= k;
   const pa = truePartner(g, a), miss = g.faces[a] !== g.faces[b];
   const both = (k) => D.some((i) => { const p = truePartner(g, i); return p > i && recent(i, k) && recent(p, k); });

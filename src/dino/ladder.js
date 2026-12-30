@@ -20,7 +20,8 @@
 //   clean(raw, top)                      a tidy record from whatever a save holds (an old { s, … } record starts fresh)
 //   rung(rec, top)                       the rung to play
 //   end(rec, game, rung, now, { top, down2 })  a game ended; game { r, bl, dec, big, left, hold }
-//   ladder(id)                           the same, bound to one game's top and steps (LADDERS)
+//   ladder(id)                           the same, bound to one game's top and steps (LADDERS); tells(rung): whether its
+//                                        looks give its squares away (TELL)
 //
 // The record (save.games.memory | ttt | connect4): { v: 2, lo: { lv, step, dir, wins }, t, last, streak, won, lost,
 // tied, left, childFirst }. lo: his level and the staircase (the sketch's two levels by sitting had a `hi` too: not
@@ -28,6 +29,12 @@
 // row (games that moved it).
 
 export const STEP0 = 2, STEP_MIN = 0.5, SHRINK = 0.6, REGROW = 1.5;
+/**
+ * Its tells (notes/games/pt2/emotions.md: nervous, its eyes darting to the square or column he can win with; eager, a
+ * flick to its own): on the lower 60 % of its ladder only (memory rungs 0–7, tic-tac-toe 0–5, connect four 0–7; the
+ * children's levels); above, the face alone. The help fades as he grows, and the fair fight at the top gives nothing away.
+ */
+export const TELL = 0.6;
 /** Each game's top rung (its ladder's length − 1; tools/sim/ladder.test.mjs checks them against the bots). */
 export const TOPS = { memory: 13, ttt: 9, connect4: 12 };
 /** Rungs further down for a loss after a loss (a run of losses is short: levels.md §8.6). */
@@ -101,6 +108,6 @@ export function end(rec, g, rungNo, now = null, { top = 99, down2 = 0 } = {}) {
 /** One game's ladder: its top and steps bound (memory, ttt, connect4). */
 export function ladder(id) {
   const top = TOPS[id] ?? 99, down2 = DOWN2[id] ?? 0;
-  return { id, top, down2, fresh, clean: (raw) => clean(raw, top), rung: (rec) => rung(rec, top), end: (rec, g, r, now) => end(rec, g, r, now, { top, down2 }) };
+  return { id, top, down2, fresh, clean: (raw) => clean(raw, top), rung: (rec) => rung(rec, top), end: (rec, g, r, now) => end(rec, g, r, now, { top, down2 }), tells: (r) => (+r || 0) < TELL * top };
 }
 export const LADDERS = Object.fromEntries(Object.keys(TOPS).map((k) => [k, ladder(k)]));

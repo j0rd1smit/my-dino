@@ -7,6 +7,10 @@
 // win next, eager; he blocks its line, foiled; he misses his win, phew. The table does the rest: whose turn, the badges,
 // the hint ladder, the end, the star, the menu. Its styles are the table's (css/style.css: .gcell, .gline). Moved here
 // from scenes/table.js (#181): the same code, the same order of random draws.
+// Its thinking ahead: the rungs that look to the end of the game work it out once (ttt-bot.js memos), the first time in
+// slices from the frame loop (`ready`, about half a ms a frame) from the moment a game opens and after every move, for its
+// next move; its move waits for that work (rarely past its "hmm": a few dozen frames at the most), so no frame does a
+// whole search (review of #189 step 4).
 import * as TB from '../../dino/ttt-bot.js';
 import { LADDERS } from '../../dino/ladder.js';
 import { el } from '../../ui/dom.js';
@@ -52,9 +56,18 @@ function mark(T, i, who, friend = false) {
 /** Every square where `who` would finish a line now. */
 function open(T, who) { const b = T.g.b; return b.map((x, i) => i).filter((i) => b[i] == null && TB.LINES.some((L) => L.includes(i) && L.every((j) => j === i || b[j] === who))); }
 
-/** Its turn: a square (ttt-bot.js at his rung), its footprint on it. */
+/** The work for its next move (ttt-bot.js ready), one for each board and whose turn it is: { at, it, done }. */
+function readying(T) {
+  const g = T.g, at = `${g.b.join()}|${T.turn}`;
+  if (g.ready?.at !== at) g.ready = { at, it: TB.ready(g.b, g.rung, T.turn, X.work), done: false };
+  return g.ready;
+}
+
+/** Its turn: a square (ttt-bot.js at his rung), its footprint on it; when the work for it is not done yet, later (tick). */
 function dinoCell(T) {
-  if (!T.root || T.kind !== 'ttt' || !T.actor) return;
+  if (!T.root || T.kind !== 'ttt' || !T.actor || T.turn !== 1 || TB.over(T.g.b)) return;
+  if (!readying(T).done) { T.g.wait = true; return; } // (it thinks on: the move when the work is done, from tick)
+  T.g.wait = false;
   const i = X.think(T.g.b.slice(), T.g.rung, T.rnd);
   T.lookAt(T.g.cells[i]); // (its "hmm" is the thinking face's)
   T.point(T.g.cells[i], () => X.mark(T, i, 1));
@@ -73,6 +86,8 @@ const X = {
   id: 'ttt',
   turns: true,
   clean: (raw) => LAD.clean(raw),
+  /** Its looks give its squares away (nervous, eager) on the lower rungs only (ladder.js TELL). */
+  tells: (rung) => LAD.tells(rung),
   /** His level (ladder.js): the rung it played at, his blunders (a clean win climbs a rung more). */
   endGame: (m, r, o, T) => LAD.end(m, { r, left: o.left, hold: o.hold, ...T.g?.his }, T.g?.rung ?? LAD.rung(m), Date.now()),
 
@@ -114,6 +129,15 @@ const X = {
   },
 
   dinoTurn: dinoCell,
+  /** Its thinking ahead: one slice of the work for its next move a frame (ttt-bot.js ready); its move when it waited for it. */
+  tick(T) {
+    if (T.kind !== 'ttt' || !T.g?.b || T.root?.dataset.phase !== 'ttt' || TB.over(T.g.b)) return;
+    const r = readying(T);
+    if (!r.done) r.done = !!r.it.next().done;
+    if (r.done && T.g.wait) dinoCell(T);
+  },
+  /** The work in a slice (ttt-bot.js WORK; a test makes it small to see its move wait for it). */
+  work: TB.WORK,
   /** Its turn starting: the free squares it may glance at first (it weighs them up). */
   glance: (T) => T.g.cells.filter((_, i) => T.g.b[i] == null),
 

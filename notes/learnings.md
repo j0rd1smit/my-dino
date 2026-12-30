@@ -3100,3 +3100,19 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   slice check independent of the machine.
 - **A bot's run of pairs at 15 pairs is longer than a 30 s wait.** A test that waits for his turn must wait for a whole
   run of the opponent at the top (150 s of game time), or it stops playing and the game never ends.
+- **Its winning move is no decision** (the review of step 4). "A moment for a blunder" counted the move that ends the
+  game with his win, so every won game had one and every blunder-free win was clean: 41–74 % of the toddler's wins at
+  rung 0 by that alone. A rule that adds "and something happened" must not count the thing that always happens.
+- **A field nobody sets any more reads as its default everywhere.** The tells read `g.s`, the old skill; after the
+  ladder no game set it, `undefined ?? 0` was under 0.6 at every rung, and the top rungs' fair fight gave its squares
+  away. When a field goes, grep for its readers; a check at the floor and at the top of each ladder now pins the rule.
+- **"Memoised" is not "cheap the first time".** Tic-tac-toe's memo made every move after the first a lookup, so the
+  first one (the whole game: 15–35 ms here, several times that on a tablet) went unnoticed in every test that timed a
+  warm module. A check on a module loaded afresh (`import('…?fresh=…')` gives a new instance with empty memos) and a
+  count of work, not milliseconds, catches it on any machine.
+- **A hand case pins only the side it reaches.** `Math.min(STEP0, …)` and `DOWN2` survived because no case had three
+  wins in a row at a step of 2 or a second loss at those games, and "a loss after a win" passed because a draw earlier
+  had already reset the run. Each constant needs a case that would move if it changed in either direction.
+- **A record made by opening a game is not a level.** The link sent rung 0 for a game opened and left at once, which
+  arrived with a 1-rung step instead of a new record's 2 and made the longer link; "never played" in the notes meant
+  "no record", which the code did not.

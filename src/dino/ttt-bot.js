@@ -15,6 +15,7 @@ export const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2,
 const DIAG = (L) => L[1] === 4 && (L[0] === 0 || L[0] === 2);
 export const free = (b) => { const o = []; for (let i = 0; i < 9; i++) if (b[i] == null) o.push(i); return o; };
 const pick = (a, rnd) => a[Math.floor(rnd() * a.length)];
+const run = (it) => { for (;;) if (it.next().done) return; };
 
 /** The squares where `who` completes a line now: [{ i, diag }] (a square on two lines counts once, as its plainer one). */
 export function wins(b, who) {
@@ -37,6 +38,8 @@ export const result = (b) => { const L = lineOf(b); return L ? (b[L[0]] === 0 ? 
 // The value for the dinosaur with `who` to move: 10 − marks for its win (a quicker win is better), marks − 10 for his,
 // 0 a draw. Memoised by the board (the number of marks is in the board, so the memo is exact).
 const memo = new Map();
+let work = 0; // (positions worked out and plies played out, all memos: the warm-up's slices count it; `worked()` for the tests)
+export const worked = () => work;
 const keyOf = (b, who) => { let k = who; for (let i = 0; i < 9; i++) k = k * 3 + (b[i] == null ? 0 : b[i] + 1); return k; };
 export function value(b, who) {
   const L = lineOf(b), marks = 9 - free(b).length;
@@ -45,6 +48,7 @@ export function value(b, who) {
   const k = keyOf(b, who);
   const got = memo.get(k);
   if (got !== undefined) return got;
+  work++;
   let best = who === 1 ? -99 : 99;
   for (const i of free(b)) { b[i] = who; const v = value(b, 1 - who); b[i] = null; best = who === 1 ? Math.max(best, v) : Math.min(best, v); }
   memo.set(k, best);
@@ -85,6 +89,7 @@ function outlook(b, who) {
   if (!fr.length) return [1, 0];
   const k = keyOf(b, who), got = steerMemo.get(k);
   if (got) return got;
+  work++;
   let out;
   if (who === 1) {
     if (wins(b, 1).length) out = [0, 1];
@@ -128,17 +133,26 @@ export const TTT_RUNGS = [
   { perfect: true, trap: true }, // 9: perfect, and the trap
 ];
 export const TOP = TTT_RUNGS.length - 1;
-const rungOf = (r) => TTT_RUNGS[Math.max(0, Math.min(TOP, Math.round(+r) || 0))];
+const rungNo = (r) => Math.max(0, Math.min(TOP, Math.round(+r) || 0));
+const rungOf = (r) => TTT_RUNGS[rungNo(r)];
+/**
+ * The empty board's answers, worked out once here (they cost the whole game: the review of #189 step 4): the squares the
+ * rungs that look to the end choose among when it starts. 0: not the middle (the steering: it heads for a draw); 1 (the
+ * looser steering) and 8 (perfect: every square draws): any; 9: the trap's, the middle. opponents.test.mjs checks them
+ * against the search (`searched`). The other rungs look one move ahead: null.
+ */
+const ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+export const OPENING = [[0, 1, 2, 3, 5, 6, 7, 8], ALL, null, null, null, null, null, null, ALL, [4]];
 
 /** Its square at rung `rung` (it is the dinosaur, 1). */
 export function move(b, rung, rnd) {
-  const P = rungOf(rung);
+  const P = rungOf(rung), first = b.every((x) => x == null) ? OPENING[rungNo(rung)] : null; // (the empty board: its answers kept)
   const w = wins(b, 1);
   if (w.length) return w[0].i; // (the never-rule: a win in one, any line)
-  if (P.perfect) { const ok = perfect(b, 1); return P.trap && ok.length > 1 ? trapMove(b, ok, rnd) : pick(ok, rnd); }
+  if (P.perfect) { const ok = first ?? perfect(b, 1); return P.trap && ok.length > 1 ? trapMove(b, ok, rnd) : pick(ok, rnd); }
   const steer = !!P.nodraw && rnd() < P.nodraw;
   const his = wins(b, 0);
-  const ok = steer ? steered(b, free(b), P.tol) : free(b); // (on the easiest rungs: the squares that do not head for a draw)
+  const ok = steer ? first ?? steered(b, free(b), P.tol) : free(b); // (on the easiest rungs: the squares that do not head for a draw)
   const bl = his.filter((x) => rnd() < (x.diag ? P.blockD : P.block) && ok.includes(x.i)); // (not a block into a draw)
   if (bl.length) return bl[0].i;
   let pool = ok.filter((i) => !his.some((x) => x.i === i)); // (a block it did not see is not made by accident)
@@ -173,35 +187,86 @@ export function modelMove(b, P, rnd, who) {
  * die of the position's own (so a position always gets the same counts; memoised: the table works it out once).
  */
 const trapMemo = new Map();
-function trapMove(b, ok, rnd) {
+function trapMove(b, ok, rnd) { return pick(trapBest(b, ok), rnd); }
+/** The perfect squares a casual grown-up goes wrong after about as often as after the best of them. */
+function trapBest(b, ok) {
   const k = keyOf(b, 1);
-  let lost = trapMemo.get(k);
-  if (!lost) {
-    const die = (() => { let a = k >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
-    lost = ok.map((i) => {
-      let n = 0;
-      for (let g = 0; g < 48; g++) {
-        const c = b.slice(); c[i] = 1; let w = 0;
-        while (!over(c)) { const j = w === 1 ? pick(perfect(c, 1), die) : modelMove(c, CASUAL, die, 0); c[j] = w; w = 1 - w; }
-        if (result(c) < 0) n++;
-      }
-      return n;
-    });
-    trapMemo.set(k, lost);
+  if (!trapMemo.has(k)) run(trapG(b, ok));
+  const lost = trapMemo.get(k), top = Math.max(...lost);
+  return ok.filter((_, j) => lost[j] >= top - 2); // (about as good: one of them at random)
+}
+/** The trap's counts as a generator (`ready` runs it in slices; S: the slices' state, none for all at once). */
+function* trapG(b, ok, S = null) {
+  const k = keyOf(b, 1);
+  const die = (() => { let a = k >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
+  const lost = [];
+  for (const i of ok) {
+    let n = 0;
+    for (let g = 0; g < 48; g++) {
+      const c = b.slice(); c[i] = 1; let w = 0;
+      while (!over(c)) { const j = w === 1 ? pick(perfect(c, 1), die) : modelMove(c, CASUAL, die, 0); c[j] = w; w = 1 - w; work++; }
+      if (result(c) < 0) n++;
+      if (S) yield* spent(S);
+    }
+    lost.push(n);
   }
-  const top = Math.max(...lost), best = ok.filter((_, j) => lost[j] >= top - 2); // (about as good: one of them at random)
-  return pick(best, rnd);
+  if (!trapMemo.has(k)) trapMemo.set(k, lost); // (the same counts either way: the die is the position's own)
+}
+/** The squares a rung chooses among on b by its search, the empty board's answers not used (for the tests: OPENING). */
+export function searched(b, rung) {
+  const P = rungOf(rung);
+  if (P.perfect) { const ok = perfect(b, 1); return P.trap && ok.length > 1 ? trapBest(b, ok) : ok; }
+  return P.nodraw ? steered(b, free(b), P.tol) : free(b);
 }
 /** The trap's counts for a position (for the tests): his lost games of 48 after each perfect square. */
 export function trapCounts(b) { const ok = perfect(b, 1); trapMove(b, ok, () => 0); return { ok, lost: trapMemo.get(keyOf(b, 1)) }; }
 
+// ------------------------------------------------------------------ warming up
+// The rungs that look to the end of the game (the easiest two steer over every game left, 8 and 9 play perfectly, 9 plays
+// games out for its trap) work it out once and remember it (the memos above), but the first time that is the whole game:
+// 15–35 ms in one call on a laptop, several times that on a tablet, in one frame (review of #189 step 4). `ready` does
+// that work ahead, in slices: the table steps it once a frame from the moment a game opens, and again after every move,
+// for the dinosaur's next position (its turn: the board; his: every board his move can make). Its move is then looked up.
+// A slice is about WORK positions (or plies played out): half a ms on a laptop, a few on a tablet (connect four's: 8 ms).
+// The empty board's answers are kept (OPENING): when it starts, its first move needs none of this.
+export const WORK = 200;
+const SMALL = 5; // (a board with this many free squares or fewer is worked out in one go: at most a few hundred positions)
+/** Yield when the slice is spent. */
+function* spent(S) { if (work - S.w >= S.n) { yield; S.w = work; } }
+/** Every position under b (who to move) into `memo` by fn, the deepest first, so each call is small. */
+function* walk(b, who, memo, fn, S) {
+  if (lineOf(b) || b.every((x) => x != null) || memo.has(keyOf(b, who))) return;
+  const fr = free(b);
+  if (fr.length > SMALL) for (const i of fr) { b[i] = who; yield* walk(b, 1 - who, memo, fn, S); b[i] = null; }
+  fn(b, who);
+  yield* spent(S);
+}
+/**
+ * The work for the dinosaur's next move at `rung`, in slices: a generator; each next() does about `n` positions and
+ * yields; done, `move` for that position is a lookup. who: whose turn it is on b (1 its, 0 his).
+ */
+export function* ready(b, rung, who = 1, n = WORK) {
+  const P = rungOf(rung), B = b.slice(), S = { w: work, n };
+  if (over(B) || (!P.perfect && !P.nodraw)) return; // (rungs 2–7 look one move ahead: nothing to work out)
+  if (who === 1 && B.every((x) => x == null)) return; // (its first move on the empty board: OPENING)
+  yield* walk(B, who, P.perfect ? memo : steerMemo, P.perfect ? value : outlook, S);
+  if (!P.trap) return;
+  const at = who === 1 ? [B] : free(B).map((i) => { const c = B.slice(); c[i] = 0; return c; });
+  for (const p of at) {
+    if (over(p) || wins(p, 1).length || trapMemo.has(keyOf(p, 1))) continue; // (its win in one: no trap)
+    const ok = perfect(p, 1);
+    if (ok.length > 1) yield* trapG(p, ok, S);
+  }
+}
+
 /**
  * His move's quality (for the level finder): → { win: he had a win in one, took: and took it, threat: it had a win in
  * one, blocked: he stopped it (every one), bl: 1 a blunder (a win missed, or a needed block missed), dec: 1 a decision
- * (a win or a block was there) }.
+ * (a win or a block was there; not the move that wins him the game: that one ends it, so every won game would have one
+ * and every win would look clean, the review of #189 step 4) }.
  */
 export function blunders(b, cell) {
   const w = wins(b, 0), k = wins(b, 1), win = w.length > 0, took = w.some((x) => x.i === cell), threat = k.length > 0;
   const blocked = threat && k.every((x) => x.i === cell);
-  return { win, took, threat, blocked, bl: +((win && !took) || (!win && threat && !blocked)), dec: +(win || threat) };
+  return { win, took, threat, blocked, bl: +((win && !took) || (!win && threat && !blocked)), dec: +(!took && (win || threat)) };
 }

@@ -227,6 +227,14 @@ for (const file of files) {
   check(same(sanitize(migrate(JSON.parse(JSON.stringify(m)))), m), 'a park opened from a link with levels changes when it is loaded again');
   const plain = sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 90 }], games: { mark: 'egg', with: 1 } }), P = await list(plain), pm = await decodeSave(await encodeSave(plain));
   check(P.length === 17 && pm.games === undefined && pm.twoBabies === undefined, `a park without levels or two babies does not make the link it made before: ${P.length} elements, ${JSON.stringify([pm.games, pm.twoBabies])}`);
+  // (a record whose level never moved, made the moment a game opened: left for the wrong game, a draw, a held ending; it
+  // sends null and arrives as new, a 2-rung step: the review of #189 step 4. One that moved and came back to the floor: 0)
+  const as = (games) => sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 90 }], games: { mark: 'egg', ...games } });
+  const fresh = { v: 2, lo: { lv: 0, step: 2, dir: 0, wins: 0 }, t: 5, last: 0, streak: 0, won: 0, lost: 0, tied: 0, left: 0, childFirst: true };
+  const still = as({ ttt: { ...fresh, left: 1 }, memory: { ...fresh, tied: 2, won: 1 }, connect4: fresh }), SL = await list(still), sm = await decodeSave(await encodeSave(still));
+  const back = as({ ttt: { ...fresh, lo: { lv: 0, step: 1.2, dir: -1, wins: 0 }, lost: 3 } }), BL = await list(back), bm = await decodeSave(await encodeSave(back));
+  check(SL.length === 17 && sm.games === undefined && BL.length === 18 && same(BL[17], [0, [null, 0]]) && bm.games?.ttt?.lo.lv === 0 && bm.games.ttt.lo.step === 1,
+    `a game whose level never moved does not travel as none (it would arrive at the floor with a 1-rung step), or one back at the floor does not travel as rung 0: ${JSON.stringify([SL.length, sm.games, BL.at(-1), bm.games])}`);
   check(LEVEL_IDS.slice(0, 8).join() === 'memory,ttt,connect4,whois,jigsaw,song,spotdiff,hide', 'LEVEL_IDS changed: a game may only be added at the end (old links would give his level to another game)');
 }
 

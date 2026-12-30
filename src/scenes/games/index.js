@@ -23,6 +23,9 @@
 //   glance(T)  optional (turns): the things it may glance at as its turn starts (the table looks at one of them at random a
 //              moment before its move: it weighs them up; memory's cards, tic-tac-toe's free squares)
 //   hisTurn(T) optional (turns): his turn starts (memory: a close finish makes it eager)
+//   tells(rung) optional (turns): whether its looks give a square away at that rung (the eye flick when it can win, the
+//              nervous darts when he can: T.feel); without it they always do. The three against the dinosaur: the lower
+//              60 % of their ladder (dino/ladder.js TELL)
 //   result(T)  null while it goes on; else the result (see turns). A game against the dinosaur may give the score so far
 //              instead (memory): a game he leaves while behind then counts as a loss (endGame's left)
 //   nudge(T, rung) the table's hint ladder (#192: his turn untouched for 20 s, or stuck), rungs 1 to 3: the element to show

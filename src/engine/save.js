@@ -548,11 +548,19 @@ const fromNum = (x) => (typeof x === 'number' ? LINK_IDS[x] ?? null : typeof x =
  */
 export const LEVEL_IDS = ['memory', 'ttt', 'connect4', 'whois', 'jigsaw', 'song', 'spotdiff', 'hide'];
 const LEVEL_MAX = 99;
-/** The link's last element: [two babies (1, else 0), his levels in LEVEL_IDS order (null: none)]; null when neither. */
+/**
+ * The link's last element: [two babies (1, else 0), his levels in LEVEL_IDS order (null: none)]; null when neither. A game
+ * against the dinosaur whose level never moved (no record, or one as new: a game he left, held endings, draws) sends null,
+ * so it arrives as new too (a 2-rung step; a rung sent arrives with a 1-rung step), and such a park makes the shorter link.
+ */
 function linkExtra(save) {
   const G = save.games && typeof save.games === 'object' ? save.games : {};
   const lv = LEVEL_IDS.map((k) => {
-    if (k in TOPS) return G[k] && typeof G[k] === 'object' ? ladderRung(LADDERS[k].clean(G[k]), TOPS[k]) : null;
+    if (k in TOPS) {
+      if (!G[k] || typeof G[k] !== 'object') return null;
+      const m = LADDERS[k].clean(G[k]);
+      return JSON.stringify(m.lo) === JSON.stringify(LADDERS[k].fresh().lo) ? null : ladderRung(m, TOPS[k]); // (never moved)
+    }
     const x = G.lv?.[k]?.lv;
     return typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(LEVEL_MAX, Math.round(x))) : null;
   });

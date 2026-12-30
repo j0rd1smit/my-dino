@@ -67,7 +67,7 @@ the child's own park can never show it, whatever a save or the address carries (
     table call, `feel(kind, elm)`, which holds the caps (one reaction a move, 1.5 s at most, the gulp's sound twice a
     game, moods silent): in tic-tac-toe and connect four its move that leaves him a win → `gulp` and the **nervous**
     mood (worried eyes, a fidget, a sweat drop at its temple now and then, its eyes darting between that square or column
-    and him while its skill is under 0.6); it can win next → **eager** (smiling, a little bounce, one look at its
+    and him on the lower 60 % of its ladder, `ladder.js` `TELL`); it can win next → **eager** (smiling, a little bounce, one look at its
     square); he blocks its line → `foiled` ("oh!", a hmpf, a nod for him); he misses his win → `phew` (a deflated sigh,
     never a smile). Its turn: `think` ("hmm" every other turn, a glance at another square first). Memory: `aha` when it
     remembers a card, a gulp and nervous when its miss showed him a pair he just saw, eager in a close finish; his pair:
@@ -121,24 +121,31 @@ the child's own park can never show it, whatever a save or the address carries (
   Checked in node: `tools/sim/table-ladder.test.mjs`, `tools/sim/table-help.test.mjs`.
 - **The opponents** (#189, `pt3/levels.md` sections 1, 2, 8): a bot per game that **knows the rules at every rung**
   (`src/dino/memory-bot.js`, `ttt-bot.js`, `c4-bot.js`, pure: it never misses a pair face up in its last turn or the
-  endgame, never misses a win in one, always stops his tower and his early rows; the easy rungs lose by kind levers, not by
+  endgame, never a win in one at tic-tac-toe, never its straight-up or row win at connect four (its diagonals at rungs
+  0–5 now and then, on purpose), always stops his tower and his early rows; the easy rungs lose by kind levers, not by
   silly moves) on a ladder of rungs (memory 0–13, tic-tac-toe 0–9, connect four 0–12; the top a fair fight for the
   strongest grown-up model, owner's answer 5). The table plays it through the plugin's `think`: memory shows the bot's
   mind every card turned, his and its own, with the turn; connect four's search is a generator stepped once a frame from
   the start of its turn (8 ms a slice), and at the top rung a search still running after its "hmm" shows the thinking
-  face again. **His rung** is `src/dino/ladder.js` (pure, from the sketch's finder), one level per save (owner's answer
+  face again. Tic-tac-toe's rungs that look to the end of the game (0–1 steer away from a draw, 8–9 play perfectly)
+  work it out once and remember it; the empty board's answers are kept in the code (`OPENING`) and the rest is done
+  ahead in slices from the frame loop (`ready`, about half a ms a frame) from the moment a game opens and after every
+  move, for its next move, which waits for it: no frame does a whole search (it did, 15–35 ms the first time, before the
+  review of #189 step 4). **His rung** is `src/dino/ladder.js` (pure, from the sketch's finder), one level per save (owner's answer
   4): a win climbs half a step (a rung more when it was clean: no blunder of his, a moment for one, in memory most of the
   pairs his), a loss steps down a whole step (and **a rung more after a loss in a row**: the owner's rule, a run of losses
   stays short), a draw nothing. The step starts at 2 rungs, shrinks ×0.6 each time the result turns, never below 0.5,
   and grows ×1.5 after three wins in a row. His blunders come from the bots' `blunders`, on his own moves (not the
-  friend's step). A game he leaves while behind counts as a loss once he has played (2 steps of his own, not the
+  friend's step); the move that wins him the game is no moment for one (it ends the game, so every win would have had
+  one: the review of #189 step 4 found 41–74 % of the toddler's wins clean by it alone), nor memory's last two cards. A game he leaves while behind counts as a loss once he has played (2 steps of his own, not the
   friend's, and 10 s of the game, its turns too: before that it was the wrong game). A game left early or ahead, put
   away untouched, ended by the night, or finished with the friend's step is counted (won, lost, left) and turns who
   starts, but his level holds (#216, #211 1c: the table's `_level`, `endGame(…, { hold })`). Checked in node:
   `tools/sim/ladder.test.mjs` (the rule by hand, and 30-game parks of every player model: a first-time toddler wins
-  his first game 72 / 89 / 93 % at memory / tic-tac-toe / connect four, every child settles at 59–67 % of his points,
-  a child at connect four who sees a line 3 times in 10 loses four in a row in 5 % of parks, 26 % without the rung
-  more), `tools/sim/games-bots.test.mjs` (the bots through the real table), `tools/sim/opponents.test.mjs` (the bots'
+  his first game 75 / 92 / 94 % at memory / tic-tac-toe / connect four, every child settles at 59–69 % of his points,
+  loses his first game by game 2–6 and wins at most 4–6 in a row (medians), memory's games lost with no pair of his own
+  0.5–1.6 %, a child at connect four who sees a line 3 times in 10 loses four in a row in 3 % of parks, 19 % without the
+  rung more), `tools/sim/games-bots.test.mjs` (the bots through the real table), `tools/sim/opponents.test.mjs` (the bots'
   bands). The bot that came before (`opponent.js`, one skill `s` a game) is kept for the sketches as
   `pt3/levels-old.mjs`.
 - **Stars, capped:** a finished game, win or lose, **played well** (#214, `pt2/skill.md` 2.6: not at random, and each

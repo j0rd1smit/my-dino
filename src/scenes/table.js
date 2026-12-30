@@ -85,8 +85,7 @@ const SOLO_W = 0.22, SOLO_W43 = 0.26, SOLO_BAND = 0.26;
 const SAD_END = 7.0, SWOON_END = 4.6; // seconds the end waits when he won: the whole sad (6.6 s), or the 3rd loss in a row's comic swoon and good sport
 const SOUND_CAP = { gulp: 2, foiled: 2 }; // its sound at most this often a game; then the pose alone
 const SAME_GAP = 6; // the same reaction again within this many seconds: silent
-const DART = 0.8; // nervous: its look goes between the danger and him every so often (a tell: only below TELL_S)
-const TELL_S = 0.6;
+const DART = 0.8; // nervous: its look goes between the danger and him every so often (a tell: the plugin's tells(rung), ladder.js TELL)
 const MARKS = ['binoc', 'apple', 'heart', 'star', 'flower']; // his mark: a tap on his badge goes round them; binoculars first (owner, play tests of 27 and 28 Dec 2026)
 /** Round feet (an elephant's print); everybody else walks on three toes. */
 const ROUND_FEET = new Set(['triceratops', 'stegosaurus', 'brachiosaurus', 'ankylosaurus', 'styracosaurus', 'diplodocus']);
@@ -579,12 +578,16 @@ export class Table {
     return true;
   }
 
-  /** A held feeling (emotes.js MOODS) with its look: nervous darts between the danger and him; eager flicks once to its square. Below TELL_S only. */
+  /**
+   * A held feeling (emotes.js MOODS) with its look: nervous darts between the danger and him; eager flicks once to its
+   * square. Those looks are tells: only where the game says so for the rung it plays (`tells(rung)`: the lower rungs,
+   * ladder.js TELL; it read the old skill `s`, which no game sets since #189, so it told at every rung).
+   */
   _mood(name, els = []) {
     const A = this.actor;
     if (!A) return;
     A.setMood?.(name);
-    const tell = (this.g?.s ?? 0) < TELL_S && els.length > 0;
+    const P = this.plugin, tell = els.length > 0 && (P?.tells ? !!P.tells(this.g?.rung ?? 0) : true);
     this.dart = name ? { els, k: 0, t: 0.5, flicks: tell ? (name === 'nervous' ? 1e9 : 1) : 0 } : null;
   }
 

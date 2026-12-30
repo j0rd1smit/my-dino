@@ -949,7 +949,14 @@ the model has no rung above; one could be added (6 then 8 plies without noise: a
 - `memory.js`: its two cards from `choose`; every card turned, his and its own, is shown to its mind (`look`) with the
   turn number when the turn settles; the pairs from his rung's `MEM_RUNGS`; at rungs 0–1 the turn passes after a pair
   (`again`), for both.
-- `ttt.js`: its square from `move`.
+- `ttt.js`: its square from `move`. The rungs that look to the end of the game (0–1 steer, 8–9 perfect, 9's trap plays
+  games out) worked out the whole game in its first move, 15–35 ms in one frame on a laptop (review of step 4). Now the
+  empty board's answers are constants (`OPENING`, checked against the search) and `ready` does the rest ahead, in slices
+  of about 200 positions (half a ms here) stepped by the plugin's `tick` from the moment a game opens and after every
+  move, for its next position (his turn: every board his move can make); its move waits for that work (`dinoTurn` sets
+  `wait`, `tick` moves when it is done) and is then a lookup.
+- Its tells (the eye flick, the nervous darts) by rung: the lower 60 % of each ladder (`ladder.js` `TELL`, the plugins'
+  `tells(rung)`). The table read the old skill `s`, which no game sets since this step, so it told at every rung.
 - `connect4.js`: the search starts when its turn begins, on a copy of the board, and the plugin's `tick` steps it once
   a frame (a slice of 8 ms: one `next()`; `dinoTurn` steps too when it comes in the same frame, never twice). Its
   column is dropped when the "hmm" is over (`dinoTurn`, 0.7 s into its turn), or as soon as the search is done after
@@ -965,9 +972,12 @@ in a row** (`DOWN2`, every game); a draw: nothing, and it breaks a run of losses
 the result turns (at least ½), ×1.5 after three wins in a row (at most 2). A game the level rule holds (`_level`: the
 friend's step won it, called away, the wrong game, bored) is counted and turns who starts, nothing moves; left while
 not behind: nothing moves; left while behind: a loss. Different from the sketch:
-- **Clean** also needs a moment for a blunder (`dec ≥ 1`: a win or a block was there, a pair seen in the last two turns,
-  the endgame). A toddler's win at rung 0 is often blunder-free only because no such moment came, and the extra rung for
-  it lifted him off the floor too fast.
+- **Clean** also needs a moment for a blunder (`dec ≥ 1`: a block was there, a win he did not take, a pair seen in the
+  last two turns, the endgame). A toddler's win at rung 0 is often blunder-free only because no such moment came, and the
+  extra rung for it lifted him off the floor too fast. **His winning move is no such moment** (review of step 4): it ends
+  the game, so every won game had one and 41–74 % of the toddler's wins at rung 0 were clean by it alone (game 2 at rung
+  1.3–1.6); nor are memory's last two cards (no choice). A consequence: tic-tac-toe's easy rungs make no line he has to
+  block, so a grown-up's first wins there are plain, half a step each (the sharp adult at rung 5 after 5 games, was 6).
 - The cap of 3 rungs above his last game is gone (with one level it never binds), and so are `open`, `hi` and `S`.
 - The rung more after a loss in a row is in all three games. Connect four needs it (no draws: a child at q 0.3 lost
   four in a row in 26 % of parks without it, 5 % with it, the owner's rule asks for at most 1 in 20 to 1 in 10).
@@ -984,24 +994,30 @@ the floor do not help the youngest (5–10 pairs: 69–73 % for the toddler mode
 **The numbers** (`tools/sim/ladder.test.mjs`: 30 games a park from a new record, the player models of `lib-bots.mjs`;
 memory and tic-tac-toe 400 parks, connect four 150; his points, a draw half):
 
-| Game, player | first game | first three | games 11–30 | 4+ losses in a row (parks) | his rung, games 21–30 | after 5 games |
-|---|---|---|---|---|---|---|
-| Memory, toddler | 72 | 60 | 59 | 24 % | 0.5 | 0.5 |
-| Memory, older toddler | 92 | 77 | 67 | 4 % | 1.8 | 2.1 |
-| Memory, child | 100 | 90 | 64 | 3 % | 5.6 | 5.0 |
-| Memory, sharp adult | 100 | 98 | 69 | 2 % | 11.5 | 9.0 |
-| Tic-tac-toe, toddler | 89 | 69 | 63 | 6 % | 1.1 | 1.5 |
-| Tic-tac-toe, older toddler | 97 | 79 | 64 | 4 % | 2.4 | 3.1 |
-| Tic-tac-toe, child | 99 | 87 | 60 | 1 % | 4.2 | 4.8 |
-| Tic-tac-toe, sharp adult | 100 | 92 | 51 | 0 % | 8 | 6.0 |
-| Connect four, toddler | 93 | 71 | 66 | 9 % | 1 | 1.0 |
-| Connect four, older toddler | 95 | 76 | 67 | 4 % | 1.8 | 2.2 |
-| Connect four, child | 97 | 84 | 67 | 5 % | 3.2 | 3.5 |
-| Connect four, adult | 100 | 98 | 67 | 3 % | 6.3 | 6.8 |
-| Connect four, a child at q 0.3 | | 72 | 67 | 5 % (26 % without the rung more) | | |
+| Game, player | first game | first three | games 11–30 | 4+ losses in a row (parks) | first loss, wins in a row (medians) | his rung, games 21–30 | after 5 games |
+|---|---|---|---|---|---|---|---|
+| Memory, toddler | 75 | 59 | 59 | 26 % | game 2, 4 | 0.5 | 0.4 |
+| Memory, older toddler | 91 | 77 | 66 | 4 % | 3, 5 | 1.8 | 2.1 |
+| Memory, child | 100 | 90 | 64 | 6 % | 5, 5 | 5.6 | 5.0 |
+| Memory, sharp adult | 100 | 97 | 69 | 1 % | 8, 7 | 11.6 | 9.0 |
+| Tic-tac-toe, toddler | 92 | 74 | 65 | 4 % | 3, 5 | 1.1 | 1.2 |
+| Tic-tac-toe, older toddler | 98 | 84 | 66 | 3 % | 4, 5 | 2.3 | 2.2 |
+| Tic-tac-toe, child | 99 | 92 | 61 | 1 % | 6, 4 | 4.1 | 4.0 |
+| Tic-tac-toe, sharp adult | 100 | 97 | 52 | 0 % | never, 3 | 8 | 5.0 |
+| Connect four, toddler | 94 | 75 | 68 | 5 % | 3, 5 | 1.1 | 1.3 |
+| Connect four, older toddler | 96 | 85 | 69 | 2 % | 4, 6 | 1.7 | 2.2 |
+| Connect four, child | 95 | 90 | 68 | 7 % | 4, 6 | 3.2 | 3.2 |
+| Connect four, adult | 100 | 99 | 68 | 4 % | 7, 6 | 6.1 | 6.0 |
+| Connect four, a child at q 0.3 | | 79 | 68 | 3 % (19 % without the rung more) | | | |
 
-The strong adult at connect four (finder, 40 parks): rung 10.2 in games 21–30, 63 % of his points. A toddler loses a
-memory game without a single pair of his own in 2 % of his first ten games. An old record (`{ s, … }`) starts at the
+(The numbers since the review of step 4: his winning move no longer counts as a moment for a blunder. Before, the first
+games were 72 / 89 / 93 % and the q 0.3 child's runs 5 %.) The owner's rule the other way round (not always winning
+before he loses sometimes) is checked too, as `opponent-sim` did: every child's first loss by game 8 and at most 6 wins
+in a row past his first three (medians; connect four's older toddler and child sit at 6, on the bound), and he starts
+half his games. The strong adult at connect four (finder, 40 parks): rung 10.2 in games 21–30, 63 % of his points
+(`SEEDS=10 ladder.test`, 20 parks: rung 10.5, 62 %; rung 5 after 5 games). A
+toddler loses a memory game without a single pair of his own in 2 % of his first ten games; over all 30, every child
+under 3 % (checked: 0.5–1.6 %). An old record (`{ s, … }`) starts at the
 floor: a child is back at his rung in about 5 games, a grown-up at rung 6–9 after 5.
 
 **Saved**: `games.memory | ttt | connect4` = `{ v: 2, lo: { lv, step, dir, wins }, t, last, streak, won, lost, tied,
@@ -1014,10 +1030,14 @@ and drops 0.6 s after the "hmm". One slice is 8 ms and at most one plain 4-ply s
 most at 1000 a ms; on the tablet ten times slower that plain search is the larger part (1 524 positions, about 15 ms in
 a frame, during the top rung's 0.4 s).
 
-**Checks**: `ladder.test.mjs` (the rule game by game by hand, the endings, the clamps, `clean`; the table above with
-bounds), `games-bots.test.mjs` (the three bots through the real table at rungs from the floor to the top: the
-never-rules, memory's mind against the table's own record of the cards, the rung played, his blunders against the
-test's own count on the board, the friend's step not his, the slices, the thinking face, connect four's held ending),
+**Checks**: `ladder.test.mjs` (the rule game by game by hand, each constant pinned from both sides, the endings, the
+clamps, `clean`, a win whose only moment was the winning move; the table above with bounds), `games-bots.test.mjs` (the
+three bots through the real table at rungs from the floor to the top: the never-rules, memory's mind against the table's
+own record of the cards, the rung played, his blunders against the test's own count on the board, the friend's step not
+his, the slices, the thinking face, connect four's held ending; tic-tac-toe's work ahead: its move does none, a slice
+at most 200 positions and one small board, its move waits when the slices are too small; the tells asked for at the
+floor and the top of each ladder and seen in the games), `opponents.test.mjs` (`OPENING` against the search, `ready` on
+a module just loaded),
 `memory-play`, `table-hooks`, `table-ttt`, `connect4-play`, `level-rule` (the records and the endings in real games),
 `save-compat.mjs` (old records, odd values, the link). Mutants (one at a time, the file put back): 44 tried, 43 caught.
 The one left is memory's own `clean` skipped, which changes nothing in the game: every record has been through
@@ -1027,6 +1047,14 @@ slices in a frame, no thinking face, a drop before the "hmm", a search during it
 held ending, and his blunders compared only as sums (a wrong column's count matched by chance). Two memory mutants
 first "failed" connect four's timing check, which measured from the start of its turn (its feeling about his move can
 delay the "hmm"); it now measures from the "hmm".
+After the review of step 4 (the winning move, the tells, tic-tac-toe's work ahead, the link, the hand cases): 45 more
+tried, 44 caught. The one left warms the trap also where it has a win in one (work it never uses; nothing changes).
+Five survived a first version and made the checks better: the tells' line moved (0.6 → 0.5 or 0.7) passed while the
+check asked the ladder where the line is, so it now names the rungs and asks either side of them; the trap warmed for
+the wrong position on its own turn (no case of its turn after the first move); the trap's plies not counted (the
+slices were measured by the same count: the trap's slices are now counted on their own); the work keyed by whose turn
+only, or warmed as if it were always its turn (its move then waited and still looked up: the work during his turn is
+now checked against every square he can take).
 
 **Open**
 - **The youngest toddler at memory** loses four in a row in about 1 park in 4, from the floor itself (he wins 69 % there;
@@ -1036,3 +1064,6 @@ delay the "hmm"); it now measures from the "hmm".
   three (the sharp adult at memory rung 11.5 of 13, tic-tac-toe 8 of 9, the strong adult at connect four 10 of 12); the
   top's fair fight (answer 5) is the strength of the top rung, not where he plays most.
 - On a slow tablet a top-rung frame can carry about 15 ms of search (above).
+- On their bounds (review of step 4): connect four's older toddler and child win at most 6 in a row (median; the bound
+  is 6), the grown-up at connect four is at rung 6.0 after 5 games (bound 6), and tic-tac-toe's sharp grown-up at 5.0
+  (the bound was 6; lowered to 5 with the winning-move rule, which leaves his first wins there plain).

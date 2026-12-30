@@ -297,10 +297,11 @@ export const move = (b, rung, rnd, opts) => run(think(b, rung, rnd, { slice: Inf
 
 /**
  * His move's quality (for the level finder): → { win: he had a win in one, took, threat: it had a win in one, blocked
- * (the only one; two cannot be stopped), bl: 1 a blunder, dec: 1 a decision }.
+ * (the only one; two cannot be stopped), bl: 1 a blunder, dec: 1 a decision (not the move that wins him the game: every
+ * won game has one, so every win would look clean, the review of #189 step 4) }.
  */
 export function blunders(b, col) {
   const w = wins(b, 0), k = wins(b, 1), win = w.length > 0, took = w.some((x) => x.c === col), threat = k.length > 0;
   const blocked = k.length === 1 && k[0].c === col;
-  return { win, took, threat, blocked, bl: +((win && !took) || (!win && threat && !blocked)), dec: +(win || threat) };
+  return { win, took, threat, blocked, bl: +((win && !took) || (!win && threat && !blocked)), dec: +(!took && (win || threat)) };
 }
