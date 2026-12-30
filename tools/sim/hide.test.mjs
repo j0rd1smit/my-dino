@@ -433,9 +433,11 @@ if (ON(4)) {
   check('hide and seek: away in the last round while the last one peeks and pops up by itself, ending the game: its peeks were for nobody (no hints), the pop never moves him up: his level stays (P3, P8)',
     sigP?.done && sigP.left === 'finished' && sigP.pops >= 1 && sigP.hints === 0 && sigP.noUp && sigP.y <= 0 && recP.lv === 2, { h3, sigP, recP });
   // the five-minute cap with 7 of 9 found and one wrong cover 4 s before it: a child doing well whose last tap missed did
-  // not give up on it: tired (near the end), not "too hard" (the focused review of e04a133: it read struggled, a step down)
+  // not give up on it: tired (near the end), not "too hard" (the focused review of e04a133: it read struggled, a step down).
+  // The cap ends the game, he did not leave it: no quit sign, also after a game of his that ended with one (the
+  // back-to-back rule, #216: else two such games in a row moved him down)
   H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
-  setRung(G, 2);
+  setRung(G, 2); G.save.games.lv.hide.quit = true;
   await start(H);
   for (let r = 1; r <= 3; r++) {
     H.until(() => P(G)?.round === r && P(G).phase === 'seek', 40); step(1);
@@ -446,8 +448,8 @@ if (ON(4)) {
   if (gC) { gC.played = 296; gC._wrong(emptyC); }
   H.until(() => G.mode === 'play' && !G.parkGame, 30);
   const sigC = G.table.lastSig, recC = lvRec(G);
-  check('hide and seek: the five-minute cap with 7 of 9 found and a wrong cover 4 s before it: not "too hard" (he was doing well), tired: his level stays',
-    foundC === 1 && sigC?.left === 'long' && !sigC.done && sigC.err >= 1 && sigC.quit && sigC.how === 'tired' && recC.lv === 2, { foundC, sigC, recC });
+  check('hide and seek: the five-minute cap with 7 of 9 found and a wrong cover 4 s before it, after a game that ended with the quit sign: the cap is no leave of his (no quit sign), tired: his level stays',
+    foundC === 1 && sigC?.left === 'long' && !sigC.done && sigC.err >= 1 && !sigC.quit && sigC.quitBefore && sigC.how === 'tired' && recC.lv === 2 && recC.quit === false, { foundC, sigC, recC });
 }
 
 // ----------------------------------------------------------------------------------- 5. nobody stuck on its way (#190)

@@ -1004,6 +1004,7 @@ export class Table {
       behind: !!P?.turns && !done && r < 0, turns: !!P?.turns, span: +(this.game.time - s.t0).toFixed(1) }; // (span: the game's seconds, its turns too: D3)
     P?.skill?.adjust?.(this, sig); // (a game's own correction of its signals: who is it's extra digs)
     SK.playedWell(sig, P?.skill, this); // (#214: sig.well, its number; sig.good)
+    if (P?.skill && !P.turns) sig.quitBefore = !!this.game.save.games.lv?.[s.k]?.quit; // (his last game of this kind ended with the quit sign: a pattern, skill.js tooHard)
     sig.how = SK.ending(sig, P?.skill);
     sig.star = sig.good;
     this.lastSig = sig;

@@ -712,10 +712,12 @@ export class HideSeek {
     // (peeks still waiting for him (he never came back, or made no search after them): called away, not help, also when the
     // last one popped up and ended the game while he was away; as at the table: #216's reviews B2, P3, P6)
     const ev = S.ev.filter((e) => !e.st), unseen = S.ev.length - ev.length;
+    // (quit: the five-minute cap ends the game, he did not leave it: no giving up, also not the second in a row of skill.js's
+    // back-to-back rule, #216)
     // (noUp: found by tapping every spot (elim), or one popped up by itself, the game's own helped find, whose peeks he may
     // never have seen (behind a fern): never up, as the table's friend's step, #219; the review of #216, P8)
     const sig = { game: 'hide', rung: this.rung, explore: this.explore, done, t: +S.active.toFixed(1), err: S.wrong, right: S.finds, hints: S.hints - unseen, acts: S.finds + S.wrong,
-      progress: +progress.toFixed(2), left, struggle: SK.struggling(ev, S.active), quit: SK.gaveUp(ev, S.active), random: rnd.random || rnd.why.includes('grass'), why: rnd.why, taps: S.taps.length, again: S.again,
+      progress: +progress.toFixed(2), left, struggle: SK.struggling(ev, S.active), quit: left !== 'long' && SK.gaveUp(ev, S.active), random: rnd.random || rnd.why.includes('grass'), why: rnd.why, taps: S.taps.length, again: S.again,
       pops: S.pops, grass: S.grass, elim: S.elim, noUp: S.elim || S.pops > 0, hiders: S.n, T: +S.T.toFixed(1), E: S.E, rounds: this.round };
     // (the same rule as the table's games alone: how it ended, played well, the level: dino/skill.js; #216, #214)
     const spec = { top: TOP, T: () => Math.max(1, S.T), E: () => Math.max(0.5, S.E), well };

@@ -25,7 +25,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v, d) => (Number.isFinite(v) ? v : d);
 
 /** A new record (at rung `start`). */
-export function fresh(start = 0) { return { lv: start, sd: DEF.sd0, day: null, n: 0, ys: [], ex: false, cap: null, capDay: null, last: null }; }
+export function fresh(start = 0) { return { lv: start, sd: DEF.sd0, day: null, n: 0, ys: [], ex: false, cap: null, capDay: null, last: null, quit: false }; }
 
 /** A tidy record from whatever a save holds (an old or broken one starts fresh; a known level keeps it, a little unsure). */
 export function clean(raw, start = 0) {
@@ -40,6 +40,7 @@ export function clean(raw, start = 0) {
   a.cap = Number.isFinite(raw.cap) ? raw.cap : null;
   a.capDay = Number.isFinite(raw.capDay) ? raw.capDay : null;
   a.last = Number.isFinite(raw.last) ? raw.last : null;
+  a.quit = raw.quit === true; // (his last game of this kind ended with the quit sign: tooHard; none, or anything else, no)
   return a;
 }
 
@@ -119,18 +120,24 @@ export function ending(sig, spec = {}) {
   return prog >= TIRED ? 'tired' : 'bored';
 }
 
+/** The quit sign of a game that ended: gave up on a mistake (sig.quit: gaveUp) past the wrong game's QUICK s. */
+const quitSign = (sig) => !!sig.quit && (sig.turns ? sig.span ?? sig.active ?? sig.t ?? 0 : sig.active ?? sig.t ?? 0) >= QUICK;
+
 /**
  * Would leaving now say "too hard" (#216)? Stuck (struggling()) after two steps or a long try; or gave up on a mistake
- * (sig.quit: gaveUp) after two steps, past the wrong game's QUICK s, while not doing well (under TIRED done, or as many
- * wrong answers as right); or a long try with a hint and little done. Also asked at the friend's step (#219 1b: a game it
- * helped finish can still move him down; no quit there: it is no leave).
+ * (quitSign) after two steps while not doing well (under TIRED done, or as many wrong answers as right), or for the
+ * second game of this kind in a row (sig.quitBefore: the record's quit, adapt); or a long try with a hint and little
+ * done. Also asked at the friend's step (#219 1b: a game it helped finish can still move him down; no quit there: it is
+ * no leave).
  */
 export function tooHard(sig, spec = {}) {
   const active = sig.active ?? sig.t ?? 0, acts = sig.acts ?? 0, prog = sig.progress ?? 0; // (active: the real seconds, where a game scaled t: who is it's digs)
   const long = active >= Math.max(LONG, 0.5 * (spec?.T ? spec.T(sig.rung) : 0));
   // (gave up on a mistake: the quitter, who would never move down, the tests' review of #216, B. Not in the first QUICK s,
-  // the owner's wrong game (#216), and not for a child doing well whose last tap missed: the focused review of e04a133)
-  const quit = !!sig.quit && (sig.turns ? sig.span ?? active : active) >= QUICK && (prog < TIRED || (sig.err ?? 0) >= (sig.right ?? 0));
+  // the owner's wrong game (#216); for a child doing well whose last tap missed only when his last game of this kind
+  // ended so too: one slip is tired, a pattern is too hard (the focused review of e04a133; the coordinator's decision:
+  // without it the quitter stayed at a rung he quits, tools/skill-sim.mjs criterion 5)
+  const quit = quitSign(sig) && (prog < TIRED || (sig.err ?? 0) >= (sig.right ?? 0) || !!sig.quitBefore);
   // (a quick leave while stuck is "too hard": else a child who gives up fast on a game too hard for him would never move
   // down, tools/skill-sim.mjs "quits when frustrated", #183)
   if ((sig.struggle || quit) && (acts >= 2 || long)) return true;
@@ -177,7 +184,11 @@ export function score(sig, spec) {
 
 /** A game ended (or was left): the record moves. Returns whether it pays a star (played well: not random, #180, #214). */
 export function adapt(a, sig, spec) {
+  if (sig.quitBefore === undefined) sig.quitBefore = !!a.quit; // (the table sets it before its own ending())
   let { y, w, tired, how } = score(sig, spec);
+  // (the quit sign of this game for the next one (tooHard); the wrong game and a game he was called away from say
+  // nothing, so they leave it as it was; a finished game clears it)
+  if (how !== 'wrong' && how !== 'away') a.quit = quitSign(sig);
   const rated = !sig.random;
   if (sig.random) { y = Math.min(0, y); w *= 0.5; } // (random tapping never levels him up; a half step down: maybe he does not get it)
   if (sig.good === false) y = Math.min(0, y); // (a game not played well never moves him up, #214)
