@@ -425,14 +425,17 @@ if (ON(6)) {
 
   // once everybody is placed each is measured again: one that something now lies in front of (here: its share as if it
   // had been measured at twice what shows) finds a new place, behind the dark, before the light comes back
-  const q = g.hiders.find((x) => x.place && x.a !== b), real = share(q.a);
+  const q = g.hiders.find((x) => x.place && x.a !== b), real = share(q.a), was = q.place;
   q.place.f = real * 2; for (const x of g.hiders) x.checked = false; g.moved = 0;
   g.phase = 'dark'; g.t = 99; g._dark.classList.add('on');
   H.until(() => g.phase === 'seek', 5);
   // (a frame of tail wag between the light and this measure: a relative margin; more is fine: another one moved again
-  // may have stood in front of it)
-  check('hide and seek: once all are placed each is measured again, and one that shows much less than it was put there for is placed again before the light',
-    g.moved >= 1 && q.place && share(q.a) > 0.85 * q.place.f && Math.abs(q.place.f - 2 * real) > 0.3 * real && g.phase === 'seek', { moved: g.moved, f: q.place && +q.place.f.toFixed(3), now: +share(q.a).toFixed(3), real: +real.toFixed(3) });
+  // may have stood in front of it.) Either it got a new place (its record no longer the doubled one), or another one
+  // placed again first had stood in front of it, and it now shows what its record says where it lies (#213: at SEED=40
+  // the one moved was in front of it, and its share went from 0.18 to 0.33 of its 0.37: rightly left there)
+  const qNew = q.place !== was, qNow = share(q.a);
+  check('hide and seek: once all are placed each is measured again, and one that shows much less than it was put there for is placed again before the light (or shows what it was put there for once one in front of it has moved)',
+    g.moved >= 1 && q.place && qNow > 0.85 * q.place.f && (qNew ? Math.abs(q.place.f - 2 * real) > 0.3 * real : qNow > 1.5 * real) && g.phase === 'seek', { moved: g.moved, qNew, f: q.place && +q.place.f.toFixed(3), now: +qNow.toFixed(3), real: +real.toFixed(3) });
 
   // the helper's long-peek walk, for every hider still hidden: where it really ends up (inside the fence: goTo moves a
   // point beyond it in, and that point was never checked: review, a hider's share 0.209 → 0.014) it hides none of them
