@@ -1,12 +1,17 @@
 # Economy (play test 3): the egg dead end, and what the games pay
 
 A design proposal for the owner and the builder (29 Dec 2026), for #186 (the egg fallback) and the reward part of #191
-(the release). Nothing here is built. Where each game sits on the ladder is `release.md`; how hard each game gets is
+(the release). **Part 1 was replaced** (30 Dec 2026): the owner turned the bottle down and asked for two babies, with
+growing in the background as the last resort; that is what was built (game-loop.md, "Two babies when one stays small";
+`eggRule` and `_babyStep` in src/game.js; `tools/sim/babies.test.mjs`). Part 1's measurements ("Measured: who gets
+stuck") and the appendix still explain the problem; its bottle, "me too" and their build and test plans are kept as the
+record, not built. Part 2 moved to #217. Where each game sits on the ladder is `release.md`; how hard each game gets is
 `levels.md`. The numbers come from the real game run in node (how: the appendix).
 
 ## The recommendation, in short
 
-**1. The egg dead end (his park, now).** Two small pieces, built together, the first one alone if time is short:
+**1. The egg dead end (his park, now).** *Replaced, not built: see the note at the top.* Two small pieces, built
+together, the first one alone if time is short:
 
 - **The baby's bottle (the guarantee).** If the dinosaur the nest waits for has not grown for **45 minutes of park
   play**, the next full star meter does not send a gift box: it sends **a bottle for the baby**, which lands beside it.
@@ -343,6 +348,10 @@ does grow the baby, on purpose: that is caring for the baby, in the form he like
   for the normal children.
 
 ## The owner's decisions
+
+Answered 30 December 2026 (issue #186): 1–3, no bottle: two babies, and growing in the background without a bottle as the
+last resort (built: game-loop.md, "Two babies when one stays small"); 4, "me too" not now; 5, the late eggs keep the code's
+rule (every dinosaur grown up); 6, moved to #217. The questions as they were asked:
 
 1. **The bottle**: yes to the idea (the baby grows up first, then the nest), and paid with stars from the meter (as
    proposed) or as a free present (simpler; the ladder is then not delayed by one box)?

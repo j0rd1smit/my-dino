@@ -233,9 +233,18 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   tips: { trick, photo }, night, // the two counters that are not hints
   found: [sight ids],           // found with the binoculars, in the order he found them (optional, no version)
   sights: [sight ids], sightAt, // the later sights that have arrived (LATER_SIGHTS order) and the playT of the last (#109, optional, no version)
+  eggAt, twoBabies?,            // the playT of the last hatch (the late eggs' wait); the park keeps two babies (#186: only true; both optional, no version)
   settings: { lang, sound, music, voice, mic, ouch, poop, sideways }, t /* ms timestamp */, w /* id of the write: two copies of the game, below */,
-  dinos: [{ id, sp, seed, xp, area, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster, shown? }] }
+  dinos: [{ id, sp, seed, xp, area, outfit: { hat, eyes, neck }, needs: { food, fun, love }, ouch, plaster, shown?, babyAt? }] }
 ```
+
+- `babyAt` (optional, #186, only on a baby) = the `playT` its baby clocks count from: the second nest after
+  `SECOND_BABY` minutes, growing by itself after `BABY_GROWS` (game-loop.md, "Two babies"). `addDino` sets it at the
+  hatch; `sanitize` gives a baby without one (a save from before, a transfer link: links do not carry it) the park's
+  `playT`, so its clocks start when this version first opens the park, never at an old hatch (`eggAt`), and clamps one
+  to 0 … `playT`; a kid's is dropped. `twoBabies` (`Game._babyStep` sets it the moment two are babies at once) is kept
+  only as `true`. Both are in `keepUnknown`'s SKIP (this copy checks them itself); an older copy keeps them as unknown
+  fields (#117) and plays the park by its own rule (no nest while anybody is a baby).
 
 - `shown` (optional, #40) = the stage he has seen the dinosaur at. `Game.reward` writes it (the
   old stage) when xp crosses a stage, before the 1.4 s wait and the show; `Actor.growTo` writes

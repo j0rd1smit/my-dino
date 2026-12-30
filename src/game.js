@@ -7,7 +7,7 @@ import { Items, FOOD_IDS, TOY_IDS, STARTER_TOYS, THROWN_FRICTION, BALL_R, FOOD_S
 import { Decor, DECOR_IDS, STARTER_DECOR } from './world/decor.js';
 import { Beds } from './world/beds.js';
 import { Actor, WATCH_OUT } from './dino/actor.js';
-import { stageForXp } from './dino/growth.js';
+import { stageForXp, XP_KID } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
 import { UNLOCK_ORDER, FIRST_LADDER, boxPrice } from './ladder.js';
 const LADDER_SET = new Set(UNLOCK_ORDER);
@@ -72,6 +72,57 @@ const easeOutBack = (u) => { const c = 1.9, x = Math.min(1, Math.max(0, u)) - 1;
 export const LATE_EGG = 8;
 /** From the eleventh egg (EGG_GAP_FROM dinosaurs in the family) a nest also waits 45, 55, 65 … (at most 90) minutes of play after the last hatch (_eggDue). */
 export const EGG_GAP_FROM = 10;
+/**
+ * Two babies (#186; the owner, 30 Dec 2026: "maybe he likes the next one more and takes more care of it? Then you get the
+ * next egg if any of them grows to the next stage"). The clocks are minutes of park play (`save.playT`: not the close-up,
+ * the games table, the night or time standing still), counted per baby from its hatch (`babyAt`; a baby of a park from
+ * before #186 from the first load of this version). Guesses, to be checked with tools/pace.mjs (no normal child may get a
+ * second baby sooner than the pace targets allow: else SECOND_BABY goes up):
+ * - SECOND_BABY: the park's only baby still a baby after this long: a second nest comes (not from LATE_EGG dinosaurs on);
+ *   from then on the park keeps two babies (`save.twoBabies`) and either one growing up brings the next nest;
+ * - BABY_GROWS: a baby still a baby after this long grows by itself, the last resort, one point every BABY_DRIP seconds of
+ *   play (not times BABY_RATE): from nothing to a kid (XP_KID 20) in an hour. No stars.
+ */
+export const SECOND_BABY = 45, BABY_GROWS = 90, BABY_DRIP = 180;
+/** A baby in another place grows by itself only up to here: it becomes a kid where he is, so he sees it (_babyStep). */
+const BABY_EDGE = XP_KID - 0.01;
+const isBaby = (d) => stageForXp(d.xp ?? 0) === 0;
+
+/**
+ * Is there a place for a nest (as Game._eggArea finds one, without opening a place): here, a place he has with room and no
+ * other present waiting, or a place still to open.
+ */
+function nestRoom(S) {
+  const own = areasOwned(S), room = (id) => AREA_ROOM - S.dinos.filter((d) => d.area === id).length - (S.areas?.[id]?.pending?.kind === 'egg' ? 1 : 0);
+  return own.some((id) => room(id) > 0 && (id === S.area || !S.areas?.[id]?.pending)) || AREA_IDS.some((id) => !own.includes(id));
+}
+
+/**
+ * Which nest is due in this save (Game._eggDue): 'grown', the baby has grown (the usual: earned by raising it); 'second', the
+ * park's only baby has been a baby for SECOND_BABY minutes of play (#186); '' none. Only the save is read, so the rule
+ * holds for any park, an old one too ("written as a state").
+ * - Nobody may be a baby (in a park that keeps two babies: at most one may be), never with a nest waiting anywhere.
+ * - From the ninth egg on (LATE_EGG dinosaurs in the family) every dinosaur has to be all grown up, not just a kid (owner,
+ *   #111: it spreads the last species into the hours where little else happens), and no second baby comes. From the
+ *   eleventh also a while after the last hatch (EGG_GAP minutes of play): the late species spread out over the long end
+ *   of the game (26 December 2026). Never needs his doing.
+ * - Only while a species is left.
+ */
+export function eggRule(S) {
+  if (!S.dinos.length || Object.values(S.areas ?? {}).some((A) => A?.pending?.kind === 'egg')) return '';
+  if (!SPECIES_IDS.some((s) => !S.dinos.some((d) => d.sp === s))) return '';
+  const n = S.dinos.length;
+  if (n >= LATE_EGG) {
+    if (S.dinos.some((d) => stageForXp(d.xp ?? 0) < 2)) return '';
+    if (n >= EGG_GAP_FROM && S.eggAt != null && S.playT - S.eggAt < 60 * Math.min(90, 45 + 10 * (n - EGG_GAP_FROM))) return '';
+    return 'grown';
+  }
+  const babies = S.dinos.filter(isBaby);
+  if (babies.length < (S.twoBabies ? 2 : 1)) return 'grown';
+  // (one baby, a long while: a second nest, only where there is room for it, so a park with every place full keeps its gift boxes)
+  if (!S.twoBabies && babies.length === 1 && (S.playT ?? 0) - (babies[0].babyAt ?? S.playT ?? 0) >= SECOND_BABY * 60 && nestRoom(S)) return 'second';
+  return '';
+}
 /** Bedtime (`sunReady`): the sun wakes the park SUN_AFTER s after the last first z z z, and at the latest SUN_LATEST s into the night. */
 const SUN_AFTER = 2.5, SUN_LATEST = 40;
 
@@ -408,9 +459,9 @@ export class Game {
 
   /** A brand-new baby: creates the save record and the actor. */
   addDino(sp, seed, pos) {
-    const data = { id: this.save.nextId++, sp, seed, xp: 0, area: this.save.area, outfit: { hat: null, eyes: null, neck: null }, needs: { food: 0.3, fun: 0.6, love: 0.8 } };
+    const data = { id: this.save.nextId++, sp, seed, xp: 0, area: this.save.area, outfit: { hat: null, eyes: null, neck: null }, needs: { food: 0.3, fun: 0.6, love: 0.8 }, babyAt: this.save.playT };
     this.save.dinos.push(data);
-    this.save.eggAt = this.save.playT; // (the late eggs wait a while after this: _eggDue)
+    this.save.eggAt = this.save.playT; // (the late eggs wait a while after this: _eggDue; babyAt: its baby clocks, #186)
     if (this.save.dinos.length >= 2) this.openUp('album'); // things that need two (the megaphone is gone: #52)
     const a = this._spawn(data, pos);
     a.bubbleT = 5;
@@ -663,15 +714,7 @@ export class Game {
     if (this.still && kind !== 'wish') return; // nobody is playing: nobody grows, no star (#64; a wish he did is paid in full: Wishes._pay)
     const D = actor.data;
     if (stageForXp(D.xp ?? 0) === 0) xp *= BABY_RATE[Math.min(BABY_RATE.length - 1, this.save.dinos.filter((d) => d.id < D.id).length)];
-    const before = D.xp ?? 0;
-    D.xp = before + xp;
-    this.learning.earned(D, before); // (care after growing up teaches it tricks, one at a time: #108)
-    const st = stageForXp(D.xp);
-    if (st > actor.stage) D.shown = Math.min(D.shown ?? actor.stage, actor.stage); // (saved before the show: closed in the middle of it, the show comes again, #40)
-    if (st > actor.stage && !actor.growing) {
-      actor.growing = true;
-      this.after(1.4, () => this._grow(actor), actor);
-    }
+    this._addXp(actor, xp);
     if (stars > 0) {
       this.save.stars += stars;
       const p = actor.bubbleAnchor().project(this.camera);
@@ -682,6 +725,19 @@ export class Game {
     for (const o of this.actors) if (o.watching === actor && o.state === 'sit' && !o.emote && Math.random() < 0.7) this.after(rand(0.2, 0.8), () => { if (o.watching === actor) o.play(Math.random() < 0.5 ? 'cheer' : 'hop'); }, o);
     this.persistSoon();
     void kind;
+  }
+
+  /** Growth for this dinosaur, the points as given (reward: its care; _babyStep: a baby growing by itself). A new stage: its show. */
+  _addXp(actor, xp) {
+    const D = actor.data, before = D.xp ?? 0;
+    D.xp = before + xp;
+    this.learning.earned(D, before); // (care after growing up teaches it tricks, one at a time: #108)
+    const st = stageForXp(D.xp);
+    if (st > actor.stage) D.shown = Math.min(D.shown ?? actor.stage, actor.stage); // (saved before the show: closed in the middle of it, the show comes again, #40)
+    if (st > actor.stage && !actor.growing) {
+      actor.growing = true;
+      this.after(1.4, () => this._grow(actor), actor);
+    }
   }
 
   /**
@@ -805,21 +861,39 @@ export class Game {
   }
 
   /**
-   * A new egg is earned by raising the baby: as soon as nobody in the family is a baby any
-   * more (and there are species left), a nest with eggs is due. One baby at a time.
-   * From the ninth egg on (LATE_EGG dinosaurs in the family) the youngest has to be all grown up, not just a kid
-   * (owner, #111: it spreads the last species into the hours where little else happens).
+   * A new egg is earned by raising the baby: as soon as nobody in the family is a baby any more (and there are species
+   * left), a nest with eggs is due. One baby at a time, unless that baby stayed a baby for SECOND_BABY minutes of play:
+   * then a second nest comes, and from then on the park keeps two babies, either one growing up bringing the next (#186).
+   * From the ninth egg on (LATE_EGG) every dinosaur has to be all grown up. The rule itself: `eggRule` (only the save).
    * (Written as a state, not as an event, so old saves and odd cases sort themselves out.)
    */
-  _eggDue() {
-    if (!this.save.dinos.length || Object.values(this.save?.areas ?? {}).some((A) => A?.pending?.kind === 'egg')) return false;
-    const grown = this.save.dinos.length >= LATE_EGG ? 2 : 1; // (stage 1 kid · 2 grown-up)
-    if (this.save.dinos.some((d) => stageForXp(d.xp ?? 0) < grown)) return false;
-    // from the eleventh egg on also a while after the last hatch (EGG_GAP minutes of play): the late species spread out
-    // over the long end of the game instead of coming one per growing-up (26 December 2026). Never needs his doing.
-    const n = this.save.dinos.length;
-    if (n >= EGG_GAP_FROM && this.save.eggAt != null && this.save.playT - this.save.eggAt < 60 * Math.min(90, 45 + 10 * (n - EGG_GAP_FROM))) return false;
-    return SPECIES_IDS.some((s) => !this.save.dinos.some((d) => d.sp === s));
+  _eggDue() { return !!eggRule(this.save); }
+
+  /**
+   * The babies' clocks (#186), every step: they run with the park's play clock (`save.playT`), so not in the close-up, at the
+   * games table, at night or while time stands still. A baby without a clock starts it now (a park from before #186 gets
+   * it on loading: engine/save.js). Two babies at once: from now on the park keeps two (`twoBabies`, eggRule). A baby that
+   * has been one for BABY_GROWS minutes grows by itself, one point every BABY_DRIP seconds of play (the last resort: no
+   * stars, not times BABY_RATE), wherever it lives: the play clock is the park's. But in another place it stops just short
+   * of a kid (BABY_EDGE): it becomes one where he is, so the growing-up show plays in front of him (the usual path, `_addXp`)
+   * and the nest that follows lands beside it, in that order. A show nobody saw would be no show, and a nest here for a
+   * baby that grew up out of sight would break "my baby is big, now there is room for a new one".
+   */
+  _babyStep() {
+    // (a step moves the clock by at most 3 s, 0.05 s times ?care=60: a clock set by hand, a test's, grows nobody up at once)
+    const S = this.save, now = S.playT ?? 0, dP = Math.min(5, now - (this._babyPlayT ?? now));
+    this._babyPlayT = now;
+    let n = 0;
+    for (const d of S.dinos) {
+      if (!isBaby(d)) continue;
+      n++;
+      d.babyAt ??= now;
+      if (dP <= 0 || now - d.babyAt < BABY_GROWS * 60) continue;
+      const add = dP / BABY_DRIP, a = this.actors.find((x) => x.data === d && !x.removed);
+      if (a) this._addXp(a, add);
+      else d.xp = Math.max(d.xp ?? 0, Math.min(BABY_EDGE, (d.xp ?? 0) + add));
+    }
+    if (n >= 2 && !S.twoBabies) { S.twoBabies = true; this.persistSoon(); }
   }
 
   _presentSpot() {
@@ -837,7 +911,8 @@ export class Game {
     if (this.here.pending) { this._landPresent(this.here.pending, false); return; }
     if (this.favourites.pay()) return; // somebody is grown up and has not got its favourite thing yet: a big present (no stars involved)
     if (this._eggDue()) { // the baby has grown: a nest arrives next to the proud one (no stars involved)
-      const proud = this.growProud && !this.growProud.removed ? this.growProud : null;
+      // (a second baby's nest, #186: nobody has just grown up for it, so it lands where a present does)
+      const proud = eggRule(this.save) !== 'second' && this.growProud && !this.growProud.removed ? this.growProud : null;
       this.growProud = null;
       const where = this._eggArea(), egg = { kind: 'egg', sp: this._eggChoices() };
       if (!where) return;
@@ -2424,6 +2499,7 @@ export class Game {
     this._careStep(dt);
     this.together.update(dt);
     this.wishes.update(dt);
+    this._babyStep(); // (after the play clock moved: wishes.update)
     this.favourites.update(dt);
     this.mud.update(dt);
     this.weather.update(dt);

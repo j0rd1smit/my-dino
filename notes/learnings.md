@@ -2987,3 +2987,17 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **A test that watches a plugin's step wraps the module's object and puts it back.** Modules are shared by every
   game in a node process (and every seed of a file): `memory.settle`, `memory.flip` and `ttt.mark` are called through
   their object (`M.settle(T, …)`) so a test can watch them, and the test restores them after its game.
+
+## Two babies: a growing-up show is safe only if a reload between the points and the show keeps it (#186, 30 Dec 2026)
+
+- The baby that grows by itself first wrote its points straight to `d.xp` without `D.shown`. Every check passed: the
+  once-a-second look (`_growLookT`, #40) saw an actor smaller than its points and played the show anyway. Only a
+  reload right after it crossed (before the look) showed the bug: the actor was then built at its new size and the
+  show was lost. A check of a growing up needs that reload; `babies.test.mjs` (the late eggs) has it.
+- A new rule that counts play time needs its clock on the thing it counts for (`babyAt` on the dinosaur), started by
+  `sanitize` for a save from before at the park's own `playT`, not at the nearest old field (`eggAt`): his park had a
+  baby hatched long ago, and an old clock would have put a nest in his park the moment the update loaded.
+- pace.mjs's children run in node: copy `installBot` out of the file, `new Function('window', …)`, set
+  `window.game = G` and step the harness (about a second per minute of play, many runs side by side). Handy for a
+  rule's "does a normal child ever see this" without a browser.
+

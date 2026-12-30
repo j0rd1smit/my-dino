@@ -2,9 +2,9 @@
 // The same blob travels between devices as a link (#s=…), QR code or file.
 //
 // Shape (see notes/architecture.md):
-// { v, area, dinos:[{id, sp, seed, xp, area, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster, shown?, tricks, learn, trickNew?}],
+// { v, area, dinos:[{id, sp, seed, xp, area, outfit:{hat,eyes,neck}, needs:{food,fun,love}, ouch, plaster, shown?, tricks, learn, trickNew?, babyAt?}],
 //   areas:{ valley:{decor:[{id, u, v}], pending:{kind, sp, id?}|null}, beach:{…}, … },
-//   nextId, stars, rewards, unlocked:[ids], open:{button: true}, found:[sight ids], sights:[ids], sightAt, learn:{skill: n}, tips:{trick, photo}, night, flowers, …,
+//   nextId, stars, rewards, unlocked:[ids], open:{button: true}, found:[sight ids], sights:[ids], sightAt, learn:{skill: n}, tips:{trick, photo}, night, flowers, twoBabies?, …,
 //   settings:{lang,sound,music,voice,mic,ouch,poop,sideways}, t, w }   (w: id of the write, see storeSave)
 // `area`: the place he is in. The places are areas, each with room for AREA_ROOM dinosaurs
 // (notes/game-loop.md, "Areas"): a dinosaur lives in one, the decorations and a waiting present belong to one.
@@ -262,7 +262,7 @@ export function freshSave() {
  * never the names below: what older formats used and migrations took away, what the writer sets itself, and the
  * optional fields this game checks and leaves out when they are wrong.
  */
-const SKIP = new Set(['v', 'w', 'theme', 'decor', 'pending', 'know', 'in', 'since', 'allDone', 'sleepy', 'shown', 'trickNew', 'photos', 'holT']); // (holT: the holiday day record, src/holidays.js; photos: a save file carries them beside the save, #19)
+const SKIP = new Set(['v', 'w', 'theme', 'decor', 'pending', 'know', 'in', 'since', 'allDone', 'sleepy', 'shown', 'trickNew', 'photos', 'holT', 'babyAt', 'twoBabies']); // (holT: the holiday day record, src/holidays.js; photos: a save file carries them beside the save, #19; babyAt, twoBabies: #186)
 const keepUnknown = (to, from) => {
   let n = 0;
   for (const [k, x] of Object.entries(from)) {
@@ -359,6 +359,8 @@ export function sanitize(raw) {
   // the playT when the last dinosaur hatched (optional, no version): from the eleventh egg on a nest also waits a while
   // after it (Game._eggDue, EGG_GAP). A save without it waits for nothing: its first new egg comes as before.
   if (raw.eggAt != null && Number.isFinite(+raw.eggAt)) s.eggAt = Math.min(s.playT, Math.max(0, +raw.eggAt));
+  // the park keeps two babies (#186, Game's eggRule; optional, no version): it has had two at once. Only `true` is kept
+  if (raw.twoBabies === true) s.twoBabies = true;
   // how many of the first wishes have been asked; a park that already has its first buttons is past them
   s.intro = Number.isFinite(+raw.intro) ? Math.max(0, Math.min(9, +raw.intro)) : (s.open.food && s.open.toys && s.open.visit ? 9 : 0);
   s.dayT = Math.max(0, Math.min(1e5, Number(raw.dayT) || 0)); // how long the day has lasted (it goes on across visits)
@@ -392,6 +394,10 @@ export function sanitize(raw) {
       // does not learn everything at once), and a trick it learned and has not done yet (the twinkle on its picture)
       tricks, learn: Math.round(num(d.learn, 0, 1e5) * 100) / 100,
       ...(typeof d.trickNew === 'string' && tricks.includes(d.trickNew) ? { trickNew: d.trickNew } : {}),
+      // a baby's clock (#186; optional, no version): the play time (playT) it hatched at, from which its second nest and its
+      // growing by itself count (Game.eggRule, _babyStep). A baby without one (a park from before, or from a link, which does
+      // not carry it) starts it now: never from an old hatch (eggAt), so nothing comes at once. A kid needs none
+      ...(xp < XP_KID ? { babyAt: d.babyAt != null && Number.isFinite(+d.babyAt) ? Math.min(s.playT, Math.max(0, +d.babyAt)) : s.playT } : {}),
     });
     keepUnknown(s.dinos.at(-1), d); // (#117: what a newer game wrote about it)
   }
