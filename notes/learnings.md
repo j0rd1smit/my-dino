@@ -2915,3 +2915,8 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   "G.hold is not a function". The whole node suite caught it in four minutes; the new seam's own test did not, since
   it never fed anybody. Grep the class for a name before you give a field that name (it is now `timeHeld`, and the
   seam's test checks that `game.hold` is still a function).
+- **Before moving a rule to another clock, grep the tests for the clock they move, not for the rule's name.** The
+  grown-ups' pages' minute moved to the game's clock under `?fixed=1` (#184 step 5); a grep for `sheetAt` and `60000`
+  found no test of it, so it looked untested. `coach-screens.test.mjs` had one all along, moving the harness's page
+  clock (`H.clock.t += 59000`): the whole node suite caught it. Grep for `clock.t +=` (and `G.time +=`) when a rule
+  changes clocks.

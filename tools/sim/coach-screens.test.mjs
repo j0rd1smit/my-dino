@@ -267,14 +267,15 @@ part('fold', async () => {
 
 // ---- the grown-ups' pages close by themselves (smoke-coach.mjs 407–412): two node checks
 part('sheets', async () => {
+  // (their minute is on the game's clock under the test flags, hud._now: the clock moved here, as a page left alone would)
   const H = await open(), { G } = H, U = G.hud, open1 = () => !U.overlay.classList.contains('hidden');
   U.openParents();
-  H.clock.t += 59000; U.update(0.05); const panel59 = open1();
-  H.clock.t += 2000; U.update(0.05); const panel61 = open1();
+  G.time += 59; U.update(0.05); const panel59 = open1();
+  G.time += 2; U.update(0.05); const panel61 = open1();
   note('"the grown-ups\' panel closes after a minute untouched" (open at 59 s, shut at 61 s)', panel59 && !panel61, { panel59, panel61 });
   U.openGuide();
-  H.clock.t += 61000; U.update(0.05); const guide61 = open1();
-  H.clock.t += 30000; U.update(0.05); const guide91 = open1();
+  G.time += 61; U.update(0.05); const guide61 = open1();
+  G.time += 30; U.update(0.05); const guide91 = open1();
   note('"… the parents\' page after a minute and a half" (open at 61 s, shut at 91 s)', guide61 && !guide91, { guide61, guide91 });
 });
 
