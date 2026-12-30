@@ -142,7 +142,8 @@ wish pays once, to the dinosaur that asked; a game below the threshold pays noth
   pops up out of it for 1.4 s, then goes where it lives: a **wearable onto the friend he played with** (a sparkle and the
   dress sound; over the park also a cheer and a spin; it is in the dress-up box too), a **decoration to the places
   pocket** (its picture flies to the places tile; from the table, once the table closes and the park shows, also when the
-  ✕ cut its box short; it is not put in the park by itself). At the table the box makes the friend do nothing: its own end
+  ✕ cut its box short; when the park does not show (night, the close-up the table came from, the table opened again at
+  once) only the tile's twinkle says it is there; it is not put in the park by itself). At the table the box makes the friend do nothing: its own end
   plays on (the sad after his win in full, the owner's play test 2), and no spin comes over the menu. Over the jigsaw's
   finished picture the box does not use up the picture's look: it stays its 5 s untouched after the box goes (the review
   of 30 Dec 2026).

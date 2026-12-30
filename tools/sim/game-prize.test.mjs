@@ -128,6 +128,8 @@ if (ON(2)) {
     r.ok &&= r.reload.n === 2 * PRIZE_AT && r.reload.his && r.reload.worn === 'starmedal';
     H.close(); H2.close();
   }
+  // (the cheer is checked on a game he won, the friend sad: at least one seed's)
+  if (!rows.some((x) => x.result === 'me')) rows.push({ ok: false, why: 'no seed where he won: the no-cheer-over-its-sad check did not run' });
   check('the tenth memory game played well: the star medal is his at once (stored before its box shows), in a box on the board that waits for a tap and opens by itself; the friend wears it, it is in the dress-up box; the menu waits for the box; no star or growth of its own (only the game\'s own); a second ten gives nothing; a reload keeps the count and the prize',
     rows.every((x) => x.ok), show(rows));
 }
@@ -189,8 +191,13 @@ if (ON(4)) {
     G.prizeBox.show('fourtower', a, 'park'); H.step(PRIZE_LAND + 0.3); const pk = G.prizeBox.state?.step;
     G.openTable(a, 'park'); await atMenu(H); const fl2 = spy(G.hud, 'flyNew'); G.closeTable(); H.step(1.5);
     r.over = { pk, flew: fl2.calls.map((c) => c[0]).join() }; fl2.off();
+    // the ✕ and the table again at once (before the flight's 0.6 s): no picture flies across the table (its tile is hidden there)
+    const modes = [], f0 = G.hud.flyNew; G.hud.flyNew = function (...x) { modes.push(G.mode); return f0.apply(this, x); };
+    G.openTable(a, 'park'); await atMenu(H); G.prizeBox.show('fourtower', a, 'table'); H.step(PRIZE_LAND + 0.3);
+    G.hud.xPress(); H.step(0.2); r.again = G.openTable(a, 'park'); H.step(1.5); G.closeTable(); H.step(1.5);
+    G.hud.flyNew = f0; r.flyModes = modes.join();
     r.ok = r.box === 'box' && r.x.mode === 'play' && r.x.worn === 'starmedal' && !r.x.el && !r.x.box && r.x.shown && r.fin && r.f.n === PRIZE_AT && r.f.his && r.f.worn === 'magnifier' && r.f.mode === 'play' && !r.f.el
-      && r.deco.map((d) => d.step).join() === 'wait,box,open' && r.deco.every((d) => d.mode === 'play' && d.flew === 'fourtower' && !d.box) && r.over.pk === 'box' && r.over.flew === 'fourtower';
+      && r.deco.map((d) => d.step).join() === 'wait,box,open' && r.deco.every((d) => d.mode === 'play' && d.flew === 'fourtower' && !d.box) && r.over.pk === 'box' && r.over.flew === 'fourtower' && r.again && !/table/.test(r.flyModes);
     rows.push(r); H.close();
   }
   check('cut short, nothing is lost: the ✕ while the box shows puts the medal on the friend at once; the ✕ during the finale of the tenth who is it counts it and puts the magnifying glass on; a decoration cut short (waiting, a box, open; the table opening over it) flies to its tile once the park shows',
@@ -283,7 +290,7 @@ if (ON(8)) {
     r.boxed = H.until(() => G.prizeBox.state?.step === 'box', 5);
     H.until(() => !G.prizeBox.state, 20); const t0 = G.time;
     r.menu = H.until(() => T.root?.dataset.phase === 'menu', 30); r.after = +(G.time - t0).toFixed(1);
-    r.ok = r.id === 'puzzlerug' && r.boxed && r.menu && r.after >= 4.5;
+    r.ok = r.id === 'puzzlerug' && r.boxed && r.menu && r.after >= 4.5 && r.after <= 7; // (its look, then the menu: not held on)
     rows.push(r); H.close();
   }
   check('the jigsaw\'s finished picture under a prize\'s box: once the box is gone it stays its whole look (5 s untouched) before the menu', rows.every((x) => x.ok), show(rows));

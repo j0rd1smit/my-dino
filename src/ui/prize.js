@@ -117,12 +117,16 @@ export class PrizeBox {
     this.finish();
     const id = this.toFly;
     this.toFly = null;
-    if (id) this.game.after(0.6, () => this._fly(id, null), FLY);
+    // (only over the park, by day: the table opened again before it, the night, a close-up the table went back to hide
+    // the places tile; then the tile's twinkle alone says it is there, the review of #217: it flew across the table)
+    if (id) this.game.after(0.6, () => { if (this.game.mode === 'play' && !this.game.night) this._fly(id, null); }, FLY);
   }
 
   _fly(id, from) {
     const G = this.game, r = from?.getBoundingClientRect?.();
-    G.hud.flyNew(id, G.icons.decor(id), r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
+    let pic = null;
+    try { pic = G.icons.decor(id); } catch (e) { console.warn('a prize not drawn', e); return; } // (the tile twinkles all the same)
+    G.hud.flyNew(id, pic, r?.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null);
   }
 
   _wear(cur, show) {
