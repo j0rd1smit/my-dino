@@ -131,12 +131,14 @@ export const quitSign = (sig) => !sig.done && sig.left === 'x' && !!sig.quit && 
 
 /**
  * More mistakes so far than the game allows for how far he got (#216: not doing well)? The level rule's own model: the
- * mistakes allowed at the rung (spec.E) times his progress, or a game's own expected mistakes so far (sig.Eso: hide and
- * seek's empty covers for the hiders found). Before he got anywhere one mistake is more (no floor on progress: one
- * that let a mistake through would have to be at least 1/E, and below that it changes nothing for whole mistakes).
+ * mistakes allowed at the rung (spec.E) for the steps done and the one he is on (sig.unit: the share one step adds,
+ * E × min(1, progress + unit)), or a game's own expected mistakes so far (sig.Eso: hide and seek's empty covers for the
+ * hiders found and the one he seeks). E is the score's worst-accuracy line, lenient on purpose: one game should not
+ * move down a child who is merely average (E / 2 is the neutral point; the review of 858cfa6). Counting only the steps
+ * done, one slip right after his first right step was "too hard" in who is it and the jigsaw at every rung (the same review).
  */
 export function mistakes(sig, spec = {}) {
-  const so = Number.isFinite(sig.Eso) ? sig.Eso : (spec?.E ? spec.E(sig.rung) : 0) * (sig.progress ?? 0);
+  const so = Number.isFinite(sig.Eso) ? sig.Eso : (spec?.E ? spec.E(sig.rung) : 0) * Math.min(1, (sig.progress ?? 0) + (sig.unit ?? 0));
   return (sig.err ?? 0) > so + 1e-6; // (1e-6: the song's thirds, 3 × 1/3)
 }
 
@@ -252,9 +254,10 @@ export function randomTapping({ taps = [], right = 0, wrong = 0, chance = null, 
 
 /**
  * Was he struggling just before he left (skill.md 2.1)? A hint with no right step after it, three wrong answers, or no
- * right one for 30 s, all within the last 30 s. per: the wrong answers a game expects for each right step (hide and
- * seek's empty covers a hider, where a search is wrong covers): then three beyond those of the right steps in the 30 s
- * and the one he is on. ev: [{ t, k: 'right' | 'step' | 'wrong' | 'hint' | 'nudge' }], now and start in the
+ * right one for 30 s, all within the last 30 s. per: the wrong answers a game expects for one right step (hide and
+ * seek's empty covers a hider, where a search is wrong covers): then the wrong ones since his last right step, in the
+ * 30 s, three or more beyond per (a burst after a find; the review of 858cfa6: crediting every find in the 30 s made it
+ * need 7 to 11 empty covers, so it practically never came). ev: [{ t, k: 'right' | 'step' | 'wrong' | 'hint' | 'nudge' }], now and start in the
  * same clock (s). A 'nudge' (a pause's hint) is here only when it counted: his pause was clearly longer than a step takes
  * and he came back, or his next step took it (#216): a sign of struggling like any hint. One he played on from (a right
  * step after it) is not: active time stops in a long pause, so an early look stayed "recent" (the review of #216, B5).
@@ -264,7 +267,8 @@ export function struggling(ev, now, start = 0, per = 0) {
   const recent = ev.filter((e) => now - e.t <= 30);
   let last = ev.length - 1; while (last >= 0 && !ok(ev[last])) last--;
   if (ev.some((e, i) => i > last && now - e.t <= 30 && (e.k === 'hint' || e.k === 'nudge'))) return true;
-  if (recent.filter((e) => e.k === 'wrong').length >= 3 + per * (recent.filter(ok).length + 1)) return true;
+  const wrong = per > 0 ? ev.filter((e, i) => i > last && now - e.t <= 30 && e.k === 'wrong').length : recent.filter((e) => e.k === 'wrong').length;
+  if (wrong >= 3 + per) return true;
   const lastRight = ev.filter(ok).reduce((m, e) => Math.max(m, e.t), start);
   return now - lastRight >= 30 && ev.some((e) => e.k !== 'nudge'); // (only the idle nudge: he did nothing, not "stuck")
 }

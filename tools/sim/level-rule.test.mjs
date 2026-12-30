@@ -412,8 +412,8 @@ if (on('quit')) {
       const s = H.T.lastSig;
       hows.push(s?.how); ts.push(s?.t); Object.assign(rec, lvOf(H.G, 'spotdiff')); lvs.push(r2(rec.lv));
     }
-    // (a find and one puff is within what rung 4 allows (a puff a difference): bored, but it marks the rung; two puffs are
-    // more: struggled; one puff again at the same rung: the second in a row, struggled)
+    // (a find and one or two puffs are within what rung 4 allows for the found one and the one he is on (5 × 2/5): the
+    // first is bored, but it marks the rung; the second and the third are the second in a row at that rung: struggled)
     rows.push({ seed, ok: lvs.length === 3 && hows.join() === 'bored,struggled,struggled' && ts.every((t) => t >= 12 && t <= 20) && lvs[2] <= 4.4 - 0.5, hows, ts, lvs });
     // within 10 s (4.5 s): a find and a puff, or two puffs, then the ✕: the wrong game, nothing moves
     for (const how of ['find,puff', 'puff,puff']) {
@@ -482,23 +482,58 @@ if (on('quit')) {
     rows.every((r) => r.ok), show(rows));
 }
 if (on('slip')) {
-  // "not doing well" is the game's own expected mistakes (the review of 537a271): more than spec.E(rung) × progress
-  // (skill.js mistakes). Spot the difference at rung 2 (E 4, four differences): one found, then one puff (just what a
-  // quarter of the game allows) or two (more), the ✕ 3 s later; one puff his only step after 11 s: the wrong game (the owner's "before
-  // his first real step", #216). Copy the song (E 3): one slip in the second tune is within it (bored), two are more
-  // (struggled); its kind end after the third miss ended by itself: no quit sign, so the next good game with one slip at
-  // the same rung is tired, not the second of a pattern
+  // "not doing well" is the game's own expected mistakes (the reviews of 537a271 and 858cfa6): more than the game allows
+  // for the steps done and the one he is on, spec.E(rung) × min(1, progress + unit) (skill.js mistakes). Pure, on each
+  // game's real spec and rungs: one right step (a round, a piece, a difference, a tune, a hider), then one slip in the
+  // step he is on and the ✕ 3 s later, 14 s in: never "too hard" (before 858cfa6's review: who is it and the jigsaw at
+  // every rung); one mistake more than it allows for those two steps: too hard
+  const table = [];
+  {
+    const spec = {}, size = {};
+    for (const g of ['whois', 'jigsaw', 'spotdiff', 'song']) spec[g] = (await import(new URL(`../../src/scenes/games/${g}.js`, import.meta.url).href)).default.skill;
+    const { LEVELS } = await import(new URL('../../src/scenes/games/whois-deal.js', import.meta.url).href);
+    const { RUNGS } = await import(new URL('../../src/scenes/games/spotdiff-pic.js', import.meta.url).href);
+    // (steps in a game at rung r: who is it its rounds; the jigsaw its pieces, side², E being 1 + side²/2; spot the
+    // difference its differences; the song its three tunes, the share of one its unit)
+    size.whois = (r) => LEVELS[r].rounds; size.jigsaw = (r) => 2 * (spec.jigsaw.E(r) - 1); size.spotdiff = (r) => RUNGS[r].n; size.song = () => 3;
+    const base = { done: false, left: 'x', active: 14, t: 14, quit: true, struggle: false, hints: 0 };
+    for (const [g, sp] of Object.entries(spec)) for (let r = 0; r <= sp.top; r++) {
+      const n = size[g](r), E = sp.E(r), unit = 1 / n, allow = E * Math.min(1, 2 / n);
+      const slip = SK.ending({ ...base, rung: r, acts: 2, right: 1, err: 1, progress: 1 / n, unit }, sp);
+      const quitter = SK.ending({ ...base, rung: r, acts: 1 + Math.floor(allow + 1e-9) + 1, right: 1, err: Math.floor(allow + 1e-9) + 1, progress: 1 / n, unit }, sp);
+      table.push({ g, r, n, E, ok: Number.isInteger(n) && slip !== 'struggled' && quitter === 'struggled', slip, quitter });
+    }
+    // hide and seek: its own count, 2 + rung/2 empty covers a hider found and the one he seeks (hide.js E_HIDER, sig.Eso)
+    for (let r = 0; r <= 5; r++) {
+      const eh = 2 + r / 2, Eso = 2 * eh, sp = { top: 5, T: () => 60, E: () => 27 };
+      const slip = SK.ending({ ...base, rung: r, acts: 2, right: 1, err: 1, progress: 1 / 9, Eso }, sp);
+      const quitter = SK.ending({ ...base, rung: r, acts: 2 + Math.floor(Eso), right: 1, err: Math.floor(Eso) + 1, progress: 1 / 9, Eso }, sp);
+      table.push({ g: 'hide', r, Eso, ok: slip !== 'struggled' && quitter === 'struggled', slip, quitter });
+    }
+  }
+  check('not doing well (the review of 858cfa6): in who is it, the jigsaw, spot the difference, copy the song and hide and seek, at every rung, one right step then one slip and the ✕: never "too hard"; one mistake more than the game allows for those two steps: too hard',
+    table.every((r) => r.ok), show(table));
+  // the real games. Spot the difference at rung 2 (E 4, four differences): one found, then one or two puffs (the two
+  // steps allow 2): bored; none found and two puffs (the first step allows 1): struggled; one puff his only step after
+  // 11 s: the wrong game (the owner's "before his first real step", #216). Copy the song at rung 3 (E 3, a tune a step):
+  // in the first tune a right note and one miss: bored, two misses: struggled; in the second tune two misses: bored (two
+  // tunes allow 2); its kind end after the third miss ended by itself: no quit sign, so the next good game with one slip
+  // at the same rung is tired, not the second of a pattern. Each row's scenario (found, mistakes) is checked before its
+  // outcome: a row that did not play as meant says so (want)
   const rows = [];
+  const row = (r, want, ok) => rows.push({ ...r, ok: want.every(Boolean) && ok, want: want.every(Boolean) ? undefined : 'the scenario did not play as meant' });
   for (const seed of SEEDS) {
-    for (const p of [1, 2]) {
+    for (const [f, p] of [[1, 1], [1, 2], [0, 2]]) {
+      const how = `spot ${f} found, ${p} puffs`;
       const H = await spot(seed, 2);
-      if (!H) { rows.push({ seed, how: `spot${p}`, ok: false, missing: 'game' }); continue; }
-      const lv0 = { ...lvOf(H.G, 'spotdiff') }, n = lab(H.T).diffs.length, E = H.T.plugin.skill.E(H.T.rung);
-      H.step(5); findOne(H);
-      for (let j = 0; j < p; j++) { H.step(3); at(H, 0, ...free(H.T, j)); }
+      if (!H) { rows.push({ seed, how, ok: false, missing: 'game' }); continue; }
+      const lv0 = { ...lvOf(H.G, 'spotdiff') }, n = lab(H.T).diffs.length, E = H.T.plugin.skill.E(H.T.rung), over = p > E * Math.min(1, (f + 1) / n);
+      if (f) { H.step(5); findOne(H); } else H.step(2);
+      for (let j = 0; j < p; j++) { H.step(3 + (f ? 0 : 1.5)); at(H, 0, ...free(H.T, j)); }
       H.step(3); xPress(H);
-      const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff'), over = p > E / n;
-      rows.push({ seed, how: `spot${p}`, ok: s?.quit && s.err === p && s.how === (over ? 'struggled' : 'bored') && (over ? lv.lv < lv0.lv : lv.lv === lv0.lv) && (p === 1 ? !over : over), got: s?.how, n, E, err: s?.err, progress: s?.progress, lv0: lv0.lv, lv: lv?.lv });
+      const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
+      row({ seed, how, got: s?.how, n, E, right: s?.right, err: s?.err, t: s?.t, lv0: lv0.lv, lv: lv?.lv }, [s?.right === f, s?.err === p, n === 4, s?.t >= 10, s?.quit, !s?.struggle, over === !f],
+        s.how === (over ? 'struggled' : 'bored') && (over ? lv.lv < lv0.lv : lv.lv === lv0.lv));
     }
     {
       const H = await spot(seed, 2);
@@ -506,7 +541,7 @@ if (on('slip')) {
         const lv0 = { ...lvOf(H.G, 'spotdiff') };
         H.step(11); at(H, 0, ...free(H.T)); H.step(1.5); xPress(H);
         const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
-        rows.push({ seed, how: 'one tap', ok: s?.quit && s.acts === 1 && s.t >= 10 && s.how === 'wrong' && lv.lv === lv0.lv, got: s?.how, t: s?.t, acts: s?.acts, lv0: lv0.lv, lv: lv?.lv });
+        row({ seed, how: 'one tap', got: s?.how, t: s?.t, acts: s?.acts, lv0: lv0.lv, lv: lv?.lv }, [s?.acts === 1, s?.err === 1, s?.t >= 10, s?.quit], s.how === 'wrong' && lv.lv === lv0.lv);
       }
     }
     // copy the song
@@ -515,14 +550,19 @@ if (on('slip')) {
     const copy = (H) => { his(H); for (const i of [...H.T.g.tune]) { H.step(2.5); stone(H, i); } H.step(0.2); };
     const miss = (H) => { his(H); const g = H.T.g; H.step(2); stone(H, (g.tune[g.pos] + 1) % g.stones.length); };
     const song = async (sd, rec) => { const H = await labTable(sd, { w: 844, h: 390, lv: { song: rec } }); if (!H) return null; H.G.save.games.stars = null; H.T.start('song'); H.step(0.1); return H; };
-    for (const who of ['slip', 'two']) {
+    for (const [tunes, m] of [[0, 1], [0, 2], [1, 2]]) {
+      const how = `song ${tunes} tunes, ${m} misses`, over = m > 3 * Math.min(1, (tunes + 1) / 3);
       const H = await song(seed, sure(3));
-      if (!H) { rows.push({ seed, how: who, ok: false, missing: 'table' }); continue; }
+      if (!H) { rows.push({ seed, how, ok: false, missing: 'table' }); continue; }
       const lv0 = lvOf(H.G, 'song').lv;
-      copy(H); his(H); H.step(3); stone(H, H.T.g.tune[0]); miss(H); if (who === 'two') miss(H);
-      H.step(2); H.G.hud.xPress();
+      if (tunes) copy(H);
+      // (his turn is the active time, not the tune it plays: a few seconds before each note, and the ✕ in his turn after
+      // the replay, 10 s at least)
+      his(H); H.step(5); stone(H, H.T.g.tune[0]); for (let j = 0; j < m; j++) { his(H); H.step(4); const g = H.T.g; stone(H, (g.tune[g.pos] + 1) % g.stones.length); }
+      his(H); H.step(2); H.G.hud.xPress();
       const s = H.T.lastSig, lv = lvOf(H.G, 'song').lv;
-      rows.push({ seed, how: who, ok: s?.quit && s.t >= 10 && (who === 'slip' ? s.how === 'bored' && lv === lv0 : s.how === 'struggled' && lv < lv0), got: s?.how, err: s?.err, progress: r2(s?.progress), t: s?.t, lv0, lv: r2(lv) });
+      row({ seed, how, got: s?.how, err: s?.err, progress: r2(s?.progress), unit: r2(s?.unit), t: s?.t, lv0, lv: r2(lv) }, [s?.err === m, r2(s?.progress) === r2(tunes / 3), r2(s?.unit) === 0.33, s?.t >= 10, s?.quit, over === (tunes === 0 && m === 2)],
+        s.how === (over ? 'struggled' : 'bored') && (over ? lv < lv0 : lv === lv0));
     }
     {
       let H = await song(seed, sure(3));
@@ -534,11 +574,11 @@ if (on('slip')) {
       if (!H) { rows.push({ seed, how: 'kind', ok: false, missing: 'table' }); continue; }
       copy(H); copy(H); miss(H); H.step(2); H.G.hud.xPress();
       const s = H.T.lastSig, lv = lvOf(H.G, 'song').lv;
-      rows.push({ seed, how: 'kind', ok: k?.done && k.quit && rec.quit == null && s?.rung === k.rung && s.quit && !s.quitBefore && s.how === 'tired' && lv === rec.lv,
-        kind: { done: k?.done, how: k?.how, quit: k?.quit, err: k?.err, rung: k?.rung }, recQuit: rec.quit, next: { how: s?.how, rung: s?.rung, quitBefore: s?.quitBefore, progress: r2(s?.progress), err: s?.err }, lv0: rec.lv, lv });
+      row({ seed, how: 'kind', kind: { done: k?.done, how: k?.how, quit: k?.quit, err: k?.err, rung: k?.rung }, recQuit: rec.quit, next: { how: s?.how, rung: s?.rung, quitBefore: s?.quitBefore, progress: r2(s?.progress), err: s?.err }, lv0: rec.lv, lv },
+        [k?.done, k?.quit, k?.err === 3, s?.rung === k?.rung, s?.quit, s?.err === 1, r2(s?.progress) === 0.67], rec.quit == null && !s.quitBefore && s.how === 'tired' && lv === rec.lv);
     }
   }
-  check('not doing well is the game\'s own expected mistakes (the review of 537a271): spot the difference, one found of four at rung 2, one puff and the ✕: bored (just what it allows); two puffs: struggled; one puff his only step after 11 s: the wrong game. Copy the song: one slip in the second tune and the ✕: bored; two: struggled; its kind end (the third miss) sets no quit sign, so a good game after it at the same rung with one slip at two thirds is tired',
+  check('not doing well, in the real games (the reviews of 537a271 and 858cfa6): spot the difference at rung 2, one found and one or two puffs, the ✕: bored; none found and two puffs: struggled; one puff his only step after 11 s: the wrong game. Copy the song at rung 3: a right note and one miss in the first tune: bored, two: struggled; two misses in the second tune: bored; its kind end (the third miss) sets no quit sign, so a good game after it at the same rung with one slip at two thirds is tired',
     rows.every((r) => r.ok), show(rows));
 }
 if (on('song')) {

@@ -1034,13 +1034,15 @@ export class Table {
    * How far the game is: done of total. In a game alone it also draws ONE shared row of rings at the top of the board
    * (the same look and place in every game, in place of a row of its own): done ones filled, the next one breathing.
    * opts (optional): colors, a colour for each ring when filled (copy the song: the stone he tapped; else gold); frac, the
-   * share of the whole game done for his signals, when the row counts something smaller (the song: the notes of one tune).
+   * share of the whole game done for his signals, when the row counts something smaller (the song: the notes of one tune);
+   * unit, the share one step of his adds to frac (the song: a tune), for the step he is on (skill.js mistakes).
    */
   progress(done, total, opts = null) {
     const s = this._sig; if (!s) return;
     const was = s.done;
     s.done = Math.max(0, Math.min(done, total)); s.total = Math.max(0, total);
     s.frac = Number.isFinite(opts?.frac) ? Math.max(0, Math.min(1, opts.frac)) : null;
+    s.unit = s.frac != null ? (Number.isFinite(opts?.unit) ? opts.unit : 0) : s.total ? 1 / s.total : 0;
     if (!this.solo || !this.root) return;
     const fresh = !this.prog || this.prog.childElementCount !== s.total;
     if (!this.prog) { this.prog = el('div', 'gprog'); this.root.append(this.prog); }
@@ -1080,7 +1082,7 @@ export class Table {
     // help, #216's reviews B2, P6; also when the friend's step finished the game while he was away, P1)
     const ev = seenEv(s);
     const sig = { game: s.k, rung: this.rung, explore: this.explore, done, t: +s.active.toFixed(1), active: +s.active.toFixed(1), err: s.wrong, tries: s.tries ?? 0, right: s.right, hints: s.hints - unseenN(s), acts: s.right + s.wrong + s.moves,
-      progress: prog, left: why, struggle: SK.struggling(ev, s.active), quit: SK.gaveUp(ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length, helped: s.helped, helpStruggled: s.helpStruggled,
+      progress: prog, unit: s.unit ?? 0, left: why, struggle: SK.struggling(ev, s.active), quit: SK.gaveUp(ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length, helped: s.helped, helpStruggled: s.helpStruggled,
       behind: !!P?.turns && !done && r < 0, turns: !!P?.turns, span: +(this.game.time - s.t0).toFixed(1), shown: !!s.shown }; // (span: the game's seconds, its turns too: D3; shown: Table.shown)
     if (sig.shown) sig.noUp = true;
     P?.skill?.adjust?.(this, sig); // (a game's own correction of its signals: who is it's extra digs)

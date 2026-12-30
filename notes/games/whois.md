@@ -144,7 +144,8 @@ it or after he leaves. The game reports, and the table measures the rest (README
 - Leaving: the table's rule (`skill.js` `ending`, #216). Within 10 s or fewer than two picks: the wrong game, nothing.
   Left within 30 s of a hint that counted (the act-out, the nudge) with no right pick after it, three wrong picks, or
   the ✕ within 10 s of a wrong pick with no right one since (he gave up on it: `skill.js` gaveUp, QUIT), past the first
-  10 s and his second pick, with more wrong picks than the game allows for how far he got (E × progress, `mistakes`), or
+  10 s and his second pick, with more wrong picks than the game allows for the rounds done and the one he is on (E × min(1, progress + 1/rounds),
+  `mistakes`; one slip after his first right pick is within it, the review of 858cfa6), or
   when his last who is it today at that rung ended the same way (one slip is tired, two in a row too hard): too hard (down).
   Left late (2 of 3 rounds found), not struggling: tired, nothing moves but this rung is kept as a cap for a few days;
   earlier, not struggling: bored, nothing moves. Put away untouched or the night: called away, nothing.
