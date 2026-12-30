@@ -155,9 +155,9 @@ check('the games table\'s hint ladder in a game without a last rung: 1, 2, 3, it
       const { T, rungs, until } = L;
       T.start('memory');
       if (!until(() => ready(T, 'memory'), 30)) { mid.push({ ...r, missing: 'his turn' }); continue; }
-      const free = T.cards.map((c, i) => i).filter((i) => !T.g.gone[i]), a = free[seed % free.length];
-      T.palmUntil = 0; tapEl(L, T.cards[a]); L.step(0.3);
-      r.up = [...T.up];
+      const free = T.g.cards.map((c, i) => i).filter((i) => !T.g.gone[i]), a = free[seed % free.length];
+      T.palmUntil = 0; tapEl(L, T.g.cards[a]); L.step(0.3);
+      r.up = [...T.g.up];
       const n0 = rungs.length, s0 = T.g.score[0];
       until(() => rungs.length > n0, 30);
       const partner = T.g.faces.findIndex((f, j) => j !== a && f === T.g.faces[a] && !T.g.gone[j]);
@@ -176,7 +176,7 @@ check('the games table\'s hint ladder in a game without a last rung: 1, 2, 3, it
       if (!until(() => ready(T, 'ttt'), 30)) { mid.push({ ...r, missing: 'his turn' }); continue; }
       const corner = [0, 2, 6, 8].find((i) => T.g.b[i] == null);
       const its0 = T.g.b.filter((x) => x === 1).length;
-      T.palmUntil = 0; tapEl(L, T.cells[corner]);
+      T.palmUntil = 0; tapEl(L, T.g.cells[corner]);
       r.mark = until(() => T.g.b[corner] === 0, 3);
       if (!r.mark || !until(() => ready(T, 'ttt') && T.g.b.filter((x) => x === 1).length > its0, 30)) { mid.push({ ...r, missing: 'his second turn', b: T.g.b }); continue; }
       const n0 = rungs.length, mine = T.g.b.filter((x) => x === 0).length;

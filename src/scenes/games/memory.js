@@ -1,0 +1,238 @@
+// Memory at the games table (#157, the games lab): him against the dinosaur, real rules (src/dino/opponent.js: the same
+// cards, dealt once, never moved; a pair found is another go; the most pairs wins; the dinosaur goes easy and finds his
+// level). Dinosaurs on the cards (his own first, in the outfits he gave them; the kinds he has not hatched are plain), 5 to
+// 15 pairs as he gets good. A pair found: its name is said, and the cards go to the finder's pile beside the board (the
+// piles grow into columns, so the bigger pile is the taller one); at the end his pairs are counted out loud. His turn the
+// cards breathe (CSS); its turn its footprint comes onto each card it turns. Its feelings through the table's feel(): aha
+// when it remembers a card, a gulp and nervous when its miss showed him a pair he just saw, eager in a close finish; his
+// pair ooh (envy first on a streak); its miss oops, a grunt or a giggle in turn; its pair a hop. The table does the rest:
+// whose turn, the badges and piles, the hint ladder, the end, the star, the menu. Its styles are the table's
+// (css/style.css: .gcard). Moved here from scenes/table.js (#181): the same code, the same order of random draws.
+import { t, dinoText } from '../../engine/i18n.js';
+import * as O from '../../dino/opponent.js';
+
+const el = (tag, cls = '') => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
+const copy = (src) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); return c; };
+const SHOW_MISS = 1.6, SHOW_DINO_MISS = 2.0, SHOW_PAIR = 1.1; // seconds two turned cards stay up
+const MAX_CARD = 140; // px: a desktop does not get a blown-up phone
+// seconds its end shows at least (the winner's side, his pile counted out loud) before the menu, and longer while his
+// pairs are counted (the table's END_T: the other games against the dinosaur show END_T − 1)
+const END_T = 4.6;
+
+/** His tap on card i (from its pointerdown, through T.tap: a palm turns none, #193). */
+function tapCard(T, i) {
+  const g = T.g;
+  if (T.kind !== 'memory' || T.palm()) return;
+  if (T.busy || T.turn !== 0 || g.gone[i] || T.g.up.includes(i)) { if (!g.gone[i]) T.nope(T.g.cards[i]); return; }
+  T.idle = 0;
+  T.game.coach?.done('card'); // (he turned it himself: the first games' hand, #196)
+  hisCard(T, i);
+}
+
+/** His card turns (his tap, or the friend's help: the ladder's last rung). */
+function hisCard(T, i) {
+  T.placed();
+  if (T.g.up.length === 0 && T.actor?.mood) T.feel('calm'); // (his move: the mood ends)
+  M.flip(T, i, true);
+  T.g.up.push(i);
+  T.actor && T.lookAt(T.g.cards[i]); // (it watches the card he turns)
+  T.game.audio.sfx('tap', { gain: 0.6 });
+  T.stepped();
+  if (T.g.up.length === 2) { T.busy = true; M.settle(T, 0); }
+}
+
+function flip(T, i, on) { T.g.cards[i].classList.toggle('up', on); if (on) T.g.seenAt[i] = T.g.turnNo; }
+
+/** Two cards up: a pair goes to the finder's pile (who goes again), else they turn back and the turn passes. */
+function settle(T, who, silly = false) {
+  const G = T.game, [a, b] = T.g.up, pair = O.turnOver(T.g, who, a, b);
+  T.g.turnNo++;
+  T.moveNo++; // (a pair is another go: each turn of two cards is a move)
+  const danger = T.g.danger; T.g.danger = null;
+  if (pair) {
+    const [sp] = T.g.cardPics[T.g.faces[a]];
+    T.after(SHOW_PAIR * 0.3, () => {
+      G.audio.sfx('chime'); G.speech.say(dinoText(sp).say);
+      T.lookAtHim(); // (its pair too: "did you see?")
+      if (who === 1) { T.feel('hop'); return; }
+      // his pair: impressed, not a full cheer for every pair (it cheered five times in a row as it lost: emotions review);
+      // a short "aww" face first when he scores again and again or leads by two
+      T.g.hisRun = (T.g.hisRun ?? 0) + 1;
+      T.feel(T.g.hisRun >= 2 || T.g.score[0] - T.g.score[1] >= 2 ? 'envy' : 'ooh');
+    });
+    T.after(SHOW_PAIR, () => {
+      T.toPile(who, T.g.cards[a]); T.toPile(who, T.g.cards[b]); T.g.up = [];
+      if (O.over(T.g)) { T.after(0.8, () => T.finish()); return; }
+      T.busy = who === 1; // (he goes again: his turn is open; it goes again: it plays on)
+      if (who === 1) T.after(0.8, () => dinoCards(T));
+      else { T.sides(0); T.lookAtHim(); }
+    });
+  } else {
+    // its miss: "uh-oh", a grunt or a giggle in turn (the same grunt every time, nothing to see: emotions review)
+    if (who === 1) {
+      // its miss showed him a pair he saw a moment ago (the partner face up in the last 3 turns: a toddler remembers that
+      // much): a gulp, and nervous on his turn, its eyes on the card it just showed; else "uh-oh", a grunt or a giggle in turn
+      // (T.missN: kept on the table, so the three go round across his games, as they did)
+      const x = [a, b].find((c) => { const p = T.g.faces.findIndex((f, j) => f === T.g.faces[c] && j !== c && j !== a && j !== b && !T.g.gone[j]); return p >= 0 && T.g.seenAt[p] >= T.g.turnNo - 3; });
+      if (x != null) { T.g.danger = { card: x }; T.feel('gave', T.g.cards[x], 0.5); }
+      else { const n = (T.missN = (T.missN ?? 0) + 1) % 3; T.feel(silly || n === 2 ? 'giggle' : n === 1 ? 'oops' : 'hmpf', null, 0.5); }
+    } else { T.g.hisRun = 0; T.feel(danger ? 'phew' : 'tilt', null, 0.4); } // (his miss: a curious look; the pair it gave away and he missed: phew)
+    T.after(who === 1 ? SHOW_DINO_MISS : SHOW_MISS, () => {
+      M.flip(T, a, false); M.flip(T, b, false); T.g.up = [];
+      G.audio.sfx('pop', { gain: 0.4 });
+      T.turn = 1 - who;
+      T.after(0.35, () => T.next());
+    });
+  }
+}
+
+/** Its turn: two cards, its footprint on each (what it remembers: O.recall; a guess misses on purpose at a low skill). */
+function dinoCards(T) {
+  if (!T.root || T.kind !== 'memory' || !T.actor) return;
+  const g = T.g;
+  const know = O.recall(g, T.rnd), a = O.firstCard(g, know, T.rnd);
+  T.lookAt(T.g.cards[a]); // (its "hmm" is the thinking face's, at the start of its turn)
+  T.point(T.g.cards[a], () => {
+    M.flip(T, a, true); T.game.audio.sfx('tap', { gain: 0.5 }); g.seen[a] = true;
+    const { b } = O.secondCard(g, know, a, T.rnd);
+    const silly = T.g.seenAt[b] >= T.g.turnNo - 2; // (it giggles at itself only when it just saw that card: late in a game every card has been seen once)
+    const knew = know.has(b) && g.faces[b] === g.faces[a];
+    if (knew) T.feel('aha'); // ("aha, I remember!": then it turns the partner briskly; a guess takes a moment longer)
+    T.after(knew ? 0.75 : 1.0, () => { T.lookAt(T.g.cards[b]); T.point(T.g.cards[b], () => { M.flip(T, b, true); T.game.audio.sfx('tap', { gain: 0.5 }); T.g.up = [a, b]; M.settle(T, 1, silly); }); });
+  });
+}
+
+const M = {
+  id: 'memory',
+  turns: true,
+  clean: (raw) => O.cleanMem(raw),
+  /** His level (opponent.js): the skill it played at decides whether a win adds a pair. */
+  endGame: (m, r, o, T) => O.endGame(m, r, { ...o, played: T.g.s }),
+
+  /** Its picture in the menu: a card face down and one face up with the friend at the table on it. */
+  pic(T) {
+    const c = document.createElement('canvas'); c.width = c.height = 192;
+    const g = c.getContext('2d'), I = T.game.icons;
+    const card = (x, y, r, up) => {
+      g.save(); g.translate(x, y); g.rotate(r);
+      g.fillStyle = up ? '#fffaf0' : '#3f9e5a'; g.strokeStyle = '#fff'; g.lineWidth = 7;
+      g.beginPath(); g.roundRect(-40, -54, 80, 108, 12); g.fill(); g.stroke();
+      if (up) { const a = T.actor; g.drawImage(I.dino(a.data.sp, a.data.seed, a.stage), -38, -38, 76, 76); }
+      else { g.fillStyle = '#ffffff66'; g.beginPath(); g.arc(0, 0, 18, 0, Math.PI * 2); g.fill(); }
+      g.restore();
+    };
+    card(62, 100, -0.18, false); card(124, 92, 0.15, true);
+    return c;
+  },
+
+  /** The deal (opponent.js) and the cards: his own dinosaurs first, the one at the table first (15 pairs need 15 kinds: there are 16). */
+  start(T, rec) {
+    const G = T.game, s = O.playSkill(rec);
+    const g = O.deal(rec.pairs, T.rnd, s);
+    g.seenAt = g.faces.map(() => -9);
+    g.cardPics = T.pics(rec.pairs);
+    g.cards = g.faces.map((f, i) => {
+      const c = el('div', 'gcard');
+      c.dataset.i = i;
+      const inner = el('div', 'in'), back = el('div', 'back'), front = el('div', 'front');
+      const [sp, seed, st, wear] = g.cardPics[f];
+      front.append(copy(G.icons.dino(sp, seed, st, false, wear))); // (in what he dressed it in: owner, 28 Dec 2026)
+      inner.append(back, front); c.append(inner);
+      c.addEventListener('pointerdown', (e) => { e.preventDefault(); T.tap(e, () => tapCard(T, i)); }); // (a palm turns none: #193)
+      T.board.append(c);
+      return c;
+    });
+    g.up = []; // (the cards face up now: two at most)
+    g.turnNo = 0; g.hisRun = 0; g.danger = null; // (turns of two cards; his pairs in a row; the pair its miss gave away)
+    return g;
+  },
+
+  /** The grid that gives the biggest cards (5 to 15 pairs; on a phone about 50 px wide at 15); the piles' cards from it. */
+  layout(T, bw, bh) {
+    const n = T.g.cards.length, gap = Math.max(6, Math.min(bw, bh) * 0.018);
+    let best = null;
+    for (let cols = 2; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols), cw = Math.min((bw - gap * (cols - 1)) / cols, (bh - gap * (rows - 1)) / rows / 1.3, MAX_CARD);
+      if (!best || cw > best.cw + 0.5) best = { cols, rows, cw };
+    }
+    const { cols, rows, cw } = best, ch = cw * 1.3, y0c = (bh - rows * ch - (rows - 1) * gap) / 2;
+    T.g.cards.forEach((c, i) => {
+      if (c.parentNode !== T.board) return;
+      const row = Math.floor(i / cols), inRow = row < rows - 1 ? cols : n - cols * (rows - 1); // (a short last row is centred)
+      const xrow = (bw - inRow * cw - (inRow - 1) * gap) / 2;
+      Object.assign(c.style, { left: `${xrow + (i % cols) * (cw + gap)}px`, top: `${y0c + row * (ch + gap)}px`, width: `${cw}px`, height: `${ch}px` });
+    });
+    T.pileSize(cw, n); // (the piles' cards: small enough that a whole game's worth fits the side's width)
+  },
+
+  dinoTurn: dinoCards,
+  /** Its turn starting: the cards it may glance at first (it weighs them up). */
+  glance: (T) => T.g.cards.filter((_, i) => !T.g.gone[i]),
+  /** His turn: a close finish (two pairs or fewer left, the score within one): eager, both of them on the edge of their seats. */
+  hisTurn(T) { if (!T.actor?.mood && T.g.gone.filter((x) => !x).length <= 4 && Math.abs(T.g.score[0] - T.g.score[1]) <= 1) T.feel('eager'); },
+
+  /**
+   * The first games (#196): on his turn the coach's hand shows his one move (turn a card), on a card in the middle of the
+   * board, until he has done it himself twice (coach skill 'card'; the friend's help does not count). The hand goes when
+   * his turn does. (Then the hint ladder, which waits 20 s, as always.)
+   */
+  how(T) {
+    const C = T.game.coach, k = 'card';
+    if (!C || C.learned(k)) return;
+    if (T.turn !== 0 || T.busy || T.root.dataset.phase === 'end') { if (C.cur?.skill === k) C.hide(k); return; }
+    const g = T.g, ok = (c) => c?.isConnected && !g.gone[+c.dataset.i] && !T.g.up.includes(+c.dataset.i);
+    if (!ok(g.howEl)) { const list = T.g.cards.filter((_, i) => !g.gone[i] && !T.g.up.includes(i)); g.howEl = list[Math.floor(list.length / 2)] ?? null; }
+    if (g.howEl) C._want(k, { key: k, at: { el: g.howEl, dy: 0.4 }, gesture: 'tap', prio: 90 }); // (its finger well on it)
+  },
+
+  /** The score so far (1 he leads or won, −1 it, 0 even): a game he leaves while behind counts as a loss (opponent.js). */
+  result: (T) => O.result(T.g),
+
+  /**
+   * The hint ladder (#192): a card to turn, the same one all the way up; with one card up, its partner (another card would
+   * be a sure miss, and the last rung turns the partner: the second review of #192).
+   */
+  nudge(T) {
+    const L = T.lad, g = T.g;
+    const ok = (c) => c?.isConnected && !g.gone[+c.dataset.i] && !T.g.up.includes(+c.dataset.i);
+    if (T.g.up.length === 1) {
+      const a = T.g.up[0], b = g.faces.findIndex((f, j) => j !== a && f === g.faces[a] && !g.gone[j]);
+      if (b >= 0) return T.g.cards[b];
+    }
+    if (ok(L.el)) return L.el;
+    const list = T.g.cards.filter((_, i) => !g.gone[i] && !T.g.up.includes(i));
+    return list[Math.floor(T.rnd() * list.length)] ?? null;
+  },
+
+  /** The ladder's last rung: its footprint comes onto the card it showed, then its partner, and the pair turns for him. */
+  help(T) {
+    if (T.busy || T.turn !== 0 || !T.g) return false;
+    const g = T.g, still = () => T.g === g && T.root && T.root.dataset.phase !== 'end';
+    const free = g.faces.map((_, i) => i).filter((i) => !g.gone[i] && !T.g.up.includes(i)), el0 = T.lad.el && +T.lad.el.dataset.i;
+    const a = T.g.up[0] ?? (free.includes(el0) ? el0 : free[Math.floor(T.rnd() * free.length)]);
+    if (a == null) return false;
+    const b = g.faces.findIndex((f, j) => j !== a && f === g.faces[a] && !g.gone[j]);
+    if (b < 0) return false;
+    T.busy = true; // (his taps meanwhile wiggle: the friend's footprint is on its way)
+    const second = () => { if (!still()) return; T.lookAt(T.g.cards[b]); T.point(T.g.cards[b], () => { if (!still()) return; T.busy = false; hisCard(T, b); }); };
+    if (T.g.up.length) second();
+    else { T.lookAt(T.g.cards[a]); T.point(T.g.cards[a], () => { if (!still()) return; T.busy = false; hisCard(T, a); T.busy = true; T.after(0.5, second); }); }
+    return true;
+  },
+
+  /** The end: his pairs, one by one, out loud (the clips of the catch game), each pair in his pile bobbing as it is counted. */
+  end(T) {
+    const G = T.game, piled = [...T.mine.querySelectorAll('.pile .gcard')];
+    for (let n = 1; n <= T.g.score[0]; n++) T.after(0.5 + n * 0.75, () => { G.speech.say(t('n' + (((n - 1) % 10) + 1)), { rate: 1 }); for (const c of piled.slice((n - 1) * 2, n * 2)) { c.classList.remove('count'); void c.offsetWidth; c.classList.add('count'); } });
+    return 0;
+  },
+  endT: (T) => Math.max(END_T, 1.4 + T.g.score[0] * 0.75),
+
+  state: (T) => ({ faces: [...T.g.faces], gone: [...T.g.gone], score: [...T.g.score] }),
+
+  // (its steps are called through this object, so a test can watch them: tools/sim/memory-play.test.mjs)
+  flip,
+  settle,
+};
+
+export default M;

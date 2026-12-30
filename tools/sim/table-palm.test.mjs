@@ -47,8 +47,8 @@ function tap(H, el) { ev(H, 'pointerdown', el, 91); H.clock.t += 80; ev(H, 'poin
 
 // each game: how to start it at his turn, the things a hand lands on, and a count that grows with every move he makes
 const GAMES = {
-  memory: { things: (T) => T.cards.filter((c, i) => !T.g.gone[i] && !c.classList.contains('up')), moves: (T) => T.cards.filter((c) => c.classList.contains('up')).length + T.g.gone.filter(Boolean).length },
-  ttt: { things: (T) => T.cells.filter((_, i) => T.g.b[i] == null), moves: (T) => T.g.b.filter((x) => x != null).length },
+  memory: { things: (T) => T.g.cards.filter((c, i) => !T.g.gone[i] && !c.classList.contains('up')), moves: (T) => T.g.cards.filter((c) => c.classList.contains('up')).length + T.g.gone.filter(Boolean).length },
+  ttt: { things: (T) => T.g.cells.filter((_, i) => T.g.b[i] == null), moves: (T) => T.g.b.filter((x) => x != null).length },
   connect4: { things: (T) => T.g.cols, moves: (T) => T.g.moves },
   whois: { before: () => W.forceNext((lv, own, rnd) => D.deal(lv, own, rnd, [], { digs: 1, at: 'last' })), ready: (T) => T.g?.cur?.on, things: (T) => T.g.cur.cards, moves: (T) => T.g.cur.sig.wrong + (T.g.cur.done ? 1 : 0) },
   song: { ready: (T) => T.g?.phase === 'his', things: (T) => T.g.stones, moves: (T) => T.g.taps },

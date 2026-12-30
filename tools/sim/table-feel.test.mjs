@@ -31,7 +31,7 @@ async function lab(seed) {
   G.fx.sweat = (a, n = 1, side) => { if (a === A) drops.push({ n, t: G.time }); return sweat(a, n, side); };
   return { ...H, T: G.table, A, plays, says, drops };
 }
-const tapCell = (H, T, i) => { const c = T.cells[i]; T.palmUntil = 0; T.downs = []; for (const type of ['pointerdown', 'pointerup']) { c.dispatchEvent(new H.win.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 51, isPrimary: true, pointerType: 'touch', button: 0, buttons: type === 'pointerup' ? 0 : 1 })); if (type === 'pointerdown') H.clock.t += 80; } };
+const tapCell = (H, T, i) => { const c = T.g.cells[i]; T.palmUntil = 0; T.downs = []; for (const type of ['pointerdown', 'pointerup']) { c.dispatchEvent(new H.win.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 51, isPrimary: true, pointerType: 'touch', button: 0, buttons: type === 'pointerup' ? 0 : 1 })); if (type === 'pointerdown') H.clock.t += 80; } };
 /** A tic-tac-toe game at his turn with this board (0 his, 1 its), the friend still (no reaction playing). */
 function ttt(L, b) {
   const { T, A, until } = L;
@@ -92,7 +92,7 @@ for (const seed of seeds()) {
     const L = await lab(seed), r = { seed, rows: [] };
     if (!L || !ttt(L, Array(9).fill(null))) { sweat.push({ ...r, missing: 'the game' }); continue; }
     const { G, T, drops, step } = L;
-    for (const els of [[T.cells[4]], [T.cells[0], T.cells[8]]]) {
+    for (const els of [[T.g.cells[4]], [T.g.cells[0], T.g.cells[8]]]) {
       const n0 = drops.length; T.moveNo++; T.feel('nervous', els); step(14);
       const d = drops.slice(n0);
       r.rows.push({ els: els.length, drops: d.reduce((a, x) => a + x.n, 0), at: d.map((x) => +(x.t - d[0].t).toFixed(1)) });

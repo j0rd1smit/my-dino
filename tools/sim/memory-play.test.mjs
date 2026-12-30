@@ -6,6 +6,7 @@ import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { seeds } from './lib-play.mjs';
 hushConsole();
+const MEM = (await import('../../src/scenes/games/memory.js')).default; // (memory's own steps, #181: watched below, put back after each game)
 const PARAMS = 'try=games&calm=weather,games&still=0';
 
 /** A lab park at the games table, the T. rex seated (the browser's labPage); tap(el): a finger down and up on an element. */
@@ -55,28 +56,28 @@ for (const seed of seeds()) {
   until(() => T.state.kind === 'memory' && T.state.turn === 0 && !T.state.busy, 10);
   const stars0 = G.save.stars, log = [];
   // the turns as they are played (who turned two cards and whether they were a pair; who the turn went to; its cards)
-  const settle = T._settle.bind(T), next = T._next.bind(T), flip = T._flip.bind(T);
-  T._settle = (who, ...x) => { log.push({ e: 'settle', who, pair: T.g.faces[T.up[0]] === T.g.faces[T.up[1]] }); return settle(who, ...x); };
+  const settle = MEM.settle, next = T._next.bind(T), flip = MEM.flip;
+  MEM.settle = (T2, who, ...x) => { log.push({ e: 'settle', who, pair: T.g.faces[T.g.up[0]] === T.g.faces[T.g.up[1]] }); return settle(T2, who, ...x); };
   T._next = () => { log.push({ e: 'next', turn: T.turn }); return next(); };
   let itsCards = 0;
-  T._flip = (i, on) => { if (on && T.turn === 1) itsCards++; return flip(i, on); };
-  const deal = T.state;
+  MEM.flip = (T2, i, on) => { if (on && T.turn === 1) itsCards++; return flip(T2, i, on); };
+  const deal = T.state.lab;
   r.cards = deal.faces.length;
   // his first turn misses (two different cards), with a finger resting on the table, put down a moment before (UX review
   // 27 Dec 2026: it blocks nothing; two fingers landing together are a palm)
   const miss = [0, deal.faces.findIndex((f) => f !== deal.faces[0])];
   ev('pointerdown', T.board, 31); step(0.25);
-  for (const i of miss) tap(T.cards[i]);
+  for (const i of miss) tap(T.g.cards[i]);
   r.resting = T.root.querySelectorAll('.gcard.up').length;
   // then he finds every pair he can, whenever it is his turn
   for (let k = 0; k < 60; k++) {
     if (!until(() => T.state.phase !== 'memory' || (T.state.turn === 0 && !T.state.busy), 60)) { r.stuck = T.state; break; }
     const s = T.state;
     if (s.phase !== 'memory') break;
-    const left = s.faces.map((f, i) => [f, i]).filter(([, i]) => !s.gone[i]);
+    const left = s.lab.faces.map((f, i) => [f, i]).filter(([, i]) => !s.lab.gone[i]);
     const [f, a] = left[0], b = left.find(([g, j]) => g === f && j !== a)[1];
-    tap(T.cards[a]); tap(T.cards[b]);
-    until(() => T.state.phase !== 'memory' || T.state.busy || T.state.gone[a], 10);
+    tap(T.g.cards[a]); tap(T.g.cards[b]);
+    until(() => T.state.phase !== 'memory' || T.state.busy || T.state.lab.gone[a], 10);
   }
   until(() => T.state.phase === 'menu', 30);
   const s = T.state, rec = s.games?.memory;
@@ -92,6 +93,7 @@ for (const seed of seeds()) {
   T.palmUntil = 0; T.start('memory');
   r.slot = { first: T.feel('oops'), second: T.feel('giggle'), log: T.state.felt.map((x) => x.kind) };
   T.showMenu();
+  MEM.settle = settle; MEM.flip = flip;
   r.feltOk = s.felt.length >= 2 && new Set(slots).size === slots.length && r.slot.first === true && r.slot.second === false && r.slot.log.join() === 'oops';
   r.ok = r.started && r.cards === 10 && r.resting === 2 && !r.stuck && s.phase === 'menu'
     && r.turns.first[0]?.e === 'settle' && r.turns.first[0].who === 0 && !r.turns.first[0].pair && r.turns.first[1]?.e === 'next' && r.turns.first[1].turn === 1 // (his miss hands the turn to it)
@@ -118,9 +120,9 @@ check('games lab: memory is played to the end with real rules (5 pairs to start;
     G.icons.dino = (sp, seed2, st, x, wear) => { drawn.push({ sp, wear: wear ?? null }); return dino(sp, seed2, st, x, wear); };
     T.palmUntil = 0; T.start('memory');
     G.icons.dino = dino;
-    const k = T.cardPics.findIndex((p) => p[0] === a.data.sp), j = T.cardPics.findIndex((p) => !G.save.dinos.some((d) => d.sp === p[0]));
-    const card = (q) => drawn.filter((d) => d.sp === T.cardPics[q]?.[0]);
-    dressed.push({ seed, sp: a.data.sp, k, j, wear: T.cardPics[k]?.[3]?.hat ?? null, other: j >= 0 ? T.cardPics[j][3] : 'none', mineDrawn: card(k).map((d) => d.wear?.hat ?? null), otherDrawn: j >= 0 ? card(j).map((d) => d.wear) : [] });
+    const k = T.g.cardPics.findIndex((p) => p[0] === a.data.sp), j = T.g.cardPics.findIndex((p) => !G.save.dinos.some((d) => d.sp === p[0]));
+    const card = (q) => drawn.filter((d) => d.sp === T.g.cardPics[q]?.[0]);
+    dressed.push({ seed, sp: a.data.sp, k, j, wear: T.g.cardPics[k]?.[3]?.hat ?? null, other: j >= 0 ? T.g.cardPics[j][3] : 'none', mineDrawn: card(k).map((d) => d.wear?.hat ?? null), otherDrawn: j >= 0 ? card(j).map((d) => d.wear) : [] });
   }
   check('games lab · memory: his own dinosaur\'s card wears its outfit (a party hat); a kind he has not hatched yet is plain (what each card is drawn with; the pictures: a browser step)',
     dressed.every((d) => d.k >= 0 && d.wear === 'party' && d.mineDrawn.length === 2 && d.mineDrawn.every((h) => h === 'party') && d.j >= 0 && d.other === null && d.otherDrawn.length === 2 && d.otherDrawn.every((w) => w === null)), dressed);

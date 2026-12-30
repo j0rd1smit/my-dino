@@ -2965,10 +2965,25 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **A scene's own timer list is not `Game.after` with an owner.** `Game.after`'s timers run at the start of
   `Game.step`, before the dinosaurs move; a list run in the scene's `update()` runs after them. Moved over, every timed
   thing in hide and seek came a step earlier and the node logs changed (a warmer at 8.267 s instead of 8.283 s). It
-  stays its own list. Also unlike `Game.cancel`: a wait that ends the game empties the list, but the other waits due in
-  that same step still run (off a copy), and each one's `splice(indexOf … -1)` then takes the new list's last wait
-  instead. Not reachable today (the waits that end it, `leave` 4.2 s after the last cheer and `_walkIn`, are the last
-  due), but a reason to keep any wait added later from ending the game in a step another one is due.
+  stays its own list. It had one trap `Game.cancel` does not: a wait that ends the game replaced the list, but the
+  other waits due in that same step still ran (off a copy), and each one's `splice(indexOf … -1)` took the new list's
+  last wait instead (the walk-in). Not reachable with today's waits; fixed anyway (the loop stops once the list is
+  replaced; the seeded log the same). A loop over a copy of a list must check the list is still the same one.
 - **A check that can never fire is the second of two.** Night ended hide and seek twice: `Game.setNight` calls
   `parkGame.leave(true)`, which always lets go of the game at once, and the game's `update` checked `G.night` too.
   `G.night` changes only in `setNight` (and at load, before any game), so the second check went: same logs.
+
+## Memory and tic-tac-toe as plugins: a move that must not show (#181, 30 Dec 2026)
+
+- **A refactor of seeded code is checked by the printed details, not by the green.** The node tests print their rows
+  (`V=1 node tools/sim/run.mjs <files>`); the same rows before and after (every score, move and record, 121 checks in 17
+  files) say the random draws came in the same order. Keep the before log; diff it line by line.
+- **Move the expression, not its value.** The end's wait stayed `END_T - 1` (3.5999999999999996), not 3.6, and memory's
+  `Math.max(END_T, 1.4 + score * 0.75)` became a hook (`endT`) instead of an "extra" added to it: a sum in another order
+  is another float, and another float can be another frame.
+- **What the table kept for a game was its state.** `cards`, `cells`, `up`, `seenAt`, `turnNo`, `hisRun`, `_danger`,
+  `_howEl` were reset at each start, so they moved into `T.g` as they were. `missN` (its miss reactions in turn) was
+  never reset: it stays on the table (`T.missN`), or the three would start again at each game.
+- **A test that watches a plugin's step wraps the module's object and puts it back.** Modules are shared by every
+  game in a node process (and every seed of a file): `memory.settle`, `memory.flip` and `ttt.mark` are called through
+  their object (`M.settle(T, …)`) so a test can watch them, and the test restores them after its game.
