@@ -231,7 +231,10 @@ export class HideSeek {
   update(dt) {
     const G = this.game;
     this.t += dt; this.idle += dt; this.played = (this.played ?? 0) + dt;
-    for (const w of [...this.waits]) { w.t -= dt; if (w.t <= 0) { this.waits.splice(this.waits.indexOf(w), 1); w.fn(); } }
+    // (a wait that ends the game, leave(), replaces the list: the old one's other waits are dropped, never run late, and
+    // never take a new wait out of the new list: splice at indexOf -1 took its last, the walk-in. #181 review)
+    const due = this.waits;
+    for (const w of [...due]) { if (this.waits !== due) break; w.t -= dt; if (w.t <= 0) { due.splice(due.indexOf(w), 1); w.fn(); } }
     for (const s of this.spots) if (s.obj && s.grow != null && s.grow < 1) { s.grow = Math.min(1, s.grow + dt * 2.2); const e = s.grow; s.obj.scale.setScalar(Math.max(0.01, e < 1 ? 1 + Math.sin(e * Math.PI) * 0.12 - (1 - e) * (1 - e) : 1)); }
     for (const s of this.spots) if (s.wig > 0 && s.obj) { s.wig -= dt; const k = Math.max(0, s.wig) / 0.6, B = s.base; s.obj.rotation.z = B.rz + Math.sin(s.wig * 40) * 0.06 * k; s.obj.scale.set(B.x * (1 + 0.05 * k * Math.sin(s.wig * 30)), B.y, B.z); } // (round its own size and lean: the big ball is drawn at 0.55, review)
     // (night: Game.setNight calls leave(true), the only way night falls, and the game is gone before the next step)
