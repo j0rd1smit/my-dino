@@ -93,6 +93,37 @@ for (const seed of seeds()) {
 check(`the stepping stones (#203): with a nest just past the near end it goes from the far end and hops off to a side, never within the nest's reach; with a nest on the stones it does not go now (${stones.length} parks)`,
   stones.length === 2 * seeds().length && stones.every((r) => r.ok), stones);
 
+// …and in a crowded park (#207): the game's own placing (Decor.add, the ring) of 8 or 11 other decorations puts them at
+// the row's ends, and it walked into one standing on its start spot and gave up after 16 s (11 of 18 visits with 6). Now
+// it starts from a free spot (a step further back or to a side, else the other end), or, with none free, does not go.
+// Every visit that starts ends with its last hop; none gives up. 4 layouts a seed.
+const crowd = [];
+const OTHER = ['sunrock', 'tree', 'hedge', 'flowerbed', 'log', 'birdbath', 'stump', 'mushrooms', 'tent', 'slide', 'bone', 'cones', 'fountain', 'ferns', 'balloons', 'pinwheel'];
+for (const seed of seeds()) {
+  const sp = 'dilophosaurus', F = SPECIES[sp].favourite;
+  const H = await makeGame({ save: save(sp, seed), seed, params: 'calm=weather,games' }), { G, until } = H, a = G.actors[0], FV = G.favourites;
+  G.wishes.off = true; G._checkMeter = () => {};
+  until(() => G.mode === 'play' && !G.rewards.active && G.arrivals.length === 0, 20);
+  for (let k = 0; k < 4; k++) {
+    for (const o of [...G.decor.list]) G.decor._drop(o);
+    const ids = OTHER.slice().sort(() => Math.random() - 0.5).slice(0, k % 2 ? 11 : 8);
+    ids.splice(Math.floor(Math.random() * (ids.length + 1)), 0, F);
+    for (const id of ids) G.decor.add(id);
+    for (const o of G.decor.list) { o.pop = 1; o.wob = 0; }
+    const it = G.decor.list.find((d) => d.id === F), p = G.world.randomPoint(Math.random, 1);
+    a.stop(); a.pos.set(p.x, 0, p.z); a.setState('idle'); a.idleFor = 1e9; a.favNow = true; a.cool.fav = 0; a.cool.dropBy = 1e9;
+    const v1 = FV.visits, go = FV.go(a) && a.fav?.it === it, Fv = a.fav;
+    const inDecor = go && G.decor.list.some((o) => o !== it && o.solid && Math.hypot(Fv.spot.x - o.pos.x, Fv.spot.z - o.pos.z) < o.solid + a.radius * 0.6 - 0.1);
+    let off = null;
+    const went = go && until(() => { off ??= Fv.to?.clone() ?? null; return FV.visits > v1 || a.fav !== Fv; }, 45) && FV.visits > v1;
+    const offIn = !!off && G.decor.list.some((o) => o !== it && o.solid && Math.hypot(off.x - o.pos.x, off.z - o.pos.z) < o.solid + a.radius * 0.6 - 0.1);
+    crowd.push({ seed, k, n: ids.length - 1, go, went, inDecor, offIn });
+    a.stop(); a.setState('idle'); a.idleFor = 1e9; if (a.fav) { FV._end(a.fav); a.fav = null; }
+  }
+}
+check(`…in a crowded park (8 or 11 other decorations, #207): a visit starts only from a spot free of decorations, every one that starts ends with its last hop (none gives up), and that hop lands outside them (${crowd.length} parks; ${crowd.filter((r) => r.go).length} went)`,
+  crowd.length === 4 * seeds().length && crowd.every((r) => !r.go || (r.went && !r.inDecor && !r.offIn)) && crowd.filter((r) => r.go).length >= crowd.length / 2, crowd.filter((r) => r.go && !(r.went && !r.inDecor && !r.offIn)));
+
 const bad = rows.filter((r) => !r.ok);
 check(`favourite things (#126, #203): with a nest where it would stand, every species (${SPECIES_IDS.length}) stands on another side and still uses its thing, or does not go now; never into the nest (${rows.length} parks; ${rows.filter((r) => r.noSpot).length} with no other side)`,
   rows.length === SPECIES_IDS.length * seeds().length && !bad.length, bad.length ? bad : rows.filter((r) => r.noSpot));

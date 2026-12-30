@@ -94,12 +94,32 @@ function passingOf(G, a, p) {
  * in a nest past the end).
  */
 function stonesOff(G, a, it, dir) {
-  const ax = axisOf(it), last = stoneAt(it, dir > 0 ? STONES.n - 1 : 0), side = new V3(ax.z, 0, -ax.x);
-  for (const [d, k] of [[ax, dir * (STONES.gap + a.radius)], [side, STONES.r + a.radius], [side, -(STONES.r + a.radius)]]) {
-    const q = G.world.clamp(last.clone().addScaledVector(d, k), a.radius * 0.6);
-    if (passingOf(G, a, q)) return q;
-  }
-  return null;
+  const ax = axisOf(it), last = stoneAt(it, dir > 0 ? STONES.n - 1 : 0), side = new V3(ax.z, 0, -ax.x), on = STONES.gap + a.radius;
+  const spots = [[on, 0], [on * 0.8, 0.6], [on * 0.8, -0.6], [on * 1.5, 0], [0, STONES.r + a.radius], [0, -(STONES.r + a.radius)]]
+    .map(([f, l]) => G.world.clamp(last.clone().addScaledVector(ax, dir * f).addScaledVector(side, l), a.radius * 0.6));
+  // (not in a decoration either, #207: a crowded park sent 18 of 37 hops into one. Every spot in one: the same spots moved
+  // out to the decoration's edge, a hop of another length, not onto the row. None of those either: the first that is
+  // passing all the same, and it is pushed out of the decoration)
+  const ok = (q) => passingOf(G, a, q) && !inDecor(G, a, it, q, 0.1);
+  const edge = (q) => {
+    const p = q.clone();
+    for (let i = 0; i < 3; i++) {
+      const o = G.decor.list.find((o) => o !== it && o.solid && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.solid + a.radius * 0.6 - 0.1);
+      if (!o) break;
+      const d = Math.hypot(p.x - o.pos.x, p.z - o.pos.z) || 1e-3, k = (o.solid + a.radius * 0.6) / d;
+      p.set(o.pos.x + (p.x - o.pos.x) * k, 0, o.pos.z + (p.z - o.pos.z) * k);
+    }
+    return G.world.clamp(p, a.radius * 0.6);
+  };
+  const offRow = (q) => q.distanceTo(last) < 2.4 && Array.from({ length: STONES.n }, (_, i) => stoneAt(it, i)).every((s) => s.distanceTo(q) > STONES.r + a.radius * 0.5);
+  const free = spots.find(ok) ?? spots.map(edge).find((q) => ok(q) && offRow(q));
+  return free ?? spots.find((q) => passingOf(G, a, q)) ?? null;
+}
+
+/** A solid decoration (not it) stands on p: the dinosaur cannot stand there (#207). slack: an edge it still reaches (a walk
+ * arrives within 0.14 m of its spot, pushed aside by the decoration). */
+function inDecor(G, a, it, p, slack = 0) {
+  return G.decor.list.some((o) => o !== it && o.solid && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.solid + a.radius * 0.6 - slack);
 }
 
 function standBeside(G, a, it, F, dist) {
@@ -107,7 +127,7 @@ function standBeside(G, a, it, F, dist) {
   const dirs = [[sx, -0.3], [-sx, -0.3], [sx, 0.3], [-sx, 0.3], [0, 1], [-c.x, -c.z], [sx, -1], [-sx, -1]]; // (the last two, in front of it, only when every other side is taken)
   // (not in a decoration, nor in a gift box, a nest, a seesaw or on a trampoline standing beside it: passing, #126)
   const passing = (p) => passingOf(G, a, p);
-  const free = (p) => passing(p) && !G.decor.list.some((o) => o !== it && o.solid && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.solid + a.radius * 0.6);
+  const free = (p) => passing(p) && !inDecor(G, a, it, p);
   let best = null, edge = null, first = null;
   for (const [x, z] of dirs) {
     const d = new V3(x, 0, z);
@@ -674,13 +694,25 @@ const ACTS = {
    */
   stones: {
     spot(M, a, it, F) { // just before the end of the row nearer to it, looking along the row
-      const ax = axisOf(it), G = M.game, back = STONES.gap + a.radius * 0.4;
+      const ax = axisOf(it), G = M.game, back = STONES.gap + a.radius * 0.4, side = new V3(ax.z, 0, -ax.x);
       const ends = [-1, 1].map((sd) => { const p = stoneAt(it, sd < 0 ? 0 : STONES.n - 1).addScaledVector(ax, sd * back); const q = G.world.clamp(p.clone(), a.radius * 0.6); return { sd, p, q, d: a.distTo(p), out: q.distanceTo(p) }; });
       ends.sort((x, y) => (x.out > 0.15) - (y.out > 0.15) || x.d - y.d);
       // (a nest or a gift box at an end: the other end, so long as the hop off past its far end is free too; on a stone, or
       // at both ends: no visit now, later. #126, #203)
       for (let i = 0; i < STONES.n; i++) if (!passingOf(G, a, stoneAt(it, i))) return null;
-      const e = ends.find((x) => passingOf(G, a, x.q) && stonesOff(G, a, it, -x.sd));
+      const ok = ends.filter((x) => passingOf(G, a, x.q) && stonesOff(G, a, it, -x.sd));
+      // (a decoration standing on the spot, #207: a crowded park's ring puts the neighbours at the row's ends, and it walked
+      // into one and gave up after 16 s. A step further back, or a little to a side (a longer first hop), at the nearer end,
+      // then the other. Nowhere free of decorations: no visit now (it could only push at the tree and give up; when he
+      // moves one, it goes. Unlike standBeside's sides, which it reaches pushed a little aside)
+      for (const x of ok) {
+        const first = stoneAt(it, x.sd < 0 ? 0 : STONES.n - 1);
+        for (const [f, l] of [[back, 0], [back + 0.35, 0], [back * 0.9, 0.5], [back * 0.9, -0.5], [back + 0.7, 0]]) {
+          const q = G.world.clamp(first.clone().addScaledVector(ax, x.sd * f).addScaledVector(side, l), a.radius * 0.6);
+          if (q.distanceTo(first) > back * 0.7 && passingOf(G, a, q) && !inDecor(G, a, it, q, 0.1)) { x.q = q; x.free = true; break; }
+        }
+      }
+      const e = ok.find((x) => x.free);
       if (!e) return null;
       F.dir = -e.sd; // (+1: it hops along the row's own x)
       F.face = Math.atan2(ax.x * F.dir, ax.z * F.dir);

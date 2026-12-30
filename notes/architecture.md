@@ -521,7 +521,10 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
    The second wave (December 2026): the stepping stones hop the dinosaur along five spots of one decoration
    (`stoneAt(it, i)` from `stoneXZ` in decor.js; each landing `F.spot.copy(a.pos)`, or `behave` pulls it back to
    the spot it started from; a nest or a gift box on a stone means no visit now, at one end it starts from the other,
-   and the hop off the far end goes on or to a side, never into one: `stonesOff`, #203), and the fruit tree's act drives the decoration (`userData.pull` 0 … 1 bends the
+   and the hop off the far end goes on or to a side, never into one: `stonesOff`, #203. Decorations too, #207: the
+   ring puts a crowded park's neighbours at the row's ends, so the start may step further back or aside, and with no
+   start free of them there is no visit (it could only push at one and give up after 16 s); the hop off may land at a
+   decoration's edge instead), and the fruit tree's act drives the decoration (`userData.pull` 0 … 1 bends the
    branch down; `null` lets it spring back, so `end` clears it). A decoration of several parts in a row can list
    `userData.spots` ([x, z] in its own space): `Decor.pick` tests a ball round each instead of one round the middle
    (one big ball for the row stole taps meant for its neighbours). The tap passes its ray on (`Decor.poke(it, ray)`,
