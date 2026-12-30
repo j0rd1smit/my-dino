@@ -13,7 +13,7 @@ hushConsole();
 // added sheet, held and playing (review of #78).
 const EXPECTED = {
   moment: 'off away present flying show scene mode night still growing sheet held playing', land: 'mode night scene show sheet',
-  grow: 'show scene flying mode night sheet', travel: 'off away mode night scene show flying', look: 'off away mode scene show flying',
+  grow: 'show scene flying mode night sheet', travel: 'off away mode night scene show flying growing', look: 'off away mode scene show flying',
   visit: 'away show scene present flying', moon: 'away show flying scene', game: 'off mode night away scene show present flying held',
   learn: 'mode night still away scene show flying held', visitor: 'off mode night still away scene show present flying', care: 'mode night still scene show',
   weather: 'off mode night scene show', garden: 'off mode night still scene show', coach: 'off scene show away flying', arrive: 'mode night scene show',

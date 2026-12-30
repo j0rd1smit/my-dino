@@ -172,7 +172,9 @@ them grows to the next stage", and as the last resort "just let it grow in the b
   the usual growing-up show. A baby in another place grows that way too (the play clock is the park's), but only up to
   the edge of a kid (`BABY_EDGE`): it becomes one where he is, so he sees its show, and the nest follows it there, in
   the order he knows. (Grown up out of sight, its show would be seen by nobody, and the nest would land here with
-  nobody having grown.) The same during a trip (`travelling`: the old place's dinosaurs are there until the swap). Its
+  nobody having grown.) The same during a trip (`travelling`: the old place's dinosaurs are there until the swap), and
+  no trip starts while somebody here is about to grow up (`STAGE.travel` waits for `growing`: a window tapped in the
+  second or two before the show does nothing; the show plays here and the nest lands beside it, #220). Its
   show, like every growing-up show, waits while the album or the grown-ups' page is open (`STAGE.grow` has `sheet`:
   the album keeps the play clock running). Nothing grows past the baby stage by itself: a kid nobody cares for still
   holds the late eggs.
@@ -182,13 +184,16 @@ them grows to the next stage", and as the last resort "just let it grow in the b
   (`sanitize`), never at its old hatch (`eggAt`): nothing comes at once, the second nest 45 minutes of play later. Only
   a real number within 0 … `playT` is kept as a clock (anything else would start it long ago). A reload keeps both
   clocks (and its points). A transfer link carries neither field: the clocks start again where it
-  opens, as `eggAt`'s does. An older copy of the game keeps both fields and plays such a park by its own rule (no nest
+  opens, as `eggAt`'s does, and a park that kept two babies goes back to one baby's rhythm there (with one baby left and
+  a nest owed by "keeps two", that nest then waits for the second-nest clock, 45 minutes: nothing is lost). The link can
+  carry the flag when it gets its next element (the games' levels, #191). An older copy of the game keeps both fields and plays such a park by its own rule (no nest
   while anybody is a baby). No new save version (architecture.md, "Save format").
 - Checked in node: `tools/sim/babies.test.mjs` (every rule above, his park and every old fixture played, reloads, a
-  trip, the album; 27 mutants, 26 caught: the one left is where a second nest lands when an old proud one is
+  trip and a window tapped just before a show, the album; 29 mutants, 28 caught: the one left is where a second nest lands when an old proud one is
   remembered, a look).
-- Left as it was (older than #186): a baby that grows from his care and a trip started within the 1.4 s before its
-  show loses the show until he comes back, and its nest lands in the new place with nobody proud beside it.
+- The older race of the same kind (a baby that grew from his care, and a trip started in the 1.4 s before its show:
+  the show was lost until he came back, its nest landed in the new place) is closed by the same wait (#220). An odd
+  `playT` (not a finite number) is read as 0: an Infinity made every baby's clock Infinity and its growth NaN.
 - Not built: "me too" (the baby asking for what the big one just got: economy.md F; the owner: not now), the bottle.
 - **Pace** (pace.mjs's children run in node, 30 December 2026, 2 seeds each): from a new game over 180 minutes, the
   keen, casual and ignoring child never meet the second nest or the growing by itself (the longest a baby stayed a baby:

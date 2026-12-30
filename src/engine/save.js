@@ -346,7 +346,7 @@ export function sanitize(raw) {
   // whose sleepy wish was answered with the moon: its star is paid when it wakes up (#62; optional, no version)
   if (s.night && typeof raw.sleepy === 'number' && Number.isFinite(raw.sleepy)) s.sleepy = raw.sleepy;
   s.t = Number(raw.t) || Date.now();
-  s.playT = Math.max(0, Number(raw.playT) || 0); // seconds played (buttons also arrive by the clock)
+  s.playT = Number.isFinite(+raw.playT) && +raw.playT > 0 && typeof raw.playT !== 'boolean' ? +raw.playT : 0; // seconds played (buttons also arrive by the clock; a finite number only: an Infinity would stop every baby's clock, review of #186)
   // the day a holiday box was last looked for (src/holidays.js; optional, no version): the local date, the play clock then,
   // and whether that day's box has come. A save from before has none: today starts now
   if (raw.holT && typeof raw.holT === 'object' && typeof raw.holT.d === 'string' && /^\d{4}-\d\d-\d\d$/.test(raw.holT.d)) {
@@ -359,7 +359,7 @@ export function sanitize(raw) {
   // the playT when the last dinosaur hatched (optional, no version): from the eleventh egg on a nest also waits a while
   // after it (Game._eggDue, EGG_GAP). A save without it waits for nothing: its first new egg comes as before.
   if (raw.eggAt != null && Number.isFinite(+raw.eggAt)) s.eggAt = Math.min(s.playT, Math.max(0, +raw.eggAt));
-  // the park keeps two babies (#186, Game's eggRule; optional, no version): it has had two at once. Only `true` is kept
+  // the park keeps two babies (#186, Game's eggRule; optional, no version): set when a second baby's nest was sent (Game._checkMeter). Only `true` is kept
   if (raw.twoBabies === true) s.twoBabies = true;
   // how many of the first wishes have been asked; a park that already has its first buttons is past them
   s.intro = Number.isFinite(+raw.intro) ? Math.max(0, Math.min(9, +raw.intro)) : (s.open.food && s.open.toys && s.open.visit ? 9 : 0);

@@ -890,7 +890,7 @@ export class Game {
     for (const d of S.dinos) {
       if (!isBaby(d)) continue;
       d.babyAt ??= now;
-      if (dP <= 0 || now - d.babyAt < BABY_GROWS * 60) continue;
+      if (!(dP > 0) || !(now - d.babyAt >= BABY_GROWS * 60)) continue; // (written so that a NaN grows nobody)
       const add = dP / BABY_DRIP, a = !this.travelling && this.actors.find((x) => x.data === d && !x.removed);
       if (a) this._addXp(a, add);
       else d.xp = Math.max(d.xp ?? 0, Math.min(BABY_EDGE, (d.xp ?? 0) + add));

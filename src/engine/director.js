@@ -45,7 +45,7 @@ export const STAGE = {
   moment: ['off', 'away', 'present', 'flying', 'show', 'scene', 'mode', 'night', 'still', 'growing', 'sheet', 'held', 'playing'], // a present, a nest, a favourite thing (#62, #64, #66; not while he carries food or they play: review of #78)
   land: ['mode', 'night', 'scene', 'show', 'sheet'], // a box that has flown in lands in the park (else it waits in the save, #66)
   grow: ['show', 'scene', 'flying', 'mode', 'night', 'sheet'], // a growing-up show (#62: it waits for the morning; not under the album, review of #186)
-  travel: ['off', 'away', 'mode', 'night', 'scene', 'show', 'flying'], // going to another place
+  travel: ['off', 'away', 'mode', 'night', 'scene', 'show', 'flying', 'growing'], // going to another place (not while somebody is about to grow up: its show and its nest come here first, review of #186, #220)
   look: ['off', 'away', 'mode', 'scene', 'show', 'flying'], // the binoculars
   visit: ['away', 'show', 'scene', 'present', 'flying'], // a close-up (also from the binoculars; a present shuts it, #66)
   table: ['away', 'show', 'scene', 'present', 'flying', 'night'], // the games table (#157, a lab)

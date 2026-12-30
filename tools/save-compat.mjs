@@ -174,6 +174,11 @@ for (const file of files) {
     ...odd.map((babyAt, i) => ({ id: 6 + i, sp: 'ankylosaurus', xp: 19.99, babyAt }))] });
   check(same(s.dinos.map((d) => d.babyAt), [undefined, 8000.5, 9000, 0, 9000, ...odd.map(() => 9000)]) && s.twoBabies === true, `the babies' clocks are not kept, started or cleaned up: ${JSON.stringify([s.dinos.map((d) => d.babyAt), s.twoBabies])}`);
   check(['yes', 'true', 1, false, [true], {}, null].every((twoBabies) => sanitize({ v: SAVE_VERSION, dinos: [], twoBabies }).twoBabies === undefined), 'a wrong twoBabies is kept');
+  // (the play clock itself: a finite number only, or every baby's clock would be Infinity and its growth NaN: review of #186)
+  const oddT = [Infinity, -Infinity, NaN, '1e400', 'Infinity', true, [], {}, -3, null, 'x'];
+  const T = oddT.map((playT) => sanitize({ v: SAVE_VERSION, playT, dinos: [{ id: 1, sp: 'trex', xp: 1 }] }));
+  check(T.every((x) => x.playT === 0 && x.dinos[0].babyAt === 0) && sanitize({ v: SAVE_VERSION, playT: '4500', dinos: [] }).playT === 4500 && JSON.parse(JSON.stringify(T)).every((x) => x.playT === 0),
+    `an odd play clock is kept: ${JSON.stringify(T.map((x) => [x.playT, x.dinos[0].babyAt]))}`);
   check(same(sanitize(migrate(JSON.parse(JSON.stringify(s)))), s), 'a save with the babies\' clocks changes when it is loaded again');
   for (const file of files) {
     const now = sanitize(migrate(JSON.parse(readFileSync(resolve(root, 'tools/fixtures', file), 'utf8'))));

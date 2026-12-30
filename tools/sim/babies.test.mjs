@@ -90,7 +90,7 @@ function raise(H, d) {
 
 const FIXTURES = new URL('../fixtures/', import.meta.url);
 const OLD = readdirSync(FIXTURES).filter((f) => /^save-v\d+\.json$/.test(f)).sort();
-const R = { his: [], care: [], idle: [], room: [], opens: [], old: [], late: [], away: [], follow: [], trip: [], album: [], asks: [] };
+const R = { his: [], care: [], idle: [], room: [], opens: [], old: [], late: [], away: [], follow: [], trip: [], pretrip: [], album: [], asks: [] };
 
 for (const seed of seeds()) {
   // ---- his park (owner, 30 Dec 2026): four in the valley, the youngest a baby that hatched long ago (eggAt), the beach
@@ -174,8 +174,8 @@ for (const seed of seeds()) {
     r.idle = { ran: r2(G.save.playT - p0), still: G.still, nest: nestAt(G), rule: eggRule(G.save) };
     let n = 0;
     while (!nestAt(G) && n++ < 12) { G.touched(); H.step(10); }
-    r.back = { nest: nestAt(G), secs: n * 10, ran: r2(G.save.playT - p0) };
-    r.ok = r.idle.ran <= 62 && r.idle.still && !r.idle.nest && r.idle.rule === '' && r.back.nest === 'valley' && r.back.ran >= 90 && r.back.ran <= 112;
+    r.back = { nest: nestAt(G), secs: n * 10, ran: r2(G.save.playT - p0), two: G.save.twoBabies === true }; // (a second nest that lands where he is sets the flag too)
+    r.ok = r.idle.ran <= 62 && r.idle.still && !r.idle.nest && r.idle.rule === '' && r.back.nest === 'valley' && r.back.ran >= 90 && r.back.ran <= 112 && r.back.two;
   }
 
   // ---- no room for a second nest (every place he has is full or has a box waiting, none left to open): no nest, and the
@@ -227,8 +227,8 @@ for (const seed of seeds()) {
       }
     };
     gifts();
-    let two = false, second = false;
-    G.every(() => { two ||= !!G.save.twoBabies; second ||= eggRule(G.save) === 'second' && babies(G).length !== 1; });
+    let two = false; // (the flag is set only when a second baby's nest is sent: it is the sign of one)
+    G.every(() => { two ||= !!G.save.twoBabies; });
     if (v1) { // (two babies at once, both clocks fresh: the first grows up, no nest; the second too, the nest)
       const [b1, b2] = babies(G), nest = () => !!nestAt(G) || G.present?.kind === 'egg';
       const wait = (sec) => { // (a nest within sec; a gift box that lands meanwhile he opens, it would hold the nest back)
@@ -242,8 +242,8 @@ for (const seed of seeds()) {
     }
     const t0 = G.save.playT;
     playTo(H, t0, SECOND_BABY - 5);
-    r.played = { babies: n0, nest0, nest: nestAt(G), two, second, mins: r2(min(G, t0)) };
-    r.ok = !two && !second && r.played.mins >= SECOND_BABY - 5.5 && (v1 ? n0 === 2 && r.one && r.both : n0 < 2 || nestAt(G) === nest0);
+    r.played = { babies: n0, nest0, nest: nestAt(G), two, mins: r2(min(G, t0)) };
+    r.ok = !two && r.played.mins >= SECOND_BABY - 5.5 && (v1 ? n0 === 2 && r.one && r.both : n0 < 2 || nestAt(G) === nest0);
   }
 
   // ---- the late eggs (LATE_EGG dinosaurs): no second baby there; the baby grows by itself from BABY_GROWS minutes on, a
@@ -336,6 +336,25 @@ for (const seed of seeds()) {
       && r.back.landed && r.back.where === 'valley' && r.back.near >= 0 && r.back.near < 2.5;
   }
 
+  // ---- a trip asked for just after the baby here became a kid, before its show (the show waits a moment for the baby, and
+  // longer while it eats: review of da85fae, #220): the window does nothing until the show has played here, and the nest
+  // lands beside it here. Both ways a baby crosses: growing by itself, and food (his care, through reward)
+  for (const how of ['drip', 'food']) {
+    const r = { seed, how }; R.pretrip.push(r);
+    const save = park([['trex', 100], ['triceratops', 45], ['stegosaurus', XP_KID - 0.002, 'valley', { babyAt: 30000 - 100 * 60 }]]);
+    const H = await open(save, seed), G = H.G, B = () => G.save.dinos[2], a = G.actors.find((x) => x.data === B());
+    let showAt = null; G.every(() => { if (G.growShow?.actor === a && showAt == null) showAt = G.save.area; });
+    if (how === 'food') { B().babyAt = G.save.playT; G.reward(a, 'test', 2, 0); } // (a fresh baby: only the food can make it a kid)
+    const crossed = H.until(() => a.growing || a.stage === 1, 10);
+    r.tries = [];
+    for (let k = 0; k < 4 && !G.growShow; k++) { r.tries.push(G.goToArea('beach')); H.step(0.3); } // (the window, tapped and tapped again)
+    const near = aim(H, B());
+    H.until(() => showAt && !G.growShow, 30);
+    const landed = H.until(() => G.present?.kind === 'egg' && G.present.prop.landed, 15);
+    r.got = { crossed, showAt, area: G.save.area, landed, where: nestAt(G) ?? (G.present?.kind === 'egg' ? G.save.area : null), near: near.at, after: goTo(H, 'beach') };
+    r.ok = crossed && r.tries.length > 0 && !r.tries.some(Boolean) && r.got.showAt === 'valley' && r.got.landed && r.got.near >= 0 && r.got.near < 2.5 && r.got.after;
+  }
+
   // ---- the album open while a baby grows by itself (review of #186: the album keeps the park's play clock running): no
   // growing-up show under it; it plays once the album closes
   {
@@ -401,6 +420,8 @@ check(`…and the nest follows it there: none while he is elsewhere, then the sh
   !bad('follow').length, bad('follow').slice(0, 2));
 check(`a trip that starts as the baby here would become a kid: it waits (no show nowhere, no nest in the new place) and grows up when he comes back, the nest beside it (${parks(R.trip.length)})`,
   !bad('trip').length, bad('trip').slice(0, 2));
+check(`a window tapped just after the baby here became a kid, by itself or from food, before its show (#220): the trip waits, the show plays here and the nest lands beside it; then the window works (${parks(R.pretrip.length / 2)})`,
+  !bad('pretrip').length, bad('pretrip').slice(0, 2));
 check(`the album open while a baby grows by itself: no growing-up show under it, it plays when the album closes (${parks(R.album.length)})`,
   !bad('album').length, bad('album').slice(0, 2));
 check(`with two babies both ask the most: the older baby about as often as the newest, the grown-up seldom (${parks(R.asks.length)})`,
