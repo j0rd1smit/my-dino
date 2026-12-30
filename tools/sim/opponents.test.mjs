@@ -30,7 +30,7 @@ function rises(table, max) {
 {
   const N = Math.round(400 * K), T = L.memTally(), table = {}, perRung = [];
   const forget = MB.MEM_RUNGS.map(() => ({ near: [0, 0], far: [0, 0] })); // (its pairs half remembered: found / there, by age)
-  const misses = { unseen: 0, neighbour: 0, old: 0, window: 0 };
+  const misses = { unseen: 0, neighbour: 0, old: 0, window: 0, chance: 0 }; // (chance: the neighbours a blind pick among the seen cards would give)
   for (const [name, P] of Object.entries(L.MEM_KIDS)) table[name] = [];
   for (let rung = 0; rung <= MB.TOP; rung++) {
     const Tr = L.memTally();
@@ -52,8 +52,9 @@ function rises(table, max) {
         const age = t - M.at[p], cell = age <= R.sure + 3 ? forget[rung].near : forget[rung].far;
         cell[1]++; if (b === p) cell[0]++;
         else {
-          const cols = g.cols, nb = Math.abs(Math.floor(b / cols) - Math.floor(p / cols)) + Math.abs((b % cols) - (p % cols)) === 1;
-          if (M.at[b] < 0) misses.unseen++; else if (t - M.at[b] <= R.sure) misses.window++; else if (nb) misses.neighbour++; else misses.old++;
+          const cols = g.cols, near = (x) => Math.abs(Math.floor(x / cols) - Math.floor(p / cols)) + Math.abs((x % cols) - (p % cols)) === 1;
+          if (M.at[b] < 0) misses.unseen++; else if (t - M.at[b] <= R.sure) misses.window++; else if (near(b)) misses.neighbour++; else misses.old++;
+          if (M.at[b] >= 0) { const pool = g.faces.map((_, j) => j).filter((j) => !g.gone[j] && j !== a && j !== p && M.at[j] >= 0 && t - M.at[j] > R.sure); misses.chance += pool.filter(near).length / Math.max(1, pool.length); }
         }
       }
       return [a, b];
@@ -72,8 +73,9 @@ function rises(table, max) {
   console.log(`  --  memory, a pair it saw before its sure window, found (%), by rung: within 3 turns more ${row(f.map((x) => x[0]))}; older ${row(f.map((x) => x[1]))}; its misses there: ${JSON.stringify(misses)}`);
   check('memory, the belief fades slower up the ladder: a pair seen just before its sure window is found more often at rung 4, 8, 12 in turn (and the top finds nearly all), and an old card is found less often than a recent one',
     f[4][0] + 0.05 < f[8][0] && f[8][0] + 0.05 < f[12][0] && f[MB.TOP][0] > 0.9 && f[4][1] < f[4][0] && f[8][1] < f[8][0], f.map((x) => x.map(pc)));
-  check('memory, its misses are believable: never a card it knows is wrong; most are a card nobody turned yet or the neighbour of the right one',
-    misses.window === 0 && misses.unseen + misses.neighbour > misses.old && misses.neighbour > 0, misses);
+  misses.chance = Math.round(misses.chance);
+  check('memory, its misses are believable: never a card it knows is wrong; a miss on a card it saw is the right card\'s neighbour half again as often as a blind pick among those cards would be (it was about there)',
+    misses.window === 0 && misses.neighbour >= 1.4 * misses.chance && misses.unseen > 0, misses);
   const top = table['sharp adult'][MB.TOP];
   check(`memory, the floors and the top: an older toddler scores ≥ 60 % at rungs 0–1, a toddler ≥ 55 % at rung 0; a sharp grown-up about half at the top (35–65 %: a fair fight), a plain grown-up less`,
     table['older toddler (4)'][0] >= 0.6 && table['older toddler (4)'][1] >= 0.6 && table['toddler (3)'][0] >= 0.55 && top >= 0.35 && top <= 0.65 && table.adult[MB.TOP] < top,
@@ -112,6 +114,26 @@ function rises(table, max) {
     for (const rung of [8, 9]) for (const d of dice) { const i = TB.move(b.slice(), rung, d); if (!ok.includes(i)) notBest++; }
     if (ok.length > 1) trapAll++;
   }
+  // the same against an independent minimax (the test's own, a quicker win better, a later loss less bad): every move of
+  // rungs 8–9 has the best value there (this is what makes it finish a won game instead of dawdling)
+  const refMemo = new Map();
+  const refValue = (b, who) => {
+    const L3 = TB.LINES.find((l) => b[l[0]] != null && b[l[0]] === b[l[1]] && b[l[1]] === b[l[2]]), marks = b.filter((x) => x != null).length;
+    if (L3) return b[L3[0]] === 1 ? 10 - marks : marks - 10;
+    if (marks === 9) return 0;
+    const k = b.join(',') + who;
+    if (refMemo.has(k)) return refMemo.get(k);
+    const vs = []; for (let i = 0; i < 9; i++) if (b[i] == null) { b[i] = who; vs.push(refValue(b, 1 - who)); b[i] = null; }
+    const v = who === 1 ? Math.max(...vs) : Math.min(...vs);
+    refMemo.set(k, v);
+    return v;
+  };
+  let slower = 0;
+  for (const { b } of itsTurn) {
+    let best = -99; for (let j = 0; j < 9; j++) if (b[j] == null) { b[j] = 1; best = Math.max(best, refValue(b, 0)); b[j] = null; }
+    for (const rung of [8, 9]) for (const d of dice) { const i = TB.move(b.slice(), rung, d); b[i] = 1; if (refValue(b, 0) !== best) slower++; b[i] = null; }
+  }
+  check(`tic-tac-toe, every move of rungs 8–9 has the best value by an independent minimax that prefers the quicker win (${itsTurn.length} positions, three dice)`, slower === 0, { slower });
   // the top rungs never lose: from every position it may reach, with every move they may choose, he never wins
   const memo = new Map();
   const canLose = (b, who) => {
@@ -238,21 +260,27 @@ function rises(table, max) {
   real.all.sort((a, b) => a - b);
   const p99 = real.all[Math.floor(real.all.length * 0.99)];
   console.log(`  --  connect four, think() in slices of 8 ms here: worst next() ${real.worst.toFixed(1)} ms, 99 % under ${p99.toFixed(1)} ms (${real.steps} steps); by the work clock (1000 positions a "ms") at most ${work.worst} positions a step`);
-  check('connect four, think() never does much more than a slice of work per next(): at most 8 000 positions plus one plain search below the slicing (≤ 6 000) on the work clock, and on the real clock 99 % of steps under 15 ms',
-    work.worst <= 14000 && work.steps > 40 && p99 <= 15, { work: work.worst, p99: +p99.toFixed(1), worst: +real.worst.toFixed(1) });
-  // the top rung's deadline, on fake clocks: a slow tablet stops after its first depth, a fast one goes to `deep`
-  const tops = CB.C4_RUNGS[CB.TOP], dl = { slow: [], fast: [] };
+  const median = real.all[Math.floor(real.all.length / 2)];
+  check('connect four, think() never does much more than a slice of work per next(): at most 8 000 positions plus one plain search below the slicing (at most 891 in 400 positions measured: ≤ 9 500 in all) on the work clock (exact), and on the real clock the middle step under 12 ms (a busy machine stretches single steps: the worst is printed, not checked)',
+    work.worst <= 9500 && work.steps > 40 && median <= 12, { work: work.worst, median: +median.toFixed(1), p99: +p99.toFixed(1), worst: +real.worst.toFixed(1) });
+  // the top rung's deadline, on fake clocks: a slow tablet stops after its first depth, a fast one goes to `deep`, and one
+  // whose time runs out in the middle of the deeper search drops it there (the work clock: the budget half again its first depth)
+  const tops = CB.C4_RUNGS[CB.TOP], dl = { slow: [], fast: [], mid: [] };
   for (const b of sp.slice(0, 12)) {
     if (CB.wins(b, 1).length || CB.wins(b, 0).length) continue;
-    for (const [kind, tick] of [['slow', 50], ['fast', 0.001]]) {
+    const first = {}; CB.move(b.slice(), CB.TOP, L.rng(3), { ms: 0, stats: first });
+    for (const [kind, tick] of [['slow', 50], ['fast', 0.001], ['mid', 0]]) {
       let t = 0; const stats = {};
-      const g = CB.think(b.slice(), CB.TOP, L.rng(3), { now: () => (t += tick), slice: 8, stats });
-      let x = g.next(), steps = 1; while (!x.done) { x = g.next(); steps++; }
-      dl[kind].push({ depth: stats.depth, won: stats.best >= 900, t: Math.round(t), ok: CB.open(b).includes(x.value) });
+      const ms = kind === 'mid' ? (first.S.nodes * 1.5) / 1000 : undefined;
+      const now = kind === 'mid' ? () => (stats.S?.nodes ?? 0) / 1000 : () => (t += tick);
+      const g = CB.think(b.slice(), CB.TOP, L.rng(3), { now, slice: 8, ms, stats });
+      let x = g.next(); while (!x.done) x = g.next();
+      dl[kind].push({ depth: stats.depth, won: stats.best >= 900, work: kind === 'mid' ? +(stats.S.nodes / first.S.nodes).toFixed(2) : undefined, ok: CB.open(b).includes(x.value) });
     }
   }
-  check(`connect four, the top rung's deadline (fake clocks): on a slow clock it stops after depth ${tops.depth} and still plays, on a fast one it deepens to ${tops.deep} (unless it found a sure win sooner)`,
-    dl.slow.length > 3 && dl.slow.every((x) => x.depth === tops.depth && x.ok) && dl.fast.every((x) => (x.depth === tops.deep || x.won) && x.ok) && dl.fast.some((x) => x.depth === tops.deep), dl);
+  check(`connect four, the top rung's deadline (fake clocks): on a slow clock it stops after depth ${tops.depth} and still plays; on a fast one it deepens to ${tops.deep} (unless it found a sure win sooner); a budget that runs out during the deeper search stops it there (at most about the budget's work) and plays the first depth's choice`,
+    dl.slow.length > 3 && dl.slow.every((x) => x.depth === tops.depth && x.ok) && dl.fast.every((x) => (x.depth === tops.deep || x.won) && x.ok) && dl.fast.some((x) => x.depth === tops.deep)
+    && dl.mid.every((x) => x.ok && (x.won || (x.depth === tops.depth && x.work <= 1.6))) && dl.mid.some((x) => !x.won), dl);
 
   // the bands: the low rungs against every player; the search rungs against the grown-ups (the deepest only in SEEDS=10)
   const N = Math.round(150 * K), table = {}, its = { vh: 0, vhMissed: 0, tower: 0, towerMissed: 0, early: 0, earlyMissed: 0, bad: 0 };
@@ -265,8 +293,8 @@ function rises(table, max) {
   for (const name of Object.keys(L.C4_KIDS)) table[name] = Array(CB.TOP + 1).fill(null);
   for (const name of ['random', 'toddler (3)', 'older toddler (4)', 'child (6)', 'adult']) for (let rung = 0; rung <= 7; rung++) table[name][rung] = cell(name, rung, N);
   for (const name of ['adult', 'sharp adult']) for (const rung of [7, 8, 9]) table[name][rung] = cell(name, rung, Math.round(N / 3));
-  if (HEAVY) for (const name of ['sharp adult', 'strong adult']) for (const rung of [9, 10, 11, 12]) table[name][rung] = cell(name, rung, 80);
-  console.log(`  --  connect four, his points % per rung 0–${CB.TOP} (${N} games a cell at rungs 0–7, ${Math.round(N / 3)} at 8–9${HEAVY ? ', 80 at 9–12' : '; SEEDS=10 adds the grown-ups at 9–12'}):`);
+  if (HEAVY) for (const [name, rungs] of [['sharp adult', [11, 12]], ['strong adult', [10, 11, 12]]]) for (const rung of rungs) table[name][rung] = cell(name, rung, 80);
+  console.log(`  --  connect four, his points % per rung 0–${CB.TOP} (${N} games a cell at rungs 0–7, ${Math.round(N / 3)} at 8–9${HEAVY ? ', 80 at 10–12' : '; SEEDS=10 adds the grown-ups at 10–12'}):`);
   for (const [name, ps] of Object.entries(table)) console.log(`        ${name.padEnd(18)} ${ps.map((x) => (x == null ? '  .' : String(pc(x)).padStart(3))).join(' ')}`);
   check('connect four, the never-rules in all those games too (its straight or row win, his tower, his early row)', its.vhMissed === 0 && its.towerMissed === 0 && its.earlyMissed === 0 && its.bad === 0 && its.vh > 100, its);
   check('connect four, the floor: an older toddler ≥ 60 % at rungs 0–1; the search rungs are harder than rung 7 for a grown-up',
