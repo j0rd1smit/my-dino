@@ -143,6 +143,51 @@ for (const seed of seeds()) {
     rim.push({ seed, k, n: ids.length - 1, worst: r2(worst) });
   }
 }
+// …and a wall of decorations across its way (#209): nothing in the park walks round a decoration, it only pushes the
+// walker back, so a walk along the fence into two touching ones (a hedge and a sunrock, 3.4 m: the outer one reaches the
+// fence) stood there until it gave up after 16 s. (Out in the park it squeezes through the joint: the push is soft.)
+// Now the walk is planned round what stands in the way (wayTo), and planned again from where it got stuck (a wall put down
+// while it walks: the child's hand). Two cases a seed: the wall put down 1.5 m ahead once it walks, and the same wall
+// there before it sets off (the walk planned round it: never stuck). Every visit ends with its last hop, the walk in under 24 s.
+const wall = [];
+for (const seed of seeds()) {
+  for (const when of ['walking', 'before']) {
+    const sp = 'dilophosaurus', F = SPECIES[sp].favourite;
+    const H = await makeGame({ save: save(sp, seed), seed, params: 'calm=weather,games' }), { G, until } = H, a = G.actors[0], FV = G.favourites, D = G.decor, B = G.world.bounds;
+    G.wishes.off = true; G._checkMeter = () => {};
+    until(() => G.mode === 'play' && !G.rewards.active && G.arrivals.length === 0, 20);
+    for (const o of [...D.list]) if (o.id !== F) D._drop(o);
+    const it = D.has(F) ? D.list.find((d) => d.id === F) : D.add(F);
+    for (const o of D.list) { o.pop = 1; o.wob = 0; }
+    const j = ((seed % 5) - 2) * 0.1, start = a.pos.clone().set(-Math.sign(it.pos.x || 1) * B.rx * (0.7 + j * 0.3), 0, -Math.sign(it.pos.z || 1) * B.rz * (0.45 + j)); // (across the park, near the side fence: its way runs along it; a little different with the seed)
+    const put = (o, x, z) => { D._setUV(o, x / B.rx, z / B.rz); D._place(o); o.obj.position.copy(o.pos); o.pop = 1; o.wob = 0; };
+    const across = (to, mid) => { // (two, touching, across the line to its target, 1.5 m ahead or halfway: the one on the fence side reaches it)
+      const dx = to.x - a.pos.x, dz = to.z - a.pos.z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, d = mid ? l / 2 : Math.min(2.35, l / 2), mx = a.pos.x + ux * d, mz = a.pos.z + uz * d;
+      const w1 = D.add('hedge'), w2 = D.add('sunrock');
+      put(w1, mx - uz * 0.85, mz + ux * 0.85); put(w2, mx + uz * 0.85, mz - ux * 0.85);
+      return [w1, w2];
+    };
+    const blocks = (ws, to) => ws.some((o) => { // (does the straight line from where it stands to `to` pass through one: the walker's push reach)
+      const ax = a.pos.x, az = a.pos.z, dx = to.x - ax, dz = to.z - az, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((o.pos.x - ax) * dx + (o.pos.z - az) * dz) / l2));
+      return Math.hypot(ax + dx * t - o.pos.x, az + dz * t - o.pos.z) < o.solid + a.radius * 0.6 - 0.15;
+    });
+    const send = () => { a.stop(); a.pos.copy(start); a.setState('idle'); a.idleFor = 1e9; a.favNow = true; a.cool.fav = 0; a.cool.dropBy = 1e9; return FV.go(a) && a.fav?.it === it ? a.fav : null; };
+    let Fv = send(), ws = null;
+    if (!Fv) { wall.push({ seed, when, go: false }); continue; }
+    if (when === 'before') { // (its spot known, the wall goes down and it sets off again)
+      const spot = Fv.spot.clone(); FV._end(Fv); a.fav = null;
+      ws = across(spot, true); Fv = send();
+      if (!Fv) { wall.push({ seed, when, go: false }); continue; }
+    } else { until(() => a.state === 'tofav' && a.stateT > 0.5, 3); ws = across(a.target ?? Fv.spot); }
+    const blocked = blocks(ws, Fv.spot), t0 = G.time, v1 = FV.visits, spot = f2(Fv.spot);
+    let walk = null;
+    const went = until(() => { if (walk == null && a.state !== 'tofav') walk = +(G.time - t0).toFixed(1); return FV.visits > v1 || a.fav !== Fv; }, 60) && FV.visits > v1;
+    wall.push({ seed, when, go: true, blocked, went, walk, from: f2(start), spot, replans: Fv.replans ?? 0 });
+  }
+}
+check(`…and a wall of two decorations to the fence across its way, put down while it walks or there before (#209): it walks round and every visit ends with its last hop, the walk in under 24 s; the wall there before, round from the start (never stuck: no second plan) (${wall.length} walks; ${wall.filter((r) => r.blocked).length} straight lines blocked)`,
+  wall.length === 2 * seeds().length && wall.every((r) => r.go && r.went && r.walk != null && r.walk < 24 && (r.when !== 'before' || r.replans === 0)) && wall.filter((r) => r.blocked).length >= wall.length / 2, wall);
+
 check(`…and the game's own placing keeps every stone inside the fence, in a one-dinosaur park too (#207's review; ${rim.length} placings)`,
   rim.every((x) => x.worst < 1), rim.filter((x) => x.worst >= 1));
 

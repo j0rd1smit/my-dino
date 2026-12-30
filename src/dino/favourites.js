@@ -127,6 +127,62 @@ function inDecor(G, a, it, p, slack = 0) {
   return G.decor.list.some((o) => o !== it && o.solid && Math.hypot(o.pos.x - p.x, o.pos.z - p.z) < o.solid + a.radius * 0.6 - slack);
 }
 
+/**
+ * The way from a to p (#209): [] straight, [w1, w2, …] round the waypoints, or null: there is no way. Nothing in the park
+ * walks round a decoration or a gift box, it only pushes the walker back, so a walk that ran into a wall of two of them
+ * (touching, the spot in the bay behind) stood there until it gave up. A grid of 0.2 m over the paddock: a cell is closed
+ * where the walker's body (its push, radius × 0.6) would stand in one of them, but `it` (its own thing: it may stand on
+ * it); open where it stands now (pressed against one, it may step away) and round the spot (a spot may lie past an edge:
+ * inDecor's slack). The shortest way through the open cells, cut to the turns a straight walk cannot skip.
+ */
+const GIVE = 0.15; // (the push is soft, (overlap) × 6 a second: a walker leans about 0.2 m into one, and squeezed through gaps that much narrower)
+export function wayTo(G, a, p, it = null, slack = 0.12) {
+  const body = a.radius * 0.6, B = G.world.bounds, x0 = a.pos.x, z0 = a.pos.z;
+  const discs = [...(G.obstacles ?? []).map((q) => [q.pos, q.radius]), ...G.decor.list.filter((o) => o !== it && o.solid && !o.held && o.user !== a).map((o) => [o.pos, o.solid])]
+    .map(([q, r]) => [q.x, q.z, r + body - GIVE, Math.hypot(x0 - q.x, z0 - q.z) - 0.02, Math.hypot(p.x - q.x, p.z - q.z) - slack]);
+  // (a point is open unless it is deeper in one than where it stands now and than the spot: the way out, the way in)
+  const open = (x, z) => discs.every(([qx, qz, R, r0, r1]) => Math.hypot(x - qx, z - qz) >= Math.min(R, r0, r1));
+  const leg = (xa, za, xb, zb) => { const n = Math.max(1, Math.ceil(Math.hypot(xb - xa, zb - za) / 0.1)); for (let k = 1; k <= n; k++) if (!open(xa + ((xb - xa) * k) / n, za + ((zb - za) * k) / n)) return false; return true; };
+  if (leg(x0, z0, p.x, p.z)) return [];
+  const C = 0.2, rx = Math.max(0.5, B.rx - a.radius * 0.5 + GIVE), rz = Math.max(0.5, B.rz - a.radius * 0.5 + GIVE); // (the fence holds it as softly: Actor.update's clamp)
+  const ox = Math.max(rx, Math.abs(x0), Math.abs(p.x)) + C, oz = Math.max(rz, Math.abs(z0), Math.abs(p.z)) + C; // (the rim too, if it stands out there)
+  const nx = Math.ceil((2 * ox) / C) + 1, nz = Math.ceil((2 * oz) / C) + 1, X = (i) => -ox + i * C, Z = (j) => -oz + j * C;
+  const cell = (x, z) => [Math.round((x + ox) / C), Math.round((z + oz) / C)];
+  const [si, sj] = cell(x0, z0), [gi, gj] = cell(p.x, p.z), id = (i, j) => j * nx + i;
+  const inside = (x, z) => (x * x) / (rx * rx) + (z * z) / (rz * rz) <= 1;
+  const ok = new Int8Array(nx * nz).fill(-1), cost = new Float32Array(nx * nz).fill(Infinity), from = new Int32Array(nx * nz).fill(-1);
+  const free = (i, j) => { const k = id(i, j); if (ok[k] < 0) ok[k] = (inside(X(i), Z(j)) || (Math.abs(i - si) <= 1 && Math.abs(j - sj) <= 1) || (Math.abs(i - gi) <= 1 && Math.abs(j - gj) <= 1)) && open(X(i), Z(j)) ? 1 : 0; return ok[k] === 1; };
+  const h = (i, j) => Math.hypot(i - gi, j - gj);
+  const heap = [[h(si, sj), si, sj]]; cost[id(si, sj)] = 0;
+  const push = (e) => { heap.push(e); let c = heap.length - 1; while (c > 0) { const q = (c - 1) >> 1; if (heap[q][0] <= heap[c][0]) break; [heap[q], heap[c]] = [heap[c], heap[q]]; c = q; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+  let found = false;
+  for (let n = 0; heap.length && n < 20000; n++) {
+    const [, i, j] = pop(), k = id(i, j);
+    if (i === gi && j === gj) { found = true; break; }
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+      const a2 = i + di, b2 = j + dj;
+      if ((!di && !dj) || a2 < 0 || b2 < 0 || a2 >= nx || b2 >= nz || !free(a2, b2)) continue;
+      const c = cost[k] + (di && dj ? Math.SQRT2 : 1), k2 = id(a2, b2);
+      if (c < cost[k2]) { cost[k2] = c; from[k2] = k; push([c + h(a2, b2), a2, b2]); }
+    }
+  }
+  const path = [];
+  for (let k = id(gi, gj); k >= 0 && k !== id(si, sj); k = from[k]) path.push([X(k % nx), Z(Math.floor(k / nx))]);
+  path.reverse(); path[path.length - 1] = [p.x, p.z];
+  // (cut to its turns: from where it is, on to the furthest point a straight walk reaches)
+  const way = [];
+  let cx = x0, cz = z0;
+  for (let i = 0; i < path.length - 1;) {
+    let j = path.length - 1;
+    while (j > i && !leg(cx, cz, path[j][0], path[j][1])) j--;
+    if (j === path.length - 1) break;
+    if (j === i && !leg(cx, cz, path[i][0], path[i][1])) j = i; // (one cell: always a step)
+    way.push(new THREE.Vector3(path[j][0], 0, path[j][1])); cx = path[j][0]; cz = path[j][1]; i = j + 1;
+  }
+  return way;
+}
+
 function standBeside(G, a, it, F, dist) {
   const c = it.pos, sx = a.pos.x <= c.x ? -1 : 1;
   const dirs = [[sx, -0.3], [-sx, -0.3], [sx, 0.3], [-sx, 0.3], [0, 1], [-c.x, -c.z], [sx, -1], [-sx, -1]]; // (the last two, in front of it, only when every other side is taken)
@@ -1131,20 +1187,37 @@ export class Favourites {
     this.acts.push(F);
     actor.lookTarget = it.pos; actor.lookTime = 4;
     if (Math.random() < 0.6) actor.say('chirp');
-    actor.goTo(p, { arrive: 0.14, state: 'tofav', then: () => {
+    this._walk(actor, F);
+    return true;
+  }
+
+  /**
+   * The walk to its spot: round what stands in the way first (wayTo; none found: straight, as before, the walk leans
+   * through gaps the plan thinks too narrow). Again from where it is when it got stuck on the way (behave): a plan from
+   * inside a decoration (one put down on it) led out through it, and the push left the walker short of a waypoint (#209).
+   */
+  _walk(actor, F) {
+    const way = wayTo(this.game, actor, F.spot, F.it) ?? [];
+    const there = () => actor.goTo(F.spot, { arrive: 0.14, state: 'tofav', then: () => {
       if (actor.fav !== F) { actor.setState('idle'); actor.idleFor = 0.5; return; }
       actor.setState('fav');
       actor.faceTo = F.face;
     } });
-    return true;
+    const next = (k) => (k >= way.length ? there() : actor.goTo(way[k], { arrive: 0.3, state: 'tofav', then: () => { if (actor.fav !== F) { actor.setState('idle'); actor.idleFor = 0.5; } else next(k + 1); } }));
+    next(0);
   }
 
   /** Called by Actor._behave() every frame of the states `tofav` and `fav`. */
   behave(a, dt, P) {
     const G = this.game, F = a.fav;
-    if (!F || G.night || a.stateT > (a.state === 'fav' ? 30 : 16)) { a.stop(); a.setState('idle'); a.idleFor = 0.4; return; }
+    if (F && a.state === 'tofav') F.walkT = (F.walkT ?? 0) + dt; // (the whole walk: every leg round a decoration starts its own stateT)
+    if (!F || G.night || a.stateT > (a.state === 'fav' ? 30 : 16) || F.walkT > 24) { a.stop(); a.setState('idle'); a.idleFor = 0.4; return; }
     if (F.def.height) a.hopY = F.def.height(a, F.it); // (a thing one stands on)
-    if (a.state === 'tofav') { P.tailWag = 0.8; return; }
+    if (a.state === 'tofav') {
+      P.tailWag = 0.8;
+      if (a.target && a.stateT > 2 && a._stuck() && (F.replans = (F.replans ?? 0) + 1) <= 2) this._walk(a, F); // (stuck on the way: a new plan from here, twice at most; #209)
+      return;
+    }
     // stay put (friends may nudge) and wait until it has turned the right way
     a.pos.x += (F.spot.x - a.pos.x) * Math.min(1, dt * 5); a.pos.z += (F.spot.z - a.pos.z) * Math.min(1, dt * 5);
     if (!F.ready) { if (a.faceTo != null && a.stateT < 2.5) { F.def.wait?.(this, a, F, dt, P); return; } F.ready = true; a.faceTo = null; }

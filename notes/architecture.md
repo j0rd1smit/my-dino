@@ -440,7 +440,8 @@ reveal and the pocket picture frame the thing by its box). Tests read `userData.
   (`Game._pointers`, pointer kind `decor`). Released over the button bar (`hud.bottomInset`),
   where the toy box shows (`hud.setCarrying`), it is removed. The big toys share this gesture
   and the toy box (pointer kind `toy`, #127: see "Toys", *Carried and put away*).
-- `solid` > 0: dinosaurs walk around it (`Actor._move`), dropped things avoid it
+- `solid` > 0: dinosaurs are pushed round it (`Actor._move`; only a favourite's walk is planned round it,
+  `favourites.wayTo`, #209), dropped things avoid it
   (`Items.clearSpot`), `_goDecor` stops with the nose at it.
 - every change → `Game._decorChanged()` → `save.decor = decor.toSave()`.
 - `INSIDE_IDS`: things the dinosaurs use (the favourite things) are kept within `INSIDE`
@@ -484,6 +485,18 @@ Why and what: `notes/game-loop.md`, "Favourite things". `game.favourites` is the
   `tofav`; on arrival state `fav` (part of `Actor.busy`), turns to `F.face`, then
   `def.act(M, actor, F, dt, P)` runs every frame from `Actor._behave` → `favourites.behave`
   until it returns true (`favourites.visits` counts those).
+- **The walk there goes round what stands in the way** (#209, `_walk` → `wayTo`). Nothing else in the park
+  walks round a decoration: `Actor._move` only pushes the walker back, softly, so it squeezes through the joint
+  of two touching ones out in the park, but along the fence it stood in the corner until it gave up (16 s).
+  `wayTo` is an A* search on a 0.2 m grid of the paddock (closed: the walker's push reach in a solid decoration
+  or a gift box, less 0.15 m for the soft push; open: where it stands and round the spot, inDecor's slack),
+  cut to the turns a straight walk cannot skip: `[]` straight, waypoints (goTo legs, `arrive` 0.3, state
+  `tofav`), or `null` (no way: straight, as before). A walk stuck on the way (`_stuck`: under 0.4 m in 3 s)
+  is planned again from where it stands, twice at most: a decoration put down in its way, or a plan from
+  inside one (put down on it: the plan leads out through it, and the push left it short of a waypoint).
+  The whole walk gives up after 24 s (`F.walkT`: each leg starts its own `stateT`). Probe (16 crowded parks
+  × 40 visits, live mates): give-ups 4 of 536 → 0 alone, 7 of 640 → 0 with two. A plan costs 0.02 ms
+  (median) to 2 ms (4 dinosaurs, 10 decorations, node). Node check: `fav-nest.test.mjs`, the wall to the fence.
 - **Never stuck**: `update()` ends a visit as soon as the dinosaur is in any other state
   (a call, bedtime, a scene, a finger leading it), is `frozen` (a close-up), or the thing was
   picked up, moved or tidied away. `_end` frees the claim and runs `def.end` (props such as
