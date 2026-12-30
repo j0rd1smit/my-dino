@@ -8,6 +8,7 @@ import { seeds } from './lib-play.mjs';
 hushConsole();
 const PARAMS = 'try=games&calm=weather,games&still=0';
 const O = await import('../../src/dino/opponent.js');
+const TTT = (await import('../../src/scenes/games/ttt.js')).default; // (tic-tac-toe's own steps, #181: watched below, put back after the game)
 
 /** A lab park at the games table, the T. rex seated (the browser's labPage); tap(el): a finger down and up on an element. */
 async function lab(seed) {
@@ -39,8 +40,8 @@ async function lab(seed) {
     const badge = () => T.mine.querySelector('.who'), mine = () => T.root.querySelectorAll('.gcell.me').length;
     tap(T.menu.querySelector('.ggame[data-game="ttt"]'));
     r.started = T.state.kind === 'ttt';
-    const moves = [], mk = T._mark.bind(T);
-    T._mark = (i, who) => { moves.push(who); return mk(i, who); };
+    const moves = [], mk = TTT.mark;
+    TTT.mark = (T2, i, who) => { moves.push(who); return mk(T2, i, who); };
     for (let k = 0; k < 30; k++) {
       if (!until(() => T.state.phase !== 'ttt' || (T.state.turn === 0 && !T.state.busy), 30)) { r.stuck = T.state; break; }
       if (T.state.phase !== 'ttt') break;
@@ -48,7 +49,7 @@ async function lab(seed) {
       const b = T.g.b, w = O.finishing(b, 0), x = O.finishing(b, 1), sq = w >= 0 ? w : x >= 0 ? x : b.findIndex((v) => v == null);
       // his badge before his first piece: the next mark; after it the mark is locked (a tap only bounces the badge)
       if (!r.mark) { tap(badge()); r.mark = { mark: G.save.games.mark, cells: mine() }; }
-      tap(T.cells[sq]);
+      tap(T.g.cells[sq]);
       if (!r.locked) { badge().classList.remove('bump'); tap(badge()); r.locked = { mark: G.save.games.mark, bump: badge().classList.contains('bump'), cells: mine() }; }
     }
     // (the board at the end, before the menu clears it: his pieces wear his mark, its pieces its footprints)
@@ -56,6 +57,7 @@ async function lab(seed) {
     const me = [...T.root.querySelectorAll('.gcell.me')], it = [...T.root.querySelectorAll('.gcell.it')];
     r.pieces = { me: me.length, it: it.length, ok: me.length >= 2 && it.length >= 1 && me.every((c) => c.querySelector('canvas') && !c.querySelector('svg')) && it.every((c) => c.querySelector('svg') && !c.querySelector('canvas')) };
     until(() => T.state.phase === 'menu', 20);
+    TTT.mark = mk;
     const s = T.state;
     r.ttt = s.games.ttt; r.last = s.last;
     r.saved = G.save.games.mark; r.badge = !!T.mine.querySelector('.who canvas');
@@ -88,9 +90,9 @@ async function lab(seed) {
     T.rnd = () => 0.99; T.palmUntil = 0; T.start('ttt'); T.g.s = 0.1;
     n.sweat0 = G.fx.sweats ?? 0;
     const hisTurn = () => T.state.phase !== 'ttt' || (T.state.turn === 0 && !T.state.busy);
-    for (const i of [0, 1]) { until(hisTurn, 30); tap(T.cells[i]); until(() => T.state.turn === 1 || T.state.phase !== 'ttt', 10); }
+    for (const i of [0, 1]) { until(hisTurn, 30); tap(T.g.cells[i]); until(() => T.state.turn === 1 || T.state.phase !== 'ttt', 10); }
     until(hisTurn, 30);
-    n.board = T.state.board; n.mood = T.state.mood;
+    n.board = T.state.lab.board; n.mood = T.state.mood;
     // where it looks, every frame for 2 s: at him (the camera) or away (the square); its gulp, and the sweat drop the gulp
     // flicks off in its first second (the nervous mood drips its own later, from 1.6 s)
     n.look = { dart: 0, him: 0 }; n.gulp = false;
@@ -102,12 +104,12 @@ async function lab(seed) {
       return G.time > t0 + 2 && (G.fx.sweats ?? 0) > n.sweat0;
     }, 6);
     n.sweats = (G.fx.sweats ?? 0) - n.sweat0;
-    tap(T.cells[5]); // (he misses his win)
+    tap(T.g.cells[5]); // (he misses his win)
     n.after = T.state.mood;
     until(() => T.state.turn === 1 || T.state.phase !== 'ttt', 10);
     until(hisTurn, 30);
     n.again = T.state.mood;
-    tap(T.cells[2]); // (now he takes it)
+    tap(T.g.cells[2]); // (now he takes it)
     until(() => T.state.phase === 'end', 10);
     n.felt = T.state.felt.map((x) => [x.kind, x.move]); n.end = T.actor.emoteName;
     T.rnd = Math.random;

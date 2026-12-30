@@ -572,7 +572,7 @@ Each step is node-tested before it touches the table.
    - `choose(game, mind, rung, rnd) → [a, b]`, which applies the never-rules first, then memory, then the levers;
    - `blunders(game, a, b)` for his move (a pair face up in the last two turns that he missed, and the endgame).
 
-   `src/scenes/table.js` `_dinoCards` calls it. Every flip, his and the dinosaur's, is shown to the bot's mind with the
+   `src/scenes/games/memory.js` `dinoCards` calls it (in `table.js` before #181). Every flip, his and the dinosaur's, is shown to the bot's mind with the
    turn number. Rungs 0–1 deal "take turns": `_end`, the turn hand-over, gives no extra turn after a pair, to either
    player. Pairs come from the rung, which replaces today's ±1-pair rule.
 2. **`src/dino/ttt-bot.js`** (pure, new; from `levels-ttt.mjs`):

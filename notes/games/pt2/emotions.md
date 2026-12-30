@@ -420,7 +420,7 @@ Small table-side helpers (all in `table.js`, one place for the caps):
 - `feel(kind, elm)`: sets or clears `a.mood`, plays the starting emote (`gulp` before `nervous`), applies the caps
   (sound counts per game, cooldowns, priority), and runs the **look dart** for `nervous` and `eager`: alternate
   `lookTarget` between `elm` and the camera every 0.8 s (head turns at RATE 7 read better than eyes alone), skipping
-  the flick at s ≥ 0.6. Clears on his next touch (`touched()`, `_tapCell`, `_tapCard`).
+  the flick at s ≥ 0.6. Clears on his next touch (`touched()`; memory's and tic-tac-toe's taps, `tapCard` and `tapCell` in `src/scenes/games/`).
 - `_think(cands, chosen)`: plays `think`, looks at one or two candidates for 0.35 s each, then at the chosen one.
 - In `_end`: `sad` (or `swoon` and then `sad` from its 5.0 s mark on the 3rd loss in a row (the sketch said 4.4: #183)), `glad` and the existing
   draw. The end time for r > 0 becomes 6.6 s. After a sad end, `showMenu` plays `peek`, not `hop`.

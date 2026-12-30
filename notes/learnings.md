@@ -2952,3 +2952,18 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   found no test of it, so it looked untested. `coach-screens.test.mjs` had one all along, moving the harness's page
   clock (`H.clock.t += 59000`): the whole node suite caught it. Grep for `clock.t +=` (and `G.time +=`) when a rule
   changes clocks.
+
+## Memory and tic-tac-toe as plugins: a move that must not show (#181, 30 Dec 2026)
+
+- **A refactor of seeded code is checked by the printed details, not by the green.** The node tests print their rows
+  (`V=1 node tools/sim/run.mjs <files>`); the same rows before and after (every score, move and record, 121 checks in 17
+  files) say the random draws came in the same order. Keep the before log; diff it line by line.
+- **Move the expression, not its value.** The end's wait stayed `END_T - 1` (3.5999999999999996), not 3.6, and memory's
+  `Math.max(END_T, 1.4 + score * 0.75)` became a hook (`endT`) instead of an "extra" added to it: a sum in another order
+  is another float, and another float can be another frame.
+- **What the table kept for a game was its state.** `cards`, `cells`, `up`, `seenAt`, `turnNo`, `hisRun`, `_danger`,
+  `_howEl` were reset at each start, so they moved into `T.g` as they were. `missN` (its miss reactions in turn) was
+  never reset: it stays on the table (`T.missN`), or the three would start again at each game.
+- **A test that watches a plugin's step wraps the module's object and puts it back.** Modules are shared by every
+  game in a node process (and every seed of a file): `memory.settle`, `memory.flip` and `ttt.mark` are called through
+  their object (`M.settle(T, …)`) so a test can watch them, and the test restores them after its game.

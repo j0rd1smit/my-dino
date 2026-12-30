@@ -26,7 +26,7 @@ async function lab(seed) {
 }
 /** Node lays nothing out: each card and square its box from its style, as the page draws it. */
 function boxes(T) {
-  for (const e of [...(T.cards ?? []), ...(T.cells ?? [])]) {
+  for (const e of [...(T.g?.cards ?? []), ...(T.g?.cells ?? [])]) {
     e.getBoundingClientRect = () => { const s = e.style, x = parseFloat(s.left) || 0, y = parseFloat(s.top) || 0, w = parseFloat(s.width) || 0, h = parseFloat(s.height) || 0; return { left: x, top: y, width: w, height: h, right: x + w, bottom: y + h, x, y }; };
     Object.defineProperty(e, 'offsetWidth', { configurable: true, get: () => parseFloat(e.style.width) || 0 });
     e.style.opacity = '1'; // (fully shown: node computes no style from the sheet)
@@ -40,7 +40,7 @@ for (const seed of seeds()) for (const [k, skill] of [['memory', 'card'], ['ttt'
   const H = await lab(seed), r = { seed, k };
   if (!H) { rows.push({ ...r, missing: 'table' }); continue; }
   const { G, until, step } = H, T = G.table, C = G.coach;
-  const things = () => (k === 'memory' ? T.cards.filter((c, i) => !T.g.gone[i] && !c.classList.contains('up')) : T.cells.filter((_, i) => T.g.b[i] == null));
+  const things = () => (k === 'memory' ? T.g.cards.filter((c, i) => !T.g.gone[i] && !c.classList.contains('up')) : T.g.cells.filter((_, i) => T.g.b[i] == null));
   // his first turn: the hand comes soon, on one of his things
   T.start(k); boxes(T);
   if (!until(() => ready(T, k), 30)) { rows.push({ ...r, missing: 'his turn' }); continue; }

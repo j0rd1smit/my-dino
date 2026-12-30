@@ -38,11 +38,11 @@ the child's own park can never show it, whatever a save or the address carries (
   a phone), always in the same order: the games against the dinosaur first (memory, tic-tac-toe, then the lab's
   `turns: true` games), then the ones he plays alone, then the park's (hide and seek), each kind in `games/index.js`
   order (`kindOf`; nothing is hard-coded, a new game joins its kind). The one just played glows in place.
-- **Memory:** dinosaurs on the cards (his own first, **in the outfits he gave them**: owner, 28 Dec 2026; the kinds he has not hatched are plain; `icons.dino(…, outfit)`, then the other species), **5 to 15 pairs**: one more after he beats
+- **Memory** (`src/scenes/games/memory.js`): dinosaurs on the cards (his own first, **in the outfits he gave them**: owner, 28 Dec 2026; the kinds he has not hatched are plain; `icons.dino(…, outfit)`, then the other species), **5 to 15 pairs**: one more after he beats
   a dinosaur at s ≥ 0.5, one fewer after 3 losses in 4 (owner: 3–6 was "far too little to make it remotely interesting").
   The grid is the one that gives the biggest cards (15 pairs on a phone: cards about 50 px wide). A pair is another go and
   its name is said; the piles grow into columns; at the end his pairs are counted out loud.
-- **Tic-tac-toe:** his mark against its own footprints (three toes; round for the six round-footed species).
+- **Tic-tac-toe** (`src/scenes/games/ttt.js`): his mark against its own footprints (three toes; round for the six round-footed species).
 - **His mark:** a tap on his badge goes round binoculars (the default, owner 28 Dec), an apple, a heart, a star and a flower (saved, `save.games.mark`; on the
   board too). It shows in both games. **It locks once his first piece is on the board** (play test 2: connect four's mix
   of marks; `T.locked`, set by his first card or square, by `pass()` at the end of his turn, or by a game's
@@ -138,11 +138,18 @@ the child's own park can never show it, whatever a save or the address carries (
 The owner wants a first version of every game he picked, in the lab, to play-test before any goes further: "build me the
 initial version such that I can play test them in dev and give feedback on how they play" (owner, 28 Dec 2026).
 
-- Memory and tic-tac-toe live in `src/scenes/table.js`. **Every other game is a module of its own** in
-  `src/scenes/games/<id>.js`, listed in `src/scenes/games/index.js` (which says what a game gives and gets: its picture,
-  start, layout, the dinosaur's turn, the result, a nudge, its record). The table does the rest: whose turn, the badges,
-  the hint ladder and the sweep, its feelings at the end, the star (capped), the menu. A game can be dropped by removing one
-  import.
+- **Every game is a module of its own** in `src/scenes/games/<id>.js`, with the interface written at the top of
+  `src/scenes/games/index.js` (what a game gives and gets: its picture, start, layout, the dinosaur's turn, the result, a
+  nudge, its record). The table does the rest: whose turn, the badges and piles, the hint ladder and the sweep, its
+  feelings at the end, the star (capped), the menu. A game can be dropped by removing one import. Memory and tic-tac-toe
+  (`memory.js`, `ttt.js`; moved out of `table.js` in #181, the same code and the same order of random draws) come with the
+  table: `table.js` imports them (its `GAMES`, first in the menu); the lab's own are listed in `index.js` and load when the
+  table first opens. What they needed of the table joined the interface: `glance`, `hisTurn`, `how` (the first-time
+  hand), `endT`, the table in `endGame`, and `T.feel`, `T.next`, `T.sides`, `T.palm`, `T.lad.el`, `T.toPile`,
+  `T.pileSize`, `T.moveNo`. Their styles stay in `css/style.css` (`.gcard`, `.gcell`, `.gline`); their state is `T.g`
+  (memory: the deal plus `cards`, `up`, `seenAt`, `cardPics`; tic-tac-toe: `b`, `cells`, `lines`) and `T.state.lab`
+  (`faces`, `gone`, `score`; `board`). Tests watch their steps through the module's object (`memory.settle`,
+  `memory.flip`, `ttt.mark`).
 - `turns: true` games (connect four) end in a winner like memory. `turns: false` games are played *together*: he plays,
   the dinosaur watches, helps and cheers, and the end is a party for both (no loser).
 - Tests: `tools/smoke-games-<id>.mjs` (its `steps`), run by the games section after the table's own steps;
@@ -161,7 +168,7 @@ initial version such that I can play test them in dev and give feedback on how t
 Menu order: roughly the easiest first (who is it, jigsaw, song, spot the difference, connect four, hide and seek), after
 memory and tic-tac-toe (whose shadow and the fossil dig were the first two until play test 2 merged them). Reviews of 28 Dec 2026 (structure and break): fixed (memory hid `T.pics`, the
 jigsaw's window listeners, the lab loaded in every child's game, records swapped mid-game, the nudge once per game, a tap
-during the shadow party, hide and seek alone in a place); left for later: memory and tic-tac-toe as plugins, splitting
+during the shadow party, hide and seek alone in a place); left for later: memory and tic-tac-toe as plugins (done, #181), splitting
 `hide.js` (fossil.js was split: the drawing is `fossil-draw.js`, the game became who is it), small shared helpers, connect
 four in opponent-sim, and the owner's question below.
 
@@ -215,7 +222,7 @@ Not built yet (skill.md): the dev panel and log, "played again at once", the opp
   play (memory: the dinosaur turns two cards first, slowly, then a hand on a card; tic-tac-toe: a hand on a free square,
   and on the third square of his two in a row the first times). Fades out after a few games of each kind.
   **Built so far** (#196): who is it's dig (coach skill `dig`: the friend's pawful, then the hand rubs the sand), and
-  memory and tic-tac-toe (`table.js` `_showHow`: on his turn the hand taps a card, or a square, in the middle of the board
+  memory and tic-tac-toe (their `how(T)`, `games/memory.js` and `games/ttt.js`: on his turn the hand taps a card, or a square, in the middle of the board
   about a second after the turn opens and again calmly while it waits; coach skills `card` and `square`, learned once he
   has done it himself twice: memory's two cards of his first turn, tic-tac-toe's first two marks; the friend's help, the
   hint ladder's last rung, never counts; the hand goes when his turn does). The hint ladder (above) comes on top, after
@@ -248,7 +255,8 @@ Not built yet (skill.md): the dev panel and log, "played again at once", the opp
 - Known: right after the table opens the camera glides for about three seconds, and the watching dinosaurs can still be
   walking out of the picture.
 - Before a third game: split table.js into one object per game (deal, tap, dino move, over, result, layout, picture).
-  Hide and seek is not a table game (it belongs in the park, like the games they play themselves, #21).
+  Done in #181: every game is a plugin (`src/scenes/games/`). Hide and seek is not a table game (it belongs in the park,
+  like the games they play themselves, #21).
 
 ## Play test 3 (29 Dec 2026)
 The owner's feedback, grouped, and the plan: `notes/games/playtest-3.md` (issues #186–#191).
