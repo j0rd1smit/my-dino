@@ -17,7 +17,8 @@
 // would hit (for random tapping), the seconds without progress before a hint, the seconds untouched before the game is put
 // away, the seconds a step of his may take at a rung without it being a pause (#216), its "played well" number (#214).
 // sig (the table collects it, table.js _sigEnd): { rung, explore, done, t, active, err, hints, acts, progress, left,
-// struggle, quit, random, helped?, behind?, noUp?, good? } (struggle: struggling(), quit: gaveUp(), on his events).
+// struggle, quit, random, helped?, behind?, noUp?, good?, Eso?, quitBefore? } (struggle: struggling(), quit: gaveUp(), on his
+// events; Eso: a game's own expected mistakes so far, mistakes(); quitBefore: quitAt()).
 import { pageParams } from '../engine/params.js';
 
 export const DEF = { sd0: 1.2, sdMin: 0.5, sdMax: 1.2, R: 0.7, span: 2.5, upDamp: 0.9, explore: 0.2, drift: 0.04, warm: 0.1, warmMax: 1 };
@@ -25,7 +26,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const num = (v, d) => (Number.isFinite(v) ? v : d);
 
 /** A new record (at rung `start`). */
-export function fresh(start = 0) { return { lv: start, sd: DEF.sd0, day: null, n: 0, ys: [], ex: false, cap: null, capDay: null, last: null, quit: false }; }
+export function fresh(start = 0) { return { lv: start, sd: DEF.sd0, day: null, n: 0, ys: [], ex: false, cap: null, capDay: null, last: null, quit: null }; }
 
 /** A tidy record from whatever a save holds (an old or broken one starts fresh; a known level keeps it, a little unsure). */
 export function clean(raw, start = 0) {
@@ -40,7 +41,7 @@ export function clean(raw, start = 0) {
   a.cap = Number.isFinite(raw.cap) ? raw.cap : null;
   a.capDay = Number.isFinite(raw.capDay) ? raw.capDay : null;
   a.last = Number.isFinite(raw.last) ? raw.last : null;
-  a.quit = raw.quit === true; // (his last game of this kind ended with the quit sign: tooHard; none, or anything else, no)
+  a.quit = Number.isInteger(raw.quit) && raw.quit >= 0 ? raw.quit : null; // (the rung of his last game of this kind when it ended with the quit sign today: quitAt; anything else, none)
   return a;
 }
 
@@ -68,6 +69,7 @@ export function decay(a, day) {
   // a "too long" cap is forgotten three days after it was set, played in between or not (review 1 B: a child playing
   // every day kept it for ever); a cap from before capDay existed goes at the first new day
   if (a.cap != null && (a.capDay == null ? a.day != null && day > a.day : day - a.capDay >= 3 || day < a.capDay)) { a.cap = null; a.capDay = null; } // (day < capDay: a clock put back)
+  if (day !== a.day) a.quit = null; // (the back-to-back rule is for one sitting: a new day starts without it, #216)
   a.day = day;
   return a;
 }
@@ -120,15 +122,33 @@ export function ending(sig, spec = {}) {
   return prog >= TIRED ? 'tired' : 'bored';
 }
 
-/** The quit sign of a game that ended: gave up on a mistake (sig.quit: gaveUp) past the wrong game's QUICK s. */
-const quitSign = (sig) => !!sig.quit && (sig.turns ? sig.span ?? sig.active ?? sig.t ?? 0 : sig.active ?? sig.t ?? 0) >= QUICK;
+/**
+ * The quit sign of a game: he left it (the ✕: a game that ended by itself, its last answer wrong, is no giving up: the
+ * song's kind end, hide and seek's last pop-up or its five-minute cap, the friend's last step), right after a mistake
+ * (sig.quit: gaveUp), past the wrong game's QUICK s.
+ */
+export const quitSign = (sig) => !sig.done && sig.left === 'x' && !!sig.quit && (sig.turns ? sig.span ?? sig.active ?? sig.t ?? 0 : sig.active ?? sig.t ?? 0) >= QUICK;
+
+/**
+ * More mistakes so far than the game allows for how far he got (#216: not doing well)? The level rule's own model: the
+ * mistakes allowed at the rung (spec.E) times his progress, or a game's own expected mistakes so far (sig.Eso: hide and
+ * seek's empty covers for the hiders found). Before he got anywhere one mistake is more (no floor on progress: one
+ * that let a mistake through would have to be at least 1/E, and below that it changes nothing for whole mistakes).
+ */
+export function mistakes(sig, spec = {}) {
+  const so = Number.isFinite(sig.Eso) ? sig.Eso : (spec?.E ? spec.E(sig.rung) : 0) * (sig.progress ?? 0);
+  return (sig.err ?? 0) > so + 1e-6; // (1e-6: the song's thirds, 3 × 1/3)
+}
+
+/** Did his last game of this kind, today, at this rung end with the quit sign (rec.quit, set by adapt)? The back-to-back rule. */
+export const quitAt = (a, rung) => a?.quit != null && a.quit === rung;
 
 /**
  * Would leaving now say "too hard" (#216)? Stuck (struggling()) after two steps or a long try; or gave up on a mistake
- * (quitSign) after two steps while not doing well (under TIRED done, or as many wrong answers as right), or for the
- * second game of this kind in a row (sig.quitBefore: the record's quit, adapt); or a long try with a hint and little
- * done. Also asked at the friend's step (#219 1b: a game it helped finish can still move him down; no quit there: it is
- * no leave).
+ * (quitSign) after two steps while not doing well (more mistakes than the game allows for how far he got: mistakes()),
+ * or for the second game of this kind in a row, today, at this rung (sig.quitBefore: quitAt); or a long try with a hint
+ * and little done. Also asked at the friend's step (#219 1b: a game it helped finish can still move him down; no quit
+ * there: it is no leave).
  */
 export function tooHard(sig, spec = {}) {
   const active = sig.active ?? sig.t ?? 0, acts = sig.acts ?? 0, prog = sig.progress ?? 0; // (active: the real seconds, where a game scaled t: who is it's digs)
@@ -136,8 +156,10 @@ export function tooHard(sig, spec = {}) {
   // (gave up on a mistake: the quitter, who would never move down, the tests' review of #216, B. Not in the first QUICK s,
   // the owner's wrong game (#216); for a child doing well whose last tap missed only when his last game of this kind
   // ended so too: one slip is tired, a pattern is too hard (the focused review of e04a133; the coordinator's decision:
-  // without it the quitter stayed at a rung he quits, tools/skill-sim.mjs criterion 5)
-  const quit = quitSign(sig) && (prog < TIRED || (sig.err ?? 0) >= (sig.right ?? 0) || !!sig.quitBefore);
+  // without it the quitter stayed at a rung he quits, tools/skill-sim.mjs criterion 5). "Doing well" is the game's own
+  // expected mistakes since the review of 537a271: under 60 % done caught any song before its third tune, and as many
+  // misses as finds is ordinary play in hide and seek)
+  const quit = quitSign(sig) && (mistakes(sig, spec) || !!sig.quitBefore);
   // (a quick leave while stuck is "too hard": else a child who gives up fast on a game too hard for him would never move
   // down, tools/skill-sim.mjs "quits when frustrated", #183)
   if ((sig.struggle || quit) && (acts >= 2 || long)) return true;
@@ -184,11 +206,11 @@ export function score(sig, spec) {
 
 /** A game ended (or was left): the record moves. Returns whether it pays a star (played well: not random, #180, #214). */
 export function adapt(a, sig, spec) {
-  if (sig.quitBefore === undefined) sig.quitBefore = !!a.quit; // (the table sets it before its own ending())
+  if (sig.quitBefore === undefined) sig.quitBefore = quitAt(a, sig.rung); // (the table sets it before its own ending())
   let { y, w, tired, how } = score(sig, spec);
-  // (the quit sign of this game for the next one (tooHard); the wrong game and a game he was called away from say
-  // nothing, so they leave it as it was; a finished game clears it)
-  if (how !== 'wrong' && how !== 'away') a.quit = quitSign(sig);
+  // (the quit sign of this game, with its rung, for the next one (tooHard); the wrong game, a game he was called away
+  // from and one tapped at random say nothing, so they leave it as it was; any other game without the sign clears it)
+  if (how !== 'wrong' && how !== 'away' && !sig.random) a.quit = quitSign(sig) ? sig.rung : null;
   const rated = !sig.random;
   if (sig.random) { y = Math.min(0, y); w *= 0.5; } // (random tapping never levels him up; a half step down: maybe he does not get it)
   if (sig.good === false) y = Math.min(0, y); // (a game not played well never moves him up, #214)
@@ -230,17 +252,19 @@ export function randomTapping({ taps = [], right = 0, wrong = 0, chance = null, 
 
 /**
  * Was he struggling just before he left (skill.md 2.1)? A hint with no right step after it, three wrong answers, or no
- * right one for 30 s, all within the last 30 s. ev: [{ t, k: 'right' | 'step' | 'wrong' | 'hint' | 'nudge' }], now and start in the
+ * right one for 30 s, all within the last 30 s. per: the wrong answers a game expects for each right step (hide and
+ * seek's empty covers a hider, where a search is wrong covers): then three beyond those of the right steps in the 30 s
+ * and the one he is on. ev: [{ t, k: 'right' | 'step' | 'wrong' | 'hint' | 'nudge' }], now and start in the
  * same clock (s). A 'nudge' (a pause's hint) is here only when it counted: his pause was clearly longer than a step takes
  * and he came back, or his next step took it (#216): a sign of struggling like any hint. One he played on from (a right
  * step after it) is not: active time stops in a long pause, so an early look stayed "recent" (the review of #216, B5).
  */
-export function struggling(ev, now, start = 0) {
+export function struggling(ev, now, start = 0, per = 0) {
   const ok = (e) => e.k === 'right' || e.k === 'step'; // ('step': his move in a turn game, the table's placed())
   const recent = ev.filter((e) => now - e.t <= 30);
   let last = ev.length - 1; while (last >= 0 && !ok(ev[last])) last--;
   if (ev.some((e, i) => i > last && now - e.t <= 30 && (e.k === 'hint' || e.k === 'nudge'))) return true;
-  if (recent.filter((e) => e.k === 'wrong').length >= 3) return true;
+  if (recent.filter((e) => e.k === 'wrong').length >= 3 + per * (recent.filter(ok).length + 1)) return true;
   const lastRight = ev.filter(ok).reduce((m, e) => Math.max(m, e.t), start);
   return now - lastRight >= 30 && ev.some((e) => e.k !== 'nudge'); // (only the idle nudge: he did nothing, not "stuck")
 }

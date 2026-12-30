@@ -4,7 +4,7 @@
 // tic-tac-toe and memory (the turn games' staircase, dino/opponent.js `hold`). Who is it's act-out under the pause rule
 // is in whois-rules.test.mjs, hide and seek's in hide.test.mjs, the pure cases in tools/skill-sim.mjs.
 //   node --import ./tools/sim/register.mjs tools/sim/level-rule.test.mjs      (SEEDS=10: ten parks a case; V=1: every row;
-//   ONLY=ended,pause,friend,spot,quit,song,turns,memory: those sections)
+//   ONLY=ended,pause,friend,spot,quit,slip,song,turns,memory: those sections)
 import { makeGame, hushConsole, seeds } from './lib-story.mjs';
 import { check } from './t.mjs';
 hushConsole();
@@ -13,6 +13,8 @@ const SEEDS = seeds();
 const r2 = (x) => (x == null ? x : +(+x).toFixed(2));
 const show = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
 const on = (k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k);
+// (the game's own skill.js, the same module the pages load: today's day number for a record saved today)
+const SK = await import(new URL('../../src/dino/skill.js', import.meta.url).href);
 
 /** The lab's park, quiet, the table open with the T. rex at its menu. lv: save.games.lv before it opens. */
 async function labTable(seed, { lv = null, w = 1180, h = 820 } = {}) {
@@ -403,7 +405,9 @@ if (on('quit')) {
       const s = H.T.lastSig;
       hows.push(s?.how); ts.push(s?.t); Object.assign(rec, lvOf(H.G, 'spotdiff')); lvs.push(r2(rec.lv));
     }
-    rows.push({ seed, ok: lvs.length === 3 && hows.every((h) => h === 'struggled') && ts.every((t) => t >= 12 && t <= 20) && lvs[2] <= 4.4 - 0.5, hows, ts, lvs });
+    // (a find and one puff is within what rung 4 allows (a puff a difference): bored, but it marks the rung; two puffs are
+    // more: struggled; one puff again at the same rung: the second in a row, struggled)
+    rows.push({ seed, ok: lvs.length === 3 && hows.join() === 'bored,struggled,struggled' && ts.every((t) => t >= 12 && t <= 20) && lvs[2] <= 4.4 - 0.5, hows, ts, lvs });
     // within 10 s (4.5 s): a find and a puff, or two puffs, then the ✕: the wrong game, nothing moves
     for (const how of ['find,puff', 'puff,puff']) {
       const H = await spot(seed, 2);
@@ -440,18 +444,19 @@ if (on('quit')) {
   // one slip is tired, a pattern too hard (the back-to-back rule, skill.js tooHard): the well game above twice in a row,
   // its record carried as a reload carries it (JSON, the save's cleaner, the table's own): the second one is too hard and
   // his level comes down; with a finished game between them both are tired (back to back only); the wrong game or one he
-  // was called away from between them says nothing (the first one's sign stays); a save whose record says quit: true makes the first well game the
-  // second of the pattern, an odd value ('yes', 1) does not
+  // was called away from between them says nothing (the first one's sign stays); a save whose record says quit: 4 (the
+  // rung) today makes the first well game the second of the pattern; another rung, yesterday, or an odd value do not
   const twice = [];
   const well = (H) => { const n = lab(H.T).diffs.length; for (let k = 0; k < n - 1; k++) { H.step(3); findOne(H); } H.step(2); at(H, 0, ...free(H.T)); H.step(3); xPress(H); };
   const clean = (H) => { for (let k = 0; k < 12 && !H.T.g?.over; k++) { H.step(3); findOne(H); } H.until(() => phase(H.T) === 'menu', 20); };
   const wrong = (H) => { H.step(1.5); at(H, 0, ...free(H.T, 1)); H.step(1.5); at(H, 0, ...free(H.T)); H.step(1.5); xPress(H); };
   const away = (H) => { H.step(3); findOne(H); H.until(() => phase(H.T) === 'menu', 200); };
   const want = { 'well,well': ['tired', 'struggled'], 'well,clean,well': ['tired', 'finished', 'tired'], 'well,wrong,well': ['tired', 'wrong', 'struggled'], 'well,away,well': ['tired', 'away', 'struggled'],
-    'true:well': ['struggled'], 'yes:well': ['tired'], '1:well': ['tired'] };
+    '4:well': ['struggled'], '3:well': ['tired'], 'yday:well': ['tired'], 'true:well': ['tired'], 'yes:well': ['tired'] };
   for (const seed of SEEDS) for (const [seq, exp] of Object.entries(want)) {
     const [odd, games] = seq.includes(':') ? seq.split(':') : [null, seq];
-    let rec = { ...sure(4), ...(odd ? { quit: odd === 'true' ? true : odd === '1' ? 1 : odd } : {}) };
+    const day = SK.today();
+    let rec = { ...sure(4), ...(odd ? { day: odd === 'yday' ? day - 1 : day, quit: { 4: 4, 3: 3, yday: 4, true: true }[odd] ?? odd } : {}) };
     const hows = [], quits = [], lvs = [r2(rec.lv)];
     for (const [k, g] of games.split(',').entries()) {
       const H = await spot(seed + 10 * k, null, rec);
@@ -461,12 +466,72 @@ if (on('quit')) {
       rec = JSON.parse(JSON.stringify(lvOf(H.G, 'spotdiff')));
       hows.push(s?.how); quits.push(rec.quit); lvs.push(r2(rec.lv));
     }
-    const down = hows.map((h, i) => (h === 'struggled' ? lvs[i + 1] < lvs[i] - 0.1 : lvs[i + 1] >= lvs[i] - 1e-9));
-    twice.push({ seed, seq, ok: hows.join() === exp.join() && down.every(Boolean) && quits.at(-1) === true, hows, quits, lvs });
+    const down = hows.map((h, i) => (h === 'struggled' ? lvs[i + 1] < lvs[i] - 0.3 : lvs[i + 1] >= lvs[i] - 0.1 - 1e-9)); // (0.1: a day away's warm-up, yday)
+    twice.push({ seed, seq, ok: hows.join() === exp.join() && down.every(Boolean) && quits.at(-1) === 4, hows, quits, lvs });
   }
-  check('one slip is tired, a pattern too hard (the back-to-back rule, #216): the well game with a puff at the end twice in a row (the record carried as a reload carries it): tired, then too hard and his level lower; with a finished game between: tired, finished, tired; with the wrong game or one he was called away from between: its sign stays (too hard); a saved quit: true counts, an odd value (\'yes\', 1) does not',
+  check('one slip is tired, a pattern too hard (the back-to-back rule, #216): the well game with a puff at the end twice in a row (the record carried as a reload carries it): tired, then too hard and his level lower; with a finished game between: tired, finished, tired; with the wrong game or one he was called away from between: its sign stays (too hard); a saved quit at this rung today counts, at another rung, yesterday or an odd value (true, \'yes\') not',
     twice.every((r) => r.ok), show(twice));
   check('the quitter (#183): a find, a puff or two, the ✕ a few seconds later (12–20 s in), three games at a rung too hard: each is "too hard" (gave up on a mistake: nothing right since, not doing well), his level half a rung lower or more by the third; not so a puff he played on from (a find since) or one 11 s before the ✕ (bored), the same within 10 s (the wrong game), or a child who found all but one (tired): his level stays',
+    rows.every((r) => r.ok), show(rows));
+}
+if (on('slip')) {
+  // "not doing well" is the game's own expected mistakes (the review of 537a271): more than spec.E(rung) × progress
+  // (skill.js mistakes). Spot the difference at rung 2 (E 4, four differences): one found, then one puff (just what a
+  // quarter of the game allows) or two (more), the ✕ 3 s later; one puff his only step after 11 s: the wrong game (the owner's "before
+  // his first real step", #216). Copy the song (E 3): one slip in the second tune is within it (bored), two are more
+  // (struggled); its kind end after the third miss ended by itself: no quit sign, so the next good game with one slip at
+  // the same rung is tired, not the second of a pattern
+  const rows = [];
+  for (const seed of SEEDS) {
+    for (const p of [1, 2]) {
+      const H = await spot(seed, 2);
+      if (!H) { rows.push({ seed, how: `spot${p}`, ok: false, missing: 'game' }); continue; }
+      const lv0 = { ...lvOf(H.G, 'spotdiff') }, n = lab(H.T).diffs.length, E = H.T.plugin.skill.E(H.T.rung);
+      H.step(5); findOne(H);
+      for (let j = 0; j < p; j++) { H.step(3); at(H, 0, ...free(H.T, j)); }
+      H.step(3); xPress(H);
+      const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff'), over = p > E / n;
+      rows.push({ seed, how: `spot${p}`, ok: s?.quit && s.err === p && s.how === (over ? 'struggled' : 'bored') && (over ? lv.lv < lv0.lv : lv.lv === lv0.lv) && (p === 1 ? !over : over), got: s?.how, n, E, err: s?.err, progress: s?.progress, lv0: lv0.lv, lv: lv?.lv });
+    }
+    {
+      const H = await spot(seed, 2);
+      if (!H) { rows.push({ seed, how: 'one tap', ok: false, missing: 'game' }); } else {
+        const lv0 = { ...lvOf(H.G, 'spotdiff') };
+        H.step(11); at(H, 0, ...free(H.T)); H.step(1.5); xPress(H);
+        const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
+        rows.push({ seed, how: 'one tap', ok: s?.quit && s.acts === 1 && s.t >= 10 && s.how === 'wrong' && lv.lv === lv0.lv, got: s?.how, t: s?.t, acts: s?.acts, lv0: lv0.lv, lv: lv?.lv });
+      }
+    }
+    // copy the song
+    const stone = (H, i) => { const e = H.T.root.querySelector(`.sstone[data-i="${i}"]`); if (e) press(H, e); return !!e; };
+    const his = (H) => H.until(() => H.T.g?.phase === 'his' && !H.T.busy, 30);
+    const copy = (H) => { his(H); for (const i of [...H.T.g.tune]) { H.step(2.5); stone(H, i); } H.step(0.2); };
+    const miss = (H) => { his(H); const g = H.T.g; H.step(2); stone(H, (g.tune[g.pos] + 1) % g.stones.length); };
+    const song = async (sd, rec) => { const H = await labTable(sd, { w: 844, h: 390, lv: { song: rec } }); if (!H) return null; H.G.save.games.stars = null; H.T.start('song'); H.step(0.1); return H; };
+    for (const who of ['slip', 'two']) {
+      const H = await song(seed, sure(3));
+      if (!H) { rows.push({ seed, how: who, ok: false, missing: 'table' }); continue; }
+      const lv0 = lvOf(H.G, 'song').lv;
+      copy(H); his(H); H.step(3); stone(H, H.T.g.tune[0]); miss(H); if (who === 'two') miss(H);
+      H.step(2); H.G.hud.xPress();
+      const s = H.T.lastSig, lv = lvOf(H.G, 'song').lv;
+      rows.push({ seed, how: who, ok: s?.quit && s.t >= 10 && (who === 'slip' ? s.how === 'bored' && lv === lv0 : s.how === 'struggled' && lv < lv0), got: s?.how, err: s?.err, progress: r2(s?.progress), t: s?.t, lv0, lv: r2(lv) });
+    }
+    {
+      let H = await song(seed, sure(3));
+      if (!H) { rows.push({ seed, how: 'kind', ok: false, missing: 'table' }); continue; }
+      copy(H); miss(H); miss(H); miss(H);
+      H.until(() => phase(H.T) === 'menu', 30);
+      const k = H.T.lastSig, rec = JSON.parse(JSON.stringify(lvOf(H.G, 'song')));
+      H = await song(seed + 10, rec);
+      if (!H) { rows.push({ seed, how: 'kind', ok: false, missing: 'table' }); continue; }
+      copy(H); copy(H); miss(H); H.step(2); H.G.hud.xPress();
+      const s = H.T.lastSig, lv = lvOf(H.G, 'song').lv;
+      rows.push({ seed, how: 'kind', ok: k?.done && k.quit && rec.quit == null && s?.rung === k.rung && s.quit && !s.quitBefore && s.how === 'tired' && lv === rec.lv,
+        kind: { done: k?.done, how: k?.how, quit: k?.quit, err: k?.err, rung: k?.rung }, recQuit: rec.quit, next: { how: s?.how, rung: s?.rung, quitBefore: s?.quitBefore, progress: r2(s?.progress), err: s?.err }, lv0: rec.lv, lv });
+    }
+  }
+  check('not doing well is the game\'s own expected mistakes (the review of 537a271): spot the difference, one found of four at rung 2, one puff and the ✕: bored (just what it allows); two puffs: struggled; one puff his only step after 11 s: the wrong game. Copy the song: one slip in the second tune and the ✕: bored; two: struggled; its kind end (the third miss) sets no quit sign, so a good game after it at the same rung with one slip at two thirds is tired',
     rows.every((r) => r.ok), show(rows));
 }
 if (on('song')) {

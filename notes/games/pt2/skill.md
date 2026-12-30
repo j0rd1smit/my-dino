@@ -60,6 +60,7 @@ a: {
   ys: [],     // the last 5 game scores y (−1 … +1), for the exploration rule and the dev panel
   ex: false,  // the last game was an exploration (never two in a row)
   cap: null,  // a "too long" cap: he left tired at this rung; no longer games for 3 days
+  quit: null, // the rung of his last game of this kind if it ended with the quit sign, today (the back-to-back rule, #216)
   n: 0,       // games counted
 }
 ```
@@ -144,7 +145,7 @@ one thing the simulator cannot know.
 | a mistake right after a hint | a miss within 5 s of a hint | the hint did not help: really too hard | counts as two misses |
 | the same wrong answer twice | same wrong target in a round | confusion (look-alikes) | a normal miss; logged (the merged game may want it) |
 | **left early, nothing done** | < 2 steps, or < 10 s active, and not struggling (built so 29 Dec 2026, #183: a quick leave while stuck is "left while struggling"; 2.5: "the wrong game") | not interested now (or picked by mistake) | **no information**: nothing moves |
-| **left while struggling** | a hint with no hit after it, ≥ 3 misses, or no hit for 30 s, all within the last 30 s; or he gave up on a mistake (a miss in the last QUIT = 10 s, no hit since) past the first 10 s while not doing well (under 60 % done, or as many misses as hits) or for the second game of this kind in a row (one slip is tired, a pattern too hard: "The quitter" below); also a long try with a hint and under half done (2.5) | too hard | y = −0.7 |
+| **left while struggling** | a hint with no hit after it, ≥ 3 misses (hide and seek: 3 beyond the empty covers it expects), or no hit for 30 s, all within the last 30 s; or he gave up on a mistake (the ✕ with a miss in the last QUIT = 10 s, no hit since) past the first 10 s and his second step while not doing well (more misses than the game allows for how far he got: E × progress) or for the second game of this kind in a row today at this rung (one slip is tired, a pattern too hard: "The quitter" below); also a long try with a hint and under half done (2.5) | too hard | y = −0.7 |
 | **left late, not struggling** | progress ≥ 60 % | tired: the game is too long for him | nothing moves (before 30 Dec 2026: y = −0.15), but the 3-day cap on this rung (no longer game) |
 | left in the middle | anything else | bored (owner, #216) | nothing moves (before 30 Dec 2026: y = −0.35) |
 | the idle sweep | 150 s untouched (the table's sweep; the jigsaw's 240 s) | called away | nothing moves (#216; before: as "left", struggle decided) |
@@ -265,8 +266,8 @@ turns). Hide and seek, a park game, calls the same functions itself. `T.state.la
 | helped | finished, and the hint ladder's last rung (the friend's step) did one of the steps; not "struggled" (next row) | nothing; never up; the party and the star (if played well) stay | owner, #211 1c and #219 1b: the step may win the game for him, so it never moves him up |
 | called away | the sweep (150 s untouched; the jigsaw's 240 s) or the night | nothing | he was not there. Hints from an untouched stretch with no step of his after them do not count either (below) |
 | the wrong game | under QUICK = 10 s of play, or under 2 steps of his own (right + wrong + his pieces in a turn game; the friend's step is not his), and not "struggled" below. A turn game's 10 s are the game's own, the dinosaur's turns too | nothing | picked by mistake or not now: he never met the difficulty. A turn game: six quick cards in 4 s of his own over 20 s of the game are a game played (the review of #216, D3) |
-| struggled | stuck when he left (2.1: a hint with no right step after it, 3 misses, or no right for 30 s, in the last 30 s; or a miss in the last QUIT = 10 s with nothing right since, only past QUICK and while not doing well: under 60 % done or as many misses as right steps, or when his last game of this kind ended so too) after 2 steps or a long try; or a long try with a hint and under half done; or a game the friend's step finished when he was that stuck at its step or at the end (#219 1b); or a turn game left behind after his first steps | a step down (y = −0.7). A turn game: a loss when he was behind (its result, r < 0); when not behind nothing moves (a staircase moves only on a result) | owner, #216: a long try with hints and little done is too hard, also with fewer than 2 steps; #219 1b: the friend's step does not hide the struggle before it |
-| tired | not stuck, ≥ 60 % done (a good game he gave up on his last mistake once included: the second in a row is struggled) | nothing, but the 3-day cap | the game is long for him, not hard |
+| struggled | stuck when he left (2.1: a hint with no right step after it, 3 misses, or no right for 30 s, in the last 30 s; or the ✕ with a miss in the last QUIT = 10 s and nothing right since, only past QUICK and while not doing well: more misses than E × progress, hide and seek's own count of empty covers for the hiders found, or when his last game of this kind today at this rung ended so too) after 2 steps or a long try; or a long try with a hint and under half done; or a game the friend's step finished when he was that stuck at its step or at the end (#219 1b); or a turn game left behind after his first steps | a step down (y = −0.7). A turn game: a loss when he was behind (its result, r < 0); when not behind nothing moves (a staircase moves only on a result) | owner, #216: a long try with hints and little done is too hard, also with fewer than 2 steps; #219 1b: the friend's step does not hide the struggle before it |
+| tired | not stuck, ≥ 60 % done (a good game he gave up on his last mistake once included: the second in a row today at this rung is struggled) | nothing, but the 3-day cap | the game is long for him, not hard |
 | bored | not stuck, played a while, under 60 % done | nothing | owner, #216: he played a while without struggling and left. Not "too hard" |
 
 A **long try** is LONG = 30 s of active play and at least half the game's T(rung): long enough to have met the
@@ -445,39 +446,66 @@ review of that commit found it too broad: a find and a puff and the ✕ at 4.5 s
 says the wrong game (#216), and a child who found 3 of 4 every 3 s and puffed once before the ✕ went down a rung
 instead of "tired" (worst where mistakes are ordinary: the jigsaw's drops on the frame, hide and seek's wrong covers,
 its five-minute cap). The coordinator's decision: `tooHard` counts it only **past QUICK = 10 s** (the wrong game wins
-before) and **while he was not doing well**: under TIRED = 60 % done, or as many wrong answers as right ones. A child
-who mis-tapped once and played on made a right step since; one who left 11 s or more after his miss is bored, as
-before. The game moves that quitter (a find, a puff or two, the ✕ 13–17 s in) down half a rung or more by his third game.
+before) and **while he was not doing well**. A child who mis-tapped once and played on made a right step since; one who
+left 11 s or more after his miss is bored, as before. It is a sign of **leaving** (`quitSign`): the ✕, not a game that
+ended by itself with its last answer wrong (the song's kind end after the third miss, hide and seek's last pop-up or its
+five-minute cap, the friend's last step), which set it until the review of 537a271 (a song's kind end made his next
+good game with one slip "too hard": 2.64 → 2.17). And only after **his second step** (one wrong tap his only step, the
+✕ 12 s in, is the wrong game: the owner's "before his first real step").
 
-The model now does what the game does: a frustrated leave comes right after his last mistake (when he made one; the
+**Not doing well** (the review of 537a271, the coordinator's decision): **more mistakes so far than the game allows for
+how far he got**, the level rule's own model: `spec.E(rung)` (the mistakes allowed in a game at that rung) × his
+progress (`skill.js` `mistakes`). Hide and seek counts its own: the empty covers it expects (2 + rung/2) for each hider
+found so far (`sig.Eso`): its E is for the rounds started, its progress for all three. Before he got anywhere one mistake
+is more (no floor: one that let a mistake through would have to be at least 1/E, and below that it changes nothing for
+whole mistakes). It replaced "under 60 % done, or as many mistakes as right steps", which mismeasured both ways: as
+many empty covers as finds is ordinary play in hide and seek (7 of 9 found, an empty cover before each, the ✕ 3 s after
+one: struggled, 2 → 1.0), and the song's progress moves a tune at a time, so any leave before its third tune counted
+(rung 3, a tune copied, a slip in the second, the ✕: struggled, 3 → 2.41). Both are now within what the game allows:
+tired and bored. Examples: spot the difference at rung 2 (E 4, four differences), one found: one puff is just what it
+allows (bored), two are more (struggled); the song (E 3) after one tune: one slip bored, two struggled. The game moves
+the quitter of the node check (spot the difference at rung 4, a find, a puff or two, the ✕ 13–17 s in) down half a rung
+or more by his third game: the first (one puff, within what rung 4 allows) is bored but marks the rung, the second
+(two puffs) and the third (one puff, the second in a row) are struggled.
+
+The same family, in hide and seek's `struggling()`: "three wrong in 30 s" fired for a child searching as the game
+expects (two empty covers a find every 4 s: five in 30 s). There a search is wrong covers, so the three count beyond the
+covers it expects for the hiders found in those 30 s and the one he is on (`struggling(…, per)`, per = 2 + rung/2).
+
+The model does what the game does: a frustrated leave is the ✕ right after his last mistake (when he made one; the
 mistakes so far ~ Poisson(E(L)/2 · e^(0.6 d) · progress), his right steps 6 · progress), and the game counts it only
-past 10 s of play and under 60 % done or as many mistakes as right steps; stuck by the other signs as before (a hint,
-d > 0.5). With that rule (seeded, 300 runs) he left three games in a row in 12.7 % of runs. For comparison, with the
-same model: the sign counted anywhere (as in e04a133) 7.0 %, past 10 s only 7.3 %; the "not doing well" condition is
-what costs it: a quitter who leaves late in a game that is going well is "tired" (the 3-day cap on that rung).
+past 10 s of play and with more mistakes than E(L) × progress, or as the second in a row at a rung; stuck by the other
+signs as before (a hint, d > 0.5). Measured (seeded, 300 runs), three leaves in a row of any kind: under 60 % done or as
+many mistakes as right steps, 12.7 % of runs; with the back-to-back rule 11.7 %; with E × progress 14.0 %. For
+comparison, with the same model: the sign counted anywhere (as in e04a133) 7.0 %, past 10 s only 7.3 %.
 
 **One slip, or a pattern** (the coordinator's decision, 30 Dec 2026). A child doing well who gives up on his last
-mistake is tired the first time: one slip, his level stays. If his last game of this kind ended the same way, the second
-one is too hard and moves him down: a pattern. The record keeps it (`quit`, saved with his level; anything but `true`
-in an old or odd save is no); the table passes it to `ending()` as `sig.quitBefore`, hide and seek's `adapt()` reads it
-itself. Back to back only: every game that says something sets it anew (a finished one, a bored one, a struggled one, a
-tired one without the sign), and the wrong game and a game he was called away from say nothing, so they keep it. With
-it: three leaves in a row in 11.7 % of runs (35 of 300).
+mistake is tired (or bored) the first time: one slip, his level stays. If his last game of this kind, **today, at the
+same rung**, ended the same way, the second one is too hard and moves him down: a pattern. The record keeps the rung
+(`quit`, saved with his level; anything but a whole rung in a save is none; a new day clears it, `decay`); the table
+passes it to `ending()` as `sig.quitBefore` (`quitAt`), hide and seek's `adapt()` reads it itself. Back to back only:
+every game that says something sets it anew (a finished one, a bored one, a struggled one, a tired one without the
+sign), and the wrong game, a game he was called away from and a game tapped at random say nothing, so they keep it.
 
-**What criterion 5 measures** (the coordinator's decision on the owner's #216, 30 Dec 2026). Those 11.7 % are the
-model's quitter leaving with no sign the game can see: no mistake he gave up on, no hint, no long stretch without a
+**What criterion 5 measures** (the coordinator's decision on the owner's #216, 30 Dec 2026). Most of those leaves are
+the model's quitter leaving with no sign the game can see: no mistake he gave up on, no hint, no long stretch without a
 right step. The owner's rule (#216): "Bored: he played a while without struggling and left: nothing changes (it was
 not too hard)". A silent quitter looks bored, and no rule can tell the two apart without breaking the owner's rule. So
 criterion 5 counts what the game promises: **three leaves in a row, each with a sign of struggle the game can see**
-(gave up on a mistake past 10 s; a hint; stuck, the model's d > 0.5 standing in for the 30 s rule), **without his level
-coming down**: 0.0 % of runs (allowed: one in ten). Every leave, with a sign or without, is printed beside it as
-information: three in a row in 11.7 % of runs. This is not a loosening to get green: the old count asked the game to
-move a child down for leaves that look bored. Revisit only if a play test shows a child who keeps leaving one game
-without a sign. Its reach, honestly: the count stays at 0–1 % with the back-to-back rule (0.0 %), the quit sign (1.0 %)
-or the hint and 30 s signs (1.0 %) switched off, because a visible sign still ends in "struggled" by another path. It
-guards the promise, not the rule's parts: those are pinned by the pure checks in `tools/skill-sim.mjs` ("gave up on a
-mistake", "one slip is tired, a pattern too hard") and by `tools/sim/level-rule.test.mjs` ("the quitter", "one slip is
-tired"). A leave for no reason (the 3 %) is struggling only as before. Children:
+(gave up on a mistake: `quitSign`; a hint; stuck, the model's d > 0.5 standing in for the 30 s rule), **each followed by
+a game at a rung no lower**: 0.0 % of runs (allowed: one in ten). It first counted "his level not lower" (any move at
+all), which no mutant could fail (the review of 537a271): the rung he plays next is what the child meets. Beside it a
+**regression limit**: three leaves in a row of any kind in at most 15 % of runs (14.0 % now). The visible-sign count
+alone still catches little (the review's mutants: a struggled game moving him 5 % as far 8.3 %, the quit sign, the
+mistakes test, the back-to-back rule or the hint and 30 s signs switched off 0.3–1.3 %); the limit catches every one
+of them (29.7 %, 17.0 %, 15.7 %, 16.0 %, 16.3 %), with a thin margin: a change that moves the quitter's leaves by a
+point can turn it red, and that is its job. This is not a loosening to get green: the old count asked the game to move
+a child down for leaves that look bored. Revisit only if a play test shows a child who keeps leaving one game without a
+sign. The rule's parts are pinned by the pure checks in `tools/skill-sim.mjs` ("gave up on a mistake", "one slip is
+tired, a pattern too hard", "struggling with a game's expected wrong answers"), `tools/sim/level-rule.test.mjs` ("the
+quitter", "one slip is tired", "not doing well is the game's own expected mistakes") and `tools/sim/hide.test.mjs` part
+4 ("a search as the game expects", the five-minute cap). A leave for no reason (the 3 %) is struggling only as before.
+Children:
 
 | child | ability | measured with the sketch (median) | naive rule (like today's) |
 | --- | --- | --- | --- |
@@ -486,7 +514,7 @@ tired"). A leave for no reason (the 3 %) is struggling only as before. Children:
 | random tapper | — | rung 0 in every run; no star in 90 % of games | climbs to the top rung (8) |
 | a third of games random | 2 | 98 % within ±1 | 20 % within, 80 % too hard |
 | improver | 0.5 → 5 in 15 days | follows 1.1 rungs behind | 1.1 rungs above him (too hard) |
-| quits when frustrated | 2 | leaves 19 % of games; three leaves in a row with a sign the game can see and his level not coming down in 0 % of runs (any three leaves in a row: 11.7 %, for information; above) | leaves 50 % |
+| quits when frustrated | 2 | leaves 20 % of games; three leaves in a row with a sign the game can see, each followed by a game no lower, in 0 % of runs; any three leaves in a row 14.0 % (the limit: 15 %; above) | leaves 50 % |
 | slow and careful (×1.6 slower, ½ the mistakes) | 3 | 97 % within ±1, 0.5 below | 65 %, 35 % too hard |
 | fast and sloppy (×0.6, 2× mistakes) | 3 | 93 % within ±1, 0.7 below | 65 % |
 | comeback after 14 days | 3 | first game back 1.2 rungs lower, at his level again in 2–3 games | 1.3 rungs above |
@@ -501,9 +529,9 @@ loosen it if the owner finds it slow to climb).
 3. Random tapper: the median run never leaves rung 0, no run above rung 1; ≤ 15 % of his games pay a star.
 4. Improver: on average ≤ 1.5 rungs behind from day 4.
 5. Quitter: leaves ≤ 25 % of games after game 5; 3 leaves in a row, each with a sign of struggle the game can see (gave
-   up on a mistake past 10 s, a hint, stuck), without his level coming down, in at most one run in ten. Until 30 Dec 2026
-   every leave counted; that number (11.7 %) is printed beside it, not a pass criterion: a leave with no sign is bored by
-   the owner's rule (#216; "The quitter" above).
+   up on a mistake, a hint, stuck) and each followed by a game at a rung no lower, in at most one run in ten; and, a
+   regression limit, 3 leaves in a row of any kind in at most 15 % of runs (14.0 % now). Until 30 Dec 2026 every leave
+   counted against one in ten: a leave with no sign is bored by the owner's rule (#216; "The quitter" above).
 6. Never more than one rung between two games; exploration ≤ 25 % of games; never two in a row.
 7. Robustness: slow-careful and fast-sloppy children (T and E off by ×1.6 and ×2) stay within criterion 2. This is the
    stand-in for "the starting values of T and E are wrong", which they will be.
