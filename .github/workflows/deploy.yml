@@ -149,7 +149,7 @@ jobs:
   full:
     if: github.event_name == 'schedule' || inputs.full
     runs-on: ubuntu-latest
-    timeout-minutes: 60 # (the full suite took 19–24 min on CI in December 2026, the re-run of failed sections at most 3 × 8 min: room for a slow runner; it never holds up a deploy)
+    timeout-minutes: 80 # (the full suite took 19–24 min on CI in December 2026, the 10-seed node step 7–15, the re-run of failed sections at most 26: room for a slow runner; it never holds up a deploy)
     concurrency:
       group: full-smoke
       cancel-in-progress: true
@@ -176,7 +176,7 @@ jobs:
           for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8123/ && break; sleep 0.25; done
           npm test
       # every node test on 10 parks (the gate runs 3; hide and seek four times its own parks): a rule broken on some
-      # parks only shows here (about 2 min)
+      # parks only shows here (7–15 min on CI, December 2026)
       - name: The real game in node on 10 seeds
         if: ${{ !cancelled() && steps.fresh.outputs.run == 'yes' }}
         run: SEEDS=10 npm run test:node

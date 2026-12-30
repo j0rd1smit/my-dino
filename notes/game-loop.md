@@ -878,7 +878,7 @@ the *watcher*: keen for 3 minutes, then hands off for 5, again and again; 29 Dec
 While the watcher's hands are off: one every 2–2¾ minutes (target 2–3), and the first one after he lets go 0–140 s in 14
 of 19 stretches (target about 2½ minutes); in the other five it came after 160–300 s or not in the 5 minutes. What held
 them back then (seconds, three watchers' 30 minutes): a gift box waiting unopened (0–321 s a run: "never during a gift",
-#66), fewer than two free dinosaurs (89–302 s: with two or three, one with a wish, even an old one, cannot play), a fresh
+#66), fewer than two free dinosaurs (89–302 s: with two or three, one with a wish, even an old one, could not play), a fresh
 wish (70–141 s); the rest was the wait between games. Tuning `FIRST`/`EVERY` cannot help those two, so the owner chose
 (#206): a box left unopened for 3 minutes opens by itself, and a dinosaur whose wish is older than half a minute may play.
 After it (30 Dec 2026, eight watchers' 30 minutes, `pace.mjs 30 3 watcher` and `30 2 watcher`): 7–10 games in 30

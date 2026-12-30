@@ -59,6 +59,7 @@ for (const f of code) {
       from = [...new Set(from.flatMap(importers))].filter((g) => !seen.has(g) && !/^src\/(game|main)\.js$/.test(g));
     }
   } else if (f.startsWith('src/')) all(`the park's code: ${f}`);
+  else if (/^(\.github\/workflows\/|tools\/mark-live\.mjs$)/.test(f)) for (const t of tests) if (text[t].includes(f.split('/').pop())) add(t, `reads ${f}`); // (params.test checks the deploy's live mark)
   if (why.size === before && !/^(tools\/(smoke|quick-smoke|shot|pace|monkey)|css\/|sw\.js|assets\/|\.github\/)/.test(f) && !/^tools\/sim\/lib-/.test(f)) nothing.push(f);
 }
 

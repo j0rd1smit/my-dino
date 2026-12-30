@@ -94,9 +94,11 @@ when it runs (the owner is tidiness, not the guard).
 One answer to "is the stage free?", and the big moments worked out from the save (the plan in
 `notes/engine-review.md` §5 steps 1–3).
 - **`STAGE`**: per kind (`moment`, `grow`, `travel`, `look`, `visit`, `moon`, `game`, `learn`, `visitor`, `care`,
-  `weather`, `garden`, `coach`, `arrive`, `wish`, `whistle`) the list of **`FACTS`** that block it (`off` = not
-  started, `away` = travelling, `night`, `still`, `mode` ≠ play, `scene` = a reward scene, `show` = growing up,
-  `flying`, `present`, `growing`, `held`, `playing` = a game of their own, `sheet` = the album or the grown-ups' page). `G.director.free(kind)` /
+  `weather`, `garden`, `coach`, `arrive`, `wish`, `whistle`, `boxopens` = a gift box opening by itself, #206) the list
+  of **`FACTS`** that block it (`off` = not started, `away` = travelling, `night`, `still`, `mode` ≠ play, `scene` = a
+  reward scene, `show` = growing up, `flying`, `present`, `growing`, `held`, `playing` = a game of their own, `sheet` =
+  the album or the grown-ups' page, `finger` = a finger on the screen, `choosing` = a pocket open, a picture dragged
+  out of it or the whistle's faces, `nobody` = no touch for five minutes, `NOBODY`). `G.director.free(kind)` /
   `why(kind)` (the first fact that blocks, or ''). Callers add only what is about one dinosaur or one toy. When the
   director came every kind kept exactly the blockers its old hand-written test had, with these additions: moments wait
   under the album (`sheet`), while he carries food (`held`) and while they play a game (`playing`), and a box that has

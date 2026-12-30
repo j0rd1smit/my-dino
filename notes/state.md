@@ -51,9 +51,11 @@ Live: https://jordismit.com/my-dino/ · the grown-ups panel (hold the gear) show
   stands in the growing-up show's picture it hops aside, out of the way, and keeps waiting there; the
   "tap me" hand waits until the show is over (#82). **A gift box left unopened for 3 minutes of park
   play opens by itself** (#206, the owner: while he only watched, a waiting box kept the dinosaurs'
-  games back): it knocks itself open and shows its thing as if he had tapped it. The minutes count
-  only while the park is his (not under a finger on the screen, in a close-up, under the album, at
-  night or during a show); it does not count as his lesson "tap the present" (the hand still shows
+  games back): it hops to the stage, knocks itself open and shows its thing as if he had tapped it,
+  also while he only watches (its scene goes on without his touch). The minutes count only while the
+  park is his (not under a finger on the screen, with a pocket open, in a close-up, under the album,
+  at night or during a show) and someone is watching (a touch in the last five minutes); a reload or
+  a trip starts them again. It does not count as his lesson "tap the present" (the hand still shows
   him the next one). A nest never opens itself: its scene waits for him to choose an egg.
 - A full star meter turns into a **gift box** (83 things in a fixed order, ordered by what is nice to get when (owner,
   #143): binoculars (his own, and a pair the dinosaurs can wear), a hat, a decoration, then **a toy about every seventh
