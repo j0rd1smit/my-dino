@@ -231,7 +231,7 @@ export default {
     pause: (r) => 1.5 + PER_NOTE[(LADDER[r] ?? LADDER[0])[0]], // (s: to start his tune, as in T; the 20 s nudge always counts, #216)
     // played well (#214): a tune copied (none: the kind end, owner: "no reward when getting it all wrong"), and at least
     // half his notes right once he had copied one (WELL_AFTER). A random tapper copies a first tune of 2 in 4 stones by luck
-    // in 44 % of games (8 tries and a miss) but then gets a third of his notes right (pt2/skill.md 2.6)
+    // in 44 % of games (8 tries and a miss) but then gets about one note in four right (pt2/skill.md 2.6)
     well: (sig, T) => { const g = T?.g, [r, n] = g?.after ?? [0, 0], v = g?.tunesDone ? (n ? r / n : 1) : 0; return { v, ok: v >= WELL_AFTER }; },
   },
 

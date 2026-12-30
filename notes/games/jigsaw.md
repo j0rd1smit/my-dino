@@ -112,10 +112,12 @@ The rungs: **between two sizes the ghost picture fades** (the half step):
 
 - Time: n·(3 + 0.12 n) s, ×1.15 with the faint ghost. Mistakes (`T.wrong()`): a drop on the frame away from its place
   (a drop on the table is just putting it down). `T.right()` a piece in, `T.hint()` the walk (the table counts its own
-  nudge, the first hint). A walk while he does not touch is unseen until he does: the ✕ after a stretch he never came
-  back from counts none of them (called away, not stuck; the review of #216, B2). The ✕ in the half second between the
+  nudge, the first hint). A walk while he does not touch waits for him: it counts once he moves a piece again (a step of his: the pre-push
+  review of #216, P6), none if the game ends first (called away, not stuck; B2). The ✕ in the half second between the
   last piece and the party ends a finished game (`result` 1: all pieces in). Played well (#214): half the pieces dragged
-  in himself. A game he needed a hint in never moves him up; leaving late (≥ 60 % in) is "tired" (a 3-day cap
+  in himself. The piece the friend walked over is his own only when his drag alone would have snapped it in (near its
+  place); tapped in, or nudged a little sideways into the walk's slack, it is the friend's (`tapIn`; a smear of 0.3 of a
+  piece paid the star: the pre-push review of #216, P4). A game he needed a hint in never moves him up; leaving late (≥ 60 % in) is "tired" (a 3-day cap
   on that rung, skill.md); random drags cannot finish it (the snap needs a piece near its place) and their drops on the
   frame make the mistakes count far past E, so they never move him up (checked).
 - **A small screen cuts it smaller** (the 44 px rule): the rung really played is the highest of that size at or below the

@@ -89,6 +89,7 @@ export function pick(a, spec, day, rnd = Math.random) {
 // How a game ended (#216, #211; pt2/skill.md 2.5). Guesses, with their reasons there (the owner: "just make a reasonable guess"):
 export const QUICK = 10; // s of active play: left sooner, it was the wrong game (picked by mistake, not now)
 export const LONG = 30; // s of active play (and at least half the game's expected time): a long try
+export const QUIT = 10; // s: left this soon after a wrong answer, none right since: he gave up on it, struggling (the review of #216, B)
 export const PAUSE_X = 2; // a hint for a pause (the idle nudge) counts once the pause is this many times the game's own; who is it's act-out comes then (#219)
 
 /**
@@ -202,16 +203,20 @@ export function randomTapping({ taps = [], right = 0, wrong = 0, chance = null, 
 
 /**
  * Was he struggling just before he left (skill.md 2.1)? A hint with no right step after it, three wrong answers, or no
- * right one for 30 s, all within the last 30 s. ev: [{ t, k: 'right' | 'step' | 'wrong' | 'hint' | 'nudge' }], now and start in the
+ * right one for 30 s, all within the last 30 s; or a wrong answer in the last QUIT s with no right one since (he gave up
+ * on a mistake: the quitter, the review of #216, B; one who mis-tapped and played on made a right step since). ev: [{ t, k: 'right' | 'step' | 'wrong' | 'hint' | 'nudge' }], now and start in the
  * same clock (s). A 'nudge' (a pause's hint) is here only when it counted: his pause was clearly longer than a step takes
  * and he came back, or his next step took it (#216): a sign of struggling like any hint. One he played on from (a right
  * step after it) is not: active time stops in a long pause, so an early look stayed "recent" (the review of #216, B5).
  */
 export function struggling(ev, now, start = 0) {
   const ok = (e) => e.k === 'right' || e.k === 'step'; // ('step': his move in a turn game, the table's placed())
-  const recent = ev.filter((e) => now - e.t <= 30), last = ev.findLastIndex(ok);
+  const recent = ev.filter((e) => now - e.t <= 30);
+  let last = ev.length - 1; while (last >= 0 && !ok(ev[last])) last--; // (not findLastIndex: Safari before 15.4 has none, and every game's end ran this)
   if (ev.some((e, i) => i > last && now - e.t <= 30 && (e.k === 'hint' || e.k === 'nudge'))) return true;
   if (recent.filter((e) => e.k === 'wrong').length >= 3) return true;
+  let w = ev.length - 1; while (w >= 0 && !ok(ev[w]) && ev[w].k !== 'wrong') w--;
+  if (w >= 0 && ev[w].k === 'wrong' && now - ev[w].t <= QUIT) return true;
   const lastRight = ev.filter(ok).reduce((m, e) => Math.max(m, e.t), start);
   return now - lastRight >= 30 && ev.some((e) => e.k !== 'nudge'); // (only the idle nudge: he did nothing, not "stuck")
 }

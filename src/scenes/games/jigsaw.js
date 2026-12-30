@@ -294,7 +294,10 @@ function drop(T, e) {
   // (the piece the friend walked over: dropped near its place, or only tapped, it goes in; after a walk it can still be more
   // than a piece away, and a child who only taps waited 70–95 s a piece: review pt3 #8)
   const helped = g.hint >= 2 && g.hintX === x && (off < 1.1 * L.p || moved < 0.2 * L.p);
-  if (off < Math.max(g.snap * L.p, 30) || helped) { if (moved >= 0.2 * L.p) T.game.coach?.done('jigsaw'); else if (helped) g.sig.tapIn = (g.sig.tapIn | 0) + 1; place(T, x); return; } // (dragged in himself: the coach's lesson; not a tap on the walked piece: that one the friend brought, #214)
+  // (his own only when his drag alone would have snapped it in; the walked piece tapped or smeared in is the friend's:
+  // "played well" counts his, #214; the review of #216, P4: a sideways smear of 0.3 pieces counted as his)
+  const snaps = off < Math.max(g.snap * L.p, 30), walked = g.hint >= 2 && g.hintX === x, his = snaps && (moved >= 0.2 * L.p || !walked);
+  if (snaps || helped) { if (!his) g.sig.tapIn = (g.sig.tapIn | 0) + 1; else if (moved >= 0.2 * L.p) T.game.coach?.done('jigsaw'); place(T, x); return; } // (dragged in himself: the coach's lesson; tapIn: in by the friend's walk)
   if (moved < 0.2 * L.p && D.to) { slide(T, x, D.to, 0.2); return; } // (a tap on a sliding piece: it goes on where it was going, not left half on the frame)
   if (moved < 0.2 * L.p) { x.x = D.x0; x.y = D.y0; put(x, L); T.game.audio.sfx('plop', { gain: 0.4 }); return; } // (a tap: nothing moved, nothing wrong)
   // (the whole piece back on the board: none half off its edge)

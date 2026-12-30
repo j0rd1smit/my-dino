@@ -567,6 +567,9 @@ export default {
     adjust: (T, sig) => {
       const k = T.g?.rounds?.filter((x) => x.kind === 'dig').length ?? 1;
       if (k > 1 && Number.isFinite(sig.t)) { const one = SKILL.T(sig.rung); sig.active ??= sig.t; sig.t = +(sig.t * one / (one + DIG_T * (k - 1))).toFixed(1); } // (active: his real seconds, for "left early": skill.js score)
+      // (a game with a wrong pick never moves him up: a slow random picker among 3 pictures gets one or none wrong in a
+      // third of games, and moved up in 6 of 24; down still as before. The coordinator's decision after the review of #216, P5)
+      if ((sig.err ?? 0) > 0) sig.noUp = true;
     },
   },
   /** Its own record: the last game's mysteries (not dealt first again), games played, rounds since he last rushed one
