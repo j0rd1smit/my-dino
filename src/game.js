@@ -112,6 +112,7 @@ export class Game {
     this.qualityLock = this.params.has('q');
     this.fast = Math.max(1, Math.min(20, Number(this.params.get('fast')) || 1));
     this.fixed = this.params.has('fixed'); // ?fixed=1: every step is 1/60 s, whatever the frame rate (tests only, #60)
+    this.hold = this.params.has('hold'); // ?hold=1: frames draw but never step the game; only the test does (advanceUntil; tests only, #184)
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     r.setPixelRatio(this.pixelRatio);
     r.shadowMap.enabled = true;
@@ -2324,7 +2325,7 @@ export class Game {
     // ?fixed=1 (tests, #60): the same game time as above, but in steps of exactly 1/60 s (as many as the frame's time holds)
     if (this.fixed) { this._acc = (this._acc ?? 0) + dt; const k = Math.max(1, Math.floor(this._acc * 60 + 1e-6)); this._acc = Math.max(-1 / 60, this._acc - k / 60); dt = 1 / 60; n = k * this.fast; } // (at least one step a frame: a test that waits a frame for the game to read a touch)
     // ?fast=N runs N simulation steps per drawn frame (for slow headless test machines)
-    if (!this._advancing && n > 0) { // (a test's advanceUntil steps the game itself meanwhile)
+    if (!this._advancing && !this.hold && n > 0) { // (a test's advanceUntil steps the game itself meanwhile; ?hold=1: only it does)
       for (let i = 0; i < n; i++) this.step(dt);
       this.hud.update(dt * n); // (once per drawn frame, not per step: it writes the page, #79)
     }

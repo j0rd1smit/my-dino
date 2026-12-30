@@ -109,13 +109,7 @@ export async function makeGame({ save = null, scenario = null, edit = null, seed
    * The park at rest for a test: no gifts, moments, games together, new wishes, squabbles or ouches; nothing lying about;
    * every dinosaur idle, all but `keep` frozen. (What the browser steps each copy by hand; one place here.)
    */
-  const quiet = (keep = null) => {
-    G._checkMeter = () => {}; G.save.settings.ouch = false; G.director.hold(1e9); G.fx.bubbleAt = () => null;
-    G.together.off = true; G.wishes.off = true; G.items.clear(); G._clearHeld(); G.squabble?.cancel(); G._visitDue = null;
-    for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
-    for (const x of G.actors) { x.data.ouch = null; if (x.emote) { x.emote.end?.(x); x.emote = null; } x.emoteQueue.length = 0; x.stop(); x.setState('idle'); x.idleFor = 30; x.frozen = !!keep && x !== keep; }
-    if (G.mode === 'visit') G.closeVisit?.();
-  };
+  const quiet = (keep = null) => G.quiet(keep); // (the game's own test flag, src/engine/testflags.js: one place, the browser's too)
   /** A screen point on `a` that the game's own picking gives to `a` (aim and touch in the same frame), or null. */
   const spotOn = (a) => {
     const c = a.centre(new a.pos.constructor()), [x0, y0] = xy(c);
