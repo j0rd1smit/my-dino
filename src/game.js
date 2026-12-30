@@ -1876,6 +1876,10 @@ export class Game {
     return best;
   }
 
+  /** The public names of the two above, for a game played in the park (hide and seek): the ground under a ray, the dinosaur under it. */
+  groundAt(ray, inside = true) { return this._ground(ray, inside); }
+  pickActor(ray, list = this.actors) { return this._pickActor(ray, list); }
+
   _bindInput() {
     const el = this.canvas;
     el.addEventListener('pointerdown', (e) => {
@@ -1969,7 +1973,7 @@ export class Game {
     if (this.rewards.active) { this.rewards.pointer(ray); return; }
     if (this.mode === 'intro') return;
     if (this.mode === 'table') { this.table.tapScene(this._pickActor(ray)); return; } // (the games table takes its own fingers: scenes/table.js; a tap on its dinosaur is a hello)
-    if (this.mode === 'hide') { this.parkGame?.tap(ray, e.clientX, e.clientY); return; } // (a lab game in the park takes the fingers: scenes/games/hide.js)
+    if (this.parkGame) { this.parkGame.tap(ray, e.clientX, e.clientY); return; } // (a lab game in the park takes the fingers: scenes/games/hide.js; it is set exactly while its mode, 'hide', is)
     // a thought bubble is drawn in front of everything: a tap on it is "show me" (#134): the pocket that helps opens with
     // the thing ringed (Wishes.showMe). With food in his hand, a tap on a hungry one's bubble gives it to that one.
     const bub = this.mode === 'play' && !(this.present && this._onPresent(ray)) ? this.fx.bubbleAt(e.clientX, e.clientY) : null;

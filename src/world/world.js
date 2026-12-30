@@ -729,6 +729,9 @@ export class World {
   /** Jump to the focus at once (no glide), e.g. behind a fade: the games table switching who plays. */
   cut() { if (!this.camFocus) return; this.camPos.copy(this.camFocus.pos); this.camLookCur.copy(this.camFocus.look); this._camV.set(0, 0, 0); this._lookV.set(0, 0, 0); }
 
+  /** Jump to the park's own view (the overview, unzoomed) at once, no glide left: hide and seek, whose spots are chosen for it. */
+  cutToBase() { this.camPos.copy(this.camBase); this.camLookCur.copy(this.camLook); this._camV.set(0, 0, 0); this._lookV.set(0, 0, 0); }
+
   /** Back to the overview, if `owner` still has the camera (no owner: whoever has it). True when it was let go. */
   release(owner = null) {
     if (this.camFocus && owner != null && this.camFocus.owner !== owner) return false;

@@ -2395,7 +2395,7 @@ file. Two adversarial reviews (structure, break) then found what the per-game te
 - **A button hidden with `visibility: hidden` still has a box.** The table's first "keep clear of the ✕ and the
   full-screen button" read the full-screen button's rectangle while it was still invisible in the old top row, and the
   phone's board lost 100 px to a gutter for nothing. Measure only what shows (`_btnRect`: not `hidden`, computed
-  visibility not `hidden`); the same in hide.js's `xRect`.
+  visibility not `hidden`); the same in hide and seek's `xRect` (hide-spots.js).
 - **Hidden top-row buttons hold their flex slots.** Putting the full-screen button under the ✕ (`column-reverse`) needs
   the other buttons `display: none`, not just invisible, or the gear sits invisibly between them (the brainstorm's mock
   had the button one slot too low for this reason).
@@ -2480,7 +2480,7 @@ Merging whose shadow and the fossil dig into one game (`notes/games/whois.md`) t
 ## Hide and seek's hint ladder and the jigsaw on the shared level rule (play test 2, wave 2, 28 Dec 2026)
 - **A hint that walks towards the hidden one can hide it.** The first version of the ladder (and emotions.md's sketch)
   had the counter sniff a step towards the hider before its peek. Measured every frame of the peek that followed (the
-  dinosaur drawn white, everything else black, its pixels round the head counted: `headShows` in hide.js), a tenth of
+  dinosaur drawn white, everything else black, its pixels round the head counted: `headShows`, now in hide-spots.js), a tenth of
   the head showed with the counter there and nearly half without. The counter now sniffs where it stands and only walks
   to a side of the cover where its box on the screen covers no hidden one (`_blocks`). Any helper that moves near a
   thing he must see needs the same check.
@@ -2857,7 +2857,7 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   time and keeps it (r187): a crouch, a peek or a head turn never changes it, only rigid children (eyes, outfit pieces)
   move the box. Hide and seek's "nobody under the ✕" rule and its node test both used it, so the test passed while
   measuring the same stale box (the third reviewer reset the box and found a triceratops's peek in the ✕'s margin).
-  Use `bodyBox` (`hide.js`: clears `boundingBox` on the skinned meshes first, about 0.35 ms a dinosaur) for any box of
+  Use `bodyBox` (`hide-spots.js`: clears `boundingBox` on the skinned meshes first, about 0.35 ms a dinosaur) for any box of
   a posed dinosaur; a fresh model posed before its first measuring (spot the difference's paintings) is fine.
 - **Check the point the game really uses.** The walk-in's room check looked at the spot asked for, but `Actor.goTo`
   clamps a target inside the fence while the game holds a hider: the real targets were 1.2–1.7 m away and two still
@@ -2952,3 +2952,22 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   found no test of it, so it looked untested. `coach-screens.test.mjs` had one all along, moving the harness's page
   clock (`H.clock.t += 59000`): the whole node suite caught it. Grep for `clock.t +=` (and `G.time +=`) when a rule
   changes clocks.
+
+## Splitting hide.js: a move is proved by its printed numbers (#181, 30 Dec 2026)
+- **Split a big file by copying line ranges, then prove nothing was lost.** hide.js's spots and measuring went to
+  `hide-spots.js` by `sed -n` line ranges (no retyping), with `export` added to three helpers and three constants; a
+  `diff` of the two files' sorted lines against the old file's showed only added lines. The node tests' V=1 logs on two
+  seeds (and the sights and same-park files) were then the same to the last digit, the trailing seconds aside.
+- **Keep the old module's exports by re-exporting.** The node tests and `tools/hide-spike.mjs` import the measuring
+  through hide.js (`setMeasure` swaps the pixel counter for software): `export { … } from './hide-spots.js'` keeps them
+  working, and the swap still reaches the one `measure`, since a re-export is the same live binding.
+- **A scene's own timer list is not `Game.after` with an owner.** `Game.after`'s timers run at the start of
+  `Game.step`, before the dinosaurs move; a list run in the scene's `update()` runs after them. Moved over, every timed
+  thing in hide and seek came a step earlier and the node logs changed (a warmer at 8.267 s instead of 8.283 s). It
+  stays its own list. Also unlike `Game.cancel`: a wait that ends the game empties the list, but the other waits due in
+  that same step still run (off a copy), and each one's `splice(indexOf … -1)` then takes the new list's last wait
+  instead. Not reachable today (the waits that end it, `leave` 4.2 s after the last cheer and `_walkIn`, are the last
+  due), but a reason to keep any wait added later from ending the game in a step another one is due.
+- **A check that can never fire is the second of two.** Night ended hide and seek twice: `Game.setNight` calls
+  `parkGame.leave(true)`, which always lets go of the game at once, and the game's `update` checked `G.night` too.
+  `G.night` changes only in `setNight` (and at load, before any game), so the second check went: same logs.

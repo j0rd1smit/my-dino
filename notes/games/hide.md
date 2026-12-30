@@ -2,10 +2,13 @@
 
 **Status (29 Dec 2026): a lab game, only at the games table in a test slot (`/?try=games`); reworked after the owner's
 play test 3 (#190: he is the seeker, nobody counts, everybody hides, a strip of faces at the top).** The spike re-runs
-with `tools/hide-spike.mjs` (screenshots and every measurement). Code: `src/scenes/games/hide.js` (the plugin, the spots,
-the measuring and the game). Tests: `tools/sim/hide.test.mjs` (the rules in node on 8 parks, pixels drawn in software by
-`tools/sim/lib-hide.mjs`; every check fails on a mutant of its rule, 10 seeds green) and `tools/smoke-games-hide.mjs`
-(only what needs a real page: the strip's layout, a real mouse click, the peek on the GPU, the ✕).
+with `tools/hide-spike.mjs` (screenshots and every measurement). Code: `src/scenes/games/hide.js` (the plugin and the game:
+its phases, the hiders, his taps, the hints, the row, leaving) and `src/scenes/games/hide-spots.js` (the spots, the
+props, the measuring and the placement rule: `parkSpots`, `boxSpot`, `inView`, `xRect`, `stripRect`, `covered`, `measure`,
+`headShows`, `placeBehind`, `gatherSpots`, …; split out for #181, re-exported by hide.js, which the tests import).
+Tests: `tools/sim/hide.test.mjs` (the rules in node on 8 parks, pixels drawn in software by `tools/sim/lib-hide.mjs`;
+every check fails on a mutant of its rule, 10 seeds green) and `tools/smoke-games-hide.mjs` (only what needs a real
+page: the strip's layout, a real mouse click, the peek on the GPU, the ✕).
 
 ## How it plays
 - The games table has a picture of a big bush with a tail sticking out and a dinosaur peeking over it. A tap closes the
@@ -299,11 +302,17 @@ smallest babies** (a baby Velociraptor, 0.73 m): a tail tip of 20–30 px; only 
   for babies?
 
 ## Hooks outside the game's own file (minimal)
-- `src/scenes/games/index.js`: the import and `GAMES = [connect4, hide]`. `sw.js`: the file in the offline list.
+- `src/scenes/games/index.js`: the import and `GAMES = [connect4, hide]`. `sw.js`: both files in the offline list.
 - `src/scenes/table.js` `start(k)`: a plugin with `park: true` closes the table and calls `plugin.play(G, actor, rec)`.
-- `src/game.js`: `this.parkGame` (null, or the running park game); `step` calls `parkGame.update(dt)`; `_down` in mode
-  `'hide'` hands the finger to `parkGame.tap(ray, x, y)`; `setNight` calls `parkGame.leave(true)`.
-- `src/ui/hud.js` `xPress`: the ✕ also works in mode `'hide'` (`parkGame.leave()`).
+- `src/game.js`: `this.parkGame` (null, or the running park game: set exactly while the mode is `'hide'`, by `begin()`
+  and `_release()`); `step` calls `parkGame.update(dt)`; `_down` hands the finger to `parkGame.tap(ray, x, y)` while there
+  is one (#181: it asked for the mode's name); `setNight` calls `parkGame.leave(true)`, the one place night ends it (the
+  game's own `G.night` check in `update` never fired after that and went, #181). `pickActor` and `groundAt` are the
+  public names it uses of `_pickActor` and `_ground`.
+- `src/world/world.js` `cutToBase()`: the camera on the park's own view at once, its glide stopped (`_snapCam`).
+- `src/ui/hud.js` `xPress`: the ✕ also works while a park game runs (`parkGame.leave()`).
+- Its timed steps (`_after`) are its own list, run in `update`, not `Game.after` (#181: there they ran at the start of the
+  step, before the dinosaurs move, one step earlier, and the node tests' numbers changed).
 - The mode's styles (only the ✕ shows; the dark overlay) are in the plugin's own `css`.
 
 ## The red ✕ (owner's play test 2)
