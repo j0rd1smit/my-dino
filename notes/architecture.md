@@ -324,9 +324,10 @@ Three currencies with three meanings (why: `notes/game-loop.md`, "Rewards").
   rule rounded for the others, null for a game whose level never moved (never played; or a record as new, made the
   moment a game opened: left for the wrong game, draws, held endings; it then arrives as new, a 2-rung step), trailing
   nulls dropped; a rung arrives with a one-rung step, counts and the rest of the record start fresh; a level past the
-  end of `LEVEL_IDS` is skipped. An older cached copy of the game (before #189 step 4) keeps a `{ v: 2, lo }` record
-  it is given, but rebuilds its own `{ s, … }` record when he plays that game there: the rung is lost, the counts kept;
-  fine while the games are a lab, to be looked at again before they are released)]`
+  end of `LEVEL_IDS` is skipped. An older cached copy of the game (from before the release: #191 and #189 step 4 went
+  out together) keeps a `{ v: 2, lo }` record it is given (its `cleanGames` copies plain data), and opens the games
+  table only in a test slot (its `Game.labOn` needs `?try` or `?slot`, a slot with a save of its own): in his park it
+  never plays a game, so it can never rebuild an `{ s, … }` record there (checked in its code, 30 Dec 2026))]`
   (a field added at the end: an older game reads the list without it; a link without it gives a kid
   or grown-up the jump through `sanitize`; a park with neither two babies nor a level makes the same link as before). The text is `sum|list`: `sum` is a 24-bit FNV-1a of the list's text in base 36, and a
   code whose sum does not match is refused (#97: deflate has no checksum, and most one-letter

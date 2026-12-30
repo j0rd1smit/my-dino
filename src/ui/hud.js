@@ -1572,7 +1572,7 @@ export class Hud {
 
     // 3. the pictures a dinosaur can show
     body.append(el('h3', '', t('guide_pics')));
-    const tilePics = [I.item('meat'), I.symbol('pet'), I.item('ball'), I.symbol('moon'), I.symbol('cloud'), I.item('plaster'), I.item('poop'), I.item('sponge'), I.item('can'), 'gift'];
+    const tilePics = [I.item('meat'), I.symbol('pet'), I.item('ball'), I.symbol('moon'), I.symbol('cloud'), I.item('plaster'), I.item('poop'), I.item('sponge'), this.game.table?.giftPic?.('memory') ?? 'gift', I.item('can'), 'gift']; // (a game wish: the picture its bubble shows, wishes.js)
     const tiles = el('div', 'pg-tiles');
     pairs('guide_tiles').forEach(([a, b], i) => {
       const pic = el('div', 'pg-tp');

@@ -888,8 +888,10 @@ export class Table {
     const P = this.plugin, sig = this._sigEnd(why, r);
     const done = sig ? sig.done : why === 'finished';
     // (#216; the friend's step never moves him up: a game it helped him win holds, one he was stuck in and lost counts, #219)
-    // (and a game in which he took what a first-game lesson's hand showed him, `shown`: it held his level, #191)
-    const hold = !!(P?.turns && sig && ((sig.how !== 'finished' && sig.how !== 'struggled') || (sig.helped && r > 0) || sig.shown));
+    // (and a game in which he took what a first-game lesson's hand showed him, `shown`: it held his level, #191; and a win
+    // tapped at random never moves him up, as in the games alone (skill.md: "random tapping (no step up)"); a random loss
+    // may still step down, as skill.js's half step does: the pre-push reviews of the integration)
+    const hold = !!(P?.turns && sig && ((sig.how !== 'finished' && sig.how !== 'struggled') || (sig.helped && r > 0) || sig.shown || (sig.random && r > 0)));
     P?.endGame?.(this.rec, r, { left: !done, hold }, this);
     if (done && P?.lesson) this.game.coach?.done(P.lesson); // (a finished game: its first-game lesson counts, learned after two, #191)
     return sig;

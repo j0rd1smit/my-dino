@@ -996,10 +996,10 @@ memory and tic-tac-toe 400 parks, connect four 150; his points, a draw half):
 
 | Game, player | first game | first three | games 11–30 | 4+ losses in a row (parks) | first loss, wins in a row (medians) | his rung, games 21–30 | after 5 games |
 |---|---|---|---|---|---|---|---|
-| Memory, toddler | 75 | 59 | 59 | 26 % | game 2, 4 | 0.5 | 0.4 |
-| Memory, older toddler | 91 | 77 | 66 | 4 % | 3, 5 | 1.8 | 2.1 |
-| Memory, child | 100 | 90 | 64 | 6 % | 5, 5 | 5.6 | 5.0 |
-| Memory, sharp adult | 100 | 97 | 69 | 1 % | 8, 7 | 11.6 | 9.0 |
+| Memory, toddler | 71 | 58 | 59 | 22 % | game 2, 4 | 0.5 | 0.5 |
+| Memory, older toddler | 90 | 77 | 66 | 5 % | 3, 5 | 1.7 | 2.1 |
+| Memory, child | 99 | 88 | 64 | 3 % | 5, 5 | 5.7 | 5.0 |
+| Memory, sharp adult | 100 | 96 | 69 | 1 % | 8, 7 | 11.5 | 9.0 |
 | Tic-tac-toe, toddler | 92 | 74 | 65 | 4 % | 3, 5 | 1.1 | 1.2 |
 | Tic-tac-toe, older toddler | 98 | 84 | 66 | 3 % | 4, 5 | 2.3 | 2.2 |
 | Tic-tac-toe, child | 99 | 92 | 61 | 1 % | 6, 4 | 4.1 | 4.0 |
@@ -1011,7 +1011,11 @@ memory and tic-tac-toe 400 parks, connect four 150; his points, a draw half):
 | Connect four, a child at q 0.3 | | 79 | 68 | 3 % (19 % without the rung more) | | | |
 
 (The numbers since the review of step 4: his winning move no longer counts as a moment for a blunder. Before, the first
-games were 72 / 89 / 93 % and the q 0.3 child's runs 5 %.) The owner's rule the other way round (not always winning
+games were 72 / 89 / 93 % and the q 0.3 child's runs 5 %. Memory's rows since the integration with #191: his first game
+in his park is the lesson's (`memory.js` `demoCards`): the dinosaur turns a pair first, set aside as no one's, one pair
+more dealt, then his turn; `lib-bots` `memGame(…, demo)` plays it. Scored as the dinosaur's, as first merged, that pair
+took the toddler's first game from 71 to 45 % (the real table, 80 seeds: 83 → 48 %), as the bots' memory cannot see
+the score to make up for it.) The owner's rule the other way round (not always winning
 before he loses sometimes) is checked too, as `opponent-sim` did: every child's first loss by game 8 and at most 6 wins
 in a row past his first three (medians; connect four's older toddler and child sit at 6, on the bound), and he starts
 half his games. The strong adult at connect four (finder, 40 parks): rung 10.2 in games 21–30, 63 % of his points

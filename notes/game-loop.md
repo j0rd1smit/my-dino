@@ -684,8 +684,8 @@ before: a game counts as a gift, `giftCount`), but *when* is the play clock's an
   game for the keen child (53 for one casual run), then one every 13–29 minutes, now and then longer: 2.5–3.3 an hour,
   1.3–1.5 for the watcher. The games themselves came 16–33 minutes apart (the watcher 40–63); the pointing hand stayed
   within its budget (the busiest minute 7.6 s).
-- Left for later (release.md): his levels in the transfer link (decision 7, with #189 step 4); the prizes after ten
-  games of a kind (#217, decision 3).
+- Left for later (release.md): the prizes after ten games of a kind (#217, decision 3); his mark in the transfer link
+  (his levels travel in it since #189 step 4, decision 7).
 
 **The sights channel** (#109). Fourteen later binocular sights arrive on the play clock (`save.playT`:
 only play mode counts; not night, not time standing still, not a reward, a growing-up show or a

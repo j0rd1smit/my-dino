@@ -673,6 +673,24 @@ if (on('turns')) {
       rows.push({ seed, how: `stuck${r}`, ok, sig: s?.how, lo0: m0.lo, lo: m.lo, won: m.won, lost: m.lost });
       T._stopPlugin?.();
     }
+    // a game tapped at random (its signs: taps through the dinosaur's turns and fast reactions, as the table counts them):
+    // won, his level holds (a random tapper never moves up, skill.md; the reviews of the integration found mashing at the
+    // table moved the rung 0 → 1); lost, it steps down as any loss (skill.js's half step down for a game alone). Counted,
+    // who starts turns, both ways
+    for (const r of [1, -1]) {
+      const H = await labTable(seed);
+      if (!H) { rows.push({ seed, how: `random${r}`, ok: false, missing: 'table' }); continue; }
+      const { G, T } = H;
+      lift(G, 'ttt');
+      T.start('ttt');
+      H.until(() => hisTurn(T), 20);
+      const m0 = { ...G.save.games.ttt };
+      Object.assign(T._sig, { taps: [0.5, 1, 1.5, 2].map((t) => ({ t, ready: false })), reacts: [0.2, 0.25, 0.3] });
+      const s = T._level('finished', r), m = G.save.games.ttt;
+      const ok = s?.random === true && s.how === 'finished' && m.childFirst === !m0.childFirst && (r > 0 ? still(m, m0) && m.won === m0.won + 1 : m.lo.lv === m0.lo.lv - m0.lo.step && m.lost === m0.lost + 1);
+      rows.push({ seed, how: `random${r}`, ok, sig: s?.how, random: s?.random, why: s?.why, lo0: m0.lo, lo: m.lo, won: m.won, lost: m.lost });
+      T._stopPlugin?.();
+    }
     // memory mashed through (a card every 0.15 s, all through its turns too: the table's signs, random) pays no star; a calm
     // game (a card a second and a half into his turn) pays one
     for (const how of ['mash', 'calm']) {
@@ -694,7 +712,7 @@ if (on('turns')) {
       rows.push({ seed, how, ok: s?.done && (how === 'mash' ? s.random && !paid : !s.random && paid), random: s?.random, why: s?.why, paid });
     }
   }
-  check('the turn games (#216, #211, #219): memory left behind a pair within a few seconds (the wrong game), put away by the sweep or the night while behind (called away), tic-tac-toe finished with the friend\'s step: the game is counted, who starts turns, but the staircase does not move; one he was stuck in before the step: won, it holds (never up), lost, a loss',
+  check('the turn games (#216, #211, #219): memory left behind a pair within a few seconds (the wrong game), put away by the sweep or the night while behind (called away), tic-tac-toe finished with the friend\'s step: the game is counted, who starts turns, but the staircase does not move; one he was stuck in before the step: won, it holds (never up), lost, a loss; one tapped at random: won, it holds (never up), lost, a loss',
     rows.filter((r) => r.how !== 'mash' && r.how !== 'calm').every((r) => r.ok), show(rows.filter((r) => r.how !== 'mash' && r.how !== 'calm')));
   const mc = rows.filter((r) => r.how === 'mash' || r.how === 'calm');
   check('the turn games (#214): memory mashed through (a card every 0.15 s, its turns too) is random play: the party, no star; a calm game pays its star',

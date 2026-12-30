@@ -15,6 +15,8 @@ import { hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { seeds } from './lib-play.mjs';
 import { table, boxes, press, ready, quickFirst, right, noHint } from './lib-lessons.mjs';
+import { MEM_RUNGS } from '../../src/dino/memory-bot.js';
+import { fresh } from '../../src/dino/ladder.js';
 hushConsole();
 const show = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
 const r1 = (x) => (x == null ? x : +(+x).toFixed(1));
@@ -31,13 +33,16 @@ const watch = (H, skill, f, sec, seen) => H.until(() => { if (H.G.coach.cur?.ski
     const { G, until, step } = H, T = G.table, C = G.coach;
     T.palmUntil = 0; T.start('memory'); boxes(T);
     r.itFirst = T.turn === 1; r.demo = !!T.g.demo;
-    // its first turn: two cards, its footprint long on each, a pair: to its pile; a first game is at a take-turns rung
-    // (memory-bot.js, #189: a pair does not play again), so then it is his turn
+    // its first turn: two cards, its footprint long on each, a pair: its name, then set aside (the lesson's pair: one pair
+    // more dealt for it, no one's pile, no one's point, the reviews of the integration), and his turn
     const turned = (X) => { const XT = X.G.table, ups = []; X.until(() => { XT.g.cards.forEach((c, i) => { if (c.classList.contains('up') && !ups.some((u) => u.i === i)) ups.push({ i, t: X.G.time, turn: XT.turn }); }); return ready(XT, 'memory'); }, 40); return ups; };
+    const aside = (X, ups) => { const XT = X.G.table, g = XT.g; return { dealt: g.faces.length / 2 - MEM_RUNGS[g.rung].pairs, score: g.score.join(), result: XT.plugin.result(XT), off: ups.slice(0, 2).every((u) => !g.cards[u.i].isConnected), piles: XT.mine.querySelector('.pile').childElementCount + XT.theirs.querySelector('.pile').childElementCount }; };
     r.rung = T.g.rung; const ups = turned(H);
     r.pair = ups.length >= 2 && T.g.faces[ups[0].i] === T.g.faces[ups[1].i] && T.g.gone[ups[0].i];
     r.slow = ups.length >= 2 ? r1(ups[1].t - ups[0].t) : null;
-    r.passes = ups.length === 2; r.its = T.g.score[1];
+    r.passes = ups.length === 2; r.aside = aside(H, ups);
+    // (and "most of the pairs his", a clean win's extra rung, counts the pairs played: 4 of its 5, not of the 6 dealt)
+    { const P = T.plugin, sc = T.g.score, hs = T.g.his, m = fresh(); T.g.score = [4, 1]; T.g.his = { bl: 0, dec: 1 }; P.endGame(m, 1, { left: false, hold: false }, T); r.big = m.lo.lv; T.g.score = sc; T.g.his = hs; }
     // his turn: the hand 3 s in; his first card, then the second hand at once; turned, one done; no hint counted
     const t0 = G.time;
     r.hand = until(() => C.cur?.skill === 'card', 5) ? r1(G.time - t0) : null;
@@ -55,15 +60,16 @@ const watch = (H, skill, f, sec, seen) => H.until(() => { if (H.G.coach.cur?.ski
     // a child who knows the game (its lesson learned: a linked park, whose games' records did not come along): no show
     const K = await table(seed, { learn: { table: 2, gamePick: 2, card: 2 } });
     K.G.table.palmUntil = 0; K.G.table.start('memory'); r.known = { demo: !!K.G.table.g?.demo };
-    // a first game at rung 2 (no game played here, his level from elsewhere): the same pair, and a pair is another go there
+    // a first game at rung 2 (no game played here, his level from elsewhere, where a pair is another go): the same, his turn after it
     const A = await table(seed, { edit: (s) => { s.games.memory = { v: 2, lo: { lv: 2, step: 2, dir: 0, wins: 0 }, won: 0, lost: 0, tied: 0, left: 0, childFirst: true }; } });
     A.G.table.palmUntil = 0; A.G.table.start('memory'); boxes(A.G.table);
-    const up2 = turned(A); r.at2 = { rung: A.G.table.g.rung, demo: up2.length >= 2 && r1(up2[1].t - up2[0].t) >= 2.5, again: up2.length >= 3 && up2[2].turn === 1 };
-    r.ok = r.itFirst && r.demo && r.rung === 0 && r.pair && r.slow >= 2.5 && r.passes && r.its === 1 && r.hand >= 2.5 && r.hand <= 3.6 && r.second && r.notMate && r.n === 1 && r.noHint && r.next && !r.known.demo
-      && r.at2.rung === 2 && r.at2.demo && r.at2.again;
+    const up2 = turned(A); r.at2 = { rung: A.G.table.g.rung, demo: up2.length >= 2 && r1(up2[1].t - up2[0].t) >= 2.5, passes: up2.length === 2, ...aside(A, up2) };
+    const set = (x) => x.dealt === 1 && x.score === '0,0' && x.result === 0 && x.off && x.piles === 0;
+    r.ok = r.itFirst && r.demo && r.rung === 0 && r.pair && r.slow >= 2.5 && r.passes && set(r.aside) && r.big === 2 && r.hand >= 2.5 && r.hand <= 3.6 && r.second && r.notMate && r.n === 1 && r.noHint && r.next && !r.known.demo
+      && r.at2.rung === 2 && r.at2.demo && r.at2.passes && set(r.at2);
     rows.push(r);
   }
-  check('memory, his first game in his park: the dinosaur goes first and turns a pair slowly (its pile; at the take-turns rung of a first game the turn is then his, at rung 2 it goes again); his turn: the hand 3 s in and on his second card (never the pair of his first); one turn counted, no hint; the next game is his to start, no show; none for a child who knows the game',
+  check('memory, his first game in his park: the dinosaur goes first and turns a pair slowly, set aside (one pair more dealt; no one\'s pile or point, "most of his pairs" of those played), then his turn (at rung 2 too); his turn: the hand 3 s in and on his second card (never the pair of his first); one turn counted, no hint; the next game is his to start, no show; none for a child who knows the game',
     rows.length === seeds().length && rows.every((x) => x.ok), show(rows));
 }
 // an ignoring child is never held up: the hand never shows while the hint ladder is on, the friend's help still turns

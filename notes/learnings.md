@@ -3254,3 +3254,20 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   note that argues from "by then" names what it depends on, so a later change can find it.
 - **A back-off mutant needs enough repeats.** The jigsaw glide's key per piece only differs from one key for the game
   at the fourth hand (gaps 8, 8, 12): a check that stops at the third cannot tell them apart.
+
+## The integration's pre-push reviews: a lesson's free point, and a gate one path missed (#191, #189; 30 Dec 2026)
+
+- **A lesson that scores changes the game it teaches.** Memory's first-game demo turned a pair for the dinosaur and
+  scored it. Against the old opponent that was harmless: its catch-up saw the score and gave the point back. The bots
+  of #189 cannot see the score, so the child's first game started 0–1 with four pairs left, and a toddler's first game
+  went from 71 to 45 %. That is against the owner's answer 3 ("early on it must be obvious he can win"). Now the pair is
+  set aside, as no one's, and one more pair is dealt so the pairs played stay odd. When a lesson acts in a game, ask
+  whose point it is, and whether whatever balanced it before is still there.
+- **A sim that leaves out the lesson checks a different game.** `ladder.test`'s first-game check passed because
+  `lib-bots` `memGame` had no demo: it measured a game no child gets. The sim now plays the first game as the table
+  does (`memGame(…, demo)`; the table's `childFirst = false` before it). A check of "his first game" has to play the
+  first game, lessons included.
+- **A rule in the notes must be in every code path.** skill.md says turn games get "random tapping (no step up)".
+  skill.js keeps that rule for the games alone, but the table's `_level` hold never read `sig.random`, so mashing at
+  tic-tac-toe or connect four moved the rung 0 → 1. A rule the notes give "to every game" needs a check in each place
+  that applies it.

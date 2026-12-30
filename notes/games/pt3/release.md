@@ -55,8 +55,8 @@ picture at the menu, his own park only); step 9 (`save-compat.mjs`'s pure checks
 built" below), the hand on a new game's picture even when `gamePick` is learned, the game wishes and the cap on growth
 (`notes/games/rewards.md`, "What was built"), the parents' guide line, and pace's bot answering game wishes.
 
-**Not built yet**: answer 7, his levels and mark in the transfer link (a follow-up with #189 step 4); the prizes after
-ten games of a kind (#217 decision 3).
+**Not built yet**: his mark in the transfer link (answer 7's levels travel since #189 step 4: `save.js` `LEVEL_IDS`);
+the prizes after ten games of a kind (#217 decision 3).
 
 ## The recommendation (29 Dec 2026, before the answers)
 
@@ -90,8 +90,9 @@ ten games of a kind (#217 decision 3).
    each kind (hands only, the dinosaur showing), all through the coach so its budget and its "one new thing at a time"
    hold.
 4. **A second device** gets the games, the button and the learned tutorials through the link (all three are lists the
-   link already carries, appended to). His levels in each game do not travel (`save.games` is not in the link); they are
-   found again within two or three games. Adding them to the link is a small optional step.
+   link already carries, appended to). His levels travel too since #189 step 4 (the link's last element, `save.js`
+   `LEVEL_IDS`: a rung with a one-rung step for the three against the dinosaur, their counts starting fresh; his level of
+   the shared rule for the others); his mark does not.
 
 The rest of this note is why, the options weighed, the numbers, the risks, what to build and what to test.
 
@@ -293,7 +294,7 @@ stuck-hints stay as they are (they are for being stuck, not for the first time).
 | The games button arrives | the arrival hand (tap) on the purple button, as for the binoculars; then the quiet-moment cue (add it to door, binoculars, album) | the button pops in after the box; quiet moments | `table`: he opened the table 2 times |
 | The table's menu, the first time | a hand on the one picture, 1.5 s after the table opens | until he has started 2 games from the menu | `gamePick` (2) |
 | A new game later | its picture twinkles (`fresh`); one hand on it the first time the menu opens with it, even when `gamePick` is learned (it is that game's lesson, below) | until he has played it once | the game's own skill |
-| **Memory**, first two games | game 1: the dinosaur goes first and turns its two cards slowly (a pair, so "a pair goes to the pile and you go again" is seen; with the bots of #189 a first game is at a take-turns rung, where a pair does not play again: the pile is seen, then his turn); his first two turns: a hand taps a face-down card 3 s after his turn starts, and his second card | until he has finished 2 games | `gMemory` (2) |
+| **Memory**, first two games | game 1: the dinosaur goes first and turns its two cards slowly (a pair, so "two the same" is seen; since the integration with #189 the pair is set aside, no one's, and the turn is his: below); his first two turns: a hand taps a face-down card 3 s after his turn starts, and his second card | until he has finished 2 games | `gMemory` (2) |
 | **Who is it?** | the first round ever: 5 s after the pictures are in, the friend looks at the right one, it wiggles, the hand taps it (the first round only: it teaches "tap a picture"); **the dig** (the owner: "not clear you need to wipe"): already being built (the friend's pawful, then the rub hand) | the first round; the dig whenever it comes (its round is now at random) | `gWhois` (2 games); `dig` (exists: 2 digs) |
 | **Hide and seek** | round 1 of the first game: the hint ladder starts lower (the giggle and the tail at 4 s); at 8 s a hand on the most visible hider's visible bit | first game | `gHide` (2 games) |
 | **Jigsaw** | a glide from a corner piece to its place, 2 s in, again after 8 s without a piece placed | first two games | `gJigsaw` (2) |
@@ -327,11 +328,11 @@ jigsaw's glide, the song's first stone and spot the difference's hand are as #21
 
 | Game | As built | Learned (skill) | Checks |
 | --- | --- | --- | --- |
-| Memory | his first game in his park (no game played, `card` not learned): the dinosaur goes first and turns the pair nearest the middle, its footprint 1.3 s on each card (to its pile; at the take-turns rungs 0–1, where a first game is, the turn is then his, from rung 2 it goes again); his turns: the hand taps a down card 3 s in (`card` gaps 3, 6, 10 …) and his second card 0.8 s after the first (never the first one's pair); the next game is his to start (turn about) | `card`: two of his turns | `games-lessons`, `table-first` |
+| Memory | his first game in his park (no game played, `card` not learned): the dinosaur goes first and turns the pair nearest the middle, its footprint 1.3 s on each card; its name is said and the pair is **set aside** (`memory.js` `aside`: on no one's pile, no one's point, not in `result` or in "most of the pairs his"; the game deals one pair more for it, so the pairs played stay odd and cannot draw); then his turn, at any rung (pre-push reviews of the integration: scored, it was the dinosaur's free pair, and the bots' memory cannot see the score to make up for it: a toddler's first game 71 → 45 %, the owner's answer 3); his turns: the hand taps a down card 3 s in (`card` gaps 3, 6, 10 …) and his second card 0.8 s after the first (never the first one's pair); the next game is his to start (turn about) | `card`: two of his turns | `games-lessons`, `table-first` |
 | Who is it | the first round of a game while `gWhois` is unlearned: 5 s after the pictures the friend looks at the right one (2.5 s, then back at him), it wiggles, the hand taps it; his tap ends it; none in round 2 | `gWhois`: 2 finished games | `games-lessons` |
 | Hide and seek | round 1 of his first game (`rec.rounds` 0 and `gHide` not learned: a park moved by the link carries `learn`, not its games' records): `LESSON_LADDER` 2, 4 s (the rustle, the giggle and the tail) on the hider that shows most of those a tap can find; 8 s after the last find the hand taps a bit of it a tap finds (`_bit`: its hit spheres farthest out of cover, else its cover; `_finds` is `tap`'s own picking) until he finds one or the peeks start | `gHide`: 2 finished games | `hide-lesson` |
 | Jigsaw | the glide 2 s in, again 8 s after it went while no piece went in, and 8 s after each piece placed (a key a piece) | `jigsaw`: two pieces dragged in | `jigsaw-lab` (coach, again) |
-| Tic-tac-toe | the first turns: the square hand (as before); then, while `gTtt` is unlearned, two of his in a row with the third free: after 4 s the hand on the third (`opponent.finishing`) | `gTtt`: 2 finished games | `games-lessons` |
+| Tic-tac-toe | the first turns: the square hand (as before); then, while `gTtt` is unlearned, two of his in a row with the third free: after 4 s the hand on the third (ttt.js's own `finishing`, from `ttt-bot.js` `wins`) | `gTtt`: 2 finished games | `games-lessons` |
 | Connect four | his first turn: the middle column (1 s); three in a row with the fourth free: after 4 s that column (`connect4.winning`) | `gFour`: 2 finished games | `games-lessons` |
 | A game that came later | one hand on its twinkling picture the first time the menu shows it this page session (`coach.newShown`), with that game's own skill (`NEW_GAME_SKILL`); none when that skill is learned | (its game's) | `games-lessons` |
 

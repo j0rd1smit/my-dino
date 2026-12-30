@@ -11,7 +11,7 @@ slot, so a save or an address asking for the lab outside a slot gets only his ow
 without a game, no button: `table-ownpark.test.mjs`). Scenarios of the release: `games-first`, `games-catchup`, `his-park`.
 **Phase 2** (#191, #217): every game's first-game lesson in his own park (`pt3/release.md`, "Section 3 as built"), the
 game wishes and the cap on growth ([rewards.md](rewards.md), "What was built"). Not yet: the prizes after ten games of a
-kind; his levels in the transfer link.
+kind; his mark in the transfer link (his levels travel in it since #189 step 4).
 
 ## What is built
 - **The games table** (`src/scenes/table.js`): a scene of its own, mode `table`. The park's buttons go (only the red ✕
@@ -152,9 +152,12 @@ kind; his levels in the transfer link.
   away untouched, ended by the night, or finished with the friend's step is counted (won, lost, left) and turns who
   starts, but his level holds (#216, #211 1c: the table's `_level`, `endGame(…, { hold })`); one the friend's step
   helped finish while he was stuck (`pt2/skill.md` 2.5 "struggled", #219 1b) moves it by its result, unless he won (a
-  win with the friend's help never moves it up). Checked in node:
+  win with the friend's help never moves it up); a game tapped at random likewise (`sig.random`: won, it holds; lost, a
+  loss; `skill.md`'s "random tapping (no step up)", which `_level` missed until the integration's pre-push reviews:
+  mashing moved the rung 0 → 1, `level-rule.test` "turns"). Checked in node:
   `tools/sim/ladder.test.mjs` (the rule by hand, and 30-game parks of every player model: a first-time toddler wins
-  his first game 75 / 92 / 94 % at memory / tic-tac-toe / connect four, every child settles at 59–69 % of his points,
+  his first game 71 / 92 / 94 % at memory / tic-tac-toe / connect four (memory's first game with its lesson's pair set
+  aside, as the table plays it), every child settles at 59–69 % of his points,
   loses his first game by game 2–6 and wins at most 4–6 in a row (medians), memory's games lost with no pair of his own
   0.5–1.6 %, a child at connect four who sees a line 3 times in 10 loses four in a row in 3 % of parks, 19 % without the
   rung more), `tools/sim/games-bots.test.mjs` (the bots through the real table), `tools/sim/opponents.test.mjs` (the bots'
