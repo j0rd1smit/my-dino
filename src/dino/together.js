@@ -34,6 +34,8 @@ const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if
 export const FIRST = [60, 90], EVERY = [90, 150];
 /** A wish (an ouch, a pile) younger than this holds a game back; an older one does not (owner, December 2026). */
 export const FRESH = 30;
+/** A dinosaur whose wish has waited this long may join a game, its bubble along (#206, the owner); not a sleepy or a muddy one. */
+export const OLD_WISH = 30;
 /** Five minutes without a touch: nobody is watching any more, no new game (#64's still rule covers the rest). */
 export const NOBODY = 300;
 /** How long a game may last at most (seconds), and with him joining in. */
@@ -61,11 +63,17 @@ export class Together {
 
   get on() { return !!this.game && !this.game.done; }
 
-  /** May this one be asked to play? (Nothing else has it: no wish, no toy, no favourite thing, no close-up …) */
+  /** No wish, or an old one it may play with (its bubble comes along; wishes.js stops its clock meanwhile, #206). */
+  wishFree(a) {
+    const w = this.G.wishes?.of(a);
+    return !w || (w.age > OLD_WISH && w.kind !== 'sleepy' && w.kind !== 'wash');
+  }
+
+  /** May this one be asked to play? (Nothing else has it: no wish but an old one, no toy, no favourite thing, no close-up …) */
   free(a) {
     const G = this.G;
     return !a.removed && !a.asleep && !a.frozen && !a.script && !a.busy && !a.underFinger && !a.watching && !a.outside && !a.growing && !a.data.ouch && !a.mud // (mud: it may ask for a wash any moment: #112 §4)
-      && !G.wishes.of(a) && !(a.food && !a.food.gone) && !a.bp && !a.mate && !a.fav && G.zone?.owner !== a && ['idle', 'walk', 'sit'].includes(a.state);
+      && this.wishFree(a) && !(a.food && !a.food.gone) && !a.bp && !a.mate && !a.fav && G.zone?.owner !== a && ['idle', 'walk', 'sit'].includes(a.state);
   }
 
   /** '' when a game may start now, else why not (one predicate, so it can become a row of a later director's rules). */
@@ -185,7 +193,7 @@ export class Together {
    */
   couldPair(test = similar) {
     const G = this.G;
-    const L = G.actors.filter((a) => !a.removed && !a.asleep && !a.data.ouch && !a.mud && !a.outside && !a.growing && !G.wishes.of(a) && !(a.food && !a.food.gone) && G.zone?.owner !== a);
+    const L = G.actors.filter((a) => !a.removed && !a.asleep && !a.data.ouch && !a.mud && !a.outside && !a.growing && this.wishFree(a) && !(a.food && !a.food.gone) && G.zone?.owner !== a);
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (test(L[i], L[j])) return true;
     return false;
   }

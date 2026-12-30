@@ -28,6 +28,7 @@ export const FACTS = {
   held: (G) => !!G.held, // food in his hand
   playing: (G) => !!G.together?.on, // a game of their own (tag, tug …, #21): a present would end it
   sheet: (G) => !!G.hud?.overlay && !G.hud.overlay.classList.contains('hidden'), // the album or the grown-ups' page
+  finger: (G) => G.pointers?.size > 0, // a finger on the screen (he is in the middle of something)
 };
 
 /**
@@ -53,6 +54,7 @@ export const STAGE = {
   arrive: ['mode', 'night', 'scene', 'show'], // a new button arrives (one at a time)
   wish: ['off', 'night', 'scene', 'show'], // wishes are shown (in the park and the close-up: the mode is checked by wishes.js)
   whistle: ['mode', 'night', 'away', 'present', 'flying', 'scene', 'show'], // the whistle's first showing waits for these
+  boxopens: ['off', 'away', 'mode', 'night', 'scene', 'show', 'flying', 'growing', 'sheet', 'held', 'finger'], // a gift box left unopened opens by itself (#206); the minutes count only while this is free
 };
 
 /** How often (game seconds) the director looks whether a moment is owed. */

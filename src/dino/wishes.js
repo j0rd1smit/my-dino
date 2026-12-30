@@ -120,9 +120,10 @@ export class Wishes {
       const w = this.list[i], a = w.actor;
       if (a.removed) { this.list.splice(i, 1); continue; }
       // (a sleepy or a decoration wish cannot be answered in the close-up: it rests there, its time standing still, #135)
-      const show = live && !a.asleep && !a.script && !a.data.ouch && !a.growing && !(G.mode === 'visit' && a === G.visit?.actor && (w.kind === 'sleepy' || w.kind === 'place'));
+      const playing = !!a.script && a.script === G.together?.game; // (it plays with an old wish, #206: the bubble comes along, its time stands still)
+      const show = live && !a.asleep && (!a.script || playing) && !a.data.ouch && !a.growing && !(G.mode === 'visit' && a === G.visit?.actor && (w.kind === 'sleepy' || w.kind === 'place'));
       if (!show) { if (w.bubble) { G.fx.clearBubble(a); w.bubble = null; } continue; }
-      w.age += dt;
+      if (!playing) w.age += dt;
       if (w.given) { // the toy it asked for is in the park: that is what it wanted
         w.givenT = (w.givenT ?? 0) + dt;
         if (w.givenT > 7) { this._end(w, true); continue; }

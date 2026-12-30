@@ -19,15 +19,16 @@ const EXPECTED = {
   weather: 'off mode night scene show', garden: 'off mode night still scene show', coach: 'off scene show away flying', arrive: 'mode night scene show',
   table: 'away show scene present flying night', // (#157, the games table: a lab)
   wish: 'off night scene show', whistle: 'mode night away present flying scene show',
+  boxopens: 'off away mode night scene show flying growing sheet held finger', // (#206: a gift box left unopened opens by itself)
 };
 
 // 0. the table itself, on a stand-in game: each fact blocks exactly the kinds that list it, and names itself
 {
   const clear = () => ({ started: true, travelling: false, night: false, still: false, mode: 'play', rewards: { active: false }, growShow: null,
-    presentFlying: false, present: null, held: null, time: 0, together: { on: false }, actors: [{ growing: false, removed: false }], hud: { overlay: { classList: { contains: (c) => c === 'hidden' } } } });
+    presentFlying: false, present: null, held: null, time: 0, together: { on: false }, pointers: new Map(), actors: [{ growing: false, removed: false }], hud: { overlay: { classList: { contains: (c) => c === 'hidden' } } } });
   const set = { off: (G) => { G.started = false; }, away: (G) => { G.travelling = true; }, night: (G) => { G.night = true; }, still: (G) => { G.still = true; },
     mode: (G) => { G.mode = 'visit'; }, scene: (G) => { G.rewards.active = true; }, show: (G) => { G.growShow = {}; }, flying: (G) => { G.presentFlying = true; },
-    present: (G) => { G.present = {}; }, growing: (G) => { G.actors[0].growing = true; }, held: (G) => { G.held = {}; }, playing: (G) => { G.together.on = true; }, sheet: (G) => { G.hud.overlay.classList.contains = () => false; } };
+    present: (G) => { G.present = {}; }, growing: (G) => { G.actors[0].growing = true; }, held: (G) => { G.held = {}; }, finger: (G) => { G.pointers.set(1, {}); }, playing: (G) => { G.together.on = true; }, sheet: (G) => { G.hud.overlay.classList.contains = () => false; } };
   const wrong = [];
   const D0 = new Director(clear());
   for (const kind of Object.keys(STAGE)) if (D0.why(kind)) wrong.push(`${kind} blocked in a quiet park by ${D0.why(kind)}`);

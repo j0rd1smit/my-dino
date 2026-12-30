@@ -86,7 +86,18 @@ function installBot(P, minutes, session, nSpecies, xpAdult) {
       if (phase === 'on' && phaseT >= P.watch[0] && G.mode === 'play' && !G.rewards.active && !G.growShow && !G.night && !G.present && !G.presentFlying && !G.held && !G.hud.open) { phase = 'off'; phaseT = 0; B.offs.push(B.t); }
       else if (phase === 'off' && phaseT >= P.watch[1]) { phase = 'on'; phaseT = 0; }
       if (phase === 'off') { // (hands off: he only watches. What holds their games back meanwhile, a second at a time)
-        if (!tg.on && (B.heldT = (B.heldT ?? 0) + dt) >= 1) { B.heldT = 0; const w = tg.why || (tg.nextT > 0 ? 'waiting' : 'free'); (B.held ??= {})[w] = (B.held[w] ?? 0) + 1; }
+        if (!tg.on && (B.heldT = (B.heldT ?? 0) + dt) >= 1) {
+          B.heldT = 0; const w = tg.why || (tg.nextT > 0 ? 'waiting' : 'free'); (B.held ??= {})[w] = (B.held[w] ?? 0) + 1;
+          // (fewer than two free: why each of the others is not, a dinosaur-second at a time; Together.free's terms in order)
+          if (w === 'alone') for (const a of G.actors) {
+            if (a.removed || a.data.area !== S.area || tg.free(a)) continue;
+            const wi = G.wishes.of(a);
+            const r = a.asleep ? 'asleep' : a.frozen ? 'frozen' : a.script ? 'script' : a.busy ? 'busy' : a.underFinger ? 'finger' : a.watching ? 'watching' : a.outside ? 'outside'
+              : a.growing ? 'growing' : a.data.ouch ? 'ouch' : a.mud ? 'mud' : wi && !tg.wishFree(a) ? `wish ${wi.kind}${wi.age <= 30 ? ' (fresh)' : ''}` : a.food && !a.food.gone ? 'food'
+              : a.bp ? 'ball' : a.mate ? 'mate' : a.fav ? 'favourite' : G.zone?.owner === a ? 'zone' : `state ${a.state}`;
+            (B.alone ??= {})[r] = (B.alone[r] ?? 0) + 1;
+          }
+        }
         return;
       }
     }
@@ -181,6 +192,7 @@ const offs = (r) => (r.offs ?? []).map((o) => { const end = Math.min(o + 300, MI
 if (results.some((r) => r.offs?.length)) {
   console.log(`| hands off: first game after letting go (s), each time | ${results.map((r) => (r.offs?.length ? offs(r).map((w) => (w.g.length ? Math.round(w.g[0] - w.o) : '–')).join(', ') : '–')).join(' | ')} |`);
   console.log(`| hands off: games per 5 minutes off | ${results.map((r) => { if (!r.offs?.length) return '–'; const w = offs(r), n = w.reduce((a, x) => a + x.g.length, 0), m = w.reduce((a, x) => a + (x.end - x.o), 0) / 60; return (n / (m / 5)).toFixed(1); }).join(' | ')} |`);
+  console.log(`| hands off: "alone", why the others were not free (dinosaur-seconds) | ${results.map((r) => (r.alone ? Object.entries(r.alone).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') : '–')).join(' | ')} |`);
   console.log(`| hands off: what held a game back (s) | ${results.map((r) => (r.held ? Object.entries(r.held).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') : '–')).join(' | ')} |`);
   console.log(`| hands off: seconds between games | ${results.map((r) => { if (!r.offs?.length) return '–'; const d = offs(r).flatMap((w) => w.g.slice(1).map((t, i) => t - w.g[i])); return d.length ? d.map(Math.round).join(', ') : '–'; }).join(' | ')} |`);
 }

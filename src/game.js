@@ -77,6 +77,9 @@ const SUN_AFTER = 2.5, SUN_LATEST = 40;
 
 export { UNLOCK_ORDER }; // (the gift ladder lives in ladder.js: the one place to add to it)
 
+
+/** A gift box left unopened this long (game seconds of the park in play, director kind 'boxopens') opens by itself (#206). */
+export const BOX_OPENS = 180;
 export class Game {
   /**
    * @param {{canvas: HTMLCanvasElement, hudRoot: HTMLElement, save: object, params: URLSearchParams}} o
@@ -960,14 +963,14 @@ export class Game {
     this.hud.refreshAreas();
   }
 
-  /** The child tapped the present (or the star meter while one is waiting). */
-  openPresent() {
+  /** The child tapped the present (or the star meter while one is waiting); auto: it waited long enough (#206). */
+  openPresent(auto = false) {
     const P = this.present;
     if (P && this.mode === 'visit') this.hud.closeTray(); // the star in a close-up: back to the park, then the gift (it did nothing before)
     if (!P || !P.prop.landed || this.travelling || this.rewards.active || this.growShow || this.mode !== 'play') return;
     if (this.night) return; // (never: it is not in the park at night, setNight puts it away until the morning, #128)
     this.hud.closeTray();
-    this.coach.done('present');
+    if (!auto) this.coach.done('present'); // (a box that opened by itself taught him nothing: the hand still shows the next one)
     this.present = null;
     if (P.kind !== 'egg') this.obstacles = this.obstacles.filter((o) => !o.present); // the nest stays where it is: keep walking around it
     // a gift box stays in the save until what is inside has been handed out (rewardDone):
@@ -2447,6 +2450,11 @@ export class Game {
     if (this.present) {
       const P = this.present;
       P.t += dt;
+      // a gift box left unopened for BOX_OPENS seconds of the park in play opens by itself (#206, the owner: "auto open if
+      // unopened for 3m+"): a box that lands just before he puts the tablet down kept the dinosaurs' games back for as
+      // long as he watched. Not a nest (its scene waits for him to choose an egg); never under his finger, at night, in
+      // a close-up, under a page: the minutes count only while the stage is free for it.
+      if (P.kind !== 'egg' && P.prop.landed && this.director.free('boxopens') && (P.wait = (P.wait ?? 0) + dt) > BOX_OPENS) { this.openPresent(true); }
       const was = P.prop.landed;
       animateProp(P.prop, dt, this.time);
       if (!was && P.prop.landed) { this.audio.sfx('plop'); this.fx.puff(P.pos.clone().setY(0.1), 6); this.fx.stars(P.pos.clone().setY(1), 6); P.prop.wob = 1; }

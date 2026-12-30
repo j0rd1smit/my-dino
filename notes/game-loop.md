@@ -865,11 +865,12 @@ returns the reason it may not (for tests and for whoever tunes it):
   that games come while nobody touches, though time stands still after one minute (#64): a
   game is the park living, not progress. After five minutes the park quietens down;
 - **fewer than two free** dinosaurs.
-A blocked game asks again 5 s later; no pair that can play, 10 s later. A dinosaur with a wish
-(old or new), a bump, food or a ball never plays: with **only two dinosaurs** a game comes only
-between wishes, and a child who ignores every wish (one lives 90 s, the next comes 15–35 s
-after) sees few games. Bigger families play more. (Open: should one with an old wish join a
-game, its bubble along? Not built: the bubble would run about the park.)
+A blocked game asks again 5 s later; no pair that can play, 10 s later. A dinosaur with a fresh
+wish (under `OLD_WISH`, 30 s), a sleepy or a wash wish, a bump, food or a ball never plays. **One
+whose wish is older may** (#206, the owner, 30 Dec 2026): its bubble comes along and the wish's
+time stands still while it plays (`Together.wishFree`, wishes.js), so the wish is still there for
+him after the game; food in his hand ends the game softly as before, so it can be fed. Before,
+with **only two dinosaurs** a game came only between wishes.
 
 **How often he sees one** (#154, `node tools/pace.mjs 30 2`, which counts every game that starts, and a fourth child,
 the *watcher*: keen for 3 minutes, then hands off for 5, again and again; 29 Dec 2026). Games in 30 minutes: keen 7–8
