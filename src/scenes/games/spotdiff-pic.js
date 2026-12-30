@@ -25,23 +25,42 @@ import { seeded } from './jigsaw-pic.js';
 export const RECENT = 10; // paintings remembered (the record): none of these comes back
 export const MIN_R = 0.13; // a hit circle's radius at least, in the picture's short side (64 px across on a small phone)
 export const MIN_PX = 32; // …and never under this many px
-const GAP = 0.04; // between two hit circles (short sides): a finger never counts for two
+export const GAP = 0.04; // between two hit circles (short sides): a finger never counts for two
 
 /**
- * The ladder (his level, skill.js): n differences, the hardest allowed (`maxD`: kind + size), how many may be about small
- * things (and at least how many), how many of them stay easy (difficulty ≤ 1), and how many other things fill the painting.
+ * The ladder (his level, skill.js; #194, the levels work #189: notes/games/pt3/levels.md 3.3), one field per knob:
+ *   n         how many differences
+ *   kinds     the kinds of difference it may use (KIND_D)
+ *   maxD      the hardest allowed (kind + size of the thing: KIND_D + SIZE_D)
+ *   small     how many may be about small things (at most), minSmall (at least)
+ *   easy      how many of them stay easy (difficulty ≤ 1)
+ *   fill      how many other things fill the painting
+ *   dinos     the dinosaurs in it: this many, or one more (half the time)
+ *   hit       the hit circle's size (× today's: smaller only on the new rungs at the top; never under MIN_PX px)
+ * Rungs 1–7 are the ladder of before #194 (its rungs 0–6, knob for knob: an old level keeps its difficulty, OLD_TO_NEW),
+ * rung 0 is new below it (two big ones), rungs 8–12 new above it (a grown-up's).
  */
+const OLD_KINDS = ['gone', 'colour', 'hat', 'swap', 'size', 'flip', 'count', 'moved'];
+const SHADE = [...OLD_KINDS, 'shade'], DETAIL = [...SHADE, 'detail'];
 export const RUNGS = [
-  { n: 3, maxD: 0, small: 0, minSmall: 0, easy: 3, fill: 7 },
-  { n: 3, maxD: 1, small: 0, minSmall: 0, easy: 3, fill: 8 },
-  { n: 4, maxD: 2, small: 1, minSmall: 0, easy: 3, fill: 8 },
-  { n: 4, maxD: 2, small: 1, minSmall: 1, easy: 2, fill: 9 },
-  { n: 5, maxD: 3, small: 2, minSmall: 1, easy: 2, fill: 9 },
-  { n: 5, maxD: 4, small: 2, minSmall: 1, easy: 2, fill: 10 },
-  { n: 6, maxD: 4, small: 3, minSmall: 2, easy: 2, fill: 10 },
+  { n: 2, kinds: OLD_KINDS, maxD: 0, small: 0, minSmall: 0, easy: 2, fill: 6, dinos: 2, hit: 1 },
+  { n: 3, kinds: OLD_KINDS, maxD: 0, small: 0, minSmall: 0, easy: 3, fill: 7, dinos: 2, hit: 1 },
+  { n: 3, kinds: OLD_KINDS, maxD: 1, small: 0, minSmall: 0, easy: 3, fill: 8, dinos: 2, hit: 1 },
+  { n: 4, kinds: OLD_KINDS, maxD: 2, small: 1, minSmall: 0, easy: 3, fill: 8, dinos: 3, hit: 1 },
+  { n: 4, kinds: OLD_KINDS, maxD: 2, small: 1, minSmall: 1, easy: 2, fill: 9, dinos: 3, hit: 1 },
+  { n: 5, kinds: OLD_KINDS, maxD: 3, small: 2, minSmall: 1, easy: 2, fill: 9, dinos: 3, hit: 1 },
+  { n: 5, kinds: OLD_KINDS, maxD: 4, small: 2, minSmall: 1, easy: 2, fill: 10, dinos: 3, hit: 1 },
+  { n: 6, kinds: OLD_KINDS, maxD: 4, small: 3, minSmall: 2, easy: 2, fill: 10, dinos: 3, hit: 1 },
+  { n: 7, kinds: OLD_KINDS, maxD: 4, small: 3, minSmall: 2, easy: 2, fill: 12, dinos: 3, hit: 0.9 },
+  { n: 7, kinds: SHADE, maxD: 5, small: 3, minSmall: 2, easy: 1, fill: 12, dinos: 3, hit: 0.9 },
+  { n: 8, kinds: SHADE, maxD: 5, small: 4, minSmall: 4, easy: 1, fill: 12, dinos: 3, hit: 0.85 },
+  { n: 8, kinds: DETAIL, maxD: 6, small: 4, minSmall: 4, easy: 1, fill: 13, dinos: 3, hit: 0.85 },
+  { n: 10, kinds: DETAIL, maxD: 6, small: 7, minSmall: 6, easy: 0, fill: 14, dinos: 3, hit: 0.75 },
 ];
+/** The rung an old record's level means (the ladder before #194 had rungs 0–6: one below them now). */
+export const OLD_TO_NEW = [1, 2, 3, 4, 5, 6, 7];
 // how hard a kind of difference is, and the size of the thing it is on (a missing tree is easier than a missing flower)
-const KIND_D = { gone: 0, colour: 0, hat: 1, swap: 1, size: 1, flip: 2, count: 2, moved: 3 };
+const KIND_D = { gone: 0, colour: 0, hat: 1, swap: 1, size: 1, flip: 2, count: 2, moved: 3, shade: 4, detail: 4 };
 const SIZE_D = { big: 0, mid: 1, small: 2 };
 
 const C = { red: '#ff4a4a', orange: '#ff9a2a', yellow: '#ffd83a', green: '#3fae4a', blue: '#3a8cff', purple: '#a35cff', pink: '#ff7ac0', white: '#ffffff', grey: '#9aa3ab', brown: '#a0703a' };
@@ -51,35 +70,35 @@ const ALL_PLACES = THEME_IDS;
  * the differences it can take, colours (the first is its usual one), what it can turn into, where it is found, weight.
  */
 const K = {
-  tree: { h: 0.44, ar: 0.78, size: 'big', diffs: ['gone', 'colour', 'swap', 'size', 'count'], col: [C.green, '#ff8a3d', '#ff8ac8', '#ffd23d'], swap: ['pine', 'palm'], places: ['valley', 'jungle', 'island', 'beach', 'desert'], w: 3 },
+  tree: { h: 0.44, ar: 0.78, size: 'big', diffs: ['gone', 'colour', 'swap', 'size', 'count', 'shade'], col: [C.green, '#ff8a3d', '#ff8ac8', '#ffd23d'], swap: ['pine', 'palm'], places: ['valley', 'jungle', 'island', 'beach', 'desert'], w: 3 },
   pine: { h: 0.46, ar: 0.6, size: 'big', diffs: ['gone', 'swap', 'size'], swap: ['tree'], places: ['snow', 'valley', 'jungle'], w: 3 },
   palm: { h: 0.48, ar: 0.8, size: 'big', diffs: ['gone', 'swap', 'size'], swap: ['tree'], places: ['beach', 'island', 'desert', 'jungle'], w: 3 },
-  bush: { h: 0.15, ar: 1.5, size: 'mid', diffs: ['gone', 'colour', 'swap', 'size'], col: [C.green, '#e0563a', '#f0b030'], swap: ['rock'], places: ALL_PLACES, w: 2 },
-  rock: { h: 0.12, ar: 1.5, size: 'mid', diffs: ['gone', 'colour', 'swap', 'size'], col: [C.grey, C.purple, C.blue, '#ff8f8f'], swap: ['bush'], places: ALL_PLACES, w: 2 },
-  flower: { h: 0.12, ar: 0.62, size: 'small', diffs: ['gone', 'colour', 'swap', 'moved'], col: [C.red, C.yellow, C.purple, C.blue, C.orange], swap: ['mushroom'], places: ['valley', 'jungle', 'island', 'snow', 'desert'], w: 2 },
-  flowers: { h: 0.11, ar: 1.5, size: 'mid', diffs: ['gone', 'colour', 'count'], col: [C.pink, C.yellow, C.purple, C.blue, C.red], places: ['valley', 'jungle', 'island'], w: 2 },
-  mushroom: { h: 0.12, ar: 0.9, size: 'small', diffs: ['gone', 'colour', 'swap', 'moved'], col: [C.red, C.blue, C.yellow, C.purple], swap: ['flower'], places: ['valley', 'jungle', 'snow'], w: 2 },
-  nest: { h: 0.1, ar: 1.6, size: 'mid', diffs: ['gone', 'colour', 'count'], col: ['#fff3d6', '#7cc8ff', '#ff9ad0', C.yellow], places: ALL_PLACES, w: 1, unique: true },
-  egg: { h: 0.13, ar: 0.75, size: 'mid', diffs: ['gone', 'colour', 'swap', 'size', 'moved'], col: ['#fff3d6', '#7cc8ff', '#ff9ad0', '#8ee07a'], swap: ['ball'], places: ALL_PLACES, w: 1 },
-  pond: { h: 0.16, ar: 2.3, size: 'mid', diffs: ['gone', 'colour', 'flip'], col: [C.yellow, C.pink, C.white, '#6ad05a'], places: ['valley', 'jungle', 'island'], w: 1, unique: true },
-  ball: { h: 0.09, ar: 1, size: 'small', diffs: ['gone', 'colour', 'swap', 'moved'], col: [C.red, C.blue, C.yellow, C.green], swap: ['egg', 'present'], places: ALL_PLACES, w: 1 },
-  present: { h: 0.1, ar: 1, size: 'small', diffs: ['gone', 'colour', 'swap', 'moved'], col: [C.red, C.blue, '#6ad05a', C.purple], swap: ['ball'], places: ALL_PLACES, w: 1 },
+  bush: { h: 0.15, ar: 1.5, size: 'mid', diffs: ['gone', 'colour', 'swap', 'size', 'shade', 'detail'], col: [C.green, '#e0563a', '#f0b030'], swap: ['rock'], places: ALL_PLACES, w: 2 },
+  rock: { h: 0.12, ar: 1.5, size: 'mid', diffs: ['gone', 'colour', 'swap', 'size', 'shade', 'detail'], col: [C.grey, C.purple, C.blue, '#ff8f8f'], swap: ['bush'], places: ALL_PLACES, w: 2 },
+  flower: { h: 0.12, ar: 0.62, size: 'small', diffs: ['gone', 'colour', 'swap', 'moved', 'shade'], col: [C.red, C.yellow, C.purple, C.blue, C.orange], swap: ['mushroom'], places: ['valley', 'jungle', 'island', 'snow', 'desert'], w: 2 },
+  flowers: { h: 0.11, ar: 1.5, size: 'mid', diffs: ['gone', 'colour', 'count', 'shade'], col: [C.pink, C.yellow, C.purple, C.blue, C.red], places: ['valley', 'jungle', 'island'], w: 2 },
+  mushroom: { h: 0.12, ar: 0.9, size: 'small', diffs: ['gone', 'colour', 'swap', 'moved', 'shade'], col: [C.red, C.blue, C.yellow, C.purple], swap: ['flower'], places: ['valley', 'jungle', 'snow'], w: 2 },
+  nest: { h: 0.1, ar: 1.6, size: 'mid', diffs: ['gone', 'colour', 'count', 'shade'], col: ['#fff3d6', '#7cc8ff', '#ff9ad0', C.yellow], places: ALL_PLACES, w: 1, unique: true },
+  egg: { h: 0.13, ar: 0.75, size: 'mid', diffs: ['gone', 'colour', 'swap', 'size', 'moved', 'shade', 'detail'], col: ['#fff3d6', '#7cc8ff', '#ff9ad0', '#8ee07a'], swap: ['ball'], places: ALL_PLACES, w: 1 },
+  pond: { h: 0.16, ar: 2.3, size: 'mid', diffs: ['gone', 'colour', 'flip', 'shade'], col: [C.yellow, C.pink, C.white, '#6ad05a'], places: ['valley', 'jungle', 'island'], w: 1, unique: true },
+  ball: { h: 0.09, ar: 1, size: 'small', diffs: ['gone', 'colour', 'swap', 'moved', 'shade', 'detail'], col: [C.red, C.blue, C.yellow, C.green], swap: ['egg', 'present'], places: ALL_PLACES, w: 1 },
+  present: { h: 0.1, ar: 1, size: 'small', diffs: ['gone', 'colour', 'swap', 'moved', 'shade', 'detail'], col: [C.red, C.blue, '#6ad05a', C.purple], swap: ['ball'], places: ALL_PLACES, w: 1 },
   castle: { h: 0.18, ar: 1.05, size: 'big', diffs: ['gone', 'size', 'count'], places: ['beach', 'island', 'desert'], w: 2, unique: true },
-  bucket: { h: 0.09, ar: 0.9, size: 'small', diffs: ['gone', 'colour', 'swap', 'moved'], col: [C.red, C.blue, C.yellow, C.green], swap: ['ball'], places: ['beach', 'island'], w: 1 },
-  umbrella: { h: 0.3, ar: 0.95, size: 'big', diffs: ['gone', 'colour', 'size'], col: [C.red, C.blue, C.yellow, C.green], places: ['beach', 'island'], w: 2 },
+  bucket: { h: 0.09, ar: 0.9, size: 'small', diffs: ['gone', 'colour', 'swap', 'moved', 'shade'], col: [C.red, C.blue, C.yellow, C.green], swap: ['ball'], places: ['beach', 'island'], w: 1 },
+  umbrella: { h: 0.3, ar: 0.95, size: 'big', diffs: ['gone', 'colour', 'size', 'shade'], col: [C.red, C.blue, C.yellow, C.green], places: ['beach', 'island'], w: 2 },
   shell: { h: 0.06, ar: 1.2, size: 'small', diffs: ['gone', 'colour', 'moved'], col: ['#ffb7a0', C.purple, C.yellow, C.blue], places: ['beach', 'island'], w: 1 },
   snowman: { h: 0.28, ar: 0.6, size: 'big', diffs: ['gone', 'size', 'hat'], places: ['snow'], w: 3 },
   igloo: { h: 0.16, ar: 1.55, size: 'big', diffs: ['gone', 'size'], places: ['snow'], w: 1, unique: true },
-  cactus: { h: 0.26, ar: 0.72, size: 'big', diffs: ['gone', 'size', 'count'], places: ['desert'], w: 3 },
-  butterfly: { h: 0.07, ar: 1.3, lift: 0.12, size: 'small', diffs: ['gone', 'colour', 'moved'], col: [C.pink, C.yellow, C.blue, C.orange], places: ['valley', 'jungle', 'island', 'desert'], w: 1, day: true },
+  cactus: { h: 0.26, ar: 0.72, size: 'big', diffs: ['gone', 'size', 'count', 'detail'], places: ['desert'], w: 3 },
+  butterfly: { h: 0.07, ar: 1.3, lift: 0.12, size: 'small', diffs: ['gone', 'colour', 'moved', 'shade'], col: [C.pink, C.yellow, C.blue, C.orange], places: ['valley', 'jungle', 'island', 'desert'], w: 1, day: true },
   dino: { h: 0.27, ar: 1.35, size: 'big', diffs: ['gone', 'hat', 'flip', 'swap', 'size'], places: ALL_PLACES, w: 0 },
-  sun: { layer: 'sky', h: 0.17, ar: 1, size: 'big', diffs: ['gone', 'colour', 'swap'], col: [C.yellow, C.orange, C.pink], swap: ['moon'], places: ALL_PLACES, w: 0, unique: true, day: true },
+  sun: { layer: 'sky', h: 0.17, ar: 1, size: 'big', diffs: ['gone', 'colour', 'swap', 'shade', 'detail'], col: [C.yellow, C.orange, C.pink], swap: ['moon'], places: ALL_PLACES, w: 0, unique: true, day: true },
   moon: { layer: 'sky', h: 0.15, ar: 1, size: 'big', diffs: ['gone', 'swap'], swap: ['sun'], places: ALL_PLACES, w: 0, unique: true, night: true },
   cloud: { layer: 'sky', h: 0.11, ar: 2.1, size: 'mid', diffs: ['gone', 'size'], places: ALL_PLACES, w: 0 },
-  kite: { layer: 'air', h: 0.18, ar: 0.65, size: 'mid', diffs: ['gone', 'colour', 'swap', 'moved'], col: [C.red, C.blue, C.yellow, C.purple], swap: ['balloons'], places: ['valley', 'beach', 'island', 'desert'], w: 1, day: true, unique: true },
-  balloons: { layer: 'air', h: 0.25, ar: 0.62, size: 'mid', diffs: ['gone', 'colour', 'count', 'swap'], col: [C.red, C.blue, C.yellow, C.green, C.purple], swap: ['kite'], places: ALL_PLACES, w: 1, unique: true },
-  bird: { layer: 'air', h: 0.07, ar: 1.3, size: 'small', diffs: ['gone', 'colour', 'flip', 'moved'], col: [C.red, C.blue, C.yellow, C.orange], places: ALL_PLACES, w: 1, day: true },
-  hotair: { layer: 'air', h: 0.24, ar: 0.75, size: 'big', diffs: ['gone', 'colour', 'size'], col: [C.red, C.blue, C.purple, C.orange], places: ALL_PLACES, w: 1, unique: true },
+  kite: { layer: 'air', h: 0.18, ar: 0.65, size: 'mid', diffs: ['gone', 'colour', 'swap', 'moved', 'shade', 'detail'], col: [C.red, C.blue, C.yellow, C.purple], swap: ['balloons'], places: ['valley', 'beach', 'island', 'desert'], w: 1, day: true, unique: true },
+  balloons: { layer: 'air', h: 0.25, ar: 0.62, size: 'mid', diffs: ['gone', 'colour', 'count', 'swap', 'shade', 'detail'], col: [C.red, C.blue, C.yellow, C.green, C.purple], swap: ['kite'], places: ALL_PLACES, w: 1, unique: true },
+  bird: { layer: 'air', h: 0.07, ar: 1.3, size: 'small', diffs: ['gone', 'colour', 'flip', 'moved', 'shade'], col: [C.red, C.blue, C.yellow, C.orange], places: ALL_PLACES, w: 1, day: true },
+  hotair: { layer: 'air', h: 0.24, ar: 0.75, size: 'big', diffs: ['gone', 'colour', 'size', 'shade', 'detail'], col: [C.red, C.blue, C.purple, C.orange], places: ALL_PLACES, w: 1, unique: true },
 };
 export const THINGS = Object.keys(K);
 const HATS = ['party', 'crown', 'tophat', 'wizard', 'santahat', 'sombrero', 'toadstool', 'firehelmet']; // (tall or wide and bright: they show at a painting's size, on any dinosaur, on snow too)
@@ -130,12 +149,17 @@ function px(q, W, H) {
 export function box(it, W, H, hz) { return px(geo(it, hz), W, H); }
 /** What a difference changes, in both pictures (a place). */
 const changeOf = (dif, it, hz) => union([it, dif.alt].filter(Boolean).map((x) => part(x, hz)));
-/** A hit circle's radius (short sides) round a change. */
-const radius = (q) => Math.max(MIN_R, Math.hypot(q.hw, q.hh) * 0.95);
+/**
+ * A hit circle's radius (short sides) round a change, at a rung's hit size k (#194: smaller on the top rungs; 1 below them,
+ * where it is MIN_R or the circle round the change, as before): both shrink by k, but never under the change's own
+ * half-size (a tap on the thing itself always counts). The differences are placed so these circles keep GAP between them
+ * (circlesClear), on every picture shape; in px the circle is never under MIN_PX (spot).
+ */
+const hitRadius = (q, k = 1) => Math.max(MIN_R * k, Math.hypot(q.hw, q.hh) * 0.95 * k, Math.max(q.hw, q.hh) * 0.95);
 /** A difference's hit circle (x, y, r) and its found ring (tight round the change: it never covers a neighbour still to find). */
 export function spot(dif, scene, W, H) {
   const U = Math.min(W, H), q = changeOf(dif, scene.items[dif.i], scene.hz), b = px(q, W, H), half = Math.hypot(q.hw, q.hh) * U;
-  return { x: b.cx, y: b.cy, r: Math.max(MIN_PX, radius(q) * U), ring: Math.max(14, half * 0.8 + 3) };
+  return { x: b.cx, y: b.cy, r: Math.max(MIN_PX, hitRadius(q, scene.hit ?? 1) * U), ring: Math.max(14, half * 0.8 + 3) };
 }
 /**
  * The smallest gap between two places' middles over every allowed picture shape: { dx, dy } at that shape (in short
@@ -148,7 +172,7 @@ function apart(p, q) {
   for (const dy of at(1, ASPECT.tall, da, doy)) out.push([Math.abs(du + dox), dy]);
   return out;
 }
-const circlesClear = (p, q) => apart(p, q).every(([dx, dy]) => Math.hypot(dx, dy) >= radius(p) + radius(q) + GAP);
+const circlesClear = (p, q, k = 1) => apart(p, q).every(([dx, dy]) => Math.hypot(dx, dy) >= hitRadius(p, k) + hitRadius(q, k) + GAP);
 const boxesClear = (p, q, m = 0.012) => apart(p, q).every(([dx, dy]) => dx >= p.hw + q.hw + m || dy >= p.hh + q.hh + m);
 const inside = (q) => { const b = px(q, 1, 1); return b.x0 >= 0.01 && b.x1 <= 0.99 && b.y0 >= 0.01 && b.y1 <= 0.99; };
 /** The drawing order: the sky, then the ground from the back, then the air (o), at the place's depth. */
@@ -183,12 +207,12 @@ function make(rung, pool, seed, at = null) {
   let weather = pick(rnd, ['clear', 'clouds', 'clouds', 'rainbow']);
   if (place === 'snow' && rnd() < 0.5) weather = 'snow';
   if (night && weather === 'rainbow') weather = 'clear';
-  const hz = F(0.3, 0.4), sc = { seed, place, time, weather, hz, path: rnd() < 0.4 && place !== 'beach' ? F(0.2, 0.8) : null, items: [], diffs: [] };
+  const hz = F(0.3, 0.4), sc = { seed, place, time, weather, hz, path: rnd() < 0.4 && place !== 'beach' ? F(0.2, 0.8) : null, items: [], diffs: [], hit: R.hit ?? 1 };
   const can = (k) => K[k].places.includes(place) && !(K[k].day && night) && !(K[k].night && !night);
   const kinds = THINGS.filter(can);
   // the dinosaurs: two to four (more on the higher rungs), one of his own half of the time; babies and grown-ups
   const own = pool.filter((p) => p.own), others = pool.filter((p) => !p.own);
-  const nd = Math.min(pool.length, rung < 2 ? 2 + (rnd() < 0.5 ? 1 : 0) : 3 + (rnd() < 0.5 ? 1 : 0)), cast = [];
+  const nd = Math.min(pool.length, R.dinos + (rnd() < 0.5 ? 1 : 0)), cast = [];
   if (own.length && rnd() < 0.6) cast.push(pick(rnd, own));
   for (let t = 0; cast.length < nd && t < 60; t++) { const p = pick(rnd, rnd() < 0.25 && own.length ? own : others.length ? others : pool); if (!cast.some((c) => c.sp === p.sp)) cast.push(p); }
   // (asleep in its basket it takes its hat off, and a balloon or wings: they make its picture taller (a balloon two or
@@ -230,6 +254,8 @@ function make(rung, pool, seed, at = null) {
     if (kind === 'size') { a.s = it.s * 0.6; return a; }
     if (kind === 'count') { a.n = it.k === 'tree' ? 2 : it.n - 1; return a; }
     if (kind === 'moved') return a; // (placed below)
+    if (kind === 'shade') { a.col = shade(it.col); a.col0 = it.col; return a; } // (the same colour, lighter or darker: col0, the colour it was, for what goes by it: the balloons' others)
+    if (kind === 'detail') { a.det = true; return a; } // (a small part of it: berries, a stripe, a second ribbon, a smile: DRAW)
     return a;
   };
   const wants = (k, kind) => kind !== 'swap' || (k === 'dino' ? spare.length > 0 : K[k].swap.some(can)); // (a palm never turns into a tree in the snow)
@@ -237,7 +263,7 @@ function make(rung, pool, seed, at = null) {
   // 1. the differences: a kind each (a new kind while there are new ones), on a thing that can take it
   const used = new Set(), placed = [], diffItems = [];
   let small = 0, dinoDiffs = 0;
-  const strips = [0, 1, 2].sort(() => rnd() - 0.5);
+  const strips = (R.n === 2 ? [0, 2] : [0, 1, 2]).sort(() => rnd() - 0.5); // (two: the outer thirds, so they are not side by side)
   for (let j = 0; j < R.n; j++) {
     const maxD = j < R.easy ? Math.min(1, R.maxD) : R.maxD, mustSmall = R.minSmall - small >= R.n - j;
     const opts = [];
@@ -245,7 +271,7 @@ function make(rung, pool, seed, at = null) {
       if (K[k].unique && sc.items.some((it) => it.k === k)) continue;
       if (k === 'dino' && (!dinos.length || dinoDiffs >= 2)) continue;
       for (const kind of K[k].diffs) {
-        if (!wants(k, kind)) continue;
+        if (!R.kinds.includes(kind) || !wants(k, kind)) continue;
         if (k === 'dino' && kind === 'hat' && dinos[0]?.pose === 'sleep') continue; // (asleep: no hat, above)
         const size = k === 'dino' ? (dinos[0]?.stage === 0 ? 'mid' : 'big') : K[k].size;
         if (kind === 'moved' && size === 'big') continue;
@@ -259,7 +285,7 @@ function make(rung, pool, seed, at = null) {
     const kind = pick(rnd, [...new Set(from.map((o) => o.kind))]), o = pick(rnd, from.filter((x) => x.kind === kind));
     const it = thing(o.k), alt = alter(it, o.kind);
     const dif = { i: sc.items.length, kind: o.kind, side: rnd() < 0.5 ? 0 : 1, alt, d: o.d, small: o.size === 'small' };
-    if (!placeDiff(sc, it, dif, strips[j % 3], placed, rnd)) return null;
+    if (!placeDiff(sc, it, dif, j < 6 ? strips[j % 3] : null, placed, rnd)) return null; // (two a third, then anywhere: the top rungs' 7 to 10)
     sc.items.push(it); sc.diffs.push(dif); diffItems.push(it);
     used.add(o.kind); if (o.size === 'small') small++; if (o.k === 'dino') dinoDiffs++;
   }
@@ -295,7 +321,7 @@ function spotFor(it, strip, rnd) {
   else { const [a, b] = RANGE[layer]; it.y = a + rnd() * (b - a); }
 }
 function placeDiff(sc, it, dif, strip, placed, rnd) {
-  for (let t = 0; t < 80; t++) {
+  for (let t = 0, n = sc.hit < 1 ? 300 : 80; t < n; t++) { // (the top rungs' 7 to 10 fill a picture: more places tried for each, #194)
     spotFor(it, strip, rnd);
     if (dif.alt) {
       for (const k of ['u', 'v', 'y']) dif.alt[k] = it[k];
@@ -308,7 +334,7 @@ function placeDiff(sc, it, dif, strip, placed, rnd) {
     const qs = [it, dif.alt].filter(Boolean).map((x) => geo(x, sc.hz));
     if (!qs.every(inside)) continue;
     const me = { it, dif, cb: changeOf(dif, it, sc.hz), qs, o: Math.max(...qs.map(order)) };
-    if (placed.every((p) => (!p.dif || circlesClear(me.cb, p.cb)) && clear(me, p))) { placed.push(me); return true; }
+    if (placed.every((p) => (!p.dif || circlesClear(me.cb, p.cb, sc.hit)) && clear(me, p))) { placed.push(me); return true; }
   }
   return false;
 }
@@ -449,6 +475,16 @@ const rgb = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), pa
 const mix = (a, b, t) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 const TINT = { day: null, morning: ['#ffc9a0', 0.1], evening: ['#ff8a50', 0.16], night: ['#1c2a5c', 0.3] };
 const darker = (c, t = 0.25) => mix(c, '#000000', t), lighter = (c, t = 0.35) => mix(c, '#ffffff', t);
+/**
+ * A shade of colour c (#194, the top rungs' `shade`): the same colour, lighter or darker; a light one darker, a dark one
+ * lighter, and at least 90 apart in r + g + b (a grown-up sees it side by side; the browser's pixel step: a clear change
+ * in its circle, at night's tint too).
+ */
+function shade(c) {
+  const C0 = rgb(c), lum = (0.3 * C0[0] + 0.59 * C0[1] + 0.11 * C0[2]) / 255, apart = (x) => rgb(x).reduce((n, v, i) => n + Math.abs(v - C0[i]), 0);
+  const dark = darker(c, 0.32), light = lighter(c, 0.45), [a, o] = lum > 0.6 ? [dark, light] : [light, dark];
+  return apart(a) >= 90 || apart(a) >= apart(o) ? a : o;
+}
 
 // ------------------------------------------------------------------ the painting
 /** Draw picture `side` (0 or 1) of a painting on a canvas of W × H css px. */
@@ -607,10 +643,13 @@ const DRAW = {
     const w = b.x1 - b.x0, h = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, leaf = P.c(it.col);
     for (const [dx, dy, r, t] of [[-0.25, 0.62, 0.3, 0.12], [0.25, 0.62, 0.3, 0.12], [0, 0.45, 0.42, 0], [0, 0.7, 0.3, 0.05]]) { g.fillStyle = darker(leaf, t); blob(g, cx + dx * w, b.y0 + dy * h, r * h); }
     g.fillStyle = '#ffffff40'; for (let i = 0; i < 5; i++) blob(g, cx + (P.rnd() - 0.5) * w * 0.6, b.y0 + h * (0.35 + P.rnd() * 0.4), h * 0.05);
+    if (it.det) for (const [dx, dy] of [[-0.3, 0.58], [-0.1, 0.36], [0.12, 0.62], [0.3, 0.44], [0.02, 0.8]]) { g.fillStyle = P.c('#3d4bd6'); blob(g, cx + dx * w, b.y0 + dy * h, h * 0.085); g.fillStyle = '#ffffff90'; blob(g, cx + dx * w - h * 0.03, b.y0 + dy * h - h * 0.03, h * 0.028); } // (a detail: blue berries)
   },
   rock(g, b, it, P) {
     const w = b.x1 - b.x0, h = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, col = P.c(it.col);
-    g.fillStyle = col; g.beginPath(); g.moveTo(b.x0, b.y1); g.quadraticCurveTo(b.x0, b.y0 + h * 0.1, cx - w * 0.05, b.y0); g.quadraticCurveTo(b.x1, b.y0, b.x1, b.y1); g.closePath(); g.fill();
+    const shape = () => { g.beginPath(); g.moveTo(b.x0, b.y1); g.quadraticCurveTo(b.x0, b.y0 + h * 0.1, cx - w * 0.05, b.y0); g.quadraticCurveTo(b.x1, b.y0, b.x1, b.y1); g.closePath(); };
+    g.fillStyle = col; shape(); g.fill();
+    if (it.det) { g.save(); shape(); g.clip(); g.fillStyle = lighter(col, 0.55); g.fillRect(b.x0, b.y0 + h * 0.42, w, h * 0.2); g.restore(); } // (a detail: a stripe of paler stone)
     g.fillStyle = darker(col, 0.2); g.beginPath(); g.moveTo(cx + w * 0.1, b.y1); g.quadraticCurveTo(b.x1 - w * 0.05, b.y0 + h * 0.3, b.x1, b.y1); g.fill();
     g.fillStyle = '#ffffff50'; ell(g, cx - w * 0.15, b.y0 + h * 0.35, w * 0.12, h * 0.1, -0.3);
   },
@@ -645,6 +684,7 @@ const DRAW = {
     const w = b.x1 - b.x0, h = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2;
     g.fillStyle = P.c(it.col); g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1.5, w * 0.06);
     g.beginPath(); g.ellipse(cx, b.y0 + h * 0.52, w * 0.44, h * 0.46, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    if (it.det) { g.save(); g.beginPath(); g.ellipse(cx, b.y0 + h * 0.52, w * 0.44, h * 0.46, 0, 0, Math.PI * 2); g.clip(); g.fillStyle = darker(P.c(it.col), 0.4); g.fillRect(b.x0, b.y0 + h * 0.46, w, h * 0.17); g.restore(); } // (a detail: a band round it)
     g.fillStyle = '#00000026'; for (const [x, y, r] of [[-0.12, 0.35, 0.09], [0.15, 0.5, 0.08], [-0.05, 0.7, 0.07]]) blob(g, cx + x * w, b.y0 + y * h, r * w);
   },
   pond(g, b, it, P) {
@@ -663,6 +703,7 @@ const DRAW = {
   ball(g, b, it, P) {
     const w = b.x1 - b.x0, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, r = w * 0.48, col = P.c(it.col);
     for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? P.c('#ffffff') : col; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, r, (i * Math.PI) / 2, ((i + 1) * Math.PI) / 2); g.fill(); }
+    if (it.det) { g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip(); g.fillStyle = P.c(it.col === C.yellow ? C.blue : C.yellow); g.fillRect(cx - r, cy - r * 0.2, r * 2, r * 0.4); g.restore(); } // (a detail: a stripe round it)
     g.fillStyle = '#ffffff70'; blob(g, cx - r * 0.35, cy - r * 0.35, r * 0.2);
   },
   present(g, b, it, P) {
@@ -670,6 +711,7 @@ const DRAW = {
     g.fillStyle = col; g.fillRect(b.x0 + w * 0.08, b.y0 + h * 0.3, w * 0.84, h * 0.7);
     g.fillStyle = darker(col, 0.15); g.fillRect(b.x0 + w * 0.02, b.y0 + h * 0.24, w * 0.96, h * 0.18);
     g.fillStyle = P.c('#ffd83a'); g.fillRect(cx - w * 0.08, b.y0 + h * 0.24, w * 0.16, h * 0.76);
+    if (it.det) g.fillRect(b.x0 + w * 0.08, b.y0 + h * 0.56, w * 0.84, h * 0.18); // (a detail: the ribbon both ways)
     ell(g, cx - w * 0.16, b.y0 + h * 0.14, w * 0.16, h * 0.1, 0.4); ell(g, cx + w * 0.16, b.y0 + h * 0.14, w * 0.16, h * 0.1, -0.4);
   },
   castle(g, b, it, P) { // (the middle tower is the tall one with the flag: one tower fewer is a clear change)
@@ -727,6 +769,7 @@ const DRAW = {
     if (n >= 1) { g.beginPath(); g.moveTo(cx, b.y0 + h * 0.6); g.lineTo(b.x0 + w * 0.14, b.y0 + h * 0.6); g.lineTo(b.x0 + w * 0.14, b.y0 + h * 0.32); g.stroke(); }
     if (n >= 2) { g.beginPath(); g.moveTo(cx, b.y0 + h * 0.48); g.lineTo(b.x1 - w * 0.14, b.y0 + h * 0.48); g.lineTo(b.x1 - w * 0.14, b.y0 + h * 0.22); g.stroke(); }
     g.fillStyle = P.c('#ff6ab0'); flower(g, cx, b.y0 + w * 0.12, w * 0.07, P.c('#ff6ab0'), P.c('#ffe066'));
+    if (it.det) flower(g, n >= 2 ? b.x1 - w * 0.14 : b.x0 + w * 0.14, b.y0 + h * (n >= 2 ? 0.22 : 0.32) - w * 0.04, w * 0.08, P.c('#ffd83a'), P.c('#ff8a2a')); // (a detail: a flower on an arm)
   },
   butterfly(g, b, it, P) {
     const w = b.x1 - b.x0, h = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, col = P.c(it.col);
@@ -740,6 +783,11 @@ const DRAW = {
     for (let k = 0; k < 10; k++) { const a = (k * Math.PI) / 5; g.beginPath(); g.moveTo(cx + Math.cos(a) * w * 0.36, cy + Math.sin(a) * w * 0.36); g.lineTo(cx + Math.cos(a) * w * 0.47, cy + Math.sin(a) * w * 0.47); g.stroke(); }
     g.fillStyle = col; blob(g, cx, cy, w * 0.28);
     g.fillStyle = '#ffffff50'; blob(g, cx - w * 0.08, cy - w * 0.08, w * 0.08);
+    if (it.det) { // (a detail: a smiling face)
+      g.fillStyle = P.c('#ff7a7a'); for (const d of [-1, 1]) blob(g, cx + d * w * 0.15, cy + w * 0.05, w * 0.05);
+      g.fillStyle = P.c('#7a3a0a'); for (const d of [-1, 1]) blob(g, cx + d * w * 0.09, cy - w * 0.05, w * 0.045);
+      g.strokeStyle = P.c('#7a3a0a'); g.lineWidth = Math.max(1.5, w * 0.05); g.beginPath(); g.arc(cx, cy + w * 0.01, w * 0.14, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+    }
   },
   moon(g, b, it, P) {
     const w = b.x1 - b.x0, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, r = w * 0.45;
@@ -757,16 +805,18 @@ const DRAW = {
     const w = b.x1 - b.x0, h = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, ky = b.y0 + h * 0.3, col = P.c(it.col), c2 = lighter(col, 0.5);
     const pts = [[0, -h * 0.3], [w * 0.5, 0], [0, h * 0.32], [-w * 0.5, 0]];
     for (let a = 0; a < 4; a++) { g.fillStyle = a % 2 ? c2 : col; g.beginPath(); g.moveTo(cx, ky); g.lineTo(cx + pts[a][0], ky + pts[a][1]); g.lineTo(cx + pts[(a + 1) % 4][0], ky + pts[(a + 1) % 4][1]); g.fill(); }
+    if (it.det) { g.strokeStyle = P.c('#ffffff'); g.lineWidth = Math.max(2, h * 0.07); g.beginPath(); g.moveTo(cx - w * 0.46, ky); g.lineTo(cx + w * 0.46, ky); g.stroke(); } // (a detail: a stripe across)
     g.strokeStyle = '#ffffffcc'; g.lineWidth = Math.max(1, w * 0.03); g.beginPath(); g.moveTo(cx, ky + h * 0.32); g.quadraticCurveTo(cx + w * 0.3, ky + h * 0.5, cx, b.y1); g.stroke();
     g.fillStyle = col; for (const t of [0.72, 0.86]) { ell(g, cx + w * 0.12 * (t > 0.8 ? -1 : 1), b.y0 + h * t, w * 0.1, h * 0.03, 0.5); }
   },
   balloons(g, b, it, P) {
-    const w = b.x1 - b.x0, h = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, n = it.n ?? 3, others = [C.yellow, C.blue, C.pink, C.green].filter((x) => x !== it.col);
+    const w = b.x1 - b.x0, h = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, n = it.n ?? 3, others = [C.yellow, C.blue, C.pink, C.green].filter((x) => x !== (it.col0 ?? it.col)); // (col0: its colour before a shade: the others stay)
     const at = [[-0.22, 0.26, others[0]], [0.24, 0.24, others[1]], [0, 0.18, it.col]];
     const show = n >= 3 ? at : n === 2 ? [at[0], at[2]] : [at[2]];
     g.strokeStyle = '#ffffffcc'; g.lineWidth = Math.max(1, w * 0.02);
     for (const [dx, dy] of show) { g.beginPath(); g.moveTo(cx + dx * w, b.y0 + dy * h + h * 0.14); g.lineTo(cx, b.y1); g.stroke(); }
     for (const [dx, dy, col] of show) { g.fillStyle = P.c(col); ell(g, cx + dx * w, b.y0 + dy * h, w * 0.26, h * 0.15); g.fillStyle = '#ffffff70'; blob(g, cx + dx * w - w * 0.08, b.y0 + dy * h - h * 0.05, w * 0.06); }
+    if (it.det) { const y = b.y0 + 0.18 * h; g.save(); g.beginPath(); g.ellipse(cx, y, w * 0.26, h * 0.15, 0, 0, Math.PI * 2); g.clip(); g.fillStyle = P.c(it.col === C.yellow ? C.white : C.yellow); g.fillRect(cx - w * 0.26, y - h * 0.04, w * 0.52, h * 0.08); g.restore(); } // (a detail: a stripe on the top one)
   },
   bird(g, b, it, P) {
     const w = b.x1 - b.x0, h = b.y1 - b.y0, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, col = P.c(it.col);
@@ -782,6 +832,7 @@ const DRAW = {
     g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, w * 0.5, h * 0.36, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = P.c('#ffffff'); g.beginPath(); g.ellipse(cx, cy, w * 0.18, h * 0.36, 0, 0, Math.PI * 2); g.fill();
     g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, w * 0.06, h * 0.36, 0, 0, Math.PI * 2); g.fill();
+    if (it.det) { g.save(); g.beginPath(); g.ellipse(cx, cy, w * 0.5, h * 0.36, 0, 0, Math.PI * 2); g.clip(); g.fillStyle = P.c('#ffffff'); for (const d of [-1, 1]) { g.beginPath(); g.ellipse(cx + d * w * 0.34, cy, w * 0.06, h * 0.36, 0, 0, Math.PI * 2); g.fill(); } g.restore(); } // (a detail: two stripes more)
     g.fillStyle = P.c('#a0703a'); g.fillRect(cx - w * 0.14, b.y1 - h * 0.13, w * 0.28, h * 0.13);
   },
 };

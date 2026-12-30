@@ -2,17 +2,19 @@
 // (turns: false): two paintings side by side (a phone: each half the board) or one above the other (a tall board). Every
 // game a new painting (spotdiff-pic.js: many places, times of day, things and dinosaurs; the last ten never again) and
 // differences of many kinds (missing, a colour, another thing, a hat, facing the other way, big and small, a number,
-// moved), chosen by his level (the shared rule of the games he plays alone: src/dino/skill.js, the `skill` ladder
-// below): 3 big obvious ones at first, up to 6 with some smaller ones. He taps a difference in EITHER picture (a generous
-// circle round it, at least 64 px across): a ring sparkles round it in both pictures, a chime, the dinosaur at the table
-// cheers, a ring fills in the table's row at the top (how many are left, without numbers). A tap on nothing: a tiny puff
-// where he tapped, nothing else (counted, never shown as a mistake). Stuck (the table's nudge): the place of one
-// difference glows in both pictures. Tapping all over at random finds them too (the circles are generous): the game tells
-// the table's random-tapping rule what it sees (`darts`, #194), so such a game ends in the party but pays no star. The
-// first time (until he has found two: the coach's skill 'spot', #196), after LOOK s of looking without a find, the
-// pointing hand taps gently on one difference ("tap where they differ").
+// moved; on the top rungs a shade and a detail), chosen by his level (the shared rule of the games he plays alone:
+// src/dino/skill.js, the `skill` ladder below): 2 big obvious ones at first, up to 10 small and subtle ones for a
+// grown-up (#194). He taps a difference in EITHER picture (a generous circle round it, at least 64 px across; a little
+// smaller on the top rungs): a ring sparkles round it in both pictures, a chime, the dinosaur at the table cheers, a ring
+// fills in the table's row at the top (how many are left, without numbers). A tap on nothing: a tiny puff where he
+// tapped, nothing else (counted, never shown as a mistake). A burst of them: the pictures rest for a breath with the
+// friend (the calm-down, #194). Stuck (the table's nudge): the place of one difference glows in both pictures. Tapping
+// all over at random finds them too (the circles are generous): the game tells the table's random-tapping rule what it
+// sees (`darts`, #194), so such a game ends in the party but pays no star. The first time (until he has found two: the
+// coach's skill 'spot', #196), after LOOK s of looking without a find, the pointing hand taps gently on one difference
+// ("tap where they differ").
 import { SPECIES_IDS } from '../../dino/species.js';
-import { deal, prepare, drawn, draw, spot, RUNGS, RECENT, ASPECT } from './spotdiff-pic.js';
+import { deal, prepare, drawn, draw, spot, RUNGS, OLD_TO_NEW, RECENT, ASPECT } from './spotdiff-pic.js';
 import { el } from '../../ui/dom.js';
 
 
@@ -29,8 +31,17 @@ function pool(T) {
 // comes less than DART_S after his last tap and lands more than DART_D (of the picture's short side) away from it: a tap
 // that did not look. A child who looks taps seconds apart; one who pats the same wrong spot is not darting.
 const DART_S = 1.5, DART_D = 0.15, DARTS = 3;
+// The calm-down (#194; the play-test-3 review S1: "after 3 misses in 2 s, the pictures 'blink' closed for a breath, as a
+// playful pause and not a punishment"): BURST puffs within BURST_S s, each a try at a new spot (`newSpots`: a child
+// patting the one spot he is sure of is not mashing; a finger smeared over the picture is), and the pictures rest for REST s (they
+// close softly like eyes and breathe; the friend breathes with them, without a sound). Meanwhile a tap does nothing but the table's
+// soft boop (as while the friend's footprint is on its way) and is not his turn (T.busy: the table counts such taps,
+// its "early" sign). Nothing scolds, nothing is counted as a mistake. It never stacks: only puffs after the last rest
+// count towards the next one, which comes COOL s after the last one ended at the earliest.
+const BURST = 3, BURST_S = 2, REST = 1.4, COOL = 3;
 const LOOK = 5; // s of looking without a find before the first-time hand points at one (gently: he may well find it first)
-const WELL_TAPS = 3; // played well (#214): at most this many taps on the pictures per difference he found himself
+const WELL_TAPS = 3; // played well (#214): at most this many tries on the pictures per difference he found himself (tries: below)
+const PAT = 24; // px: a tap this near the first of a run of taps on one spot is the same try (a pat: a fingertip's width)
 let games = 0; // (a number per game: the hand's key is new for every difference of every game)
 /** His darts in a game's taps ([{ t, x, y, o: 'find' | 'bump' | 'puff' }], x and y in a picture's own px; U: its short side). */
 export function darts(taps, U) {
@@ -40,6 +51,33 @@ export function darts(taps, U) {
     if (b.o === 'puff' && b.t - a.t < DART_S && Math.hypot(b.x - a.x, b.y - a.y) > DART_D * U) n++;
   }
   return n;
+}
+
+/**
+ * Which of a game's taps are tries (#194): a tap at a new spot. Not a bump on one found already (the game's answer, the
+ * review of #214 B4), and not a tap on the spot he is patting (within PAT px of the first tap of that run: a child patting
+ * the place he is sure of makes one try). Measured from the run's first tap, not the last, so taps a little apart in a
+ * row (a finger smeared over the picture) are not one try.
+ */
+function newSpots(taps) {
+  let at = null;
+  return taps.map((q) => {
+    if (q.o === 'bump') return false;
+    if (q.o !== 'find' && at && Math.hypot(q.x - at.x, q.y - at.y) <= PAT) return false;
+    at = q.o === 'find' ? null : q;
+    return true;
+  });
+}
+/** His tries in a game's taps (for "played well": WELL_TAPS a difference he found). */
+export const tries = (taps) => newSpots(taps).filter(Boolean).length;
+/** Is the last puff the end of a burst (BURST puffs at new spots within BURST_S s, after the last rest and its COOL s)? */
+function burst(g) {
+  const taps = g.taps, t = taps.at(-1)?.t ?? 0;
+  if (t < g.restEnd + COOL) return false;
+  const tried = newSpots(taps);
+  let n = 0;
+  for (let i = taps.length - 1; i >= 0 && t - taps[i].t <= BURST_S && taps[i].t > g.restEnd; i--) if (taps[i].o === 'puff' && tried[i]) n++;
+  return n >= BURST;
 }
 
 /** A tap on picture p at (x, y) in its own px. */
@@ -60,6 +98,20 @@ function tapAt(T, p, x, y) {
   const puff = el('div', 'sdpuff'); Object.assign(puff.style, { left: `${x}px`, top: `${y}px` });
   g.pics[p].append(puff);
   setTimeout(() => puff.remove(), 700);
+  if (burst(g)) rest(T, g);
+}
+
+/** The calm-down (BURST above): the pictures and the friend rest for a breath; then his turn again. */
+function rest(T, g) {
+  g.rest = true; g.rests++; T.busy = true;
+  for (const p of g.pics) { p.classList.remove('rest'); void p.offsetWidth; p.classList.add('rest'); }
+  T.lookAtHim(); T.actor?.play('breathe', true);
+  T.after(REST, () => {
+    if (T.g !== g || !g.rest) return;
+    g.rest = false; g.restEnd = +T.game.time.toFixed(2);
+    for (const p of g.pics) p.classList.remove('rest');
+    if (!g.over) T.busy = false;
+  });
 }
 
 function found(T, d, friend = false) {
@@ -112,8 +164,16 @@ function handAt(T, d) {
   return { x, y, up: y < Math.min(84, innerHeight * 0.1) };
 }
 
-/** What a blind tap hits at a rung (the share of a picture the hit circles cover; measured on square pictures, the most crowded). */
-export const CHANCE = [0.3, 0.3, 0.35, 0.35, 0.37, 0.37, 0.4];
+/**
+ * The ladder's numbers a rung (#194: rung 0 below the old floor, 1–7 the old rungs 0–6, 8–12 above them): the expected
+ * active seconds (T), the puffs allowed (E), and what a blind tap hits (the share of a picture the hit circles cover;
+ * measured on square pictures, the most crowded: CHANCE is set just above). Starting values: the owner's play tests set
+ * the real ones.
+ */
+export const T_S = [22, 30, 35, 45, 50, 65, 70, 85, 100, 115, 130, 145, 180];
+export const E_N = [2, 3, 3, 4, 4, 5, 5, 6, 7, 7, 8, 8, 10];
+export const CHANCE = [0.25, 0.3, 0.3, 0.35, 0.35, 0.37, 0.37, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4];
+const at = (list, r) => list[Math.max(0, Math.min(list.length - 1, r | 0))];
 
 export default {
   id: 'spotdiff',
@@ -122,15 +182,19 @@ export default {
   // toddler about half a minute; a puff on nothing now and then is part of looking (E), a tap at random is not
   skill: {
     top: RUNGS.length - 1,
-    T: (r) => [30, 35, 45, 50, 65, 70, 85][r] ?? 85,
-    E: (r) => [3, 3, 4, 4, 5, 5, 6][r] ?? 6,
-    chance: (r) => CHANCE[r] ?? 0.4,
+    // the ladder's version (#189 step 6, #194): a level of the first ladder (rungs 0–6, no version) lands on the same
+    // difficulty here (OLD_TO_NEW, dino/skill.js clean), so an old player is not dealt 2 big ones again
+    v: 2, OLD_TO_NEW: { 1: OLD_TO_NEW },
+    T: (r) => at(T_S, r),
+    E: (r) => at(E_N, r),
+    chance: (r) => at(CHANCE, r),
     stuck: 35, // (no find for 35 s of looking: the place of one glows, as after 20 s untouched)
-    pause: (r) => ([30, 35, 45, 50, 65, 70, 85][r] ?? 85) / (RUNGS[r] ?? RUNGS[RUNGS.length - 1]).n, // (s a difference: 10 to 14; the 20 s nudge counts past twice that, #216)
-    // played well (#214): his taps on the pictures per difference he found himself, at most 3 (a child who looks taps the
+    pause: (r) => at(T_S, r) / at(RUNGS, r).n, // (s a difference: 10 to 18; the 20 s nudge counts past twice that, #216)
+    // played well (#214): his tries on the pictures per difference he found himself, at most 3 (a child who looks taps the
     // one he sees, and guesses a place or two first now and then; a slow random tapper needs 6 on average and stays under
-    // 3 in one game in five, pt2/skill.md 2.6)
-    well: (sig, T) => { const n = T?.g?.taps?.filter((t) => t.o !== 'bump').length ?? 0, f = sig.right ?? 0; return { v: f ? n / f : Infinity, ok: f > 0 && n <= WELL_TAPS * f }; }, // (a tap on one found already bumps its ring: the game's answer, no mistake; the review of #214, B4)
+    // 3 in one game in five, pt2/skill.md 2.6). A try: a tap, but patting one spot is one (`tries`, #194: at the new floor
+    // of 2 differences, five pats on one wrong spot and the two found were 3.5 taps a difference)
+    well: (sig, T) => { const g = T?.g, n = g?.taps ? tries(g.taps) : 0, f = sig.right ?? 0; return { v: f ? n / f : Infinity, ok: f > 0 && n <= WELL_TAPS * f }; }, // (a tap on one found already bumps its ring: the game's answer, no mistake; the review of #214, B4. Patting one spot is one try, #194)
     // (his darts: one more sign for the table's "two of"; with a hit rate at chance, the table's own sign, it is random play)
     signs: (T) => { const g = T.g, L = g?.lay; return g && L && darts(g.taps, Math.min(L.W, L.H)) >= DARTS ? ['dart'] : []; },
   },
@@ -161,13 +225,13 @@ export default {
     if (!drawn(scene)) { scene = deal(rung, [], rec.pics, T.rnd); prepare(scene, T.game.icons); } // (a dinosaur not drawn: a painting without any, never a difference he cannot see)
     if (scene.rung != null) T.rung = scene.rung; // (no place had a painting for his rung: the lower one played is the one scored, as the jigsaw's smaller board)
     rec.pics = [...rec.pics, scene.sig].slice(-RECENT);
-    const g = { id: ++games, rec, rung: scene.rung ?? rung, scene, found: 0, misses: 0, nudges: 0, over: false, lay: null, drawn: null, taps: [], look: 0, show: null };
+    const g = { id: ++games, rec, rung: scene.rung ?? rung, scene, found: 0, misses: 0, nudges: 0, over: false, lay: null, drawn: null, taps: [], look: 0, show: null, rest: false, rests: 0, restEnd: -Infinity };
     g.pics = [0, 1].map((k) => {
       const p = el('div', 'sdpic'); p.dataset.p = k;
       p.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         const r = p.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-        T.tap(e, () => { if (T.busy) { if (!T.g?.over) T.game.audio.sfx('boop', { gain: 0.15 }); return; } T.game.coach?.hide('spot'); // (while the friend's footprint is on its way: a soft boop, every tap answers; the third review of #192)
+        T.tap(e, () => { if (T.busy) { const g = T.g; if (g?.rest) g.taps.push({ t: +T.game.time.toFixed(2), x: Math.round(x), y: Math.round(y), o: 'rest' }); if (!g?.over) T.game.audio.sfx('boop', { gain: 0.15 }); return; } T.game.coach?.hide('spot'); // (while the friend's footprint is on its way or the pictures rest: a soft boop, every tap answers; the third review of #192. A tap while they rest is a tap on the pictures for "played well")
         tapAt(T, k, x, y); }); // (a palm finds none: table.js tap(), #193; he taps: the hand goes)
       });
       T.board.append(p);
@@ -232,7 +296,7 @@ export default {
   },
   state: (T) => {
     const g = T.g, L = g.lay, sc = g.scene;
-    return { rung: g.rung, n: sc.diffs.length, found: g.found, misses: g.misses, nudges: g.nudges, over: g.over, side: L?.side, W: L?.W, H: L?.H, darts: L ? darts(g.taps, Math.min(L.W, L.H)) : 0, look: +g.look.toFixed(2),
+    return { rung: g.rung, n: sc.diffs.length, found: g.found, misses: g.misses, nudges: g.nudges, over: g.over, side: L?.side, W: L?.W, H: L?.H, darts: L ? darts(g.taps, Math.min(L.W, L.H)) : 0, look: +g.look.toFixed(2), rest: g.rest, rests: g.rests, hit: sc.hit,
       sig: sc.sig, place: sc.place, time: sc.time, things: sc.things,
       diffs: sc.diffs.map((d) => ({ kind: d.kind, k: sc.items[d.i].k, to: d.alt?.k, d: d.d, small: d.small, side: d.side, found: d.found, ...(L ? spot(d, sc, L.W, L.H) : {}) })) };
   },
@@ -249,6 +313,12 @@ export default {
 .gtable .g-spotdiff .sdhint { opacity: 0; }
 .gtable .g-spotdiff .sdhint.wiggle { animation: sdglow 2.4s ease-in-out; }
 @keyframes sdglow { 0%, 100% { opacity: 0; transform: scale(.8); } 20%, 60% { opacity: 1; transform: scale(1.05); box-shadow: 0 0 26px 12px #fff9, inset 0 0 20px 8px #fff9; } 40%, 80% { opacity: .5; transform: scale(.95); box-shadow: 0 0 14px 6px #fff7; } }
+.gtable .g-spotdiff .sdpic.rest { animation: sdbreath 1.4s ease-in-out; }
+.gtable .g-spotdiff .sdpic.rest::before, .gtable .g-spotdiff .sdpic.rest::after { content: ''; position: absolute; left: 0; right: 0; height: 50%; z-index: 2; pointer-events: none; background: linear-gradient(#fff6e8, #fff6e8b0); animation: sdlid 1.4s ease-in-out forwards; }
+.gtable .g-spotdiff .sdpic.rest::before { top: 0; transform-origin: top; }
+.gtable .g-spotdiff .sdpic.rest::after { bottom: 0; transform-origin: bottom; background: linear-gradient(#fff6e8b0, #fff6e8); }
+@keyframes sdlid { 0% { transform: scaleY(0); opacity: 0; } 35%, 65% { transform: scaleY(.9); opacity: .85; } 100% { transform: scaleY(0); opacity: 0; } }
+@keyframes sdbreath { 0%, 100% { transform: none; } 50% { transform: scale(.97); } }
 .gtable .g-spotdiff .sdpuff { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #ffffffcc; pointer-events: none; animation: sdpuff .6s ease-out forwards; }
 @keyframes sdpuff { 0% { transform: scale(.3); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
 `,

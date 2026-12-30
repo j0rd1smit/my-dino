@@ -448,6 +448,16 @@ export const EMOTES = {
     tick(a, u) { const P = a.model.pose, on = bump(u, 0, 1); P.squash = -0.06 * on; P.crouch = 0.1 * on; P.lidU = 0.45 * on; P.brow = -0.3 * on; P.jaw = 0.1 * on; },
   },
 
+  breathe: { // spot the difference's calm-down (#194): with the pictures, a slow breath in … and out (a little cloud), eyes softly shut; no sound (never one that sounds like failing)
+    dur: 1.4,
+    start(a) { a._ph = 0; },
+    tick(a, u) {
+      const P = a.model.pose, inn = bump(u, 0, 0.55), out = bump(u, 0.5, 1);
+      if (a._ph === 0 && u > 0.55) { a._ph = 1; a.game.fx.puff(a.mouthPos(), 2, 0xeef4ff, 0.25); }
+      P.squash = 0.05 * inn - 0.03 * out; P.crouch = 0.06 * out; P.lidU = 0.55 * Math.max(inn, out); P.brow = 0.2 * inn; P.jaw = 0.08 * out; P.tailWag = 0.3;
+    },
+  },
+
   foiled: { // he blocked its line: "oh!" … a comic hmpf and a double shake of the head … a nod for him ("good one")
     dur: 1.3,
     start(a) { a._ph = 0; },

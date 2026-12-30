@@ -61,9 +61,13 @@ const findOne = (H) => { const d = lab(H.T).diffs.find((q) => !q.found); return 
 const findOther = (H) => { const d = lab(H.T).diffs.filter((q) => !q.found).at(-1); return d ? at(H, 1, d.x, d.y) : false; };
 const xPress = (H) => H.G.hud.xPress();
 const lvOf = (G, k) => G.save.games.lv?.[k] ?? null;
-/** Spot the difference started at `rung` (his record sure there; rec: a record of its own instead). */
+// (spot the difference's ladder grew below and above in #194: its rungs 1–7 are the old 0–6, so the cases here moved one
+// rung up and play the same paintings with the same numbers. Its records carry the ladder's version, else they are read
+// as the old ladder's and mapped)
+const SPOT_V = (await import(new URL('../../src/scenes/games/spotdiff.js', import.meta.url).href)).default.skill.v;
+/** Spot the difference started at `rung` (his record sure there; rec: a record of its own instead; of this ladder). */
 async function spot(seed, rung, rec = null) {
-  const H = await labTable(seed, { lv: { spotdiff: rec ?? sure(rung) } });
+  const H = await labTable(seed, { lv: { spotdiff: { v: SPOT_V, ...(rec ?? sure(rung)) } } });
   if (!H) return null;
   H.G.save.games.stars = null;
   H.T.start('spotdiff');
@@ -75,7 +79,7 @@ if (on('ended')) {
   const rows = { wrong: [], bored: [], sweep: [], night: [], stuck: [], stuck1: [], hinted: [], unseen: [], tired: [], back: [] };
   for (const seed of SEEDS) {
     // the wrong game: a puff and the ✕ within a few seconds
-    let H = await spot(seed, 2);
+    let H = await spot(seed, 3);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       H.step(2); at(H, 0, ...free(H.T)); H.step(1.5); xPress(H);
@@ -83,7 +87,7 @@ if (on('ended')) {
       rows.wrong.push({ seed, ok: s?.how === 'wrong' && s.left === 'x' && lv.lv === lv0.lv && lv.sd === lv0.sd, how: s?.how, t: s?.t, acts: s?.acts, lv0: lv0.lv, lv: lv?.lv });
     } else rows.wrong.push({ seed, ok: false, missing: 'game' });
     // bored: two found, 7 s apart, a few seconds more, then the ✕ (not stuck: no hint, a find 7 s ago)
-    H = await spot(seed, 4);
+    H = await spot(seed, 5);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       for (let k = 0; k < 2; k++) { H.step(7); findOne(H); }
@@ -93,7 +97,7 @@ if (on('ended')) {
     } else rows.bored.push({ seed, ok: false, missing: 'game' });
     // called away: one found, then nobody touches it until it is put away (the nudges and the friend's step meanwhile
     // were for nobody: no hints); and the night in the middle of a game
-    H = await spot(seed, 2);
+    H = await spot(seed, 3);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       H.step(3); findOne(H);
@@ -101,7 +105,7 @@ if (on('ended')) {
       const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
       rows.sweep.push({ seed, ok: s?.left === 'sweep' && s.how === 'away' && s.hints === 0 && lv.lv === lv0.lv, how: s?.how, left: s?.left, hints: s?.hints, helped: s?.helped, lv0: lv0.lv, lv: lv?.lv });
     } else rows.sweep.push({ seed, ok: false, missing: 'game' });
-    H = await spot(seed, 2);
+    H = await spot(seed, 3);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       H.step(3); at(H, 0, ...free(H.T)); H.step(3); at(H, 0, ...free(H.T, 3)); H.step(3); at(H, 0, ...free(H.T, 6)); H.step(8); // (three puffs: stuck, as far as the rule can see)
@@ -110,8 +114,8 @@ if (on('ended')) {
       rows.night.push({ seed, ok: s?.left === 'night' && s.how === 'away' && lv.lv === lv0.lv, how: s?.how, left: s?.left, lv0: lv0.lv, lv: lv?.lv });
     } else rows.night.push({ seed, ok: false, missing: 'game' });
     // bored, a pause he never came back from: two found, then 25 s untouched (the nudge came at 20 s and its pause counts at
-    // rung 2), then the ✕: the nudge was for nobody, so he was not stuck (the review of #216, T5): his level stays
-    H = await spot(seed, 2);
+    // rung 3), then the ✕: the nudge was for nobody, so he was not stuck (the review of #216, T5): his level stays
+    H = await spot(seed, 3);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       H.step(3); findOne(H); H.step(3); findOne(H); H.step(25);
@@ -123,7 +127,7 @@ if (on('ended')) {
     // away and back without a step: two found, 100 s untouched (the nudges, the friend finds one with him at 80 s), one
     // touch on the board, then the ✕: the hints of the stretch never had a step of his after them, so they are dropped
     // (P6): three of four done, not stuck: tired, his level stays (before: struggled, a step down)
-    H = await spot(seed, 2);
+    H = await spot(seed, 3);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       H.step(3); findOne(H); H.step(3); findOne(H); H.step(100);
@@ -134,17 +138,17 @@ if (on('ended')) {
     } else rows.back.push({ seed, ok: false, missing: 'game' });
     // tired: three of four found (a find every 4 s), then the ✕: not stuck, near the end: his level stays, but the next
     // games are not longer than this one for a while (the cap)
-    H = await spot(seed, 2);
+    H = await spot(seed, 3);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') }, n = lab(H.T).diffs.length;
       for (let k = 0; k < 3; k++) { H.step(4); findOne(H); }
       H.step(2); xPress(H);
       const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
-      rows.tired.push({ seed, ok: n === 4 && s?.how === 'tired' && lv.lv === lv0.lv && lv.cap === 2, n, how: s?.how, progress: s?.progress, lv0: lv0.lv, lv: lv?.lv, cap: lv?.cap });
+      rows.tired.push({ seed, ok: n === 4 && s?.how === 'tired' && lv.lv === lv0.lv && lv.cap === 3, n, how: s?.how, progress: s?.progress, lv0: lv0.lv, lv: lv?.lv, cap: lv?.cap });
     } else rows.tired.push({ seed, ok: false, missing: 'game' });
     // struggled with no step at all: he keeps touching the board (beside the pictures) for a minute, finds nothing, the
     // hints come (35 s, 50 s), and he leaves: too hard, a step down, though he made fewer than two steps
-    H = await spot(seed, 2);
+    H = await spot(seed, 3);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       for (let k = 0; k < 13; k++) { beside(H); H.step(5); }
@@ -154,7 +158,7 @@ if (on('ended')) {
     } else rows.stuck.push({ seed, ok: false, missing: 'game' });
     // the same without a hint yet: a puff, then half a minute of touching the board with nothing found (stuck: no right
     // for 30 s), and the ✕ at 33 s, before the first hint at 35 s: one step, a long try, stuck: down
-    H = await spot(seed, 2);
+    H = await spot(seed, 3);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       H.step(1); at(H, 0, ...free(H.T)); for (let k = 0; k < 8; k++) { H.step(4); beside(H); } H.step(1);
@@ -162,9 +166,9 @@ if (on('ended')) {
       const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
       rows.stuck1.push({ seed, ok: s?.how === 'struggled' && s.acts === 1 && s.hints === 0 && s.struggle && s.active >= 30 && lv.lv < lv0.lv - 0.1, how: s?.how, acts: s?.acts, hints: s?.hints, struggle: s?.struggle, active: s?.active, lv0: lv0.lv, lv: lv?.lv });
     } else rows.stuck1.push({ seed, ok: false, missing: 'game' });
-    // a long try with a hint and little done, not stuck at the end: at rung 4 (5 differences, 65 s expected) the first
+    // a long try with a hint and little done, not stuck at the end: at rung 5 (5 differences, 65 s expected) the first
     // hint at 35 s, two found after it (40 s, 48 s), then the ✕ at 72 s: two of five in over a minute, with a hint: down
-    H = await spot(seed, 4);
+    H = await spot(seed, 5);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       for (let k = 0; k < 8; k++) { beside(H); H.step(4.5); } H.until(() => (H.T._sig?.hints ?? 0) >= 1, 8);
@@ -186,13 +190,13 @@ if (on('ended')) {
   check('how a game ended (#216): struggled before the first hint (a puff, half a minute of touching the board, nothing found, then the ✕): a step down, though he made one step', rows.stuck1.every((r) => r.ok), show(rows.stuck1));
 }
 
-// ------------------------------------------------------------------ 2. the pause rule (#216): spot the difference at its top rung
-// (a difference is about 14 s at rung 6: the 20 s nudge comes, lighting the first difference still to find; it counts past
+// ------------------------------------------------------------------ 2. the pause rule (#216): spot the difference at rung 7
+// (6 differences, the top until #194: a difference is about 14 s there: the 20 s nudge comes, lighting the first difference still to find; it counts past
 // 28 s of his pause, or when his next find is the one it lit (he took it: the review's B1); a find of another drops it)
 if (on('pause')) {
   const rows = [];
   for (const seed of SEEDS) for (const [how, wait] of [['other', 24], ['other', 31], ['lit', 22]]) {
-    const H = await spot(seed, 6);
+    const H = await spot(seed, 7);
     if (!H) { rows.push({ seed, how, wait, ok: false, missing: 'game' }); continue; }
     const lv0 = lvOf(H.G, 'spotdiff').lv;
     let nudges = 0;
@@ -207,12 +211,12 @@ if (on('pause')) {
     const ok = how === 'other' && wait < 28 ? s?.done && nudges >= 5 && s.hints === 0 && s.y > 0 && lv > lv0 && paid : s?.done && s.hints >= 5 && s.y <= 0 && lv <= lv0 && paid;
     rows.push({ seed, how, wait, ok, nudges, hints: s?.hints, y: s?.y, t: s?.t, lv0, lv: r2(lv), paid });
   }
-  check('the pause rule (#216): at spot the difference\'s top rung the 20 s nudge lights a difference; looking 24 s and finding another is no hint (his level goes up); 31 s is (past twice a difference\'s 14 s); 22 s and finding the lit one took the hint (the review\'s B1; never up)', rows.every((r) => r.ok), show(rows));
+  check('the pause rule (#216): at spot the difference\'s rung 7 (6 differences) the 20 s nudge lights a difference; looking 24 s and finding another is no hint (his level goes up); 31 s is (past twice a difference\'s 14 s); 22 s and finding the lit one took the hint (the review\'s B1; never up)', rows.every((r) => r.ok), show(rows));
   // one long look among quick finds: 24 s then another found (the nudge dropped), 31 s (it counts), then a find every 3 s:
   // one hint, not two (a hint dropped by his step never comes back at the next long pause)
   const one = [];
   for (const seed of SEEDS) {
-    const H = await spot(seed, 6);
+    const H = await spot(seed, 7);
     if (!H) { one.push({ seed, ok: false, missing: 'game' }); continue; }
     H.step(24); findOther(H); H.step(0.5); H.step(31); findOther(H);
     for (let k = 0; k < 6 && !H.T.g?.over; k++) { H.step(3); findOne(H); }
@@ -226,7 +230,7 @@ if (on('pause')) {
   // "any other step drops it"; the tests' review of #216, A1: nothing checked it)
   const puff = [];
   for (const seed of SEEDS) {
-    const H = await spot(seed, 6);
+    const H = await spot(seed, 7);
     if (!H) { puff.push({ seed, ok: false, missing: 'game' }); continue; }
     H.step(22); const nudged = H.T.g.nudges, pend = H.T._sig?.pend.length;
     at(H, 0, ...free(H.T)); H.step(1); findOne(H);
@@ -240,7 +244,7 @@ if (on('pause')) {
   // three after it: not stuck when he left, so not "struggled" (the review of #216, B5)
   const after = [];
   for (const seed of SEEDS) {
-    const H = await spot(seed, 6);
+    const H = await spot(seed, 7);
     if (!H) { after.push({ seed, ok: false, missing: 'game' }); continue; }
     const lv0 = lvOf(H.G, 'spotdiff').lv;
     H.step(31); findOne(H);
@@ -258,9 +262,9 @@ if (on('friend')) {
   for (const seed of SEEDS) {
     // untouched until the friend finds one with him (the ladder's last rung, 80 s), then he finds the rest quickly: it is
     // his game (the party, the star: played well), and not too hard (he was not stuck: never touched, then quick), so his
-    // level does not move. His record at 2.4 (rung 2): a rule that read it as finished with its hints would move him down
+    // level does not move. His record at 3.4 (rung 3): a rule that read it as finished with its hints would move him down
     // towards 2, one that let it count as his own up (#211 1c, #219 1b)
-    let H = await spot(seed, 2, { lv: 2.4, sd: 0.8, last: 2, ys: [], n: 9 });
+    let H = await spot(seed, 3, { lv: 3.4, sd: 0.8, last: 3, ys: [], n: 9 });
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       H.until(() => H.T.g?.found >= 1, 100);
@@ -268,11 +272,11 @@ if (on('friend')) {
       H.step(1); for (let k = 0; k < 6 && !H.T.g?.over; k++) { findOne(H); H.step(1.2); }
       H.until(() => phase(H.T) === 'menu', 20);
       const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
-      helped.push({ seed, how0: 'clean', ok: byFriend && s?.rung === 2 && s?.done && s.helped && s.how === 'helped' && s.hints >= 3 && s.y === 0 && lv.lv === lv0.lv && H.G.save.games.stars === 2, byFriend, how: s?.how, hints: s?.hints, y: s?.y, lv0: lv0.lv, lv: lv?.lv, stars: H.G.save.games.stars });
+      helped.push({ seed, how0: 'clean', ok: byFriend && s?.rung === 3 && s?.done && s.helped && s.how === 'helped' && s.hints >= 3 && s.y === 0 && lv.lv === lv0.lv && H.G.save.games.stars === 2, byFriend, how: s?.how, hints: s?.hints, y: s?.y, lv0: lv0.lv, lv: lv?.lv, stars: H.G.save.games.stars });
     } else helped.push({ seed, how0: 'clean', ok: false, missing: 'game' });
     // stuck a minute and a half (touching the board, finding nothing, the hints), the friend finds one with him, then he
     // finds the rest: the party and the star (one tap a find), but the struggle before the step moves him down (#219 1b)
-    H = await spot(seed, 2);
+    H = await spot(seed, 3);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       for (let k = 0; k < 40 && !(H.T.g?.found >= 1); k++) { beside(H); H.step(4); }
@@ -284,7 +288,7 @@ if (on('friend')) {
     } else helped.push({ seed, how0: 'stuck', ok: false, missing: 'game' });
     // two found, then away (untouched until the friend finds one with him), then back to find the rest quickly: the hints
     // and the step came while he was not there, so he was not stuck at it: helped, nothing moves (#219 1b, B2)
-    H = await spot(seed, 2);
+    H = await spot(seed, 3);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       H.step(3); findOne(H); H.step(3); findOne(H);
@@ -298,7 +302,7 @@ if (on('friend')) {
     // the same, later and longer: two of five found in 26 s, touching the board until 34 s, then away; the friend finds one
     // with him (its hints came while he was gone: none counts at its step, so not "too hard" then, though the try was long
     // and under half done), and back he finds the rest: helped, nothing moves (the reviews of #216: B2, the tests' A2)
-    H = await spot(seed, 4);
+    H = await spot(seed, 5);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') }, n = lab(H.T).diffs.length;
       H.step(12); findOne(H); H.step(14); findOne(H);
@@ -312,7 +316,7 @@ if (on('friend')) {
     } else helped.push({ seed, how0: 'away4', ok: false, missing: 'game' });
     // all but one found quickly, then away: the friend's step finds the last one at 80 s and the game ends while he is
     // away: the hints of that stretch were for nobody, so not stuck: helped, nothing moves (P1; before: struggled)
-    for (const rung of [0, 2]) {
+    for (const rung of [0, 3]) {
       H = await spot(seed, rung, { lv: rung + 0.4, sd: 0.8, last: rung, ys: [], n: 9 });
       if (!H) { helped.push({ seed, how0: `gone${rung}`, ok: false, missing: 'game' }); continue; }
       const lv0 = { ...lvOf(H.G, 'spotdiff') }, n = lab(H.T).diffs.length;
@@ -321,7 +325,8 @@ if (on('friend')) {
       const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
       helped.push({ seed, how0: `gone${rung}`, ok: s?.done && s.helped && s.left === 'finished' && s.hints === 0 && s.how === 'helped' && lv.lv === lv0.lv, how: s?.how, hints: s?.hints, struggle: s?.struggle, lv0: lv0.lv, lv: lv?.lv });
     }
-    // all found cleanly and the ✕ during the last cheer: a finished game played well, its star paid, his level moved
+    // all found cleanly and the ✕ during the last cheer: a finished game played well, its star paid, his level moved (on
+    // the bottom rung, two big ones, #194)
     H = await spot(seed, 0);
     if (H) {
       const lv0 = lvOf(H.G, 'spotdiff').lv;
@@ -332,7 +337,7 @@ if (on('friend')) {
       fin.push({ seed, ok: over && s?.done && s.left === 'x' && s.good && H.G.save.games.stars === 2 && lv > lv0 && H.G.save.games.spotdiff?.played === 1, over, done: s?.done, good: s?.good, stars: H.G.save.games.stars, lv0, lv: r2(lv) });
     } else fin.push({ seed, ok: false, missing: 'game' });
     // the same with 4 taps a difference (three puffs first): finished, but not played well: no star
-    H = await spot(seed, 0);
+    H = await spot(seed, 1);
     if (H) {
       for (let k = 0; k < 6 && !H.T.g?.over; k++) { for (let j = 0; j < 3; j++) { H.step(2.5); at(H, 0, ...free(H.T, j * 4 + k)); } H.step(2.5); findOne(H); }
       H.step(0.5); const over = !!H.T.g?.over && phase(H.T) === 'spotdiff';
@@ -351,11 +356,11 @@ if (on('spot')) {
   // spot the difference: a slow random tapper (a tap every 2 to 3 s anywhere on either picture: no darts, so not "random"
   // by the table's signs) never moves up; the star only in a game where luck kept him at 3 taps a difference or fewer
   const sd = [];
-  for (const seed of SEEDS) for (const rung of [0, 4]) {
+  for (const seed of SEEDS) for (const rung of [1, 5]) {
     const H = await spot(seed, rung);
     if (!H) { sd.push({ seed, rung, ok: false, missing: 'game' }); continue; }
     const L = lab(H.T), lv0 = lvOf(H.G, 'spotdiff').lv, t0 = H.G.time;
-    let z = 11 + seed * 7919 + rung * 13; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    let z = 11 + seed * 7919 + (rung - 1) * 13; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
     while (phase(H.T) === 'spotdiff' && !H.T.g?.over && H.G.time - t0 < 200) { at(H, rnd() < 0.5 ? 0 : 1, rnd() * L.W, rnd() * L.H); H.step(2 + rnd()); }
     H.until(() => phase(H.T) === 'menu', 20);
     const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff').lv, paid = H.G.save.games.stars === 2;
@@ -364,11 +369,11 @@ if (on('spot')) {
   // a fast random tapper (a tap every 0.3 to 0.6 s anywhere: darts, so random by the table's signs): the party, no star,
   // never up
   const fast = [];
-  for (const seed of SEEDS) for (const rung of [0, 4]) {
+  for (const seed of SEEDS) for (const rung of [1, 5]) {
     const H = await spot(seed, rung);
     if (!H) { fast.push({ seed, rung, ok: false, missing: 'game' }); continue; }
     const L = lab(H.T), lv0 = lvOf(H.G, 'spotdiff').lv, t0 = H.G.time;
-    let z = 29 + seed * 7919 + rung * 13; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+    let z = 29 + seed * 7919 + (rung - 1) * 13; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
     while (phase(H.T) === 'spotdiff' && !H.T.g?.over && H.G.time - t0 < 200) { at(H, rnd() < 0.5 ? 0 : 1, rnd() * L.W, rnd() * L.H); H.step(0.3 + 0.3 * rnd()); }
     H.until(() => phase(H.T) === 'menu', 20);
     const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff').lv;
@@ -379,7 +384,7 @@ if (on('spot')) {
   // one tap a find, played well, the star (the review of #214, B4: the bumps counted as taps, 4 a find, no star)
   const bump = [];
   for (const seed of SEEDS) {
-    const H = await spot(seed, 4);
+    const H = await spot(seed, 5);
     if (!H) { bump.push({ seed, ok: false, missing: 'game' }); continue; }
     let bumps = 0;
     for (let k = 0; k < 8 && !H.T.g?.over; k++) {
@@ -404,7 +409,7 @@ if (on('spot')) {
 if (on('quit')) {
   const rows = [];
   for (const seed of SEEDS) {
-    const rec = { lv: 4.4, sd: 0.5, last: 4, ys: [], n: 9 }, lvs = [], hows = [], ts = [];
+    const rec = { lv: 5.4, sd: 0.5, last: 5, ys: [], n: 9, v: SPOT_V }, lvs = [], hows = [], ts = [];
     for (let k = 0; k < 3; k++) {
       const H = await spot(seed + 10 * k, null, rec);
       if (!H) break;
@@ -414,12 +419,12 @@ if (on('quit')) {
       const s = H.T.lastSig;
       hows.push(s?.how); ts.push(s?.t); Object.assign(rec, lvOf(H.G, 'spotdiff')); lvs.push(r2(rec.lv));
     }
-    // (a find and one or two puffs are within what rung 4 allows for the found one and the one he is on (5 × 2/5): the
+    // (a find and one or two puffs are within what rung 5 allows for the found one and the one he is on (5 × 2/5): the
     // first is bored, but it marks the rung; the second and the third are the second in a row at that rung: struggled)
-    rows.push({ seed, ok: lvs.length === 3 && hows.join() === 'bored,struggled,struggled' && ts.every((t) => t >= 12 && t <= 20) && lvs[2] <= 4.4 - 0.5, hows, ts, lvs });
+    rows.push({ seed, ok: lvs.length === 3 && hows.join() === 'bored,struggled,struggled' && ts.every((t) => t >= 12 && t <= 20) && lvs[2] <= 5.4 - 0.5, hows, ts, lvs });
     // within 10 s (4.5 s): a find and a puff, or two puffs, then the ✕: the wrong game, nothing moves
     for (const how of ['find,puff', 'puff,puff']) {
-      const H = await spot(seed, 2);
+      const H = await spot(seed, 3);
       if (!H) { rows.push({ seed, how, ok: false, missing: 'game' }); continue; }
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       H.step(1.5); if (how === 'find,puff') findOne(H); else at(H, 0, ...free(H.T, 1));
@@ -428,7 +433,7 @@ if (on('quit')) {
       rows.push({ seed, how, ok: s?.how === 'wrong' && s.t < 10 && s.quit && lv.lv === lv0.lv && lv.sd === lv0.sd, got: s?.how, t: s?.t, quit: s?.quit, lv0: lv0.lv, lv: lv?.lv });
     }
     // doing well: a find every 3 s, all but one found, a puff, the ✕ 3 s later: tired (his level stays), not too hard
-    for (const rung of [2, 4]) {
+    for (const rung of [3, 5]) {
       const H = await spot(seed, rung);
       if (!H) { rows.push({ seed, how: `well${rung}`, ok: false, missing: 'game' }); continue; }
       const lv0 = { ...lvOf(H.G, 'spotdiff') }, n = lab(H.T).diffs.length;
@@ -440,7 +445,7 @@ if (on('quit')) {
     // not him: a puff, then a find (he played on), the ✕ 3 s later; or a puff and the ✕ 11 s later (more than QUIT):
     // not stuck, bored, his level stays
     for (const how of ['on', 'later']) {
-      const H = await spot(seed, 4);
+      const H = await spot(seed, 5);
       if (!H) { rows.push({ seed, how, ok: false, missing: 'game' }); continue; }
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
       H.step(3); findOne(H); H.step(2); at(H, 0, ...free(H.T));
@@ -453,7 +458,7 @@ if (on('quit')) {
   // one slip is tired, a pattern too hard (the back-to-back rule, skill.js tooHard): the well game above twice in a row,
   // its record carried as a reload carries it (JSON, the save's cleaner, the table's own): the second one is too hard and
   // his level comes down; with a finished game between them both are tired (back to back only); the wrong game or one he
-  // was called away from between them says nothing (the first one's sign stays); a save whose record says quit: 4 (the
+  // was called away from between them says nothing (the first one's sign stays); a save whose record says quit: 5 (the
   // rung) today makes the first well game the second of the pattern; another rung, yesterday, or an odd value do not
   const twice = [];
   const well = (H) => { const n = lab(H.T).diffs.length; for (let k = 0; k < n - 1; k++) { H.step(3); findOne(H); } H.step(2); at(H, 0, ...free(H.T)); H.step(3); xPress(H); };
@@ -461,11 +466,11 @@ if (on('quit')) {
   const wrong = (H) => { H.step(1.5); at(H, 0, ...free(H.T, 1)); H.step(1.5); at(H, 0, ...free(H.T)); H.step(1.5); xPress(H); };
   const away = (H) => { H.step(3); findOne(H); H.until(() => phase(H.T) === 'menu', 200); };
   const want = { 'well,well': ['tired', 'struggled'], 'well,clean,well': ['tired', 'finished', 'tired'], 'well,wrong,well': ['tired', 'wrong', 'struggled'], 'well,away,well': ['tired', 'away', 'struggled'],
-    '4:well': ['struggled'], '3:well': ['tired'], 'yday:well': ['tired'], 'true:well': ['tired'], 'yes:well': ['tired'] };
+    '5:well': ['struggled'], '4:well': ['tired'], 'yday:well': ['tired'], 'true:well': ['tired'], 'yes:well': ['tired'] };
   for (const seed of SEEDS) for (const [seq, exp] of Object.entries(want)) {
     const [odd, games] = seq.includes(':') ? seq.split(':') : [null, seq];
     const day = SK.today();
-    let rec = { ...sure(4), ...(odd ? { day: odd === 'yday' ? day - 1 : day, quit: { 4: 4, 3: 3, yday: 4, true: true }[odd] ?? odd } : {}) };
+    let rec = { ...sure(5), ...(odd ? { day: odd === 'yday' ? day - 1 : day, quit: { 5: 5, 4: 4, yday: 5, true: true }[odd] ?? odd } : {}) };
     const hows = [], quits = [], lvs = [r2(rec.lv)];
     for (const [k, g] of games.split(',').entries()) {
       const H = await spot(seed + 10 * k, null, rec);
@@ -476,7 +481,7 @@ if (on('quit')) {
       hows.push(s?.how); quits.push(rec.quit); lvs.push(r2(rec.lv));
     }
     const down = hows.map((h, i) => (h === 'struggled' ? lvs[i + 1] < lvs[i] - 0.3 : lvs[i + 1] >= lvs[i] - 0.1 - 1e-9)); // (0.1: a day away's warm-up, yday)
-    twice.push({ seed, seq, ok: hows.join() === exp.join() && down.every(Boolean) && quits.at(-1) === 4, hows, quits, lvs });
+    twice.push({ seed, seq, ok: hows.join() === exp.join() && down.every(Boolean) && quits.at(-1) === 5, hows, quits, lvs });
   }
   check('one slip is tired, a pattern too hard (the back-to-back rule, #216): the well game with a puff at the end twice in a row (the record carried as a reload carries it): tired, then too hard and his level lower; with a finished game between: tired, finished, tired; with the wrong game or one he was called away from between: its sign stays (too hard); a saved quit at this rung today counts, at another rung, yesterday or an odd value (true, \'yes\') not',
     twice.every((r) => r.ok), show(twice));
@@ -515,7 +520,7 @@ if (on('slip')) {
   }
   check('not doing well (the review of 858cfa6): in who is it, the jigsaw, spot the difference, copy the song and hide and seek, at every rung, one right step then one slip and the ✕: never "too hard"; one mistake more than the game allows for those two steps: too hard',
     table.every((r) => r.ok), show(table));
-  // the real games. Spot the difference at rung 2 (E 4, four differences): one found, then one or two puffs (the two
+  // the real games. Spot the difference at rung 3 (E 4, four differences): one found, then one or two puffs (the two
   // steps allow 2): bored; none found and two puffs (the first step allows 1): struggled; one puff his only step after
   // 11 s: the wrong game (the owner's "before his first real step", #216). Copy the song at rung 3 (E 3, a tune a step):
   // in the first tune a right note and one miss: bored, two misses: struggled; in the second tune two misses: bored (two
@@ -527,7 +532,7 @@ if (on('slip')) {
   for (const seed of SEEDS) {
     for (const [f, p] of [[1, 1], [1, 2], [0, 2]]) {
       const how = `spot ${f} found, ${p} puffs`;
-      const H = await spot(seed, 2);
+      const H = await spot(seed, 3);
       if (!H) { rows.push({ seed, how, ok: false, missing: 'game' }); continue; }
       const lv0 = { ...lvOf(H.G, 'spotdiff') }, n = lab(H.T).diffs.length, E = H.T.plugin.skill.E(H.T.rung), over = p > E * Math.min(1, (f + 1) / n);
       if (f) { H.step(5); findOne(H); } else H.step(2);
@@ -538,7 +543,7 @@ if (on('slip')) {
         s.how === (over ? 'struggled' : 'bored') && (over ? lv.lv < lv0.lv : lv.lv === lv0.lv));
     }
     {
-      const H = await spot(seed, 2);
+      const H = await spot(seed, 3);
       if (!H) { rows.push({ seed, how: 'one tap', ok: false, missing: 'game' }); } else {
         const lv0 = { ...lvOf(H.G, 'spotdiff') };
         H.step(11); at(H, 0, ...free(H.T)); H.step(1.5); xPress(H);
@@ -580,7 +585,7 @@ if (on('slip')) {
         [k?.done, k?.quit, k?.err === 3, s?.rung === k?.rung, s?.quit, s?.err === 1, r2(s?.progress) === 0.67], rec.quit == null && !s.quitBefore && s.how === 'tired' && lv === rec.lv);
     }
   }
-  check('not doing well, in the real games (the reviews of 537a271 and 858cfa6): spot the difference at rung 2, one found and one or two puffs, the ✕: bored; none found and two puffs: struggled; one puff his only step after 11 s: the wrong game. Copy the song at rung 3: a right note and one miss in the first tune: bored, two: struggled; two misses in the second tune: bored; its kind end (the third miss) sets no quit sign, so a good game after it at the same rung with one slip at two thirds is tired',
+  check('not doing well, in the real games (the reviews of 537a271 and 858cfa6): spot the difference at rung 3, one found and one or two puffs, the ✕: bored; none found and two puffs: struggled; one puff his only step after 11 s: the wrong game. Copy the song at rung 3: a right note and one miss in the first tune: bored, two: struggled; two misses in the second tune: bored; its kind end (the third miss) sets no quit sign, so a good game after it at the same rung with one slip at two thirds is tired',
     rows.every((r) => r.ok), show(rows));
 }
 if (on('song')) {

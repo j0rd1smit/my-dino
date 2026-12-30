@@ -271,6 +271,24 @@ for (const file of files) {
     `an old level does not land on its rung of the longer ladder: ${JSON.stringify({ a, b, c, kept, newer, plain, fresh })}`);
 }
 
+// spot the difference's longer ladder (#194, levels.md 3.3): its rungs 1–7 are the old 0–6, so an old record (no version)
+// keeps its difficulty: a level of 3.4 (four differences, one may be small) plays rung 4.4's, its last rung, cap and quit
+// one up; a level past the old top stays as far past it; one from this ladder (v 2: a park saved after #194, or a link
+// from it) is not mapped again; a new record starts at the bottom (two big ones) and says its version; the transfer link
+// carries a v-2 level with its version, so it arrives on the same rung
+{
+  const SK = await import(resolve(root, 'src/dino/skill.js'));
+  const SD = (await import(resolve(root, 'src/scenes/games/spotdiff.js'))).default.skill;
+  const old = SK.clean({ lv: 3.4, sd: 0.6, last: 3, cap: 2, quit: 3, n: 12, ys: [0.2] }, 0, SD), top = SK.clean({ lv: 6.4, last: 6 }, 0, SD), low = SK.clean({ lv: 0, last: 0 }, 0, SD);
+  const now = SK.clean({ lv: 3.4, last: 3, v: 2 }, 0, SD), fresh = SK.clean(null, 0, SD);
+  const as = (games) => sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 90 }], games: { mark: 'egg', ...games } });
+  const sent = as({ lv: { spotdiff: { lv: 5.2, sd: 0.6, last: 5, v: 2 } } }), arrived = await decodeSave(await encodeSave(sent)), back = SK.clean(arrived.games?.lv?.spotdiff, 0, SD);
+  const before = as({ lv: { spotdiff: { lv: 5.2, sd: 0.6, last: 5 } } }), arrivedOld = SK.clean((await decodeSave(await encodeSave(before))).games?.lv?.spotdiff, 0, SD);
+  check(SD.v === 2 && old.lv === 4.4 && old.last === 4 && old.cap === 3 && old.quit === 4 && old.v === 2 && old.n === 12 && top.lv === 7.4 && top.last === 7 && low.lv === 1 && low.last === 1
+    && now.lv === 3.4 && now.last === 3 && fresh.lv === 0 && fresh.v === 2 && back.lv === 5 && back.v === 2 && arrived.games?.lv?.spotdiff?.v === 2 && arrivedOld.lv === 6 && arrivedOld.v === 2,
+    `spot the difference: an old level does not keep its difficulty on the longer ladder: ${JSON.stringify({ old, top, low, now, fresh, back, arrivedOld })}`);
+}
+
 // the later sights (#109): which have arrived (known ids only, once each, in their order) and when the last came are kept and
 // travel with a link; a park from before has none, and its clock starts at its own play time (not at 0: no flood of arrivals)
 {
