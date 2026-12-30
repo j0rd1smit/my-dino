@@ -1311,11 +1311,11 @@ export class Hud {
   /** The ✕ was pressed: back to the park. */
   xPress() {
     const G = this.game;
-    if (G.mode !== 'visit' && G.mode !== 'look' && G.mode !== 'table' && G.mode !== 'hide') return;
+    if (G.mode !== 'visit' && G.mode !== 'look' && G.mode !== 'table' && !G.parkGame) return; // (a game played in the park: hide and seek, mode 'hide')
     pop(this.xBtn);
     G.audio.sfx('pop', { gain: 0.6 });
     G.coach.done('close');
-    if (G.mode === 'visit') G.closeVisit(); else if (G.mode === 'table') G.closeTable(); else if (G.mode === 'hide') G.parkGame?.leave(); else G.closeLook();
+    if (G.mode === 'visit') G.closeVisit(); else if (G.mode === 'table') G.closeTable(); else if (G.parkGame) G.parkGame.leave(); else G.closeLook();
   }
 
   // the microphone's level ring sits round the door now that the megaphone is gone (#52)
