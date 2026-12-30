@@ -2357,7 +2357,7 @@ export class Game {
     if (this._advancing) throw new Error('advanceUntil: already advancing');
     const dt = this.fixed ? 1 / 60 : 0.05, HUD = 8;
     const frame = () => new Promise((r) => { requestAnimationFrame(() => r()); setTimeout(r, 100); }); // (a hidden tab draws no frames)
-    const wall = () => this.presentFlying || this.travelling || !!this._visitDue || !!this.hud.layer?.querySelector('.fly'); // (the iris of a trip is a page animation too)
+    const wall = () => this.presentFlying || (this.travelling && !this.fixed) || !!this._visitDue || !!this.hud.layer?.querySelector('.fly'); // (the iris of a trip is a page animation too; with ?fixed=1 it is on the game's clock, hud.iris)
     this._advancing = true;
     try {
       let n = 0, t = 0, chunk = 8, next = 8, ok = false;

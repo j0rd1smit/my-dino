@@ -169,8 +169,8 @@ export class Hud {
     // a tap on the dimmed park around a sheet closes it (small hands miss the X)
     this.overlay.addEventListener('pointerdown', (e) => { this.albumIdle = 0; if (e.target === this.overlay) this.closeOverlay(); });
     // the grown-ups' pages close by themselves too, after a while untouched (never a dead end: a child alone with them)
-    for (const ev of ['pointerdown', 'wheel', 'keydown']) this.overlay.addEventListener(ev, () => { this.sheetAt = performance.now(); }, { passive: true });
-    this.overlay.addEventListener('scroll', () => { this.sheetAt = performance.now(); }, { capture: true, passive: true });
+    for (const ev of ['pointerdown', 'wheel', 'keydown']) this.overlay.addEventListener(ev, () => { this.sheetAt = this._now(); }, { passive: true });
+    this.overlay.addEventListener('scroll', () => { this.sheetAt = this._now(); }, { capture: true, passive: true });
     this.tip = el('div', 'tip hidden');
     // the toy box: appears while a decoration is being carried; let go over it to tidy the thing away
     this.box = el('div', 'toybox', svgIcon('box'));
@@ -850,6 +850,14 @@ export class Hud {
     let swapped = false, ended = false;
     const doSwap = () => { if (swapped) return; swapped = true; swap(); };
     const end = () => { if (ended) return; ended = true; doSwap(); o.remove(); shield.remove(); done(); };
+    if (this.game.fixed) { // ?fixed=1 (tests, #184 step 5): the trip on the game's clock, its swap and its end as the page's
+      // animations would have them (the circle grown at 0.48 s, cleared at 1.12 s); the animations are only drawn
+      const G = this.game;
+      o.animate?.([{ clipPath: `circle(${r.width / 2}px at ${x}px ${y}px)` }, { clipPath: `circle(${R}px at ${x}px ${y}px)` }], { duration: 480, easing: 'ease-in', fill: 'forwards' });
+      G.after(0.48, () => { doSwap(); o.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 520, delay: 120, easing: 'ease-out', fill: 'forwards' }); });
+      G.after(1.12, end);
+      return;
+    }
     if (!o.animate) { end(); return; }
     const grow = o.animate([{ clipPath: `circle(${r.width / 2}px at ${x}px ${y}px)` }, { clipPath: `circle(${R}px at ${x}px ${y}px)` }], { duration: 480, easing: 'ease-in', fill: 'forwards' });
     const clear = () => {
@@ -1353,6 +1361,12 @@ export class Hud {
     return true;
   }
 
+  /**
+   * The clock of the grown-ups' pages closing by themselves: the page's (ms). With ?fixed=1 (tests) the game's own, so
+   * a test steps it like the rest of the game (#184 step 5); a child's game never has the flag.
+   */
+  _now() { return this.game.fixed ? this.game.time * 1000 : performance.now(); }
+
   update(dt) {
     if (this.bannerT > 0) { this.bannerT -= dt; if (this.bannerT <= 0) this.banner.classList.add('hidden'); }
     if ((this._restT = (this._restT ?? 0) + dt) > 0.25) { this._restT = 0; this.refreshRest(); }
@@ -1397,7 +1411,7 @@ export class Hud {
     if (this.albumOpen && (this.albumIdle += dt) > 20) this.closeOverlay();
     // the grown-ups' panel after a minute untouched, the parents' page after a minute and a half (it is read: scrolling counts)
     const O = this.overlay.classList;
-    if (O.contains('parents') && !O.contains('hidden') && performance.now() - (this.sheetAt ?? 0) > (O.contains('guide') ? 90000 : 60000)) this.closeOverlay();
+    if (O.contains('parents') && !O.contains('hidden') && this._now() - (this.sheetAt ?? 0) > (O.contains('guide') ? 90000 : 60000)) this.closeOverlay();
   }
 
   // ---------------------------------------------------------------- album
@@ -1513,7 +1527,7 @@ export class Hud {
     this.onOverlayClose = onClose; // (from the start screen: go back there, not to the settings)
     this.overlay.innerHTML = '';
     this.overlay.className = 'overlay parents guide';
-    this.sheetAt = performance.now(); // (its 90 s start now: it was opened from outside it)
+    this.sheetAt = this._now(); // (its 90 s start now: it was opened from outside it)
     const sheet = el('div', 'sheet text pg');
     const head = el('div', 'head');
     const back = el('button', 'round small close', svgIcon('close'));
@@ -1605,7 +1619,7 @@ export class Hud {
     this.albumOpen = false;
     this.overlay.innerHTML = '';
     this.overlay.className = 'overlay parents';
-    this.sheetAt = performance.now(); // (its 60 s untouched start now: the gear it was opened from is outside it, so no touch in it had set this yet, and a page open for over a minute closed the panel the moment it opened)
+    this.sheetAt = this._now(); // (its 60 s untouched start now: the gear it was opened from is outside it, so no touch in it had set this yet, and a page open for over a minute closed the panel the moment it opened)
     const sheet = el('div', 'sheet text');
     const head = el('div', 'head');
     head.append(el('div', 'title', `<b>${t('parents')}</b>`));

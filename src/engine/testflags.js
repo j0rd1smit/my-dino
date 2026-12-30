@@ -4,7 +4,8 @@
 //   ?seed=N    Math.random is a seeded generator from here on: the same park every run. This module
 //              is the first import of main.js, so it runs before any other module's code.
 //   ?fixed=1   every simulation step is exactly 1/60 s (game.js frame), whatever the frame rate; and
-//              game.advanceUntil() steps the game without drawing (the tests' waits in game time).
+//              game.advanceUntil() steps the game without drawing (the tests' waits in game time). A trip's iris and the
+//              grown-ups' pages closing by themselves run on the game's clock too (ui/hud.js iris, _now).
 //   ?calm=1    nothing starts by itself: no rain, squabble or ouch, pile, wish, favourite visit or game
 //              of their own. `?calm=weather,games` names only some. A test switches one on again with
 //              `game.calm.weather = false` (wishes and games: `game.wishes.off` / `game.together.off`,

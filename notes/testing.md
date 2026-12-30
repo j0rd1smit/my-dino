@@ -79,7 +79,11 @@ first session).
      smoke-tug, smoke-together, smoke.mjs) each freeze, place or keep things of their own and still have their copies:
      move each to `game.quiet()` plus its own lines when it is next touched, and run its section.)
    - One input clock, and the tap rhythm as a pure function.
-   - The trip and the page's idle close on game time; `SK.today()` honours `?date=` (done 30 Dec 2026: read when asked,
+   - The trip and the page's idle close on game time (done 30 Dec 2026, with `?fixed=1`: `hud.iris` swaps at 0.48 s and
+     ends at 1.12 s on the game's timers, the page's animations only drawn; `hud._now()` is the game's clock for the
+     grown-ups' pages closing by themselves; `advanceUntil` no longer slows to frames for a trip. `seams.test.mjs` checks
+     both, stepping the game without the harness's page clock, which in node goes with the game's; story-areas lost its
+     held-open iris). `SK.today()` honours `?date=` (done 30 Dec 2026: read when asked,
      as the holidays read it; `tools/sim/skill-date.test.mjs` plays three days away on the test's clock).
    - `whatIsAt(x, y)` split out of the pointer handler, so aim and touch are one call (needs its own review).
 6. **The gates.** *Tests only, needs the owner.* The node tiers join the CI gate; the quick smoke runs with the seed and
