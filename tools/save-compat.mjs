@@ -280,7 +280,8 @@ for (const file of files) {
   const SK = await import(resolve(root, 'src/dino/skill.js'));
   const old = JSON.parse(readFileSync(resolve(root, 'tools/fixtures/save-v7-levels.json'), 'utf8')), now = sanitize(migrate(JSON.parse(JSON.stringify(old))));
   const W = (await import(resolve(root, 'src/scenes/games/whois.js'))).default, JG = (await import(resolve(root, 'src/scenes/games/jigsaw.js'))).default;
-  const games = { whois: { spec: W.skill, map: [1, 3, 5, 6, 9, 10, 11] }, jigsaw: { spec: JG.skill, map: [1, 2, 3, 5, 6, 9, 9, 11] } };
+  const SO = (await import(resolve(root, 'src/scenes/games/song.js'))).default;
+  const games = { whois: { spec: W.skill, map: [1, 3, 5, 6, 9, 10, 11] }, jigsaw: { spec: JG.skill, map: [1, 2, 3, 5, 6, 9, 9, 11] }, song: { spec: SO.skill, map: [1, 2, 3, 4, 5, 6, 7, 8] } };
   const rnd = ((z) => () => ((z = (z * 16807) % 2147483647) / 2147483647))(7), bad = [];
   for (const [k, { spec, map }] of Object.entries(games)) {
     const was = old.games.lv[k], a = SK.clean(now.games.lv[k], 0, spec), want = SK.remap(was.lv, map);

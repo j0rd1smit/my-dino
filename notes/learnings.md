@@ -3318,3 +3318,10 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   out (`fits`, as on a page). In one node process every later park inherited the previous park's phone, so a check of
   "the biggest puzzle on this phone" played 3 × 3 because the phone before was small. The test kit forgets it with the
   records (`_fits(null)`), as a page opened at that size would.
+- **A record written without a ladder version is read as the first ladder's.** The song's node checks wrote
+  `{ lv: 0, sd: 0.5 }` and, after the longer ladder, played 4 stones, not the new floor's 3: the shared rule's `clean`
+  mapped the unversioned record through `OLD_TO_NEW` (as it should for an old save). A test that means a rung of the new
+  ladder writes `v: 2`; one written on the first ladder names its rung through `OLD(r)`.
+- **"Expected time grows up the ladder" is not a rule every ladder keeps.** Where a rung adds stones and shortens the tune
+  (the song, 4 stones × 3 notes → 6 × 2), a game takes less time than the rung below; the check holds T to grow only where
+  the stones stay the same.

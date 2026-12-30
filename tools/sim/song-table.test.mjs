@@ -15,6 +15,8 @@ import { check } from './t.mjs';
 hushConsole();
 const PARAMS = 'try=games&calm=weather,games&still=0';
 const SEEDS = seeds();
+/** The first ladder's rung r, where it went (song.js OLD_TO_NEW, #189: 3 stones came below it): the checks below that play 4 stones were written on it. */
+const OLD = (r) => r + 1;
 
 /**
  * The lab's park (the browser's labPage): the test flags, no meter, no wishes, no games of their own, no tricks to learn;
@@ -48,11 +50,11 @@ function tapStone(H, i, id = 7) {
   return true;
 }
 const phase = (T) => T.root?.dataset.phase;
-/** A game of the song at a rung of the shared ladder (the level rule picks round(lv) for a sure record with no history). */
+/** A game of the song at a rung of the shared ladder (the level rule picks round(lv) for a sure record with no history; v: this ladder's, #189). */
 function startAt(H, lv) {
   const { G, T } = H;
   if (T.kind) T.showMenu(); // (a game on the table: put away first; at the menu already, nothing to do)
-  G.save.games.lv = { ...(G.save.games.lv || {}), song: { lv, sd: 0.5 } };
+  G.save.games.lv = { ...(G.save.games.lv || {}), song: { lv, sd: 0.5, v: 2 } };
   G.save.games.stars = null;
   T.palmUntil = 0; T.start('song');
   H.step(1 / 60);
@@ -101,15 +103,15 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     const sung = prog.filter((p) => p[3] === 'tune'), full = sung.find((p) => p[0] === l.tune.length && p[1] === l.tune.length && p[2].length === l.tune.length);
     // (each time a stone sings, the dots so far are the colours of the stones sung so far)
     const filling = sung.filter((p) => p[0] > 0).every((p) => p[2].length === p[0] && p[2].every((c, k) => c === want[k]));
-    const row = { seed, rung: l.rung, stones: l.stones, tune: l.tune, full: full?.[2] ?? null, want, filling, rings: r, during };
+    const row = { seed, rung: l.rung, stones: l.stones, cols: st, tune: l.tune, full: full?.[2] ?? null, want, filling, rings: r, during };
     // left alone on his turn: the stone he should tap next glows
     const t0 = H.G.time;
     H.until(() => T._nudged === true, 40);
     row.hint = { hint: [...T.root.querySelectorAll('.sstone.hint')].map((e) => +e.dataset.i), want: g.tune[g.pos], after: +(H.G.time - t0).toFixed(1), phase: g.phase };
     rows.push(row);
   }
-  check('copy the song: rung 0 (4 stones, 2 notes); the row of dots shows the tune\'s length and fills in the stones\' colours while the dinosaur sings; empty for his turn (the first breathing); a tap during the tune plays no note and fills no dot',
-    rows.every((x) => !x.missing && x.rung === 0 && x.stones === 4 && x.tune.length === 2 && JSON.stringify(x.full) === JSON.stringify(x.want) && x.filling
+  check('copy the song: rung 0 (3 stones, red, yellow and blue, far apart in colour and pitch; 2 notes: #189); the row of dots shows the tune\'s length and fills in the stones\' colours while the dinosaur sings; empty for his turn (the first breathing); a tap during the tune plays no note and fills no dot',
+    rows.every((x) => !x.missing && x.rung === 0 && x.stones === 3 && JSON.stringify(x.cols) === JSON.stringify(['#ff5a4e', '#ffd84a', '#5ab0ff']) && x.tune.length === 2 && JSON.stringify(x.full) === JSON.stringify(x.want) && x.filling
       && x.rings.length === 2 && x.rings.every((q) => !q.on) && x.rings[0].next && x.during.pos === 0 && x.during.picked === 0 && x.during.taps >= 1),
     rows.map((x) => ({ ...x, hint: undefined })));
   check('copy the song: a tap while the stones sing glows softly on that stone (#195) and is no miss nor a try, nothing changes in the tune',
@@ -127,7 +129,7 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     const H = await labTable(seed);
     if (!H) { rows.push({ seed, missing: 'table' }); continue; }
     const { G, T } = H;
-    startAt(H, 0);
+    startAt(H, OLD(0));
     if (!copyFirst(H) || !his(H) || phase(T) === 'end') { rows.push({ seed, missing: 'his turn on the second tune' }); continue; }
     const g = T.g, tune = [...g.tune], st = colours(T), row = { seed, tune };
     rows.push(row);
@@ -170,7 +172,7 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     const H = await labTable(seed);
     if (!H) { rows.push({ seed, missing: 'table' }); continue; }
     const { G, T } = H;
-    startAt(H, 2);
+    startAt(H, OLD(2));
     const stars0 = G.save.stars;
     for (let k = 0; k < 3; k++) { if (!his(H) || phase(T) === 'end') break; playTune(H); H.until(() => T.g?.phase !== 'his' || phase(T) === 'end', 10); }
     if (!H.until(() => phase(T) === 'end', 30)) { rows.push({ seed, missing: 'the end' }); continue; }
@@ -179,16 +181,17 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     const beats = g.log.filter((e) => e.k === 'beat').map((e) => e.i), dance = g.log.find((e) => e.k === 'dance'), sig = T.state.lastSig;
     rows.push({ seed, how: g.how, stones: g.stones.length, tune: [...g.tune], beats, dance, sig: sig && { done: sig.done, random: sig.random, why: sig.why, err: sig.err, y: sig.y, t: sig.t }, lv: G.save.games.lv.song.lv, stars: G.save.stars - stars0 });
   }
-  check('copy the song: a clean game (rung 2: 6 stones, tunes of 2, 3, 4) ends with the dinosaur dancing (groove) on every note of his whole tune; it pays a star and his level goes up',
+  check('copy the song: a clean game (rung 3: 6 stones, tunes of 2, 3, 4) ends with the dinosaur dancing (groove) on every note of his whole tune; it pays a star and his level goes up',
     rows.every((x) => !x.missing && x.how === 'all' && x.stones === 6 && x.tune.length === 4 && x.dance?.emote === 'groove' && JSON.stringify(x.beats) === JSON.stringify(x.tune)
       && x.sig?.done && !x.sig.random && x.sig.err === 0 && x.sig.y > 0 && x.lv > 2 && x.stars === 1), rows);
 }
 
 // ------------------------------------------------------------------ 6. the ladder
-// (4, 6, 8, 9 stones; when the stones go up the tune gets one note shorter; each its own colour and picture. The stones'
-// sizes are the game's own on node's board, a little wider than a real phone's: the real ≥ 64 px stays in the browser)
+// (3, 4, 6, 8, 9 stones; when the stones go up the tune gets one note shorter; then longer tunes, faster, and the last
+// listen only (#189); each its own colour and picture. The stones' sizes are the game's own on node's board, a little
+// wider than a real phone's: the real ≥ 64 px stays in the browser)
 {
-  const want = [[4, 2], [4, 3], [6, 2], [6, 3], [8, 3], [8, 4], [9, 4], [9, 5]];
+  const want = [[3, 2], [4, 2], [4, 3], [6, 2], [6, 3], [8, 3], [8, 4], [9, 4], [9, 5], [9, 6], [9, 7], [9, 7, 0.5], [9, 8, 0.5], [9, 8, 0.5, true]];
   const rows = [];
   for (const seed of SEEDS) {
     const H = await labTable(seed);
@@ -200,13 +203,13 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
       T.layout();
       const bw = parseFloat(T.board.style.width), bh = parseFloat(T.board.style.height);
       const st = [...T.root.querySelectorAll('.sstone')].map((s) => ({ x: parseFloat(s.style.left), y: parseFloat(s.style.top), w: parseFloat(s.style.width), c: s.style.getPropertyValue('--c'), sym: s.dataset.sym }));
-      rungs.push({ rung: T.state.rung, game: T.g.rung, n: st.length, len: T.g.tune.length, min: Math.round(Math.min(...st.map((s) => s.w))),
+      rungs.push({ rung: T.state.rung, game: T.g.rung, n: st.length, len: T.g.tune.length, min: Math.round(Math.min(...st.map((s) => s.w))), gap: T.g.gap, listen: T.g.listen,
         out: st.filter((s) => s.x < -0.5 || s.y < -0.5 || s.x + s.w > bw + 0.5 || s.y + s.w > bh + 0.5).length, cols: new Set(st.map((s) => s.c)).size, syms: new Set(st.map((s) => s.sym)).size });
     }
     rows.push({ seed, rungs });
   }
-  check('copy the song: the ladder has 4, 6, 8 and 9 stones (the tune one note shorter as they go up); every stone (as the game lays them on a phone\'s board) is ≥ 64 px and inside the board, each its own colour and picture',
-    rows.every((x) => !x.missing && x.rungs.every((q, r) => !q.missing && q.rung === r && q.game === r && q.n === want[r][0] && q.len === want[r][1] && q.min >= 64 && !q.out && q.cols === q.n && q.syms === q.n)), rows);
+  check('copy the song: the ladder has 3, 4, 6, 8 and 9 stones (the tune one note shorter as they go up), then tunes of 6 to 8 at 9 stones, faster (0.5 s a note) and listen only at the top (#189); every stone (as the game lays them on a phone\'s board) is ≥ 64 px and inside the board, each its own colour and picture',
+    rows.every((x) => !x.missing && x.rungs.every((q, r) => !q.missing && q.rung === r && q.game === r && q.n === want[r][0] && q.len === want[r][1] && q.gap === (want[r][2] ?? 0.62) && q.listen === !!want[r][3] && q.min >= 64 && !q.out && q.cols === q.n && q.syms === q.n)), rows);
 }
 
 // ------------------------------------------------------------------ 7. random fast taps through a game
@@ -219,7 +222,7 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     const H = await labTable(seed);
     if (!H) { rows.push({ seed, missing: 'table' }); continue; }
     const { G, T } = H;
-    startAt(H, 1);
+    startAt(H, OLD(1));
     const stars0 = G.save.stars, lv0 = G.save.games.lv.song.lv;
     if (!copyFirst(H)) { rows.push({ seed, missing: 'the first tune copied' }); continue; }
     let z = 99 + seed * 131, n = 0, taps = 0;
@@ -242,7 +245,7 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     const H = await labTable(seed);
     if (!H) { rows.push({ seed, missing: 'table' }); continue; }
     const { G, T } = H;
-    startAt(H, 1);
+    startAt(H, OLD(1));
     const stars0 = G.save.stars, lv0 = G.save.games.lv.song.lv;
     let along = 0;
     for (let k = 0; k < 3; k++) {
@@ -271,7 +274,7 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     const { G, T } = H;
     if (G.save.learn) delete G.save.learn.song;
     G.coach.ready();
-    startAt(H, 0);
+    startAt(H, OLD(0));
     const t0 = G.time, c0 = G.coach.log.length, turns = [], shows = [];
     while (G.time - t0 < 30 && phase(T) === 'song') {
       if (!his(H, 15) || phase(T) !== 'song') break;
@@ -299,7 +302,7 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     const H = await labTable(seed);
     if (!H) { rows.push({ seed, missing: 'table' }); continue; }
     const { T } = H;
-    startAt(H, 1);
+    startAt(H, OLD(1));
     const row = { seed };
     rows.push(row);
     for (let k = 0; k < 4; k++) { if (!his(H) || phase(T) !== 'song') break; tapStone(H, (T.g.tune[0] + 1) % 4); }
@@ -327,7 +330,7 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     const { G, T } = H;
     if (G.save.learn) delete G.save.learn.song;
     G.coach.ready();
-    startAt(H, 0);
+    startAt(H, OLD(0));
     const row = { seed, turns: [] };
     rows.push(row);
     // three tunes: at each turn he waits 6 s (the hand comes at once: 2.6 s, then again 5 s after it), then copies the tune
@@ -345,7 +348,7 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     row.learn = G.save.learn?.song ?? 0;
     // the next game: no hand at his turn
     if (!H.until(() => phase(T) === 'end', 20)) { row.missing = 'the end'; continue; }
-    startAt(H, 0);
+    startAt(H, OLD(0));
     if (!his(H) || phase(T) !== 'song') { row.missing = 'the next game'; continue; }
     const c1 = G.coach.log.length;
     H.step(6);
@@ -369,7 +372,7 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
       const { G, T } = H;
       G.save.learn ??= {};
       if (knows) G.save.learn.song = 2; else delete G.save.learn.song;
-      startAt(H, knows ? 4 : 0);
+      startAt(H, OLD(knows ? 4 : 0));
       const t0 = G.time, lv0 = G.save.games.lv.song.lv;
       while (G.time - t0 < 150 && phase(T) === 'song') {
         if (!his(H, 20) || phase(T) !== 'song') break;
@@ -398,7 +401,7 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     if (!H) { rows.push({ seed, missing: 'table' }); continue; }
     let { G, T } = H;
     G.save.learn ??= {}; delete G.save.learn.song;
-    startAt(H, 0);
+    startAt(H, OLD(0));
     for (let k = 0; k < 8; k++) { if (!his(H) || phase(T) !== 'song') break; tapStone(H, (T.g.tune[0] + 1) % T.g.stones.length); }
     const tries = T.g.tries;
     const copied = copyFirst(H);
@@ -417,7 +420,7 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     if (!H) { nudge.push({ seed, missing: 'table' }); continue; }
     ({ G, T } = H);
     G.save.learn ??= {}; G.save.learn.song = 2;
-    startAt(H, 0);
+    startAt(H, OLD(0));
     if (!his(H) || phase(T) !== 'song') { nudge.push({ seed, missing: 'his turn' }); continue; }
     const h0 = T._sig.hints, t0 = G.time;
     H.until(() => T._sig.hints > h0 || T._sig.pend.length > 0, 40);
@@ -429,4 +432,84 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     rows.every((x) => !x.missing && x.ok), rows);
   check('copy the song: left alone on his turn, the table\'s nudge counts as a hint at once (twice the song\'s pause per note is far less than its wait), and a wrong stone after it does not drop it',
     nudge.every((x) => !x.missing && x.ok), nudge);
+}
+
+// ------------------------------------------------------------------ the longer ladder (#189)
+// Every rung played to its end by a child who copies every tune (the listen-only one too: he knows the stones' notes):
+// the party, his star; the fast rungs sing 0.5 s a note (from the tune's first note to his turn: the tune's notes and
+// 0.15 s); the listen-only rung's tune lights no stone, the dinosaur looks at none, the dots fill white, and after a wrong
+// note the first stone neither glows nor gets a look; his own taps light as ever. A first-ladder record (no version) of
+// rung 3 opens on rung 4 (6 stones, a first tune of 3). A game's expected time grows with the tune at the same stones
+// and with listening only (more stones and a shorter tune can be quicker: the first ladder's steps too); the floor's is
+// no longer than the first ladder's (4 stones, 12.6 s).
+{
+  const S = (await import('../../src/scenes/games/song.js')).default.skill;
+  const rows = [], dark = [], old = [];
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
+    const { G, T } = H;
+    let looks = 0; const look = T.lookAt; T.lookAt = function (...a) { looks++; return look.apply(this, a); };
+    for (let r = 0; r <= S.top; r++) {
+      startAt(H, r);
+      const stars0 = G.save.stars, row = { seed, r };
+      if (!his(H) || phase(T) === 'end') { rows.push({ ...row, missing: 'his turn' }); continue; }
+      const g = T.g, tl = g.log.find((e) => e.k === 'tune'), hl = g.log.find((e) => e.k === 'his');
+      row.wait = +(hl.t - tl.t).toFixed(2); row.want = +(g.tune.length * g.gap + 0.15).toFixed(2); row.gap = g.gap;
+      for (let k = 0; k < 3; k++) { if (k && (!his(H) || phase(T) === 'end')) break; playTune(H); H.until(() => T.g?.phase !== 'his' || phase(T) === 'end', 10); }
+      const ended = H.until(() => phase(T) === 'end', 30), sig = T.state.lastSig;
+      rows.push({ ...row, ok: ended && g.how === 'all' && sig?.done && sig.err === 0 && !sig.random && G.save.stars - stars0 === 1 && Math.abs(row.wait - row.want) < 0.05, how: g.how, err: sig?.err, random: sig?.random, stars: G.save.stars - stars0 });
+    }
+    // the listen-only rung: the tune, his first note right, a wrong one, the replay
+    startAt(H, S.top);
+    if (!H.until(() => T.g?.phase === 'tune' && T.busy, 10)) { dark.push({ seed, missing: 'the tune' }); continue; }
+    const g = T.g, lit = new Set(), first = new Set(), l0 = looks, cols = new Set(), p0 = H.prog.length;
+    const watch = () => { for (const e of T.root.querySelectorAll('.sstone.lit')) lit.add(+e.dataset.i); for (const e of T.root.querySelectorAll('.sstone.first')) first.add(+e.dataset.i); return phase(T) === 'end' || (g.phase === 'his' && !T.busy); };
+    H.until(watch, 30);
+    for (const p of H.prog.slice(p0)) for (const c of p[2]) cols.add(c);
+    const tune = { lit: [...lit], looks: looks - l0, cols: [...cols] };
+    tapStone(H, g.tune[0]); const mine = T.root.querySelector(`.sstone[data-i="${g.tune[0]}"]`).classList.contains('lit');
+    H.step(0.3); lit.clear(); const bad = (g.tune[1] + 1) % g.stones.length;
+    tapStone(H, bad); const l1 = looks; // (his tap: the dinosaur looks at the stone he tapped, as on every rung)
+    H.step(0.7); lit.clear(); // (his wrong stone's own light gone)
+    H.until(watch, 30);
+    dark.push({ seed, listen: g.listen, tune, mine, again: { lit: [...lit], first: [...first], looks: looks - l1, replays: g.replays }, ok: g.listen && !tune.lit.length && !tune.looks && tune.cols.length === 1 && tune.cols[0] === '#fff' && mine && !lit.size && !first.size && looks === l1 && g.replays === 1 });
+    // a first-ladder record (no version) of rung 3
+    T.showMenu(); G.save.games.lv = { ...(G.save.games.lv || {}), song: { lv: 3, sd: 0.5, last: 3 } };
+    T.palmUntil = 0; T.start('song'); H.step(1 / 60);
+    old.push({ seed, rung: T.state.rung, stones: T.g?.stones?.length, first: T.g?.tune?.length, rec: { lv: G.save.games.lv.song.lv, v: G.save.games.lv.song.v } });
+  }
+  const t = Array.from({ length: S.top + 1 }, (_, r) => S.T(r)), n = Array.from({ length: S.top + 1 }, (_, r) => 1 / S.chance(r));
+  check(`copy the song: a child who copies every tune plays every rung to its end with his star (${S.top + 1} rungs); the fast rungs sing 0.5 s a note (${rows.filter((x) => x.seed === SEEDS[0] && x.gap < 0.62).map((x) => `${x.r}: ${x.wait} s`).join(', ')}); a game's expected time grows with the tune at the same stones and with listening only, the floor's no longer than the first ladder's (${t[0].toFixed(1)} s)`,
+    rows.length === SEEDS.length * (S.top + 1) && rows.every((x) => x.ok) && t.every((v, r) => !r || n[r] !== n[r - 1] || v >= t[r - 1]) && t[S.top] > t[S.top - 1] && t[0] <= 12.6, rows.filter((x) => !x.ok));
+  check('copy the song: the listen-only rung: its tune lights no stone, the dinosaur looks at none, the dots fill white; after a wrong note the replay lights none and the first stone gets no glow and no look; his own taps light as ever',
+    dark.length === SEEDS.length && dark.every((x) => x.ok), dark.filter((x) => !x.ok));
+  check('copy the song: a record of the first ladder (no version) at rung 3 opens on rung 4 (6 stones, a first tune of 3), the record on this ladder',
+    old.length === SEEDS.length && old.every((x) => x.rung === 4 && x.stones === 6 && x.first === 3 && x.rec.v === 2), old);
+}
+
+// ------------------------------------------------------------------ the floor's 3 stones and a random picker (#189)
+// (a blind tap is right one time in three at the floor, one in four on the first ladder's: a child who taps one stone a
+// second at random on his turn, three games in a row from the floor, stays there and is paid seldom: measured on 10
+// parks, 1 star in 30 games, and none at 4 stones)
+{
+  const mul = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const rows = [];
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
+    const { G, T } = H, rnd = mul(seed * 7919 + 13); // (his own dice, apart from the park's: two seeded streams can line up)
+    G.save.learn ??= {}; G.save.learn.song = 2;
+    for (let game = 0; game < 3; game++) {
+      if (game === 0) startAt(H, 0); else { T.showMenu(); G.save.games.stars = null; T.palmUntil = 0; T.start('song'); H.step(1 / 60); }
+      const r0 = T.state.rung, stars0 = G.save.stars;
+      let n = 0;
+      const ended = H.until(() => { if (phase(T) === 'end') return true; if (T.g?.phase === 'his' && !T.busy && ++n % 60 === 0) tapStone(H, Math.floor(rnd() * T.g.stones.length)); return false; }, 240);
+      H.until(() => phase(T) !== 'end', 20);
+      rows.push({ seed, game, r0, ended, star: G.save.stars - stars0, lv: +G.save.games.lv.song.lv.toFixed(2) });
+    }
+  }
+  const paid = rows.filter((x) => x.star > 0).length;
+  check(`copy the song: at the floor's 3 stones, a child who taps a stone a second at random on his turn stays on rung 0 for three games, paid in ${paid} of ${rows.length} (at most a quarter)`,
+    rows.every((x) => !x.missing && x.ended && x.r0 === 0 && x.lv < 0.5) && paid <= rows.length / 4, rows);
 }

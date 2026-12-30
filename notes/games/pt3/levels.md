@@ -2,7 +2,7 @@
 
 A proposal (29 Dec 2026) for #189 and play test 3 groups II and III (`../playtest-3.md`). **Built so far (30 Dec 2026):
 steps 1–3 of section 4, the three opponents as pure modules with node checks (section 8), wired into the table in step 4
-(8.6); step 5, the solo games' gallop and free fall (section 4); step 6 for who is it (3.1) and the jigsaw (3.2).**
+(8.6); step 5, the solo games' gallop and free fall (section 4); step 6 for who is it (3.1), the jigsaw (3.2) and copy the song (3.4).**
 The owner's answers to section 6 are there too. The
 numbers come from simulations in plain node, kept next to this note as `levels-*.mjs` (how to run them: section 7). The
 simulated players are made-up models, so the numbers compare rules with each other; they are not a promise about a real
@@ -589,6 +589,24 @@ Notes:
 - `PER_NOTE` needs values for 3 stones and for the fast rungs.
 - What keeps it fun: the friend dances to his tune, and replays stay free and slower.
 
+**Built** (30 Dec 2026, `song.js` LADDER as objects `{ stones, first, gap, listen }`, `LADDER_V` 2, `OLD_TO_NEW`
+[1 … 8]; the game's note `../song.md` has the table with each rung's T):
+- the ladder as the table above; rung 12 keeps rung 11's faster tempo, and rung 13 is rung 12 heard only;
+- 3 stones are red, yellow and blue (G4, C5, G5: far apart in colour and pitch), in a zig-zag row (a column upright);
+- `PER_NOTE` 0.85 s at 3 stones; the fast rungs keep 9 stones' 1.4 s (T counts his turns only, not the tune); listening
+  only adds 0.5 s a note;
+- listen only: the stones sing unlit, the dinosaur looks at none of them, the dots fill white, and after a wrong note the
+  look and the glow on the first stone stay away (they would give it away); his own taps light as ever.
+
+Measured: the skill-sim children on the song's own T and E (`tools/skill-sim.mjs`'s model, the spec swapped): the
+toddler stays on rungs 0–1, the child of 3 is within a rung by game 3 (5), the child of 6 by game 7 (9), the grown-up
+of 11 by game 12 (16), and a grown-up who can do all of it reaches 13 by game 14 (median; 19 for one in ten), never too
+hard. At the floor's 3 stones a child who taps a stone a second at random on his turn stays on rung 0 and is paid in 1
+game of 30 (10 parks; none at 4 stones). Node checks (`tools/sim/song-table.test.mjs`): every rung played to its end
+with his star; the fast rungs' tune 0.5 s a note; the listen-only tune (no light, no look, white dots, nothing given
+away after a miss); a first-ladder record of rung 3 opens on rung 4; the old checks on the first ladder's rungs where
+they went; the save fixture. Browser (games section): every one of the 14 rungs' stones ≥ 64 px inside a phone's board.
+
 ### 3.5 Hide and seek (`hide.js` SHOW; today 0–4)
 **Today:**
 - How much of a hider shows: SHOW 0.22, 0.18, 0.14, 0.11, 0.09.
@@ -703,7 +721,7 @@ Each step is node-tested before it touches the table. **Steps 1–3 are built** 
      **Built** (3.1).
    - Jigsaw: square pieces (knob depth 0), the empty frame, `skill.top` by screen. **Built** (3.2).
    - Spot the difference: the kinds `shade` and `detail`.
-   - Song: 3 stones, `GAP` by rung, listen-only.
+   - Song: 3 stones, `GAP` by rung, listen-only. **Built** (3.4).
    - Hide and seek: SHOW, WANT_SPOTS and the hint delay by rung.
 
    A record's old level maps to its new index through a per-game table (`OLD_TO_NEW`) in `clean()`, keyed by a ladder
