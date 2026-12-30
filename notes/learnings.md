@@ -3064,6 +3064,14 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   is bored. Narrowing a rule further to pass it would have broken that rule. The criterion now counts leaves with a
   visible sign that did not move him down, and prints the all-leaves number beside it. Such a guard can be near
   unbreakable (0–1 % with parts of the rule switched off): name the checks that pin the parts (skill.md "The quitter").
+- **A guard that cannot fail measures the wrong thing** (the review of 537a271). "His level not lower" counted the
+  smallest move, so mutants that made a struggled game move him 5 % as far stayed green. Count what the child meets (the
+  rung he plays next), add a regression limit on the raw number, and run the mutants against the criterion itself.
+- **"Doing well" must be the game's own expectation, not a share.** "Under 60 % done or as many misses as hits" called a
+  normal hide-and-seek search (empty covers are how he searches) and any song before its third tune (progress moves a
+  tune at a time) too hard. The level rule already knows what a rung allows (`spec.E`); use it, per game where the game
+  counts differently (hide and seek: covers per hider found). And a sign about leaving must check that he left: a game
+  that ended by itself (the song's kind end, a pop-up, a cap) set it.
 - **Mutants show which lines no check reaches.** Six survived whole files: `_took(null)` in `wrong()`, the hints at the
   friend's step, the `friend` flag of tic-tac-toe and connect four, the act-out at 4 pictures, the song's pause, the
   song's "after the first tune". Each now has a check that kills it; a note that claims a rule names the check.

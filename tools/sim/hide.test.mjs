@@ -8,6 +8,7 @@ import { check } from './t.mjs';
 import { useSoftPixels, softMeasure, softBuf } from './lib-hide.mjs';
 import { resize } from './lib-story.mjs';
 import * as THREE from '../../src/three.js';
+import * as SK from '../../src/dino/skill.js';
 // (a dinosaur's box as it is posed now: three keeps a skinned mesh's box from its first measuring, whatever the pose was
 // then, and every box here measured that stale one: the review of #190)
 const freshBox = (o) => { o.traverse((m) => { if (m.isSkinnedMesh) m.boundingBox = null; }); return new THREE.Box3().setFromObject(o); };
@@ -355,7 +356,7 @@ if (ON(4)) {
   await start(H);
   const g2 = P(G);
   const empty = () => g2.spots.find((s) => !g2.hiders.some((h) => h.spot === s));
-  g2._wrong(empty()); g2._wrong(empty()); g2._wrong(empty()); g2.step = 2; g2.findT = 999; // (three wrong spots: stuck, as the rule sees it)
+  for (let k = 0; k < 6; k++) g2._wrong(empty()); g2.step = 2; g2.findT = 999; // (six wrong spots: stuck, as the rule sees it: three beyond the 2.5 a hider takes at the warm-up rung)
   H.until(() => g2.ladder.some((x) => x.k === 'peek'), 10);
   g2.idle += 149; // (2½ minutes without a tap: the last second on the game's clock)
   H.until(() => G.mode === 'play' && !G.parkGame, 15);
@@ -437,7 +438,7 @@ if (ON(4)) {
   // The cap ends the game, he did not leave it: no quit sign, also after a game of his that ended with one (the
   // back-to-back rule, #216: else two such games in a row moved him down)
   H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
-  setRung(G, 2); G.save.games.lv.hide.quit = true;
+  setRung(G, 2); Object.assign(G.save.games.lv.hide, { quit: 2, day: SK.today() });
   await start(H);
   for (let r = 1; r <= 3; r++) {
     H.until(() => P(G)?.round === r && P(G).phase === 'seek', 40); step(1);
@@ -449,7 +450,43 @@ if (ON(4)) {
   H.until(() => G.mode === 'play' && !G.parkGame, 30);
   const sigC = G.table.lastSig, recC = lvRec(G);
   check('hide and seek: the five-minute cap with 7 of 9 found and a wrong cover 4 s before it, after a game that ended with the quit sign: the cap is no leave of his (no quit sign), tired: his level stays',
-    foundC === 1 && sigC?.left === 'long' && !sigC.done && sigC.err >= 1 && !sigC.quit && sigC.quitBefore && sigC.how === 'tired' && recC.lv === 2 && recC.quit === false, { foundC, sigC, recC });
+    foundC === 1 && sigC?.left === 'long' && !sigC.done && sigC.err >= 1 && sigC.quit && sigC.quitBefore && sigC.how === 'tired' && recC.lv === 2 && recC.quit == null, { foundC, sigC, recC });
+
+  // a child searching as the game expects (two empty covers before each find, a tap every 4 s: it expects 2.5 to 3 a
+  // hider at rung 2) who leaves at 7 of 9, the ✕ 3 s after an empty cover: not stuck (three wrong in 30 s count beyond the
+  // covers it expects for the finds there and the one he is on) and doing well (fewer empty covers than it expects for the
+  // hiders he found): tired, his level stays. Before the review of 537a271 it read struggling (five empty covers in 30 s)
+  // and too hard. One who finds one in the first round (one empty cover before it), then one more and leaves: within the
+  // 2.5 it expects for that hider (the game's own count: by E × progress it was more), bored; two before it and three
+  // after: more than it expects (the quit sign, not stuck): struggled, down. (A tap aimed at an empty cover can find a
+  // hider standing in front of it: at least so many found, SEED=10)
+  const wrongTap = (g) => { const w0 = g.sig.wrong; for (const sp of g.spots) { if (g.hiders.some((h) => h.spot === sp)) continue; tapAt(H, sp.pos.clone().setY(sp.h * 0.5)); if (g.sig.wrong > w0) return true; } return false; };
+  const calm = [];
+  for (const last of ['wrong', 'early', 'quitter']) {
+    H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
+    setRung(G, 2);
+    await start(H);
+    const R = last === 'wrong' ? 3 : 1, per = last === 'early' ? 1 : 2;
+    for (let r = 1; r <= R; r++) {
+      H.until(() => P(G)?.round === r && P(G).phase === 'seek', 40); step(1);
+      const g = P(G);
+      for (let k = 0; k < 8 && g.round === r && g.phase === 'seek' && g.hiders.filter((x) => !x.found).length > (r < 3 ? (last !== 'wrong' ? g.hiders.length - 1 : 0) : 2); k++) {
+        for (let j = 0; j < per; j++) { wrongTap(g); step(4); }
+        const h = g.hiders.find((x) => !x.found && tapPoint(H, x)); if (!h) break; tapHider(H, h); step(g.hiders.every((x) => x.found) ? 1.5 : 4);
+      }
+    }
+    const g = P(G);
+    if (last === 'wrong') { step(1); wrongTap(g); }
+    if (last !== 'wrong') for (let j = 0; j < (last === 'early' ? 1 : 3); j++) { step(2); wrongTap(g); }
+    step(3); G.hud.xPress();
+    H.until(() => G.mode === 'play' && !G.parkGame, 30);
+    const s = G.table.lastSig, rec = lvRec(G), old = !!g && SK.struggling(g.sig.ev.filter((e) => !e.st), g.sig.active); // (old: the shared three wrong in 30 s, no covers allowed)
+    const ok = last === 'early' ? s?.how === 'bored' && s.quit && !s.struggle && s.right >= 1 && s.err <= s.Eso && s.err > s.E * s.progress && rec.lv === 2
+      : last === 'quitter' ? s?.how === 'struggled' && s.quit && !s.struggle && s.right >= 1 && s.err > s.Eso && rec.lv < 2 : s?.how === 'tired' && s.right >= 7 && s.quit && !s.struggle && s.hints === 0 && s.err < s.Eso && rec.lv === 2 && old;
+    calm.push({ last, ok, old, how: s?.how, right: s?.right, err: s?.err, Eso: s?.Eso, E: s?.E, progress: s?.progress, quit: s?.quit, struggle: s?.struggle, hints: s?.hints, t: s?.t, lv: rec.lv });
+  }
+  check('hide and seek, a search as the game expects (two empty covers a find, the review of 537a271): 7 of 9 found and the ✕ 3 s after an empty cover: not stuck, doing well (the game expects more empty covers): tired, his level stays; one found and one empty cover more, the ✕: within what it expects for that hider, bored; three more: struggled, down',
+    calm.every((r) => r.ok), calm);
 }
 
 // ----------------------------------------------------------------------------------- 5. nobody stuck on its way (#190)
