@@ -33,6 +33,15 @@ const shapeJs = (idx) => `(() => { const l = game.table.state.lab, out = [];
 const shapesOk = (list) => list.every((q) => q.sides.every((s, k) => { const ps = q.px[k], O = ps.map((x) => x[0]), N = ps.map((x) => x[1]);
   return s > 0 ? Math.max(...O) > 0 && Math.min(...N) > 0 : s < 0 ? Math.min(...O) < 32 && Math.min(...N) < 128 : O.every((o) => o === 0) && N.every((n) => n > 0); }));
 
+/** The picture to copy beside an empty frame (#189), where the page draws it: shown, on the board, off the frame, under
+ * none of the loose pieces, at least 72 px, and the picture drawn in it (its middle not empty). */
+const refJs = `(() => { const l = game.table.state.lab, e = document.querySelector('.jref'), B = document.querySelector('.gboard').getBoundingClientRect();
+  if (!e || !l.ref || getComputedStyle(e).display === 'none') return { ok: false, shown: !!e, ref: l.ref };
+  const r = e.getBoundingClientRect(), x0 = r.left - B.left, y0 = r.top - B.top, x1 = x0 + r.width, y1 = y0 + r.height, [fx, fy, F] = l.frame;
+  const off = (q) => q.x1 <= x0 || q.x0 >= x1 || q.y1 <= y0 || q.y0 >= y1, g = e.getContext('2d'), mid = g.getImageData(e.width >> 1, e.height >> 1, 1, 1).data[3];
+  const on = x0 >= -0.5 && y0 >= -0.5 && x1 <= B.width + 0.5 && y1 <= B.height + 0.5, frame = off({ x0: fx, y0: fy, x1: fx + F, y1: fy + F }), loose = l.loose.every(off);
+  return { ok: on && frame && loose && r.width >= 72 && mid > 0, at: [x0, y0, r.width].map(Math.round), on, frame, loose, mid }; })()`;
+
 /** The loose pieces' outlines: none overlapping another, all on the board, none on the frame. */
 const layoutJs = `(() => { const l = game.table.state.lab, [w, h] = l.board, [fx, fy, F] = l.frame, L = l.loose, bad = [];
   const ov = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
@@ -42,7 +51,7 @@ const layoutJs = `(() => { const l = game.table.state.lab, [w, h] = l.board, [fx
   return { side: l.side, want: l.want, n: l.n, loose: L.length, p: l.p, cells: l.cells, board: l.board.map(Math.round), frame: l.frame, bad }; })()`;
 
 /** His record in the shared level rule at rung r, sure of it (so the next game plays exactly that rung). */
-const setRung = (r) => `(game.save.games.lv = game.save.games.lv && typeof game.save.games.lv === 'object' ? game.save.games.lv : {}, game.save.games.lv.jigsaw = { lv: ${r}, sd: 0.8, last: ${r}, ys: [], n: 5, day: null }, 1)`;
+const setRung = (r) => `(game.save.games.lv = game.save.games.lv && typeof game.save.games.lv === 'object' ? game.save.games.lv : {}, game.save.games.lv.jigsaw = { lv: ${r}, sd: 0.8, last: ${r}, ys: [], n: 5, day: null, v: 2 }, 1)`;
 const start = (r) => `(${setRung(r).slice(1, -4)}, game.table.palmUntil = 0, game.table.start('jigsaw'), 1)`;
 
 /** ctx: { browser, base, check, labPage }. */
@@ -50,17 +59,23 @@ export async function steps({ browser, base, check, labPage }) {
   const { ctx, state, errs } = await labPage({ browser, base, game: 'jigsaw' });
   const L = 'game.table.state.lab';
 
-  // 4 pieces to start, big; real jigsaw pieces drawn: a knob or a hole on every inner side, the border flat (the pixels)
+  // 4 pieces to start, big, square (every side drawn flat: #189), over a ghost in the frame (the pixels)
   const s0 = await state(`({ lab: ${L}, ghost: !!document.querySelector('.jghost') })`);
   const sh0 = await state(shapeJs([0, 1, 2, 3]));
-  check('games lab · jigsaw: the 4 pieces of the first puzzle are drawn as real jigsaw pieces (a knob or a hole drawn on every inner side, the border flat) over a ghost in the frame (the rules: tools/sim/jigsaw-lab.test.mjs)',
-    s0.lab.n === 4 && s0.lab.p >= 44 && s0.ghost && shapesOk(sh0) && !errs.length, JSON.stringify({ sh0, page: errs }));
+  check('games lab · jigsaw: the 4 pieces of the first puzzle are drawn square (every side flat) over a ghost in the frame (the rules: tools/sim/jigsaw-lab.test.mjs)',
+    s0.lab.n === 4 && s0.lab.p >= 44 && s0.ghost && !s0.lab.knobs && s0.lab.sides.flat().every((v) => v === 0) && shapesOk(sh0) && !errs.length, JSON.stringify({ sh0, page: errs }));
 
   // one drag by the drawn rectangles (where the page put the piece and its slot): dropped near its place (30 % off), it snaps in
   await state(dragJs(1, 1, { dx: 0.3, dy: -0.1 }));
   const snap = await state(`({ placed: ${L}.placed, drag: ${L}.drag })`);
   check('games lab · jigsaw: a piece dragged by where it is drawn and dropped near where its slot is drawn (30 % off) snaps in',
     snap.placed[1] && snap.drag === null && !errs.length, JSON.stringify({ snap, page: errs }));
+  // the next rung: the same 4 pieces as real jigsaw pieces, a knob or a hole drawn on every inner side, the border flat
+  await state(`(game.table._leaveGame(), game.table.showMenu(), 1)`);
+  await state(start(1));
+  const s1 = await state(`({ lab: ${L} })`), sh1 = await state(shapeJs([0, 1, 2, 3]));
+  check('games lab · jigsaw: rung 1 draws the 4 pieces as real jigsaw pieces (a knob or a hole drawn on every inner side, the border flat)',
+    s1.lab.n === 4 && s1.lab.knobs && s1.lab.sides.flat().some((v) => v !== 0) && shapesOk(sh1) && !errs.length, JSON.stringify({ sh1, page: errs }));
   await ctx.close();
 
   // every screen, 16 and 36 pieces: no loose piece on another, all on the board, none on the frame, none under 44 px (the
@@ -69,9 +84,9 @@ export async function steps({ browser, base, check, labPage }) {
   for (const [w, h, name] of [[844, 390, 'phone'], [1180, 820, 'tablet'], [820, 1180, 'upright']]) {
     const pg = await labPage({ browser, base, w, h });
     for (const lv of [4, 6]) {
-      await pg.state(start(lv === 4 ? 3 : 7));
+      await pg.state(start(lv === 4 ? 5 : 11)); // (16 pieces with a ghost; 36 pieces, the faint ghost)
       const s = await pg.state(layoutJs);
-      screens.push({ name, lv, ...s, rung: await pg.state(`({ t: game.table.state.rung, g: ${L}.rung, ghost: ${L}.ghostOp })`) });
+      screens.push({ name, lv, ...s, ref: await pg.state(refJs), rung: await pg.state(`({ t: game.table.state.rung, g: ${L}.rung, ghost: ${L}.ghostOp })`) });
       if (name === 'tablet' && lv === 6) {
         // 36 pieces: knobs and holes drawn so
         const sh = await pg.state(shapeJs([0, 7, 14, 21, 28, 35]));
@@ -79,7 +94,9 @@ export async function steps({ browser, base, check, labPage }) {
       }
       await pg.state(`(game.table._leaveGame(), game.table.showMenu(), 1)`);
     }
-    if (name === 'phone') { const q = screens.at(-1); check('games lab · jigsaw: on a phone the 6 × 6 puzzle (rung 7) is cut smaller (pieces at least 44 px), and played and scored as the rung of that size with the faint ghost (5 × 5: rung 6)', q.want === 6 && q.side === 5 && q.p >= 44 && q.rung.t === 6 && q.rung.g === 6 && q.rung.ghost === 0.1 && !pg.errs.length, JSON.stringify({ s: q, page: pg.errs })); }
+    // (#189: the highest 5 × 5 rung below 11 is 10, the empty frame with the picture to copy beside it, drawn on the board
+    // where the page puts it: off the frame, under no loose piece, at least 72 px)
+    if (name === 'phone') { const q = screens.at(-1); check('games lab · jigsaw: on a phone the 6 × 6 puzzle (rung 11) is cut smaller (pieces at least 44 px), and played and scored as the highest rung of that size below it (5 × 5: rung 10: the empty frame, the picture to copy drawn beside it)', q.want === 6 && q.side === 5 && q.p >= 44 && q.rung.t === 10 && q.rung.g === 10 && q.rung.ghost === 0 && q.ref.ok && !pg.errs.length, JSON.stringify({ s: q, page: pg.errs })); }
     await pg.ctx.close();
   }
   check('games lab · jigsaw: on a phone, a tablet and an upright tablet, at 16 and 36 pieces, every loose piece starts on the board, off the frame and on none of the others, none under 44 px',

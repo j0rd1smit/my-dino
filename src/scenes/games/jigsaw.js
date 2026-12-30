@@ -18,12 +18,39 @@ import { el } from '../../ui/dom.js';
 const MIN_SIDE = 2; // pieces per side, at least
 const MIN_PIECE = 44; // px: a piece smaller than this is too small to drag on a phone (the board plays fewer pieces)
 /**
- * His rungs (the shared level rule, dino/skill.js; skill.md 3.2): [pieces per side, the ghost picture's strength in the
- * frame, how near its place a drop snaps in (in pieces)]. Between two sizes the ghost fades: the half step.
+ * His rungs (the shared level rule, dino/skill.js; skill.md 3.2; since #189 15, notes/games/pt3/levels.md 3.2), one knob a
+ * field: side (pieces per side), knobs (false: square pieces, every edge flat: only the picture tells where one goes),
+ * ghost (the ghost picture's strength in the frame; 0 none), lines (the pieces' outlines in the frame; false: an empty
+ * frame), ref (the picture to copy, small beside the frame), snap (how near its place a drop snaps in, in pieces: never
+ * under 30 px). Between two sizes the ghost fades, then goes, then the outlines go: the half steps. The first ladder's
+ * rungs 0–7 are rungs 1, 2, 3, 5, 6, 9, 9 and 11 here (OLD_TO_NEW; its 5 × 5 strong ghost, between 4 × 4 faint and 5 × 5
+ * faint, is left out), each as it was.
  */
-const RUNGS = [[2, 0.35, 0.45], [3, 0.35, 0.4], [3, 0.15, 0.4], [4, 0.3, 0.4], [4, 0.12, 0.35], [5, 0.25, 0.35], [5, 0.1, 0.35], [6, 0.2, 0.35]];
+const J = (side, ghost, snap, o = {}) => ({ side, knobs: true, ghost, lines: true, ref: false, snap, ...o }), EMPTY = { lines: false, ref: true };
+export const RUNGS = [
+  J(2, 0.35, 0.45, { knobs: false }), // 0 new: 4 square pieces, the strong ghost
+  J(2, 0.35, 0.45), // 1 (first ladder 0)
+  J(3, 0.35, 0.4), // 2 (1)
+  J(3, 0.15, 0.4), // 3 (2): the faint ghost
+  J(3, 0, 0.4), // 4 new: no ghost, the outlines only
+  J(4, 0.3, 0.4), // 5 (3)
+  J(4, 0.12, 0.35), // 6 (4)
+  J(4, 0, 0.35), // 7 new: no ghost
+  J(4, 0, 0.35, EMPTY), // 8 new: an empty frame, the picture beside it
+  J(5, 0.1, 0.35), // 9 (5 and 6)
+  J(5, 0, 0.35, EMPTY), // 10 new
+  J(6, 0.2, 0.35), // 11 (7)
+  J(6, 0, 0.35, EMPTY), // 12 new
+  J(7, 0, 0.35, EMPTY), // 13 new
+  J(8, 0, 0.35, EMPTY), // 14 new: 64 pieces (a tablet; a phone's board ends at 5 × 5: skill.top)
+];
+export const LADDER_V = 2, OLD_TO_NEW = { 1: [1, 2, 3, 5, 6, 9, 9, 11] };
 const TOP = RUNGS.length - 1;
-const faint = (r) => RUNGS[r][1] < 0.2;
+/** How much longer a piece takes than with the strong ghost: faint 1.15, none 1.3 (the outlines and the pictures on the pieces), an empty frame 1.5. */
+const effort = (r) => { const R = RUNGS[r]; return !R.lines ? 1.5 : R.ghost === 0 ? 1.3 : R.ghost < 0.2 ? 1.15 : 1; };
+/** The highest rung of at most this many pieces a side. */
+export const topFor = (side) => RUNGS.reduce((m, q, i) => (q.side <= side ? i : m), 0);
+let fits = null; // (the highest rung the last board plays, its pieces at least MIN_PIECE: skill.top on this screen, from its first layout)
 const MAX_FRAME = 620; // px: a desktop
 const KN = 0.18; // how far a knob reaches out, in pieces: a piece's box (and its touch area) is 1 + 2·KN pieces wide
 const CELL = 1 + 2 * KN + 0.02; // a loose piece's cell, in pieces (+ CELL_PX): wider than a piece with its knobs and tilt
@@ -48,8 +75,8 @@ function clean(raw) {
 const TAB = [[0.35, 0], [0.42, 0.03], [0.39, 0.09], [0.33, 0.17], [0.40, 0.25], [0.50, 0.25], [0.60, 0.25], [0.67, 0.17], [0.61, 0.09], [0.58, 0.03], [0.65, 0], [1, 0]];
 
 /** Every inner edge: which way its knob goes (s ±1), a little off the middle (o) and a little smaller or bigger (k). */
-function cut(side, rnd) {
-  const e = () => ({ s: rnd() < 0.5 ? 1 : -1, o: (rnd() - 0.5) * 0.1, k: 0.88 + rnd() * 0.12 });
+function cut(side, rnd, knobs = true) {
+  const e = () => { const q = { s: rnd() < 0.5 ? 1 : -1, o: (rnd() - 0.5) * 0.1, k: 0.88 + rnd() * 0.12 }; return knobs ? q : { s: 0, o: 0, k: 0 }; }; // (square pieces: every edge straight and flat, the dice the same)
   const H = [], V = []; // H[r][c]: the edge at y = r over column c (r 1 … side-1); V[r][c]: at x = c beside row r (c 1 … side-1)
   for (let r = 0; r <= side; r++) { H.push([]); V.push([]); for (let c = 0; c <= side; c++) { H[r].push(r > 0 && r < side ? e() : null); V[r].push(c > 0 && c < side ? e() : null); } }
   return { H, V, side };
@@ -57,7 +84,7 @@ function cut(side, rnd) {
 
 /** One edge from A to B (grid units), its knob towards +n when s = 1: [A, then the Bézier points in threes]. */
 function edge(e, ax, ay, bx, by, nx, ny) {
-  if (!e) return [[ax, ay], [ax, ay], [bx, by], [bx, by]];
+  if (!e || !e.s) return [[ax, ay], [ax, ay], [bx, by], [bx, by]];
   const out = [[ax, ay]];
   for (const [t0, d0] of TAB) {
     const t = t0 === 1 ? 1 : 0.5 + (t0 - 0.5) * e.k + e.o, d = (d0 / 0.25) * KN * e.k * e.s;
@@ -84,7 +111,7 @@ function trace(g, E, r, c, p, ox = 0, oy = 0) {
 /** Its four sides, top, right, bottom, left: 1 a knob out, -1 a hole, 0 flat (the border). */
 function sidesOf(E, r, c) {
   const H = E.H, V = E.V, n = E.side;
-  return [r > 0 ? -H[r][c].s : 0, c < n - 1 ? V[r][c + 1].s : 0, r < n - 1 ? H[r + 1][c].s : 0, c > 0 ? -V[r][c].s : 0];
+  return [r > 0 ? -H[r][c].s || 0 : 0, c < n - 1 ? V[r][c + 1].s : 0, r < n - 1 ? H[r + 1][c].s : 0, c > 0 ? -V[r][c].s || 0 : 0]; // (|| 0: a square's -0)
 }
 
 /** How far it reaches past its body on each side (px): [top, right, bottom, left]. */
@@ -124,17 +151,30 @@ const box = (p) => Math.round(p * (1 + 2 * KN));
  * piece per cell. The biggest frame (≤ MAX_FRAME) that leaves at least side² cells; null if none does (a tiny board).
  */
 const SPARE = 2; // free cells beyond one per piece (merge of wave 1: on the bigger board 36 pieces used every cell)
-function plan(w, h, side) {
+function plan(w, h, side, ref = false) {
   const n = side * side;
   for (let F = Math.min(w, h, MAX_FRAME + 2 * MARGIN) - 2 * MARGIN; F >= side * 16; F -= 2) {
-    const p = Math.floor(F / side), Fp = p * side, c = Math.ceil(p * CELL) + CELL_PX, free = cells(w, h, Fp, c, c);
-    if (free.length >= n + SPARE) return { F: Fp, p, c, fx: MARGIN, fy: MARGIN, free, side, w, h }; // (a cell per piece and a couple spare: room to put one down)
+    const p = Math.floor(F / side), Fp = p * side, c = Math.ceil(p * CELL) + CELL_PX, R = ref ? refAt(w, h, Fp) : null;
+    if (ref && !R) continue;
+    const free = cells(w, h, Fp, c, c, R);
+    if (free.length >= n + SPARE) return { F: Fp, p, c, fx: MARGIN, fy: MARGIN, free, side, w, h, ref: R }; // (a cell per piece and a couple spare: room to put one down)
   }
   return null;
 }
 
-/** The cells (c px) in the L-shaped rest of a board w × h beside a frame of F px in its corner, k px apart (k < c: they overlap). */
-function cells(w, h, F, c, k) {
+/**
+ * The picture to copy beside an empty frame (#189: the rungs without outlines), a square of s px: under the frame where
+ * the board has room (a tablet), else at the top of the column right of it (a phone on its side); null if neither has.
+ */
+function refAt(w, h, F) {
+  const s = Math.round(Math.max(72, Math.min(180, F * 0.32))), x1 = MARGIN + F + MARGIN;
+  if (h - x1 >= s + MARGIN) return { x: MARGIN, y: x1 + 4, s };
+  if (w - x1 >= s + MARGIN) return { x: x1 + 4, y: MARGIN, s };
+  return null;
+}
+
+/** The cells (c px) in the L-shaped rest of a board w × h beside a frame of F px in its corner, k px apart (k < c: they overlap); none over the picture to copy (ex). */
+function cells(w, h, F, c, k, ex = null) {
   const free = [], grid = (x0, y0, x1, y1) => {
     if (x1 - x0 < c || y1 - y0 < c) return;
     const cols = Math.floor((x1 - x0 - c) / k) + 1, rows = Math.floor((y1 - y0 - c) / k) + 1;
@@ -143,7 +183,7 @@ function cells(w, h, F, c, k) {
   };
   grid(MARGIN + F + MARGIN, 0, w, h); // right of the frame, top to bottom
   grid(0, MARGIN + F + MARGIN, MARGIN + F + MARGIN, h); // below it
-  return free;
+  return ex ? free.filter((q) => q.x + c <= ex.x - CELL_PX || q.x >= ex.x + ex.s + CELL_PX || q.y + c <= ex.y - CELL_PX || q.y >= ex.y + ex.s + CELL_PX) : free;
 }
 
 /**
@@ -153,25 +193,35 @@ function cells(w, h, F, c, k) {
  * reproduced in node: 5 × 5 on an 844 × 390 phone, 45 px, went to 41 px with the address bar in and 37 px on 667 × 375;
  * a tablet's 6 × 6 to 36 px on a phone).
  */
-function replan(w, h, side, floor) {
-  const L = plan(w, h, side);
-  if (L && L.p >= floor) return L;
-  const p = Math.max(1, L?.p ?? 0, Math.min(floor, Math.floor((Math.min(w, h) - 2 * MARGIN) / side))), Fp = p * side, c = Math.ceil(p * CELL) + CELL_PX, n = side * side;
-  for (let k = c; k >= Math.ceil(c / 3); k--) { const free = cells(w, h, Fp, c, k); if (free.length >= n) return { F: Fp, p, c, fx: MARGIN, fy: MARGIN, free, side, w, h, tight: k < c }; }
+function replan(w, h, side, floor, ref = false) {
+  const Lr = plan(w, h, side, ref);
+  if (Lr && Lr.p >= floor) return Lr;
+  // (no room at this size for the picture to copy where the rung has one: without it, the pieces come first and the frame
+  // shows the outlines instead, #189; the pieces closer if they must)
+  const L = ref ? plan(w, h, side) : Lr, p = Math.max(1, L?.p ?? 0, Math.min(floor, Math.floor((Math.min(w, h) - 2 * MARGIN) / side))), Fp = p * side, c = Math.ceil(p * CELL) + CELL_PX, n = side * side;
+  for (let k = c; k >= Math.ceil(c / 3); k--) { const free = cells(w, h, Fp, c, k); if (free.length >= n) return { F: Fp, p, c, fx: MARGIN, fy: MARGIN, free, side, w, h, tight: k < c, ref: null }; } // (the pieces closer: no picture to copy, it would take their room)
   return { ...squeeze(w, h, side, p), tight: true }; // (no room beside the frame at all: never on a real screen)
 }
 
-/** The layout for his level on this board: fewer pieces when they would be under MIN_PIECE (or would not all fit). */
-function choose(w, h, want) {
-  for (let s = want; s >= MIN_SIDE; s--) { const L = plan(w, h, s); if (L && L.p >= MIN_PIECE) return L; }
-  return plan(w, h, MIN_SIDE) ?? squeeze(w, h, MIN_SIDE);
+/**
+ * The layout for his rung on this board, and the rung it plays (L.rung): the highest rung at or below his that fits, its
+ * pieces at least MIN_PIECE: fewer pieces, or as many with the outlines where the picture to copy has no room (a small
+ * phone: 4 × 4 with the outlines, rung 7, where 4 × 4 with the picture beside it, rung 8, does not fit).
+ */
+function choose(w, h, rung) {
+  for (let r = rung; r >= 0; r--) {
+    const L = plan(w, h, RUNGS[r].side, RUNGS[r].ref);
+    if (L && L.p >= MIN_PIECE) return { ...L, rung: r };
+  }
+  const r = Math.min(rung, topFor(MIN_SIDE));
+  return { ...(plan(w, h, MIN_SIDE, RUNGS[r].ref) ?? plan(w, h, MIN_SIDE) ?? squeeze(w, h, MIN_SIDE)), rung: r };
 }
 
 /** A board too small for any grid: the frame on half of it (or pieces of p px), cells overlapping (never seen on a real screen). */
 function squeeze(w, h, side, p = Math.floor(Math.max(side * 16, Math.min(w, h) * 0.5) / side)) {
   const c = Math.ceil(p * CELL);
   const free = []; for (let k = 0; k < side * side; k++) free.push({ x: Math.max(0, w - c - (k % side) * c * 0.5), y: Math.max(0, h - c - Math.floor(k / side) * c * 0.5) });
-  return { F: p * side, p, c, fx: MARGIN, fy: MARGIN, free, side, w, h };
+  return { F: p * side, p, c, fx: MARGIN, fy: MARGIN, free, side, w, h, ref: null };
 }
 
 const home = (x, L) => ({ x: L.fx + x.c * L.p, y: L.fy + x.r * L.p });
@@ -180,6 +230,7 @@ const home = (x, L) => ({ x: L.fx + x.c * L.p, y: L.fy + x.r * L.p });
 function ext(x, L, at = x) { const [t, r, b, l] = reach(x, L.p); return { x0: at.x - l, y0: at.y - t, x1: at.x + L.p + r, y1: at.y + L.p + b }; }
 const overlap = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
 const frameBox = (L) => ({ x0: L.fx - 4, y0: L.fy - 4, x1: L.fx + L.F + 4, y1: L.fy + L.F + 4 });
+const refBox = (L) => ({ x0: L.ref.x - 4, y0: L.ref.y - 4, x1: L.ref.x + L.ref.s + 4, y1: L.ref.y + L.ref.s + 4 });
 
 /** Where a piece lies in a cell: its outline in the middle, jittered inside the slack. */
 function inCell(x, L, cell, rnd) {
@@ -306,7 +357,7 @@ function drop(T, e) {
   const e0 = ext(x, L), cx = x.x + L.p / 2, cy = x.y + L.p / 2, F = frameBox(L);
   const onFrame = cx > F.x0 && cx < F.x1 && cy > F.y0 && cy < F.y1;
   const onPiece = g.pieces.some((y) => y !== x && !y.placed && overlap(e0, ext(y, L)) > 0.12 * L.p * L.p);
-  const onEdge = overlap(e0, F) > 0.12 * L.p * L.p; // (lying half on the frame: it would hide the picture)
+  const onEdge = overlap(e0, F) > 0.12 * L.p * L.p || (!!L.ref && overlap(e0, refBox(L)) > 0.12 * L.p * L.p); // (lying half on the frame, or on the picture to copy: it would hide the picture; no mistake of his)
   if (onFrame && e.type !== 'pointercancel' && !still) { g.sig.miss++; T.wrong(); } // (the frame, not its place: the mistake the level rule counts; not a drag the browser took away or whose lift was lost, left where it was: #183's review)
   if (onFrame || onPiece || onEdge) { slide(T, x, freeCell(T, x, cx, cy)); T.game.audio.sfx('whoosh', { gain: 0.5 }); return; }
   put(x, L);
@@ -424,11 +475,15 @@ export default {
    * keeps a log of its own signals for the owner's calibration (the last LOG games) and counts the finished ones.
    */
   skill: {
-    top: TOP,
-    T: (r) => { const n = RUNGS[r][0] ** 2; return n * (3 + 0.12 * n) * (faint(r) ? 1.15 : 1); }, // (expected active seconds: 4 → 14, 9 → 37, 16 → 79, 25 → 150, 36 → 264; ×1.15 with the faint ghost)
-    E: (r) => 1 + RUNGS[r][0] ** 2 / 2, // (drops on the frame away from their place, allowed)
+    // (the screen's top, #189: the highest rung of the most pieces a side its board played at MIN_PIECE, from the last
+    // layout; a phone on its side ends at 5 × 5, rung 10. Before the first game the whole ladder: a game the screen cuts
+    // smaller plays and scores the rung of that size)
+    get top() { return fits ?? TOP; },
+    v: LADDER_V, OLD_TO_NEW, // (a record of the first ladder keeps its difficulty, #189)
+    T: (r) => { const n = RUNGS[r].side ** 2; return n * (3 + 0.12 * n) * effort(r); }, // (expected active seconds: 4 → 14, 9 → 37, 16 → 79, 25 → 150, 36 → 264, 49 → 435, 64 → 683; ×effort: faint 1.15, none 1.3, empty 1.5)
+    E: (r) => 1 + RUNGS[r].side ** 2 / 2 * (RUNGS[r].lines ? 1 : 1.5), // (drops on the frame away from their place, allowed; more in an empty frame, where a place is found by trying)
     stuck: STUCK, // (the table's progress clock: no piece placed for 45 s of active time, even while he moves pieces about → the first hint)
-    pause: (r) => { const n = RUNGS[r][0] ** 2; return (3 + 0.12 * n) * (faint(r) ? 1.15 : 1); }, // (s a piece, as in T: the 20 s nudge always counts, #216)
+    pause: (r) => { const n = RUNGS[r].side ** 2; return (3 + 0.12 * n) * effort(r); }, // (s a piece, as in T: the 20 s nudge always counts, #216)
     // played well (#214): at least half the pieces put in by him (a drag), not by a tap on the piece the friend walked over:
     // with taps alone (the walks every 25 s) a random tapper finishes too
     well: (sig, T) => { const g = T?.g, n = g?.pieces?.length || 1, v = ((g?.sig?.placed ?? 0) - (g?.sig?.tapIn ?? 0)) / n; return { v, ok: v >= 0.5 }; },
@@ -458,12 +513,13 @@ export default {
   },
 
   start(T, rec) {
-    const rung = Math.max(0, Math.min(TOP, T.rung ?? 0));
-    const g = { rung, want: RUNGS[rung][0], ghostK: RUNGS[rung][1], snap: RUNGS[rung][2], side: 0, pieces: [], slots: [], drag: null, z: 10, done: false, lay: null, pic: null, rec: null, E: null,
+    const rung = Math.max(0, Math.min(TOP, T.rung ?? 0)), R = RUNGS[rung];
+    const g = { rung, want: R.side, ghostK: R.ghost, snap: R.snap, lines: R.lines, knobs: R.knobs, side: 0, pieces: [], slots: [], drag: null, z: 10, done: false, lay: null, pic: null, rec: null, E: null,
       since: 0, next: 0, hint: 0, hintX: null, sig: null };
     g.frame = el('div', 'jframe');
     g.ghost = el('canvas', 'jghost'); g.frame.append(g.ghost);
-    T.board.append(g.frame);
+    g.ref = el('canvas', 'jref'); // (the picture to copy beside an empty frame: laid out only where the rung has one)
+    T.board.append(g.frame, g.ref);
     T.progress(0, g.want * g.want); // (the shared row of rings over the board: the table lays the board out below it)
     return g;
   },
@@ -471,14 +527,15 @@ export default {
   layout(T, w, h) {
     const g = T.g; if (!g) return;
     const first = !g.side;
-    const L = first ? choose(w, h, g.want) : replan(w, h, g.side, g.floor); // (the pieces are cut once, at the first layout; later never smaller than then, nor under MIN_PIECE)
+    const L = first ? choose(w, h, g.rung) : replan(w, h, g.side, g.floor, RUNGS[g.rung].ref); // (the pieces are cut once, at the first layout; later never smaller than then, nor under MIN_PIECE)
     const was = g.lay, moved = was && (was.p !== L.p || was.w !== w || was.h !== h);
     g.lay = L;
+    if (first || moved) fits = choose(w, h, TOP).rung; // (this screen's top for the next games: skill.top)
     if (first) {
       const side = L.side, rec = T.rec;
       g.side = side; rec._played = side; g.floor = Math.min(MIN_PIECE, L.p);
-      if (side < g.want) { // (a small screen cut it smaller: the rung really played is the highest one of that size, and it is scored as that)
-        g.rung = RUNGS.reduce((m, q, i) => (q[0] === side && i <= g.rung ? i : m), 0); g.ghostK = RUNGS[g.rung][1]; g.snap = RUNGS[g.rung][2];
+      if (L.rung !== g.rung) { // (a small screen cut it smaller: the rung really played is the highest one of that size, and it is scored as that)
+        const R = RUNGS[(g.rung = L.rung)]; g.ghostK = R.ghost; g.snap = R.snap; g.lines = R.lines; g.knobs = R.knobs;
         T.rung = g.rung;
       }
       g.sig = rec._sig = { n: side * side, side, rung: g.rung, ghost: g.ghostK, t: 0, placed: 0, hints: 0, miss: 0, drops: 0 };
@@ -486,7 +543,7 @@ export default {
       g.rec = recipe(pool(T), rec.pics ?? [], side, T.rnd);
       rec.pics = [...(rec.pics ?? []), g.rec.sig].slice(-RECENT);
       g.pic = draw(g.rec, T.game.icons);
-      g.E = cut(side, T.rnd);
+      g.E = cut(side, T.rnd, g.knobs);
       for (let r = 0; r < side; r++) for (let c = 0; c < side; c++) {
         const i = r * side + c, s = el('canvas', 'jslot'); s.dataset.i = i; T.board.append(s); g.slots.push(s);
         const x = { i, r, c, x: 0, y: 0, rot: 0, placed: false, sides: sidesOf(g.E, r, c), el: el('canvas', 'jpiece') };
@@ -500,10 +557,20 @@ export default {
       // the faint picture in the frame, with the pieces' outlines
       const dpr = Math.min(2, globalThis.devicePixelRatio || 1), q = g.ghost.getContext('2d');
       g.ghost.width = g.ghost.height = Math.round(L.F * dpr);
-      q.setTransform(dpr, 0, 0, dpr, 0, 0); q.drawImage(g.pic, 0, 0, L.F, L.F);
-      g.ghost.style.opacity = String(g.ghostK); // (his rung: a strong ghost picture, or a faint one, the half step to the next size)
+      q.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (g.ghostK > 0) q.drawImage(g.pic, 0, 0, L.F, L.F);
+      // (his rung: a strong ghost picture, a faint one, or none (the outlines alone, as strong as a strong ghost's): the
+      // half steps to the next size)
+      const lines = g.lines || (RUNGS[g.rung].ref && !L.ref); g.outlines = lines; // (an empty frame whose picture to copy has no room on this board (a screen change mid-game): the outlines instead)
+      g.ghost.style.opacity = String(g.ghostK || (lines ? 0.35 : 0));
       q.lineWidth = 1.5; q.strokeStyle = 'rgba(0,0,0,0.35)';
-      for (const x of g.pieces) { q.beginPath(); trace(q, g.E, x.r, x.c, L.p, x.c * L.p, x.r * L.p); q.stroke(); }
+      if (lines) for (const x of g.pieces) { q.beginPath(); trace(q, g.E, x.r, x.c, L.p, x.c * L.p, x.r * L.p); q.stroke(); } // (the outlines; an empty frame has none)
+      g.ref.hidden = !L.ref; // (the picture to copy, small beside an empty frame)
+      if (L.ref) {
+        g.ref.width = g.ref.height = Math.round(L.ref.s * dpr);
+        Object.assign(g.ref.style, { left: `${L.ref.x}px`, top: `${L.ref.y}px`, width: `${L.ref.s}px`, height: `${L.ref.s}px` });
+        const rq = g.ref.getContext('2d'); rq.setTransform(dpr, 0, 0, dpr, 0, 0); rq.drawImage(g.pic, 0, 0, L.ref.s, L.ref.s);
+      }
       const k = KN * L.p;
       for (const x of g.pieces) {
         paint(x.el, g.E, x, L, g.pic, null, false, !x.placed);
@@ -570,17 +637,20 @@ export default {
 
   state: (T) => {
     const g = T.g, L = g.lay;
-    return { rung: g.rung, ghost: g.ghostK, snap: g.snap, ghostOp: +(g.ghost.style.opacity || 0), side: g.side, want: g.want, n: g.pieces.length, placed: g.pieces.map((x) => x.placed), p: L?.p ?? 0, done: g.done, drag: g.drag ? g.drag.x.i : null,
+    return { rung: g.rung, ghost: g.ghostK, snap: g.snap, ghostOp: +(g.ghost.style.opacity || 0), lines: g.lines, outlines: !!g.outlines, knobs: g.knobs, ref: L?.ref ? [L.ref.x, L.ref.y, L.ref.s] : null, side: g.side, want: g.want, n: g.pieces.length, placed: g.pieces.map((x) => x.placed), p: L?.p ?? 0, done: g.done, drag: g.drag ? g.drag.x.i : null,
       pic: g.rec?.sig ?? null, cast: g.rec?.cast.map((c) => c.sp) ?? [], sides: g.pieces.map((x) => x.sides), hint: g.hint, hintPiece: g.hintX?.i ?? null, since: g.since, sig: g.sig,
       board: L ? [L.w, L.h] : null, frame: L ? [L.fx, L.fy, L.F] : null, cells: L?.free.length ?? 0, free: L?.free ?? [], cell: L?.c ?? 0, kn: KN,
       loose: L ? g.pieces.filter((x) => !x.placed).map((x) => ({ i: x.i, ...ext(x, L) })) : [] };
   },
 
-  _choose: choose, // (for the tests: the layout a board of w × h gets)
+  _choose: choose, // (for the tests: the layout a board of w × h gets for a rung, and the rung it plays)
+  _fits: (v) => { if (v !== undefined) fits = v; return fits; }, // (for the tests: this screen's top rung, skill.top)
 
   css: `
 .gtable .g-jigsaw .jframe { position: absolute; border-radius: 6px; background: #f3e2c4; box-shadow: 0 0 0 8px #e7c48f, 0 0 0 11px #fff6, 0 10px 22px #0005; pointer-events: none; }
-.gtable .g-jigsaw .jghost { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .3; filter: grayscale(1) contrast(.85); } /* (grey: the coloured pieces stand out from it: play test 3) */
+.gtable .g-jigsaw .jghost { position: absolute; inset: 0; width: 100%; height: 100%; filter: grayscale(1) contrast(.85); } /* (grey: the coloured pieces stand out from it: play test 3; its strength is drawn in) */
+.gtable .g-jigsaw .jref { position: absolute; border-radius: 4px; box-shadow: 0 0 0 4px #fff, 0 6px 14px #0005; pointer-events: none; } /* (the picture to copy beside an empty frame, #189) */
+.gtable .g-jigsaw .jref[hidden] { display: none; }
 .gtable .g-jigsaw .jslot { position: absolute; pointer-events: none; opacity: 0; transition: opacity .3s; }
 .gtable .g-jigsaw .jslot.hint { z-index: 2; opacity: 1; animation: jhint 0.9s ease-in-out infinite alternate; }
 @keyframes jhint { from { opacity: .35; filter: drop-shadow(0 0 4px #fff); } to { opacity: .95; filter: drop-shadow(0 0 16px #ffd53d) drop-shadow(0 0 5px #fff); } }

@@ -17,16 +17,18 @@ hushConsole();
 
 const PARAMS = 'try=games&calm=weather,games&still=0';
 const KN = 0.18; // (jigsaw.js: how far a knob reaches, in pieces; a piece's element is its body plus a knob's reach all round)
-const BEST = { 2: [0, 0.35], 3: [2, 0.15], 4: [4, 0.12], 5: [6, 0.1], 6: [7, 0.2] }; // (jigsaw.js RUNGS: the highest rung of each size, its ghost)
+/** The first ladder's rung r, where it went (jigsaw.js OLD_TO_NEW, #189): the checks below were written on it. */
+const OLD = (r) => [1, 2, 3, 5, 6, 9, 9, 11][r];
+const BEST = { 2: [1, 0.35], 3: [3, 0.15], 4: [6, 0.12], 5: [9, 0.1], 6: [11, 0.2] }; // (jigsaw.js RUNGS: the first ladder's highest rung of each size, where it went (#189), its ghost)
 const r2 = (v) => (v == null ? v : Math.round(v * 100) / 100);
 const S = seeds(), nS = S.length;
 const ON = (k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k);
 
-/** His jigsaw record in the shared level rule at rung r, sure of it (the next game plays exactly that rung). */
+/** His jigsaw record in the shared level rule at rung r, sure of it (the next game plays exactly that rung), on this ladder (v: #189). */
 function setRung(G, r) {
   G.save.games = G.save.games && typeof G.save.games === 'object' ? G.save.games : {};
   G.save.games.lv = G.save.games.lv && typeof G.save.games.lv === 'object' ? G.save.games.lv : {};
-  G.save.games.lv.jigsaw = { lv: r, sd: 0.8, last: r, ys: [], n: 5, day: null };
+  G.save.games.lv.jigsaw = { lv: r, sd: 0.8, last: r, ys: [], n: 5, day: null, v: 2 };
 }
 
 /** The lab's park at w × h with the table open (dinosaur 1 at it) and the jigsaw in its menu. Returns the harness handles and J (below), or { err }. */
@@ -42,6 +44,7 @@ async function lab({ seed, w = 1000, h = 640 } = {}) {
   const T = G.table, B = T.board;
   // (the board's rectangle: where the table's layout put it, read from its style; zeros in node otherwise)
   B.getBoundingClientRect = () => { const s = B.style, l = parseFloat(s.left) || 0, t = parseFloat(s.top) || 0, bw = parseFloat(s.width) || 0, bh = parseFloat(s.height) || 0; return { left: l, top: t, width: bw, height: bh, right: l + bw, bottom: t + bh, x: l, y: t }; };
+  H.JM = (await import('../../src/scenes/games/jigsaw.js')).default; // (the game's module: its screen's top, skill.top)
   return { ...H, T, J: kit(H), doc: G.hud.root.ownerDocument };
 }
 
@@ -63,6 +66,7 @@ function kit(H) {
     if (T.kind && T.root.dataset.phase !== 'end') T._leaveGame();
     delete G.save.games.jigsaw; if (G.save.games.lv) delete G.save.games.lv.jigsaw;
     if (rung != null) setRung(G, rung);
+    H.JM._fits(null); // (the screen's top forgotten, as on a page opened at this size: his rung is dealt, the board cuts it if it must, #189)
     T.rnd = rnd0; T.palmUntil = 0;
     step(0.1);
   };
@@ -134,9 +138,9 @@ part('start', (P) => {
   const l = J.L();
   if (!l) return { start: { missing: 'the jigsaw did not start from its picture in the menu', btn: !!btn } };
   const rings = doc.querySelectorAll('.gprog > i').length, ghost = !!T.board.querySelector('.jghost');
-  const sidesOk = l.sides.every((q) => q.filter((v) => v === 0).length === 2 && q.filter((v) => v !== 0).length === 2);
+  const sidesOk = !l.knobs && l.sides.every((q) => q.every((v) => v === 0)) && l.lines && !l.ref; // (square pieces: every side flat, #189)
   return { start: { ok: !!btn && T.state.rung === 0 && l.rung === 0 && l.ghostOp === 0.35 && rings === 4 && l.n === 4 && l.side === 2 && l.p >= 44 && ghost && typeof l.pic === 'string' && l.cast.length >= 1 && sidesOk && T.board.querySelectorAll('.jpiece').length === 4,
-    rung: T.state.rung, ghostOp: l.ghostOp, rings, n: l.n, side: l.side, p: l.p, ghost, pic: l.pic, sides: l.sides } };
+    rung: T.state.rung, ghostOp: l.ghostOp, rings, n: l.n, side: l.side, p: l.p, ghost, pic: l.pic, sides: l.sides, knobs: l.knobs } };
 });
 
 part('frame', (P) => {
@@ -232,14 +236,14 @@ part('up', (P) => {
   const ended = until(() => T.state.phase === 'end', 5), sig = T.state.lastSig, lv = G.save.games.lv.jigsaw.lv;
   const menu = until(() => T.state.phase === 'menu', 30);
   J.start();
-  const nx = { rung: T.state.rung, n: J.L().n, ghost: J.L().ghostOp, rings: doc.querySelectorAll('.gprog > i').length };
-  return { up: { ok: c0.rung === 0 && c0.n === 4 && ended && menu && sig?.done && sig.err === 0 && sig.hints === 0 && sig.y > 0.3 && !sig.random && lv > 0.5 && nx.rung === 1 && nx.n === 9 && nx.ghost === 0.35 && nx.rings === 9,
+  const nx = { rung: T.state.rung, n: J.L().n, ghost: J.L().ghostOp, rings: doc.querySelectorAll('.gprog > i').length, knobs: J.L().knobs };
+  return { up: { ok: c0.rung === 0 && c0.n === 4 && ended && menu && sig?.done && sig.err === 0 && sig.hints === 0 && sig.y > 0.3 && !sig.random && lv > 0.5 && nx.rung === 1 && nx.n === 4 && nx.knobs && nx.ghost === 0.35 && nx.rings === 4,
     c0, ended, menu, sig: sig && { t: sig.t, err: sig.err, hints: sig.hints, y: sig.y, random: sig.random, why: sig.why }, lv: r2(lv), nx } };
 });
 
 part('down', (P) => {
   const { G, T, J, until } = P;
-  J.fresh(3);
+  J.fresh(OLD(3));
   const l0 = J.L(), slow0 = { rung: T.state.rung, n: l0.n, side: l0.side, ghost: l0.ghostOp, snap: l0.snap };
   const q = J.walk(); // (the two hints: the progress clock's, then the walk)
   T._sig.active += 300; // (a very slow game: 5 minutes more of active time)
@@ -247,14 +251,16 @@ part('down', (P) => {
   const ended = until(() => T.state.phase === 'end', 10), sig = T.state.lastSig, lv = G.save.games.lv.jigsaw.lv;
   const menu = until(() => T.state.phase === 'menu', 30);
   J.start();
-  const dn = { rung: T.state.rung, n: J.L().n, ghost: J.L().ghostOp };
-  return { down: { ok: slow0.rung === 3 && slow0.n === 16 && slow0.ghost === 0.3 && slow0.snap === 0.4 && q != null && ended && menu && sig?.done && sig.hints === 2 && sig.right === 16 && !sig.random && sig.y < 0 && lv < 2.5 && dn.rung === 2 && dn.n === 9 && dn.ghost === 0.15,
+  const dn = { rung: T.state.rung, n: J.L().n, ghost: J.L().ghost, lines: J.L().lines };
+  // (#189: a game with two hints drops him as far as his level says, the free fall: from rung 5 (4 × 4) to his level's
+  // rung, a 3 × 3 one: 4, no ghost but the outlines)
+  return { down: { ok: slow0.rung === 5 && slow0.n === 16 && slow0.ghost === 0.3 && slow0.snap === 0.4 && q != null && ended && menu && sig?.done && sig.hints === 2 && sig.right === 16 && !sig.random && sig.y < 0 && lv < 4.5 && dn.rung === Math.round(lv) && dn.rung === 4 && dn.n === 9 && dn.ghost === 0 && dn.lines,
     slow0, walked: q, ended, menu, sig: sig && { t: sig.t, hints: sig.hints, right: sig.right, y: sig.y, random: sig.random, why: sig.why }, lv: r2(lv), down: dn } };
 });
 
 part('mash', (P) => {
   const { G, T, J, step, until } = P;
-  J.fresh(1);
+  J.fresh(OLD(1));
   const lv0 = G.save.games.lv.jigsaw.lv;
   for (let k = 0; k < 4; k++) { for (let i = 0; i < 9; i++) { T.palmUntil = 0; J.dragSlot(i, (i + 4) % 9); } step(0.5); }
   const mash = { wrong: T.state.sig.wrong, placed: J.L().placed.filter(Boolean).length, drops: J.L().sig.drops };
@@ -281,7 +287,7 @@ part('pics', (P, seed) => {
 
 part('stuck', (P) => {
   const { T, J, step, until, doc } = P;
-  J.fresh(1);
+  J.fresh(OLD(1));
   const p = J.p();
   // (a finger moving about on the board every 3 s, never placing a piece: busy, so the table's idle nudge never comes)
   const stuck = (lvl) => { for (let k = 0; k < 40; k++) { J.busy(); if (until(() => J.L().hint >= lvl, 3)) return true; } return false; };
@@ -301,7 +307,7 @@ part('stuck', (P) => {
 
 part('taps', (P) => {
   const { T, J, step } = P;
-  J.fresh(1);
+  J.fresh(OLD(1));
   let q = J.walk();
   let taps, later;
   if (q == null) taps = { missing: 'no walk' };
@@ -318,7 +324,7 @@ part('taps', (P) => {
   }
   // the piece the friend walked over, once another piece went in (no longer the one it helps with), still lying by its
   // place: a tap leaves it there and is no mistake (before the fix: a mistake that slid it away)
-  J.fresh(1);
+  J.fresh(OLD(1));
   q = J.walk();
   if (q == null) later = { missing: 'no walk' };
   else {
@@ -337,18 +343,18 @@ part('taps', (P) => {
 // finishes, the party plays, but no star: none of the pieces was his; one who drags them in is paid
 part('well', (P) => {
   const { G, T, J, step, until } = P;
-  J.fresh(0); G.save.games.stars = null;
+  J.fresh(OLD(0)); G.save.games.stars = null;
   let n = 0;
   for (let k = 0; k < 6 && T.g && T.g.pieces.some((x) => !x.placed); k++) { const q = J.walk(); if (q == null) break; T.palmUntil = 0; J.tap(q); step(0.6); n++; }
   const ended = until(() => T.state.phase === 'end', 5), sig = T.state.lastSig, tapped = { ended, n, done: sig?.done, good: sig?.good, well: sig?.well, stars: G.save.games.stars };
   until(() => T.state.phase === 'menu', 30);
-  J.fresh(0); G.save.games.stars = null;
+  J.fresh(OLD(0)); G.save.games.stars = null;
   for (let i = 0; i < 4; i++) { T.palmUntil = 0; J.dragSlot(i, i); step(1.5); }
   const e2 = until(() => T.state.phase === 'end', 5), s2 = T.state.lastSig, dragged = { ended: e2, done: s2?.done, good: s2?.good, well: s2?.well, stars: G.save.games.stars };
   // (half his own: two dragged in, two tapped in after the walk: paid; one of four dragged: not)
   const mixed = (own) => {
     until(() => T.state.phase === 'menu', 30);
-    J.fresh(0); G.save.games.stars = null;
+    J.fresh(OLD(0)); G.save.games.stars = null;
     for (let i = 0; i < own; i++) { T.palmUntil = 0; J.dragSlot(i, i); step(1.5); }
     for (let k = 0; k < 6 && T.g && T.g.pieces.some((x) => !x.placed); k++) { const q = J.walk(); if (q == null) break; T.palmUntil = 0; J.tap(q); step(0.6); }
     const e = until(() => T.state.phase === 'end', 5), s = T.state.lastSig;
@@ -358,7 +364,7 @@ part('well', (P) => {
   // (a smear: the walked piece pushed 0.3 of a piece sideways, never towards its place: in by the friend's walk, not his,
   // the review of #216, P4)
   until(() => T.state.phase === 'menu', 30);
-  J.fresh(0); G.save.games.stars = null;
+  J.fresh(OLD(0)); G.save.games.stars = null;
   let sm = 0;
   for (let k = 0; k < 6 && T.g && T.g.pieces.some((x) => !x.placed); k++) {
     const q = J.walk(); if (q == null) break;
@@ -496,7 +502,7 @@ part('stale', (P, seed) => {
 part('away', (P) => {
   const { G, T, J, step, until } = P;
   until(() => T.state.phase === 'menu', 30);
-  J.fresh(2);
+  J.fresh(OLD(2));
   const lv0 = G.save.games.lv.jigsaw.lv;
   for (let k = 0; k < 3; k++) { step(3); const x = T.g.pieces.find((q) => !q.placed); T.palmUntil = 0; J.dragSlot(x.i, x.i); step(0.5); }
   const h0 = T._sig.hints;
@@ -508,7 +514,7 @@ part('away', (P) => {
   const away = { ok: live >= 2 && walked >= 2 && s?.left === 'x' && s.hints === 0 && !s.struggle && s.how === 'bored' && lv === lv0, live, walked, how: s?.how, hints: s?.hints, struggle: s?.struggle, lv0, lv };
   // all in, the ✕ before the party (the game's 0.5 s): finished, its result 1, paid
   until(() => T.state.phase === 'menu', 30);
-  J.fresh(0); G.save.games.stars = null;
+  J.fresh(OLD(0)); G.save.games.stars = null;
   for (let i = 0; i < 4; i++) { T.palmUntil = 0; J.dragSlot(i, i); if (i < 3) step(1.5); }
   step(0.2);
   const before = T.state.phase;
@@ -518,9 +524,35 @@ part('away', (P) => {
   return { away, last };
 });
 
+part('ref', (P) => {
+  // the empty frame with the picture to copy beside it (#189, rung 10: 5 × 5): a piece dropped on that picture slides off
+  // it to a free cell (it would hide what he copies), no mistake of his; the screen turned smaller mid-game (a phone),
+  // where the picture has no room beside the pieces: it goes, the frame shows the outlines instead (never harder than the
+  // rung), and comes back with the room
+  const { G, T, J, step } = P;
+  J.fresh(10);
+  const l0 = J.L(), i = T.g.pieces.findIndex((x) => !x.placed), [rx, ry, rs] = l0.ref ?? [0, 0, 0], miss0 = T.g.sig.miss;
+  T.palmUntil = 0; J.drag(i, rx + rs / 2, ry + rs / 2); step(0.8);
+  const me = J.L().loose.find((q) => q.i === i), onRef = me && !(me.x1 <= rx || me.x0 >= rx + rs || me.y1 <= ry || me.y0 >= ry + rs);
+  const drop = { onRef, miss: T.g.sig.miss - miss0, placed: J.L().placed[i] };
+  resize(P, 667, 375); step(0.2);
+  const small = { ref: J.L().ref, outlines: J.L().outlines, op: +T.g.ghost.style.opacity, hidden: !!T.g.ref.hidden, p: J.p(), tight: !!T.g.lay.tight, rung: J.L().rung };
+  resize(P, 1000, 640); step(0.2);
+  const back = { ref: J.L().ref, outlines: J.L().outlines, op: +T.g.ghost.style.opacity, hidden: !!T.g.ref.hidden };
+  // (4 × 4 in an empty frame, rung 8, on a phone with no room for the picture beside it: the pieces as big as 4 × 4 with
+  // the outlines, rung 7, would be on that board; not shrunk as if the picture were still there)
+  J.fresh(8); resize(P, 700, 360); step(0.2);
+  const [bw, bh] = J.L().board, four = { p: J.p(), ref: J.L().ref, outlines: J.L().outlines, tight: !!T.g.lay.tight, want: P.JM._choose(bw, bh, 7).p };
+  resize(P, 1000, 640); step(0.2);
+  void G;
+  return { ref: { ok: !!l0.ref && l0.side === 5 && !l0.lines && drop.onRef === false && drop.miss === 0 && !drop.placed
+    && small.ref === null && small.outlines && small.op === 0.35 && small.hidden && small.p >= 44 && small.rung === 10
+    && !!back.ref && !back.outlines && back.op === 0 && !back.hidden && four.ref === null && four.outlines && !four.tight && four.p === four.want && four.p > 44, drop, small, back, four } };
+});
+
 // ---------------------------------------------------------------- run them: one table per seed
 const CHECKS = [
-  ['start', 'start', 'jigsaw: in the menu; it starts at rung 0 of the shared level rule: 4 big pieces with a picture of its own and its strong ghost in the frame, a ring a piece in the shared row; real jigsaw pieces (a knob or a hole on every inner side, the border flat; how they are drawn: the browser)'],
+  ['start', 'start', 'jigsaw: in the menu; it starts at rung 0 of the shared level rule: 4 big square pieces (every side flat: only the picture tells where one goes, #189) with a picture of its own and its strong ghost and the outlines in the frame, a ring a piece in the shared row (how they are drawn: the browser)'],
   ['frame', 'frame', 'jigsaw: a piece dropped on the frame, not on its place, slides off to a free cell (none on the frame, none overlapping); the mistake is counted (T.wrong)'],
   ['frame', 'lost', 'jigsaw: a drag over the frame whose lift was lost (an app switch) is let go when a new finger comes a second later: it slides off the frame, and it is no mistake of his (#183)'],
   ['frame', 'same', 'jigsaw: …and when the same finger comes down again at once (the same pointer id), the held piece is dropped too: off the frame, no mistake, not left held over the picture (#210)'],
@@ -528,8 +560,8 @@ const CHECKS = [
   ['alone', 'alone', 'jigsaw: left alone (20 s untouched), the frame\'s spot of a loose piece glows and that piece wiggles (a hint, counted)'],
   ['end', 'end', 'jigsaw: all pieces in: the party for both, the picture glows, every ring filled; with a hint in it the game does not move him up (rung 0 again); its signals are in its log and the table\'s (4 right, a wrong, a hint)'],
   ['end', 'hinted', 'jigsaw: a game he needed a hint in never moves him up, even with no mistake and quick otherwise (the idle hint, then all 4 straight in)'],
-  ['up', 'up', 'jigsaw: a clean, fast game moves him up: the next puzzle is rung 1, 9 pieces with the strong ghost (9 rings)'],
-  ['down', 'down', 'jigsaw: the rung says the size and the ghost (rung 3: 16 pieces, ghost 0.3); a slow game with two hints moves him down: the next is rung 2, 9 pieces with the faint ghost'],
+  ['up', 'up', 'jigsaw: a clean, fast game moves him up: the next puzzle is rung 1, 4 jigsaw pieces with knobs and the strong ghost (4 rings)'],
+  ['down', 'down', 'jigsaw: the rung says the size and the ghost (rung 5: 16 pieces, ghost 0.3); a slow game with two hints moves him down as far as his level says: the next is rung 4, 9 pieces, no ghost but the outlines'],
   ['mash', 'mash', 'jigsaw: random drags (36 drops on the frame, none in place), then finished: his level does not go up'],
   ['pics', 'pics', 'jigsaw: a different picture every game (ten in a row, none twice, the record remembers the last ten); many kinds of dinosaur and places'],
   ['pics', 'tight', 'jigsaw: none of the last ten pictures comes back, also when the dice could give only a handful'],
@@ -542,6 +574,7 @@ const CHECKS = [
   ['taps', 'later', 'jigsaw: a tap on the piece the friend walked over, once another piece went in, leaves it where it lies by its place, no mistake'],
   ['well', 'well', 'jigsaw: played well (#214): a child who only taps (each piece in by a tap on the one the friend walked over) finishes with the party but no star; one who drags them in is paid; half dragged in (2 of 4) is paid, one of four is not; the walked piece smeared a little sideways into its place is the friend\'s, not his (no star)'],
   ['away', 'away', 'jigsaw: three pieces in, then a minute untouched (the hints and the friend\'s walk shown to nobody), then the ✕ with no touch first: no hints counted, not stuck: bored, his level stays (#216)'],
+  ['ref', 'ref', 'jigsaw: the empty frame with the picture to copy beside it (#189): a piece dropped on that picture slides off it, no mistake of his; the screen smaller mid-game, with no room for the picture beside the pieces: it goes and the frame shows the outlines (never harder than the rung), and it comes back with the room'],
   ['away', 'last', 'jigsaw: the ✕ in the half second between the last piece going in and the party: a finished game (all in, its result), played well, its star paid'],
 ];
 const got = Object.fromEntries(CHECKS.map(([, k]) => [k, []]));
@@ -563,13 +596,30 @@ if (todo.length) {
 // ---------------------------------------------------------------- the 44 px rule on the bigger boards (pure)
 if (ON('boards')) {
   const M = (await import('../../src/scenes/games/jigsaw.js')).default;
-  const wide = [[578, 371, 5], [776, 779, 6], [755, 814, 6], [398, 371, 6]].map(([w, h, s]) => { const l = M._choose(w, h, s); return { w, h, side: l.side, p: l.p, cells: l.free.length, F: l.F }; });
-  check('jigsaw: on the bigger boards of the table for games he plays alone, 5 × 5 fits a phone and 6 × 6 a tablet, pieces at least 44 px; today\'s phone board plays 4 × 4',
+  const wide = [[578, 371, 5], [776, 779, 6], [755, 814, 6], [398, 371, 6]].map(([w, h, s]) => { const l = M._choose(w, h, OLD(s === 5 ? 6 : 7)); return { w, h, side: l.side, p: l.p, cells: l.free.length, F: l.F }; }); // (the first ladder's 5 × 5 and 6 × 6 rungs)
+  check('jigsaw: on the bigger boards of the table for games he plays alone, 5 × 5 fits a phone and 6 × 6 a tablet, pieces at least 44 px; today\'s phone board plays 4 × 4 (the first ladder\'s rungs, where they went)',
     wide[0].side === 5 && wide[1].side === 6 && wide[2].side === 6 && wide[3].side === 4 && wide.every((x) => x.p >= 44 && x.cells >= x.side * x.side), wide);
+  // (#189: a board too small for 4 × 4 with the picture to copy beside it (rung 8) plays 4 × 4 with the outlines (rung 7),
+  // as many pieces as before the longer ladder, not 3 × 3; its top for the next games is that rung)
+  const { RUNGS } = await import('../../src/scenes/games/jigsaw.js');
+  const small = [[520, 300], [560, 330]].map(([w, h]) => { const all = RUNGS.map((_, r) => M._choose(w, h, r)), t = all[14]; return { w, h, top: t.rung, side: t.side, p: t.p, ref: !!t.ref, ok: all.every((L, r) => L.rung <= r && L.p >= 44 && L.side === RUNGS[L.rung].side && !!L.ref === RUNGS[L.rung].ref && (r > t.rung || L.rung === r)) }; });
+  // (the picture to copy: under the frame where the board is tall enough, else at the top of the right-hand column; on
+  // the board, off the frame and off every loose piece's cell, at least 72 px; every board above, every rung with one)
+  const refs = [];
+  for (const [w, h] of [[578, 371], [650, 300], [560, 330], [776, 779], [1000, 640], [700, 900]]) for (let r = 0; r <= 14; r++) {
+    const L = M._choose(w, h, r), R = L.ref; if (!RUNGS[L.rung].ref) { if (R) refs.push({ w, h, r, extra: true }); continue; }
+    const off = (x0, y0, x1, y1) => x1 <= R.x || x0 >= R.x + R.s || y1 <= R.y || y0 >= R.y + R.s;
+    refs.push({ w, h, r, at: R && [R.x, R.y, R.s], under: R && R.y > L.fy + L.F, ok: !!R && R.s >= 72 && R.x >= 0 && R.y >= 0 && R.x + R.s <= w && R.y + R.s <= h && off(L.fx, L.fy, L.fx + L.F, L.fy + L.F) && L.free.every((c) => off(c.x, c.y, c.x + L.c, c.y + L.c)) });
+  }
+  check(`jigsaw: the picture to copy beside an empty frame lies on the board, off the frame and every loose piece's cell, at least 72 px: under the frame on a tall board, at the top of the right-hand column on a short one (${[...new Set(refs.filter((x) => x.at).map((x) => `${x.w}×${x.h} ${x.under ? 'under' : 'right'}`))].join(', ')})`,
+    refs.every((x) => x.ok) && refs.some((x) => x.under) && refs.some((x) => x.ok && !x.under), refs.filter((x) => !x.ok));
+  check(`jigsaw: every board plays the highest rung at or below his that fits (pieces at least 44 px): a small board where 4 × 4 has no room for the picture to copy plays 4 × 4 with the outlines (rung 7), not 3 × 3; every rung up to the board's top as it is (${small.map((x) => `${x.w}×${x.h}: top ${x.top}, ${x.side}×${x.side}@${x.p}${x.ref ? ' with the picture' : ''}`).join('; ')})`,
+    small[0].top === 7 && small[0].side === 4 && small.every((x) => x.ok && x.side === 4), small);
 }
 
 // ---------------------------------------------------------------- every screen: 16 and 36 pieces
 if (ON('screens')) {
+  const M = (await import('../../src/scenes/games/jigsaw.js')).default, tops = [];
   const screens = [], t36 = [], phone = [];
   for (const seed of S) {
     // (one park a seed, the window turned to each screen: the table lays the board out for the new size, as on a page
@@ -581,11 +631,17 @@ if (ON('screens')) {
       resize(P, w, h);
       for (const lv of [4, 6]) {
         try {
-          J.fresh(lv === 4 ? 3 : 7);
+          if (lv === 6) M._fits(null); // (the screen's top forgotten: rung 11 is dealt and the board cuts it, as a phone's first big puzzle)
+          J.fresh(OLD(lv === 4 ? 3 : 7));
+          if (lv === 6) tops.push({ seed, name, top: M.skill.top, fits: M._fits() }); // (this screen's top for his next games, #189)
           const s = J.layout(), l = J.L(), rung = { t: T.state.rung, g: l.rung, sig: l.sig.rung, ghost: l.ghostOp };
           screens.push({ seed, name, lv, ...s, rung, ok: s.bad.length === 0 && s.loose === s.n && s.p >= 44 && s.side <= lv && (name === 'phone' || s.side === lv) });
-          if (name === 'phone' && lv === 6) phone.push({ seed, ok: s.want === 6 && s.side === 5 && s.p >= 44 && rung.t === 6 && rung.g === 6 && rung.sig === 6 && rung.ghost === 0.1 && l.n === 25 && rung.g === BEST[s.side]?.[0] && rung.ghost === BEST[s.side]?.[1],
-            want: s.want, side: s.side, p: s.p, rung, n: l.n });
+          // (#189: the highest rung of 5 × 5 below 11 is 10, the empty frame with the picture beside it)
+          // (the picture to copy on a phone's wide board: on the board, beside the frame, under none of the loose pieces)
+          const off = (q, [x, y, w]) => q.x1 <= x || q.x0 >= x + w || q.y1 <= y || q.y0 >= y + w, [fx, fy, F] = l.frame, R = l.ref;
+          const refIn = !!R && R[0] >= 0 && R[1] >= 0 && R[0] + R[2] <= l.board[0] && R[1] + R[2] <= l.board[1] && off({ x0: fx, y0: fy, x1: fx + F, y1: fy + F }, R) && l.loose.every((q) => off(q, R));
+          if (name === 'phone' && lv === 6) phone.push({ seed, ok: s.want === 6 && s.side === 5 && s.p >= 44 && rung.t === 10 && rung.g === 10 && rung.sig === 10 && l.ghost === 0 && !l.lines && refIn && l.n === 25,
+            want: s.want, side: s.side, p: s.p, rung, n: l.n, lines: l.lines, ref: l.ref, board: l.board });
           if (name === 'tablet' && lv === 6) {
             // 36 pieces: knobs and holes both, the border flat, each knob in its neighbour's hole; on the bare table a piece
             // stays where it is put, on another piece it slides off to a free cell
@@ -614,10 +670,60 @@ if (ON('screens')) {
   }
   check(`jigsaw: 36 pieces have knobs and holes (both kinds; each knob meets its neighbour's hole; how they are drawn: the browser), the border flat; a piece put on the bare table stays there, one dropped on another piece slides off to a free cell (${nS} parks)`,
     t36.length === nS && t36.every((x) => x.ok), { bad: t36.filter((x) => !x.ok) });
-  check(`jigsaw: on a phone the 6 × 6 puzzle (rung 7) is cut smaller (pieces at least 44 px), and played and scored as the rung of that size with the faint ghost (5 × 5: rung 6) (${nS} parks; the phone's real board: the browser)`,
+  check(`jigsaw: on a phone the 6 × 6 puzzle (rung 11) is cut smaller (pieces at least 44 px), and played and scored as the highest rung of that size below it (5 × 5: rung 10, the empty frame with the picture to copy beside it, on the board, off the frame and the pieces, #189) (${nS} parks; the phone's real board: the browser)`,
     phone.length === nS && phone.every((x) => x.ok), { bad: phone.filter((x) => !x.ok) });
+  // (a phone's board ends at 5 × 5, rung 10: the finder never deals it rung 11–14; a tablet's at 8 × 8, the whole ladder)
+  check(`jigsaw: the screen sets the top: after a game on a phone the ladder ends at rung 10 (5 × 5), on a tablet and an upright one at 14 (8 × 8) (#189; ${tops.map((x) => `${x.name} ${x.top}`).slice(0, 3).join(', ')})`,
+    tops.length === 3 * nS && tops.every((x) => x.top === (x.name === 'phone' ? 10 : 14)), tops);
   check(`jigsaw: on a phone, a tablet and an upright tablet, at 16 and 36 pieces, every loose piece starts on the board, off the frame and on none of the others, none under 44 px (${nS} parks; the boards as node lays the table out: the real screens' boards, the browser)`,
     screens.length === 6 * nS && screens.every((x) => x.ok), { bad: screens.filter((x) => !x.ok), sides: screens.map((s) => `${s.name}/${s.lv}:${s.side}@${s.p}`).slice(0, 6) });
+}
+
+// ---------------------------------------------------------------- every rung, to its end (#189)
+// A big tablet's board (the whole ladder fits it: 8 × 8 at 44 px or more): a child who drags every piece to its place
+// plays each rung to its end, the party and his star, on that rung, as many pieces as its side says; the rung's knobs as
+// the ladder says (square pieces at the floor; no ghost; the empty frame with the picture to copy beside it, none of the
+// loose pieces on it, nor the frame); the first ladder's rungs where OLD_TO_NEW puts them, as they were. And a game's
+// expected time grows up the ladder, the floor's as before.
+if (ON('rungs')) {
+  const M = (await import('../../src/scenes/games/jigsaw.js')), P0 = M.default, rows = [];
+  const FIRST = [[2, 0.35, 0.45], [3, 0.35, 0.4], [3, 0.15, 0.4], [4, 0.3, 0.4], [4, 0.12, 0.35], [5, 0.25, 0.35], [5, 0.1, 0.35], [6, 0.2, 0.35]]; // (the first ladder, jigsaw.js until #189)
+  const P = await lab({ seed: S[0], w: 1600, h: 1000 });
+  for (let rung = 0; rung <= 14 && !P.err; rung++) {
+    const { G, T, J, until } = P;
+    try {
+      P0._fits(null); J.fresh(rung); G.save.games.stars = null;
+      const l = J.L(), R = M.RUNGS[rung], lay = J.layout(), st0 = G.save.stars;
+      const off = (q, [x, y, w]) => q.x1 <= x || q.x0 >= x + w || q.y1 <= y || q.y0 >= y + w, [fx, fy, F] = l.frame;
+      const refOk = R.ref ? !!l.ref && l.ref[2] >= 72 && l.loose.every((q) => off(q, l.ref)) && off({ x0: fx, y0: fy, x1: fx + F, y1: fy + F }, l.ref) && l.ref[0] >= 0 && l.ref[1] >= 0 && l.ref[0] + l.ref[2] <= l.board[0] && l.ref[1] + l.ref[2] <= l.board[1] : !l.ref;
+      // what the frame shows (node draws no pixels: the calls counted, the board one pixel wider so it is drawn again): the
+      // picture in the frame only with a ghost, as strong as the ghost (or the outlines' 0.35), an outline a piece only
+      // with lines, and the picture to copy only beside an empty frame
+      const g = T.g, cg = g.ghost.getContext('2d'), cr = g.ref.getContext('2d'), drawn = { pic: 0, line: 0, ref: 0 };
+      cg.drawImage = () => drawn.pic++; cg.stroke = () => drawn.line++; cr.drawImage = () => drawn.ref++;
+      resize(P, 1600 + (rung % 2 ? 0 : 1), 1000); P.step(0.2);
+      const show = { ...drawn, op: +g.ghost.style.opacity, hidden: !!g.ref.hidden };
+      const showOk = show.pic === (R.ghost > 0 ? 1 : 0) && show.line === (R.lines ? R.side ** 2 : 0) && show.ref === (R.ref ? 1 : 0) && show.hidden === !R.ref && show.op === (R.ghost || (R.lines ? 0.35 : 0));
+      J.placeAll();
+      const ended = until(() => T.state.phase === 'end', 10), sig = T.state.lastSig;
+      rows.push({ rung, show, ok: l.rung === rung && l.n === R.side ** 2 && l.knobs === R.knobs && l.ghost === R.ghost && l.lines === R.lines && refOk && showOk && l.p >= 44 && !lay.bad.length
+        && (R.knobs ? l.sides.flat().some((v) => v !== 0) : l.sides.flat().every((v) => v === 0)) && ended && sig?.done && sig.rung === rung && sig.err === 0 && !sig.random && sig.star && G.save.stars > st0,
+        n: l.n, p: l.p, side: l.side, ref: l.ref, bad: lay.bad.slice(0, 2), sig: sig && { rung: sig.rung, done: sig.done, err: sig.err, star: sig.star, random: sig.random } });
+    } catch (e) { rows.push({ rung, missing: String(e?.stack ?? e).split('\n').slice(0, 2).join(' | ') }); }
+  }
+  // (a park from before the longer ladder: his record of the first ladder's rung 3, no version, opens on rung 5)
+  let old = null;
+  if (!P.err) { const { G, T, J } = P; P0._fits(null); J.menu(3); delete G.save.games.lv.jigsaw.v; J.start(); old = { rung: T.state.rung, n: J.L().n, rec: { lv: G.save.games.lv.jigsaw.lv, last: G.save.games.lv.jigsaw.last, v: G.save.games.lv.jigsaw.v } }; }
+  const oldOk = old?.rung === 5 && old.n === 16 && old.rec.lv === 5 && old.rec.last === 5 && old.rec.v === 2;
+  const sk = P0.skill, map = M.OLD_TO_NEW[1], first = FIRST.every(([side, ghost, snap], i) => { const R = M.RUNGS[map[i]]; return i === 5 || (R.side === side && R.ghost === ghost && R.snap === snap && R.knobs && R.lines && !R.ref); });
+  // (a game's time grows with every rung but the knobs' (rung 1: the same four pieces, their shapes a help); E and a piece's
+  // pause go back a little where the outlines come back with more pieces, but an empty frame allows more slips than the
+  // outlines at its size)
+  const grow = M.RUNGS.every((R, r) => r < 2 || (sk.T(r) > sk.T(r - 1) + 1e-9 && (R.lines || M.RUNGS[r - 1].side !== R.side || sk.E(r) > sk.E(r - 1))));
+  const floor = sk.T(0) === sk.T(1) && sk.E(0) === 3 && M.RUNGS[0].snap === 0.45 && M.RUNGS[0].ghost === 0.35;
+  check(`jigsaw: a child who drags every piece in plays every rung to its end with his star (${rows.map((r) => `${r.rung}:${r.side}×${r.side}@${r.p}`).join(' ')}); the knobs as the ladder says; the first ladder's rungs where they went, as they were (a record of its rung 3 opens on 5); a game's expected time grows with every rung from 2, an empty frame allows more slips than the outlines, the floor's numbers as the first ladder's; what the frame shows (the ghost, the outlines, the picture to copy) as the rung says`,
+    rows.length === 15 && rows.every((r) => r.ok) && first && grow && floor && oldOk, { bad: rows.filter((r) => !r.ok), first, grow, floor, old });
+  P0._fits(null);
 }
 
 // ---------------------------------------------------------------- the screen changes mid-game (review pt3 J4)
@@ -628,7 +734,7 @@ if (ON('screens')) {
 if (ON('resize')) {
   const rows = [];
   for (const seed of S) {
-    for (const [w0, h0, rung, path] of [[844, 390, 7, [[844, 340], [667, 375], [390, 844], [844, 390]]], [1180, 820, 7, [[844, 390], [1180, 820]]]]) {
+    for (const [w0, h0, rung, path] of [[844, 390, OLD(7), [[844, 340], [667, 375], [390, 844], [844, 390]]], [1180, 820, OLD(7), [[844, 390], [1180, 820]]]]) {
       const P = await lab({ seed, w: w0, h: h0 }), r = { seed, at: `${w0}x${h0}`, sizes: [] };
       if (P.err) { rows.push({ ...r, missing: P.err }); continue; }
       const { T, J, step } = P;
@@ -666,7 +772,7 @@ if (ON('phones')) {
     if (P.err) { rows.push({ ...r, missing: P.err }); continue; }
     const { T, J, step } = P;
     try {
-      J.fresh(7);
+      J.fresh(OLD(7));
       r.side = J.L().side; r.p = [J.p()];
       for (const [w, h] of [[w0, h0 - 56], [w0, h0]]) { resize(P, w, h); step(0.2); r.p.push(J.p()); r.tight = r.tight || !!T.g.lay.tight; }
       r.ok = r.p.every((p) => p >= 44);
@@ -693,7 +799,7 @@ if (ON('dragresize')) {
         if (P.err) { rows.push({ ...r, missing: P.err }); continue; }
         const { T, J, step, clock } = P;
         try {
-          J.fresh(7);
+          J.fresh(OLD(7));
           const g = T.g, i = g.pieces.findIndex((x) => !x.placed), x = g.pieces[i], el = x.el, p0 = J.p();
           let [bx, by] = J.mid(i);
           if (how === 'moved') bx += p0;

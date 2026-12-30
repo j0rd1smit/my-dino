@@ -495,9 +495,10 @@ if (on('slip')) {
     for (const g of ['whois', 'jigsaw', 'spotdiff', 'song']) spec[g] = (await import(new URL(`../../src/scenes/games/${g}.js`, import.meta.url).href)).default.skill;
     const { LEVELS } = await import(new URL('../../src/scenes/games/whois-deal.js', import.meta.url).href);
     const { RUNGS } = await import(new URL('../../src/scenes/games/spotdiff-pic.js', import.meta.url).href);
-    // (steps in a game at rung r: who is it its rounds; the jigsaw its pieces, side², E being 1 + side²/2; spot the
-    // difference its differences; the song its three tunes, the share of one its unit)
-    size.whois = (r) => LEVELS[r].rounds; size.jigsaw = (r) => 2 * (spec.jigsaw.E(r) - 1); size.spotdiff = (r) => RUNGS[r].n; size.song = () => 3;
+    const JR = (await import(new URL('../../src/scenes/games/jigsaw.js', import.meta.url).href)).RUNGS;
+    // (steps in a game at rung r: who is it its rounds; the jigsaw its pieces, side²; spot the difference its
+    // differences; the song its three tunes, the share of one its unit)
+    size.whois = (r) => LEVELS[r].rounds; size.jigsaw = (r) => JR[r].side ** 2; size.spotdiff = (r) => RUNGS[r].n; size.song = () => 3;
     const base = { done: false, left: 'x', active: 14, t: 14, quit: true, struggle: false, hints: 0 };
     for (const [g, sp] of Object.entries(spec)) for (let r = 0; r <= sp.top; r++) {
       const n = size[g](r), E = sp.E(r), unit = 1 / n, allow = E * Math.min(1, 2 / n);

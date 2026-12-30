@@ -3309,3 +3309,12 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **Moving every old rung to a new number moves every test that named one.** "Rung 5 has 4 pictures", "a new save
   plays 3 pictures", "four = [5, 6]": each was a fact about the first ladder. Checks now say what they mean (the rungs
   with 4 rounds, the first rung with a look-alike) or name the rung through `OLD_TO_NEW`.
+- **"Fewer pieces" is not the only way down once a size has several rungs.** The jigsaw's `choose()` cut a puzzle that
+  did not fit to the highest rung of the next size down. With the empty frame (which needs room for the picture to copy
+  beside it), a board that fits 4 × 4 with the outlines but not 4 × 4 with the picture went from rung 8 straight to
+  3 × 3, rung 4, and its screen top hid rungs 5–7 that fit. A board now walks down rung by rung. The node check that
+  found it was the screen's top on a small board; the browser smoke's phone and tablet would not have.
+- **A module-level "last screen" leaks between node tests.** The jigsaw's `skill.top` comes from the last board laid
+  out (`fits`, as on a page). In one node process every later park inherited the previous park's phone, so a check of
+  "the biggest puzzle on this phone" played 3 × 3 because the phone before was small. The test kit forgets it with the
+  records (`_fits(null)`), as a page opened at that size would.

@@ -12,16 +12,22 @@ of the plan in `README.md`).
 ## How it plays
 - Played *together* (`turns: false`): he puzzles, the dinosaur at the table watches each piece he picks up, says "ooh"
   or giggles at each one that goes in, and roars at the end. No loser, nothing to fail.
-- **A different picture every game** (`jigsaw-pic.js`, below). Pieces: **4, 9, 16, 25, 36** (2 × 2 … 6 × 6, the
-  owner's steps).
-- **Real jigsaw pieces**: every inner edge gets a classic tab (cubic Béziers), its knob on one side or the other at
+- **A different picture every game** (`jigsaw-pic.js`, below). Pieces: **4, 9, 16, 25, 36, 49, 64** (2 × 2 … 8 × 8;
+  6 × 6 was the top until #189; 49 and 64 only where they fit at 44 px: a tablet).
+- **Square pieces at the floor** (rung 0, #189, the owner's suggestion): every edge flat, so no piece gives a corner away
+  and only the picture tells where one goes (`cut(side, rnd, knobs)`: the same dice, the edges straight).
+- **Real jigsaw pieces** from rung 1: every inner edge gets a classic tab (cubic Béziers), its knob on one side or the other at
   random, a little off the middle and a little smaller or bigger, so that two pieces of plain sky still differ by their
   shape; the border is flat. A piece is a canvas: the picture clipped to its outline, a soft white edge and a thin dark
   line, a CSS `drop-shadow` that follows the shape. A knob reaches 0.18 of a piece; the canvas (the whole touch area,
   knobs included) is 1.36 pieces wide.
 - **The frame** sits in the board's top-left corner (beside the friend), the picture faint in it (the **ghost**: its
   strength is his rung's, 0.35 … 0.1, a little grey) with the pieces' outlines drawn in, so at three he can match what
-  he sees.
+  he sees. Higher up (#189) the ghost goes (the outlines alone, as strong as a strong ghost), and then the outlines too:
+  an **empty frame**, with the picture to copy small beside it (`.jref`, 72–180 px: under the frame on a tablet, at the
+  top of the right-hand column on a phone; the loose pieces' cells leave it free, and a piece dropped on it slides off
+  like one half on the frame, no mistake of his). A screen turned smaller mid-game with no room for that picture beside
+  the pieces drops it and draws the outlines instead (never harder than the rung; it comes back with the room).
 - **The shared row of rings** over the board (`T.progress`, the same in every game he plays alone): a ring a piece, filled
   as each goes in. It costs the frame almost nothing (measured 28 Dec 2026: on a phone the board is wide, not tall, so
   only 9 pieces lose 5 px each, 75 → 70; 16 and 25 are unchanged; a tablet's 6 × 6 goes 63 → 59 px), so it stays. With 25
@@ -101,21 +107,40 @@ A picture is a recipe (`recipe()`), drawn on an 800 px canvas (`draw()`):
 ## Difficulty and the signals (the shared level rule, wave 2, 28 Dec 2026)
 His level is the shared rule's (`src/dino/skill.js`, `README.md` "His level and signals"; skill.md 3.2): the module's
 `skill` spec, the table picks the rung before the game (`T.rung`) and moves his record after it (`save.games.lv.jigsaw`).
-The rungs: **between two sizes the ghost picture fades** (the half step):
+The rungs (`RUNGS`, a list of objects since #189: `side`, `knobs`, `ghost`, `lines`, `ref`, `snap`; levels.md 3.2):
+**between two sizes the ghost picture fades, then goes, then the outlines go** (the half steps):
 
-| rung | pieces | ghost | snap | expected active time | mistakes allowed |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 4 | 0.35 | 0.45 | 14 s | 3 |
-| 1 | 9 | 0.35 | 0.4 | 37 s | 5.5 |
-| 2 | 9 | 0.15 | 0.4 | 42 s | 5.5 |
-| 3 | 16 | 0.3 | 0.4 | 79 s | 9 |
-| 4 | 16 | 0.12 | 0.35 | 91 s | 9 |
-| 5 | 25 | 0.25 | 0.35 | 150 s | 13.5 |
-| 6 | 25 | 0.1 | 0.35 | 173 s | 13.5 |
-| 7 | 36 | 0.2 | 0.35 | 264 s | 19 |
+| rung | pieces | knobs | ghost | outlines | picture beside | snap | expected active time | mistakes allowed | first ladder |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 4 | square | 0.35 | yes | | 0.45 | 14 s | 3 | new |
+| 1 | 4 | yes | 0.35 | yes | | 0.45 | 14 s | 3 | 0 |
+| 2 | 9 | yes | 0.35 | yes | | 0.4 | 37 s | 5.5 | 1 |
+| 3 | 9 | yes | 0.15 | yes | | 0.4 | 42 s | 5.5 | 2 |
+| 4 | 9 | yes | none | yes | | 0.4 | 48 s | 5.5 | new |
+| 5 | 16 | yes | 0.3 | yes | | 0.4 | 79 s | 9 | 3 |
+| 6 | 16 | yes | 0.12 | yes | | 0.35 | 91 s | 9 | 4 |
+| 7 | 16 | yes | none | yes | | 0.35 | 102 s | 9 | new |
+| 8 | 16 | yes | none | no | yes | 0.35 | 118 s | 13 | new |
+| 9 | 25 | yes | 0.1 | yes | | 0.35 | 173 s | 13.5 | 5, 6 |
+| 10 | 25 | yes | none | no | yes | 0.35 | 225 s | 19.75 | new |
+| 11 | 36 | yes | 0.2 | yes | | 0.35 | 264 s | 19 | 7 |
+| 12 | 36 | yes | none | no | yes | 0.35 | 395 s | 28 | new |
+| 13 | 49 | yes | none | no | yes | 0.35 | 653 s | 37.75 | new |
+| 14 | 64 | yes | none | no | yes | 0.35 | 1025 s | 49 | new |
 
-- Time: n·(3 + 0.12 n) s, ×1.15 with the faint ghost. Mistakes (`T.wrong()`): a drop on the frame away from its place
-  (a drop on the table is just putting it down). `T.right()` a piece in, `T.hint()` the walk (the table counts its own
+- **A level from before** (`LADDER_V` 2, `OLD_TO_NEW` { 1: [1, 2, 3, 5, 6, 9, 9, 11] }): the shared rule's `clean`
+  maps his record (level, last rung, cap, quit) on to the new rung numbers, so a known level plays the same puzzle as
+  before; the first ladder's 5 (25 with the strong ghost, 0.25) left the ladder and goes to 9 (25 with the faint one), as
+  levels.md 3.2 has it.
+- **The screen sets the top** (`skill.top`): the highest rung the last board played fits at 44 px (`choose(w, h, TOP)`
+  at every first layout and size change); before any board, the whole ladder. Measured in node: a phone's board
+  (578 × 371) ends at rung 10, 5 × 5 at 44 px with the picture beside it 72 px under the frame; 650 × 300 at 8; a small
+  one (520 × 300) at 7, 4 × 4 with the outlines (4 × 4 with the picture beside it does not fit there: the board plays
+  the highest rung at or below his that fits, not the next size down); tablets (776 × 779, 1000 × 640) reach 8 × 8 at
+  49 px.
+- Time: n·(3 + 0.12 n) s, ×1.15 with the faint ghost, ×1.3 with none, ×1.5 with an empty frame (#189). Mistakes
+  (`T.wrong()`): a drop on the frame away from its place (a drop on the table is just putting it down); E = 1 + n/2, ×1.5
+  in an empty frame, where a place is found by trying. `T.right()` a piece in, `T.hint()` the walk (the table counts its own
   nudge, the first hint). A walk while he does not touch waits for him: it counts once he moves a piece again (a step of his: the pre-push
   review of #216, P6), none if the game ends first (called away, not stuck; B2). The ✕ in the half second between the
   last piece and the party ends a finished game (`result` 1: all pieces in). Played well (#214): half the pieces dragged
@@ -124,9 +149,10 @@ The rungs: **between two sizes the ghost picture fades** (the half step):
   piece paid the star: the pre-push review of #216, P4). A game he needed a hint in never moves him up; leaving late (≥ 60 % in) is "tired" (a 3-day cap
   on that rung, skill.md); random drags cannot finish it (the snap needs a piece near its place) and their drops on the
   frame make the mistakes count far past E, so they never move him up (checked).
-- **A small screen cuts it smaller** (the 44 px rule): the rung really played is the highest of that size at or below the
-  one picked (a phone asked for 36 plays 25 with the faint ghost: rung 6), and the table scores that one (`T.rung` is
-  set again at the first layout).
+- **A small screen cuts it smaller** (the 44 px rule): the rung really played is the highest at or below the one picked
+  that fits (a phone asked for 36, rung 11, plays 25 in an empty frame: rung 10), and the table scores that one (`T.rung`
+  is set again at the first layout). Since the screen sets the top, that happens only on a game's first board, or after
+  a turn to a smaller screen.
 - `save.games.jigsaw = { done, pics, log }` (its own `level` and `left` went: `clean()` drops them from an old save).
   `log` keeps the last ten games' own signals for the owner's calibration, each `{ n, side, rung, ghost, t, placed,
   hints, miss, drops, left, done }`; the table's `lastSig` has the shared ones (and `y`, `lv`).
@@ -159,9 +185,11 @@ it slides off. Dragged on from there onto the frame and lifted, it is his mistak
 - Are the pictures varied enough, and is a picture with two or three dinosaurs fun or too busy at 16?
 - Is the ghost picture right: the strong one (0.35 at 4 and 9) helpful, the faint one (0.15 at 9, 0.1 at 25) still
   playable? Is 4 → 9 a big jump at three (skill.md: a 6-piece rung between them is the cheapest fix)?
+- Are the square pieces at rung 0 easy (only the picture tells), and does the empty frame with the small picture beside
+  it read as "copy that" (#189)?
 - Can he drag the knobbed pieces on the tablet, and is 40 % snapping generous enough (or too generous at 36)?
 - Does the hint at 45 s come at the right moment, and does the walked piece read as help?
-- A phone plays at most 4 × 4 on today's table (5 × 5 once the board is wider).
+- A phone plays at most 5 × 5 (rung 10) on the table for games he plays alone.
 
 ## Not done (yet)
 - The picture does not "come alive" (the issue's idea: the dinosaur hops out of the picture); the dinosaur at the table

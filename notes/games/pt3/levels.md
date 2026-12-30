@@ -2,7 +2,7 @@
 
 A proposal (29 Dec 2026) for #189 and play test 3 groups II and III (`../playtest-3.md`). **Built so far (30 Dec 2026):
 steps 1–3 of section 4, the three opponents as pure modules with node checks (section 8), wired into the table in step 4
-(8.6); step 5, the solo games' gallop and free fall (section 4); step 6 for who is it (3.1).**
+(8.6); step 5, the solo games' gallop and free fall (section 4); step 6 for who is it (3.1) and the jigsaw (3.2).**
 The owner's answers to section 6 are there too. The
 numbers come from simulations in plain node, kept next to this note as `levels-*.mjs` (how to run them: section 7). The
 simulated players are made-up models, so the numbers compare rules with each other; they are not a promise about a real
@@ -512,6 +512,32 @@ Notes:
 - **What keeps it fun**: his own photos and places, the friend's hints (the owner: "useful and well done") and the
   finished picture.
 
+**Built** (30 Dec 2026, `jigsaw.js` RUNGS as objects `{ side, knobs, ghost, lines, ref, snap }`, `LADDER_V` 2,
+`OLD_TO_NEW` as in step 6; the game's note `../jigsaw.md` has the table with each rung's T and E):
+- the ladder as the table above; each first-ladder rung keeps its size, ghost and snap where it went;
+- square pieces: `cut(side, rnd, knobs)` makes every edge straight with the same dice (a seed deals the same picture and
+  scatter either way);
+- the empty frame: no outlines, and the picture to copy beside it (72–180 px; under the frame on a tablet, at the top of
+  the right-hand column on a phone); the loose pieces' cells leave it free, and a drop on it slides off (no mistake);
+- `skill.top` is the highest rung the last board fits (`choose(w, h, TOP).rung`), the whole ladder before any board; a
+  board plays the highest rung at or below his that fits, so a small board where 4 × 4 has no room for the picture beside
+  it plays 4 × 4 with the outlines (rung 7), not 3 × 3 (a first try went down by size and lost rungs 5–7 there: found by
+  the node check of the screen's top, not by the sketch);
+- a screen turned smaller mid-game with no room for the picture beside the pieces drops it and draws the outlines;
+- T ×1.3 with no ghost and ×1.5 in an empty frame, E ×1.5 in an empty frame.
+
+Measured: a phone's board (578 × 371) ends at rung 10 (5 × 5 at 44 px, the picture 72 px under the frame), 650 × 300 at
+8, 520 × 300 at 7, tablets at 14 (8 × 8 at 49 px); on every common phone in landscape the biggest puzzle is 3 × 3 to
+5 × 5 at 44 px or more, as before. The skill-sim children on the jigsaw's own T and E (`tools/skill-sim.mjs`'s model,
+the spec swapped): the toddler (ability 0.5) stays on rungs 0–1 (2 at most) with a star in 92 % of games, the child of 3 within a rung of 3 by game 3 (5 for one in ten),
+the child of 6 by game 6 (9), the grown-up of 11 by game 12 (16), and a grown-up who can do all of it reaches rung 14 by
+game 15 (median; 20 for one in ten), never too hard. Node checks (`tools/sim/jigsaw-lab.test.mjs`): a child who drags
+every piece in plays every rung to its end with his star; the knobs, ghost, outlines and picture beside the frame as
+each rung says (the calls counted: node draws no pixels); a first-ladder record of rung 3 opens on rung 5; the screen's
+top; the picture beside the frame and a resize without room for it; the save fixture (`tools/save-compat.mjs`).
+Browser (games section): square pieces drawn flat at rung 0, knobs from rung 1, the picture beside the frame on a phone
+off the frame and the pieces.
+
 ### 3.3 Spot the difference (`spotdiff-pic.js` RUNGS; today 0–6)
 **Today:** 3–6 differences; a difficulty per kind (gone and colour 0; hat, swap and size 1; flip and count 2; moved 3)
 and per size (big 0, mid 1, small 2); hit circle `MIN_R` 0.13.
@@ -675,7 +701,7 @@ Each step is node-tested before it touches the table. **Steps 1–3 are built** 
    `whois-deal.js` LEVELS already is), and its `SKILL.T` and `E` cover the new rungs.
    - Who is it: offset, mirror and scale of the dig in `whois.js` and `fossil-draw.js`; `skeleton(sp, stage)`.
      **Built** (3.1).
-   - Jigsaw: square pieces (knob depth 0), the empty frame, `skill.top` by screen.
+   - Jigsaw: square pieces (knob depth 0), the empty frame, `skill.top` by screen. **Built** (3.2).
    - Spot the difference: the kinds `shade` and `detail`.
    - Song: 3 stones, `GAP` by rung, listen-only.
    - Hide and seek: SHOW, WANT_SPOTS and the hint delay by rung.
