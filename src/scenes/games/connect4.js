@@ -81,14 +81,14 @@ function drawLine(T) {
 function press(T, c, e) {
   const g = T.g;
   e.preventDefault();
-  if (g.hold && g.hold.id === e.pointerId) unhold(g); // (its finger came down again: the last lift was lost)
-  // (a hold with no word from its finger for a second and its capture gone: its lift was lost, an app switch; this finger
-  // plays. As the jigsaw's drag: a finger held still on the board keeps its counter)
-  if (g.hold && performance.now() - g.hold.at > 1000 && !g.cols[g.hold.c0]?.hasPointerCapture?.(g.hold.id)) unhold(g);
-  if (g.hold) return; // (a second finger while one holds a counter: the first one decides)
-  if (!T.touched()) return;
+  // A palm (the table's filter: more fingers landing together) drops nothing, also the counter the hand's first finger
+  // already holds, however long the hand rests (the review of #201: resting over 0.4 s, it dropped). A new finger of his
+  // later on, while one rests: his newest tap decides (every tap answers; a resting finger made every other tap dead).
+  // Its finger again, or a lost lift (an app switch): the same, the old hold goes.
+  if (!T.touched()) { if (g.hold) unhold(g); return; }
+  if (g.hold) unhold(g);
   if (T.turn !== 0 || T.busy) { T.nope(g.cols[c]); return; }
-  g.hold = { id: e.pointerId, c, c0: c, at: performance.now(), moved: false, ghost: counter(T, 0) };
+  g.hold = { id: e.pointerId, c, c0: c, at: performance.now(), t0: performance.now(), moved: false, ghost: counter(T, 0) };
   try { g.cols[c].setPointerCapture(e.pointerId); } catch { /* (a pointer the browser does not know: the window still hears it) */ }
   g.hold.ghost.classList.add('ghost');
   T.board.append(g.hold.ghost);
@@ -97,9 +97,9 @@ function press(T, c, e) {
   g.up = (ev) => {
     if (T.g !== g) { unhold(g); return; }
     if (ev.pointerId !== g.hold?.id) return;
-    const at = ev.type === 'pointercancel' ? -1 : g.hold.moved ? colAt(T, ev) : g.hold.c;
+    const at = ev.type === 'pointercancel' ? -1 : g.hold.moved ? colAt(T, ev) : g.hold.c, t0 = g.hold.t0;
     unhold(g);
-    if (at < 0 || T.turn !== 0 || T.busy || T.root?.dataset.phase === 'end' || !T.touched()) return; // (a palm landed meanwhile: nothing)
+    if (at < 0 || T.turn !== 0 || T.busy || T.root?.dataset.phase === 'end' || (T.palmUntil ?? 0) > t0 || !T.touched()) return; // (a palm landed since it came down: nothing)
     if (C.landing(g.b, at) < 0) { T.nope(g.cols[at]); return; }
     drop(T, at, 0);
   };
@@ -168,7 +168,8 @@ export default {
     g.holes = Array.from({ length: C.COLS * C.ROWS }, () => { const h = el('div', 'c4hole'); g.frame.append(h); return h; });
     g.cols = Array.from({ length: C.COLS }, (_, c) => {
       const b = el('div', 'c4col'); b.dataset.c = c;
-      b.addEventListener('pointerdown', (e) => press(T, c, e)); // (his counter drops when the finger lifts, a ghost over the column meanwhile, #201; a palm drops none: press checks touched() at both ends, #193)
+      b.addEventListener('pointerdown', (e) => press(T, c, e));
+      b.addEventListener('animationend', (e) => { if (e.animationName === 'c4nope') b.classList.remove('wiggle'); }); // (its light goes with the wiggle: it stayed lit, over the breathing, the review of #201) // (his counter drops when the finger lifts, a ghost over the column meanwhile, #201; a palm drops none: press checks touched() at both ends, #193)
       T.board.append(b);
       return b;
     });

@@ -140,3 +140,56 @@ check('the level rule counts the rungs: each is a hint (with the friend\'s act-o
   who.length === seeds().length && who.every((x) => !x.missing && x.hints === x.n + x.charades && x.n >= 8 && x.y <= 0 && x.lv <= x.lv0 + 1e-9), who.map(({ seed, hints, n, charades, y, lv0, lv }) => ({ seed, hints, n, charades, y, lv0, lv })));
 check('the games table\'s hint ladder in a game without a last rung: 1, 2, 3, it ends 25 s after the third, and the next stuck stretch starts it again',
   bare.length === seeds().length && bare.every((x) => x.ok), bare);
+
+// The ladder in the middle of a turn or a game (the second review of #192): memory with one card up shows its partner
+// (another card was a sure miss, and the last rung turned the partner, not the card it showed); tic-tac-toe in the middle
+// of a game sets his mark on the square it showed (its random pick drew another one in 6 of 8 seeds).
+{
+  const tapEl = (H, el) => { for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(new H.win.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 33, isPrimary: true, pointerType: 'touch', button: 0, buttons: type === 'pointerdown' ? 1 : 0 })); };
+  const mid = [];
+  for (const seed of seeds()) {
+    // memory: his first card, then nothing
+    {
+      const L = await lab(seed), r = { seed, k: 'memory' };
+      if (!L) { mid.push({ ...r, missing: 'table' }); continue; }
+      const { T, rungs, until } = L;
+      T.start('memory');
+      if (!until(() => ready(T, 'memory'), 30)) { mid.push({ ...r, missing: 'his turn' }); continue; }
+      const free = T.cards.map((c, i) => i).filter((i) => !T.g.gone[i]), a = free[seed % free.length];
+      T.palmUntil = 0; tapEl(L, T.cards[a]); L.step(0.3);
+      r.up = [...T.up];
+      const n0 = rungs.length, s0 = T.g.score[0];
+      until(() => rungs.length > n0, 30);
+      const partner = T.g.faces.findIndex((f, j) => j !== a && f === T.g.faces[a] && !T.g.gone[j]);
+      r.shown = +T.lad.el?.dataset.i; r.partner = partner;
+      until(() => rungs.length >= n0 + 4, 80);
+      r.pair = until(() => T.g.score[0] === s0 + 1, 6) && T.g.gone[a] && T.g.gone[partner];
+      r.ok = r.up.length === 1 && r.up[0] === a && r.shown === partner && r.pair;
+      mid.push(r);
+    }
+    // tic-tac-toe: he plays a corner, the friend answers, then nothing
+    {
+      const L = await lab(seed), r = { seed, k: 'ttt' };
+      if (!L) { mid.push({ ...r, missing: 'table' }); continue; }
+      const { T, rungs, until } = L;
+      T.start('ttt');
+      if (!until(() => ready(T, 'ttt'), 30)) { mid.push({ ...r, missing: 'his turn' }); continue; }
+      const corner = [0, 2, 6, 8].find((i) => T.g.b[i] == null);
+      const its0 = T.g.b.filter((x) => x === 1).length;
+      T.palmUntil = 0; tapEl(L, T.cells[corner]);
+      r.mark = until(() => T.g.b[corner] === 0, 3);
+      if (!r.mark || !until(() => ready(T, 'ttt') && T.g.b.filter((x) => x === 1).length > its0, 30)) { mid.push({ ...r, missing: 'his second turn', b: T.g.b }); continue; }
+      const n0 = rungs.length, mine = T.g.b.filter((x) => x === 0).length;
+      r.board = T.g.b.map((x) => (x == null ? '_' : x)).join('');
+      until(() => rungs.length > n0, 30);
+      r.shown = +T.lad.el?.dataset.i;
+      until(() => rungs.length >= n0 + 4, 80);
+      r.set = until(() => T.g.b.filter((x) => x === 0).length === mine + 1, 4);
+      r.where = T.g.b.findIndex((x, i) => x === 0 && i === r.shown);
+      r.ok = r.set && r.where === r.shown;
+      mid.push(r);
+    }
+  }
+  check('the hint ladder in the middle of a turn: memory with his first card up shows its partner, and the last rung turns that pair; tic-tac-toe mid-game sets his mark on the square it showed',
+    mid.length === seeds().length * 2 && mid.every((x) => !x.missing && x.ok), mid);
+}

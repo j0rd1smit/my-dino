@@ -9,6 +9,10 @@ import { useSoftPixels, softMeasure, softBuf } from './lib-hide.mjs';
 import { resize } from './lib-story.mjs';
 import * as THREE from '../../src/three.js';
 hushConsole();
+// (the games' modules load on the wall clock while the first game of the file steps the game: on a busy machine more
+// frames passed before the table's menu came, so the parks differed from run to run and a check failed 1 run in 10.
+// Loaded here first, the table's load resolves at its first wait, the same number of frames every run)
+await import('../../src/scenes/games/index.js');
 const M = await useSoftPixels();
 const SHOW = [0.22, 0.18, 0.14, 0.11, 0.09]; // (hide.js's rungs: the share of a hider that shows)
 // SEED=k plays every park k seeds further on (the 10-seed proof: notes/testing.md); PART=2,5 runs only those parts.

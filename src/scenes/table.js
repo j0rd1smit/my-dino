@@ -1032,11 +1032,19 @@ export class Table {
   right() { const s = this._sig; if (!s) return; s.right++; s.ev.push({ t: s.active, k: 'right' }); this.stepped(); }
   /** A step of his, or one the friend did with him (a card turned, a mark set, the dig open): the hint ladder ends, the progress clock starts again. */
   stepped() {
-    if (this.lad) { this.lad.on = false; this.lad.n = 0; this.lad.t = 0; }
+    if (this.lad) { this.lad.on = false; this.lad.n = 0; this.lad.t = 0; this.lad.el = null; } // (the next ladder shows what helps then: a step changes it)
     const s = this._sig; if (s) { s.lastRight = s.active; s.stuckHint = false; }
   }
-  /** A wrong step (a wrong stone, a puff on nothing, a wrong pick). Never shown as a failure: only counted. */
-  wrong() { const s = this._sig; if (!s) return; s.wrong++; s.ev.push({ t: s.active, k: 'wrong' }); }
+  /**
+   * A wrong step (a wrong stone, a puff on nothing, a wrong pick). Never shown as a failure: only counted. k 'try': a
+   * wrong answer that is no mistake (the song's tries while he learns it, #195): only for the random-tapping hit rate,
+   * never for his level nor his struggling (the review of #195: tries counted as errors held a learner two rungs down).
+   */
+  wrong(k = 'wrong') {
+    const s = this._sig; if (!s) return;
+    if (k === 'try') { s.tries = (s.tries ?? 0) + 1; return; }
+    s.wrong++; s.ev.push({ t: s.active, k: 'wrong' });
+  }
   /** A hint was given (the table's nudge counts itself; a game's own hints, like hide and seek's ladder, call this). */
   hint(k = 'hint') { const s = this._sig; if (!s) return; s.hints++; s.ev.push({ t: s.active, k }); } // (k 'nudge': the table's idle nudge, not counted as struggling)
   /**
@@ -1063,14 +1071,14 @@ export class Table {
     const s = this._sig, P = this.plugin;
     if (!s || s.k !== this.kind) return null;
     this._sig = null;
-    const rnd = SK.randomTapping({ taps: s.taps, right: s.right, wrong: s.wrong, reacts: s.reacts, chance: P?.skill?.chance?.(this.rung) ?? null });
+    const rnd = SK.randomTapping({ taps: s.taps, right: s.right, wrong: s.wrong + (s.tries ?? 0), reacts: s.reacts, chance: P?.skill?.chance?.(this.rung) ?? null });
     const ign = P?.skill?.ignore ?? []; // (signs that mean something else in this game: the song's tapping along, its quick first note; review 1 D)
     rnd.why = rnd.why.filter((w) => !ign.includes(w));
     const own = P?.skill?.signs?.(this, s) ?? []; // (a game's own signs count as more of the "two of": who is it's rushed picks)
     rnd.why.push(...own); rnd.random = rnd.why.length >= 2;
     const prog = s.frac ?? (s.total ? s.done / s.total : 0);
     // (the ✕ during its finale, everything found or placed, is a finished game, not "left tired": review 2)
-    const sig = { game: s.k, rung: this.rung, explore: this.explore, done: why === 'finished' || (why === 'x' && prog >= 1), t: +s.active.toFixed(1), err: s.wrong, right: s.right, hints: s.hints, acts: s.right + s.wrong,
+    const sig = { game: s.k, rung: this.rung, explore: this.explore, done: why === 'finished' || (why === 'x' && prog >= 1), t: +s.active.toFixed(1), err: s.wrong, tries: s.tries ?? 0, right: s.right, hints: s.hints, acts: s.right + s.wrong,
       progress: s.frac ?? (s.total ? s.done / s.total : 0), left: why, struggle: SK.struggling(s.ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length };
     P?.skill?.adjust?.(this, sig); // (a game's own correction of its signals: who is it's extra digs)
     this.lastSig = sig;
@@ -1160,6 +1168,12 @@ export class Table {
   _target() {
     const L = this.lad, g = this.g;
     const ok = (c) => c?.isConnected && (this.kind === 'memory' ? !g.gone[+c.dataset.i] && !this.up.includes(+c.dataset.i) : g.b[+c.dataset.i] == null);
+    // memory with one card up: its partner (another card would be a sure miss, and the last rung turns the partner: the
+    // second review of #192)
+    if (this.kind === 'memory' && this.up.length === 1) {
+      const a = this.up[0], b = g.faces.findIndex((f, j) => j !== a && f === g.faces[a] && !g.gone[j]);
+      if (b >= 0) return this.cards[b];
+    }
     if (ok(L.el)) return L.el;
     if (this.kind === 'ttt') { const i = this._bestCell(); return i == null ? null : this.cells[i]; }
     const list = this.cards.filter((_, i) => !g.gone[i] && !this.up.includes(i));
@@ -1177,8 +1191,8 @@ export class Table {
   _help() {
     if (this.busy || this.turn !== 0 || !this.g) return false;
     const g = this.g, still = () => this.g === g && this.root && this.root.dataset.phase !== 'end';
-    if (this.kind === 'ttt') {
-      const i = this._bestCell(); if (i == null) return false;
+    if (this.kind === 'ttt') { // (the square the ladder showed, while it is free: its random pick could be another one)
+      const e = this.lad.el, i = e && this.cells.includes(e) && g.b[+e.dataset.i] == null ? +e.dataset.i : this._bestCell(); if (i == null) return false;
       this.busy = true; this._lookAt(this.cells[i]);
       this._point(i, () => { if (!still()) return; this.busy = false; this._mark(i, 0); });
       return true;

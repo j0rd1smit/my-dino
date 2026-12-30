@@ -67,9 +67,11 @@ for (const seed of seeds()) for (const [id, K] of Object.entries(GAMES)) {
   const ready = () => T.kind === id && T.turn === 0 && !T.busy && (K.ready?.(T) ?? true);
   if (!until(ready, 30)) { rows.push({ ...r, stuck: T.state }); continue; }
   const m0 = K.moves(T), things = K.things(T);
-  // a whole hand: 2 to 5 fingers (by seed and game), 15 ms apart (60 ms at most); once resting 0.3 s, once lifted at once
+  // a whole hand: 2 to 5 fingers (by seed and game), 15 ms apart (60 ms at most); once resting 1.2 s (longer than the
+  // table's 0.4 s of nothing after a palm: connect four's counter, held from the first finger, dropped after it, the
+  // review of #201), once lifted at once
   const n = 2 + ((seed + Object.keys(GAMES).indexOf(id)) % 4);
-  hand(H, things, n, 60 / Math.max(1, n - 1), 0.3);
+  hand(H, things, n, 60 / Math.max(1, n - 1), 1.2);
   H.step(0.6);
   r.rest = K.moves(T) - m0;
   until(ready, 10); T.palmUntil = 0; // (the palm's 0.4 s of nothing is over)
@@ -86,5 +88,37 @@ for (const seed of seeds()) for (const [id, K] of Object.entries(GAMES)) {
   r.ok = r.rest === 0 && r.quick === 0 && r.tap === 1;
   rows.push(r);
 }
-check('the games table: a whole hand (2 to 5 fingers landing within 60 ms, resting or lifted at once) makes no move in memory, tic-tac-toe, connect four, who is it, copy the song or spot the difference; one finger makes its move as it lifts',
+check('the games table: a whole hand (2 to 5 fingers landing within 60 ms, resting 1.2 s or lifted at once) makes no move in memory, tic-tac-toe, connect four, who is it, copy the song or spot the difference; one finger makes its move as it lifts',
   rows.length === seeds().length * 6 && rows.every((x) => x.ok), rows.filter((x) => !x.ok).length ? rows : rows.map(({ seed, id, n, ok }) => ({ seed, id, n, ok })));
+
+// Connect four: a finger resting on a column (a hand on the tablet's edge), then a tap of his on another column a second
+// later: his tap is the one that counts (the counter drops there), and the resting finger's lift adds nothing. Before, the
+// resting finger made every other tap dead and silent, and its lift dropped the counter where he no longer was (the
+// review of #201).
+{
+  const rows = [];
+  for (const seed of seeds()) {
+    const H = await lab(seed), r = { seed };
+    if (!H) { rows.push({ ...r, missing: 'table' }); continue; }
+    const { G, until } = H, T = G.table;
+    T.palmUntil = 0; T.downs = [];
+    T.start('connect4');
+    const ready = () => T.kind === 'connect4' && T.turn === 0 && !T.busy;
+    if (!until(ready, 30)) { rows.push({ ...r, stuck: true }); continue; }
+    const cols = T.g.cols, a = 1, b = 5, m0 = T.g.moves, mine0 = T.g.b.filter((x) => x === 0).length;
+    ev(H, 'pointerdown', cols[a], 71); H.step(1);
+    r.ghost = T.g.hold?.c ?? null;
+    tap(H, cols[b]); H.step(0.6);
+    r.moves = T.g.moves - m0;
+    r.inB = T.g.b.some((x, i) => x === 0 && i % 7 === b);
+    r.mine = T.g.b.filter((x) => x === 0).length - mine0;
+    until(() => T.turn === 0 && !T.busy, 15);
+    const m1 = T.g.moves;
+    ev(H, 'pointerup', cols[a], 71); H.step(0.6);
+    r.late = T.g.moves - m1;
+    r.ok = r.ghost === a && r.mine === 1 && r.inB && r.late === 0;
+    rows.push(r);
+  }
+  check('connect four: a finger resting on one column does not make his other taps dead: a tap on another column drops his counter there, and the resting finger\'s lift drops nothing more',
+    rows.length === seeds().length && rows.every((x) => x.ok), rows);
+}

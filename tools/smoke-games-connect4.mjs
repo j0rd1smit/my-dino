@@ -36,6 +36,7 @@ export async function steps({ browser, base, check, labPage }) {
   for (let k = 0; k < 4; k++) {
     await until(`game.table.state.turn === 0 && !game.table.state.busy`, 30000);
     if (k === 0) look.his = await breathe(4);
+    if (k === 1) look.after = await state(`(() => { const c = document.querySelector('.c4col[data-c="5"]'); return { wiggle: c.classList.contains('wiggle'), anim: getComputedStyle(c, '::before').animationName }; })()`); // (the column he tapped in its turn: its wiggle over, it breathes again)
     if (k === 3) {
       const shot = async () => { const [x0, y0] = await at(0, 2), [x1, y1, cell] = await at(6, 0); return tp.screenshot({ clip: { x: x0 - cell, y: y0 - cell, width: x1 - x0 + 2 * cell, height: y1 - y0 + 2 * cell } }).then((b) => ({ b: b.toString('base64'), x0: x0 - cell, y0: y0 - cell })); };
       const cells = [await at(1), await at(6)];
@@ -44,14 +45,18 @@ export async function steps({ browser, base, check, labPage }) {
     await finger('pointerdown', k);
     if (k === 0) look.ghost = await state(`(() => { const g = document.querySelector('.c4c.ghost'), r = g?.getBoundingClientRect(), c = document.querySelector('.c4col[data-c="0"]').getBoundingClientRect(); return g ? { o: +getComputedStyle(g).opacity, over: r.left >= c.left && r.right <= c.right } : null; })()`);
     await finger('pointerup', k);
-    if (k === 0) { await until(`game.table.state.turn === 1`, 10000); look.its = await breathe(4); }
+    if (k === 0) {
+      await until(`game.table.state.turn === 1`, 10000); look.its = await breathe(4);
+      await finger('pointerdown', 5); await finger('pointerup', 5); // (a tap in its turn: the column wiggles, lit; review of #201: it stayed lit, the breathing gone for good)
+      look.nope = await state(`document.querySelector('.c4col[data-c="5"]').classList.contains('wiggle')`);
+    }
   }
   await until(`game.table.state.phase === 'end'`, 20000); await state('game.time').then((t) => until(`game.time > ${t} + 1`, 10000));
   const pts = await Promise.all([0, 1, 2, 3].map((k) => at(k + 0.15))); // (a little right of each middle: the light middle and his mark)
   look.line = await tp.screenshot().then((b) => tp.evaluate(PTS, { b: b.toString('base64'), pts }));
   const d = look.px?.d ?? {};
-  check('games lab · connect four: his counters yellow and its red, told apart at a glance also with red/green colour blindness (the drawn rings: ΔE ≥ 40 normal, deuteranopia and protanopia); four in a row has a white line through it; on his turn the open columns breathe and his finger shows a ghost counter over its column, on its turn they do not breathe',
-    d.normal >= 40 && d.deut >= 40 && d.prot >= 40 && look.line?.every((p) => Math.min(...p) > 225) && look.his === 'c4breathe' && look.its === 'none' && look.ghost?.o > 0.3 && look.ghost.over && !errs.length, JSON.stringify({ ...look, page: errs }));
+  check('games lab · connect four: his counters yellow and its red, told apart at a glance also with red/green colour blindness (the drawn rings: ΔE ≥ 40 normal, deuteranopia and protanopia); four in a row has a white line through it; on his turn the open columns breathe (also one he tapped in its turn, once its wiggle is over) and his finger shows a ghost counter over its column, on its turn they do not breathe',
+    d.normal >= 40 && d.deut >= 40 && d.prot >= 40 && look.line?.every((p) => Math.min(...p) > 225) && look.his === 'c4breathe' && look.its === 'none' && look.nope === true && look.after?.wiggle === false && look.after?.anim === 'c4breathe' && look.ghost?.o > 0.3 && look.ghost.over && !errs.length, JSON.stringify({ ...look, page: errs }));
   await ctx.close();
 }
 
