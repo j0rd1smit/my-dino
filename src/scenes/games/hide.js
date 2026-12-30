@@ -1067,7 +1067,7 @@ export class HideSeek {
     const free = (q) => G.actors.every((o) => { if (o === a || o.removed) return true; const t = o.target ?? o.pos; return Math.hypot(q.x - t.x, q.z - t.z) >= a.sepR + a.sepOff + o.sepR + o.sepOff; }); // (shoulder and hip circles, whichever way they face: Actor's personal space)
     const first = to(p);
     if (free(first)) return first;
-    const dx = p.x - a.pos.x, dz = p.z - a.pos.z, l = Math.hypot(dx, dz) || 1, tx = -dz / l, tz = dx / l; // (along the fence: across the way in)
+    const l = Math.hypot(p.x, p.z) || 1, tx = -p.z / l, tz = p.x / l; // (along the fence: across the line from the middle; the way in was no direction for one just outside, p = a.pos: the fourth review)
     for (let i = 1; i <= 16; i++) {
       const s = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4, q = to(W.clamp(new V3(p.x + tx * s, 0, p.z + tz * s), m, WATCH_OUT));
       if (free(q)) return q;

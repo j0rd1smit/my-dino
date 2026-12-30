@@ -709,9 +709,11 @@ if (ON(9)) {
 // ------------------------------------------------------------------- 10. back inside the fence at walking pace (#183)
 // The ✕ mid-round: whoever hid outside the fence walks back in. One hidden farther out than the fence lets a dinosaur
 // come back from (WATCH_OUT) was let go out there and the fence slid it in, at 4½ times walking speed (18 in one park).
-// From the ✕ to 3 s after the game let them go: nobody moves more than 0.6 times its walking speed faster than its own
-// legs carry it (a.speed; a hop when stuck aside is left out). The slide and the shove both came in the first second;
-// later, free again, two passing each other get the park's usual personal-space nudge (up to 0.6, seen 5 to 8 s after).
+// From the ✕ to 3 s after the game let them go: nobody is pushed more than 1.5 times its walking speed (its move less
+// what its legs did, heading × speed, as vectors; a hop when stuck aside is left out). Two walking in side by side, or
+// two freed ones crossing, nudge each other up to 1.1–1.4 (the park's personal space); the shove of two walked in to
+// the same bit of fence (no room check) was 2.6–3.3 for the whole 3 s. (The full file's parks vary a little with the
+// machine's load: the harness's file loads resolve on the wall clock. 1.5 held in every run.)
 if (ON(10)) {
   const rows = [];
   for (const seed of [1, 2, 3, 5]) {
@@ -728,13 +730,17 @@ if (ON(10)) {
       const hop = (g.unstuck ?? 0) !== u0;
       // (a slide or a shove: moving faster than its own legs carry it, a.speed; once let go it may trot on its own legs, as
       // one did 5 s after on SEED=10, which the old measure of plain speed called a slide)
-      hs.forEach((a, i) => { const d = a.pos.distanceTo(last[i]) * 60, v = d / a.walkSpeed, sl = (d - Math.abs(a.speed ?? 0)) / a.walkSpeed; last[i].copy(a.pos); if (!hop) { r.max[i] = Math.max(r.max[i], +v.toFixed(2)); r.slide[i] = Math.max(r.slide[i], +sl.toFixed(2)); } });
+      hs.forEach((a, i) => { // (the push: its move this frame less what its legs did, heading × speed, as vectors: a sideways shove on a walker counts; the fourth review)
+        const sp = a.speed ?? 0, px = (a.pos.x - last[i].x) * 60 - Math.sin(a.heading) * sp, pz = (a.pos.z - last[i].z) * 60 - Math.cos(a.heading) * sp;
+        const v = a.pos.distanceTo(last[i]) * 60 / a.walkSpeed, sl = Math.hypot(px, pz) / a.walkSpeed; last[i].copy(a.pos);
+        if (!hop) { r.max[i] = Math.max(r.max[i], +v.toFixed(2)); r.slide[i] = Math.max(r.slide[i], +sl.toFixed(2)); }
+      });
     }
     r.let = gone != null; r.inside = hs.every((a) => inFence(G, a.pos, 0.3));
-    r.ok = r.let && r.inside && r.slide.every((v) => v <= 0.6);
+    r.ok = r.let && r.inside && r.slide.every((v) => v <= 1.5);
     rows.push(r);
   }
-  check('hide and seek: the ✕ mid-round: whoever hid outside the fence walks back in on its own legs (none slides or is shoved: never more than 0.6 times its walking speed faster than its legs carry it, also one hidden far out) and all are inside the fence after',
+  check('hide and seek: the ✕ mid-round: whoever hid outside the fence walks back in on its own legs (none slides or is shoved: never pushed more than 1.5 times its walking speed, also one hidden far out) and all are inside the fence after',
     rows.every((r) => r.ok) && (BASE > 0 || rows.some((r) => r.out.some((d) => d > 2.6))), { bad: rows.filter((r) => !r.ok), far: rows.map((r) => r.out) }); // (the gate's parks have one far out: 5.8 m in park 3; moved by SEED they need not)
 }
 

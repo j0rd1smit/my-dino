@@ -222,6 +222,9 @@ export default {
     top: LADDER.length - 1,
     T: (r) => { const [n, L] = LADDER[r] ?? LADDER[0]; let t = 0; for (let k = 0; k < TUNES; k++) t += 1.5 + PER_NOTE[n] * (L + k); return t; },
     E: () => 3, // (a mistake is a replay: none → up, one → a little up, two → a little down, three → down)
+    // the kind end (he could not copy the tune) never moves him up, and counts as its three misses: a first-timer wrong at
+    // every note has 8 tries and 1 miss, and with only that 1 his level went up (the fourth review)
+    adjust: (T, sig) => { if (T.g?.how === 'kind') { sig.noUp = true; sig.err = Math.max(sig.err, 3); } },
     chance: (r) => 1 / (LADDER[r] ?? LADDER[0])[0],
   },
 

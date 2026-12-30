@@ -370,7 +370,7 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
       G.save.learn ??= {};
       if (knows) G.save.learn.song = 2; else delete G.save.learn.song;
       startAt(H, knows ? 4 : 0);
-      const t0 = G.time;
+      const t0 = G.time, lv0 = G.save.games.lv.song.lv;
       while (G.time - t0 < 150 && phase(T) === 'song') {
         if (!his(H, 20) || phase(T) !== 'song') break;
         const g = T.g;
@@ -378,9 +378,9 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
       }
       H.until(() => phase(T) === 'end', 10);
       const g = T.g;
-      rows.push({ seed, knows, t: +(G.time - t0).toFixed(1), phase: phase(T), how: g?.how ?? null, tries: g?.tries, misses: g?.misses, why: T.state.lastSig?.why ?? null, err: T.state.lastSig?.err });
+      rows.push({ seed, knows, t: +(G.time - t0).toFixed(1), phase: phase(T), how: g?.how ?? null, tries: g?.tries, misses: g?.misses, why: T.state.lastSig?.why ?? null, err: T.state.lastSig?.err, lv0, lv: G.save.games.lv.song.lv, shakes: (g?.log ?? []).filter((x) => /headshake/.test(JSON.stringify(x))).length });
     }
   }
-  check('copy the song: a child who knows the song, wrong at every turn on a rung too hard for him, ends kindly after three misses (no tries); a first-timer wrong at every turn has 8 tries, then his next miss ends the game kindly (9 head shakes at most, never 11: the third review); only the misses count against his level, all of them for the hit-rate sign',
-    rows.every((x) => !x.missing && x.phase === 'end' && x.how === 'kind' && (x.knows ? x.misses === 3 && x.err === 3 && x.tries === 0 && x.t < 60 : x.misses === 1 && x.err === 1 && x.tries === 8 && x.why?.includes('chance'))), rows);
+  check('copy the song: a child who knows the song, wrong at every turn on a rung too hard for him, ends kindly after three misses (no tries); a first-timer wrong at every turn has 8 tries, then his next miss ends the game kindly (8 head shakes and a tilt at most, never 11: the third review); the kind end never moves his level up and counts as three misses (for a first-timer it went up: the fourth review); only the misses count against his level, all of them for the hit-rate sign',
+    rows.every((x) => !x.missing && x.phase === 'end' && x.how === 'kind' && x.err === 3 && x.lv <= x.lv0 && (x.knows ? x.misses === 3 && x.tries === 0 && x.t < 60 && x.lv < x.lv0 && x.shakes === 2 : x.misses === 1 && x.tries === 8 && x.shakes === 8 && x.why?.includes('chance'))), rows);
 }

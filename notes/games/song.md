@@ -41,9 +41,10 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
   the review of the merge saw a rung too hard for a child who knows it go on with no end (11 head shakes in 94 s). A try
   is counted apart (`T.wrong('try')`): only for the random-tapping hit rate, never against his level (counted as errors,
   two tries held a learner two rungs down after six games: the second review). The kind ending comes after three wrong
-  notes of one tune, tries and misses (`g.replays`): after the 8 tries the next miss ends it (9 head shakes at most;
-  counting only the misses made it 11, the third review); `g.tries` counts the tries, and the song's own mash sign counts
-  them as answers.
+  notes of one tune, tries and misses (`g.replays`): after the 8 tries the next miss ends it (8 head shakes and a tilt
+  at most; counting only the misses made it 11, the third review); `g.tries` counts the tries, and the song's own mash
+  sign counts them as answers. The kind ending never moves his level up and counts as three misses (`skill.adjust`):
+  with only that one miss counted, a first-timer wrong at every note went up a rung in three games (the fourth review).
 - While the tune plays (and in the first frame before it), a tap boops softly and **its stone glows softly** (a white
   ring that grows and fades, 0.55 s, on `::after` so it never takes a singing stone's light; #195, review G2: "a toddler
   tapping along thinks the stones are broken"): nothing that reads as wrong. The table counts it as "not his turn"

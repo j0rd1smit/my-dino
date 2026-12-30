@@ -2859,6 +2859,12 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **Check the point the game really uses.** The walk-in's room check looked at the spot asked for, but `Actor.goTo`
   clamps a target inside the fence while the game holds a hider: the real targets were 1.2–1.7 m away and two still
   overlapped. Ask the actor (`_reachable`) for where it will go.
+- **When what counts as an error changes, check which way the level moves.** The song's tries stopped counting as errors,
+  and its kind end then came after 8 tries and 1 miss: a finished game with one error, so a first-timer wrong at every
+  note went *up* (the fourth review; the test checked the counts, not the level). An ending that means "he could not do
+  it" must say so to the level (`skill.adjust`: `noUp`, its misses), and a test of it reads the level before and after.
+- **A push is a vector.** Part 10 measured a slide as speed minus the legs' speed, which a sideways shove on a walking
+  dinosaur hardly changes (a 1.4 push read as 0.16). Subtract what the legs did (heading × speed) from the move.
 - **A node check can still depend on what ran before it.** Part 10 of `hide.test.mjs` passed alone at SEED=20 and failed
   in the full file: the cause was real (two hiders walked in to the same bit of fence and were shoved apart), and only
   that order of parks reached it. Run a whole file at every nightly seed before calling a part fixed.
