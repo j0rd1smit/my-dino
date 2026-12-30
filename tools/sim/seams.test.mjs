@@ -25,14 +25,17 @@ const frames = (G, n) => { const t0 = G.time; let now = G.last ?? 0; for (let i 
   const H = await makeGame({ scenario: 'games', seed: 2, params: 'try=games&calm=weather,games&still=0' }), { G, step } = H;
   H.settle(); step(1);
   const here = G.actors.filter((a) => !a.removed), keep = here[0];
+  // (a park with something to quiet: a boo-boo, a wish up, the star meter full so a gift box is due, wishes and games on)
   keep.data.ouch = 'bump'; G.wishes.off = false; G.together.off = false;
+  G.wishes.start(here[1], 'teeth'); G.save.stars = G.starsNeeded + 1;
+  const before = { wishes: G.wishes.list.length, full: G.save.stars > G.starsNeeded };
   G.quiet(keep);
-  const R = { idle: here.every((a) => a.state === 'idle' && !a.emote), frozen: here.filter((a) => a.frozen).length, keepFree: !keep.frozen, ouch: here.some((a) => a.data.ouch), wishes: G.wishes.list.length, off: G.wishes.off && G.together.off };
-  let wished = 0, present = 0, moment = 0;
-  for (let i = 0; i < 60 * 60; i++) { step(1 / 60); if (G.wishes.list.length) wished++; if (G.present || G.presentFlying) present++; if (G.director.why?.('moment') === 'now') moment++; }
+  const R = { before, idle: here.every((a) => a.state === 'idle' && !a.emote), frozen: here.filter((a) => a.frozen).length, keepFree: !keep.frozen, ouch: here.some((a) => a.data.ouch), wishes: G.wishes.list.length, off: G.wishes.off && G.together.off };
+  let wished = 0, present = 0;
+  for (let i = 0; i < 60 * 60; i++) { step(1 / 60); if (G.wishes.list.length) wished++; if (G.present || G.presentFlying) present++; }
   Object.assign(R, { wished, present, still: here.filter((a) => a !== keep).every((a) => a.frozen), keepState: keep.state });
-  check('game.quiet(keep): every dinosaur idle, no boo-boo, no wish, all but the one kept frozen; a minute later still no wish and no present (the test flag the node harness and the browser share)',
-    R.idle && R.frozen === here.length - 1 && R.keepFree && !R.ouch && R.wishes === 0 && R.off && R.wished === 0 && R.present === 0 && R.still, R);
+  check('game.quiet(keep): with a wish up and the star meter full, every dinosaur idle, no boo-boo, the wish gone, all but the one kept frozen; a minute later still no wish and no gift box (the test flag the node harness and the browser share)',
+    before.wishes === 1 && before.full && R.idle && R.frozen === here.length - 1 && R.keepFree && !R.ouch && R.wishes === 0 && R.off && R.wished === 0 && R.present === 0 && R.still, R);
 }
 
 // the trip and the grown-ups' pages on the game's clock (?fixed=1): a trip's swap at 0.48 s and its end at 1.12 s of game

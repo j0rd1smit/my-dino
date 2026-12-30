@@ -353,7 +353,10 @@ new file to `CORE` in `sw.js`.
   for scripted sessions with screenshots (see the header of the file for the step list).
 - Test flags (`src/engine/testflags.js`, #60; nothing changes without them): `seed=N` (a seeded `Math.random`, set
   before any module runs: testflags.js is main.js's first import), `fixed=1` (steps of exactly 1/60 s, plus
-  `game.every(fn)` / `game.unwatch(fn)`: fn after every step), `calm=1` or `calm=weather,games,…` (weather, ouch,
+  `game.every(fn)` / `game.unwatch(fn)`: fn after every step, `game.quiet(keep)`: the park at rest, and a trip's iris
+  and the grown-ups' pages' minute on the game's clock), `hold=1` (`game.timeHeld`: drawn frames never step the game,
+  only the test does), `date=YYYY-MM-DD` (the day for the holidays and the shared level rule, `SK.today()`), `calm=1` or
+  `calm=weather,games,…` (weather, ouch,
   piles, wishes, favourites, games: none starts by itself; `game.calm.<kind> = false` lets one come again). The
   full suite opens every page with `seed=1&fixed=1`, most with `calm=weather,games`, and waits in game time
   (`gameWait` in `tools/smoke-lib.mjs`, on `game.advanceUntil`). How to write a step: learnings.md, "Writing smoke steps".

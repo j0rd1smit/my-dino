@@ -11,7 +11,9 @@
 //              `game.calm.weather = false` (wishes and games: `game.wishes.off` / `game.together.off`,
 //              the switches the game already has). Applied by applyCalm() right after the Game is built.
 //   ?hold=1   frames draw the park but never step the game: only the test moves time on (game.advanceUntil), so
-//              nothing happens between two of its calls however slow the machine (#184 step 5).
+//              nothing happens between two of its calls however slow the machine (#184 step 5). A wait on the page
+//              alone (smoke-lib's gameWait sends a condition that reads the page to waitForFunction) then never ends,
+//              nor does a trip under ?fixed=1: such a page waits with advanceUntil. (No browser page uses it yet.)
 //   ?fixed=1 also gives the tests game.every(fn) / game.unwatch(fn): fn runs after every simulation step (a
 //              setInterval samples the wall clock, and advanceUntil can run many steps between two of its calls);
 //              and game.quiet(keep): the park at rest for a test, one place instead of a copy in every test (#184).

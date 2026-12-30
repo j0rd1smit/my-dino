@@ -316,8 +316,8 @@ async function steps() {
     G.goToArea('valley');
     const home = await K.H.untilAsync(() => G.save.area === 'valley' && !G.travelling, 60) && { clear: C.clear(), free: G.actors.every((a) => a.state !== 'game' && !a.script) };
     note('another place in the middle of a tug: the rope is put away, the game is over, and back home everybody is free', !!there && there.rope === 0 && there.game === null && there.done && there.old && !!home && home.clear && home.free, { there: there && { ...there, game: !!there.game }, home });
-    // (back home they greet him with a hop, 0.1–0.6 s after the trip: Game._greet. Here the trip takes no time at all, so
-    // the next step would start its tug in the middle of that hop: let it pass)
+    // (back home they greet him with a hop, 0.1–0.6 s after the trip: Game._greet. The wait above ends with the trip
+    // (1.12 s of game time, hud.iris), so the next step would start its tug in the middle of that hop: let it pass)
     K.H.step(1); K.wait(() => G.actors.every((a) => !a.emote), 5, 'the greeting after the trip is over');
   }
 

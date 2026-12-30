@@ -452,8 +452,8 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
     the machine. It also gives `game.every(fn)` / `game.unwatch(fn)`: fn runs after every step.
   - `game.advanceUntil(cond, gameSeconds)` steps the game without waiting for frames (0.05 ms a step;
     a drawn frame costs ~100 ms in software WebGL), drawing now and then so that the page's own
-    animations and timers go on; while a star or a present flies, a trip's iris plays or a double tap
-    waits on the wall clock, it goes at a frame's pace. The suite's `until` is `gameWait` (tools/smoke-lib.mjs): the
+    animations and timers go on; while a star or a present flies or a double tap waits on the wall clock, it goes
+    at a frame's pace (a trip's iris too, before 30 Dec 2026: under `?fixed=1` it is on the game's clock now). The suite's `until` is `gameWait` (tools/smoke-lib.mjs): the
     condition is checked after **every step** (a short phase cannot slip between two polls), and a
     timeout of `ms` is `ms / 1000 × fast` game seconds, then the rest of `ms` as a plain poll (a sound,
     a page load). A condition that reads the page (`document.`, `classList`, a style, a rectangle …) is
@@ -476,10 +476,13 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   starts by itself (a hash change, another copy saving) is waited for with `page.waitForEvent('load')`:
   `gameWait` answers at once from the old page, where `waitForFunction` used to ride the reload out.
 - What runs on the wall clock in the game: the star's and the present's flights (hud.js; since #78 only
-  their pictures), the iris of a trip (`travelling` until it ends), a double tap's wait (`_visitDue`),
-  the whistle's and the windows' tap windows, held presses. They are not deterministic between runs, so
-  advanceUntil goes at a frame's pace through the flights, the iris and the double tap: a timers step
-  (#80) saw a 4-second timer fire in the middle of a trip that stepping at full speed had stretched.
+  their pictures), a double tap's wait (`_visitDue`), the whistle's and the windows' tap windows, held
+  presses. They are not deterministic between runs, so advanceUntil goes at a frame's pace through the
+  flights and the double tap: a timers step (#80) saw a 4-second timer fire in the middle of a trip that
+  stepping at full speed had stretched. The iris of a trip (`travelling` until it ends) and the grown-ups'
+  pages' minute untouched run on the game's clock under `?fixed=1` since 30 Dec 2026 (#184 step 5: `hud.iris`,
+  `hud._now`): a step that holds a grown-ups' page open while it waits on the wall clock pins it
+  (`game.hud.sheetAt = Infinity`), as smoke.mjs does for the QR code and the version.
 - Budgets: a step ≤ 5 s, a section ≤ 30 s, the CI smoke ≤ 90 s. Wait timeouts are 3–5 times
   the normal time, never a flat minute.
 - Read the effect, not the same frame. Wait for a popping-in button's animation. Check that a

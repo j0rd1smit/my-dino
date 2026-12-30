@@ -153,7 +153,9 @@ check('an unopened present survives a reload', await state('game.present.kind ==
 { const was = JSON.parse(kept), now = JSON.parse(await state('JSON.stringify({ dinos: game.save.dinos.map((d) => [d.id, d.sp, d.seed]), xp: game.save.dinos.map((d) => d.xp) })'));
   check('progress survives a reload', JSON.stringify(now.dinos) === JSON.stringify(was.dinos) && now.xp.every((x, i) => x >= was.xp[i]) && await state('game.actors.length === 1 && game.decor.has("nest")'), JSON.stringify({ was, now })); }
 // the grown-ups' panel: the transfer code drawn on a real canvas, and the version read from the server (version.json)
-await state('(game.hud.openParents(), 1)');
+// (held open: with ?fixed=1 its minute untouched is on the game's clock, hud._now, about 8–15 s of a page at ?fast=8, and
+// the two waits below are on the wall clock, up to 15 s each; the step closes it itself)
+await state('(game.hud.openParents(), game.hud.sheetAt = Infinity, 1)');
 await page.waitForSelector('.qr canvas', { timeout: 15000 }).catch(timedOut('.qr canvas')); // (made a moment later: the link is compressed first)
 const qr = await state(`(() => { const c = document.querySelector('.qr canvas'); if (!c) return null; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
   let ink = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 128) ink++; return { w: c.width, ink: +(ink / (c.width * c.height)).toFixed(2) }; })()`);
@@ -388,7 +390,7 @@ lap('a shower on a tablet');
   // a trip to the beach, where a grown-up learns a trick, then a real reload: the game opens in the place he was in, with
   // whoever lives there, and the tricks are kept, twinkle and all (the learning itself: story-play-saves)
   await state('(game.goToArea("beach"), 1)');
-  await until('game.save.area === "beach" && !game.travelling && !document.querySelector(".iris-shield")', 20000); // (the trip ends on the page's iris)
+  await until('game.save.area === "beach" && !game.travelling && !document.querySelector(".iris-shield")', 20000); // (the trip ends on the game's clock under ?fixed=1: 1.12 s, hud.iris)
   // (a grown-up there learns what it has left to learn, at most two: the T. rex has one, flop)
   const learnt = await state(`import("./src/dino/tricks.js").then((T) => { const a = game.actors.find((x) => x.stage === 2 && !x.removed); if (!a) return null;
     game.learning.nextAt = 1e9; game.reward(a, 'test', 70, 0); const kinds = T.learnsOf(a.spec).slice(0, 2); for (const k of kinds) game.learning.learned(a, k);
