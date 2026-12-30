@@ -509,8 +509,9 @@ test waits in wall time, and 116 `Math.random` calls are unseeded. A software-We
   row or pocket, `game.idle`, the age of every finger on the park). A tap that may go nowhere wraps
   the game's own handlers and records the path (which element got the pointer-down, which handler
   ran, what it answered), so a CI-only failure can be read from one log and need not be guessed at.
-- A new feature gets a full-suite section, not a CI step. CI's short smoke only grows by
-  "a new screen opens and closes".
+- A new feature gets node checks (they run in the CI gate) and, for what only a page shows, a full-suite
+  section, not a quick-smoke step (owner, 30 Dec 2026). CI's short smoke only grows by "a new screen opens
+  and closes".
 - No retries. A flake is filed as a `bug` and fixed in the test (or the game).
 - Billing fact: standard GitHub-hosted runners are free for public repositories (0 billable
   ms over all 52 runs, per `…/actions/runs/<id>/timing`). The reasons to stay lean are latency,

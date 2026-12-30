@@ -205,7 +205,10 @@ not bugs. Baseline: 41.6 min local, 26 min CI, about 53 noise causes against 24 
 
 ## Decisions for the owner
 
-- **The CI gate.** CLAUDE.md says a new feature gets a full-suite step, not a gate step; that rule was made for slow
-  browser steps. With level 1 and 2 in node, most new checks could run at every push in a few minutes. Change the rule?
+- **The CI gate.** CLAUDE.md said a new feature gets a full-suite step, not a gate step; that rule was made for slow
+  browser steps. *Decided 30 Dec 2026* (the owner: "make the CI as useful as possible, just make sure that the gates
+  are not flaky there"): a new feature gets node checks, which run in the CI gate; browser steps only for layout,
+  pixels and end to end, in the full suite. The quick smoke gets `?seed=1&fixed=1` once the test flags are off on the
+  live site (#218); `test:changed` and the nightly re-run of a failed section are wanted (#184).
 - **A new dev dependency**, happy-dom (tests only; nothing is shipped to the game). *Taken on 29 Dec 2026* (the owner:
   "i leave it up to you to decide"): added, with `npm run test:node` in the CI gate (5 s); easy to take out again.

@@ -32,8 +32,11 @@ start screen). It fails fast and has no retry. Notes-only pushes skip CI. The fu
 runs **locally before you push**, and in CI only nightly (when main changed) or by hand
 (`workflow_dispatch` with `full: true`); it never holds up a deploy. At the start of a session,
 look at the last nightly run. A flaky step is a bug: file it, do not re-run until green. A new
-feature gets a step in the full suite, not in the quick smoke. Rules for smoke steps:
-`notes/learnings.md` ("Writing smoke steps").
+feature gets **node checks** (`tools/sim/`: seeded, on the test's own clock; `npm run test:node` is
+in the CI gate), and browser steps only for what a page shows (layout, pixels, one end-to-end walk)
+in the full suite, not in the quick smoke (owner, 30 Dec 2026: "make the CI as useful as possible,
+just make sure that the gates are not flaky there"). Rules for smoke steps: `notes/learnings.md`
+("Writing smoke steps"); for node checks: `notes/testing.md`.
 
 **Adversarial reviews, regularly** (asked by the owner, December 2026): after every larger
 feature, and at the start of a session that follows several feature sessions, have a fresh
