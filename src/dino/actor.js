@@ -176,9 +176,11 @@ export class Actor {
 
   /** Watching is over: if it waited outside the fence, it walks back in (#99). */
   comeBackIn() {
-    const inside = this.game.world.clamp(this.pos.clone(), this.radius + 0.6);
+    const inside = this.inside();
     if (this.state === 'idle' && !this.frozen && inside.distanceTo(this.pos) > 0.3) this.goTo(inside, { then: () => { this.setState('idle'); this.idleFor = rand(0.5, 1.5); } });
   }
+  /** Where it comes back in to from outside the fence: its body's width and a step inside (comeBackIn; hide and seek's walk-in, #210). */
+  inside(p = this.pos) { return this.game.world.clamp(p.clone(), this.radius + 0.6); }
 
   /**
    * How far outside the fence it may be: the audience of a close-up waits out of the picture, on the

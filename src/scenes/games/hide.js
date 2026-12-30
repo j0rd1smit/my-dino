@@ -29,7 +29,6 @@ import { GeoBuf, bush, rock, grassTuft, makeRng, col } from '../../world/props.j
 import { THEMES } from '../../world/world.js';
 import { t } from '../../engine/i18n.js';
 import * as SK from '../../dino/skill.js';
-import { WATCH_OUT } from '../../dino/actor.js';
 
 const PALM_MS = 150; // two fingers down this close together: a palm (as at the games table); the first finds, the rest nobody
 
@@ -1041,16 +1040,18 @@ export class HideSeek {
   }
 
   /**
-   * Before they are let go: one that hid farther out than the fence lets a dinosaur walk back from (WATCH_OUT) walks to
-   * that line first, still the game's (let go out there, the fence slid it in at up to 18 times walking speed: #183);
-   * then all are let go (after 5 s at the latest).
+   * Before they are let go: one that hid outside the fence walks back in first, still the game's (let go out there, the
+   * fence slid it in at up to 18 times walking speed: #183), to the line it comes back in to (Actor.inside), with room
+   * round it; then all are let go (after 5 s at the latest).
    */
   _walkIn() {
     const G = this.game, W = G.world, far = [];
     for (const a of this.touched) {
       if (a.removed) continue;
-      const p = W.clamp(a.pos.clone(), a.radius * 0.5 + 0.3, WATCH_OUT);
-      if ((a._reachable?.(p, 'walk') ?? p).distanceTo(a.pos) <= 0.05) continue; // (where it may stand already, as the row at the front: it stays; room is looked for only for one that must walk, the review of the fourth review)
+      // (to the line it comes back in to once let go (Actor.inside, comeBackIn): it walked to just inside the fence, stopped,
+      // and walked on again when let go, and the room was looked for at a spot that was not its last, #210)
+      const p = a.inside?.() ?? W.clamp(a.pos.clone(), a.radius + 0.6);
+      if (p.distanceTo(a.pos) <= 0.3) continue; // (inside already (as comeBackIn has it), as the row at the front: it stays; room is looked for only for one that must walk, the review of the fourth review)
       const back = this._roomy(a, p);
       if (back.distanceTo(a.pos) > 0.05) { far.push(a); a.goTo(back, { then: () => a.setState('idle') }); }
     }
@@ -1065,13 +1066,13 @@ export class HideSeek {
    * tests on one park); the first fix checked the point asked for, not the one walked to (the review of #190).
    */
   _roomy(a, p) {
-    const G = this.game, W = G.world, m = a.radius * 0.5 + 0.3, to = (q) => a._reachable?.(q, 'walk') ?? q;
+    const G = this.game, to = (q) => a._reachable?.(q, 'walk') ?? q, line = (q) => a.inside?.(q) ?? this.game.world.clamp(q.clone(), a.radius + 0.6);
     const free = (q) => G.actors.every((o) => { if (o === a || o.removed) return true; const t = o.target ?? o.pos; return Math.hypot(q.x - t.x, q.z - t.z) >= a.sepR + a.sepOff + o.sepR + o.sepOff; }); // (shoulder and hip circles, whichever way they face: Actor's personal space)
     const first = to(p);
     if (free(first)) return first;
     const l = Math.hypot(p.x, p.z) || 1, tx = -p.z / l, tz = p.x / l; // (along the fence: across the line from the middle; the way in was no direction for one just outside, p = a.pos: the fourth review)
     for (let i = 1; i <= 16; i++) {
-      const s = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4, q = to(W.clamp(new V3(p.x + tx * s, 0, p.z + tz * s), m, WATCH_OUT));
+      const s = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.4, q = to(line(new V3(p.x + tx * s, 0, p.z + tz * s)));
       if (free(q)) return q;
     }
     return first;

@@ -725,8 +725,10 @@ if (ON(10)) {
     G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })); G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerup', { bubbles: true, pointerId: 7 }));
     let gone = null;
     for (let k = 0; k < 60 * 30 && (gone == null || k < gone + 60 * 3); k++) {
-      const u0 = g.unstuck ?? 0; step(1 / 60);
-      if (gone == null && !G.parkGame) gone = k;
+      const u0 = g.unstuck ?? 0, still = hs.map((a) => !a.target); step(1 / 60);
+      // (let go: none that had walked in (or stood) walks on again (comeBackIn): the walk-in went to its line, #210; one still
+      // on its way when the walk-in's 5 s ran out walks on, as it should)
+      if (gone == null && !G.parkGame) { gone = k; r.again = hs.filter((a, i) => !a.removed && still[i] && a.target).length; }
       const hop = (g.unstuck ?? 0) !== u0;
       // (a slide or a shove: moving faster than its own legs carry it, a.speed; once let go it may trot on its own legs, as
       // one did 5 s after on SEED=10, which the old measure of plain speed called a slide)
@@ -737,10 +739,10 @@ if (ON(10)) {
       });
     }
     r.let = gone != null; r.inside = hs.every((a) => inFence(G, a.pos, 0.3));
-    r.ok = r.let && r.inside && r.slide.every((v) => v <= 1.5);
+    r.ok = r.let && r.inside && r.slide.every((v) => v <= 1.5) && r.again === 0;
     rows.push(r);
   }
-  check('hide and seek: the ✕ mid-round: whoever hid outside the fence walks back in on its own legs (none slides or is shoved: never pushed more than 1.5 times its walking speed, also one hidden far out) and all are inside the fence after',
+  check('hide and seek: the ✕ mid-round: whoever hid outside the fence walks back in on its own legs (none slides or is shoved: never pushed more than 1.5 times its walking speed, also one hidden far out) to where it comes back in to, so none walks on again when let go (#210), and all are inside the fence after',
     rows.every((r) => r.ok) && (BASE > 0 || rows.some((r) => r.out.some((d) => d > 2.6))), { bad: rows.filter((r) => !r.ok), far: rows.map((r) => r.out) }); // (the gate's parks have one far out: 5.8 m in park 3; moved by SEED they need not)
 }
 
