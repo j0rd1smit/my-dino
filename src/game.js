@@ -79,7 +79,8 @@ export const EGG_GAP_FROM = 10;
  * before #186 from the first load of this version). Guesses, to be checked with tools/pace.mjs (no normal child may get a
  * second baby sooner than the pace targets allow: else SECOND_BABY goes up):
  * - SECOND_BABY: the park's only baby still a baby after this long: a second nest comes (not from LATE_EGG dinosaurs on);
- *   from then on the park keeps two babies (`save.twoBabies`) and either one growing up brings the next nest;
+ *   from that nest on the park keeps two babies (`save.twoBabies`, set when it is sent: _checkMeter) and either one
+ *   growing up brings the next nest. A park that just has two babies (an old one) keeps the one-baby rule;
  * - BABY_GROWS: a baby still a baby after this long grows by itself, the last resort, one point every BABY_DRIP seconds of
  *   play (not times BABY_RATE): from nothing to a kid (XP_KID 20) in an hour. No stars.
  */
@@ -101,7 +102,9 @@ function nestRoom(S) {
  * Which nest is due in this save (Game._eggDue): 'grown', the baby has grown (the usual: earned by raising it); 'second', the
  * park's only baby has been a baby for SECOND_BABY minutes of play (#186); '' none. Only the save is read, so the rule
  * holds for any park, an old one too ("written as a state").
- * - Nobody may be a baby (in a park that keeps two babies: at most one may be), never with a nest waiting anywhere.
+ * - Nobody may be a baby (in a park that keeps two babies, `twoBabies`: at most one may be), never with a nest waiting
+ *   anywhere. Only a second-baby nest turns `twoBabies` on, so a park that had two babies before (an old save) waits
+ *   until neither is one.
  * - From the ninth egg on (LATE_EGG dinosaurs in the family) every dinosaur has to be all grown up, not just a kid (owner,
  *   #111: it spreads the last species into the hours where little else happens), and no second baby comes. From the
  *   eleventh also a while after the last hatch (EGG_GAP minutes of play): the late species spread out over the long end
@@ -120,7 +123,7 @@ export function eggRule(S) {
   const babies = S.dinos.filter(isBaby);
   if (babies.length < (S.twoBabies ? 2 : 1)) return 'grown';
   // (one baby, a long while: a second nest, only where there is room for it, so a park with every place full keeps its gift boxes)
-  if (!S.twoBabies && babies.length === 1 && (S.playT ?? 0) - (babies[0].babyAt ?? S.playT ?? 0) >= SECOND_BABY * 60 && nestRoom(S)) return 'second';
+  if (babies.length === 1 && (S.playT ?? 0) - (babies[0].babyAt ?? S.playT ?? 0) >= SECOND_BABY * 60 && nestRoom(S)) return 'second';
   return '';
 }
 /** Bedtime (`sunReady`): the sun wakes the park SUN_AFTER s after the last first z z z, and at the latest SUN_LATEST s into the night. */
@@ -872,28 +875,26 @@ export class Game {
   /**
    * The babies' clocks (#186), every step: they run with the park's play clock (`save.playT`), so not in the close-up, at the
    * games table, at night or while time stands still. A baby without a clock starts it now (a park from before #186 gets
-   * it on loading: engine/save.js). Two babies at once: from now on the park keeps two (`twoBabies`, eggRule). A baby that
-   * has been one for BABY_GROWS minutes grows by itself, one point every BABY_DRIP seconds of play (the last resort: no
-   * stars, not times BABY_RATE), wherever it lives: the play clock is the park's. But in another place it stops just short
-   * of a kid (BABY_EDGE): it becomes one where he is, so the growing-up show plays in front of him (the usual path, `_addXp`)
-   * and the nest that follows lands beside it, in that order. A show nobody saw would be no show, and a nest here for a
-   * baby that grew up out of sight would break "my baby is big, now there is room for a new one".
+   * it on loading: engine/save.js). A baby that has been one for BABY_GROWS minutes grows by itself, one point every
+   * BABY_DRIP seconds of play (the last resort: no stars, not times BABY_RATE), wherever it lives: the play clock is the
+   * park's. But in another place it stops just short of a kid (BABY_EDGE): it becomes one where he is, so the growing-up
+   * show plays in front of him (the usual path, `_addXp`) and the nest that follows lands beside it, in that order. A show nobody saw would be no show, and a nest here for a
+   * baby that grew up out of sight would break "my baby is big, now there is room for a new one". During a trip as well
+   * (`travelling`): the old place's dinosaurs are still there until the swap, and one crossing then would have its show
+   * nowhere and its nest in the new place (review of #186).
    */
   _babyStep() {
     // (a step moves the clock by at most 3 s, 0.05 s times ?care=60: a clock set by hand, a test's, grows nobody up at once)
     const S = this.save, now = S.playT ?? 0, dP = Math.min(5, now - (this._babyPlayT ?? now));
     this._babyPlayT = now;
-    let n = 0;
     for (const d of S.dinos) {
       if (!isBaby(d)) continue;
-      n++;
       d.babyAt ??= now;
       if (dP <= 0 || now - d.babyAt < BABY_GROWS * 60) continue;
-      const add = dP / BABY_DRIP, a = this.actors.find((x) => x.data === d && !x.removed);
+      const add = dP / BABY_DRIP, a = !this.travelling && this.actors.find((x) => x.data === d && !x.removed);
       if (a) this._addXp(a, add);
       else d.xp = Math.max(d.xp ?? 0, Math.min(BABY_EDGE, (d.xp ?? 0) + add));
     }
-    if (n >= 2 && !S.twoBabies) { S.twoBabies = true; this.persistSoon(); }
   }
 
   _presentSpot() {
@@ -912,10 +913,11 @@ export class Game {
     if (this.favourites.pay()) return; // somebody is grown up and has not got its favourite thing yet: a big present (no stars involved)
     if (this._eggDue()) { // the baby has grown: a nest arrives next to the proud one (no stars involved)
       // (a second baby's nest, #186: nobody has just grown up for it, so it lands where a present does)
-      const proud = eggRule(this.save) !== 'second' && this.growProud && !this.growProud.removed ? this.growProud : null;
+      const second = eggRule(this.save) === 'second', proud = !second && this.growProud && !this.growProud.removed ? this.growProud : null;
       this.growProud = null;
       const where = this._eggArea(), egg = { kind: 'egg', sp: this._eggChoices() };
       if (!where) return;
+      if (second) this.save.twoBabies = true; // (from this nest on the park keeps two babies, #186: saved with it, just below)
       if (where !== this.save.area) { // this area is full: the nest waits in the next one with room, and its window shows it (ui/hud.js)
         this.save.areas[where] ??= { decor: [], pending: null };
         this.save.areas[where].pending = egg;

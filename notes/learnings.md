@@ -3001,3 +3001,17 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   `window.game = G` and step the harness (about a second per minute of play, many runs side by side). Handy for a
   rule's "does a normal child ever see this" without a browser.
 
+## Two babies, the review: a flag set "when it is so" turns on in old saves (#186, 30 Dec 2026)
+
+- `twoBabies` first meant "two are babies at once", set by watching. Old saves from before the egg rule (fixtures v1,
+  v2) have two babies, so they turned into "keeps two" on the first frame, which the save checks never saw: they look at
+  a save after `sanitize`, not after the game has stepped. A flag for "this happened" is set where it happens (here:
+  when the second-baby nest is sent), and a new rule over saves is checked on every fixture once the game has run
+  (`babies.test.mjs`, "every old save").
+- `Number.isFinite(+x)` is not "a number": `''`, `false`, `[]`, `[5]`, `'1e3'` pass it. A clock read from a save is
+  `typeof x === 'number'` within its range, else the safe default; save-compat lists the odd values.
+- The album keeps `mode === 'play'` and his taps keep the play clock running, so anything that runs on `playT` can
+  happen under it; `STAGE.grow` had no `sheet`. And a trip keeps the old place's actors in `G.actors` until the swap,
+  with `STAGE.travel` not waiting for `growing`: a growth started during the iris loses its show. New things on the
+  play clock: ask "under a sheet?" and "during a trip?".
+

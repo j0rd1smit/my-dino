@@ -397,7 +397,8 @@ export function sanitize(raw) {
       // a baby's clock (#186; optional, no version): the play time (playT) it hatched at, from which its second nest and its
       // growing by itself count (Game.eggRule, _babyStep). A baby without one (a park from before, or from a link, which does
       // not carry it) starts it now: never from an old hatch (eggAt), so nothing comes at once. A kid needs none
-      ...(xp < XP_KID ? { babyAt: d.babyAt != null && Number.isFinite(+d.babyAt) ? Math.min(s.playT, Math.max(0, +d.babyAt)) : s.playT } : {}),
+      // (only a real number within 0 … playT: '', false, [], '1e3' or -1 would start it long ago and bring a nest at once)
+      ...(xp < XP_KID ? { babyAt: typeof d.babyAt === 'number' && d.babyAt >= 0 && d.babyAt <= s.playT ? d.babyAt : s.playT } : {}),
     });
     keepUnknown(s.dinos.at(-1), d); // (#117: what a newer game wrote about it)
   }

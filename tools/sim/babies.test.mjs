@@ -4,6 +4,7 @@
 // park (an old save) starts both clocks when this version first opens it, and a reload keeps them. notes/game-loop.md
 // "Two babies". The long stretches of play run on ?care=60 (a game second is a minute of the play clock, save.playT,
 // the clock the rules read); the idle check runs on the real clock.
+import { readFileSync, readdirSync } from 'node:fs';
 import { makeGame, hushConsole, seeds, r2, reloadFrom } from './lib-story.mjs';
 import { check } from './t.mjs';
 
@@ -21,6 +22,7 @@ const isBaby = (d) => stageForXp(d.xp ?? 0) === 0;
 const babies = (G) => G.save.dinos.filter(isBaby);
 const nestAt = (G) => AREA_IDS.find((id) => G.save.areas[id]?.pending?.kind === 'egg') ?? null;
 const min = (G, t0) => r2((G.save.playT - t0) / 60);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** A park of the live format. dinos: [species, xp, area, extra] in hatching order. */
 function park(dinos, { playT = 30000, eggAt = 600, places = ['beach'], areas = {}, ...more } = {}) {
@@ -46,6 +48,14 @@ async function open(save, seed, params = FAST) {
   const H = await makeGame({ save, seed, params }), { G, until } = H;
   until(() => G.started && G.mode === 'play' && !G.rewards.active, 30);
   return watch(H);
+}
+
+/** The nest's distance from this dinosaur the moment it comes into the park (it is aimed in front of the one that grew up; the
+ * dinosaur may walk on while it flies in). Read with `aim.at`. */
+function aim(H, d) {
+  const G = H.G, r = { at: null };
+  G.every(() => { if (r.at == null && G.present?.kind === 'egg') { const a = G.actors.find((x) => x.data === d); r.at = a ? r2(Math.hypot(G.present.pos.x - a.pos.x, G.present.pos.z - a.pos.z)) : -1; } });
+  return r;
 }
 
 /** Play on (care=60: a game second is a minute) until the play clock has gone `m` minutes past t0, or f() holds. */
@@ -78,7 +88,9 @@ function raise(H, d) {
   return until(() => a.stage === 1 && !G.growShow, 60);
 }
 
-const R = { his: [], care: [], idle: [], room: [], late: [], away: [], asks: [] };
+const FIXTURES = new URL('../fixtures/', import.meta.url);
+const OLD = readdirSync(FIXTURES).filter((f) => /^save-v\d+\.json$/.test(f)).sort();
+const R = { his: [], care: [], idle: [], room: [], opens: [], old: [], late: [], away: [], follow: [], trip: [], album: [], asks: [] };
 
 for (const seed of seeds()) {
   // ---- his park (owner, 30 Dec 2026): four in the valley, the youngest a baby that hatched long ago (eggAt), the beach
@@ -187,6 +199,53 @@ for (const seed of seeds()) {
     r.ok = r.full.rule === '' && !r.full.nest && r.gift && r.opened && r.still.rule === '' && !r.still.nest && r.made.rule === 'second' && r.made.nest === 'snow';
   }
 
+  // ---- no other place yet (his first park: four in the valley, the valley full): the second nest opens the beach for itself,
+  // as any nest does (review of #186: nestRoom's "a place still to open")
+  {
+    const r = { seed }; R.opens.push(r);
+    const save = park([['trex', 100], ['triceratops', 45], ['stegosaurus', 30], ['velociraptor', 4, 'valley', { babyAt: 30000 - 44 * 60 }]], { places: [] });
+    const H = await open(save, seed), G = H.G, t0 = G.save.playT;
+    r.before = { owned: G.areasOwned.slice(), rule: eggRule(G.save) };
+    playTo(H, t0, 3, () => !!nestAt(G));
+    r.nest = { at: r2(min(G, t0)), where: nestAt(G), owned: G.areasOwned.slice(), two: !!G.save.twoBabies };
+    r.ok = same(r.before.owned, ['valley']) && r.before.rule === '' && r.nest.where === 'beach' && r.nest.at >= 0.9 && r.nest.at <= 3.5 && r.nest.owned.includes('beach') && r.nest.two;
+  }
+
+  // ---- every old save (tools/fixtures, versions 1 to 6) once the game runs, not only once loaded (review of #186): none
+  // turns into a park that keeps two babies by itself (v1 and v2 already have two babies, v2 a nest too); they keep the
+  // one-baby rule, so v1's two babies bring a nest only once neither is a baby any more
+  for (const file of OLD) {
+    const r = { seed, file }; R.old.push(r);
+    const H = await open(JSON.parse(readFileSync(new URL(file, FIXTURES), 'utf8')), seed), G = H.G;
+    const n0 = babies(G).length, nest0 = nestAt(G), v1 = file === 'save-v1.json';
+    // (v2 was saved at night: the morning comes; the stars an old park saved bring gift boxes, which he opens: the rule is about eggs)
+    if (G.night) { G.setNight(false); H.step(2); }
+    G.save.stars = 0; G._updateMeter();
+    const gifts = () => {
+      for (let k = 0; k < 6 && H.until(() => G.present && G.present.kind !== 'egg' && G.present.prop.landed, 4); k++) {
+        G.openPresent(); H.until(() => !G.rewards.active && G.mode === 'play', 60);
+      }
+    };
+    gifts();
+    let two = false, second = false;
+    G.every(() => { two ||= !!G.save.twoBabies; second ||= eggRule(G.save) === 'second' && babies(G).length !== 1; });
+    if (v1) { // (two babies at once, both clocks fresh: the first grows up, no nest; the second too, the nest)
+      const [b1, b2] = babies(G), nest = () => !!nestAt(G) || G.present?.kind === 'egg';
+      const wait = (sec) => { // (a nest within sec; a gift box that lands meanwhile he opens, it would hold the nest back)
+        for (const end = G.time + sec; G.time < end && !nest();) {
+          if (H.until(() => nest() || (G.present && G.present.kind !== 'egg' && G.present.prop.landed), end - G.time) && !nest()) gifts();
+        }
+        return nest();
+      };
+      r.one = raise(H, b1) && !wait(15);
+      r.both = raise(H, b2) && wait(30);
+    }
+    const t0 = G.save.playT;
+    playTo(H, t0, SECOND_BABY - 5);
+    r.played = { babies: n0, nest0, nest: nestAt(G), two, second, mins: r2(min(G, t0)) };
+    r.ok = !two && !second && r.played.mins >= SECOND_BABY - 5.5 && (v1 ? n0 === 2 && r.one && r.both : n0 < 2 || nestAt(G) === nest0);
+  }
+
   // ---- the late eggs (LATE_EGG dinosaurs): no second baby there; the baby grows by itself from BABY_GROWS minutes on, a
   // point every BABY_DRIP s of play (not times BABY_RATE), to a kid about an hour later, with its show, no stars; a reload
   // in between keeps its clock and its points
@@ -237,19 +296,81 @@ for (const seed of seeds()) {
     r.ok = r.there.baby && r.there.xp >= XP_KID - 0.02 && !r.there.show && r.here.went && r.here.show && r.here.stage === 1 && r.here.secs < 12;
   }
 
+  // ---- the nest follows a baby that grew up elsewhere (a park that keeps two babies, review of #186): the older baby lives
+  // in the beach, he plays in the valley with the young one; no nest until he goes there, then the show, then the nest beside it
+  {
+    const r = { seed }; R.follow.push(r);
+    const save = park([['trex', 100], ['triceratops', 45], ['stegosaurus', 3, 'valley', { babyAt: 30000 - 5 * 60 }], ['velociraptor', 19.5, 'beach', { babyAt: 30000 - 100 * 60 }]],
+      { twoBabies: true });
+    const H = await open(save, seed), G = H.G, t0 = G.save.playT, B = () => G.save.dinos[3];
+    playTo(H, t0, 5);
+    r.there = { xp: r2(B().xp), baby: isBaby(B()), nest: nestAt(G), present: !!G.present };
+    let show = false;
+    G.every(() => { if (G.growShow?.actor?.data === B()) show = true; });
+    const went = goTo(H, 'beach'), near = aim(H, B());
+    H.until(() => show && !G.growShow, 30);
+    const a = G.actors.find((x) => x.data === B()), landed = H.until(() => G.present?.kind === 'egg' && G.present.prop.landed, 15);
+    r.here = { went, show, stage: a?.stage, landed, where: nestAt(G), near: near.at };
+    r.ok = r.there.baby && r.there.xp >= XP_KID - 0.02 && !r.there.nest && !r.there.present && r.here.went && r.here.show && r.here.stage === 1
+      && r.here.landed && r.here.where === 'beach' && r.here.near >= 0 && r.here.near < 2.5;
+  }
+
+  // ---- a trip starts the moment the baby here would become a kid (review of #186: the old place's dinosaurs are there until
+  // the swap): it waits, like a baby elsewhere, and grows up when he comes back, with its show and the nest beside it
+  {
+    const r = { seed }; R.trip.push(r);
+    const save = park([['trex', 100], ['triceratops', 45], ['velociraptor', 10], ['stegosaurus', 3, 'beach']], { twoBabies: true });
+    const H = await open(save, seed), G = H.G, B = () => G.save.dinos[2];
+    let shows = 0, crossed = null;
+    G.every(() => { if (G.growShow?.actor?.data === B() && !shows) shows = 1; if (G.travelling && !isBaby(B())) crossed ??= G.save.area; });
+    B().babyAt = G.save.playT - 100 * 60; B().xp = XP_KID - 0.002; // (the next step would make it a kid)
+    r.left = G.goToArea('beach');
+    H.until(() => G.save.area === 'beach' && !G.travelling && G.mode === 'play', 30);
+    H.step(5);
+    r.away = { baby: isBaby(B()), crossed, shows, nest: nestAt(G), present: G.present?.kind ?? null };
+    const back = goTo(H, 'valley'), near = aim(H, B());
+    H.until(() => shows && !G.growShow, 30);
+    const a = G.actors.find((x) => x.data === B()), landed = H.until(() => G.present?.kind === 'egg' && G.present.prop.landed, 15);
+    r.back = { back, shows, stage: a?.stage, landed, where: nestAt(G), near: near.at };
+    r.ok = r.left && r.away.baby && !r.away.crossed && !r.away.shows && !r.away.nest && !r.away.present && r.back.back && r.back.shows && r.back.stage === 1
+      && r.back.landed && r.back.where === 'valley' && r.back.near >= 0 && r.back.near < 2.5;
+  }
+
+  // ---- the album open while a baby grows by itself (review of #186: the album keeps the park's play clock running): no
+  // growing-up show under it; it plays once the album closes
+  {
+    const r = { seed }; R.album.push(r);
+    const save = park([['trex', 100], ['triceratops', 100], ['stegosaurus', 100], ['brachiosaurus', 100, 'beach'], ['ankylosaurus', 100, 'beach'],
+      ['parasaurolophus', 100, 'beach'], ['spinosaurus', 100, 'beach'], ['velociraptor', 19.5, 'valley', { babyAt: 50000 - 100 * 60 }]], { playT: 50000 });
+    const H = await open(save, seed), G = H.G, B = () => G.save.dinos[7], U = G.hud;
+    let under = false;
+    G.every(() => { under ||= !!G.growShow && U.albumOpen; });
+    U.openAlbum();
+    H.step(15);
+    r.open = { album: !!U.albumOpen, xp: r2(B().xp), under, show: !!G.growShow };
+    U.closeOverlay();
+    const at = G.time;
+    H.until(() => !!G.growShow, 10);
+    r.closed = { show: !!G.growShow, secs: r2(G.time - at) };
+    H.until(() => !G.growShow, 20);
+    r.kid = { stage: G.actors.find((x) => x.data === B())?.stage, under };
+    r.ok = r.open.album && r.open.xp >= XP_KID && !r.open.under && !r.open.show && r.closed.show && r.closed.secs < 4 && r.kid.stage === 1 && !r.kid.under;
+  }
+
   // ---- with two babies both ask the most (a baby's extra share went to the youngest only: the older baby, the one he
-  // let wait, asked like a kid). Who the director picks, 300 times: the two babies about as often, the grown-up seldom
+  // let wait, asked like a kid). Who the director picks, 4000 times: the two babies as often (within 10 %: a share one
+  // point smaller, review of #186, gives 0.8), the grown-up seldom
   {
     const r = { seed }; R.asks.push(r);
     const H = await open(park([['trex', 100], ['triceratops', 0], ['stegosaurus', 0]], { twoBabies: true }), seed), G = H.G, W = G.wishes;
     const n = { 1: 0, 2: 0, 3: 0 };
-    for (let k = 0; k < 300; k++) {
+    for (let k = 0; k < 4000; k++) {
       for (const w of [...W.list]) W._end(w, false, true);
       for (const a of G.actors) { a.wishAt = -1e9; a.stop(); a.setState('idle'); }
       const w = W._next(); if (w) n[w.actor.data.id]++;
     }
     r.n = n; r.ratio = r2(n[2] / Math.max(1, n[3]));
-    r.ok = r.ratio > 0.75 && r.ratio < 1.33 && n[1] < n[2] / 2 && n[1] + n[2] + n[3] > 250;
+    r.ok = r.ratio > 0.9 && r.ratio < 1.11 && n[1] < n[2] / 2 && n[1] + n[2] + n[3] > 3500;
   }
 }
 
@@ -268,9 +389,19 @@ check(`nobody touching (time stands still after a minute, #64): the second nest'
   !bad('idle').length, bad('idle').slice(0, 2));
 check(`no room for a second nest (every place full or a box waiting there): none, and the gift boxes still come; a box opened elsewhere makes room and it goes there (${parks(R.room.length)})`,
   !bad('room').length, bad('room').slice(0, 2));
+check(`no other place yet (the valley full): the second nest opens the beach for itself (${parks(R.opens.length)})`,
+  !bad('opens').length, bad('opens').slice(0, 2));
+check(`every old save (${OLD.join(', ')}), played ${SECOND_BABY - 5} minutes: none becomes a park that keeps two babies by itself (two babies at once in an old park are not a second baby), no extra nest; v1's two babies bring a nest only once both are kids (the one-baby rule) (${parks(R.old.length / OLD.length)})`,
+  !bad('old').length, bad('old').slice(0, 2));
 check(`the late eggs (${LATE_EGG} dinosaurs): no second baby; the baby grows by itself from ${BABY_GROWS} minutes of play on, one point every ${BABY_DRIP} s, a kid an hour later with its show, no stars; a reload keeps its clock and points, and one right as it becomes a kid still shows the growing up (${parks(R.late.length)})`,
   !bad('late').length, bad('late').slice(0, 2));
 check(`…a baby in another place grows by itself up to the edge of a kid and becomes one when he goes there, with its show (${parks(R.away.length)})`,
   !bad('away').length, bad('away').slice(0, 2));
+check(`…and the nest follows it there: none while he is elsewhere, then the show, then the nest beside it (a park that keeps two babies) (${parks(R.follow.length)})`,
+  !bad('follow').length, bad('follow').slice(0, 2));
+check(`a trip that starts as the baby here would become a kid: it waits (no show nowhere, no nest in the new place) and grows up when he comes back, the nest beside it (${parks(R.trip.length)})`,
+  !bad('trip').length, bad('trip').slice(0, 2));
+check(`the album open while a baby grows by itself: no growing-up show under it, it plays when the album closes (${parks(R.album.length)})`,
+  !bad('album').length, bad('album').slice(0, 2));
 check(`with two babies both ask the most: the older baby about as often as the newest, the grown-up seldom (${parks(R.asks.length)})`,
   !bad('asks').length, bad('asks').slice(0, 2));
