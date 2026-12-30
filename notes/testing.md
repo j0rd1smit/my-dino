@@ -179,6 +179,11 @@ not bugs. Baseline: 41.6 min local, 26 min CI, about 53 noise causes against 24 
   no waits that ran out. Per section: story 228 s, games 214, voice 165, touch 43, places 31, coach 22, scenarios 21,
   the rest under 15 each. The node tests: 50 files, 592 checks in about 3 minutes at 3 seeds. What stays in the browser:
   what is drawn (pixels, layout on phone and tablet shapes) and one end-to-end walk per feature with real pointer events.
+- 30 Dec 2026, the push of a8441f2 (55 node files, 647 checks): the CI gate's node step took **165 s** (73 s a push
+  before, with fewer files), the quick smoke 58 s, the whole run about 5 minutes. The node step is bound by the sum of
+  the work (about 1,370 s of tests locally on 4 workers; the slowest files: hide and seek 107 s, places 64, spot the
+  difference 54, the coach's screens 52, who is it's rules 49), not by one long file, so running the slowest first would
+  not shorten it: cheaper files would, or fewer seeds in the gate.
 
 ## Decisions for the owner
 
