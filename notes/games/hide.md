@@ -73,7 +73,12 @@ the measuring and the game). Tests: `tools/sim/hide.test.mjs` (the rules in node
   box): going back to the guess changes no check's outcome on the whole file (#210's review, a mutant survived).
   With no free side (all four would stand in front of a hider still hidden: `sniffBlocked`) it sniffs where it stands,
   as it stands, its head turned to the hider (#210: turned round, a grown brachiosaurus took 0.08 more of another's
-  share). The found ones' row at the front itself can stand in front of a hider still hidden: #212.
+  share). **The found ones' row** at the front lies low where it would stand in front of a hider still hidden: one found,
+  at rest (the helper too, standing still), lies down while `_blocks` (the helper's rule, with its standing height) says
+  it would hide one, and gets up once that one is found (#212: a T-rex standing in the row hid the last hider whole, 0.19
+  of it showing before; a brachiosaurus took 0.1 of a stegosaurus's 0.2; 2 of 32 node parks, both caught by the rule,
+  which also lays down about a fifth of the finds that would have done no harm). Node part 6: after each find every
+  hider still hidden keeps at least 0.6 of what showed (six parks, the worst 0.88).
   Found in the second before the helper sets off: it does not go (it would sniff an empty cover).
   A hider with no cover at all (a park with no spot, never seen) lies in plain sight and its rustle is only the
   helper's look; a cover still wiggling when night ends the game gets its own size and lean back.

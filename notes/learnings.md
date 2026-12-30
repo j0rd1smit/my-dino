@@ -2928,3 +2928,7 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   game's own `measure`.
 - **Run the commit message's claims.** The commit said the nightly seed offsets passed; part 9 failed at all three.
   A reviewer that reruns what a message claims finds that in minutes.
+- **Measure a "small" bug over many parks before you size it.** #212 was filed from one park as "a little harder"
+  (0.25 → 0.15 of a hider). A probe over 32 parks found one where a found T-rex in the row hid the last hider whole.
+  The same probe then showed the fix (lying down where the helper's own rule says it would stand in front) works in
+  all 32, and that the rule's false alarms cost nothing (it lays down a few that did no harm).

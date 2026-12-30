@@ -578,6 +578,35 @@ if (ON(6)) {
     check('hide and seek: placed by a cover at the picture\'s edge, a hider called placed shows enough of itself inside the picture\'s edges (not a sliver in the band the camera\'s sway takes in and out of sight)',
       edge.filter((x) => x.ok).length >= 4 && edge.every((x) => !x.ok || x.inner >= 0.85), { bad: edge.filter((x) => x.ok && x.inner < 0.85), n: edge.length, ok: edge.filter((x) => x.ok).length, low: edge.filter((x) => x.ok).sort((p, q) => p.inner - q.inner).slice(0, 4) });
   }
+
+  // the found ones in the row at the front hide none of the ones still hidden (#212: a T-rex standing in the row hid the
+  // last hider whole, 0.19 of it showing before; a brachiosaurus took 0.1 of a stegosaurus's 0.2): after each find, once
+  // the found one is at rest, every hider still hidden keeps at least 0.6 of what showed before; one that would stand in
+  // front of one lies down there (and gets up once that one is found)
+  {
+    const shareOf = (G, a) => { const r = M.measure(G, a.model.group, 256); return r.vis / Math.max(1, r.total); };
+    const rowsF = [];
+    for (const [seed, four] of [[1], [2], [3], [1, true], [2, true], [3, true]]) {
+      const H = await park({ seed, four }), { G, step } = H; setRung(G, 2);
+      if (!(await start(H))) { rowsF.push({ seed, four, failed: true }); continue; }
+      const g = P(G), r = { seed, four: !!four, finds: [] };
+      for (let k = 0; k < 4; k++) {
+        const open = g.hiders.filter((x) => !x.found); if (open.length < 2) break;
+        for (let i = 0; i < 10; i++) { g.findT = 0; step(0.1); } // (no hint of the ladder meanwhile: nobody walks to a cover)
+        const before = open.map((x) => shareOf(G, x.a)), t = open[0];
+        g._found(t);
+        for (let i = 0; i < 80 && (i < 20 || t.a.target); i++) { g.findT = 0; step(0.1); } // (home to the row, at rest)
+        for (let i = 0; i < 10; i++) { g.findT = 0; step(0.1); }
+        const rest = open.slice(1), worst = Math.min(...rest.map((x) => { const b = before[open.indexOf(x)]; return b > 0.02 ? shareOf(G, x.a) / b : 1; }));
+        r.finds.push({ who: t.a.data.sp, low: !!g.hiders.find((x) => x.a === t.a)?.low, crouch: +t.a.model.pose.crouch.toFixed(2), worst: +worst.toFixed(2) });
+      }
+      rowsF.push(r);
+    }
+    const all = rowsF.flatMap((r) => r.finds ?? []);
+    check('hide and seek: the found ones in the row at the front hide none of the ones still hidden (each keeps at least 0.6 of what showed before the find; one that would stand in front of one lies down there; #212)',
+      rowsF.every((r) => !r.failed) && all.length >= 10 && all.every((f) => f.worst >= 0.6) && all.some((f) => f.low && f.crouch === 1) && all.every((f) => !f.low || f.crouch === 1),
+      { bad: all.filter((f) => f.worst < 0.6), low: all.filter((f) => f.low).length, of: all.length, rows: rowsF.map((r) => r.failed ? r : `${r.seed}${r.four ? '+4' : ''}: ` + r.finds.map((f) => `${f.who}${f.low ? '↓' : ''} ${f.worst}`).join(', ')) });
+  }
 }
 
 // 7. the strip at the top on phones (review: a peeking grown T. rex's head 84–97 % under the faces on a 667 × 375 phone):
