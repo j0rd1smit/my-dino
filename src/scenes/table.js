@@ -36,7 +36,15 @@ const MENU_MAX = 240, MENU_MIN = 72; // px: a menu picture (the grid gives the b
 // (owner, play test 3, 29 Dec 2026: "the auto exits are slightly too fast; only on really long periods without interaction":
 // the menu was 30 s, a game 45 s)
 const MENU_IDLE = 90; // seconds untouched at the table's menu: back to where he came from
-const NUDGE = 20, SWEEP = 150; // his turn untouched: a card wiggles; then the game is put away (no result)
+const NUDGE = 20, SWEEP = 150; // his turn untouched: the hint ladder starts; then the game is put away (no result)
+// The hint ladder (#192, notes/games/README.md "Hints"): one for every game. It starts when his turn has gone NUDGE s
+// untouched, or STUCK s of his active time without a step (a game's skill.stuck instead: spot the difference 35, the
+// jigsaw 45), and climbs while nothing moves: 1 the thing glows and wiggles and the friend looks at it; 2 again, and the
+// friend peeks at it; 3 the friend shows it (its footprints walk there); 4 the friend does the step with him (memory,
+// tic-tac-toe, a game's help(T)). LADDER[n] s of his turn after rung n (the first at once; after the last, the ladder ends,
+// should no step have come). A step (his own or the friend's) ends it; the next stuck stretch starts it again; after an
+// untouched one nothing more until he touches.
+const STUCK = 40, LADDER = [0, 15, 20, 25, 25];
 const GAP_MAX = 15; // s: a gap without a touch counts at most this much active time (his signals: skill.md 1.3)
 const SHOW_MISS = 1.6, SHOW_DINO_MISS = 2.0, SHOW_PAIR = 1.1; // seconds two turned cards stay up
 const PALM_MS = 150; // two fingers down this close together: a palm (neither counts); a finger resting longer blocks nothing
@@ -148,6 +156,7 @@ export class Table {
     this.actor = null; this.via = null; this.kind = null; this.g = null;
     this.idle = 0; this.waits = []; this.downs = []; this.held = new Set(); this.palmUntil = 0; this.waveT = 0; this.waitT = 0;
     this.pend = []; // (taps that make a move, waiting for their lift or GRACE: tap())
+    this.lad = { on: false, n: 0, t: 0, why: null, el: null }; // (the hint ladder: _ladder())
     this.rnd = Math.random;
   }
 
@@ -666,6 +675,7 @@ export class Table {
   _next() {
     this._sides(this.turn);
     this.busy = this.turn === 1;
+    this.stepped(); // (a turn changes: the hint ladder ends, his progress clock starts again)
     this.moveNo = (this.moveNo ?? 0) + 1; // (a new move: room for one reaction)
     if (this.turn === 1) {
       this.feel('think'); // (its turn: a thinking face, "hmm" every other turn)
@@ -707,15 +717,22 @@ export class Table {
 
   // memory ------------------------------------------------------------
   _tapCard(i) {
-    const G = this.game, g = this.g;
+    const g = this.g;
     if (this.kind !== 'memory' || this._palm()) return;
     if (this.busy || this.turn !== 0 || g.gone[i] || this.up.includes(i)) { if (!g.gone[i]) this._nope(this.cards[i]); return; }
-    this.idle = 0; this.locked = true;
+    this.idle = 0;
+    this._hisCard(i);
+  }
+
+  /** His card turns (his tap, or the friend's help: the ladder's last rung). */
+  _hisCard(i) {
+    this.locked = true;
     if (this.up.length === 0 && this.actor?.mood) this._mood(null); // (his move: the mood ends)
     this._flip(i, true);
     this.up.push(i);
     this.actor && this._lookAt(this.cards[i]); // (it watches the card he turns)
-    G.audio.sfx('tap', { gain: 0.6 });
+    this.game.audio.sfx('tap', { gain: 0.6 });
+    this.stepped();
     if (this.up.length === 2) { this.busy = true; this._settle(0); }
   }
 
@@ -788,12 +805,7 @@ export class Table {
   }
 
   /** Its footprint comes onto a card (or a square), at its corner so the picture stays in view, then the thing happens. */
-  _point(i, then) {
-    const t = (this.kind === 'memory' ? this.cards : this.cells)[i].getBoundingClientRect(), r = this.root.getBoundingClientRect();
-    this.marker.classList.add('on');
-    this.marker.style.transform = `translate(${t.right - r.left - t.width * 0.12}px, ${t.bottom - r.top - t.height * 0.12}px)`;
-    this._after(0.6, () => { this.marker.classList.remove('on'); then(); });
-  }
+  _point(i, then) { this.point((this.kind === 'memory' ? this.cards : this.cells)[i], then); }
 
   // tic-tac-toe -------------------------------------------------------
   _tapCell(i) {
@@ -949,6 +961,7 @@ export class Table {
   _sigStart(k) {
     const P = PLUGINS[k];
     this._sig = { k, active: 0, right: 0, wrong: 0, hints: 0, done: 0, total: 0, taps: [], reacts: [], ev: [], ready: false, readyAt: null, lastRight: 0, stuckHint: false };
+    this.lad = { on: false, n: 0, t: 0, why: null, el: null }; this._nudged = false; // (a new game: a new ladder)
     this.rung = null; this.explore = false;
     if (P?.skill && !P.turns) {
       const S = this.game.save.games, lv = (S.lv = S.lv && typeof S.lv === 'object' ? S.lv : {});
@@ -982,12 +995,17 @@ export class Table {
     if (!ready) return;
     if (this.idle < GAP_MAX) s.active += dt;
     // the progress clock: busy but not getting anywhere is stuck too (the owner's "45 s and no action" for the jigsaw)
-    const stuck = this.plugin?.skill?.stuck;
-    if (stuck && !s.stuckHint && s.active - s.lastRight > stuck) { s.stuckHint = true; this._nudge(); }
+    const stuck = this.plugin?.skill?.stuck ?? STUCK;
+    if (!this.lad?.on && !s.stuckHint && s.active - s.lastRight > stuck) this._ladder('stuck');
   }
 
-  /** A right step (a piece placed, a right note, a difference found, …): the progress clock starts again. */
-  right() { const s = this._sig; if (!s) return; s.right++; s.lastRight = s.active; s.stuckHint = false; s.ev.push({ t: s.active, k: 'right' }); }
+  /** A right step (a piece placed, a right note, a difference found, …): the progress clock and the hint ladder start again. */
+  right() { const s = this._sig; if (!s) return; s.right++; s.ev.push({ t: s.active, k: 'right' }); this.stepped(); }
+  /** A step of his, or one the friend did with him (a card turned, a mark set, the dig open): the hint ladder ends, the progress clock starts again. */
+  stepped() {
+    if (this.lad) { this.lad.on = false; this.lad.n = 0; this.lad.t = 0; }
+    const s = this._sig; if (s) { s.lastRight = s.active; s.stuckHint = false; }
+  }
   /** A wrong step (a wrong stone, a puff on nothing, a wrong pick). Never shown as a failure: only counted. */
   wrong() { const s = this._sig; if (!s) return; s.wrong++; s.ev.push({ t: s.active, k: 'wrong' }); }
   /** A hint was given (the table's nudge counts itself; a game's own hints, like hide and seek's ladder, call this). */
@@ -1054,22 +1072,112 @@ export class Table {
       // (the nudge waits 20 s of HIS turn: the dinosaur's turn and a busy moment do not count, so it never comes the moment
       // his turn opens; review pt3 T1. The sweep keeps the plain untouched clock.)
       this.waitT += dt;
-      if (this.waitT > NUDGE && this.idle > NUDGE && !this._nudged) { this._nudged = true; this._nudge('idle'); }
-      if (this.idle > (this.plugin?.skill?.sweep ?? SWEEP)) { this._leaveGame('sweep'); this.actor?.play('yawn', true); this.showMenu(); }
-    } else { this._nudged = false; this.waitT = 0; }
+      const L = this.lad;
+      if (L?.on) { L.t += dt; if (L.t >= LADDER[L.n]) this._rung(); } // (the ladder's clock: his turn only, touched or not)
+      else if (this.waitT > NUDGE && this.idle > NUDGE && !this._nudged) { this._nudged = true; this._ladder('idle'); } // (_nudged: until he touches)
+      if (this.kind && this.idle > (this.plugin?.skill?.sweep ?? SWEEP)) { this._leaveGame('sweep'); this.actor?.play('yawn', true); this.showMenu(); }
+    } else this.waitT = 0;
     this._sigTick(dt);
     if (!this.kind && this.idle > MENU_IDLE) G.closeTable();
   }
 
-  _nudge(why = 'stuck') {
-    // (the idle nudge is a hint too, but not a sign of struggling: walking away after it is not "too hard"; review 1 C)
-    if (this.plugin) { const c = this.plugin.nudge?.(this); if (c) { c.classList.remove('wiggle'); void c.offsetWidth; c.classList.add('wiggle'); this._lookAt(c); this.actor?.play('peek', true); this.hint(why === 'idle' ? 'nudge' : 'hint'); } return; }
-    const list = this.kind === 'memory' ? this.cards.filter((_, i) => !this.g.gone[i]) : this.cells.filter((_, i) => this.g.b[i] == null);
-    const c = list[Math.floor(this.rnd() * list.length)];
-    if (!c) return;
+  // ------------------------------------------------------------------ the hint ladder (#192; LADDER above)
+  _ladder(why) { this.lad = { on: true, n: 0, t: 0, why, el: null }; this._rung(); }
+  /** The highest rung this game has: 4 with a step to do for him (memory, tic-tac-toe, a game's help), 3 without; a game's `ladder` (the jigsaw: 1, its own ladder does the rest). */
+  _top() { const P = this.plugin; return P ? (P.ladder ?? (P.help ? 4 : 3)) : 4; }
+  _rung() {
+    const L = this.lad, n = L.n + 1, s = this._sig;
+    if (n > this._top()) { // (its last rung's time is over: the ladder ends; the next stuck stretch starts it again)
+      L.on = false;
+      if (s) { if (this._top() > 1) s.lastRight = s.active; else s.stuckHint = true; } // (a game with its own ladder: once a step, as before)
+      return;
+    }
+    if (!this._give(n)) { L.t = LADDER[L.n] - 3; return; } // (nothing to show now: again in 3 s)
+    L.n = n; L.t = 0;
+    // (each rung is a hint: a game he needed help with never moves him up, dino/skill.js. Untouched: a nudge, never a sign
+    // of struggling, review 1 C)
+    this.hint(L.why === 'idle' ? 'nudge' : 'hint');
+  }
+  /** Rung n: true when it was given. */
+  _give(n) {
+    const P = this.plugin, L = this.lad;
+    if (n >= 4) return P ? !!P.help?.(this) : this._help();
+    const c = P ? P.nudge?.(this, n) : this._target();
+    if (!c || !c.isConnected) return false;
+    L.el = c;
     c.classList.remove('wiggle'); void c.offsetWidth; c.classList.add('wiggle');
+    this._halo(c);
     this._lookAt(c);
-    this.actor?.play('peek', true);
+    if (n >= 2) this.actor?.play('peek', true);
+    if (n >= 3) this._walkTo(c);
+    return true;
+  }
+  /** Memory and tic-tac-toe: what the ladder shows (the same thing all the way up): a card to turn, the square it would help him to. */
+  _target() {
+    const L = this.lad, g = this.g;
+    const ok = (c) => c?.isConnected && (this.kind === 'memory' ? !g.gone[+c.dataset.i] && !this.up.includes(+c.dataset.i) : g.b[+c.dataset.i] == null);
+    if (ok(L.el)) return L.el;
+    if (this.kind === 'ttt') { const i = this._bestCell(); return i == null ? null : this.cells[i]; }
+    const list = this.cards.filter((_, i) => !g.gone[i] && !this.up.includes(i));
+    return list[Math.floor(this.rnd() * list.length)] ?? null;
+  }
+  /** Tic-tac-toe: the square a friend would show him: his win, else its block, else the middle, else any. */
+  _bestCell() {
+    const b = this.g.b; let i = O.finishing(b, 0);
+    if (i < 0) i = O.finishing(b, 1);
+    if (i < 0 && b[4] == null) i = 4;
+    if (i < 0) { const free = b.map((x, j) => (x == null ? j : -1)).filter((j) => j >= 0); i = free.length ? free[Math.floor(this.rnd() * free.length)] : -1; }
+    return i >= 0 ? i : null;
+  }
+  /** The last rung in memory and tic-tac-toe: its footprint comes onto the thing and it does his step with him (a pair turned for him, his mark set). */
+  _help() {
+    if (this.busy || this.turn !== 0 || !this.g) return false;
+    const g = this.g, still = () => this.g === g && this.root && this.root.dataset.phase !== 'end';
+    if (this.kind === 'ttt') {
+      const i = this._bestCell(); if (i == null) return false;
+      this.busy = true; this._lookAt(this.cells[i]);
+      this._point(i, () => { if (!still()) return; this.busy = false; this._mark(i, 0); });
+      return true;
+    }
+    const free = g.faces.map((_, i) => i).filter((i) => !g.gone[i] && !this.up.includes(i)), el0 = this.lad.el && +this.lad.el.dataset.i;
+    const a = this.up[0] ?? (free.includes(el0) ? el0 : free[Math.floor(this.rnd() * free.length)]);
+    if (a == null) return false;
+    const b = g.faces.findIndex((f, j) => j !== a && f === g.faces[a] && !g.gone[j]);
+    if (b < 0) return false;
+    this.busy = true; // (his taps meanwhile wiggle: the friend's footprint is on its way)
+    const second = () => { if (!still()) return; this._lookAt(this.cards[b]); this._point(b, () => { if (!still()) return; this.busy = false; this._hisCard(b); }); };
+    if (this.up.length) second();
+    else { this._lookAt(this.cards[a]); this._point(a, () => { if (!still()) return; this.busy = false; this._hisCard(a); this.busy = true; this._after(0.5, second); }); }
+    return true;
+  }
+  /** A soft ring of light round the thing for a few seconds (a box of its own over it: the thing's own animations stay as they are). */
+  _halo(c) {
+    const b = this.board.getBoundingClientRect(), r = c.getBoundingClientRect(), h = el('div', 'ghalo');
+    Object.assign(h.style, { left: `${r.left - b.left}px`, top: `${r.top - b.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    this.board.append(h);
+    setTimeout(() => h.remove(), 3700);
+  }
+  /** The friend shows him: its footprints walk from its side of the table to the thing, and its footprint stays on it a moment. */
+  _walkTo(c) {
+    const b = this.board.getBoundingClientRect(), r = c.getBoundingClientRect(), up = this.root?.dataset.stack === '1';
+    const tx = r.left - b.left + r.width / 2, ty = r.top - b.top + r.height / 2, fx = up ? tx : 0, fy = up ? 0 : ty;
+    const sz = Math.max(26, Math.min(56, Math.min(r.width, r.height) * 0.4)), rot = Math.atan2(ty - fy, tx - fx) * 180 / Math.PI + 90;
+    for (let i = 0; i < 4; i++) this._after(i * 0.25, () => {
+      if (!this.root) return;
+      const f = el('div', 'gfoot'), q = (i + 1) / 5, side = (i % 2 ? 1 : -1) * sz * 0.25, nx = up ? side : 0, ny = up ? 0 : side;
+      f.innerHTML = this.footSvg();
+      Object.assign(f.style, { left: `${fx + (tx - fx) * q - sz / 2 + nx}px`, top: `${fy + (ty - fy) * q - sz / 2 + ny}px`, width: `${sz}px`, height: `${sz}px`, rotate: `${rot}deg` });
+      this.board.append(f); setTimeout(() => f.remove(), 1700);
+    });
+    this._after(1.0, () => this.point(c, null, 1.2));
+  }
+  /** Its footprint comes onto a thing on the board (at its corner, so the thing stays in view) for `hold` s, then `then`. */
+  point(c, then = null, hold = 0.6) {
+    if (!this.root || !c?.isConnected) { then?.(); return; }
+    const t = c.getBoundingClientRect(), r = this.root.getBoundingClientRect();
+    this.marker.classList.add('on');
+    this.marker.style.transform = `translate(${t.right - r.left - t.width * 0.12}px, ${t.bottom - r.top - t.height * 0.12}px)`;
+    this._after(hold, () => { this.marker.classList.remove('on'); then?.(); });
   }
 
   // ------------------------------------------------------------------ layout

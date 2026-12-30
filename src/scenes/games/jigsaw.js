@@ -468,6 +468,7 @@ export default {
 
   /** The finished picture stays while he touches it (the table's `linger`: play test 3, "if I press, it should not go yet"). */
   linger: true,
+  ladder: 1, // (the table's hint ladder gives only its first rung; the walk and the helped tap are this game's own: #192)
 
   /** Done: the picture glows, the star of the picture is named, the dinosaur at the table roars. */
   end(T) {

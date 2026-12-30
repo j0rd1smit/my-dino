@@ -18,7 +18,10 @@
 //   layout(T, w, h)  lay the pieces out in T.board (w × h px, already placed beside the badges)
 //   dinoTurn(T)  turns: the dinosaur moves (T.after(s, fn), T.lookAt(el) for its look); then T.pass() or T.finish()
 //   result(T)  null while it goes on; else the result (see turns)
-//   nudge(T)   his turn untouched for 20 s: an element to wiggle (or null)
+//   nudge(T, rung) the table's hint ladder (#192: his turn untouched for 20 s, or stuck), rungs 1 to 3: the element to show
+//              (the table makes it glow and wiggle, the friend looks; at 2 peeks; at 3 its footprints walk there), or null
+//   help(T)    optional, the ladder's last rung: the friend does the next step with him (true when it did). Without it the
+//              ladder stops at rung 3. ladder: n (optional) gives only rungs up to n (the jigsaw: 1; its own ladder does the rest)
 //   tick(T, dt)  optional, every frame while it is played
 //   end(T, r)  optional: something of its own at the end (counting out loud, a song); returns the extra seconds it needs
 //   endGame(rec, r, {left})  optional: move its level by the result (left: he walked away in the middle)
@@ -36,7 +39,7 @@
 //              data-smear: its touches are play, never counted as taps.
 //   tapDino(T) optional: a tap on the friend during the game; return true when the game took it (else it says hello)
 // What the table gives it (T): T.game, T.actor (the dinosaur), T.board, T.mine / T.theirs (the badges with their piles),
-// T.rnd(), T.after(s, fn) (dropped when the game ends), T.lookAt(el), T.lookAtHim(), T.nope(el) (a tap that cannot do
+// T.rnd(), T.after(s, fn) (dropped when the game ends), T.lookAt(el), T.lookAtHim(), T.point(el, then) (its footprint on it), T.nope(el) (a tap that cannot do
 // anything now: it wiggles), T.tap(e, fn) (a tap of his that makes a move, from its pointerdown: fn acts at its lift or
 // 90 ms later, never when more fingers land with it: a palm, #193), T.touched() (a drag or a smear that must follow the
 // finger at once: the idle clock starts again; false while a palm rests on the table),
@@ -45,8 +48,8 @@
 // T.dinoPic(sp, seed, stage) (a picture of one), T.rec (its record). A finger moving on the table resets the idle clock
 // by itself: a game need not touch T.idle.
 // His signals (every game; the table measures active time, taps and why he left by itself): T.right() a right step,
-// T.wrong() a wrong one (only counted, never shown as failing), T.hint() a hint of its own (the table's nudge counts
-// itself), T.progress(done, total, { colors?, frac? }) how far (in a game alone it draws the one shared row of rings at the
+// T.wrong() a wrong one (only counted, never shown as failing), T.hint() a hint of its own (the table's ladder counts
+// each rung itself), T.stepped() a step made that is not a right one (the dig open: the ladder starts again), T.progress(done, total, { colors?, frac? }) how far (in a game alone it draws the one shared row of rings at the
 // top of the board; colors: a colour per filled ring; frac: the game's share done, when the row counts something smaller),
 // T.placed() his piece is on the board (his mark locks), T.rung / T.explore (the rung to play, with a skill spec),
 // T.solo (no opponent on the screen).

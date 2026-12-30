@@ -84,6 +84,29 @@ the child's own park can never show it, whatever a save or the address carries (
   turned back, a counter lifted out, a head shake and a name said unsaid). What must follow the finger at once does not
   wait: the jigsaw's drag (a hand on a piece at most lifts it and puts it down where it was) and the dig's sand (a hand
   digs: play). Checked in node: `tools/sim/table-palm.test.mjs`.
+- **Hints: one ladder for every game** (#192, review pt3 T2, W3, S2: every hint came once, then silence; a child who
+  tapped wrong got one hint in five minutes and the game never ended). In `table.js` (`_ladder`, `_rung`, `LADDER`). It
+  starts when his turn has gone **20 s untouched**, or **40 s of his active time without a step** (`STUCK`; a game's
+  `skill.stuck` instead: spot the difference 35 s, the jigsaw 45 s), and climbs while nothing moves, on a clock of his
+  turn (touched or not; the friend's turn and busy moments do not count):
+  1. at once: the thing to do **glows** (a ring of light over it, `.ghalo`, 3.6 s) and wiggles; the friend looks at it;
+  2. 15 s later: the same, and the friend **peeks** at it (its head tilt);
+  3. 20 s later: **the friend shows** it: its footprints walk from its side of the table to the thing (`.gfoot`), and its
+     footprint stays on it a moment;
+  4. 25 s later: **the friend does the step with him**: memory turns a pair for him (its footprint on each card), tic-tac-toe
+     sets his mark on the square it showed (his win, else its block, else the middle), who is it picks the right picture
+     with him (in the dig it digs the telling part open and the pictures come). A game gives this with `help(T)`; without
+     one its ladder stops at 3.
+  What it shows comes from the game (`nudge(T, rung)`; memory: a card to turn, the same one all the way; tic-tac-toe: the
+  square of rung 4). **A step ends it** (`T.right()`, his card or mark, a turn changing, the dig's gate: `T.stepped()`),
+  and the next stuck stretch starts it again from 1: a child who taps wrong gets the ladder again and again, and in a game
+  with a last rung **the game always ends**. **Never nagged:** after a ladder he never touched (`_nudged`), nothing more
+  until he touches (a new turn does not start one); the sweep puts the game away at 150 s untouched. So a child who never
+  touches gets 20, 35, 55, 80 s (the friend's step), then nothing. **Each rung is a hint** (`T.hint`: untouched ones as
+  'nudge', not a sign of struggling): a game he needed help with never moves him up (`skill.js`: any hint holds y ≤ 0).
+  The jigsaw keeps its own ladder after the first rung (`ladder: 1`: the walk every 25 s, a tap on the walked piece puts it
+  in, `jigsaw.md`). Not yet with a last rung (their own `help`): spot the difference, copy the song, connect four (they
+  get rungs 1–3; listed in #192). Checked in node: `tools/sim/table-ladder.test.mjs`.
 - **The opponent** (`src/dino/opponent.js`, pure): one skill `s` per game. His loss: `s −= step`; his win: `s += step/2`
   (so it settles where he wins about two in three); a draw nothing. **The step finds his level fast** (owner: "he should not
   get bored by always winning before he loses sometimes, same the other way around"): it starts at 0.3, shrinks ×0.6 each
@@ -112,7 +135,7 @@ initial version such that I can play test them in dev and give feedback on how t
 - Memory and tic-tac-toe live in `src/scenes/table.js`. **Every other game is a module of its own** in
   `src/scenes/games/<id>.js`, listed in `src/scenes/games/index.js` (which says what a game gives and gets: its picture,
   start, layout, the dinosaur's turn, the result, a nudge, its record). The table does the rest: whose turn, the badges,
-  the idle nudge and sweep, its feelings at the end, the star (capped), the menu. A game can be dropped by removing one
+  the hint ladder and the sweep, its feelings at the end, the star (capped), the menu. A game can be dropped by removing one
   import.
 - `turns: true` games (connect four) end in a winner like memory. `turns: false` games are played *together*: he plays,
   the dinosaur watches, helps and cheers, and the end is a party for both (no loser).
@@ -148,14 +171,14 @@ against nine simulated children with the pass criteria of skill.md section 4; it
 **How a game uses it** (wave 2 converts the games; converted: copy the song (`song.md`), who is it (`whois.md` "His level"), spot the difference (`spotdiff.md`), the jigsaw (`jigsaw.md`); hide and seek, a park game, calls `skill.js` itself: `hide.md`):
 1. Report what only the game knows: `T.right()` (a piece placed, a right note, a difference found), `T.wrong()` (a wrong
    stone, a puff on nothing: never shown as a failure, only counted), `T.progress(done, total)`, and `T.hint()` for a
-   hint of its own (hide and seek's ladder; the table's 20 s nudge counts itself). `T.progress` in a game alone draws the
+   hint of its own (hide and seek's ladder; the table's hint ladder counts each rung itself). `T.progress` in a game alone draws the
    **one shared row of rings** at the top of the board (`.gprog`: done ones filled, the next breathing; the board gets the
    room below it): drop the game's own row when switching. `T.progress(done, total, { colors, frac })` (optional, added
    for the song): `colors` a colour per ring when filled (else gold), `frac` the share of the whole game done for his
    signals when the row counts something smaller (the song's row is the notes of one tune; `frac` is tunes done ÷ 3).
 2. Give the module a `skill` ladder: `{ top, T(rung), E(rung), chance?(rung), stuck?, sweep?, start? }` (the last rung, the
    expected **active** seconds at a rung, the mistakes allowed, what a blind tap hits, seconds without a `T.right()` before
-   the table's hint — the jigsaw's 45 s —, seconds untouched before the sweep, the first rung). Read the rung in
+   the table's hint ladder starts — the jigsaw's 45 s; 40 s without —, seconds untouched before the sweep, the first rung). Read the rung in
    `start(T, rec)` from `T.rung` (and `T.explore`) instead of a level of its own; drop its own `endGame` level moves.
 3. The table does the rest: active time (his turn, not busy; a gap counts at most 15 s), taps and reaction times, hints,
    why he left (`'x'`, `'sweep'`, `'night'`, `'finished'`), the record in `save.games.lv[id]` (kept by keepUnknown),
