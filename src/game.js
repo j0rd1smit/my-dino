@@ -733,7 +733,9 @@ export class Game {
   /** Growth for this dinosaur, the points as given (reward: its care; _babyStep: a baby growing by itself). A new stage: its show. */
   _addXp(actor, xp) {
     const D = actor.data, before = D.xp ?? 0;
-    D.xp = before + xp;
+    // (during a trip a baby stops just short of a kid, as one in another place does: the old place's dinosaurs are still there
+    // until the swap, and a last bite then would have its show nowhere and its nest in the new place, #220; he feeds it again later)
+    D.xp = this.travelling && stageForXp(before) === 0 ? Math.max(before, Math.min(BABY_EDGE, before + xp)) : before + xp;
     this.learning.earned(D, before); // (care after growing up teaches it tricks, one at a time: #108)
     const st = stageForXp(D.xp);
     if (st > actor.stage) D.shown = Math.min(D.shown ?? actor.stage, actor.stage); // (saved before the show: closed in the middle of it, the show comes again, #40)

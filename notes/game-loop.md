@@ -174,7 +174,9 @@ them grows to the next stage", and as the last resort "just let it grow in the b
   the order he knows. (Grown up out of sight, its show would be seen by nobody, and the nest would land here with
   nobody having grown.) The same during a trip (`travelling`: the old place's dinosaurs are there until the swap), and
   no trip starts while somebody here is about to grow up (`STAGE.travel` waits for `growing`: a window tapped in the
-  second or two before the show does nothing; the show plays here and the nest lands beside it, #220). Its
+  second or two before the show does nothing; the show plays here and the nest lands beside it, #220), and while the
+  trip's window opens (the half second before the swap) a baby fed here stops just short of a kid too (`_addXp`: its
+  last bite then would cross with nobody left to see it; he feeds it again at home). Its
   show, like every growing-up show, waits while the album or the grown-ups' page is open (`STAGE.grow` has `sheet`:
   the album keeps the play clock running). Nothing grows past the baby stage by itself: a kid nobody cares for still
   holds the late eggs.
@@ -189,10 +191,11 @@ them grows to the next stage", and as the last resort "just let it grow in the b
   carry the flag when it gets its next element (the games' levels, #191). An older copy of the game keeps both fields and plays such a park by its own rule (no nest
   while anybody is a baby). No new save version (architecture.md, "Save format").
 - Checked in node: `tools/sim/babies.test.mjs` (every rule above, his park and every old fixture played, reloads, a
-  trip and a window tapped just before a show, the album; 29 mutants, 28 caught: the one left is where a second nest lands when an old proud one is
+  trip, a window tapped just before a show, food during the window, the album; 30 mutants, 29 caught: the one left is where a second nest lands when an old proud one is
   remembered, a look).
 - The older race of the same kind (a baby that grew from his care, and a trip started in the 1.4 s before its show:
-  the show was lost until he came back, its nest landed in the new place) is closed by the same wait (#220). An odd
+  the show was lost until he came back, its nest landed in the new place) is closed by the same wait and the cap during
+  the window (#220; the review of the first fix found the last bite in the window). An odd
   `playT` (not a finite number) is read as 0: an Infinity made every baby's clock Infinity and its growth NaN.
 - Not built: "me too" (the baby asking for what the big one just got: economy.md F; the owner: not now), the bottle.
 - **Pace** (pace.mjs's children run in node, 30 December 2026, 2 seeds each): from a new game over 180 minutes, the

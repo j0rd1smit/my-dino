@@ -90,7 +90,7 @@ function raise(H, d) {
 
 const FIXTURES = new URL('../fixtures/', import.meta.url);
 const OLD = readdirSync(FIXTURES).filter((f) => /^save-v\d+\.json$/.test(f)).sort();
-const R = { his: [], care: [], idle: [], room: [], opens: [], old: [], late: [], away: [], follow: [], trip: [], pretrip: [], album: [], asks: [] };
+const R = { his: [], care: [], idle: [], room: [], opens: [], old: [], late: [], away: [], follow: [], trip: [], pretrip: [], iris: [], album: [], asks: [] };
 
 for (const seed of seeds()) {
   // ---- his park (owner, 30 Dec 2026): four in the valley, the youngest a baby that hatched long ago (eggAt), the beach
@@ -355,6 +355,31 @@ for (const seed of seeds()) {
     r.ok = crossed && r.tries.length > 0 && !r.tries.some(Boolean) && r.got.showAt === 'valley' && r.got.landed && r.got.near >= 0 && r.got.near < 2.5 && r.got.after;
   }
 
+  // ---- food that lands during the trip's window (its last bite in the half second before the places swap; review of
+  // 5e2340c): the baby stops just short of a kid, as one in another place does; no show nowhere, no nest in the new place.
+  // Back home, the next bite makes it a kid, with its show and the nest beside it
+  {
+    const r = { seed }; R.iris.push(r);
+    const save = park([['trex', 100], ['triceratops', 45], ['stegosaurus', XP_KID - 0.01, 'valley', { babyAt: 30000 }]], { playT: 30000 });
+    const H = await open(save, seed), G = H.G, B = () => G.save.dinos[2];
+    let shows = 0; G.every(() => { if (G.growShow?.actor?.data === B()) shows++; });
+    r.left = G.goToArea('beach');
+    const a = G.actors.find((x) => x.data === B());
+    r.during = G.travelling; G.reward(a, 'test', 2, 0); // (the last bite, while the window opens)
+    r.edge = { baby: isBaby(B()), growing: !!a.growing };
+    H.until(() => G.save.area === 'beach' && !G.travelling && G.mode === 'play', 30);
+    H.step(5);
+    r.away = { baby: isBaby(B()), shows, nest: nestAt(G), present: G.present?.kind ?? null };
+    r.back = goTo(H, 'valley');
+    const b = G.actors.find((x) => x.data === B()), near = aim(H, B());
+    G.reward(b, 'test', 2, 0); // (he feeds it again)
+    H.until(() => shows && !G.growShow, 30);
+    const landed = H.until(() => G.present?.kind === 'egg' && G.present.prop.landed, 15);
+    r.home = { stage: b.stage, landed, where: G.present?.kind === 'egg' ? G.save.area : nestAt(G), near: near.at };
+    r.ok = r.left && r.during && r.edge.baby && !r.edge.growing && r.away.baby && !r.away.shows && !r.away.nest && !r.away.present && r.back
+      && r.home.stage === 1 && r.home.landed && r.home.where === 'valley' && r.home.near >= 0 && r.home.near < 2.5;
+  }
+
   // ---- the album open while a baby grows by itself (review of #186: the album keeps the park's play clock running): no
   // growing-up show under it; it plays once the album closes
   {
@@ -422,6 +447,8 @@ check(`a trip that starts as the baby here would become a kid: it waits (no show
   !bad('trip').length, bad('trip').slice(0, 2));
 check(`a window tapped just after the baby here became a kid, by itself or from food, before its show (#220): the trip waits, the show plays here and the nest lands beside it; then the window works (${parks(R.pretrip.length / 2)})`,
   !bad('pretrip').length, bad('pretrip').slice(0, 2));
+check(`food that lands while the trip's window opens (the last bite before the places swap): the baby stays just short of a kid, no show nowhere, no nest in the new place; back home the next bite grows it up, the nest beside it (${parks(R.iris.length)})`,
+  !bad('iris').length, bad('iris').slice(0, 2));
 check(`the album open while a baby grows by itself: no growing-up show under it, it plays when the album closes (${parks(R.album.length)})`,
   !bad('album').length, bad('album').slice(0, 2));
 check(`with two babies both ask the most: the older baby about as often as the newest, the grown-up seldom (${parks(R.asks.length)})`,
