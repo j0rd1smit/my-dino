@@ -16,8 +16,9 @@ const frames = (G, n) => { const t0 = G.time; let now = G.last ?? 0; for (let i 
   const R = { held: frames(held.G, 30), drawn, free: frames(free.G, 30) };
   const t0 = held.G.time; R.ok = await held.G.advanceUntil(() => false, 1); R.stepped = +(held.G.time - t0).toFixed(3);
   R.after = frames(held.G, 10);
-  check('?hold=1: thirty drawn frames draw the park and move no game time; the test\'s own advance does (one second), and frames after it still none; without it the frames move time on',
-    R.held === 0 && R.drawn === 30 && R.free > 0.4 && Math.abs(R.stepped - 1) < 0.02 && R.after === 0, R);
+  R.hand = [typeof held.G.hold, typeof free.G.hold]; // (the flag is no `hold`: that is his hand's (Game.hold), and a first try's this.hold = … took it away)
+  check('?hold=1: thirty drawn frames draw the park and move no game time; the test\'s own advance does (one second), and frames after it still none; without it the frames move time on; his hand (game.hold) is still there',
+    R.held === 0 && R.drawn === 30 && R.free > 0.4 && Math.abs(R.stepped - 1) < 0.02 && R.after === 0 && R.hand.every((t) => t === 'function'), R);
 }
 
 {

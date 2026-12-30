@@ -2910,3 +2910,8 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **A stricter test can show the old test was too easy.** Part 1's phone row with four grown-ups failed at a nightly
   seed offset because three of four showed more than asked; the notes already said that is the easy side, harmless for
   him. The row now asks for none harder than asked and one about right.
+- **A new field on a big class can take away one of its methods.** The `?hold=1` seam first set `this.hold = …` in
+  `Game`'s constructor; `Game.hold(id)` is what puts food in his hand, so every test that fed a dinosaur threw
+  "G.hold is not a function". The whole node suite caught it in four minutes; the new seam's own test did not, since
+  it never fed anybody. Grep the class for a name before you give a field that name (it is now `timeHeld`, and the
+  seam's test checks that `game.hold` is still a function).

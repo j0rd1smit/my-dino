@@ -72,7 +72,7 @@ first session).
 4. **Port module by module to node**, slowest and flakiest first (species2/3/4 sample on the wall clock; the games
    lab's logic after the owner's play-test feedback has landed). *Tests only.*
 5. **Game seams**, small and behind test flags, nothing a child sees changes. *Game code: after the play-test feedback.*
-   - `?hold=1`: a frame never steps the game; only the test does (done 30 Dec 2026: `game.hold`, `tools/sim/seams.test.mjs`).
+   - `?hold=1`: a frame never steps the game; only the test does (done 30 Dec 2026: `game.timeHeld`, `tools/sim/seams.test.mjs`).
    - A random stream per system (gameplay apart from looks), with named dice a test can force.
    - `game.quiet()` / `game.test.only()` instead of the hand-written stubs. (`game.quiet(keep)` done 30 Dec 2026, with
      `?fixed=1`, `src/engine/testflags.js`: the node harness's `H.quiet` is it. The browser kits' own quiets (smoke-touch,
