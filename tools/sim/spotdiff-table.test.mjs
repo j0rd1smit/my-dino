@@ -324,6 +324,7 @@ const px = (v) => parseFloat(v) || 0;
       let first = null, during = null;
       H.until(() => shows(G, c0).length, 12);
       if (shows(G, c0).length) first = +(G.time - t0).toFixed(2);
+      const pend = T._sig?.pend ?? 0; // (not even a hint waiting for a long pause: #211 2b)
       if (k === 0 && G.coach.cur?.skill === 'spot') { // (the first time he taps beside it while it shows: a puff, and the hand goes)
         const L = lab(T); let p = null;
         for (let i = 0; i < 400 && !p; i++) { const x = 8 + ((i * 37) % 97) / 97 * (L.W - 16), y = 8 + ((i * 61) % 89) / 89 * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + 6)) p = [x, y]; }
@@ -332,7 +333,7 @@ const px = (v) => parseFloat(v) || 0;
       }
       H.until(() => G.time - t0 >= 12, 13);
       const S = shows(G, c0), L = lab(T), d = L.diffs.find((q) => !q.found && S.length && [0, 1].some((p) => { const b = T.root.querySelector(`.sdpic[data-p="${p}"]`).getBoundingClientRect(); return Math.hypot(b.left + q.x - S[0].x, b.top + q.y - S[0].y) <= 1.5; })) ?? L.diffs.find((q) => !q.found);
-      row.steps.push({ learn, first, during, n: S.length, on: S.every((e) => onDiff(T, e)), hints: (T._sig?.hints ?? 0) - hints0 });
+      row.steps.push({ learn, first, during, pend, n: S.length, on: S.every((e) => onDiff(T, e)), hints: (T._sig?.hints ?? 0) - hints0 });
       atBox(H, 0, d.x, d.y);
       row.steps.at(-1).gone = G.coach.cur?.skill !== 'spot' && !G.coach.offers.size; // (the next look starts at this find)
     }
@@ -364,7 +365,7 @@ const px = (v) => parseFloat(v) || 0;
   }
   check('spot the difference: the first time, after 5 s of looking without a find the hand taps on a difference still to find, goes when he taps, and is never a hint (#211 2b); after two found (the coach\'s skill learned) it never comes again, in that game nor the next (#196)',
     rows.every((r) => !r.missing && r.steps.length === 3 && r.steps[0].learn === 0 && r.steps[1].learn === 1 && r.steps[2].learn === 2 && r.learn >= 3
-      && r.steps.slice(0, 2).every((u) => u.first >= 4.9 && u.first <= 5.6 && u.n >= 1 && u.on && u.gone && u.hints === 0) && r.steps[0].during?.gone === true && r.steps[0].during.misses === 1 && r.steps[2].n === 0 && r.next === 0 && r.sig?.hints === 0), rows);
+      && r.steps.slice(0, 2).every((u) => u.first >= 4.9 && u.first <= 5.6 && u.n >= 1 && u.on && u.gone && u.hints === 0 && u.pend === 0) && r.steps[0].during?.gone === true && r.steps[0].during.misses === 1 && r.steps[2].n === 0 && r.next === 0 && r.sig?.hints === 0), rows);
   check('spot the difference: a child who finds one every 3 s never sees the first-time hand (it waits for 5 s of looking), and has learned it after his first game (#196)',
     quick.every((r) => !r.missing && r.shows === 0 && r.learn >= 2 && r.hints === 0), quick);
 }

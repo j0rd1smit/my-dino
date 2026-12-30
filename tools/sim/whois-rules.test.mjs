@@ -409,6 +409,32 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     rows.length && rows.every((r) => r.ok), report(rows));
 }
 
+// ============================================================================ played well (#214)
+// Who is it's own number: at most 2 wrong picks in a game of 3 rounds (3 in 4). A random picker among 3 pictures stays
+// within it in about a third of games; a child who looks gets most first picks right. 3 wrong picks: the party, no star.
+{
+  const rows = [];
+  for (const seed of seeds()) for (const wrong of [2, 3]) {
+    const K = await game({ seed, rung: 1 });
+    const { G, H } = K, T = G.table;
+    if (!(await K.start())) { rows.push(row(seed, { wrong, missing: 'the game' })); continue; }
+    G.save.games.stars = null;
+    let rounds = 0;
+    for (let k = 0; k < 3; k++) {
+      if (!K.ready(k)) break;
+      const c = K.cur(); H.step(2);
+      if (k < wrong) { K.card(K.wrongIdx()); K.unlocked(); H.step(1); }
+      K.card(c.R.choices.findIndex((p) => p[0] === c.R.target[0]));
+      H.until(() => c.done, 5); rounds++;
+    }
+    H.until(() => T.state.phase === 'menu', 30);
+    const s = T.lastSig, paid = G.save.games.stars === 2;
+    rows.push(row(seed, { ok: rounds === 3 && s?.done && s.err === wrong && !s.random && (wrong <= 2 ? s.good && paid : s.good === false && !paid), wrong, rounds, err: s?.err, random: s?.random, good: s?.good, paid }));
+  }
+  check(`who is it: played well (#214): a game of 3 rounds with 2 wrong picks pays its star; with 3 (a random picker's game) the party plays, no star (${rows.length / 2} parks)`,
+    rows.length && rows.every((r) => r.ok), report(rows));
+}
+
 // ============================================================================ 6–8. the friend helps; he leaves
 {
   const rows = { act: [], nudge: [], left: [] };

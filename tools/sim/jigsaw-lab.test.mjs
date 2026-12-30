@@ -333,6 +333,21 @@ part('taps', (P) => {
   return { taps, later };
 });
 
+// played well (#214): a child who only taps, never drags (each piece goes in by a tap on the one the friend walked over)
+// finishes, the party plays, but no star: none of the pieces was his; one who drags them in is paid
+part('well', (P) => {
+  const { G, T, J, step, until } = P;
+  J.fresh(0); G.save.games.stars = null;
+  let n = 0;
+  for (let k = 0; k < 6 && T.g && T.g.pieces.some((x) => !x.placed); k++) { const q = J.walk(); if (q == null) break; T.palmUntil = 0; J.tap(q); step(0.6); n++; }
+  const ended = until(() => T.state.phase === 'end', 5), sig = T.state.lastSig, tapped = { ended, n, done: sig?.done, good: sig?.good, well: sig?.well, stars: G.save.games.stars };
+  until(() => T.state.phase === 'menu', 30);
+  J.fresh(0); G.save.games.stars = null;
+  for (let i = 0; i < 4; i++) { T.palmUntil = 0; J.dragSlot(i, i); step(1.5); }
+  const e2 = until(() => T.state.phase === 'end', 5), s2 = T.state.lastSig, dragged = { ended: e2, done: s2?.done, good: s2?.good, well: s2?.well, stars: G.save.games.stars };
+  return { well: { ok: ended && n === 4 && tapped.done && tapped.good === false && tapped.well === 0 && tapped.stars == null && e2 && dragged.good && dragged.well === 1 && dragged.stars === 2, tapped, dragged } };
+});
+
 part('slide', (P) => {
   const { T, J, step } = P;
   /**
@@ -386,7 +401,7 @@ part('coach', (P) => {
   let n0 = G.coach.log.length;
   const h0 = T._sig?.hints ?? 0;
   const t0 = T.g.clock ?? 0, came = until(() => G.coach.cur?.key === 'jigsaw', 8), e = hands(n0)[0], i = T.g.coachX?.i ?? T.g.hintX?.i;
-  const a = { came, t: r2((T.g.clock ?? 0) - t0), help: (T._sig?.hints ?? 0) - h0 }; // (the hand teaches the game: never a hint, owner #211 2b)
+  const a = { came, t: r2((T.g.clock ?? 0) - t0), help: (T._sig?.hints ?? 0) - h0, pend: T._sig?.pend ?? 0 }; // (the hand teaches the game: never a hint, not even one waiting for a long pause, owner #211 2b)
   if (e && i != null) { const [fx, fy] = J.page(...J.mid(i)), [hx, hy] = J.page(...J.home(i)); a.from = r2(Math.hypot(e.fx - fx, e.fy - fy)); a.to = r2(Math.hypot(e.x - hx, e.y - hy)); }
   // (b) his finger on the piece: the hand goes; dragged into its place, it counts once
   T.palmUntil = 0; J.dragSlot(i, i, { up: false });
@@ -407,7 +422,7 @@ part('coach', (P) => {
   const d = { placed: J.L().placed[k], learn: G.save.learn?.jigsaw ?? 0, learned: G.coach.learned('jigsaw') };
   n0 = G.coach.log.length; step(12); d.after = hands(n0).length;
   J.fresh(); n0 = G.coach.log.length; step(12); d.next = hands(n0).length;
-  const ok = came && a.t <= 6 && a.help === 0 && a.from < 2 && a.to < 2 && b.gone && b.placed && b.learn === 1 && c.hint && c.walk && c.placed && c.learn === 1
+  const ok = came && a.t <= 6 && a.help === 0 && a.pend === 0 && a.from < 2 && a.to < 2 && b.gone && b.placed && b.learn === 1 && c.hint && c.walk && c.placed && c.learn === 1
     && d.placed && d.learn === 2 && d.learned && d.after === 0 && d.next === 0;
   return { coach: { ok, a, b, c, d } };
 });
@@ -447,6 +462,7 @@ const CHECKS = [
   ['coach', 'coach', 'jigsaw: the first games show how (#196): 2 s in the coach\'s hand glides from a loose piece to its place (never a hint: it teaches the game, #211 2b); it goes when his finger takes a piece; a piece he drags in counts for the lesson, one the friend walked over and he only tapped does not; two dragged in and it is learned: no hand for the rest of that game or the next'],
   ['stale', 'stale', 'jigsaw: the picture\'s dinosaurs are drawn under the icons\' stale-picture guard (a key of their own on every snapshot), and one the guard turns down is drawn once more (#183)'],
   ['taps', 'later', 'jigsaw: a tap on the piece the friend walked over, once another piece went in, leaves it where it lies by its place, no mistake'],
+  ['well', 'well', 'jigsaw: played well (#214): a child who only taps (each piece in by a tap on the one the friend walked over) finishes with the party but no star; one who drags them in is paid'],
 ];
 const got = Object.fromEntries(CHECKS.map(([, k]) => [k, []]));
 const todo = parts.filter((x) => ON(x.name));

@@ -120,8 +120,12 @@ A random game won by luck within its first few taps (fewer than 3 puffs, or fewe
 cannot be told from a good one and pays: up to about 6 % of random games at rung 0 by the odds of a square picture, 1 in
 60 in the node runs (the tablet's wide pictures are covered less), well under 1 % at the top rung.
 
-**The first-time hand is help:** a game in which it showed is a helped game (no level up; the star is paid as for any
-game not tapped at random). A child who played spot the difference before the hand came has it learned at his first
+**The first-time hand is never a hint** (owner, #211 2b; until 30 Dec 2026 a game in which it showed was a helped game,
+no level up): it teaches the game, not the answer. **Played well** (#214, `WELL_TAPS`): at most 3 taps on the pictures per
+difference he found himself, else the party but no star and never up. A slow random tapper (one tap every 2–3 s: no
+darts) found them all at 4–9 taps a difference in the node test (`level-rule.test.mjs`, 0 of 20 paid; by the odds about
+20 % of games at 3 differences, 10 % at 6, are lucky enough). The idle nudge counts only past twice a difference's
+expected time (`skill.pause` = T ÷ differences, 10–14 s: so past 20–28 s, #216). A child who played spot the difference before the hand came has it learned at his first
 game after the update, so it never shows for him (`table.js` `_oldHands`, once a save: `games.hands`; the same for
 memory's card, tic-tac-toe's square, the song and the jigsaw; the review of #195 saw an old player's level held at 5.00).
 

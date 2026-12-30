@@ -110,9 +110,12 @@ The rungs are the ladder above (0–6); which rung he plays is the table's: `ski
 it or after he leaves. The game reports, and the table measures the rest (README "His level and signals"):
 - `T.right()` a found one (the friend's pick at the ladder's last rung only `T.stepped()`: the ladder ends and the
   progress clock starts again, but it is not his right answer, as in spot the difference and the song: #210),
-  `T.wrong()` every wrong pick (a tap on a dimmed one only wiggles: not counted), `T.hint()` each
+  `T.wrong()` every wrong pick (a tap on a dimmed one only wiggles: not counted), `T.hint('nudge')` each
   time the friend acts the mystery out (on its own after 8–12 s, or when he taps it), `T.progress(found, rounds)`. The
-  table's hint ladder counts each of its rungs as a hint (so a helped round never moves him up).
+  act-out is a hint for a pause (#216, `pt2/skill.md` 2.5): it counts only when his look is past twice a round's
+  (`SKILL.pause`: 3 + 1.5 × pictures, so 15 s with 3 pictures, 18 s with 4); a child who looks 10 s and picks the right one
+  is playing. The table's hint ladder counts each of its rungs as a hint (so a helped round never moves him up), and a game
+  the friend's pick helped finish moves his level neither way (#211 1c).
 - The skill spec (`whois-deal.js` `SKILL`): expected active seconds `rounds × (3 + 1.5 × pictures) + 20` (the dig's digging
   is active; 42.5 s at rung 0, 56 s at rung 6); mistakes allowed 2 for 3 rounds, 3 for 4 (about one wrong round in three is
   his level); **chance `2/(pictures + 1)`**: a blind tapper never taps a dimmed one twice, so with 3 pictures he is right on
@@ -128,9 +131,13 @@ it or after he leaves. The game reports, and the table measures the rest (README
   who knows them all and taps at once, never wrongly, is not (fast alone is one sign). The game's own answer to rushing is
   unchanged: the next look is 0.5 s longer (up to 1.8 s more) and the pictures then come one at a time with their names.
 - A game tapped at random still ends in the party, but pays no star and never moves him up (the table's rule, #180).
-- Leaving: the table's rule. Fewer than two picks: no information. Left within 30 s of a hint (an act-out, the nudge) or
-  three wrong picks: too hard (down). Left late (2 of 3 rounds found), not struggling: tired, this rung is kept as a cap for
-  a few days.
+  **Played well** (#214, `SKILL.well`): at most 2 wrong picks in 3 rounds, 3 in 4 (the mistakes allowed); more, the
+  party, no star, never up. A slow random picker stays within it in about 37 % of games (3 pictures, 3 rounds) and 14 %
+  (4 and 4): luck this game cannot tell from a good look.
+- Leaving: the table's rule (`skill.js` `ending`, #216). Within 10 s or fewer than two picks: the wrong game, nothing.
+  Left within 30 s of a hint that counted (an act-out past the pause, the nudge) or three wrong picks: too hard (down).
+  Left late (2 of 3 rounds found), not struggling: tired, nothing moves but this rung is kept as a cap for a few days;
+  earlier, not struggling: bored, nothing moves. Put away untouched or the night: called away, nothing.
 - `save.games.whois` keeps only `{ played, calm, last }` (and wave 1's `level`, read once for the first rung).
 - `tools/whois-sim.mjs` (in `npm run check`, under a second) plays 300 runs × 30 games (3 a day) per simulated child through
   skill.js's pick/adapt/randomTapping with the game's real deal, spec and rushing sign, modelling the table's signals (the

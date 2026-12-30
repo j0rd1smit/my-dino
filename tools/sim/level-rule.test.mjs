@@ -3,7 +3,8 @@
 // src/dino/skill.js `ending` and `playedWell`. Spot the difference (a game alone), copy the song (its own "played well"),
 // tic-tac-toe and memory (the turn games' staircase, dino/opponent.js `hold`). Who is it's act-out under the pause rule
 // is in whois-rules.test.mjs, hide and seek's in hide.test.mjs, the pure cases in tools/skill-sim.mjs.
-//   node --import ./tools/sim/register.mjs tools/sim/level-rule.test.mjs      (SEEDS=10: ten parks a case; V=1: every row)
+//   node --import ./tools/sim/register.mjs tools/sim/level-rule.test.mjs      (SEEDS=10: ten parks a case; V=1: every row;
+//   ONLY=ended,pause,friend,spot,song,turns,memory: those sections)
 import { makeGame, hushConsole, seeds } from './lib-story.mjs';
 import { check } from './t.mjs';
 hushConsole();
@@ -11,6 +12,7 @@ const PARAMS = 'try=games&calm=weather,games&still=0';
 const SEEDS = seeds();
 const r2 = (x) => (x == null ? x : +(+x).toFixed(2));
 const show = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
+const on = (k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k);
 
 /** The lab's park, quiet, the table open with the T. rex at its menu. lv: save.games.lv before it opens. */
 async function labTable(seed, { lv = null, w = 1180, h = 820 } = {}) {
@@ -55,8 +57,8 @@ async function spot(seed, rung) {
 }
 
 // ------------------------------------------------------------------ 1. how it ended (#216): spot the difference
-{
-  const rows = { wrong: [], bored: [], sweep: [], night: [], stuck: [] };
+if (on('ended')) {
+  const rows = { wrong: [], bored: [], sweep: [], night: [], stuck: [], stuck1: [], hinted: [] };
   for (const seed of SEEDS) {
     // the wrong game: a puff and the ✕ within a few seconds
     let H = await spot(seed, 2);
@@ -103,17 +105,40 @@ async function spot(seed, rung) {
       const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
       rows.stuck.push({ seed, ok: s?.how === 'struggled' && s.acts === 0 && s.hints >= 2 && s.active >= 30 && lv.lv < lv0.lv - 0.1, how: s?.how, acts: s?.acts, hints: s?.hints, active: s?.active, lv0: lv0.lv, lv: lv?.lv });
     } else rows.stuck.push({ seed, ok: false, missing: 'game' });
+    // the same without a hint yet: a puff, then half a minute of touching the board with nothing found (stuck: no right
+    // for 30 s), and the ✕ at 33 s, before the first hint at 35 s: one step, a long try, stuck: down
+    H = await spot(seed, 2);
+    if (H) {
+      const lv0 = { ...lvOf(H.G, 'spotdiff') };
+      H.step(1); at(H, 0, ...free(H.T)); for (let k = 0; k < 8; k++) { H.step(4); beside(H); } H.step(1);
+      xPress(H);
+      const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
+      rows.stuck1.push({ seed, ok: s?.how === 'struggled' && s.acts === 1 && s.hints === 0 && s.struggle && s.active >= 30 && lv.lv < lv0.lv - 0.1, how: s?.how, acts: s?.acts, hints: s?.hints, struggle: s?.struggle, active: s?.active, lv0: lv0.lv, lv: lv?.lv });
+    } else rows.stuck1.push({ seed, ok: false, missing: 'game' });
+    // a long try with a hint and little done, not stuck at the end: at rung 4 (5 differences, 65 s expected) the first
+    // hint at 35 s, two found after it (40 s, 48 s), then the ✕ at 72 s: two of five in over a minute, with a hint: down
+    H = await spot(seed, 4);
+    if (H) {
+      const lv0 = { ...lvOf(H.G, 'spotdiff') };
+      for (let k = 0; k < 8; k++) { beside(H); H.step(4.5); } H.until(() => (H.T._sig?.hints ?? 0) >= 1, 8);
+      H.step(4); findOne(H); H.step(8); findOne(H); for (let k = 0; k < 5; k++) { H.step(4.5); beside(H); }
+      H.until(() => (H.T._sig?.active ?? 0) >= 72, 10); xPress(H);
+      const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
+      rows.hinted.push({ seed, ok: s?.how === 'struggled' && !s.struggle && s.right === 2 && s.hints === 1 && s.active >= 60 && lv.lv < lv0.lv - 0.1, how: s?.how, struggle: s?.struggle, right: s?.right, hints: s?.hints, active: s?.active, lv0: lv0.lv, lv: lv?.lv });
+    } else rows.hinted.push({ seed, ok: false, missing: 'game' });
   }
   check('how a game ended (#216): the wrong game (a puff and the ✕ within a few seconds): his level stays', rows.wrong.every((r) => r.ok), show(rows.wrong));
   check('how a game ended (#216): bored (two found, not stuck, then the ✕): his level stays (it was not too hard)', rows.bored.every((r) => r.ok), show(rows.bored));
   check('how a game ended (#216): called away (put away untouched after 150 s; the nudges and the friend\'s step in that stretch were for nobody, no hints): his level stays', rows.sweep.every((r) => r.ok), show(rows.sweep));
   check('how a game ended (#216): called away by the night, also after three puffs: his level stays', rows.night.every((r) => r.ok), show(rows.night));
   check('how a game ended (#216): struggled (a minute of touching the board, nothing found, the hints, then the ✕): a step down, though he made no step', rows.stuck.every((r) => r.ok), show(rows.stuck));
+  check('how a game ended (#216): struggled with a hint and little done (two of five in over a minute, the hint at 35 s; not stuck in the last 30 s): a step down', rows.hinted.every((r) => r.ok), show(rows.hinted));
+  check('how a game ended (#216): struggled before the first hint (a puff, half a minute of touching the board, nothing found, then the ✕): a step down, though he made one step', rows.stuck1.every((r) => r.ok), show(rows.stuck1));
 }
 
 // ------------------------------------------------------------------ 2. the pause rule (#216): spot the difference at its top rung
 // (a difference is about 14 s at rung 6: the 20 s nudge comes, but counts only past 28 s of his pause)
-{
+if (on('pause')) {
   const rows = [];
   for (const seed of SEEDS) for (const wait of [24, 31]) {
     const H = await spot(seed, 6);
@@ -130,7 +155,7 @@ async function spot(seed, rung) {
 }
 
 // ------------------------------------------------------------------ 3. the friend's step (#211 1c) and the ✕ in the finale (#214)
-{
+if (on('friend')) {
   const helped = [], fin = [], finBad = [];
   for (const seed of SEEDS) {
     // untouched until the friend finds one with him (the ladder's last rung, 80 s), then he finds the rest: it is his
@@ -171,7 +196,7 @@ async function spot(seed, rung) {
 }
 
 // ------------------------------------------------------------------ 4. played well (#214): random tapping without a star
-{
+if (on('spot')) {
   // spot the difference: a slow random tapper (a tap every 2 to 3 s anywhere on either picture: no darts, so not "random"
   // by the table's signs) never moves up; the star only in a game where luck kept him at 3 taps a difference or fewer
   const sd = [];
@@ -189,7 +214,7 @@ async function spot(seed, rung) {
   check(`played well (#214), spot the difference: a slow random tapper never moves up; a star only for a game luck kept at 3 taps a difference or fewer (${paid} of ${sd.length} games; before, every one)`,
     sd.every((r) => r.ok) && paid <= Math.ceil(sd.length / 3), show(sd));
 }
-{
+if (on('song')) {
   // copy the song: a random tapper (fast, and slow: a stone every 1.5 to 2.5 s, also while it sings), a first-timer and
   // one who knows the song: no star and never up; a child who copies every tune: the star, up
   const song = [];
@@ -221,7 +246,7 @@ async function spot(seed, rung) {
 }
 
 // ------------------------------------------------------------------ 5. the turn games: the staircase holds (#216, #211), no star for a mash (#214)
-{
+if (on('turns')) {
   const rows = [];
   const cellsOf = (T) => [...T.root.querySelectorAll('.gcell')];
   const hisTurn = (T) => T.kind === 'ttt' && T.turn === 0 && !T.busy;
@@ -282,7 +307,7 @@ async function spot(seed, rung) {
   check('the turn games (#214): memory mashed through (a card every 0.15 s, its turns too) is random play: the party, no star; a calm game pays its star',
     mc.every((r) => r.ok), show(mc));
 }
-{
+if (on('memory')) {
   // memory left while behind: after a few seconds and one card, the wrong game (nothing moves); after his cards and some
   // play, too hard for now (a loss, as before)
   const rows = [];

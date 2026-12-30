@@ -2987,3 +2987,20 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **A test that watches a plugin's step wraps the module's object and puts it back.** Modules are shared by every
   game in a node process (and every seed of a file): `memory.settle`, `memory.flip` and `ttt.mark` are called through
   their object (`M.settle(T, …)`) so a test can watch them, and the test restores them after its game.
+
+## One level rule for every ending: what the mutants and the slow tapper taught (#181, #216, #211, #214; 30 Dec 2026)
+
+- **A rule with two paths needs a test for each path alone.** "Struggled" is reached by "stuck at the end after a long
+  try" and by "a long try with a hint and little done". The first test (a minute touching the board, the hints) met
+  both, so a mutant that removed either survived. Two more cases (stuck before the first hint; two of five found after a
+  hint, not stuck at the end) killed them. Write the case that only one path can reach.
+- **A star rule needs a slow random tapper, not a fast one.** The table's random signs (rate, early, fast, darts) only
+  see fast taps; a tap every 2–3 s anywhere passes them all and, before #214, won the song, spot the difference and hide
+  and seek with a star. A test of "played well" drives one (seeded, its own dice) and allows the luck the numbers
+  leave (`level-rule.test.mjs` counts it and bounds it).
+- **"Never a hint" is checked where it starts, not where it ends.** With the pause rule a hint for a pause waits
+  (`_sig.pend`) and is dropped when he touches, so a first-time hand that wrongly called `T.hint('nudge')` left no hint
+  in a test where he taps soon after: both hand checks passed with the old code back. They now also check that nothing
+  is pending while the hand shows.
+- **A test that clicks memory's first card again and again never ends a game.** The calm player in a test has to
+  remember (turn a card still down, then its pair), or the game loops until the test's time runs out.
