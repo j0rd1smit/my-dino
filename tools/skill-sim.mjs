@@ -59,7 +59,8 @@ const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(
   const pw = (sig, W) => S.playedWell(sig, { well: W && (() => W) });
   check('played well (#214): finished, not random, past the game\'s own threshold', pw({ done: true }) && !pw({ done: false }) && !pw({ done: true, random: true }) && !pw({ done: true }, { v: 5, ok: false }) && pw({ done: true }, { v: 1, ok: true }));
   const ng = S.clean({ lv: 2, sd: 0.6, last: 2 }), rg = S.adapt(ng, { done: true, rung: 2, t: 5, err: 0, hints: 0, good: false }, spec);
-  check('a game not played well never moves him up and pays no star (#214)', ng.lv <= 2 && !rg.star, JSON.stringify({ lv: ng.lv, rg }));
+  // (its y is held at 0 too: a fast clean game's y in his record would open the next explore, pick's "two good games")
+  check('a game not played well never moves him up and pays no star (#214), nor counts as a good game for an explore', ng.lv <= 2 && !rg.star && rg.y <= 0 && ng.ys.at(-1) <= 0, JSON.stringify({ lv: ng.lv, rg, ys: ng.ys }));
   const fast = S.score({ done: true, rung: 2, t: 10, err: 0, hints: 0 }, spec), helped = S.score({ done: true, rung: 2, t: 10, err: 0, hints: 1 }, spec);
   check('fast and clean scores up; a game with a hint never above 0', fast.y > 0.6 && helped.y <= 0, JSON.stringify({ fast, helped }));
   const r = S.clean({ lv: 2, sd: 0.6, last: 2 }), before = r.lv, res = S.adapt(r, { done: true, rung: 2, t: 10, err: 0, hints: 0, random: true }, spec);

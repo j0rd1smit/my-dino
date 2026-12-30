@@ -404,6 +404,21 @@ if (on('turns')) {
       const s = T.lastSig, m = G.save.games.ttt, n = (m.won | 0) + (m.lost | 0) + (m.tied | 0);
       rows.push({ seed, how: 'helped', ok: s?.done && s.helped && s.how === 'helped' && m.s === m0.s && m.step === m0.step && n === n0 + 1 && m.childFirst === !m0.childFirst && G.save.games.stars === 2, sig: s?.how, helped: s?.helped, s0: m0.s, s: m.s, n0, n, first0: m0.childFirst, first: m.childFirst, stars: G.save.games.stars });
     }
+    // the friend's step in a game he was stuck in (#219 1b), as the table's _level sees its end: won with its help, the
+    // staircase holds (never up); lost, it steps down (a loss). The signals set as a stuck game's at the step
+    for (const r of [1, -1]) {
+      const H = await labTable(seed);
+      if (!H) { rows.push({ seed, how: `stuck${r}`, ok: false, missing: 'table' }); continue; }
+      const { G, T } = H;
+      T.start('ttt');
+      H.until(() => hisTurn(T), 20);
+      const m0 = { ...G.save.games.ttt };
+      Object.assign(T._sig, { helped: true, helpStruggled: true });
+      const s = T._level('finished', r), m = G.save.games.ttt;
+      const ok = s?.how === 'struggled' && m.childFirst === !m0.childFirst && (r > 0 ? m.s === m0.s && m.won === m0.won + 1 : m.s < m0.s && m.lost === m0.lost + 1);
+      rows.push({ seed, how: `stuck${r}`, ok, sig: s?.how, s0: m0.s, s: m.s, won: m.won, lost: m.lost });
+      T._stopPlugin?.();
+    }
     // memory mashed through (a card every 0.15 s, all through its turns too: the table's signs, random) pays no star; a calm
     // game (a card a second and a half into his turn) pays one
     for (const how of ['mash', 'calm']) {
@@ -425,7 +440,7 @@ if (on('turns')) {
       rows.push({ seed, how, ok: s?.done && (how === 'mash' ? s.random && !paid : !s.random && paid), random: s?.random, why: s?.why, paid });
     }
   }
-  check('the turn games (#216, #211): memory left behind a pair within a few seconds (the wrong game), put away by the sweep or the night while behind (called away), tic-tac-toe finished with the friend\'s step: the game is counted, who starts turns, but the staircase does not move',
+  check('the turn games (#216, #211, #219): memory left behind a pair within a few seconds (the wrong game), put away by the sweep or the night while behind (called away), tic-tac-toe finished with the friend\'s step: the game is counted, who starts turns, but the staircase does not move; one he was stuck in before the step: won, it holds (never up), lost, a loss',
     rows.filter((r) => r.how !== 'mash' && r.how !== 'calm').every((r) => r.ok), show(rows.filter((r) => r.how !== 'mash' && r.how !== 'calm')));
   const mc = rows.filter((r) => r.how === 'mash' || r.how === 'calm');
   check('the turn games (#214): memory mashed through (a card every 0.15 s, its turns too) is random play: the party, no star; a calm game pays its star',

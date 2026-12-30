@@ -895,7 +895,7 @@ export class Table {
     if (ready && !s.ready) s.readyAt = this.game.time;
     s.ready = ready;
     if (!ready) return;
-    if (s.pend) this._pause();
+    if (s.pend.length) this._pause();
     if (this.idle < GAP_MAX) s.active += dt;
     // the progress clock: busy but not getting anywhere is stuck too (the owner's "45 s and no action" for the jigsaw)
     const stuck = this.plugin?.skill?.stuck ?? STUCK;
