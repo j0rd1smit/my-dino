@@ -3039,3 +3039,25 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **Luck is a property of many games.** "A random tapper never moves up" failed at the 13th and 17th seed: three big
   differences in five taps is a good game. The check that holds is over ten games in a row (under rung 1, at most 3 of
   10 paid), with a small bound for one lucky game.
+
+## The level rule's pre-push reviews: what they taught (#216, #214, #219; 30 Dec 2026)
+
+- **"Unseen until he touches" was the wrong test; "until he steps" is the one.** A touch on his way back made a minute of
+  hints count, and a ✕ two seconds later read "struggled". And the rule held only while the game was not done: a game
+  the friend's step finished while he was away kept every hint, and `ending` called it too hard. Each hint now carries
+  whether he was there (`st`, `away` in the table's and hide and seek's events), and the end always drops the ones no
+  step of his followed (P1, P3, P6).
+- **A helped find that is not "the friend's step" still helps.** Hide and seek's pop-up ends a hider the same way, but
+  its peeks behind a fern were no hint, so nothing held the level: up a whole rung. Every way a game does a step for
+  him needs `noUp` (P8).
+- **A game's own "his or the friend's" line must be as strict as its star.** The jigsaw took the walked piece as his
+  after any drag of a fifth of a piece; a smear sideways paid the star. His own is now what his drag alone would have
+  snapped in (P4).
+- **A model's assumption must be checked in the real game.** skill-sim's quitter passed because the model said a
+  frustrated leave is always seen as struggling; the game's `struggling()` had no sign for "gave up right after a
+  mistake". A node check of the real game with that child failed; the fourth sign (QUIT) fixed it (the tests' review B).
+- **Mutants show which lines no check reaches.** Six survived whole files: `_took(null)` in `wrong()`, the hints at the
+  friend's step, the `friend` flag of tic-tac-toe and connect four, the act-out at 4 pictures, the song's pause, the
+  song's "after the first tune". Each now has a check that kills it; a note that claims a rule names the check.
+- **ES2023 calls break older tablets at the worst place.** `findLastIndex` ran at every game's end; on Safari before 15.4
+  it throws, and the ✕ could not close the table. `npm run check` now refuses `findLast`, `toSorted` and the like in `src`.
