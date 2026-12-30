@@ -190,6 +190,7 @@ export class Table {
     this.root.addEventListener('pointerdown', (e) => {
       this.held.add(e.pointerId);
       this.idle = 0; G.idle = 0; this._nudged = false; this.waitT = 0;
+      this._back();
       this._tapSig(e);
     }, true);
     // (the fingers resting on the table: a finished picture stays under one held still, review pt3 T5)
@@ -501,7 +502,7 @@ export class Table {
   /** True while a palm rests on the table (a tap then does nothing). */
   palm() { return this._palm(); }
   /** A tap of his on the board: the idle clock starts again. False while a palm rests on the table (the tap does nothing). */
-  touched() { if (this._palm()) return false; this.idle = 0; this._nudged = false; this.waitT = 0; return true; } // (another 20 s untouched: another nudge)
+  touched() { if (this._palm()) return false; this.idle = 0; this._nudged = false; this.waitT = 0; this._back(); return true; } // (another 20 s untouched: another nudge)
   /**
    * A tap of his that makes a move (turns a card, sets his mark, drops a counter, picks a picture, sings a stone): `fn`
    * acts when this finger lifts, or GRACE ms after it landed, whichever comes first, unless more fingers land meanwhile (a
@@ -587,7 +588,7 @@ export class Table {
   /** The badges show whose turn it is (0 his, 1 its, null nobody's), without a new turn (memory: his pair, his go again). */
   sides(turn) { this._sides(turn); }
   /** His piece is on the board (a game may say so at once; pass() says it anyway): his mark locks until the menu. */
-  placed() { this.locked = true; }
+  placed() { this.locked = true; if (this._sig) this._sig.moves++; } // (a step of his for the level rule: a turn game left before his second is the wrong game, #216)
   /** The game is over (the plugin's result says how): the feelings, the star, then the menu. */
   finish() { if (this.root?.dataset.phase !== 'end') { this.busy = true; this._end(); } }
   myMarkPic() { return markPic(this.myMark); }
@@ -699,9 +700,9 @@ export class Table {
    */
   _end() {
     const G = this.game, A = this.actor, r = this._score(), k = this.kind, m = this.rec, P = this.plugin;
-    P.endGame?.(m, r, {}, this);
+    const sig = this._level('finished', r);
     this.last = { game: k, r, s: m.s };
-    if (P && !P.turns) return this._endTogether(P, r);
+    if (P && !P.turns) return this._endTogether(P, r, sig);
     this._sides(null);
     this._mood(null);
     this.root.dataset.phase = 'end'; this.root.dataset.result = r > 0 ? 'me' : r < 0 ? 'it' : 'tie';
@@ -724,8 +725,9 @@ export class Table {
     else { G.audio.sfx('twinkle'); A.play('huff', true); this._after(1.2, () => A.play('giggle', true)); this._after(2.6, () => A.play('cheer', true)); this._confetti(this.theirs); }
     // a star for a finished game, win or lose, but only GAME_STARS of them until he takes care of a dinosaur again (a wish
     // done: wishes.js _pay). Stars without a cap piled up at the table into a shower of presents on the way out, "unearned";
-    // a boost to the park's stars afterwards was tried and dropped (owner, 27 and 28 Dec 2026)
-    this._payStar();
+    // a boost to the park's stars afterwards was tried and dropped (owner, 27 and 28 Dec 2026). Not for a game tapped
+    // through at random (#214: the table's "two of" signs; the party still plays)
+    if (sig?.star !== false) this._payStar();
     const extra = P?.end?.(this, r) ?? 0; // (memory: his pairs counted out loud)
     // (long enough for its whole feeling, and for the game's own end (endT): the menu cuts what is still waiting)
     const T = extra + Math.max(P.endT ? P.endT(this) : END_T - 1, r > 0 ? (swoon ? SWOON_END : SAD_END) : r === 0 ? 4.2 : 0);
@@ -736,7 +738,7 @@ export class Table {
    * A game he plays with the dinosaur, not against it: done is a party for both, no loser, no badge glowing (that looked
    * like two players finishing a match: owner's play test 2): confetti from the board and from the friend's column.
    */
-  _endTogether(P, r) {
+  _endTogether(P, r, sig = null) {
     const G = this.game, A = this.actor, k = this.kind;
     this._sides(null);
     this.root.dataset.phase = 'end'; this.root.dataset.result = 'together';
@@ -746,8 +748,8 @@ export class Table {
     this._confetti(B.stack ? { x: R.width * 0.3, y: R.height * B.y1 } : { x: R.width * B.x1, y: R.height * 0.42 });
     G.audio.sfx('twinkle'); A.play('cheer', true); this._after(1.3, () => A.play('hop', true));
     const extra = P.end?.(this, r) ?? 0;
-    // (his level moves; a game tapped at random pays no star and no growth in the lab: the party still plays, #180)
-    if (this._sigEnd('finished')?.star !== false) this._payStar();
+    // (a game tapped at random, or not played well, pays no star and no growth: the party still plays, #180, #214)
+    if (sig?.star !== false) this._payStar();
     // a game that ends on a picture (`linger`: the jigsaw) stays while he touches it, and for a few seconds after (owner's
     // play test 3: "I want to look a little longer at the image; if I press, it should not go yet"), a minute at most
     let waited = 0;
@@ -780,13 +782,31 @@ export class Table {
     }
   }
 
-  /** He leaves in the middle of a game (why: 'x' the ✕, 'night', 'sweep' walking away): no result shown; behind, it counts as a loss. */
+  /**
+   * He leaves in the middle of a game (why: 'x' the ✕, 'night', 'sweep' walking away): no result shown; what it says
+   * about his level is the level rule's (_level). The ✕ during its finale (everything found or placed) ends a finished
+   * game: played well, it pays its star (#214).
+   */
   _leaveGame(why = 'x') {
     if (!this.kind || !this.g || this.root?.dataset.phase === 'end') return;
-    this._sigEnd(why);
+    const sig = this._level(why, this.plugin?.result(this) ?? 0);
     this._stopPlugin();
-    this.plugin?.endGame?.(this.rec, this.plugin.result(this) ?? 0, { left: true }, this);
+    if (sig?.done && sig.star) this._payStar();
     this.kind = null; this.g = null;
+  }
+
+  /**
+   * Where the level moves (#181): every game's end, finished or left, comes here once. His signals (_sigEnd) say how it
+   * ended (dino/skill.js `ending`, #216) and whether it was played well (#214); a game alone's record moves there
+   * (skill.js adapt), a turn game's staircase here (its endGame, dino/opponent.js; `hold`: the ending moves nothing), and
+   * every game keeps its own counts in its endGame. Returns the signals (sig.star: it pays a star), or null.
+   */
+  _level(why, r) {
+    const P = this.plugin, sig = this._sigEnd(why, r);
+    const done = sig ? sig.done : why === 'finished';
+    const hold = !!(P?.turns && sig && sig.how !== 'finished' && sig.how !== 'struggled'); // (#216, #211 1c)
+    P?.endGame?.(this.rec, r, { left: !done, hold }, this);
+    return sig;
   }
 
   // ------------------------------------------------------------------ his signals and the level rule (skill.md; dino/skill.js)
@@ -799,7 +819,8 @@ export class Table {
   _sigStart(k) {
     const P = PLUGINS[k];
     this._oldHands();
-    this._sig = { k, active: 0, right: 0, wrong: 0, hints: 0, done: 0, total: 0, taps: [], reacts: [], ev: [], ready: false, readyAt: null, lastRight: 0, stuckHint: false };
+    // (moves: his pieces in a turn game; pend: hints for a pause not counted yet; unseen: those counted since his last touch; helped: the friend did a step)
+    this._sig = { k, active: 0, right: 0, wrong: 0, hints: 0, done: 0, total: 0, taps: [], reacts: [], ev: [], ready: false, readyAt: null, lastRight: 0, stuckHint: false, moves: 0, pend: 0, unseen: 0, helped: false };
     this.lad = { on: false, n: 0, t: 0, why: null, el: null }; this._nudged = false; // (a new game: a new ladder)
     this.rung = null; this.explore = false;
     if (P?.skill && !P.turns) {
@@ -856,6 +877,7 @@ export class Table {
     if (ready && !s.ready) s.readyAt = this.game.time;
     s.ready = ready;
     if (!ready) return;
+    if (s.pend) this._pause();
     if (this.idle < GAP_MAX) s.active += dt;
     // the progress clock: busy but not getting anywhere is stuck too (the owner's "45 s and no action" for the jigsaw)
     const stuck = this.plugin?.skill?.stuck ?? STUCK;
@@ -879,8 +901,24 @@ export class Table {
     if (k === 'try') { s.tries = (s.tries ?? 0) + 1; return; }
     s.wrong++; s.ev.push({ t: s.active, k: 'wrong' });
   }
-  /** A hint was given (the table's nudge counts itself; a game's own hints, like hide and seek's ladder, call this). */
-  hint(k = 'hint') { const s = this._sig; if (!s) return; s.hints++; s.ev.push({ t: s.active, k }); } // (k 'nudge': the table's idle nudge, not counted as struggling)
+  /**
+   * A hint was given (the table's ladder counts its own; a game's own hints call this). k 'nudge': a hint for a pause (the
+   * table's idle nudge, who is it's act-out): it counts only once his pause on this turn is clearly longer than the game's
+   * own pause per step (skill.pause, dino/skill.js pauseCounts, #216), never if he steps or touches first, and never as a
+   * sign of struggling.
+   */
+  hint(k = 'hint') {
+    const s = this._sig; if (!s) return;
+    if (k === 'nudge') { s.pend++; this._pause(); return; }
+    s.hints++; s.ev.push({ t: s.active, k });
+  }
+  /** The pause's hints waiting: they count once his pause (his turn untouched, waitT) is clearly longer than the game's. */
+  _pause() {
+    const s = this._sig; if (!s?.pend || !SK.pauseCounts(this.waitT, this.plugin?.skill, this.rung)) return;
+    for (; s.pend > 0; s.pend--) { s.hints++; s.unseen++; s.ev.push({ t: s.active, k: 'nudge' }); }
+  }
+  /** He touched the table: the pause's hints not counted yet never count; the ones counted stand (he came back). */
+  _back() { const s = this._sig; if (s) { s.pend = 0; s.unseen = 0; } }
   /**
    * How far the game is: done of total. In a game alone it also draws ONE shared row of rings at the top of the board
    * (the same look and place in every game, in place of a row of its own): done ones filled, the next one breathing.
@@ -900,8 +938,12 @@ export class Table {
     if (fresh) this.layout();
   }
 
-  /** The game ended or he left: his signals, and (a game alone with a skill spec) his level moves. Returns adapt's answer or null. */
-  _sigEnd(why) {
+  /**
+   * The game ended or he left (_level): his signals, how it ended (skill.js ending), whether he played it well
+   * (playedWell), and a game alone's level moves (adapt). Returns the signals (sig.star: it pays a star) or null. r: the
+   * result (a turn game left while behind: struggled).
+   */
+  _sigEnd(why, r = 0) {
     const s = this._sig, P = this.plugin;
     if (!s || s.k !== this.kind) return null;
     this._sig = null;
@@ -912,17 +954,24 @@ export class Table {
     rnd.why.push(...own); rnd.random = rnd.why.length >= 2;
     const prog = s.frac ?? (s.total ? s.done / s.total : 0);
     // (the ✕ during its finale, everything found or placed, is a finished game, not "left tired": review 2)
-    const sig = { game: s.k, rung: this.rung, explore: this.explore, done: why === 'finished' || (why === 'x' && prog >= 1), t: +s.active.toFixed(1), err: s.wrong, tries: s.tries ?? 0, right: s.right, hints: s.hints, acts: s.right + s.wrong,
-      progress: s.frac ?? (s.total ? s.done / s.total : 0), left: why, struggle: SK.struggling(s.ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length };
+    const done = why === 'finished' || (why === 'x' && prog >= 1);
+    // (a pause's hints in the untouched stretch he never came back from: called away, not help, #216)
+    let ev = s.ev;
+    if (!done && s.unseen) { let k = s.unseen; ev = [...s.ev].reverse().filter((e) => !(e.k === 'nudge' && k-- > 0)).reverse(); }
+    const sig = { game: s.k, rung: this.rung, explore: this.explore, done, t: +s.active.toFixed(1), active: +s.active.toFixed(1), err: s.wrong, tries: s.tries ?? 0, right: s.right, hints: s.hints - (done ? 0 : s.unseen), acts: s.right + s.wrong + s.moves,
+      progress: prog, left: why, struggle: SK.struggling(ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length, helped: s.helped, behind: !!P?.turns && !done && r < 0 };
     P?.skill?.adjust?.(this, sig); // (a game's own correction of its signals: who is it's extra digs)
+    SK.playedWell(sig, P?.skill, this); // (#214: sig.well, its number; sig.good)
+    sig.how = SK.ending(sig, P?.skill);
+    sig.star = sig.good;
     this.lastSig = sig;
-    if (!P?.skill || P.turns) return null;
+    if (!P?.skill || P.turns) return sig;
     const a = this.game.save.games.lv?.[s.k];
-    if (!a) return null;
+    if (!a) return sig;
     const res = SK.adapt(a, sig, P.skill);
-    sig.y = +res.y.toFixed(2); sig.lv = +a.lv.toFixed(2);
+    sig.y = +res.y.toFixed(2); sig.lv = +a.lv.toFixed(2); sig.star = res.star;
     this.game.persistSoon?.();
-    return res;
+    return sig;
   }
 
   // ------------------------------------------------------------------ every frame
@@ -973,7 +1022,7 @@ export class Table {
   /** Rung n: true when it was given. */
   _give(n) {
     const P = this.plugin, L = this.lad;
-    if (n >= 4) return !!P?.help?.(this);
+    if (n >= 4) { const ok = !!P?.help?.(this); if (ok && this._sig) this._sig.helped = true; return ok; } // (a game it helped finish moves nothing: #211 1c)
     const c = P?.nudge?.(this, n);
     if (!c || !c.isConnected) return false;
     L.el = c;

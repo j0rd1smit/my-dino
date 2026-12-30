@@ -117,10 +117,13 @@ export const result = (g) => Math.sign(g.score[0] - g.score[1]);
 
 /**
  * A game ended: the record moves. r = 1 | 0 | −1; left: he walked away before the end (it counts only when he was
- * behind, as a loss: a child who drops the games he is losing would otherwise only ever report wins).
+ * behind, as a loss: a child who drops the games he is losing would otherwise only ever report wins). hold: the table's
+ * level rule says this game moves nothing (dino/skill.js `ending`, #216: the wrong game, bored, called away; #211: one
+ * the friend helped finish): it is counted, who starts still turns, but no step.
  */
-export function endGame(m, r, { left = false, played = m.s } = {}) {
+export function endGame(m, r, { left = false, played = m.s, hold = false } = {}) {
   m.childFirst = !m.childFirst; // turn and turn about (owner: "I should sometimes also be able to start"; the loser starting meant a child who wins never did)
+  if (hold) { if (left) m.left++; else if (r > 0) m.won++; else if (r < 0) m.lost++; else m.tied++; return m; }
   if (left) { m.left++; if (r >= 0) return m; }
   if (r !== 0) {
     if (m.dir && m.dir !== r) m.step = Math.max(MEM.stepMin, m.step * MEM.shrink); // the result turned: closer to his level

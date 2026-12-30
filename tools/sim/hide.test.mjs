@@ -264,7 +264,7 @@ if (ON(3)) {
   for (let r = 1; r <= 3; r++) { H.until(() => P(G)?.round === r && P(G).phase === 'seek', 30); step(1); findAll(H); }
   H.until(() => G.mode === 'play' && !G.parkGame, 30);
   const up = G.table.lastSig, recUp = lvRec(G);
-  check('hide and seek: a clean, fast game moves his level up (once)', up?.done && up.err === 0 && up.hints === 0 && up.pops === 0 && !up.random && up.y > 0.3 && recUp.lv > 1.3 && recUp.n === 6, { up, recUp });
+  check('hide and seek: a clean, fast game moves his level up (once); played well (#214: one tap a hider)', up?.done && up.err === 0 && up.hints === 0 && up.pops === 0 && !up.random && up.y > 0.3 && recUp.lv > 1.3 && recUp.n === 6 && up.good && up.well <= 1.5 && up.star, { up, recUp });
 
   // a keen child who taps while they count, finds every hider cleanly and presses the ✕ during the last party: finished, up, no cap
   H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
@@ -299,6 +299,22 @@ if (ON(3)) {
   // (err: at least one wrong spot a round shows it was a mash; a hider lying in front of an empty spot takes that spot's tap)
   check('hide and seek: taps on every spot, every round: the game ends, but his level does not go up (found by tapping everything, or at random)',
     mash?.done && mash.err >= 3 && (mash.random || mash.elim) && mash.y <= 0 && recM.lv <= 1 + 1e-9, { mash, recM });
+
+  // a slow random tapper (#214): a tap every 2 to 3 s anywhere on the park while he seeks, three rounds (the hiders he does
+  // not hit pop up by themselves): not played well (too many taps a find, or most found by the ladder), never up
+  H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
+  setRung(G, 1);
+  await start(H);
+  let z = 17 + BASE * 31; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+  const vw = G.canvas.clientWidth || 1024, vh = G.canvas.clientHeight || 768;
+  for (let k = 0; k < 400 && P(G); k++) {
+    if (P(G).phase === 'seek') { const x = 40 + rnd() * (vw - 80), y = 120 + rnd() * (vh - 200); H.ev('pointerdown', x, y); H.ev('pointerup', x, y); }
+    step(2 + rnd());
+  }
+  H.until(() => G.mode === 'play' && !G.parkGame, 30);
+  const slow = G.table.lastSig, recS = lvRec(G);
+  check('hide and seek: a slow random tapper (a tap every 2 to 3 s anywhere, three rounds): not played well (#214: too many taps a find, or most popped up), no star, his level does not go up',
+    slow?.left && !slow.good && !slow.star && slow.y <= 0 && recS.lv <= 1 + 1e-9, { slow, recS });
 }
 
 // ----------------------------------------------------------------------------------------- 4. the ways it ends early
@@ -336,8 +352,9 @@ if (ON(4)) {
   g2.idle += 149; // (2½ minutes without a tap: the last second on the game's clock)
   H.until(() => G.mode === 'play' && !G.parkGame, 15);
   const idle = clean(G), recI = lvRec(G), sigI = G.table.lastSig;
-  check('hide and seek: night ends it at once (a cover in mid-wiggle back as it was); 2½ minutes without a tap end it kindly (stuck just before: the next game is easier); both leave nothing behind',
-    isClean(night) && night.after <= 0.1 && night.wig === 0 && isClean(idle) && sigI.left === 'sweep' && sigI.struggle && sigI.y < 0 && recI.lv < 2, { night, idle, sigI, recI });
+  // (#216: put away untouched is "called away", also when he was stuck just before: nothing changes)
+  check('hide and seek: night ends it at once (a cover in mid-wiggle back as it was); 2½ minutes without a tap end it kindly (called away: his level stays, also stuck just before, #216); both leave nothing behind',
+    isClean(night) && night.after <= 0.1 && night.wig === 0 && isClean(idle) && sigI.left === 'sweep' && sigI.how === 'away' && sigI.y === 0 && recI.lv === 2, { night, idle, sigI, recI });
 }
 
 // ----------------------------------------------------------------------------------- 5. nobody stuck on its way (#190)

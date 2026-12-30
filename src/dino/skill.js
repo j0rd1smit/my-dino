@@ -7,14 +7,17 @@
 // tapped at random never moves it up. The opponent games (memory, tic-tac-toe, connect four) keep their staircase
 // (dino/opponent.js): this is for the "together" games.
 //
-//   pick(rec, spec, today, rnd) → { rung, explore }   before a game
-//   adapt(rec, sig, spec)        → { y, rated, star }  after it (finished, left or swept)
+//   pick(rec, spec, today, rnd) → { rung, explore }        before a game
+//   ending(sig, spec)            → 'finished' | 'helped' | …  how it ended (#216): the one place every game's cases are decided
+//   playedWell(sig, spec, ctx)   → true | false             a star and growth only for a game played well (#214)
+//   adapt(rec, sig, spec)        → { y, rated, star, how }  after it (finished, left or swept)
 //
-// spec (a game's `skill` in games/index.js): { top, T(rung), E(rung), chance?(rung), stuck?, sweep? }: its last rung, the
-// expected ACTIVE seconds at a rung, the mistakes allowed at a rung, what a blind tap would hit (for random tapping), the
-// seconds without progress before a hint, the seconds untouched before the game is put away.
-// sig (the table collects it, table.js _signals): { rung, explore, done, t, err, hints, acts, progress, left, struggle,
-// random, noUp? }.
+// spec (a game's `skill` in games/index.js): { top, T(rung), E(rung), chance?(rung), stuck?, sweep?, pause?(rung),
+// well?(sig, ctx) }: its last rung, the expected ACTIVE seconds at a rung, the mistakes allowed at a rung, what a blind tap
+// would hit (for random tapping), the seconds without progress before a hint, the seconds untouched before the game is put
+// away, the seconds a step of his may take at a rung without it being a pause (#216), its "played well" number (#214).
+// sig (the table collects it, table.js _sigEnd): { rung, explore, done, t, active, err, hints, acts, progress, left,
+// struggle, random, helped?, behind?, noUp?, good? }.
 import { pageParams } from '../engine/params.js';
 
 export const DEF = { sd0: 1.2, sdMin: 0.5, sdMax: 1.2, R: 0.7, span: 2.5, upDamp: 0.9, explore: 0.2, drift: 0.04, warm: 0.1, warmMax: 1 };
@@ -83,30 +86,71 @@ export function pick(a, spec, day, rnd = Math.random) {
   return { rung, explore: rung > base };
 }
 
+// How a game ended (#216, #211; pt2/skill.md 2.5). Guesses, with their reasons there (the owner: "just make a reasonable guess"):
+export const QUICK = 10; // s of active play: left sooner, it was the wrong game (picked by mistake, not now)
+export const LONG = 30; // s of active play (and at least half the game's expected time): a long try
+export const PAUSE_X = 2; // a hint for a pause (the idle nudge, who is it's act-out) counts once the pause is this many times the game's own
+
+/**
+ * How the game ended, decided once for every game (the games alone here, in adapt; the turn games in the table's _level):
+ *   'finished'   played to the end: his level moves on how it went
+ *   'helped'     finished, but the friend did a step with him (the hint ladder's last rung, #192): no change (#211 1c)
+ *   'away'       called away: put away untouched (the sweep) or the night came: no change
+ *   'struggled'  stuck when he left (a hint, three wrong, no step for 30 s: struggling()), or a long try with hints and
+ *                little done; a turn game left while behind: a step down, also with fewer than two steps
+ *   'wrong'      the wrong game: left within QUICK s or before his second step: no change
+ *   'tired'      left near the end, not stuck: no change, but not longer for three days (the cap)
+ *   'bored'      played a while, not stuck, left: no change (it was not too hard)
+ */
+export function ending(sig, spec = {}) {
+  if (sig.left === 'sweep' || sig.left === 'night') return 'away';
+  if (sig.done) return sig.helped ? 'helped' : 'finished';
+  const active = sig.active ?? sig.t ?? 0, acts = sig.acts ?? 0, prog = sig.progress ?? 0; // (active: the real seconds, where a game scaled t: who is it's digs)
+  const long = active >= Math.max(LONG, 0.5 * (spec?.T ? spec.T(sig.rung) : 0));
+  // (a quick leave while stuck is "too hard": else a child who gives up fast on a game too hard for him would never move
+  // down, tools/skill-sim.mjs "quits when frustrated", #183)
+  if (sig.struggle && (acts >= 2 || long)) return 'struggled';
+  if ((sig.hints ?? 0) >= 1 && long && prog < 0.5) return 'struggled'; // (minutes with the hints and one piece placed: #216)
+  if (acts < 2 || active < QUICK) return 'wrong';
+  if (sig.behind) return 'struggled'; // (a turn game left while it was ahead: a child who drops the games he is losing would only report wins)
+  return prog >= 0.6 ? 'tired' : 'bored';
+}
+
+/** Does a pause of `waited` s on his turn make a pause's hint count (#216)? Only when clearly longer than the game's own. */
+export const pauseCounts = (waited, spec, rung) => waited > PAUSE_X * (spec?.pause?.(rung) ?? 0);
+
+/**
+ * Played well (#214): finished, not tapped at random, and the game's own number past its threshold (spec.well(sig, ctx)
+ * → { v, ok }; a game without one: finished and not random). Sets sig.well (the number) and sig.good. Below it the party
+ * still plays, but no star, no growth, and his level never moves up.
+ */
+export function playedWell(sig, spec, ctx = null) {
+  const W = sig.done ? spec?.well?.(sig, ctx) : null;
+  if (W) sig.well = Number.isFinite(W.v) ? +W.v.toFixed(2) : W.v;
+  sig.good = !!sig.done && !sig.random && (!W || !!W.ok);
+  return sig.good;
+}
+
 /** What one game says about his level: y in [-1, 1] (+ too easy, − too hard) and a weight w in [0, 1]. */
 export function score(sig, spec) {
-  if (!sig.done) {
-    // (nothing played yet, or under 10 s of play and not stuck: not interested now, or picked by mistake; bedtime: no
-    // information. pt2/skill.md "left early, nothing done", #183. A quick leave while stuck is "too hard", below: else a
-    // child who gives up fast on a game too hard for him would never move down, tools/skill-sim.mjs "quits when frustrated")
-    if ((sig.acts ?? 0) < 2 || ((sig.active ?? sig.t ?? 0) < 10 && !sig.struggle) || sig.left === 'night') return { y: 0, w: 0 }; // (active: the real seconds, where a game scaled t: who is it's digs)
-    if (sig.struggle) return { y: -0.7, w: 1 }; // left while stuck: too hard
-    if ((sig.progress ?? 0) >= 0.6) return { y: -0.15, w: 1, tired: true }; // left near the end, not stuck: tired (too long)
-    return { y: -0.35, w: 1 };
-  }
+  const how = ending(sig, spec);
+  if (how === 'struggled') return { y: -0.7, w: 1, how }; // (too hard)
+  if (how === 'tired') return { y: 0, w: 0, tired: true, how };
+  if (how !== 'finished') return { y: 0, w: 0, how }; // (the wrong game, bored, called away, the friend's step: nothing)
   const speed = clamp(Math.log2(spec.T(sig.rung) / Math.max(1, sig.t ?? 0)), -1, 1);
   const acc = clamp(1 - (2 * (sig.err ?? 0)) / Math.max(0.5, spec.E(sig.rung)), -1, 1);
   let y = 0.3 * speed + 0.5 * acc - 0.35 * Math.min(2, sig.hints ?? 0);
   if (sig.hints > 0) y = Math.min(y, 0); // (a game he needed help with never moves up)
   if (sig.noUp) y = Math.min(y, 0); // (a game's own reason it cannot move him up: hide and seek found by tapping every spot in turn)
-  return { y: clamp(y, -1, 1), w: 1 };
+  return { y: clamp(y, -1, 1), w: 1, how };
 }
 
-/** A game ended (or was left): the record moves. Returns whether it pays a star (not for random tapping, #180). */
+/** A game ended (or was left): the record moves. Returns whether it pays a star (played well: not random, #180, #214). */
 export function adapt(a, sig, spec) {
-  let { y, w, tired } = score(sig, spec);
+  let { y, w, tired, how } = score(sig, spec);
   const rated = !sig.random;
   if (sig.random) { y = Math.min(0, y); w *= 0.5; } // (random tapping never levels him up; a half step down: maybe he does not get it)
+  if (sig.good === false) y = Math.min(0, y); // (a game not played well never moves him up, #214)
   let k = ((a.sd * a.sd) / (a.sd * a.sd + DEF.R * DEF.R)) * w;
   const e = sig.rung + DEF.span * y;
   if (e > a.lv) k *= DEF.upDamp; // (up slower than down: too hard costs a toddler more than too easy)
@@ -117,7 +161,7 @@ export function adapt(a, sig, spec) {
   a.lv = +a.lv.toFixed(3); a.sd = +a.sd.toFixed(3); // (short in the save: review 1 A)
   if (w) a.ys = [...a.ys, +y.toFixed(3)].slice(-5);
   a.n++;
-  return { y, rated, star: !!sig.done && rated };
+  return { y, rated, how, star: !!sig.done && rated && sig.good !== false };
 }
 
 /**
@@ -142,11 +186,12 @@ export function randomTapping({ taps = [], right = 0, wrong = 0, chance = null, 
 
 /**
  * Was he struggling just before he left (skill.md 2.1)? A hint, three wrong answers, or no right one for 30 s, all within
- * the last 30 s. ev: [{ t, k: 'right' | 'wrong' | 'hint' }], now and start in the same clock (s).
+ * the last 30 s. ev: [{ t, k: 'right' | 'wrong' | 'hint' | 'nudge' }], now and start in the same clock (s). A 'nudge' (a
+ * pause's hint) is here only when it counted: his pause was clearly longer than a step takes and he came back (#216).
  */
 export function struggling(ev, now, start = 0) {
   const recent = ev.filter((e) => now - e.t <= 30);
-  if (recent.some((e) => e.k === 'hint')) return true;
+  if (recent.some((e) => e.k === 'hint' || e.k === 'nudge')) return true;
   if (recent.filter((e) => e.k === 'wrong').length >= 3) return true;
   const lastRight = ev.filter((e) => e.k === 'right').reduce((m, e) => Math.max(m, e.t), start);
   return now - lastRight >= 30 && ev.some((e) => e.k !== 'nudge'); // (only the idle nudge: he did nothing, not "stuck")

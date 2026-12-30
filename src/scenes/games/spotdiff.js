@@ -30,6 +30,7 @@ function pool(T) {
 // that did not look. A child who looks taps seconds apart; one who pats the same wrong spot is not darting.
 const DART_S = 1.5, DART_D = 0.15, DARTS = 3;
 const LOOK = 5; // s of looking without a find before the first-time hand points at one (gently: he may well find it first)
+const WELL_TAPS = 3; // played well (#214): at most this many taps on the pictures per difference he found himself
 let games = 0; // (a number per game: the hand's key is new for every difference of every game)
 /** His darts in a game's taps ([{ t, x, y, o: 'find' | 'bump' | 'puff' }], x and y in a picture's own px; U: its short side). */
 export function darts(taps, U) {
@@ -125,6 +126,11 @@ export default {
     E: (r) => [3, 3, 4, 4, 5, 5, 6][r] ?? 6,
     chance: (r) => CHANCE[r] ?? 0.4,
     stuck: 35, // (no find for 35 s of looking: the place of one glows, as after 20 s untouched)
+    pause: (r) => ([30, 35, 45, 50, 65, 70, 85][r] ?? 85) / (RUNGS[r] ?? RUNGS[RUNGS.length - 1]).n, // (s a difference: 10 to 14; the 20 s nudge counts past twice that, #216)
+    // played well (#214): his taps on the pictures per difference he found himself, at most 3 (a child who looks taps the
+    // one he sees, and guesses a place or two first now and then; a slow random tapper needs 6 on average and stays under
+    // 3 in one game in five, pt2/skill.md 2.6)
+    well: (sig, T) => { const n = T?.g?.taps?.length ?? 0, f = sig.right ?? 0; return { v: f ? n / f : Infinity, ok: f > 0 && n <= WELL_TAPS * f }; },
     // (his darts: one more sign for the table's "two of"; with a hit rate at chance, the table's own sign, it is random play)
     signs: (T) => { const g = T.g, L = g?.lay; return g && L && darts(g.taps, Math.min(L.W, L.H)) >= DARTS ? ['dart'] : []; },
   },
@@ -196,9 +202,8 @@ export default {
 
   /**
    * The first time shows how (#196): until he has found two (the coach's 'spot'), after LOOK s of looking without a find
-   * the pointing hand taps on the easiest one still to find, now and then (the coach's gaps), until he taps. It finds one
-   * for him, so it counts as help (the table's hint, of the idle nudge's kind: never a sign of struggling): that game does
-   * not move his level up.
+   * the pointing hand taps on the easiest one still to find, now and then (the coach's gaps), until he taps. It teaches
+   * the game, so it is never a hint for his level (owner, #211 2b).
    */
   tick(T, dt) {
     const g = T.g, C = T.game.coach;
@@ -208,7 +213,7 @@ export default {
     if (!d) return;
     const j = g.scene.diffs.indexOf(d), k = d.alt ? d.side : 1 - d.side;
     C._want('spot', { key: `spot:${g.id}:${j}`, at: () => handAt(T, d), gesture: 'tap', prio: 90, when: () => T.g === g && !g.over && !d.found,
-      onShow: () => { T.hint('nudge'); T.lookAt(d.hints[k]); } });
+      onShow: () => T.lookAt(d.hints[k]) }); // (never a hint: it teaches the game, not the answer, #211 2b)
   },
   nudge(T) {
     const g = T.g, d = g.scene.diffs.find((x) => !x.found); if (!d) return null;

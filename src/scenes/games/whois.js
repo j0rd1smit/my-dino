@@ -493,7 +493,7 @@ function found(T, c, i, friend = false) {
 function charade(T, c) {
   const g = T.g, A = T.actor; if (!A || c.done) return;
   c.sig.charade = true; c.charaded = true;
-  T.hint(); // (it showed him: a game with a hint never moves him up)
+  T.hint('nudge'); // (a hint for a pause: it counts only when his look is clearly longer than a round's, SKILL.pause; looking 8 s before a pick is playing well, #216)
   const act = charadeOf(c.R.target[0]);
   T.waveT = Math.max(T.waveT ?? 0, T.game.time + 2.3); // (a pat meanwhile does not cut the clue short with a giggle: the table's tapScene waits, review of #181)
   T.lookAtHim();

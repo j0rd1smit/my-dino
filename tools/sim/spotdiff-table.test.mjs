@@ -296,7 +296,7 @@ const px = (v) => parseFloat(v) || 0;
 
 // ------------------------------------------------------------------ the first time shows how (#196)
 // (until he has found two, the coach's 'spot': after 5 s of looking without a find the pointing hand taps on a difference;
-// it goes when he taps, and it counts as help. The pictures' boxes as a page lays them out: node has no rectangles; the
+// it goes when he taps; it teaches the game, never a hint (owner, #211 2b). The pictures' boxes as a page lays them out: node has no rectangles; the
 // hand drawn there is the browser's)
 {
   /** The pictures' boxes from the game's own layout (what the coach's hand aims at). */
@@ -362,9 +362,9 @@ const px = (v) => parseFloat(v) || 0;
     H.until(() => phase(T) === 'menu', 20);
     quick.push({ seed, shows: shows(G, c0).length, learn: G.save.learn?.spot ?? 0, hints: T.state.lastSig?.hints });
   }
-  check('spot the difference: the first time, after 5 s of looking without a find the hand taps on a difference still to find, goes when he taps, and counts as help; after two found (the coach\'s skill learned) it never comes again, in that game nor the next (#196)',
+  check('spot the difference: the first time, after 5 s of looking without a find the hand taps on a difference still to find, goes when he taps, and is never a hint (#211 2b); after two found (the coach\'s skill learned) it never comes again, in that game nor the next (#196)',
     rows.every((r) => !r.missing && r.steps.length === 3 && r.steps[0].learn === 0 && r.steps[1].learn === 1 && r.steps[2].learn === 2 && r.learn >= 3
-      && r.steps.slice(0, 2).every((u) => u.first >= 4.9 && u.first <= 5.6 && u.n >= 1 && u.on && u.gone && u.hints >= 1) && r.steps[0].during?.gone === true && r.steps[0].during.misses === 1 && r.steps[2].n === 0 && r.next === 0 && r.sig?.hints >= 2 && r.sig.y <= 0), rows);
+      && r.steps.slice(0, 2).every((u) => u.first >= 4.9 && u.first <= 5.6 && u.n >= 1 && u.on && u.gone && u.hints === 0) && r.steps[0].during?.gone === true && r.steps[0].during.misses === 1 && r.steps[2].n === 0 && r.next === 0 && r.sig?.hints === 0), rows);
   check('spot the difference: a child who finds one every 3 s never sees the first-time hand (it waits for 5 s of looking), and has learned it after his first game (#196)',
     quick.every((r) => !r.missing && r.shows === 0 && r.learn >= 2 && r.hints === 0), quick);
 }

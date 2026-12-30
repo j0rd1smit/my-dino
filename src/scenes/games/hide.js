@@ -53,6 +53,10 @@ const PEEK_TOP = [0.45, 0.25, 0], PEEK_K = 0.5, PEEK_SURE = 0.45; // (and rises 
 const GAP_MAX = 15; // s: a gap without a tap counts at most this much active time (as at the table: skill.md 1.3)
 /** Per hider (skill.md 2.4): the expected active seconds of a find at a rung, and the wrong spots allowed. */
 const T_HIDER = (r) => 10 + 4 * r, E_HIDER = (r) => 2 + r / 2;
+// played well (#214): he found at least half the hiders himself (the others popped up: too slow) with at most WELL_TAPS
+// taps a find (the grass and wrong spots included: a slow random tapper needs many more); below it his level never moves up
+const WELL_TAPS = 4;
+export const well = (sig) => { const f = sig.right ?? 0, v = f ? (sig.taps ?? 0) / f : Infinity; return { v, ok: f > 0 && f >= (sig.hiders ?? 0) / 2 && v <= WELL_TAPS }; };
 
 // ------------------------------------------------------------------------------------------------------------ the game
 export class HideSeek {
@@ -702,8 +706,12 @@ export class HideSeek {
     const sig = { game: 'hide', rung: this.rung, explore: this.explore, done, t: +S.active.toFixed(1), err: S.wrong, right: S.finds, hints: S.hints, acts: S.finds + S.wrong,
       progress: +progress.toFixed(2), left, struggle: SK.struggling(S.ev, S.active), random: rnd.random || rnd.why.includes('grass'), why: rnd.why, taps: S.taps.length,
       pops: S.pops, grass: S.grass, elim: S.elim, noUp: S.elim, hiders: S.n, T: +S.T.toFixed(1), E: S.E, rounds: this.round };
-    const res = SK.adapt(this.lv, sig, { top: TOP, T: () => Math.max(1, S.T), E: () => Math.max(0.5, S.E) });
-    sig.y = +res.y.toFixed(2); sig.lv = +this.lv.lv.toFixed(2);
+    // (the same rule as the table's games alone: how it ended, played well, the level: dino/skill.js; #216, #214)
+    const spec = { top: TOP, T: () => Math.max(1, S.T), E: () => Math.max(0.5, S.E), well };
+    sig.active = sig.t;
+    SK.playedWell(sig, spec);
+    const res = SK.adapt(this.lv, sig, spec);
+    sig.y = +res.y.toFixed(2); sig.lv = +this.lv.lv.toFixed(2); sig.how = res.how; sig.star = res.star; // (no star is paid here yet: res.star says whether one would be)
     this.lastSig = sig; HideSeek.lastSig = sig;
     if (G.table) G.table.lastSig = sig;
     G.persistSoon?.();

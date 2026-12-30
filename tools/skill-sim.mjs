@@ -28,9 +28,22 @@ const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(
   check('two weeks away: one rung lower, less sure, the tired cap forgotten', Math.abs(d.lv - 2) < 1e-9 && d.sd > 0.5 && d.cap == null && d.day === 114, JSON.stringify(d));
   const spec = { top: 6, T: () => 30, E: () => 3 };
   check('nothing played and left: no information', S.score({ done: false, acts: 1, t: 60 }, spec).w === 0 && S.score({ done: false, acts: 9, t: 60, left: 'night' }, spec).w === 0);
-  check('left within 10 s of play, not stuck: no information; stuck: too hard (#183)', S.score({ done: false, acts: 6, t: 8 }, spec).w === 0 && S.score({ done: false, acts: 6, t: 12 }, spec).w === 1 && S.score({ done: false, acts: 6, t: 8, struggle: true }, spec).y === -0.7
-    && S.score({ done: false, acts: 6, t: 8, active: 18 }, spec).w === 1); // (a game that scaled its t, who is it's digs: the real seconds count)
-  check('left while struggling: too hard; left late: tired', S.score({ done: false, acts: 9, t: 60, struggle: true }, spec).y === -0.7 && S.score({ done: false, acts: 9, t: 60, progress: 0.8 }, spec).tired);
+  check('left within 10 s of play, not stuck: no information; stuck: too hard (#183)', S.score({ done: false, acts: 6, t: 8 }, spec).w === 0 && S.score({ done: false, acts: 6, t: 8, struggle: true }, spec).y === -0.7);
+  // how it ended (#216): the wrong game, bored, called away and the friend's step change nothing; a long try with hints and
+  // little done is too hard, also with one step; a game that scaled its t (who is it's digs): the real seconds count
+  const E = (sig) => S.ending(sig, spec);
+  check('how a game ended (#216): the wrong game, bored, called away (the sweep, the night), the friend\'s step: no change; struggled: down',
+    E({ done: false, acts: 1, t: 4 }) === 'wrong' && E({ done: false, acts: 6, t: 8 }) === 'wrong' && E({ done: false, acts: 6, t: 40 }) === 'bored' && S.score({ done: false, acts: 6, t: 40 }, spec).w === 0
+    && E({ done: false, acts: 9, t: 60, struggle: true, left: 'sweep' }) === 'away' && E({ done: false, acts: 9, t: 60, struggle: true, left: 'night' }) === 'away'
+    && E({ done: true, helped: true, rung: 1, t: 10 }) === 'helped' && S.score({ done: true, helped: true, rung: 1, t: 10, err: 0, hints: 0 }, spec).w === 0
+    && E({ done: false, acts: 1, t: 50, hints: 2, progress: 0.1 }) === 'struggled' && E({ done: false, acts: 1, t: 50, hints: 2, progress: 0.6 }) !== 'struggled' && E({ done: false, acts: 1, t: 20, hints: 2, progress: 0.1 }) === 'wrong'
+    && E({ done: false, acts: 6, t: 8, active: 18 }) === 'bored' && E({ done: false, acts: 6, t: 30, behind: true }) === 'struggled' && E({ done: false, acts: 1, t: 30, behind: true }) === 'wrong');
+  check('left while struggling: too hard; left late, not stuck: tired (no change, the length capped)', S.score({ done: false, acts: 9, t: 60, struggle: true }, spec).y === -0.7 && S.score({ done: false, acts: 9, t: 60, progress: 0.8 }, spec).tired && S.score({ done: false, acts: 9, t: 60, progress: 0.8 }, spec).w === 0);
+  check('a pause counts only when clearly longer than the game\'s own (#216)', !S.pauseCounts(20, { pause: () => 14 }, 0) && S.pauseCounts(29, { pause: () => 14 }, 0) && S.pauseCounts(0.1, {}, 0));
+  const pw = (sig, W) => S.playedWell(sig, { well: W && (() => W) });
+  check('played well (#214): finished, not random, past the game\'s own threshold', pw({ done: true }) && !pw({ done: false }) && !pw({ done: true, random: true }) && !pw({ done: true }, { v: 5, ok: false }) && pw({ done: true }, { v: 1, ok: true }));
+  const ng = S.clean({ lv: 2, sd: 0.6, last: 2 }), rg = S.adapt(ng, { done: true, rung: 2, t: 5, err: 0, hints: 0, good: false }, spec);
+  check('a game not played well never moves him up and pays no star (#214)', ng.lv <= 2 && !rg.star, JSON.stringify({ lv: ng.lv, rg }));
   const fast = S.score({ done: true, rung: 2, t: 10, err: 0, hints: 0 }, spec), helped = S.score({ done: true, rung: 2, t: 10, err: 0, hints: 1 }, spec);
   check('fast and clean scores up; a game with a hint never above 0', fast.y > 0.6 && helped.y <= 0, JSON.stringify({ fast, helped }));
   const r = S.clean({ lv: 2, sd: 0.6, last: 2 }), before = r.lv, res = S.adapt(r, { done: true, rung: 2, t: 10, err: 0, hints: 0, random: true }, spec);
@@ -56,7 +69,10 @@ function play(kid, L, explore, th) {
   const slow = kid.slow ?? 1, care = kid.care ?? 1;
   const hints = (R() < lg(1.6 * (d - 0.8)) ? 1 : 0) + (R() < lg(1.6 * (d - 1.8)) ? 1 : 0);
   const quitP = kid.quitter ? lg(2.2 * (d - 0.3)) * 0.8 : lg(2 * (d - 1.6)) * 0.5;
-  if (R() < quitP || R() < 0.03) { const struggle = hints > 0 || d > 0.5, progress = 0.2 + 0.7 * R(); return { rung: L, explore, done: false, acts: 6, progress, t: SPEC.T(L) * slow * progress, struggle, random: R() < 0.03 }; } // (t: the play time so far, which the score needs since #183)
+  // (a leave from frustration shows: the table sees him stuck when he goes (a hint, wrong answers, no step for 30 s); the
+  // 3 % that leave for other reasons are bored unless it was too hard, which since #216 changes nothing)
+  const fed = R() < quitP;
+  if (fed || R() < 0.03) { const struggle = fed || hints > 0 || d > 0.5, progress = 0.2 + 0.7 * R(); return { rung: L, explore, done: false, acts: 6, progress, t: SPEC.T(L) * slow * progress, struggle, random: R() < 0.03 }; } // (t: the play time so far, which the score needs since #183)
   return { rung: L, explore, done: true, t: SPEC.T(L) * slow * Math.exp(0.35 * d + 0.3 * gauss()), err: poisson((SPEC.E(L) / 2) * care * Math.exp(0.6 * d)), hints, acts: 10, random: R() < 0.03, progress: 1 };
 }
 
@@ -108,7 +124,7 @@ for (const kid of KIDS) {
       check(`${kid.id}: games 6+: ≥ 85 % within ±1, ≤ 10 % too hard, on average between 0.8 below him and at him (2, 7)`, within >= 0.85 && hard <= 0.1 && bias <= 0 && bias >= -0.8, info);
     }
     if (kid.improver) check(`${kid.id}: from day 4 on average at most 1.5 rungs behind him (4)`, mean(o.lag) <= 1.5, info);
-    if (kid.quitter) check(`${kid.id}: leaves at most 25 % of games after game 5; three leaves in a row in at most one run in ten (5)`, o.quitLate / o.gamesLate <= 0.25 && o.leave3 / RUNS <= 0.1, info);
+    if (kid.quitter) check(`${kid.id}: leaves at most 25 % of games after game 5; three leaves in a row in at most one run in ten (5)`, o.quitLate / o.gamesLate <= 0.25 && o.leave3 / RUNS <= 0.1, `${info} leave3 ${o.leave3 / RUNS}`);
     if (kid.gapAt != null) check(`${kid.id}: the first game back is easier, by at most 1.5 rungs`, mean(o.back) < 0 && mean(o.back) >= -1.5, info);
   }
   check(`${kid.id}: never more than one rung between two games; exploring at most 25 % of games, never two in a row (6)`, o.jump <= 1 && o.ex / o.games <= 0.25 && o.ex2 === 0, info);
