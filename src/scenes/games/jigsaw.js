@@ -228,7 +228,7 @@ function grab(T, x, e) {
   const to = x.sliding ? { x: x.x, y: x.y } : null;
   if (to) { Object.assign(x, slidAt(T, x)); x.sliding = false; x.sl = null; }
   const B = T.board.getBoundingClientRect();
-  g.drag = { x, id: e.pointerId, at: performance.now(), dx: e.clientX - B.left - x.x, dy: e.clientY - B.top - x.y, x0: x.x, y0: x.y, to };
+  g.drag = { x, id: e.pointerId, at: performance.now(), dx: e.clientX - B.left - x.x, dy: e.clientY - B.top - x.y, x0: x.x, y0: x.y, to, cx: e.clientX, cy: e.clientY };
   try { x.el.setPointerCapture(e.pointerId); } catch { /* (a pointer the browser does not know: the window still hears it) */ }
   x.el.classList.add('drag'); x.el.classList.remove('wiggle'); x.el.style.zIndex = String(++g.z);
   x.el.style.transition = 'none';
@@ -242,10 +242,16 @@ function grab(T, x, e) {
 }
 
 function move(T, e) {
+  const d = T.g.drag;
+  T.idle = 0; d.at = performance.now(); d.cx = e.clientX; d.cy = e.clientY;
+  follow(T);
+}
+
+/** The held piece under its finger (where the finger last was: d.cx, d.cy), on the board. */
+function follow(T) {
   const g = T.g, d = g.drag, x = d.x, L = g.lay, B = T.board.getBoundingClientRect();
-  T.idle = 0; d.at = performance.now();
-  x.x = Math.max(-L.p * 0.3, Math.min(B.width - L.p * 0.7, e.clientX - B.left - d.dx));
-  x.y = Math.max(-L.p * 0.3, Math.min(B.height - L.p * 0.7, e.clientY - B.top - d.dy));
+  x.x = Math.max(-L.p * 0.3, Math.min(B.width - L.p * 0.7, d.cx - B.left - d.dx));
+  x.y = Math.max(-L.p * 0.3, Math.min(B.height - L.p * 0.7, d.cy - B.top - d.dy));
   put(x, L);
 }
 
@@ -280,6 +286,7 @@ function slidAt(T, x) {
 function drop(T, e) {
   const g = T.g, D = g.drag, x = D.x, L = g.lay;
   if (e.type !== 'pointercancel') move(T, e);
+  const still = !!D.re && Math.hypot(D.cx - D.re.cx, D.cy - D.re.cy) < 0.2 * L.p; // (held still since the screen changed under it)
   release(g);
   x.el.classList.remove('drag');
   g.sig.drops++;
@@ -297,7 +304,7 @@ function drop(T, e) {
   const onFrame = cx > F.x0 && cx < F.x1 && cy > F.y0 && cy < F.y1;
   const onPiece = g.pieces.some((y) => y !== x && !y.placed && overlap(e0, ext(y, L)) > 0.12 * L.p * L.p);
   const onEdge = overlap(e0, F) > 0.12 * L.p * L.p; // (lying half on the frame: it would hide the picture)
-  if (onFrame && e.type !== 'pointercancel') { g.sig.miss++; T.wrong(); } // (the frame, not its place: the mistake the level rule counts; not a drag the browser took away or whose lift was lost, left where it was: #183's review)
+  if (onFrame && e.type !== 'pointercancel' && !still) { g.sig.miss++; T.wrong(); } // (the frame, not its place: the mistake the level rule counts; not a drag the browser took away or whose lift was lost, left where it was: #183's review)
   if (onFrame || onPiece || onEdge) { slide(T, x, freeCell(T, x, cx, cy)); T.game.audio.sfx('whoosh', { gain: 0.5 }); return; }
   put(x, L);
   T.game.audio.sfx('plop', { gain: 0.5 });
@@ -452,7 +459,7 @@ export default {
     const g = T.g; if (!g) return;
     const first = !g.side;
     const L = first ? choose(w, h, g.want) : replan(w, h, g.side, g.floor); // (the pieces are cut once, at the first layout; later never smaller than then, nor under MIN_PIECE)
-    const moved = g.lay && (g.lay.p !== L.p || g.lay.w !== w || g.lay.h !== h);
+    const was = g.lay, moved = was && (was.p !== L.p || was.w !== w || was.h !== h);
     g.lay = L;
     if (first) {
       const side = L.side, rec = T.rec;
@@ -494,6 +501,13 @@ export default {
       scatter(T);
     }
     for (const x of g.pieces) { if (x.placed) Object.assign(x, home(x, L)); x.sliding = false; x.sl = null; x.el.style.transition = 'none'; put(x, L); } // (a slide is cut short: it lies where it was going)
+    if (moved && g.drag) { // (a piece held while the screen changes (a turn, a phone's address bar): the drag's numbers were the old board's (#210))
+      const D = g.drag, k = L.p / was.p;
+      D.dx *= k; D.dy *= k; // (the finger on the same point of the piece)
+      D.x0 = D.x.x; D.y0 = D.x.y; D.to = null; // (where it lies now on the new board: a tap or a lost lift puts it back there)
+      D.re = { cx: D.cx, cy: D.cy }; // (where the finger was: a lift there is no drop he aimed, the frame came under it)
+      follow(T); // (and it stays under the finger)
+    }
     if (first && g.side !== g.want) T.progress(0, g.pieces.length); // (cut smaller: as many rings as pieces; the row's height is the same, so the board stays)
   },
 

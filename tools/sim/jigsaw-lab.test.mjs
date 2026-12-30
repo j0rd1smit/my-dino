@@ -104,7 +104,7 @@ function kit(H) {
     const ov = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
     for (let a = 0; a < Lo.length; a++) {
       for (let b = a + 1; b < Lo.length; b++) if (ov(Lo[a], Lo[b]) > 0.5) bad.push(['overlap', Lo[a].i, Lo[b].i]);
-      if (Lo[a].x0 < 0 || Lo[a].y0 < 0 || Lo[a].x1 > bw || Lo[a].y1 > bh) bad.push(['off', Lo[a].i]);
+      if (Lo[a].x0 < -0.01 || Lo[a].y0 < -0.01 || Lo[a].x1 > bw + 0.01 || Lo[a].y1 > bh + 0.01) bad.push(['off', Lo[a].i]); // (a drop clamps it to the edge exactly: rounding)
       if (ov(Lo[a], { x0: fx, y0: fy, x1: fx + F, y1: fy + F }) > 0) bad.push(['frame', Lo[a].i]);
     }
     return { side: l.side, want: l.want, n: l.n, loose: Lo.length, p: l.p, cells: l.cells, board: l.board.map(Math.round), frame: l.frame, bad };
@@ -547,4 +547,55 @@ if (ON('resize')) {
   }
   check(`jigsaw: the screen changes mid-game (a phone's address bar, a smaller phone, a turn and back; a tablet's 6 × 6 on a phone): the pieces stay at least 44 px, every loose piece on the board and off the frame, and a piece still goes into its place (${nS} parks)`,
     rows.length === 2 * nS && rows.every((x) => x.ok), { bad: rows.filter((x) => !x.ok), sizes: rows.slice(0, 2).map((x) => x.sizes) });
+}
+
+// …and while a piece is held (#210): the drag's numbers were the old board's (its grab offset, where it came from), so the
+// piece was drawn on the new board where it had been scattered until the finger moved, and a tap or a lost lift put it back
+// at the old board's pixels. Now it stays under the finger (the same point of it), and a lift where the finger was when the
+// screen changed is no mistake of his, though the frame came under it there (it slides off); it still goes into its place.
+// Three holds a size: still, one piece across, and on the spot where the new screen's frame comes.
+if (ON('dragresize')) {
+  const rows = [];
+  for (const seed of S) {
+    for (const [w1, h1] of [[667, 375], [390, 844], [844, 340], [1180, 820]]) { // (the last: bigger pieces, the finger on the same point of the piece)
+      for (const how of ['held', 'moved', 'frame']) {
+        const P = await lab({ seed, w: 844, h: 390 }), r = { seed, to: `${w1}x${h1}`, how };
+        if (P.err) { rows.push({ ...r, missing: P.err }); continue; }
+        const { T, J, step, clock } = P;
+        try {
+          J.fresh(7);
+          const g = T.g, i = g.pieces.findIndex((x) => !x.placed), x = g.pieces[i], el = x.el, p0 = J.p();
+          let [bx, by] = J.mid(i);
+          if (how === 'moved') bx += p0;
+          if (how === 'frame') { // (where the new screen's frame will be: laid out there once, and back; the layout of a size is the same each time)
+            resize(P, w1, h1); step(0.2);
+            const L1 = g.lay, [px, py] = J.page(L1.fx + L1.F / 2, L1.fy + L1.F / 2);
+            resize(P, 844, 390); step(0.2);
+            const R0 = T.board.getBoundingClientRect(); bx = px - R0.left; by = py - R0.top;
+          }
+          const [fx, fy] = J.page(bx, by);
+          J.drag(i, bx, by, { up: false });
+          const miss0 = g.sig.miss, wrong0 = T._sig?.wrong ?? 0;
+          resize(P, w1, h1); step(0.2);
+          const p = J.p(), B = T.board.getBoundingClientRect(), [dx, dy] = J.drawn(i);
+          const ex = Math.max(-p * 0.3, Math.min(B.width - p * 0.7, fx - B.left - p / 2)) + p / 2, ey = Math.max(-p * 0.3, Math.min(B.height - p * 0.7, fy - B.top - p / 2)) + p / 2;
+          r.under = +Math.hypot(dx - ex, dy - ey).toFixed(1); // (its middle under the finger, as a move there would put it)
+          const L = g.lay, cx = ex, cy = ey; r.onFrame = cx > L.fx && cx < L.fx + L.F && cy > L.fy && cy < L.fy + L.F;
+          clock.t += 40; J.pe('pointerup', el, fx, fy, 7); step(0.6);
+          r.miss = g.sig.miss - miss0; r.wrong = (T._sig?.wrong ?? 0) - wrong0; r.held = !!g.drag;
+          // (tidy: on the board, off the frame; over another loose piece no more than a drop may leave it, as the game's drop
+          // rule has it (12 % of a piece); the scatter's own pieces never overlap)
+          const Lo = J.L().loose, me = Lo.find((q) => q.i === i), ov = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+          r.over = me ? +(Math.max(0, ...Lo.filter((q) => q !== me).map((q) => ov(me, q))) / (p * p)).toFixed(3) : 0;
+          r.bad = J.layout().bad.filter((b) => b[0] !== 'overlap' || (!L.tight && b[1] !== i && b[2] !== i));
+          T.palmUntil = 0; J.dragSlot(i, i); step(0.5);
+          r.placed = J.L().placed[i];
+          r.ok = r.under < 1 && r.miss === 0 && r.wrong === 0 && !r.held && !r.bad.length && r.over <= 0.12 && r.placed;
+        } catch (e) { r.missing = String(e?.stack ?? e).split('\n').slice(0, 2).join(' | '); }
+        rows.push(r);
+      }
+    }
+  }
+  check(`jigsaw: the screen changes while a piece is held (a smaller phone, a turn upright, the address bar, a tablet): the piece stays under the finger, a lift there is no mistake of his (${rows.filter((x) => x.onFrame).length} of ${rows.length} over the new frame) and leaves the board tidy, and it still goes into its place (#210)`,
+    rows.length === 12 * nS && rows.every((x) => x.ok) && rows.filter((x) => x.how === 'frame').every((x) => x.onFrame), rows.filter((x) => !x.ok || (x.how === 'frame' && !x.onFrame)).length ? rows.filter((x) => !x.ok || (x.how === 'frame' && !x.onFrame)) : rows.slice(0, 9));
 }
