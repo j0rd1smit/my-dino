@@ -2911,10 +2911,15 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   seed offset because three of four showed more than asked; the notes already said that is the easy side, harmless for
   him. The row now asks for none harder than asked and one about right.
 - **A system that checks for change on its own timer races every other system that reacts to the same change.** The
-  rim's things (`sights`) look for a new park size every 0.5 s; hide and seek measured its hiders on the frame the
-  screen turned, so the rim settled up to 0.5 s after the measure and left one a sliver behind it. The fix is to let
-  the one who needs the new state ask for it at once (`sights.relayout()` from `_resized`), and to test the order of
-  the two calls, not the pixels that come out of it (#210's second review).
+  rim's things (`sights`) look for a new park size every 0.5 s, and the decorations ease to theirs over 1.5 s; hide and
+  seek measured its hiders on the frame the screen turned, so it measured a picture that was still changing. The fix is
+  to let the one who needs the new state ask for it at once (`sights.relayout()`, `decor.layout(true)` from
+  `_resized`), and to test the order of the calls, not only the pixels that come out of it (#210's second and third
+  reviews). The third review found the decorations: the same race, one system over.
+- **A fix that makes a measure true need not change the outcome.** With the rim settled first, seed 8's hider measured
+  0.50 at its recheck instead of 1.24, and was kept all the same: it sat exactly on the line, and the sway took it to
+  0.37. The commit called it fixed. Check the case that motivated a fix with and without it, on the outcome the child
+  sees, before writing that it is fixed.
 - **A test's threshold that equals the game's is flaky by construction.** The game kept a hider at 0.50 of its least
   share; the test, 2.5 s later and with the camera swaying, asked for 0.50 too and saw 0.41. Give the test the margin of
   what moves between the game's measure and the test's, and say where the number comes from.

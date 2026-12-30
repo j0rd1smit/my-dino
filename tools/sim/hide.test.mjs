@@ -742,9 +742,10 @@ if (ON(9)) {
       const m = M.measure(G, x.a.model.group, 256, null, INNER); // (as the game measures, the passing creatures no cover; what shows inside the picture less its edges: a sliver at the edge comes and goes with the camera's sway)
       return { id: x.a.data.id, mx: +mx.toFixed(2), my: +my.toFixed(2), underX: vs.some((v) => v.z < 1 && v.x > xr.x0 && v.y > xr.y0), vis: m.vis, inner: +(m.masked / m.px / PX_MIN).toFixed(2), placed: !!x.place };
     }); };
-  // (inner: the game keeps one with half the least a place shows inside the edges, as it measured it the frame the screen
-  // turned; 2.5 s later the camera's sway has moved it: one kept at 0.50 measured 0.44–0.53, seed 8, #210's second review)
-  const fine = (x) => x.placed && Math.abs(x.mx) < 0.95 && Math.abs(x.my) < 0.95 && !x.underX && x.vis > 0 && x.inner >= 0.35;
+  // (inner: the game keeps one with 0.65 of the least a place shows inside the edges, as it measured it the frame the
+  // screen turned; the camera's sway moves it by about 0.15 of that: one kept at 0.50 measured 0.37–0.53 over 2.5 s,
+  // seed 8, #210's second and third reviews)
+  const fine = (x) => x.placed && Math.abs(x.mx) < 0.95 && Math.abs(x.my) < 0.95 && !x.underX && x.vis > 0 && x.inner >= 0.45;
   for (const [seed, w, h, w2, h2, four] of [[1, 1024, 768, 768, 1024], [2, 1024, 768, 768, 1024], [3, 1180, 820, 820, 1180, true], [4, 820, 1180, 1180, 820], [5, 1024, 768, 768, 1024, true], [1, 844, 390, 390, 844], [2, 844, 390, 390, 844, true], [3, 390, 844, 844, 390]]) {
     const H = await park({ seed, w, h, four }), { G, step } = H;
     setRung(G, 2);
@@ -785,6 +786,32 @@ if (ON(9)) {
       R.started && R.order?.[0] === 'settle' && R.settles === 1 && R.rechecks >= 2, R);
   }
 
+  // decorations as cover (#210's third review): on a turn they slide to their new places over 1.5 s, and the hiders were
+  // measured again while they still slid: one behind a decoration showed 0.32–0.99 of itself 2.5 s later (its record
+  // about 0.19), and its rustle wiggled a cover far away. Now they stand where they stop at once, their covers move with
+  // them, and one whose cover moved is placed again: 2.5 s after the turn each shows about what its record says
+  {
+    const DEC = [['hedge', 0.85, -0.2], ['tent', -0.85, -0.3], ['snowman', 0.5, -0.75], ['windmill', -0.5, -0.8], ['lighthouse', 0, -0.95], ['sandcastle', 0.95, 0.3], ['fountain', -0.95, 0.35]];
+    const edit = (sv) => { sv.unlocked = [...(sv.unlocked ?? []), ...DEC.map(([id]) => id)]; sv.areas = { valley: { decor: DEC.map(([id, u, v]) => ({ id, u, v })), pending: null } }; };
+    const rowsD = [];
+    for (const seed of [1, 2, 3]) {
+      const H = await makeGame({ scenario: 'games', seed: seed + BASE, edit, w: 1024, h: 768, params: 'try=games&calm=weather,games&still=0' }), { G, step } = H;
+      G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
+      if (G.together) G.together.off = true; if (G.learning) G.learning.nextAt = 1e9;
+      H.settle(); step(0.5); setRung(G, 2);
+      if (!(await start(H))) { rowsD.push({ seed, failed: true }); continue; }
+      const g = P(G), behind = g.hiders.filter((x) => !x.found && x.spot?.src === 'decor');
+      resize(H, 768, 1024); step(2.5);
+      for (const x of behind) {
+        const m = M.measure(G, x.a.model.group, 256), now = m.vis / Math.max(1, m.total), d = x.spot?.obj ? G.decor.list.find((it) => it.obj === x.spot.obj) : null;
+        rowsD.push({ seed, sp: x.a.data.sp, placed: !!x.place, f: x.place ? +x.place.f.toFixed(3) : null, now: +now.toFixed(3), slide: d ? +d.obj.position.distanceTo(d.pos).toFixed(2) : null, spot: x.spot ? +Math.hypot(x.spot.pos.x - (d?.pos.x ?? x.spot.pos.x), x.spot.pos.z - (d?.pos.z ?? x.spot.pos.z)).toFixed(2) : null });
+      }
+    }
+    const okD = (r) => r.placed && r.now <= Math.max(1.5 * r.f, r.f + 0.06) && (r.slide == null || r.slide < 0.05);
+    check('hide and seek: the screen turns while he seeks in a park with decorations: one hidden behind a decoration ends up hidden as its record says (its cover where it stops, not on its slide there; #210\'s third review)',
+      rowsD.filter((r) => !r.failed).length >= 2 && rowsD.every((r) => !r.failed && okD(r)), { bad: rowsD.filter((r) => r.failed || !okD(r)), rows: rowsD });
+  }
+
   // and turned while they count (#210's review): the spots were found for the old picture, and nobody is placed yet
   {
     const rows2 = [];
@@ -813,21 +840,24 @@ if (ON(9)) {
       const open = g.hiders.filter((x) => !x.found), vis = open.map((x) => softMeasure(G, x.a.model.group).vis), ti = vis.indexOf(Math.max(...vis)), t = open[ti], spot0 = t.spot;
       for (const x of g.hiders) x.redo = 0; // (a turn starts its count afresh, as _resized does: the turn above may have used both)
       s.was = open.map((x) => x.redo ?? 0); s.vis = vis[ti];
-      // (and another one with 0.7 of the least a place may show inside the edges: more than half of it, so it stays, #210's
-      // review: one in the middle that shows a little less is no sliver at the edge)
-      const u = open.find((x) => x !== t); s.half = u ? open.indexOf(u) : -1;
-      let n = 0;
+      // (and another with 0.7 of the least a place may show inside the edges: it stays, #210's review: one that shows a
+      // little less is no sliver; and a third with 0.6: under 0.65, which the camera's sway would take below half of it,
+      // placed again, #210's third review)
+      const u = open.find((x) => x !== t), v = open.find((x) => x !== t && x !== u); s.half = u ? open.indexOf(u) : -1; s.band = v ? open.indexOf(v) : -1;
+      let n = 0, nv = 0;
       M.setMeasure((G2, o, w, probe, mask) => {
         const r = softMeasure(G2, o, w, probe, mask);
         if (mask?.x0 !== -0.94) return r;
         if (o === t.a.model.group && !n++) return { ...r, masked: 0 };
-        return u && o === u.a.model.group ? { ...r, masked: 0.7 * PX_MIN * r.px } : r;
+        if (u && o === u.a.model.group) return { ...r, masked: 0.7 * PX_MIN * r.px };
+        if (v && o === v.a.model.group && !nv++) return { ...r, masked: 0.6 * PX_MIN * r.px };
+        return r;
       });
       try { g.recheck = true; g.turned = true; for (const x of open) x.checked = false; step(1); } finally { M.setMeasure(softMeasure); }
       Object.assign(s, { asked: n, redo: open.map((x) => x.redo ?? 0), ti, placed: !!t.place, spot: t.spot === spot0 ? 'the same' : 'another', phase: g.phase });
     }
-    check('hide and seek: after a turn, one of which only a sliver at the picture\'s edge shows (where the camera\'s sway takes it in and out of sight) is placed again; the others stay (also one with 0.7 of the least a place shows inside the edges)',
-      s.started && s.vis > 0 && s.asked >= 1 && s.placed && s.phase === 'seek' && s.half >= 0 && s.redo.every((k, i) => k === s.was[i] + (i === s.ti ? 1 : 0)), s);
+    check('hide and seek: after a turn, one of which only a sliver at the picture\'s edge shows (where the camera\'s sway takes it in and out of sight) is placed again; the others stay (also one with 0.7 of the least a place shows inside the edges; one with 0.6 is placed again)',
+      s.started && s.vis > 0 && s.asked >= 1 && s.placed && s.phase === 'seek' && s.half >= 0 && s.band >= 0 && s.redo.every((k, i) => k === s.was[i] + (i === s.ti || i === s.band ? 1 : 0)), s);
     // and lost beats "shows more" (#210's review): a turn in the dark, the round's re-placements used up, one that shows
     // far more than its record but only a sliver inside the edges is placed again, its record not just made what shows
     if (s.started) {

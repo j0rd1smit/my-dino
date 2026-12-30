@@ -177,15 +177,21 @@ export function sceneSpots(G) {
   return out;
 }
 
+/** Where a decoration or a toy stands as a cover, from its box now: { pos, r, w, h }, or null when it is too small or too tall. */
+function boxSpot(obj) {
+  const box = new THREE.Box3().setFromObject(obj);
+  const h = box.max.y, r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
+  if (h < 0.55 || r < 0.3 || h > 6) return null;
+  return { pos: new V3((box.min.x + box.max.x) / 2, 0, (box.min.z + box.max.z) / 2), r: Math.min(r, 1.6) * 0.8, w: Math.min(r, 1.6), h };
+}
+
 /** The decorations and big toys he put out that are big enough to hide behind. */
 export function parkSpots(G) {
-  const out = [], box = new THREE.Box3();
+  const out = [];
   const add = (obj, kind, src) => {
     if (!obj?.parent) return;
-    box.setFromObject(obj);
-    const h = box.max.y, r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
-    if (h < 0.55 || r < 0.3 || h > 6) return;
-    const s = { kind, src, pos: new V3((box.min.x + box.max.x) / 2, 0, (box.min.z + box.max.z) / 2), r: Math.min(r, 1.6) * 0.8, w: Math.min(r, 1.6), h, obj };
+    const b = boxSpot(obj); if (!b) return;
+    const s = { kind, src, ...b, obj };
     if (inView(G, s)) out.push(s);
   };
   for (const d of G.decor?.list ?? []) if (!d.held && !d.obj?.userData?.far && !d.obj?.userData?.low) add(d.obj, d.id, 'decor');
@@ -491,8 +497,20 @@ export class HideSeek {
    * ✕ or the strip now is placed again behind a spot in view, also while he seeks (the picture jumped anyway).
    */
   _resized() {
+    const G = this.game;
     this._snapCam();
-    this.game.sights?.relayout?.(); // (the rim's things settle for the new size now, before anybody is measured again: #210's second review)
+    G.sights?.relayout?.(); // (the rim's things settle for the new size now, before anybody is measured again: #210's second review)
+    // (and the decorations stand where they stop, not on their 1.5 s slide there, and the covers they make with them: a
+    // hider behind one was measured while it was still 1.2–1.6 m from where it stopped, and showed 0.32–0.99 of itself
+    // 2.5 s later, its rustle wiggling a cover far away: #210's third review)
+    G.decor?.layout?.(true);
+    for (const s of this.spots) if (s.obj && (s.src === 'decor' || s.src === 'toy')) {
+      s.obj.updateMatrixWorld(true);
+      const b = boxSpot(s.obj); if (!b) continue;
+      const moved = Math.hypot(b.pos.x - s.pos.x, b.pos.z - s.pos.z);
+      s.pos.copy(b.pos); s.r = b.r; s.w = b.w; s.h = b.h;
+      if (moved > 0.2) for (const h of this.hiders) if (h.spot === s && !h.found) h.coverMoved = true;
+    }
     if (this.phase !== 'dark' && this.phase !== 'seek') return; // (before: they hide in spots in view; after: nobody hides)
     for (const h of this.hiders) { h.checked = false; h.redo = 0; }
     this.recheck = true; this.turned = true;
@@ -707,7 +725,11 @@ export class HideSeek {
     // later); twice at most)
     // (half the least a place may show there: one in the middle that shows a little less than that is no sliver at the edge,
     // and moving it in full view would be worse; #210's review)
-    const sliver = this.turned && (covered(this.game, h.a) || r.masked < 0.5 * PX_MIN * r.px), lost = sliver && (h.redo ?? 0) < 2;
+    // (0.65 of the least a place may show: half of it, and room for the camera's sway, which moves what shows of a small
+    // one against its cover and across the edge by about 0.15 of it: one kept at 0.50 showed 0.37 within 2 s; #210's
+    // third review)
+    const least = 0.65 * PX_MIN * r.px;
+    const sliver = this.turned && (covered(this.game, h.a) || h.coverMoved || r.masked < least), lost = sliver && (h.redo ?? 0) < 2;
     // (lost first: one under the ✕ that shows more keeps no place, #210's review; and one its re-placements used up keeps its
     // place and its record: what shows of a sliver at the edge is no measure of how hard it is, #210's second review)
     const more = !sliver && this.phase === 'dark' && now > 1.25 * h.place.f;
@@ -755,7 +777,7 @@ export class HideSeek {
       const [s, at] = tries.find(([, q]) => { body.set(q.x, q.z, q.heading); a.model.group.updateMatrixWorld(true); return !covered(G, a); }) ?? [null, stand];
       best = { s, r: { ...at, f: 1, ok: false }, peek: { top: 1, shows: false } };
     }
-    h.spot = best.s; h.place = best.r; h.peek = best.peek; h.hid = true;
+    h.spot = best.s; h.place = best.r; h.peek = best.peek; h.hid = true; h.coverMoved = false;
     body.set(best.r.x, best.r.z, best.r.heading);
     for (const k in a.model.pose) a.model.pose[k] = 0;
     a.model.pose.crouch = 1; a.model.snap();

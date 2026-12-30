@@ -308,25 +308,35 @@ every hider still hidden is measured again (`_resized` → `_recheck`, one a fra
 strip, middle off the picture) or showing only a sliver at the picture's edge is placed again behind a spot (twice at
 most per hider per change), also while he seeks (the picture jumped anyway). Before, in node: a tablet turned upright
 left a hider's middle at −1.04 (off the left edge), a phone turned upright two at −1.86 and −2.12 with nothing of them
-showing; he could not find them but by the hints. `tools/sim/hide.test.mjs` part 9. "A sliver at the edge": less than
-half of the least a place may show (rule 5) lies inside the picture less its outer 3 % each side (`INNER`; the strip and
-the ✕ at the top have their own rule, `covered()`). The rule used to be "nothing shows" (#210, a node park: 82 px when
-measured, none 2.5 s later). In the one case traced since (#210's second review, seed 8, a tablet turned upright) the
-drop came from what stands round the rim (`sights._settle`): it settled for the new size up to 0.5 s after the turn,
-when its every-0.5 s check came round, and a hider measured before stood a sliver behind it (1.24 of the least a place
-shows inside `INNER` at its recheck, 0.50 six frames later, never placed again). Now `_resized` asks it to settle at
-once (`sights.relayout()`), before anybody is measured again; node part 9 checks the order. The camera's sway (±0.12 m
-across, ±0.06 m up) moves a sliver by about ±0.1 of that least share (0.44–0.53 over 1.5 s for one kept at 0.50).
-Half, not all of it: a small hider in the middle that shows a little less is no sliver, and moving it in full view while
-he seeks would be worse (#210's review). Lost comes before "shows more" in the dark; and one whose two re-placements are
-used up keeps its place and its record, not what shows of the sliver, which says nothing of how hard it is (#210's
-second review: the ladder and the helper took it for an easy one).
+showing; he could not find them but by the hints. `tools/sim/hide.test.mjs` part 9. "Only a sliver": less than 0.65
+of the least a place may show (rule 5) lies inside the picture less its outer 3 % each side (`INNER`; the strip and the
+✕ at the top have their own rule, `covered()`, which counts one whose middle is off the picture as lost too). The rule
+used to be "nothing shows" (#210, a node park: 82 px when measured, none 2.5 s later), then half of the least share
+(#210's review: a small hider that shows a little less is no sliver, and moving it while he seeks is a cost). 0.65 is
+that half with room for the camera's sway (±0.12 m across, ±0.06 m up), which moves what shows of a small one against
+its cover and across the edge by about 0.15 of the least share: in the case traced (#210's second and third reviews,
+seed 8, a tablet turned upright) one kept at 0.50 showed 0.37–0.53 over the next 2.5 s, all of it inside the edges.
+That case first looked like a sliver behind the rim: what stands round the rim (`sights._settle`) settled for the new
+size up to 0.5 s after the turn, when its every-0.5 s check came round, and the hider measured 1.24 at its recheck,
+0.50 six frames later. Now `_resized` asks the rim to settle at once (`sights.relayout()`), before anybody is measured
+again (node part 9 checks the order), and the recheck sees the true 0.50; the 0.65 places it again.
+**Decorations and toys as cover** (#210's third review): on a turn the decorations slide to their new places over about
+1.5 s (`decor.update` eases them), and the hiders were measured while they still slid; each spot also kept the place it
+had when the round began. Behind a decoration, 6 of 6 hiders were kept or placed while it still moved and showed
+0.32–0.99 of themselves 2.5 s later (their records about 0.19), and the rustle wiggled a cover far away. Now `_resized`
+puts the decorations where they stop (`decor.layout(true)`), takes every decoration's and toy's spot again from its box
+(`boxSpot`, the same rule as `parkSpots`), and counts a hider whose cover moved more than 0.2 m as lost, so it is placed
+again behind the cover where it now stands (node part 9, three parks with seven decorations: each ends up about as its
+record says).
+Lost comes before "shows more" in the dark; and one whose two re-placements are used up keeps its place and its record,
+not what shows of the sliver, which says nothing of how hard it is (#210's second review: the ladder and the helper took
+it for an easy one).
 In the placing (rule 5) only the pixel floor counts inside `INNER` (`pin`); the share itself (`f`, the aim, `SHOW_MIN`,
 the "shows more" rule) counts everything that shows. So a place where the floor's pixels lie only in the outer band is
 not fair, and one placed again goes where its floor shows. A turn while they gather or count needs nothing more: the
 camera snaps to the new view and they are placed in the dark for that picture; a spot whose middle is off the new
-picture only scores worse (+1), and the recheck's `covered()` passes over a hider whose middle is off it. Node part 9
-turns four screens while they count and checks the outcome; it passes without the `INNER` floor too, so part 6's
-"cover at the picture's edge" is what tests that floor (a prop moved to the picture's edge, every hider placed by it).
-No park has a sliver after a turn since the node parks changed, so part 9 checks the rule with a measure that says so
-(also one with 0.7 of the least share inside the edges, which stays).
+picture scores worse (+1), and the placing skips any place where the hider's own middle would be off it (`covered()`).
+Node part 9 turns four screens while they count and checks the outcome; it passes without the `INNER` floor too, so
+part 6's "cover at the picture's edge" is what tests that floor (a prop moved to the picture's edge, every hider placed
+by it). No park has a sliver after a turn since the node parks changed, so part 9 also checks the rule with a measure
+that says so (one with 0.7 of the least share stays, one with 0.6 is placed again).
