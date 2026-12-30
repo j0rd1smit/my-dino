@@ -139,9 +139,13 @@ wish pays once, to the dinosaur that asked; a game below the threshold pays noth
 - **The box** (`src/ui/prize.js`, `PrizeBox`): 1.2 s after the end (the party first) a gift box lands on the board (a third
   of its shorter side, 96–180 px; after hide and seek: over the park, once all are let go) and bounces; **one tap**
   anywhere on it opens it, and untouched it **opens by itself** after 4 s (it never waits for him). The prize's picture
-  pops up out of it for 1.4 s, then goes where it lives: a **wearable onto the friend he played with** (a sparkle, the
-  dress sound, a cheer and a spin; it is in the dress-up box too), a **decoration to the places pocket** (its picture flies
-  to the places tile; from the table, once the table closes and the park shows; it is not put in the park by itself).
+  pops up out of it for 1.4 s, then goes where it lives: a **wearable onto the friend he played with** (a sparkle and the
+  dress sound; over the park also a cheer and a spin; it is in the dress-up box too), a **decoration to the places
+  pocket** (its picture flies to the places tile; from the table, once the table closes and the park shows, also when the
+  ✕ cut its box short; it is not put in the park by itself). At the table the box makes the friend do nothing: its own end
+  plays on (the sad after his win in full, the owner's play test 2), and no spin comes over the menu. Over the jigsaw's
+  finished picture the box does not use up the picture's look: it stays its 5 s untouched after the box goes (the review
+  of 30 Dec 2026).
   The table's menu waits until the box is done (at most a few seconds). Cut short, the wearable goes on at once: the ✕ or
   the table closing (on the friend in the park, with its sparkle), the table opening again over hide and seek's box in
   the park, night (no box in the dark: `Game.setNight` gives a box at once, on the board or over the park). Nothing at
@@ -156,11 +160,13 @@ wish pays once, to the dinosaur that asked; a game below the threshold pays noth
   because how near each prize is is progress too: a park moved to a tablet the day before its tenth memory would
   otherwise start again at 0. The cost is at most eight small numbers; an older link has no fourth part and opens with
   none, an older copy ignores it.
-- **Checks**: `tools/sim/game-prize.test.mjs` (8 checks in his park: the owner's 10; what counts, a random and a left
+- **Checks**: `tools/sim/game-prize.test.mjs` (9 checks in his park: the owner's 10; what counts, a random and a left
   game not; the tenth memory, stored before its box shows, the box's steps, worn, the dress-up tile's twinkle, the menu
-  waiting, no star or growth of its own, a second ten in a later visit, a reload; one a visit and owed (the menu waiting
+  waiting, no star or growth of its own (one growth call, the game's), the friend neither cheering over its sad nor
+  spinning, a second ten in a later visit, a reload; one a visit and owed (the menu waiting
   for an untouched box), a tap opening it, a pocket closed; cut short by the ✕ (its sparkle in the park) and the ✕
-  during the finale; night with a box on the board and over the park; hide and seek's bush over the park, stored the
+  during the finale, a decoration cut short at each step still flying to its tile; the jigsaw's picture looking on after
+  the box; night with a box on the board and over the park; hide and seek's bush over the park, stored the
   moment it is decided, a decoration from the table to the places tile, the table opening over a park box; the four
   decorations' taps), the games section's browser step (`tools/smoke-games.mjs`, phone and tablet: the box lands on the
   board in full, on top and clear of the ✕, a real click opens it, the friend wears the medal),

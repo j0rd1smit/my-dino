@@ -841,9 +841,12 @@ export class Table {
     this._showPrize();
     // a game that ends on a picture (`linger`: the jigsaw) stays while he touches it, and for a few seconds after (owner's
     // play test 3: "I want to look a little longer at the image; if I press, it should not go yet"), a minute at most
+    // (a prize's box over the picture: its look counts from the box going, as if just finished; the review of #217: the
+    // box used it up and the menu came at once)
     let waited = 0;
     const go = () => {
-      if (P.linger && this.root && (this.idle < LINGER || this.held.size) && (waited += 0.5) < 60) { this._after(0.5, go); return; }
+      const look = Math.min(this.idle, G.time - (G.prizeBox?.goneAt ?? -1e9));
+      if (P.linger && this.root && (look < LINGER || this.held.size) && (waited += 0.5) < 60) { this._after(0.5, go); return; }
       delete this.root.dataset.result; this.showMenu(k);
     };
     this._afterPrize(Math.max(END_T - 1, 2.6 + extra), go);

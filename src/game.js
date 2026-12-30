@@ -1898,7 +1898,7 @@ export class Game {
   openTable(a = null, via = 'park') {
     if (!this.gamesOn() || this.mode === 'table' || !this.director.free('table') || this.night) return false;
     this.director.let('games'); // (the hold after a games box: he found the table, the next moment may come)
-    this.prizeBox.finish(); // (hide and seek's prize still in its box over the park: given now, not shown over the table)
+    this.prizeBox.finish(true); // (hide and seek's prize still in its box over the park: given now, not shown over the table; a decoration's picture flies to its tile when the park shows again)
     if (via === 'park') this.coach.done('table');
     if (a && (a.asleep || a.removed)) a = null;
     if (this.mode === 'visit') this.closeVisit();

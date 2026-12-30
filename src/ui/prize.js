@@ -22,6 +22,7 @@ export class PrizeBox {
     this.game = game;
     this.cur = null; // { id, a, at, step: 'wait' | 'box' | 'open', root, given }
     this.toFly = null; // a decoration given at the table: its picture flies to the places tile once the park shows again
+    this.goneAt = null; // the game time the last box went (the table's finished picture looks on from there: Table._endTogether)
   }
 
   /** What shows now (tests): null, or { id, step }. */
@@ -61,11 +62,12 @@ export class PrizeBox {
     if (!cur || cur.step !== 'box') return false;
     cur.step = 'open'; cur.root.dataset.step = 'open';
     const pic = el('div', 'ppic');
-    const src = OUTFITS[cur.id] ? G.icons.outfit(cur.id) : G.icons.decor(cur.id);
-    if (src) pic.append(copy(src));
+    try { const src = OUTFITS[cur.id] ? G.icons.outfit(cur.id) : G.icons.decor(cur.id); if (src) pic.append(copy(src)); } catch (e) { console.warn('a prize not drawn', e); } // (the box opens all the same: no picture, never a box left on the board)
     cur.root.append(pic);
     G.audio.sfx('pop'); G.audio.sfx('star', { delay: 0.15 });
-    if (cur.a && !cur.a.removed && !cur.a.asleep) cur.a.play('cheer', true);
+    // (over the park the friend cheers; at the table its own end is playing, the sad after his win in full (the owner's
+    // play test 2), and the box does not cut it short)
+    if (G.mode !== 'table' && cur.a && !cur.a.removed && !cur.a.asleep) cur.a.play('cheer', true);
     G.after(PRIZE_SHOW, () => this._give(cur), this);
     return true;
   }
@@ -73,16 +75,16 @@ export class PrizeBox {
   /** The prize goes where it lives: a wearable onto the friend, a decoration to the places pocket. */
   _give(cur) {
     if (this.cur !== cur) return;
-    const G = this.game, wear = !!OUTFITS[cur.id];
+    const G = this.game, wear = !!OUTFITS[cur.id], root = cur.root;
+    // (the box goes first: whatever the giving does, nothing is left on the board waiting)
+    root.dataset.step = 'gone'; this.goneAt = G.time;
+    G.after(0.6, () => root.remove(), root); // (its own owner: a box after it must not keep this one on the screen)
+    this.cur = null;
     if (wear) this._wear(cur, true);
     else {
       cur.given = true;
-      if (G.mode === 'table') this.toFly = cur.id; else this._fly(cur.id, cur.root); // (the places tile shows in the park: from the table it flies there once the table closes)
+      if (G.mode === 'table') this.toFly = cur.id; else this._fly(cur.id, root); // (the places tile shows in the park: from the table it flies there once the table closes)
     }
-    cur.root.dataset.step = 'gone';
-    const root = cur.root;
-    G.after(0.6, () => root.remove(), root); // (its own owner: a box after it must not keep this one on the screen)
-    this.cur = null;
   }
 
   /**
@@ -90,15 +92,15 @@ export class PrizeBox {
    * pocket already (at the table its picture flies there once the park shows: parkAgain). Nothing is lost either way.
    * (At the table nothing else can cut it short: the menu, its faces and its games wait for the box, Table._afterPrize.)
    */
-  finish() {
+  finish(fly = false) {
     const cur = this.cur;
     if (!cur) return;
-    this.cur = null;
+    this.cur = null; this.goneAt = this.game.time;
     this.game.cancel(this);
     cur.root?.remove();
     if (cur.given) return;
     if (OUTFITS[cur.id]) this._wear(cur, false);
-    else { cur.given = true; if (this.game.mode === 'table') this.toFly = cur.id; else this.game.hud?.refreshNew?.(); }
+    else { cur.given = true; if (fly || this.game.mode === 'table') this.toFly = cur.id; this.game.hud?.refreshNew?.(); } // (fly: the table opens over it; its picture flies once the park shows again)
   }
 
   /**
@@ -107,7 +109,11 @@ export class PrizeBox {
    */
   parkAgain() {
     const cur = this.cur;
-    if (cur && !cur.given && OUTFITS[cur.id]) { this.cur = null; this.game.cancel(this); cur.root?.remove(); this._wear(cur, true); }
+    if (cur && !cur.given) {
+      this.cur = null; this.game.cancel(this); cur.root?.remove();
+      if (OUTFITS[cur.id]) this._wear(cur, true);
+      else { cur.given = true; this.toFly = cur.id; this.game.hud?.refreshNew?.(); } // (a decoration cut short by the ✕: its picture flies to the tile all the same, the review of #217)
+    }
     this.finish();
     const id = this.toFly;
     this.toFly = null;
@@ -129,7 +135,7 @@ export class PrizeBox {
     if (show) {
       G.fx.sparkle(a.bubbleAnchor(), 12, 0.6);
       G.audio.sfx('dress');
-      if (!a.asleep) { a.play('cheer', true); a.play('spin'); }
+      if (!a.asleep && G.mode !== 'table') { a.play('cheer', true); a.play('spin'); } // (at the table its own end plays on, and the menu after it: no spin over the menu)
     }
     G.persistSoon?.();
   }

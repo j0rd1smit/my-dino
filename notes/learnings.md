@@ -3163,6 +3163,14 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   the moment it runs: `npm run check` refuses `toSorted`, `toReversed`, `toSpliced`, an array's `with()` (Safari 16) and
   `groupBy` (Safari 17.4) in `src`.
 
+## A merge in a worktree committed a symlink (30 Dec 2026, the games' prizes)
+
+- **`node_modules/` in .gitignore does not ignore a symlink.** The worktrees get `tools/sim/node_modules` as a link to
+  the main checkout's, and `git add -A` in one committed it (mode 120000; the trailing slash matches only folders). A
+  checkout of that commit would have replaced the owner's real folder with a link to itself. The reviewer of the saves
+  found it, not a test. The pattern is `node_modules` now; still add files by name, and `git show --stat` a merge before
+  pushing.
+
 ## Three helpers' node suites at once ran the machine out of memory (30 Dec 2026)
 
 - One node test file (happy-dom and the whole game) takes 0.6–1.5 GB; `npm run test:node` runs 4 at a time. Three

@@ -99,7 +99,7 @@ if (ON(2)) {
   for (const seed of seeds(2)) {
     const H = await park(seed, { memory: PRIZE_AT - 1 }), { G } = H, T = G.table, S = G.save, a = dino(G, 1), r = { seed };
     const rw = spy(G, 'reward'), gx = spy(G, '_addXp'), stars0 = S.stars, before = a.data.outfit.neck ?? null;
-    r.played = memory(H);
+    r.played = memory(H); r.result = T.root?.dataset.result; const pl = spy(a, 'play');
     r.n = W(G, 'memory'); r.his = S.unlocked.includes('starmedal'); r.fresh = (S.fresh ?? []).includes('starmedal');
     const disk = stored(H); r.stored = !!disk?.unlocked?.includes('starmedal') && disk?.games?.well?.memory === PRIZE_AT; // (stored when decided)
     r.wait = G.prizeBox.state?.step; r.worn0 = a.data.outfit.neck ?? null;
@@ -110,6 +110,8 @@ if (ON(2)) {
     // (worn; the dress-up tile twinkles, new in there; the box gone)
     r.under = m.under; r.worn = a.data.outfit.neck; r.owned = G.outfitsOwned.includes('starmedal'); r.tile = G.hud.cats.dress.classList.contains('new'); r.gone = !G.hud.root.querySelector('.prizebox:not([data-step="gone"])');
     r.rewards = rw.calls.map((c) => c[1]).join(' '); r.stars = S.stars - stars0; rw.off();
+    // (its own end plays on: the box makes the friend neither cheer (over its sad, when he won) nor spin over the menu)
+    r.plays = [...new Set(pl.calls.map((c) => c[0]))].join(' '); pl.off();
     // (no growth of its own: every growth in the game and its prize's show is the game's own pay, one call in its reward)
     r.grew = gx.calls.length; gx.off();
     // a second ten (in a later visit: one a visit would hide it): nothing new
@@ -118,7 +120,7 @@ if (ON(2)) {
     const u0 = S.unlocked.length;
     r.again = memory(H); r.n2 = W(G, 'memory'); H.step(PRIZE_LAND + 0.5); r.box2 = G.prizeBox.state; r.u = S.unlocked.length - u0;
     r.ok = r.played && r.n === PRIZE_AT && r.his && r.fresh && r.stored && r.wait === 'wait' && r.worn0 === before && r.landed === 'box' && r.el && r.waits === 'box' && r.self === 'open' && r.pic
-      && m.ok && !r.under && r.worn === 'starmedal' && r.owned && r.tile && r.gone && r.rewards === 'game' && r.stars === 1 && r.grew === 1 && r.again && r.n2 === 2 * PRIZE_AT && !r.box2 && r.u === 0;
+      && m.ok && !r.under && r.worn === 'starmedal' && r.owned && r.tile && r.gone && r.rewards === 'game' && r.stars === 1 && r.grew === 1 && !/\bspin\b/.test(r.plays) && (r.result !== 'me' || !/\bcheer\b/.test(r.plays)) && r.again && r.n2 === 2 * PRIZE_AT && !r.box2 && r.u === 0;
     rows.push(r);
     // a reload keeps the count and the prize
     const H2 = await makeGame({ save: stored(H), seed, w: 1000, h: 640 });
@@ -172,10 +174,26 @@ if (ON(4)) {
     G.openTable(a, 'park'); await atMenu(H);
     r.fin = whois(H, true); G.hud.xPress(); H.step(0.3);
     r.f = { n: W(G, 'whois'), his: S.unlocked.includes('magnifier'), worn: a.data.outfit.eyes, mode: G.mode, el: !!G.hud.root.querySelector('.prizebox') };
-    r.ok = r.box === 'box' && r.x.mode === 'play' && r.x.worn === 'starmedal' && !r.x.el && !r.x.box && r.x.shown && r.fin && r.f.n === PRIZE_AT && r.f.his && r.f.worn === 'magnifier' && r.f.mode === 'play' && !r.f.el;
+    // a decoration (connect four's tower) whose box the ✕ cuts short, while it waits to land, as a box, open: its picture
+    // flies to the places tile once the park shows, once (the review of #217: it never flew)
+    r.deco = [];
+    for (const [step, t] of [['wait', 0.3], ['box', PRIZE_LAND + 0.3], ['open', PRIZE_LAND + 0.3]]) {
+      G.openTable(a, 'park'); await atMenu(H);
+      if (!S.unlocked.includes('fourtower')) S.unlocked.push('fourtower');
+      G.prizeBox.show('fourtower', a, 'table'); H.step(t); if (step === 'open') G.prizeBox.open();
+      const st = G.prizeBox.state?.step, fl = spy(G.hud, 'flyNew');
+      G.hud.xPress(); H.step(1.5);
+      r.deco.push({ step: st, mode: G.mode, flew: fl.calls.map((c) => c[0]).join(), box: G.prizeBox.state }); fl.off();
+    }
+    // the table opened over a decoration's box in the park (after hide and seek): given there, its flight when the park shows
+    G.prizeBox.show('fourtower', a, 'park'); H.step(PRIZE_LAND + 0.3); const pk = G.prizeBox.state?.step;
+    G.openTable(a, 'park'); await atMenu(H); const fl2 = spy(G.hud, 'flyNew'); G.closeTable(); H.step(1.5);
+    r.over = { pk, flew: fl2.calls.map((c) => c[0]).join() }; fl2.off();
+    r.ok = r.box === 'box' && r.x.mode === 'play' && r.x.worn === 'starmedal' && !r.x.el && !r.x.box && r.x.shown && r.fin && r.f.n === PRIZE_AT && r.f.his && r.f.worn === 'magnifier' && r.f.mode === 'play' && !r.f.el
+      && r.deco.map((d) => d.step).join() === 'wait,box,open' && r.deco.every((d) => d.mode === 'play' && d.flew === 'fourtower' && !d.box) && r.over.pk === 'box' && r.over.flew === 'fourtower';
     rows.push(r); H.close();
   }
-  check('cut short, nothing is lost: the ✕ while the box shows puts the medal on the friend at once; the ✕ during the finale of the tenth who is it counts it and puts the magnifying glass on',
+  check('cut short, nothing is lost: the ✕ while the box shows puts the medal on the friend at once; the ✕ during the finale of the tenth who is it counts it and puts the magnifying glass on; a decoration cut short (waiting, a box, open; the table opening over it) flies to its tile once the park shows',
     rows.every((x) => x.ok), show(rows));
 }
 
@@ -244,11 +262,31 @@ if (ON(6)) {
     r.park.open = G2.mode; r.park.after = !!G2.hud.root.querySelector('.prizebox'); r.park.state = G2.prizeBox.state; r.park.fly = G2.prizeBox.toFly;
     G2.closeTable(); H2.step(0.3); r.park.tile = G2.hud.cats.place?.classList.contains('new');
     r.ok &&= r.stored && r.table.id === 'fourtower' && r.table.owned && r.table.wait === 'fourtower' && r.table.flewAt === 0 && r.table.flew && r.table.after == null && r.table.tile
-      && r.park.id === 'puzzlerug' && r.park.el && r.park.open === 'table' && !r.park.after && !r.park.state && r.park.fly == null && r.park.tile;
+      && r.park.id === 'puzzlerug' && r.park.el && r.park.open === 'table' && !r.park.after && !r.park.state && r.park.fly === 'puzzlerug' && r.park.tile; // (its picture flies once the park shows again: the review of #217)
     rows.push(r); H2.close();
   }
-  check('the tenth hide and seek played well: the peekaboo bush is his, its box over the park once all are let go (it opens by itself), its picture flies to the places pocket, which twinkles; it is not put in the park by itself; a decoration won at the table is stored the moment it is decided and flies there once the table closes; a box over the park is given at once when he opens the table',
+  check('the tenth hide and seek played well: the peekaboo bush is his, its box over the park once all are let go (it opens by itself), its picture flies to the places pocket, which twinkles; it is not put in the park by itself; a decoration won at the table is stored the moment it is decided and flies there once the table closes; a box over the park is given at once when he opens the table (its picture flies when the park shows again)',
     rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 8. the finished picture
+// The jigsaw's finished picture stays a while after the game (`linger`, play test 3: "I want to look a little longer at
+// the image"): a prize's box over it does not use that time up. Once the box is gone the picture is there, untouched,
+// for its whole LINGER (5 s) before the menu (the review of #217: the box used it up, the menu came at once).
+if (ON(8)) {
+  const rows = [];
+  for (const seed of seeds(2)) {
+    const H = await park(seed, { jigsaw: PRIZE_AT }), { G } = H, T = G.table, r = { seed };
+    T.palmUntil = 0; T.start('jigsaw'); H.until(() => T.kind === 'jigsaw' && T.g && !T.busy, 10);
+    T.prize = G.wonGame('jigsaw'); r.id = T.prize;
+    T._endTogether(T.plugin, null, { star: false });
+    r.boxed = H.until(() => G.prizeBox.state?.step === 'box', 5);
+    H.until(() => !G.prizeBox.state, 20); const t0 = G.time;
+    r.menu = H.until(() => T.root?.dataset.phase === 'menu', 30); r.after = +(G.time - t0).toFixed(1);
+    r.ok = r.id === 'puzzlerug' && r.boxed && r.menu && r.after >= 4.5;
+    rows.push(r); H.close();
+  }
+  check('the jigsaw\'s finished picture under a prize\'s box: once the box is gone it stays its whole look (5 s untouched) before the menu', rows.every((x) => x.ok), show(rows));
 }
 
 // ---------------------------------------------------------------------------------------------------- 7. the decorations in the park
