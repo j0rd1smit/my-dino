@@ -979,7 +979,7 @@ export class Game {
     this.persist();
     this._updateMeter();
     if (P.kind === 'egg') this.rewards.startEgg(P.prop);
-    else this.rewards.startGift(P.id ?? this._nextUnlock(), P.prop);
+    else this.rewards.startGift(P.id ?? this._nextUnlock(), P.prop, { alone: auto });
   }
 
   rewardDone() {
@@ -2453,8 +2453,12 @@ export class Game {
       // a gift box left unopened for BOX_OPENS seconds of the park in play opens by itself (#206, the owner: "auto open if
       // unopened for 3m+"): a box that lands just before he puts the tablet down kept the dinosaurs' games back for as
       // long as he watched. Not a nest (its scene waits for him to choose an egg); never under his finger, at night, in
-      // a close-up, under a page: the minutes count only while the stage is free for it.
-      if (P.kind !== 'egg' && P.prop.landed && this.director.free('boxopens') && (P.wait = (P.wait ?? 0) + dt) > BOX_OPENS) { this.openPresent(true); }
+      // a close-up, under a page, with a pocket open, nobody watching for five minutes: the minutes count only while the
+      // stage is free for it. (Not in the save: a reload, a trip or the night starts the 3 minutes again: "3m+".)
+      if (P.kind !== 'egg' && P.prop.landed && this.director.free('boxopens') && (P.wait = (P.wait ?? 0) + dt) > BOX_OPENS) this.openPresent(true);
+    }
+    if (this.present) { // (again: a box that just opened is the scene's now, its landing and sparkle are not this block's, review of #206)
+      const P = this.present;
       const was = P.prop.landed;
       animateProp(P.prop, dt, this.time);
       if (!was && P.prop.landed) { this.audio.sfx('plop'); this.fx.puff(P.pos.clone().setY(0.1), 6); this.fx.stars(P.pos.clone().setY(1), 6); P.prop.wob = 1; }
