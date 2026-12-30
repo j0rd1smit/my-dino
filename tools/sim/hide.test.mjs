@@ -789,7 +789,9 @@ if (ON(9)) {
     // and lost beats "shows more" (#210's review): a turn in the dark, the round's re-placements used up, one that shows
     // far more than its record but only a sliver inside the edges is placed again, its record not just made what shows
     if (s.started) {
-      const g = P(G), open = g.hiders.filter((x) => !x.found), t = open[s.ti], redo0 = t.redo ?? 0;
+      const g = P(G), open = g.hiders.filter((x) => !x.found), t = open[s.ti];
+      for (const x of g.hiders) x.redo = 0; // (a turn starts its count afresh, as _resized does: the turn above may have used both)
+      const redo0 = 0;
       let n = 0;
       M.setMeasure((G2, o, w, probe, mask) => { const r = softMeasure(G2, o, w, probe, mask); return o === t.a.model.group && mask?.x0 === -0.94 && !n++ ? { ...r, vis: Math.round(r.total * 0.9), masked: 0 } : r; });
       // (the dark's own frames, as update() runs them but without the light: one placed a frame, else one measured again)
