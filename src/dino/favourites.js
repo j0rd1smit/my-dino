@@ -89,18 +89,20 @@ function passingOf(G, a, p) {
 }
 
 /**
- * Where the Dilophosaurus hops off the far end of its stones (dir: +1 along the row's own x): on along the row, else off to
- * either side; the first that is not in a nest or a gift box. null: nowhere free (#203, its review: the last hop landed
- * in a nest past the end).
+ * Where the Dilophosaurus hops off the far end of its stones (dir: +1 along the row's own x): on along the row, a longer
+ * hop, a little aside, or off to either side; not in a nest, a gift box or a trampoline (#203, its review: the last hop
+ * landed in a nest past the end), nor in a decoration where it can help it (#207). null: nowhere passing.
  */
 function stonesOff(G, a, it, dir) {
   const ax = axisOf(it), last = stoneAt(it, dir > 0 ? STONES.n - 1 : 0), side = new V3(ax.z, 0, -ax.x), on = STONES.gap + a.radius;
   const spots = [[on, 0], [on * 0.8, 0.6], [on * 0.8, -0.6], [on * 1.5, 0], [0, STONES.r + a.radius], [0, -(STONES.r + a.radius)]]
     .map(([f, l]) => G.world.clamp(last.clone().addScaledVector(ax, dir * f).addScaledVector(side, l), a.radius * 0.6));
   // (not in a decoration either, #207: a crowded park sent 18 of 37 hops into one. Every spot in one: the same spots moved
-  // out to the decoration's edge, a hop of another length, not onto the row. None of those either: the first that is
-  // passing all the same, and it is pushed out of the decoration)
+  // out to the decoration's edge, a hop of another length. Best clear of them and a real hop away from the row (the
+  // fence pulls spots in, sometimes back between the stones: its review); else within reach of one's edge; none of those
+  // either: the first that is passing all the same, and it is pushed out of the decoration)
   const ok = (q) => passingOf(G, a, q) && !inDecor(G, a, it, q, 0.1);
+  const good = (q) => passingOf(G, a, q) && !inDecor(G, a, it, q) && q.distanceTo(last) > 0.5 && offRow(q);
   const edge = (q) => {
     const p = q.clone();
     for (let i = 0; i < 3; i++) {
@@ -112,8 +114,8 @@ function stonesOff(G, a, it, dir) {
     return G.world.clamp(p, a.radius * 0.6);
   };
   const offRow = (q) => q.distanceTo(last) < 2.4 && Array.from({ length: STONES.n }, (_, i) => stoneAt(it, i)).every((s) => s.distanceTo(q) > STONES.r + a.radius * 0.5);
-  const free = spots.find(ok) ?? spots.map(edge).find((q) => ok(q) && offRow(q));
-  return free ?? spots.find((q) => passingOf(G, a, q)) ?? null;
+  const moved = spots.map(edge);
+  return spots.find(good) ?? moved.find(good) ?? spots.find(ok) ?? moved.find((q) => ok(q) && offRow(q)) ?? spots.find((q) => passingOf(G, a, q)) ?? null;
 }
 
 /** A solid decoration (not it) stands on p: the dinosaur cannot stand there (#207). slack: an edge it still reaches (a walk
@@ -703,16 +705,20 @@ const ACTS = {
       const ok = ends.filter((x) => passingOf(G, a, x.q) && stonesOff(G, a, it, -x.sd));
       // (a decoration standing on the spot, #207: a crowded park's ring puts the neighbours at the row's ends, and it walked
       // into one and gave up after 16 s. A step further back, or a little to a side (a longer first hop), at the nearer end,
-      // then the other. Nowhere free of decorations: no visit now (it could only push at the tree and give up; when he
-      // moves one, it goes. Unlike standBeside's sides, which it reaches pushed a little aside)
-      for (const x of ok) {
-        const first = stoneAt(it, x.sd < 0 ? 0 : STONES.n - 1);
-        for (const [f, l] of [[back, 0], [back + 0.35, 0], [back * 0.9, 0.5], [back * 0.9, -0.5], [back + 0.7, 0]]) {
-          const q = G.world.clamp(first.clone().addScaledVector(ax, x.sd * f).addScaledVector(side, l), a.radius * 0.6);
-          if (q.distanceTo(first) > back * 0.7 && passingOf(G, a, q) && !inDecor(G, a, it, q, 0.1)) { x.q = q; x.free = true; break; }
+      // then the other. Best clear of them and in front of the end (the fence pulls spots in, sometimes beside the end
+      // stone, and the first leap went sideways: the review), else within reach of one's edge, any side. Nowhere: no visit
+      // now (it could only push at the tree and give up; when he moves one, it goes. Unlike standBeside's sides, which it
+      // reaches pushed a little aside)
+      const starts = (x) => { const first = stoneAt(it, x.sd < 0 ? 0 : STONES.n - 1); return [[back, 0], [back + 0.35, 0], [back * 0.9, 0.5], [back * 0.9, -0.5], [back + 0.7, 0]].map(([f, l]) => ({ first, q: G.world.clamp(first.clone().addScaledVector(ax, x.sd * f).addScaledVector(side, l), a.radius * 0.6) })); };
+      const front = ({ first, q }) => (q.x - first.x) * ax.x + (q.z - first.z) * ax.z;
+      let e = null;
+      for (const strict of [true, false]) {
+        for (const x of ok) {
+          const s0 = starts(x).find((c) => passingOf(G, a, c.q) && (strict ? front(c) * x.sd > back * 0.5 && !inDecor(G, a, it, c.q) : c.q.distanceTo(c.first) > back * 0.7 && !inDecor(G, a, it, c.q, 0.1)));
+          if (s0) { e = x; x.q = s0.q; break; }
         }
+        if (e) break;
       }
-      const e = ok.find((x) => x.free);
       if (!e) return null;
       F.dir = -e.sd; // (+1: it hops along the row's own x)
       F.face = Math.atan2(ax.x * F.dir, ax.z * F.dir);
