@@ -2775,3 +2775,22 @@ Also from the sights' port: **a setup that changes the save (places unlocked, a 
 clock**, whose quiet minutes then hold the next sight back for four minutes. In the browser the page had run a few
 frames between the setup and the check; in node nothing ran, so "not before its time" passed only because of the quiet
 window. Step a second or two after such a setup before reading a "nothing came yet".
+
+## First-time hands and random tapping in the games alone (#194, #195, #196; 30 Dec 2026)
+
+- **A random tapper at a toddler's pace slips past the table's own signs.** At 1–2 taps a second in a game where it is
+  always his turn (spot the difference), only the hit rate at chance holds: no taps "early" (it is never not his turn),
+  none "fast" after a cue, and 1–2 a second is under the rate sign's 3. Such a game needs a sign of its own, from what
+  only it can see: spot the difference counts darts (a miss soon after his last tap and far from it). Measure it against
+  children who look (calm, quick, one who pats one spot, one who guesses a few seconds apart) before picking the
+  threshold: patting one spot fast is not darting, and fast but right is not random.
+- **A hand test must read the coach's log before the moment it opens.** The coach can show in the same frame the turn
+  opens (the stones' boxes were set in an earlier turn), so a count taken after `his()` returned missed it. And the
+  song's log rounds times to 0.01 s: compare with `t0 - 0.01`.
+- **A first-time lesson must not end the game before it is learned.** The song's three misses ended a first-timer's game
+  in about 20 s, before he had seen the hand twice: wrong notes before his first copied tune are tries (the same replay,
+  no ending, not counted for his level). A lesson's skill is counted from what he does himself (a tune copied, a
+  difference found), so a child who never needs the hand learns it all the same and never sees it.
+- **A hand that gives the answer away is help.** Spot the difference's hand taps a difference, so a show counts as the
+  table's hint (of the idle kind, never a sign of struggling): that game does not move him up. The song's hand only shows
+  where to start, so it is not counted (as who is it's dig).
