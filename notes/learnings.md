@@ -3187,6 +3187,14 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   of heap, then the abort above. `makeGame(...).close()` lets one go (the window's timers stop; never use that game
   after it); level-rule's `labTable` closes the game before. A file that makes many games one after another does the
   same; a file that holds two at once (two devices and a link) closes each when it is done with both.
+- **…and `await` it: node 24 lets the page go only on a turn of its own** (30 Dec 2026, the full CI run after the
+  close() fix still ran out of heap). A closed happy-dom page is let go once node's event loop reaches a timer; level-rule
+  made its next game at once and stepped it synchronously, so it never did. Node 22 (this container's `node`) freed the
+  games anyway and the file peaked at 806 MB at SEEDS=10; node 24 (CI's `/usr/local/bin/node` on ubuntu-latest) kept
+  every one, 8 MB a game (100 games: 863 MB). `close()` is async now and waits for that turn. **Measure memory on CI's
+  node**: `npm pack node-linux-x64@24` in the scratchpad (from the package registry; never in the repo) gives a node 24
+  binary; `--expose-gc` and `gc(); process.memoryUsage().heapUsed` after each game shows a leak in a minute. A file
+  that passes here can still die on CI, where the heap limit is also lower (about 4 GB against 8.6 GB here).
 
 ## The opponents at the table and his rung: what the checks taught (#189 step 4, 30 Dec 2026)
 
