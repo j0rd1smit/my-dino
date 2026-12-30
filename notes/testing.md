@@ -219,7 +219,8 @@ first session).
     were equivalent and came out of the code: `sig.done &&` (`star` implies it), `Table.seat`/`start` finishing the box
     (the menu waits for it), hide and seek's own night branch (`Game.setNight` covers it). The browser keeps one step
     (`tools/smoke-games.mjs`, phone and tablet): the box on the board and a **real** click on it; it found that the box
-    could not be tapped at all (below, learnings).
+    could not be tapped at all (below, learnings). The games section with it: 44 checks in 294 s locally (the new step 4
+    to 7 s); the node suite with the new file: 78 files, 890 checks, 1120 s with `JOBS=2`.
   - The pointing hand (29 Dec 2026): `tools/sim/coach.test.mjs` (16 checks), `coach-feed.test.mjs` (10) and
     `coach-screens.test.mjs` (21), each check failing on a mutant of its rule (48 mutants, none survived) and passing
     on 10 seeds (about 11 s in `run.mjs` at 3 seeds). `tools/smoke-coach.mjs` went from 492 to 185 lines and from 44 to
