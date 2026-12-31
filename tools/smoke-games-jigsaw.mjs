@@ -95,8 +95,9 @@ export async function steps({ browser, base, check, labPage }) {
       await pg.state(`(game.table._leaveGame(), game.table.showMenu(), 1)`);
     }
     // (#189: the highest 5 × 5 rung below 11 is 10, the empty frame with the picture to copy beside it, drawn on the board
-    // where the page puts it: off the frame, under no loose piece, at least 72 px)
-    if (name === 'phone') { const q = screens.at(-1); check('games lab · jigsaw: on a phone the 6 × 6 puzzle (rung 11) is cut smaller (pieces at least 44 px), and played and scored as the highest rung of that size below it (5 × 5: rung 10: the empty frame, the picture to copy drawn beside it)', q.want === 6 && q.side === 5 && q.p >= 44 && q.rung.t === 10 && q.rung.g === 10 && q.rung.ghost === 0 && q.ref.ok && !pg.errs.length, JSON.stringify({ s: q, page: pg.errs })); }
+    // where the page puts it: off the frame, under no loose piece, at least 72 px. The game before on this screen set its
+    // top, skill.top, so rung 11 is not dealt here: the table deals 10 itself; node checks the cut on a screen's first game)
+    if (name === 'phone') { const q = screens.at(-1); check('games lab · jigsaw: on a phone his rung 11 (6 × 6) plays as the highest rung that fits (pieces at least 44 px): 5 × 5, rung 10, the empty frame with the picture to copy drawn beside it', q.want === 5 && q.side === 5 && q.p >= 44 && q.rung.t === 10 && q.rung.g === 10 && q.rung.ghost === 0 && q.ref.ok && !pg.errs.length, JSON.stringify({ s: q, page: pg.errs })); }
     await pg.ctx.close();
   }
   check('games lab · jigsaw: on a phone, a tablet and an upright tablet, at 16 and 36 pieces, every loose piece starts on the board, off the frame and on none of the others, none under 44 px',
