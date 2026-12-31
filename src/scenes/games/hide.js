@@ -22,7 +22,7 @@
 import * as THREE from '../../three.js';
 import { t } from '../../engine/i18n.js';
 import * as SK from '../../dino/skill.js';
-import { SHOW, RUNGS, LADDER_V, OLD_TO_NEW, INNER, PX_MIN, viewDir, ndc, xRect, bodyBox, covered, boxSpot, makeProp, measure, headShows, placeBehind, gatherSpots } from './hide-spots.js';
+import { SHOW, RUNGS, LADDER_V, OLD_TO_NEW, INNER, PX_MIN, viewDir, ndc, xRect, underX, bodyBox, covered, boxSpot, makeProp, measure, headShows, placeBehind, gatherSpots } from './hide-spots.js';
 // (the spots' and the measuring's exports, also from here: the node tests and tools/hide-spike.mjs import them as hide.js's)
 export { xRect, stripRect, inStrip, bodyBox, covered, sceneSpots, parkSpots, makeProp, propSpots, measure, setMeasure, headShows, placeBehind, gatherSpots } from './hide-spots.js';
 
@@ -470,7 +470,7 @@ export class HideSeek {
 
   /**
    * Risen to `top` as the peeks play it (emotes.js peekEmote): its head turned up to him (actor._look), its tail wagging
-   * and, in the long peek, an arm waving or a head nodding, sampled over a whole swing: does any corner of it (measured
+   * and, in the long peek, an arm waving or a head nodding, sampled over a whole swing: does its outline on the screen (measured
    * as posed: bodyBox) reach under the ✕? Leaves in `_reach` the highest its box came (metres; 0 when nothing was measured).
    */
   _peekUnderX(a, top) {
@@ -491,10 +491,12 @@ export class HideSeek {
       for (let j = 0; j < 8 && !under; j++) { // (over the slowest swing: a grown-up's wag, 6 rad/s; the nod 9, the arm 10)
         m.time = t0 + (j * TAU) / 6 / 8; m.update(0); m.group.updateMatrixWorld(true);
         const box = bodyBox(m.group); this._reach = Math.max(this._reach, box.max.y);
-        for (let i = 0; i < 8 && !under; i++) {
+        let right = -Infinity, up = -Infinity;
+        for (let i = 0; i < 8; i++) {
           const v = ndc(G, i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
-          if (v.z < 1 && v.x > x.x0 && v.y > x.y0) under = true;
+          if (v.z < 1) { right = Math.max(right, v.x); up = Math.max(up, v.y); }
         }
+        if (underX(x, right, up)) under = true; // (its outline on the screen, not a corner: hide-spots.js underX)
       }
     }
     m.time = t0;

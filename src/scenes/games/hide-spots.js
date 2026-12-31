@@ -57,6 +57,13 @@ export function viewDir(G, p) {
   return { x: dx / l, z: dz / l };
 }
 
+/**
+ * Does a box's picture (the right and top of its corners on the screen) reach the ✕'s corner? Its outline, not one corner:
+ * a turned box can reach under the full-screen button with no single corner there, the right-most corner low and the
+ * top-most one to the left (the nightly of 31 Dec 2026: a T. rex's peek, under the button on a phone).
+ */
+export const underX = (x, right, top) => !!x && right > x.x0 && top > x.y0;
+
 /** Where a point lands on the screen (NDC, -1…1). */
 export function ndc(G, x, y, z) { return new V3(x, y, z).project(G.camera); }
 
@@ -127,9 +134,9 @@ export function covered(G, a) {
   for (let i = 0; i < 8; i++) {
     const v = ndc(G, i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
     mx += v.x; n++;
-    if (x && v.x > x.x0 && v.y > x.y0 && v.z < 1) under = true;
     if (v.z < 1) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
   }
+  if (underX(x, x1, y1)) under = true;
   if (st && x1 > x0 && y1 > y0 && x1 > st.x0 && x0 < st.x1 && y1 > st.y0) { // (its box reaches the strip: what of it shows there, in pixels)
     if (inStrip(st, a.model.boneWorld('head', new V3()).project(G.camera))) under = true;
     else { const r = measure(G, a.model.group, 128, null, st); if (r.vis && r.masked > 0.1 * r.vis) under = true; } // (re-review: a box a quarter under it could show mostly there)

@@ -892,8 +892,33 @@ if (ON(8)) {
     under = { covered: M.covered(G, a), up, mx: +b2.mx.toFixed(2), x1: +b2.x1.toFixed(2), y1: +b2.y1.toFixed(2) };
     a.pos.copy(keep); a.heading = hd; a.hopY = 0; a._place();
   }
-  check('hide and seek in node: the ✕ has the place css/style.css gives it (no layout here), and one standing in that corner is under it (review: "nobody under the ✕" checked nothing in node)',
-    !!xr && Math.abs(xr.x0 - want.x0) < 1e-6 && Math.abs(xr.y0 - want.y0) < 1e-6 && under?.covered === true && Math.abs(under.mx) < 0.92 && under.x1 > xr.x0 && under.y1 > xr.y0, { xr, want, full, under });
+  // (its outline, not a corner: on a phone with the full-screen button (the ✕'s zone taller), a box near that corner can
+  // reach under it with no single corner there, its right-most corner low and near, its top-most far and to the left (a
+  // peek under the full-screen button: the nightly of 31 Dec 2026). Every such pose is under it for the game too.)
+  const sweep = { outline: 0, noCorner: 0, missed: [] };
+  {
+    const HP = await park({ seed: 1, w: 844, h: 390 }), GP = HP.G;
+    GP.hud.fullBtn.hidden = false;
+    const xp = M.xRect(GP), a = GP.actors[0], C = GP.camera, keep = a.pos.clone(), hd = a.heading, t = Math.tan(THREE.MathUtils.degToRad(C.fov / 2));
+    for (const d of [6, 9, 12, 16, 22]) for (const sx of [0.55, 0.7, 0.85, 1]) for (const k of [0, 2, 4, 6]) for (let up = 0; up < 24; up += 0.5) {
+      const q = C.localToWorld(new V3(t * C.aspect * sx * d, 0, -d)); q.y = 0;
+      a.pos.copy(q); a.heading = (k / 8) * Math.PI * 2; a.hopY = up; a._place(); a.model.group.updateMatrixWorld(true);
+      const bb = freshBox(a.model.group), vs = [];
+      for (let i = 0; i < 8; i++) vs.push(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).project(C));
+      const front = vs.filter((v) => v.z < 1);
+      if (!front.length || !(Math.max(...front.map((v) => v.x)) > xp.x0 && Math.max(...front.map((v) => v.y)) > xp.y0)) continue;
+      sweep.outline++;
+      if (front.some((v) => v.x > xp.x0 && v.y > xp.y0)) continue;
+      sweep.noCorner++;
+      if (!M.covered(GP, a)) sweep.missed.push({ d, sx, k, up });
+    }
+    sweep.nMissed = sweep.missed.length; sweep.missed = sweep.missed.slice(0, 4);
+    a.pos.copy(keep); a.heading = hd; a.hopY = 0; a._place();
+    await HP.close?.();
+  }
+  check('hide and seek in node: the ✕ has the place css/style.css gives it (no layout here), and one standing in that corner is under it (review: "nobody under the ✕" checked nothing in node); so is every pose whose outline on the screen reaches there with no single corner in it',
+    !!xr && Math.abs(xr.x0 - want.x0) < 1e-6 && Math.abs(xr.y0 - want.y0) < 1e-6 && under?.covered === true && Math.abs(under.mx) < 0.92 && under.x1 > xr.x0 && under.y1 > xr.y0
+      && sweep.noCorner > 0 && sweep.nMissed === 0, { xr, want, full, under, sweep });
 
   // (b) the hints go to one whose peek he can see, and a peek he cannot see is no hint
   const open = g.hiders.filter((h) => !h.found && h.place);

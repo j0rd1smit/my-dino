@@ -3491,3 +3491,10 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   to run out is a cost, not a check.
 - **A test-side copy of the drawing can be made exactly faster.** lib-hide's soft measure keeps a depth buffer keyed on
   every number its pixels depend on, and `SOFT_CHECK=1` draws every picture the old way too and fails on any difference.
+- **"Is a box under that corner?" is a question about its outline, not its corners.** hide and seek asked whether any
+  of a hider's eight projected box corners lay right of and above the ✕'s corner. A box seen from above can reach there
+  with its right-most corner low and near and its top-most corner far and to the left: no corner inside, the box
+  overlapping. The browser step measured the outline and failed now and then (the nightly of 31 Dec 2026, a peek under
+  the full-screen button on a phone). A node sweep over positions and turns found 34 such poses that the corner rule
+  missed (`hide.test.mjs` part 8). A step that passes alone and fails in the full run is often a real rule caught at an
+  unlucky angle, not noise.
