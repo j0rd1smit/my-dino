@@ -407,8 +407,18 @@ part('slide', (P) => {
   // (c) caught and dropped on the frame again at once: its new slide is not cut short by the end of the first one
   J.fresh();
   J.dragSlot(0, 3); step(0.1);
-  T.palmUntil = 0; J.dragSlot(0, 3); // (down on it mid-slide, back onto piece 3's place)
-  const again = { sliding: !!J.g().pieces[0].sliding };
+  // (down on it mid-slide, back onto piece 3's place: the finger where the piece's middle comes on that place. Caught
+  // mid-slide, the piece is held where it is drawn, not where its slide ends (J.mid), so the finger is that far from it:
+  // dragSlot's finger dropped it up and left by that, on seed 7 within its own snap (58.2 px of 58.5), and it went in)
+  const again = {};
+  {
+    const x = J.g().pieces[0], [ox, oy] = J.page(0, 0), [mx, my] = J.page(...J.mid(0)), [hx, hy] = J.home(3), p = J.p();
+    T.palmUntil = 0; J.pe('pointerdown', x.el, mx, my, 7);
+    const D = J.g().drag; again.took = D?.x === x;
+    if (again.took) { const fx = ox + hx - p / 2 + D.dx, fy = oy + hy - p / 2 + D.dy; P.clock.t += 40; J.pe('pointermove', x.el, fx, fy, 7); P.clock.t += 40; J.pe('pointerup', x.el, fx, fy, 7); }
+    again.placed = x.placed;
+  }
+  again.sliding = !!J.g().pieces[0].sliding;
   step(0.28); again.still = !!J.g().pieces[0].sliding; // (0.38 s after the first slide began: it would have ended at 0.35)
   step(0.3); again.end = !J.g().pieces[0].sliding;
   // (d) only tapped while it slides off the frame: it goes on to where it was going (not left half on the frame), no mistake
@@ -419,7 +429,7 @@ part('slide', (P) => {
   step(0.5);
   const tapped = { at: [r2(x0.x - end[0]), r2(x0.y - end[1])], miss: J.g().sig.miss - miss, stopped: !x0.sliding };
   const good = (c) => c.sliding && c.took && c.k > 0.05 && c.k < 0.95 && c.placed && !c.sl;
-  return { slide: { ok: good(frame) && good(walk) && again.sliding && again.still && again.end && tapped.at[0] === 0 && tapped.at[1] === 0 && !tapped.miss && tapped.stopped, frame, walk, again, tapped } };
+  return { slide: { ok: good(frame) && good(walk) && again.took && !again.placed && again.sliding && again.still && again.end && tapped.at[0] === 0 && tapped.at[1] === 0 && !tapped.miss && tapped.stopped, frame, walk, again, tapped } };
 });
 
 // (#191) the hand comes again: 8 s after the first one went, if he has not dragged a piece; once a piece went in, 8 s after it

@@ -3446,3 +3446,9 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **A mutant run must not use `git checkout` on a file with uncommitted work.** Restoring the file after a mutant
   restored it to the last commit and threw the fix away; the next mutant then "failed" on the old code. Commit the fix
   first, or restore from a copy.
+- **A test that grabs something moving must aim from where the game holds it.** The jigsaw's "caught mid-slide, dropped
+  on the frame again" step put its finger on the end of the slide (`J.mid`: the game keeps a sliding piece's end there)
+  and moved it to the other place's middle; the game holds a caught piece where it is drawn, so the piece landed a
+  quarter-slide away from the finger, and on seed 7 inside its own snap (58.2 px of 58.5): it went in, and the full run's
+  ten seeds failed (31 Dec 2026; one seed hid it, and it predated #189 step 6). Aim with the held offset (`drag.dx`), as
+  `catchIt` does.
