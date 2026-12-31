@@ -577,18 +577,22 @@ if (on('slip')) {
     {
       let H = await song(seed, sure(3));
       if (!H) { rows.push({ seed, how: 'kind', ok: false, missing: 'table' }); continue; }
+      const kLv0 = lvOf(H.G, 'song').lv;
       copy(H); miss(H); miss(H); miss(H);
       H.until(() => phase(H.T) === 'menu', 30);
       const k = H.T.lastSig, rec = JSON.parse(JSON.stringify(lvOf(H.G, 'song')));
+      // (the kind end is a struggle (the review of #189 step 6): his level goes down and the next game would come a rung
+      // lower; the claim here is its quit sign, so the next game is put at the same rung, his record otherwise as it was)
+      const kLv = rec.lv; Object.assign(rec, { lv: k?.rung, last: k?.rung, fall: false, ys: [] });
       H = await song(seed + 10, rec);
       if (!H) { rows.push({ seed, how: 'kind', ok: false, missing: 'table' }); continue; }
       copy(H); copy(H); miss(H); H.step(2); H.G.hud.xPress();
       const s = H.T.lastSig, lv = lvOf(H.G, 'song').lv;
-      row({ seed, how: 'kind', kind: { done: k?.done, how: k?.how, quit: k?.quit, err: k?.err, rung: k?.rung }, recQuit: rec.quit, next: { how: s?.how, rung: s?.rung, quitBefore: s?.quitBefore, progress: r2(s?.progress), err: s?.err }, lv0: rec.lv, lv },
-        [k?.done, k?.quit, k?.err === 3, s?.rung === k?.rung, s?.quit, s?.err === 1, r2(s?.progress) === 0.67], rec.quit == null && !s.quitBefore && s.how === 'tired' && lv === rec.lv);
+      row({ seed, how: 'kind', kind: { done: k?.done, how: k?.how, quit: k?.quit, err: k?.err, rung: k?.rung, lv: [kLv0, kLv] }, recQuit: rec.quit, next: { how: s?.how, rung: s?.rung, quitBefore: s?.quitBefore, progress: r2(s?.progress), err: s?.err }, lv0: rec.lv, lv },
+        [k?.done, k?.quit, k?.err === 3, s?.rung === k?.rung, s?.quit, s?.err === 1, r2(s?.progress) === 0.67], k?.how === 'struggled' && kLv < kLv0 && rec.quit == null && !s.quitBefore && s.how === 'tired' && lv === rec.lv);
     }
   }
-  check('not doing well, in the real games (the reviews of 537a271 and 858cfa6): spot the difference at rung 3, one found and one or two puffs, the ✕: bored; none found and two puffs: struggled; one puff his only step after 11 s: the wrong game. Copy the song at rung 3: a right note and one miss in the first tune: bored, two: struggled; two misses in the second tune: bored; its kind end (the third miss) sets no quit sign, so a good game after it at the same rung with one slip at two thirds is tired',
+  check('not doing well, in the real games (the reviews of 537a271 and 858cfa6): spot the difference at rung 3, one found and one or two puffs, the ✕: bored; none found and two puffs: struggled; one puff his only step after 11 s: the wrong game. Copy the song at rung 3: a right note and one miss in the first tune: bored, two: struggled; two misses in the second tune: bored; its kind end (the third miss) is a struggle (his level down: the review of #189 step 6) and sets no quit sign, so a good game after it at the same rung with one slip at two thirds is tired',
     rows.every((r) => r.ok), show(rows));
 }
 if (on('song')) {

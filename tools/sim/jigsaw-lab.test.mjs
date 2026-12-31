@@ -876,11 +876,18 @@ if (ON('turnlevel')) {
       play(false); J.placeAll(); r.end2 = until(() => T.state.phase === 'end', 5);
       r.lv2 = rec().lv; r.y2 = T.state.lastSig?.y;
       J.start(); r.r3 = T.g.rung; r.top3 = H_top(P);
-      r.ok = r.r1 === 10 && r.top1 === 4 && r.end1 && r.lv1 >= 10 && r.r2 === 4 && r.cut2 && r.end2 && r.y2 > 0 && r.lv2 >= r.lv1 - 1e-3 && r.r3 === 10;
+      // (and the game's own cut: a page opened upright, nothing known of the screen yet: his rung is dealt, the board's
+      // first layout cuts it, and played well it leaves his level and sureness as they were)
+      T._leaveGame(); step(0.2); resize(P, 360, 740); step(0.5); P.JM._fits(null);
+      const sd4 = rec().sd; J.start(); r.r4 = T.g.rung; r.cut4 = !!T.cut;
+      play(false); J.placeAll(); r.end4 = until(() => T.state.phase === 'end', 5);
+      r.lv4 = rec().lv; r.sd4 = [sd4, rec().sd];
+      r.ok = r.r1 === 10 && r.top1 === 4 && r.end1 && r.lv1 >= 10 && r.r2 === 4 && r.cut2 && r.end2 && r.y2 > 0 && r.lv2 >= r.lv1 - 1e-3 && r.r3 === 10
+        && r.r4 < 10 && r.cut4 && r.end4 && r.lv4 >= r.lv1 - 1e-3 && r.sd4[0] === r.sd4[1];
     } catch (e) { r.missing = String(e?.stack ?? e).split('\n').slice(0, 2).join(' | '); }
     rows.push(r);
   }
-  check('jigsaw: a phone turned upright mid-game keeps his level (a rung-10 game finished upright leaves it at 10 or more, not 4.49); a game the screen cut smaller, played well, does not move him down, and the next plays his rung again',
+  check('jigsaw: a phone turned upright mid-game keeps his level (a rung-10 game finished upright leaves it at 10 or more, not 4.49); a game the screen cut smaller (dealt on its top, or cut by the board\'s first layout), played well, does not move him down nor change his sureness, and the next plays his rung again',
     rows.length === nS && rows.every((x) => x.ok), rows.filter((x) => !x.ok));
 }
 function H_top(P) { return P.JM.skill.top; }

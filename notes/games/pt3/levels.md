@@ -801,6 +801,22 @@ Each step is node-tested before it touches the table. **Steps 1–3 are built** 
      function of the rung now: six of the rung's seconds a piece, at least 45 s (66 s at 12, 96 s at 14; 45 s up to 9).
    - Small: an older record with no level starts at `start` without mapping it again; save-compat checks each table has
      one entry per rung of its older ladder.
+
+   **A second fresh reviewer went over those fixes** (31 Dec 2026; fixed too):
+   - *A cut game moves him only down, and only when it went badly.* Blocking every move down held a child on a rung
+     too hard for him (a phone topped at 8, his level 9.3, slow with a hint: 9.3 for good); a cut game with y < 0 now
+     moves him down as any game. It sets no cap (a tired 9-piece game capped a level-10 player at 4 for three days, on a
+     tablet too, and each capped game dragged his level down) and leaves his sureness, last scores and gallop (two
+     trivially clean cut games armed the gallop and made the next full game count three times as much).
+   - *The first game after a ladder grew is the old pick's.* His level and last rung mapped each on its own dealt
+     another game whenever his level did not round to his last rung: 3.4 after an explore of rung 4 dealt new 8 (old 3
+     is new 6). `clean` now works out the rung the old ladder's pick would deal next (his level within a rung of his last
+     game, the gallop, the free fall, the cap) and sets his last rung so the new pick deals where that rung went.
+     `save-compat.mjs` goes through `pick` for every old level a tenth apart, last rungs up to 2 away, runs 0–2, the free
+     fall and a cap.
+   - The jigsaw's stuck time never gets shorter up the ladder (rung 10's empty frame takes longer a piece than rung
+     11's outlines: 54 s at both), and any rung value is safe; taps along the song's run up are left out of its mash
+     sign (tapping each lit stone once never reaches it, so this is a guard, checked on the sign itself).
    - For the owner (on #189): the floors' random-tap pay (the song's 3 stones pay a slow random tapper about 1 game in
      18 once he knows the song, 1 in 8 while he learns it, against 1 in 60 and 1 in 25 at 4 stones: a rules model of
      200 000 games; the same question as #222); who is it's floor of 2 pictures pays at most 1 wrong pick and no quick

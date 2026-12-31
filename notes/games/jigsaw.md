@@ -66,8 +66,8 @@ of the plan in `README.md`).
 - **Stuck** (owner: "45 s and no action"): **the table's progress clock** (`skill.stuck: 45`: active seconds since the
   last `T.right()`, also while he moves pieces about; it replaced the jigsaw's own 45 s clock in wave 2, which did the
   same in game time; since the review of #189 step 6 a function of the rung: six of the rung's own seconds a piece, at
-  least 45 s, so 45 s up to rung 9 and 54, 66 and 96 s at rungs 10, 12 and 14, where a grown-up hunting for one piece of
-  49 or 64 was helped in about half and nearly all of his games). At **45 s** the piece that fits best (next to pieces already in, else a
+  least 45 s and never shorter than a rung below, so 45 s up to rung 9, 54 s at 10 and 11, 66, 80 and 96 s at 12–14,
+  where a grown-up hunting for one piece of 49 or 64 was helped in about half and nearly all of his games). At **45 s** the piece that fits best (next to pieces already in, else a
   corner or the border) wiggles, its place in the frame glows (its own shape, gold, pulsing, until it is in) and the
   friend peeks at it. **25 s later** the friend's footprints walk from the piece towards its place and the piece slides
   most of the way (to 0.6 of a piece from its place, never in: he does the last bit); again every 25 s. Once walked, any
@@ -140,9 +140,9 @@ The rungs (`RUNGS`, a list of objects since #189: `side`, `knobs`, `ghost`, `lin
   one (520 × 300) at 7, 4 × 4 with the outlines (4 × 4 with the picture beside it does not fit there: the board plays
   the highest rung at or below his that fits, not the next size down); tablets (776 × 779, 1000 × 640) reach 8 × 8 at
   49 px. The screen's top caps only the rung dealt, never his level (the review of #189 step 6: a phone turned upright
-  mid-game clamped a rung-10 record to 4.49 for good): `skill.max` is the ladder's own top and clamps the record, a game
-  the screen cut smaller (`sig.cut`) never moves him down unless it was a struggle there too, and his last rung stays
-  the one his level gave (`jigsaw-lab.test.mjs` part `turnlevel`).
+  mid-game clamped a rung-10 record to 4.49 for good): `skill.max` is the ladder's own top and clamps the record; a game
+  the screen cut smaller (`sig.cut`) moves him down only when it went badly, sets no cap and leaves his sureness, scores
+  and gallop; his last rung stays the one his level gave (`jigsaw-lab.test.mjs` part `turnlevel`, `tools/skill-sim.mjs`).
 - Time: n·(3 + 0.12 n) s, ×1.15 with the faint ghost, ×1.3 with none, ×1.5 with an empty frame (#189). Mistakes
   (`T.wrong()`): a drop on the frame away from its place (a drop on the table is just putting it down); E = 1 + n/2, ×1.5
   in an empty frame, where a place is found by trying. `T.right()` a piece in, `T.hint()` the walk (the table counts its own

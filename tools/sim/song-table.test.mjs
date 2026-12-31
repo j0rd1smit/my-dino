@@ -554,12 +554,33 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
       return { n: T.g?.stones.length, listen: T.g?.listen, seen: seen.map((x) => x.i), afterTune: tune ? seen.filter((x) => x.t >= tune.t - 0.01).length : null, run: !!run, tune: !!tune, t0 };
     };
     r.top = lit(13); r.below = lit(12);
+    // (a grown-up who taps along the run up, each lit stone, before every tune, then copies the tune: no mashing, his
+    // star; the run's taps are not his turn, and 27 of them were the game's own "mash" sign: the review of the fixes, 5)
+    {
+      startAt(H, 13); const stars0 = G.save.stars;
+      for (let k = 0; k < 3 && phase(T) !== 'end'; k++) {
+        const n0 = T.g.playN;
+        H.until(() => T.g?.log.some((e) => e.k === 'run' && e.t >= G.time - 0.3) || phase(T) === 'end', 15);
+        for (let i = 0; i < T.g.stones.length; i++) { tapStone(H, i); H.step(0.2); }
+        if (!his(H) || phase(T) === 'end') break;
+        playTune(H); H.until(() => T.g?.playN !== n0 || phase(T) === 'end', 15);
+      }
+      const ended = H.until(() => phase(T) === 'end', 30), sig = T.lastSig;
+      r.along = { ended, how: T.g?.how, random: sig?.random, why: sig?.why, star: G.save.stars - stars0 };
+    }
+    // (the sign itself: 15 taps not on his turn and no answers are a mash, unless they fell in a run up; tapping each lit
+    // stone once along the runs never reaches the mash's three taps an answer, so the game above cannot show the filter)
+    {
+      const S2 = (await import('../../src/scenes/games/song.js')).default.skill, taps = Array.from({ length: 15 }, (_, i) => ({ t: 1 + i * 0.5, ready: false }));
+      r.sign = { inRun: S2.signs({ g: { runs: [[0.5, 9]], tries: 0 } }, { taps, right: 0, wrong: 0 }), outside: S2.signs({ g: { runs: [], tries: 0 } }, { taps, right: 0, wrong: 0 }) };
+    }
     r.ok = r.games.length === 3 && r.games.every((x) => x.ended && x.kind && x.how === 'struggled' && x.star === 0) && r.games[0].rung === 13 && r.games[2].rung < 13
       && r.games[1].lv < r.games[0].lv && r.games[2].lv < r.games[1].lv
       && r.top.listen && r.top.run && r.top.tune && r.top.seen.join() === [...Array(r.top.n).keys()].join() && r.top.afterTune === 0
-      && !r.below.listen && !r.below.run && r.below.tune && r.below.afterTune > 0;
+      && !r.below.listen && !r.below.run && r.below.tune && r.below.afterTune > 0
+      && r.along.ended && r.along.how === 'all' && !r.along.random && r.along.star === 1 && r.sign.inRun.length === 0 && r.sign.outside.join() === 'early,mash';
     rows.push(r);
   }
-  check('copy the song: a tune missed three times (the kind end) is a struggle: at the top, missing fast game after game, he plays a rung lower by his third game (it held him on rung 13 all day); on the listen-only rung the stones run up once, low to high, each lit, before the tune, none lit while it plays (not on the rung below)',
+  check('copy the song: a tune missed three times (the kind end) is a struggle: at the top, missing fast game after game, he plays a rung lower by his third game (it held him on rung 13 all day); on the listen-only rung the stones run up once, low to high, each lit, before the tune, none lit while it plays (not on the rung below), and tapping along the run up is no mashing (his star; the song\'s mash sign leaves out taps in a run up)',
     rows.every((x) => !x.missing && x.ok), rows.filter((x) => !x.ok));
 }

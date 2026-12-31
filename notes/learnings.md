@@ -3435,3 +3435,10 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **A game that ends by itself on a failure must not score as finished.** The song's kind end went through the
   finished path, where being quick is a bonus; failing fast earned it, and a player stayed on the rung he kept failing.
   An ending that means "too hard" says so (`sig.failed` → struggled) rather than leaning on error counts.
+- **A guard that blocks one direction must say which results it trusts.** "A cut game never moves him down" was meant
+  for a good game on a small puzzle, but it also held a child who did badly there on a rung too hard for him, and the
+  cap and the gallop still read the cut game as a full one. For a game that says little, list each thing the record
+  takes from a game (level, cap, sureness, scores, run, fall) and decide for each.
+- **A test file that does not load prints no FAIL.** A check's title in single quotes with "song's" in it stopped the
+  file at its first line, and a grep for FAIL found nothing, read as a pass (twice in this project). Read the exit code
+  and count the ok lines (`node --check` on an edited test file first).

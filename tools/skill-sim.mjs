@@ -130,6 +130,24 @@ const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(
     runs.clean === '1,2u,3u' && runs.edge === '1,0' && runs.hint === '1,0' && runs.slow === '1,0' && runs.err === '1,0' && runs.random === '1,0' && runs.notWell === '1,0' && runs.wrong === '1,1,2u' && runs.away === '1,1,2u'
     && runs.struggled === '0f,1' && runs.hints2 === '0f,0' && runs.fallKept === '0f,0f'
     && S.clean({ run: 2, fall: true }).run === 2 && S.clean({ run: 2, fall: true }).fall && S.clean({ run: 'x', fall: 1 }).run === 0 && !S.clean({ run: 'x', fall: 1 }).fall && S.fresh().run === 0 && !S.fresh().fall, JSON.stringify(runs));
+  // a game the screen cut smaller (#189 step 6, sig.cut: the jigsaw's board below his rung; spec.top the screen's, spec.max
+  // the ladder's own): pick deals the screen's top and says so, his last rung stays his level's; played well a cut game
+  // never moves him down, played badly it does (y < 0); left tired it sets no cap; it leaves his sureness, last scores and
+  // gallop; a full game's record is clamped by the ladder's top, not the screen's (the reviews of step 6 and its fixes)
+  {
+    const js = { top: 4, max: 14, T: () => 30, E: () => 3 };
+    const rec = () => S.clean({ lv: 10.2, sd: 0.6, last: 10, run: 1, ys: [0.3, 0.4], n: 8 });
+    const p = rec(), dealt = S.pick(p, js, null, () => 0.99);
+    const good = rec(), gy = S.adapt(good, { done: true, rung: 4, t: 5, err: 0, hints: 0, cut: true }, js).y;
+    const bad = rec(), by = S.adapt(bad, { done: true, rung: 4, t: 120, err: 6, hints: 1, cut: true }, js).y;
+    const tired = rec(); S.adapt(tired, { done: false, left: 'x', rung: 4, t: 200, active: 200, acts: 9, progress: 0.7, cut: true }, js);
+    const tiredFull = rec(); S.adapt(tiredFull, { done: false, left: 'x', rung: 10, t: 200, active: 200, acts: 9, progress: 0.7 }, js);
+    const full = rec(); S.adapt(full, { done: true, rung: 10, t: 5, err: 0, hints: 0 }, js);
+    const o = { dealt, last: p.last, good, gy, bad, by, tired, tiredFull: tiredFull.cap, full: full.lv };
+    check('a game the screen cut smaller: dealt at the screen\'s top (cut), his last rung his level\'s; played well it never moves him down nor touches his sureness, scores or gallop; played badly it moves him down; tired, no cap; a full game\'s level past the screen\'s top',
+      dealt.rung === 4 && dealt.cut && p.last === 10 && gy > 0 && good.lv >= 10.2 && good.sd === 0.6 && good.run === 1 && good.ys.join() === '0.3,0.4'
+      && by < 0 && bad.lv < 10 && tired.cap == null && tired.lv === 10.2 && tiredFull.cap === 10 && full.lv > 10.49, JSON.stringify(o));
+  }
   const day = S.today(Date.UTC(2026, 11, 28, 12));
   check('today() is a whole local day number', Number.isInteger(day) && day > 20000 && S.today(Date.UTC(2026, 11, 29, 12)) === day + 1);
 }
