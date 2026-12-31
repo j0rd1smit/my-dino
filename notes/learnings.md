@@ -3466,7 +3466,12 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **`??` lets an empty string through.** `slot.js` read `P.get('slot') ?? (try ? 'try' : null)`: `?try=x&slot=` gave `''`,
   no slot, and the scenario was written over the child's own park, photos and all (#230, older than the levels work that
   its review was for). A rule that keeps something away from the real save is decided by what must hold ("a try plays in
-  the try slot"), not by which parameter happens to be there, and checked once more where the write happens.
+  the try slot"; "an address that asks for a test slot never gets the real park": `?slot=Try` from a capitalising
+  keyboard was the real park too), not by which parameter happens to be there, and checked once more where the write
+  happens.
+- **Counts in a record are not always disjoint.** ladder.js counts a game he left while behind as `left` and `lost`; the
+  first page added them into "2 games" for one. Build a test record with the game's own writer (`LAD.ladder(id).end`),
+  not by hand: the hand-made `{left: 1}` was a record the game never writes, and the check passed on it.
 - **Words about a rung are claims.** The first rung words read one knob of each ladder ("blocks every line" at a rung
   that misses one diagonal in ten, "tunes of 2 notes" for a game of 2-, 3- and 4-note tunes). Read every knob a phrase
   speaks for, and pin the rungs where two phrases meet in a check.

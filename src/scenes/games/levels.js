@@ -32,7 +32,7 @@ import memory from './memory.js';
 import ttt from './ttt.js';
 
 const P = { ...PLUGINS, memory, ttt };
-const PHONE_SIDE = 5; // the jigsaw's largest board on a phone (jigsaw.js skill.top: 5 × 5, rung 10)
+const PHONE_SIDE = 4; // a phone plays fewer pieces from here (jigsaw.js choose: a small phone 4 × 4, a large one 5 × 5)
 /** Each game: its ladder's rungs (data), whether it is played against the dinosaur, and the shared rule's spec (its version). */
 const G = {
   memory: { rungs: MEM_RUNGS, turns: true },
@@ -52,10 +52,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const obj = (x) => (x && typeof x === 'object' ? x : null);
 
 /**
- * His level in a game, or null if it has none yet (never played, nor set above the first rung). played: his games (null:
- * a record that does not count them, as a transfer link's may not); the turn games also won, lost, tied and left (he
- * stopped before the end). The games alone: as the next game will find it after days away (skill.js decay, on a copy;
- * a cap for today is not his level and is left out).
+ * His level in a game: the rung his next game deals (the games alone: skill.js pick on a copy, so days away, a cap for
+ * today and the one rung around his last game count, the chance of a try one rung up does not; on the whole ladder, not
+ * this screen's), or null if it has none yet (never played, nor set above the first rung). played: his games (null: a
+ * record that does not count them, as a transfer link's may not). The turn games: won, lost, tied and left (stopped before
+ * the end; one stopped while behind is also a loss, ladder.js end, so they do not add up to a number of games).
  */
 export function levelOf(games, id, day = SK.today()) {
   const g = gameOf(id), top = topOf(id);
@@ -63,14 +64,13 @@ export function levelOf(games, id, day = SK.today()) {
   if (g.turns) {
     if (!obj(games[id])) return null;
     const r = P[id].clean(games[id]), rung = clamp(Math.round(r.lo.lv), 0, top);
-    const won = r.won | 0, lost = r.lost | 0, tied = r.tied | 0, left = r.left | 0, played = won + lost + tied + left;
-    return played || rung ? { rung, top, played, won, lost, tied, left } : null;
+    const won = r.won | 0, lost = r.lost | 0, tied = r.tied | 0, left = r.left | 0;
+    return won + lost + tied + left || rung ? { rung, top, won, lost, tied, left } : null;
   }
   const raw = obj(obj(games.lv)?.[id]);
   if (!raw) return null;
   const a = SK.clean(raw, 0, g.spec); // (a copy: reading never writes the save)
-  SK.decay(a, day);
-  const rung = clamp(Math.round(a.lv), 0, top), counted = Number.isFinite(raw.n);
+  const rung = clamp(SK.pick(a, { ...g.spec, top, max: top }, day, () => 1).rung, 0, top), counted = Number.isFinite(raw.n);
   return !counted || a.n || rung ? { rung, top, played: counted ? a.n : null } : null;
 }
 
@@ -141,7 +141,7 @@ export function about(id, r) {
     w.push(t('lv_pics', { n: R.n }));
     if (k) w.push(k === 1 ? t('lv_alike1') : t('lv_alikes', { n: k }));
   } else if (id === 'jigsaw') {
-    w.push(t('lv_pieces', { n: R.side * R.side }) + (R.side > PHONE_SIDE ? ' ' + t('lv_phone', { n: PHONE_SIDE * PHONE_SIDE }) : ''));
+    w.push(t('lv_pieces', { n: R.side * R.side }) + (R.side > PHONE_SIDE ? ' ' + t('lv_phone') : ''));
     w.push(t(!R.knobs ? 'lv_jig_square' : !R.lines ? 'lv_jig_empty' : R.ghost >= 0.3 ? 'lv_jig_ghost' : R.ghost > 0 ? 'lv_jig_faint' : 'lv_jig_lines'));
   } else if (id === 'spotdiff') {
     w.push(t('lv_diffs', { n: R.n }));

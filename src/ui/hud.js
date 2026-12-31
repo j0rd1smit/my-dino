@@ -1638,10 +1638,10 @@ export class Hud {
         const bar = el('div', 'lvbar'), fill = el('i');
         fill.style.width = `${(100 * (g.lv.rung + 1)) / (g.lv.top + 1)}%`;
         bar.append(fill);
-        // (his games: the turn games also won, lost, drawn and the ones he stopped early, so the numbers add up)
+        // (his games; the turn games: won, lost, drawn and stopped early, no total: a game stopped while behind is a loss too)
         const v = g.lv, n = v.played;
-        let count = n ? t(n === 1 ? 'lv_n1' : 'lv_n', { n }) : '';
-        if (n && 'won' in v) count += ': ' + t('lv_score', { w: v.won, l: v.lost, d: v.tied }) + (v.left ? ', ' + t('lv_left', { n: v.left }) : '');
+        const count = 'won' in v ? (v.won + v.lost + v.tied + v.left ? t('lv_score', { w: v.won, l: v.lost, d: v.tied }) + (v.left ? ', ' + t('lv_left', { n: v.left }) : '') : '')
+          : n ? t(n === 1 ? 'lv_n1' : 'lv_n', { n }) : '';
         row.append(bar, el('p', 'note', count ? `${g.about}. ${count}.` : `${g.about}.`));
       }
       box.append(row);

@@ -427,7 +427,8 @@ the site: https://jordismit.com/my-dino/dev/scenarios.html). The game's `?try=<i
 into a **save slot of its own** (`src/engine/slot.js`: every storage key of the save and the
 photos gets `@try`; `src/main.js` `tryScenario()`), then turns the address into `?slot=try` so a
 reload plays on (a page with `?try=` plays in `try` whatever its `?slot=` says, and `tryScenario()` refuses any other
-slot: an empty `slot=` once meant the real park, and the scenario replaced it and its photos, #230); a small pink "test · try" label shows at the bottom. The real park (no `slot`)
+slot; any `?slot=` is a test slot, lowercased, odd letters as `-`, an empty one `try`: an empty or odd name once meant
+the real park, and a scenario, a transfer link or "start over" there replaced it and its photos, #230); a small pink "test · try" label shows at the bottom. The real park (no `slot`)
 is never touched. save-compat opens every scenario; the smoke test opens one and checks the real
 park. Add a scenario: a new entry in the JSON (an id of a-z, 0-9 and -, a title, what to test).
 **Levels** (#228; owner, 31 Dec 2026: "an option in the dev scenarios where I can try the different levels"): the page

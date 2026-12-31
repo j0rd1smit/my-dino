@@ -41,7 +41,7 @@ const specOf = (id) => (id === 'hide' ? HIDE : P[id].skill);
     if (turns.includes(id)) dealt = LAD.rung(P[id].clean(games[id]), LAD.TOPS[id]);
     else { const a = SK.clean(games.lv[id], 0, specOf(id)); dealt = SK.pick(a, specOf(id), SK.today(), () => 0).rung; }
     const read = L.levelOf(games, id); // (the first rung with no game played: "not played yet")
-    if (dealt !== r || read?.rung !== r || read.played !== (turns.includes(id) ? 7 : 9)) bad.push([id, r, dealt, read]);
+    if (dealt !== r || read?.rung !== r || (turns.includes(id) ? read.won + read.lost + read.left !== 7 : read.played !== 9)) bad.push([id, r, dealt, read]);
   }
   check('a level set for any game at any rung is the rung that game deals next (no explore, no old cap, quit or last rung in the way; his count of games stays), and the grown-ups page reads it back', !bad.length, { bad: bad.slice(0, 6) });
 }
@@ -54,13 +54,16 @@ const specOf = (id) => (id === 'hide' ? HIDE : P[id].skill);
   // (a month away: the next game finds his level a rung lower, skill.js decay, and the page says so; a record a transfer link
   // brought without its count of games is shown, without a count; reading changes nothing)
   const away = { lv: { spotdiff: { lv: 5.3, sd: 0.4, n: 4, day: SK.today() - 30, v: 2 }, song: { lv: 0.2, v: 2 } } }, before = JSON.stringify(away);
+  // (and the one rung around his last game: a level of 6.6 after a game at rung 5 deals 6, not 7; the second review)
+  const nearRec = { lv: { song: { lv: 6.6, sd: 0.5, n: 5, last: 5, day: SK.today(), v: 2 } } }, near = L.levelOf(nearRec, 'song');
+  const nearDealt = SK.pick(SK.clean(nearRec.lv.song, 0, P.song.skill), P.song.skill, SK.today(), () => 1).rung;
   const sAway = L.levelOf(away, 'spotdiff'), a2 = SK.clean(away.lv.spotdiff, 0, P.spotdiff.skill), dealt = SK.pick(a2, P.spotdiff.skill, SK.today(), () => 1).rung, moved = L.levelOf(away, 'song');
-  check('a record of an older ladder reads as the game reads it (the jigsaw\'s first-ladder 5 is rung 9 now), and one left for a month as the next game will find it; a game never played has no level; one a transfer brought without its count shows; a turn game counts his games, won, lost, drawn and stopped early',
-    sAway?.rung === 4 && dealt === 4 && moved?.rung === 0 && moved.played === null && JSON.stringify(away) === before && m.left === 1
+  check('a record of an older ladder reads as the game reads it (the jigsaw\'s first-ladder 5 is rung 9 now), and one left for a month, or near his last game, as the next game deals it; a game never played has no level; one a transfer brought without its count shows; a turn game counts his games, won, lost, drawn and stopped early',
+    sAway?.rung === 4 && dealt === 4 && moved?.rung === 0 && moved.played === null && JSON.stringify(away) === before && m.left === 1 && near?.rung === 6 && nearDealt === 6
       && j?.rung === want && want === 9 && j.played === 7 && L.levelOf(games, 'song') === null && L.levelOf(games, 'ttt') === null && L.levelOf(games, 'connect4') === null
-      && L.levelOf(games, 'whois')?.rung === 0 && L.levelOf(games, 'whois').played === 3 && m?.rung === 3 && m.played === 8 && m.won === 4 && m.lost === 2 && m.tied === 1
+      && L.levelOf(games, 'whois')?.rung === 0 && L.levelOf(games, 'whois').played === 3 && m?.rung === 3 && m.won === 4 && m.lost === 2 && m.tied === 1
       && L.levelOf(null, 'jigsaw') === null && L.levelOf({ lv: { jigsaw: 'x' } }, 'jigsaw') === null && L.levelOf(games, 'nope') === null,
-    { j, want, m, sAway, dealt, moved });
+    { j, want, m, sAway, dealt, moved, near, nearDealt });
 }
 
 // 4. the pickers' text in a try link
@@ -92,7 +95,7 @@ const specOf = (id) => (id === 'hide' ? HIDE : P[id].skill);
   const A = (id, r) => L.about(id, r);
   const truth = { ttt67: A('ttt', 6) !== A('ttt', 7) && /almost/.test(A('ttt', 6)) && /every line and makes forks/.test(A('ttt', 7)),
     c4: /almost every/.test(A('connect4', 7)) && /tower/.test(A('connect4', 0)) && /rarely/.test(A('connect4', 1)), song: /tunes of 2 to 4 notes/.test(A('song', 0)),
-    jig: /36 pieces \(on a phone at most 25\)/.test(A('jigsaw', 11)) && !/phone/.test(A('jigsaw', 9)) };
+    jig: /36 pieces \(fewer on a phone\)/.test(A('jigsaw', 11)) && /25 pieces \(fewer/.test(A('jigsaw', 10)) && !/phone/.test(A('jigsaw', 8)) };
   if (!Object.values(truth).every(Boolean)) bad.push(['truth', truth, A('ttt', 6), A('connect4', 7), A('song', 0), A('jigsaw', 11)]);
   check('every rung of every game has its words for the grown-ups, in English and Dutch (numbers filled in, the first rung not the same as the top), true to the rung data', !bad.length,
     { bad: bad.slice(0, 6), jigsaw8: L.about('jigsaw', 8), memory0: L.about('memory', 0), c4top: L.about('connect4', 12) });
@@ -103,8 +106,9 @@ const specOf = (id) => (id === 'hide' ? HIDE : P[id].skill);
   const lab0 = G.labOn('games'); G.labOn = (k) => k === 'games'; // (the "games" scenario in its test slot: the lab, every game on the table; this harness has no slot)
   const lab = !lab0 && G.labOn('games');
   L.applyLevels(G.save, 'jigsaw.8,memory.3,ttt.1');
-  G.save.games.memory.won = 2; G.save.games.memory.lost = 1; G.save.games.ttt.lost = 1; // (and one game of connect four he stopped)
-  G.save.games.connect4 = { left: 1 };
+  G.save.games.memory.won = 2; G.save.games.memory.lost = 1; G.save.games.ttt.lost = 1;
+  // (and one game of connect four he stopped while behind, as the game records it: stopped early and a loss, ladder.js end)
+  G.save.games.connect4 = LAD.ladder('connect4').end(LAD.clean(undefined), { r: -1, left: true }, 0, 0);
   const rows = async () => {
     G.hud.openParents();
     await import('../../src/scenes/games/levels.js'); await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
@@ -119,7 +123,8 @@ const specOf = (id) => (id === 'hide' ? HIDE : P[id].skill);
   G.save.settings.lang = 'en'; G.applySettings();
   check('the grown-ups page lists every game on his table (the lab: all of them), in order, with his level: "Level 8 of 15", a bar 8/15 full, what that level is, his games; a game not played yet says so (and in Dutch)',
     lab && en.map((x) => x.id).join() === L.GAMES.join() && jig?.of === 'Level 8 of 15' && Math.abs(parseFloat(jig.bar) - 800 / 15) < 0.01 && jig.note === L.about('jigsaw', 7) + '.'
-      && mem?.of === 'Level 3 of 14' && / 3 games: won 2, lost 1, drawn 0\.$/.test(mem.note) && / 1 game: won 0, lost 1, drawn 0\.$/.test(ttt?.note) && / 1 game: won 0, lost 0, drawn 0, stopped early 1\.$/.test(c4?.note)
+      && mem?.of === 'Level 3 of 14' && /\. Won 2, lost 1, drawn 0\.$|\. won 2, lost 1, drawn 0\.$/.test(mem.note) && /\. won 0, lost 1, drawn 0\.$/.test(ttt?.note) && /\. won 0, lost 1, drawn 0, stopped early 1\.$/.test(c4?.note)
+      && !/games?:/.test(mem.note + ttt.note + c4.note)
       && song?.of === 'Not played yet' && song.bar === null
       && nl.find((x) => x.id === 'jigsaw')?.of === 'Niveau 8 van 15',
     { en: en.map((x) => `${x.id}: ${x.of} | ${x.bar} | ${x.note}`), nl: nl.slice(0, 2) });
@@ -143,11 +148,12 @@ const specOf = (id) => (id === 'hide' ? HIDE : P[id].skill);
   const at = (q, n) => { history.replaceState(null, '', '/' + q); return import(`../../src/engine/slot.js?case${n}`).then((m) => m.SLOT); };
   const got = {};
   let n = 0;
-  for (const q of ['?try=games&slot=', '?try=games&slot=Test', '?try=games&slot=my_park', '?try=games&slot=other', '?try=games', '?slot=', '?slot=try', '?slot=Bad', '']) got[q || '(none)'] = await at(q, ++n);
+  for (const q of ['?try=games&slot=', '?try=games&slot=Test', '?try=games&slot=my_park', '?try=games&slot=other', '?try=games', '?slot=', '?slot=try', '?slot=Try', '?slot=my_park', '?slot=Bad', '']) got[q || '(none)'] = await at(q, ++n);
   history.replaceState(null, '', '/'); // (the page the last game was made on: the globals are its window's)
   const main = (await import('node:fs')).readFileSync(new URL('../../src/main.js', import.meta.url), 'utf8');
-  check('a try link always plays in the try slot (an empty, odd or other ?slot= too), never in his own park; without try a bad slot is his park as before; tryScenario refuses any slot but "try"',
-    ['?try=games&slot=', '?try=games&slot=Test', '?try=games&slot=my_park', '?try=games&slot=other', '?try=games'].every((q) => got[q] === 'try') && got['?slot='] === null && got['?slot=try'] === 'try' && got['?slot=Bad'] === null && got['(none)'] === null
+  check('a try link always plays in the try slot (an empty, odd or other ?slot= too); any ?slot= is a test slot (lowercased, odd letters as "-", empty: try), never his own park; only no try and no slot is his park; main.js\'s tryScenario has its own guard (read from its source)',
+    ['?try=games&slot=', '?try=games&slot=Test', '?try=games&slot=my_park', '?try=games&slot=other', '?try=games'].every((q) => got[q] === 'try') && got['?slot='] === 'try' && got['?slot=try'] === 'try'
+      && got['?slot=Try'] === 'try' && got['?slot=my_park'] === 'my-park' && got['?slot=Bad'] === 'bad' && got['(none)'] === null
       && /if \(SLOT !== 'try'\) \{[^}]*return; \}/.test(main) && main.indexOf("SLOT !== 'try'") < main.indexOf('storeSave(s, { replace: true })'),
     got);
 }
