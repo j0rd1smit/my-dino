@@ -19,6 +19,16 @@ const { SPECIES_IDS } = await import('../../src/dino/species.js');
 const PARAMS = 'try=games&calm=weather,games&still=0';
 const SEEDS = seeds();
 const r1 = (x) => +(+x).toFixed(1);
+/**
+ * A dinosaur's picture kept once drawn, as the browser keeps it. Node's canvas draws nothing, so every picture is a failed
+ * render there, drawn again (twice) on every ask: two models built for each game's picture in the menu, on every return to
+ * it, a quarter of a second each time (#226). One blank picture per ask, kept (as games-bots and lib-lessons do); a
+ * picture's model draws no random numbers (PICTURE), so the park is the same.
+ */
+function keepPictures(G) {
+  const dino = G.icons.dino.bind(G.icons), pics = new Map();
+  G.icons.dino = (...a) => { const k = JSON.stringify(a); if (!pics.has(k)) pics.set(k, dino(...a)); return pics.get(k); };
+}
 
 /**
  * The lab's park (the browser's labPage): the test flags, no meter, no wishes, no games of their own, no tricks to learn;
@@ -29,6 +39,7 @@ const r1 = (x) => +(+x).toFixed(1);
 async function labTable(seed, { w = 1180, h = 820, lv = null, old = false } = {}) {
   const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS, edit: lv ? (s) => { s.games = { ...(s.games ?? {}), lv: { spotdiff: old ? lv : { v: SD.skill.v, ...lv } } }; } : null }); // (v: a record of this ladder, not mapped from the one before #194)
   const { G } = H;
+  keepPictures(G);
   G._checkMeter = () => {}; G.wishes.off = true; G.together.off = true;
   for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
   if (G.learning) G.learning.nextAt = 1e9;
