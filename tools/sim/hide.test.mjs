@@ -48,6 +48,8 @@ async function park({ seed = 1, scenario = 'games', w = 1024, h = 768, four = fa
 const here = (G) => G.actors.filter((a) => !a.removed && !a.asleep && a.data.area === G.save.area);
 const inFence = (G, p, slack = 0.05) => G.world.clamp(p.clone(), 0).distanceTo(p) < slack;
 const P = (G) => G.parkGame;
+/** Under the ✕ as the game asks it (hide-spots.js underX): the outline of the projected corners in front of the camera, not one corner. */
+const outlineUnder = (vs, xr) => { const f = vs.filter((v) => v.z < 1); return f.length > 0 && Math.max(...f.map((v) => v.x)) > xr.x0 && Math.max(...f.map((v) => v.y)) > xr.y0; };
 /** They find their places the biggest first (it needs the big covers): each no taller than the one before. */
 const bigFirst = (order) => order.length > 0 && order.every((h, i) => i === 0 || h.a.model.dims.height * h.a.model.scale <= order[i - 1].a.model.dims.height * order[i - 1].a.model.scale + 1e-9);
 /** The row at the front: centred where they gather, and nobody standing in another (neighbours at least their two radii apart). */
@@ -892,33 +894,8 @@ if (ON(8)) {
     under = { covered: M.covered(G, a), up, mx: +b2.mx.toFixed(2), x1: +b2.x1.toFixed(2), y1: +b2.y1.toFixed(2) };
     a.pos.copy(keep); a.heading = hd; a.hopY = 0; a._place();
   }
-  // (its outline, not a corner: on a phone with the full-screen button (the ✕'s zone taller), a box near that corner can
-  // reach under it with no single corner there, its right-most corner low and near, its top-most far and to the left (a
-  // peek under the full-screen button: the nightly of 31 Dec 2026). Every such pose is under it for the game too.)
-  const sweep = { outline: 0, noCorner: 0, missed: [] };
-  {
-    const HP = await park({ seed: 1, w: 844, h: 390 }), GP = HP.G;
-    GP.hud.fullBtn.hidden = false;
-    const xp = M.xRect(GP), a = GP.actors[0], C = GP.camera, keep = a.pos.clone(), hd = a.heading, t = Math.tan(THREE.MathUtils.degToRad(C.fov / 2));
-    for (const d of [6, 9, 12, 16, 22]) for (const sx of [0.55, 0.7, 0.85, 1]) for (const k of [0, 2, 4, 6]) for (let up = 0; up < 24; up += 0.5) {
-      const q = C.localToWorld(new V3(t * C.aspect * sx * d, 0, -d)); q.y = 0;
-      a.pos.copy(q); a.heading = (k / 8) * Math.PI * 2; a.hopY = up; a._place(); a.model.group.updateMatrixWorld(true);
-      const bb = freshBox(a.model.group), vs = [];
-      for (let i = 0; i < 8; i++) vs.push(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).project(C));
-      const front = vs.filter((v) => v.z < 1);
-      if (!front.length || !(Math.max(...front.map((v) => v.x)) > xp.x0 && Math.max(...front.map((v) => v.y)) > xp.y0)) continue;
-      sweep.outline++;
-      if (front.some((v) => v.x > xp.x0 && v.y > xp.y0)) continue;
-      sweep.noCorner++;
-      if (!M.covered(GP, a)) sweep.missed.push({ d, sx, k, up });
-    }
-    sweep.nMissed = sweep.missed.length; sweep.missed = sweep.missed.slice(0, 4);
-    a.pos.copy(keep); a.heading = hd; a.hopY = 0; a._place();
-    await HP.close?.();
-  }
-  check('hide and seek in node: the ✕ has the place css/style.css gives it (no layout here), and one standing in that corner is under it (review: "nobody under the ✕" checked nothing in node); so is every pose whose outline on the screen reaches there with no single corner in it',
-    !!xr && Math.abs(xr.x0 - want.x0) < 1e-6 && Math.abs(xr.y0 - want.y0) < 1e-6 && under?.covered === true && Math.abs(under.mx) < 0.92 && under.x1 > xr.x0 && under.y1 > xr.y0
-      && sweep.noCorner > 0 && sweep.nMissed === 0, { xr, want, full, under, sweep });
+  check('hide and seek in node: the ✕ has the place css/style.css gives it (no layout here), and one standing in that corner is under it (review: "nobody under the ✕" checked nothing in node)',
+    !!xr && Math.abs(xr.x0 - want.x0) < 1e-6 && Math.abs(xr.y0 - want.y0) < 1e-6 && under?.covered === true && Math.abs(under.mx) < 0.92 && under.x1 > xr.x0 && under.y1 > xr.y0, { xr, want, full, under });
 
   // (b) the hints go to one whose peek he can see, and a peek he cannot see is no hint
   const open = g.hiders.filter((h) => !h.found && h.place);
@@ -983,7 +960,7 @@ if (ON(9)) {
       for (let i = 0; i < 8; i++) vs.push(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).project(C));
       const mx = vs.reduce((m, v) => m + v.x, 0) / 8, my = vs.reduce((m, v) => m + v.y, 0) / 8;
       const m = M.measure(G, x.a.model.group, 256, null, INNER); // (as the game measures, the passing creatures no cover; what shows inside the picture less its edges: a sliver at the edge comes and goes with the camera's sway)
-      return { id: x.a.data.id, mx: +mx.toFixed(2), my: +my.toFixed(2), underX: vs.some((v) => v.z < 1 && v.x > xr.x0 && v.y > xr.y0), vis: m.vis, inner: +(m.masked / m.px / PX_MIN).toFixed(2), placed: !!x.place };
+      return { id: x.a.data.id, mx: +mx.toFixed(2), my: +my.toFixed(2), underX: outlineUnder(vs, xr), vis: m.vis, inner: +(m.masked / m.px / PX_MIN).toFixed(2), placed: !!x.place };
     }); };
   // (inner: the game keeps one with 0.65 of the least a place shows inside the edges, as it measured it the frame the
   // screen turned; the camera's sway moves it by about 0.15 of that: one kept at 0.50 measured 0.37–0.53 over 2.5 s,
@@ -1320,7 +1297,7 @@ if (ON(12)) {
         if (x.a.emoteName !== 'peekwave' || !x.a.emote) return;
         const o = r.hiders[i]; o.n++; o.lift = Math.max(o.lift ?? 0, x.a.model.pose.tailLift ?? 0);
         const bb = freshBox(x.a.model.group); o.top = Math.max(o.top ?? 0, bb.max.y); o.room = g._peekRoom(x) ?? 0; // (how high it came, and the room the helper's walk keeps free above it: _blocks, #210)
-        for (let j = 0; j < 8; j++) { const v = new THREE.Vector3(j & 1 ? bb.max.x : bb.min.x, j & 2 ? bb.max.y : bb.min.y, j & 4 ? bb.max.z : bb.min.z).project(C); o.x1 = Math.max(o.x1 ?? -9, +v.x.toFixed(2)); o.y1 = Math.max(o.y1 ?? -9, +v.y.toFixed(2)); if (v.z < 1 && v.x > xr.x0 && v.y > xr.y0) { o.under++; break; } }
+        const vs = []; for (let j = 0; j < 8; j++) { const v = new THREE.Vector3(j & 1 ? bb.max.x : bb.min.x, j & 2 ? bb.max.y : bb.min.y, j & 4 ? bb.max.z : bb.min.z).project(C); o.x1 = Math.max(o.x1 ?? -9, +v.x.toFixed(2)); o.y1 = Math.max(o.y1 ?? -9, +v.y.toFixed(2)); vs.push(v); } if (outlineUnder(vs, xr)) o.under++;
       });
     }
     for (const o of r.hiders) { o.top = +(o.top ?? 0).toFixed(2); o.room = +o.room.toFixed(2); }
@@ -1458,4 +1435,46 @@ if (ON(14)) {
     hints.every((x) => x.at != null && Math.abs(x.at - x.want) < 0.5), hints);
   check('hide and seek: a save of its own level 3 from before the shared rule starts on rung 5, a new player on rung 0, a first-ladder record of rung 3 opens on rung 5 (the record on this ladder); its own level 0 with games played on rung 1, a game opened once on the first ladder and never played on the new floor',
     starts.every((x) => x.rung === x.want && x.v === 2), starts);
+}
+
+// ------------------------------------------------------------------ 15. under the ✕: the box's outline, not one corner
+// On a phone with the full-screen button (the ✕'s zone taller), a box near that corner can reach under it with no single
+// corner there: its right-most corner low and near, its top-most far and to the left (a peek under the full-screen button:
+// the nightly of 31 Dec 2026). Swept round that corner: every such pose is covered for the game (where it puts a hider),
+// and the peek's own check (_peekUnderX, every swing of the peek it samples) says under exactly when one of the boxes it
+// measured reaches there. A park of its own, the last part (a park makes the page's globals its own).
+if (ON(15)) {
+  const H = await park({ seed: 1 + BASE, w: 844, h: 390 }), { G } = H;
+  const ok = !!(await start(H)), g = P(G), V3 = G.camera.position.constructor;
+  G.hud.fullBtn.hidden = false;
+  const xp = M.xRect(G), C = G.camera, t = Math.tan(THREE.MathUtils.degToRad(C.fov / 2)), a = g?.hiders[0]?.a;
+  const box = () => { a.model.group.updateMatrixWorld(true); const bb = freshBox(a.model.group), vs = [];
+    for (let i = 0; i < 8; i++) vs.push(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).project(C));
+    return vs; };
+  const corner = (vs) => vs.some((v) => v.z < 1 && v.x > xp.x0 && v.y > xp.y0);
+  const S = { outline: 0, noCorner: 0, missed: [] }, K = { calls: 0, under: 0, noCorner: 0, wrong: [] };
+  const sf = THREE.Box3.prototype.setFromObject;
+  if (ok && a && xp) {
+    const keep = a.pos.clone(), hd = a.heading, hop = a.hopY;
+    for (const d of [6, 9, 12, 16, 22]) for (const sx of [0.55, 0.7, 0.85, 1]) for (const k of [0, 2, 4, 6]) for (let up = 0; up < 24; up += 0.5) {
+      const q = C.localToWorld(new V3(t * C.aspect * sx * d, 0, -d)); q.y = 0;
+      a.pos.copy(q); a.heading = (k / 8) * Math.PI * 2; a.hopY = up; a._place();
+      const vs = box();
+      if (outlineUnder(vs, xp)) { S.outline++; if (!corner(vs)) { S.noCorner++; if (!M.covered(G, a)) S.missed.push({ d, sx, k, up }); } }
+      if (up % 2 || k % 4) continue; // (the peek's check: a coarser grid, it samples 16 poses a call)
+      for (const top of [0.45, 0]) {
+        const seen = [];
+        THREE.Box3.prototype.setFromObject = function (o, p) { const r = sf.call(this, o, p); if (o === a.model.group) seen.push(r.clone()); return r; };
+        let said; try { said = g._peekUnderX(a, top); } finally { THREE.Box3.prototype.setFromObject = sf; }
+        const proj = seen.map((bb) => { const v = []; for (let i = 0; i < 8; i++) v.push(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).project(C)); return v; });
+        const want = proj.some((v) => outlineUnder(v, xp));
+        K.calls++; if (want) K.under++; if (want && !proj.some(corner)) K.noCorner++;
+        if (said !== want) K.wrong.push({ d, sx, k, up, top, said, want });
+      }
+    }
+    a.pos.copy(keep); a.heading = hd; a.hopY = hop; a._place();
+  }
+  const nS = S.missed.length, nK = K.wrong.length; S.missed = S.missed.slice(0, 4); K.wrong = K.wrong.slice(0, 4);
+  check('hide and seek: under the ✕ is the box\'s outline on the screen, not one corner: swept round that corner on a phone with the full-screen button, every pose that reaches it with no single corner there is covered where a hider is put, and the peek\'s own check says under exactly when a box it measured reaches there',
+    ok && !!xp && S.noCorner > 0 && nS === 0 && K.calls > 50 && K.noCorner > 0 && nK === 0, { ok, S: { ...S, nMissed: nS }, K: { ...K, nWrong: nK } });
 }

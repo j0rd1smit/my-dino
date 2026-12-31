@@ -378,8 +378,11 @@ smallest babies** (a baby Velociraptor, 0.73 m): a tail tip of 20–30 px; only 
 ## The red ✕ (owner's play test 2)
 (Wave 2: a hider risen to its peek is checked too: `_peekFit`, and a smoke step on a phone with every hider peeking.)
 He liked hiders at the very edge of the screen, but none may lie under the ✕ (top right). `inView` keeps spots out of
-the ✕'s rectangle (it used to guard the top *left*, where the ✕ was before #133), and `_hide` skips a place where any
-corner of the hider's box lands under the ✕ or its middle is off the picture (`covered()`; the smoke checks every hider).
+the ✕'s rectangle (it used to guard the top *left*, where the ✕ was before #133), and `_hide` skips a place where the
+outline of the hider's box on the screen reaches under the ✕ or its middle is off the picture (`covered()`; the smoke
+checks every hider). The outline, not one corner (31 Dec 2026): a box seen from above can reach under the full-screen
+button with no single corner there, and a nightly caught a peek doing it on a phone (`hide-spots.js` `underX`, the
+peek's `_peekUnderX` the same; `hide.test.mjs` part 15 sweeps that corner).
 With no spot that hides it the hider lies down in plain sight in front of a free spot, or where it stands: the first of
 those not under the ✕ (#183: this way out had no ✕ check). The long peek with a wave (the ladder's fourth step) is
 checked in node every frame against the ✕ as css/style.css places it (part 12; also with a ✕ three times its size,
