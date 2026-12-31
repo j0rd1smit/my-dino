@@ -3475,3 +3475,19 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **Words about a rung are claims.** The first rung words read one knob of each ladder ("blocks every line" at a rung
   that misses one diagonal in ten, "tunes of 2 notes" for a game of 2-, 3- and 4-note tunes). Read every knob a phrase
   speaks for, and pin the rungs where two phrases meet in a check.
+- **Profile a slow test before cutting what it checks** (#226). Three helpers made the heaviest node files cheaper, and
+  `node --cpu-prof` showed each the same thing first: 40–55 % of a games file's time was spent drawing pictures nobody sees.
+  Node draws no pixels, so every icon came out empty, counted as failed, and `icons._cached` built the dinosaur model
+  again at every ask, twice. The fix belongs in one place, the harness (`makeGame` keeps the first drawing), not in a copy
+  per file: thirteen files had grown their own memo of `icons.dino` before anyone measured why they were slow.
+- **Start a case from the state it needs, not from the walk to it** (#226). A baby 84 minutes old is a save with that age,
+  not 90 minutes of play; a level is a record set at the menu, not games played up to it; a resize is the same park turned
+  to the case's size. Prove the shortcut keeps the claim: the rows must match the old way (`FRESH=1` in level-rule and
+  song-table brings back a park per case), and a mutant the old file caught must still fail the new one.
+- **A fresh park per case can test less, not more.** jigsaw-lab's dragresize made 16 parks a seed that all dealt the same
+  jigsaw; one park, resized per case, deals 16. Give the shared park a row that proves each case starts as the first did.
+- **A loop bound past the game's end is a hidden wait.** whois-rules' random child looped `k < 4` over a 3-round game, and
+  `until` quietly spent its whole 30 s after each of ten games. Loop over the game's own count; a wait that is expected
+  to run out is a cost, not a check.
+- **A test-side copy of the drawing can be made exactly faster.** lib-hide's soft measure keeps a depth buffer keyed on
+  every number its pixels depend on, and `SOFT_CHECK=1` draws every picture the old way too and fails on any difference.

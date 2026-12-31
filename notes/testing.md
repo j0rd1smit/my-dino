@@ -294,11 +294,24 @@ not bugs. Baseline: 41.6 min local, 26 min CI, about 53 noise causes against 24 
 - 31 Dec 2026: the full run's node step at 10 seeds took **27 min** on CI (6,456 s of test work on 4 cores; level-rule
   726 s, babies 578, whois-rules 461, spotdiff-table 380, song-table 288, hide 4 × 270, jigsaw-lab 266). The owner: not
   more machines but smarter tests (#226), and 5 seeds by night (#227).
+- 31 Dec 2026, **#226 (smarter, not more machines)**: three helpers profiled the heaviest files with `node --cpu-prof`.
+  Before → after, local seconds at the default 3 seeds (at 5 in brackets), same checks, every changed check shown to fail
+  on a mutant: level-rule 191 → 62 (284 → 101), babies 142 → 40 (257 → 57), hide 200 → 107 (two runs at 5: 386 → 220),
+  whois-rules 124 → 52 (208 → 82), spotdiff-table 100 → 51 (173 → 82), song-table 71 → 31 (98 → 48), jigsaw-lab
+  71 → 34 (113 → 49). What it took: (1) **pictures drawn once** — node draws no pixels, every icon failed and was built
+  again at every ask, twice: 40–55 % of a games file; `makeGame` keeps the first drawing now, which also sped up files
+  nobody touched (places 23 → 11 s, table-first 17 → 9); (2) **a case starts from its state, not the walk to it**: a
+  baby opened at its age, a level set at the menu, one park per section with its own seeded dice (`FRESH=1` brings back
+  a park per case, to compare); (3) **no needless waits**: a loop that waited for a fourth round of a 3-round game spent
+  30 s after each game; (4) **exact faster test-side drawing**: lib-hide keeps a depth buffer while its inputs stay the
+  same (`SOFT_CHECK=1` proves the pixels identical). The whole node suite locally on 2 workers: 929 checks in 486 s.
 
 **How many parks** (#227, 31 Dec 2026): the CI gate runs every node file on 3 seeds (`seeds()`'s default), the nightly
 and a manual full run on 5 (the run's `seeds` field asks for more). To chase a flake locally, give it many parks:
 `SEEDS=20 npm run test:node <name>` or one file with `SEEDS=20 node --import ./tools/sim/register.mjs tools/sim/<file>`;
-`SEED=7 SEEDS=1` runs park 7 alone (every part of a file on that one table, as CI did).
+`SEED=7 SEEDS=1` runs park 7 alone (every part of a file on that one table, as CI did). A file that shares one park
+across its cases (level-rule, song-table, since #226) deals the same game for `SEED=k SEEDS=1` (the table's own dice) but
+not the same park history; `FRESH=1` gives every case a park of its own, to tell the two apart.
 
 ## Decisions for the owner
 

@@ -286,15 +286,21 @@ for (const seed of seeds()) {
   }
 
   // ---- a baby in another place grows by itself too (the play clock is the park's), but only up to the edge of a kid: it
-  // becomes one where he is, so he sees its show, and the nest follows it. (It opens 147 minutes old, a point short of a
-  // kid, as it would be by then: it reaches the edge in 3 minutes of play and waits there 7 more.)
+  // becomes one where he is, so he sees its show, and the nest follows it. It opens 88 minutes old: away, it starts
+  // growing at BABY_GROWS and one point every BABY_DRIP seconds (6 minutes: 4 of them growing). Then it is put a point
+  // short of a kid, as it would be at 147 minutes (the review of #226: opened there, a slower or later growth away was
+  // never seen): it reaches the edge in 3 minutes of play and waits there 7 more.
   {
     const r = { seed }; R.away.push(r);
     const save = park([['trex', 100], ['triceratops', 100], ['stegosaurus', 100], ['brachiosaurus', 100], ['ankylosaurus', 100, 'beach'],
-      ['parasaurolophus', 100, 'beach'], ['spinosaurus', 100, 'beach'], ['velociraptor', XP_KID - 1, 'beach', { babyAt: 50000 - 147 * 60 }]], { playT: 50000 });
+      ['parasaurolophus', 100, 'beach'], ['spinosaurus', 100, 'beach'], ['velociraptor', 0, 'beach', { babyAt: 50000 - 88 * 60 }]], { playT: 50000 });
     const H = await open(save, seed), G = H.G;
-    const t0 = G.save.playT, B = () => G.save.dinos[7];
+    const B = () => G.save.dinos[7];
     let shows = 0; G.every(() => { if (G.growShow) shows++; });
+    playTo(H, G.save.playT, 6);
+    r.grew = { xp: r2(B().xp), want: r2(4 * 60 / BABY_DRIP), here: G.save.area !== 'beach' };
+    B().xp = XP_KID - 1;
+    const t0 = G.save.playT;
     playTo(H, t0, 10);
     r.there = { xp: r2(B().xp), baby: isBaby(B()), show: !!G.growShow, shows };
     let show = false;
@@ -303,7 +309,7 @@ for (const seed of seeds()) {
     H.until(() => !isBaby(B()) && show && !G.growShow, 30);
     const a = G.actors.find((x) => x.data === B());
     r.here = { went, show, secs: r2(G.time - at), stage: a?.stage, xp: r2(B().xp) };
-    r.ok = r.there.baby && r.there.xp >= XP_KID - 0.02 && !r.there.show && !r.there.shows && r.here.went && r.here.show && r.here.stage === 1 && r.here.secs < 12;
+    r.ok = r.grew.here && Math.abs(r.grew.xp - r.grew.want) < 0.3 && r.there.baby && r.there.xp >= XP_KID - 0.02 && !r.there.show && !r.there.shows && r.here.went && r.here.show && r.here.stage === 1 && r.here.secs < 12;
   }
 
   // ---- the nest follows a baby that grew up elsewhere (a park that keeps two babies, review of #186): the older baby lives

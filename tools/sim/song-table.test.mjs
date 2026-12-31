@@ -70,7 +70,7 @@ async function labTable(seed, { w = 844, h = 390 } = {}) {
   const { H, prog } = P, { G } = H, T = G.table, C = G.coach, s = SAVE.sanitize(SAVE.migrate(JSON.parse(P.save)));
   G.save.games = s.games ?? {}; G.save.learn = s.learn ?? {};
   if (C.cur) C._end();
-  C.offers.clear(); C.ready();
+  C.offers.clear(); C.ready(); C.log.length = 0; // (the coach's log keeps its last 200: full, a check's slice from its length would be empty; the review of #226)
   T.lookAt = P.look; T.palmUntil = 0; T.prized = null; T.prize = null; T.lastSig = null; T.last = null; prog.length = 0;
   const n = checks[`${seed} ${key}`] = (checks[`${seed} ${key}`] ?? 0) + 1;
   T.rnd = dice(`${seed} ${key} ${n}`); // (the table's own: its tunes; the park goes on with its own)
