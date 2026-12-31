@@ -19,11 +19,8 @@ const rows = new Map(); // check name → { n, bad, seen }
 const note = (name, ok, info) => { const r = rows.get(name) ?? { n: 0, bad: [], seen: [] }; rows.set(name, r); r.n++; if (!ok) r.bad.push(info); r.seen.push(info); };
 const SEEDS = seeds();
 const FOODS = ['fern', 'fruit', 'meat', 'fish'];
-/**
- * The game's pictures kept, also the ones node cannot draw (no WebGL: every 3-D picture fails and is drawn again at the
- * next ask, a new canvas each time), so that "the bubble shows THAT picture" can be checked as the browser does: by identity.
- */
-const keepIcons = (G) => { G.icons._cached = function (key, make) { if (!this.cache.has(key)) { this.failed = false; this.cache.set(key, make()); } return this.cache.get(key); }; };
+// (the game's pictures are kept, also the ones node cannot draw: harness.mjs makeGame's pictures 'keep', so "the bubble
+// shows THAT picture" is checked as the browser does: by identity)
 /** Dinosaur a back where wish() puts it: idle in the middle, a little back (a walk or a "no" moved it). */
 const still = (a) => { a.stop(); a.pos.set(0, 0, -0.2); a.setState('idle'); a.idleFor = 30; };
 const endWishes = (G) => { for (const w of [...G.wishes.list]) G.wishes._end(w, false, true); };
@@ -37,7 +34,6 @@ const has = (G, sel) => !!G.hud.tray.querySelector(sel);
  */
 async function park(seed) {
   const H = await newGame({ seed }), { G } = H, a = G.actors[0];
-  keepIcons(G);
   G.save.playT = -1e9; G.wishes.off = true; endWishes(G);
   for (const k of ['food', 'toys', 'visit', 'night', 'look']) G.save.open[k] = true;
   G.arrivals.length = 0; G.hud.refreshOpen();
@@ -94,7 +90,6 @@ for (const seed of SEEDS) {
   // ---- food: the wrong food, the bird that takes it, food picked up again, where a "no" lands (smoke.mjs 144–205)
   {
     const H = await newGame({ seed }), { G, until, step } = H, W = G.wishes, a = G.actors[0], I = G.items;
-    keepIcons(G);
     const bad = FOODS.find((f) => !a.spec.likes.includes(f)), good = a.spec.likes[0];
     const lying = () => I.foods.filter((f) => !f.gone).length;
     // the wrong food, given to it: a "no", nothing earned, and the wish stays
@@ -173,7 +168,6 @@ for (const seed of SEEDS) {
   // (the empty bowl was too hard, #81); food on the ground; a wish nobody fulfils; food in the hand (smoke.mjs 207–233)
   {
     const H = await newGame({ seed }), { G, until } = H, W = G.wishes, a = G.actors[0], I = G.items;
-    keepIcons(G);
     const bad = FOODS.find((f) => !a.spec.likes.includes(f));
     G._checkMeter = () => {}; // (no present: the stars are counted here)
     let { before } = wish(H, 'food');

@@ -38,7 +38,7 @@ const seeded = (seed) => { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f
  * changes either before the game reads it. params: the
  * page's query (the test flags; ?fixed=1 is implied: only the test steps the game).
  */
-export async function makeGame({ save = null, scenario = null, edit = null, seed = 1, w = 1024, h = 768, params = 'calm=weather,games&still=0' } = {}) {
+export async function makeGame({ save = null, scenario = null, edit = null, seed = 1, w = 1024, h = 768, params = 'calm=weather,games&still=0', pictures = 'keep' } = {}) {
   const html = read('index.html').replace(/<script[\s\S]*?<\/script>/g, '');
   const win = new Window({ url: `http://localhost:8123/?${params}&fixed=1`, width: w, height: h });
   // an error thrown in the game's event handlers (a tap, a drag, a timer): happy-dom catches it and tells only its own
@@ -75,6 +75,20 @@ export async function makeGame({ save = null, scenario = null, edit = null, seed
   }
   if (save && edit) edit(save); // (a scenario with a change: one more dinosaur, another place …)
   const G = new Game({ canvas: stage, hudRoot: win.document.getElementById('hud'), save: save ? S.sanitize(S.migrate(save)) : S.freshSave(), params: new URLSearchParams(`${params}&fixed=1`) });
+  // Node draws no pixels: every picture comes out empty, counts as failed, and icons.js _cached builds its model again at
+  // every ask, twice (the second go for a failed drawing): 40–55 % of a games file's time, a menu's ten dinosaurs at every
+  // menu (#226: three helpers found it with node --cpu-prof). Here the first drawing is kept, as a page keeps its good
+  // one: built once, under its key (the snapshot's own failed and stale-picture guard still run, and a game that reads
+  // icons.failed inside its drawing sees it). A test of the retry itself: makeGame({ pictures: 'retry' }).
+  if (pictures === 'keep') {
+    G.icons._cached = function (key, make, look = key) {
+      if (this.cache.has(key)) return this.cache.get(key);
+      this.failed = false; this._key = look;
+      let pic; try { pic = make(); } finally { this._key = null; }
+      this.cache.set(key, pic);
+      return pic;
+    };
+  }
   // (what main.js does next: the page's test flags, ?calm=weather,games and with ?fixed=1 game.every, from this game's
   // own address; the module reads the window's address only once, when it is first loaded)
   const { applyTestFlags } = await import(new URL('src/engine/testflags.js', ROOT).href);
