@@ -3425,3 +3425,13 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   `remap`, which returns the level unchanged without a table, and then tagged the record with the new version, so a
   later copy with the table would never map it. The walk now stops where a table is missing, and `save-compat.mjs`
   checks every game's spec of a grown ladder has a table for each older version.
+- **A cap that depends on the screen must not clamp what is saved** (the review of step 6). The jigsaw's `skill.top`
+  became the screen's, and `adapt` used the same `top` to clamp the record: a phone turned upright for one game lowered
+  a level for good. A number that is true "here, now" (a screen, a device) may limit what is dealt; the record is clamped
+  only by what is true everywhere (the ladder's own top). Check it by changing the screen mid-game and reading the save.
+- **"Spread evenly between the new places" is not "the same difficulty".** A level is played at the rung it rounds to,
+  so a mapping must keep that rounding: a level in the top half of old rung 3's band landed above new 6 (where old 3
+  went) on a rung nobody had played. Test a mapping by the game it deals, not by the number it gives.
+- **A game that ends by itself on a failure must not score as finished.** The song's kind end went through the
+  finished path, where being quick is a bonus; failing fast earned it, and a player stayed on the rung he kept failing.
+  An ending that means "too hard" says so (`sig.failed` → struggled) rather than leaning on error counts.

@@ -88,7 +88,10 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
   A first-ladder record maps on (`LADDER_V` 2, `OLD_TO_NEW` { 1: [1 … 8] }): the same stones and tune as before.
   **Listen only**: the stones sing the tune unlit, the dinosaur looks at none of them, the dots fill in white, and
   after a wrong note neither the look nor the glow on the first stone comes; his own taps light as ever (the pitch alone
-  tells which stone: for grown-ups). The fast rungs sing 0.5 s a note (replays still 35 % slower each).
+  tells which stone: for grown-ups). Before each new tune the stones run up once, low to high, each lit as it sings
+  (0.2 s apart, then a 0.6 s rest; not before a replay): without it only perfect pitch could name the tune's first note
+  (the review of #189 step 6). The fast rungs sing 0.5 s a note (replays still 35 % slower each). A tune missed three
+  times (the kind end) counts as a struggle, so a player who fails there comes down a rung within two games.
 - `T(rung)` = Σ over the 3 tunes of (1.5 + p·length) s, p = 0.85 / 0.9 / 1.1 / 1.3 / 1.4 s a note at 3 / 4 / 6 / 8 / 9
   stones, + 0.5 s listening only (his turns only: the tune playing is busy time, so the fast rungs' p is the same). `E`
   = 3 mistakes (a wrong note, which is a replay). `chance` = 1 / stones. At the floor's 3 stones a child who taps a

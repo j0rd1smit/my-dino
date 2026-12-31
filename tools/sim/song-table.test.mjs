@@ -465,6 +465,7 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     if (!H.until(() => T.g?.phase === 'tune' && T.busy, 10)) { dark.push({ seed, missing: 'the tune' }); continue; }
     const g = T.g, lit = new Set(), first = new Set(), l0 = looks, cols = new Set(), p0 = H.prog.length;
     const watch = () => { for (const e of T.root.querySelectorAll('.sstone.lit')) lit.add(+e.dataset.i); for (const e of T.root.querySelectorAll('.sstone.first')) first.add(+e.dataset.i); return phase(T) === 'end' || (g.phase === 'his' && !T.busy); };
+    H.until(() => g.log.some((e) => e.k === 'tune'), 10); lit.clear(); first.clear(); // (from the tune's first note: the run up before it lights each stone once, the check below)
     H.until(watch, 30);
     for (const p of H.prog.slice(p0)) for (const c of p[2]) cols.add(c);
     const tune = { lit: [...lit], looks: looks - l0, cols: [...cols] };
@@ -512,4 +513,53 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
   const paid = rows.filter((x) => x.star > 0).length;
   check(`copy the song: at the floor's 3 stones, a child who taps a stone a second at random on his turn stays on rung 0 for three games, paid in ${paid} of ${rows.length} (at most a quarter)`,
     rows.every((x) => !x.missing && x.ended && x.r0 === 0 && x.lv < 0.5) && paid <= rows.length / 4, rows);
+}
+
+// ------------------------------------------------------------------ a quick fail climbs down; the run up before a listen-only tune (the review of #189 step 6)
+// B1: a player who misses a tune three times (the kind end) a few seconds into each try, game after game, at the top. As
+// a "finished" game his quick wrong taps earned the speed bonus: y −0.2, his level stayed above 12.5, every game rung 13
+// all day. The kind end is a struggle now: by his third game he plays a rung lower. B2: on the listen-only rung each new
+// tune comes after the stones run up once, low to high, each lit as it sings (the notes to name, heard where they lie);
+// then the tune, none lit. Not on the rung below (the tune lit).
+{
+  const rows = [];
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
+    const { G, T } = H, r = { seed, games: [] };
+    G.save.learn ??= {}; G.save.learn.song = 2;
+    G.save.games.lv = { ...(G.save.games.lv || {}), song: { lv: 13.3, sd: 0.5, v: 2, last: 13, n: 20, ys: [0.7, 0.7] } };
+    for (let game = 0; game < 3; game++) {
+      if (T.kind) T.showMenu();
+      G.save.games.stars = null; T.palmUntil = 0; T.start('song'); H.step(1 / 60);
+      const rung = T.state.rung, stars0 = G.save.stars;
+      for (let k = 0; k < 4; k++) {
+        if (!his(H) || phase(T) === 'end') break;
+        H.step(4);
+        const g = T.g; tapStone(H, (g.tune[g.pos] + 1) % g.stones.length);
+      }
+      const ended = H.until(() => phase(T) === 'end', 30), sig = T.lastSig;
+      r.games.push({ rung, ended, kind: T.g?.how === 'kind', how: sig?.how, star: G.save.stars - stars0, lv: G.save.games.lv.song.lv });
+      H.until(() => phase(T) !== 'end', 20);
+    }
+    // the run up: at rung 13 the stones light once each, low to high, before the tune's first note; none while it plays
+    const lit = (at) => {
+      startAt(H, at);
+      const seen = [], t0 = G.time;
+      for (let i = 0; i < 400 && !(T.g?.phase === 'his' && !T.busy); i++) {
+        H.step(0.05);
+        for (const e of T.root.querySelectorAll('.sstone.lit')) { const i2 = +e.dataset.i; if (!seen.some((x) => x.i === i2 && G.time - x.t < 0.3)) seen.push({ i: i2, t: G.time }); }
+      }
+      const tune = T.g?.log.find((e) => e.k === 'tune'), run = T.g?.log.find((e) => e.k === 'run');
+      return { n: T.g?.stones.length, listen: T.g?.listen, seen: seen.map((x) => x.i), afterTune: tune ? seen.filter((x) => x.t >= tune.t - 0.01).length : null, run: !!run, tune: !!tune, t0 };
+    };
+    r.top = lit(13); r.below = lit(12);
+    r.ok = r.games.length === 3 && r.games.every((x) => x.ended && x.kind && x.how === 'struggled' && x.star === 0) && r.games[0].rung === 13 && r.games[2].rung < 13
+      && r.games[1].lv < r.games[0].lv && r.games[2].lv < r.games[1].lv
+      && r.top.listen && r.top.run && r.top.tune && r.top.seen.join() === [...Array(r.top.n).keys()].join() && r.top.afterTune === 0
+      && !r.below.listen && !r.below.run && r.below.tune && r.below.afterTune > 0;
+    rows.push(r);
+  }
+  check('copy the song: a tune missed three times (the kind end) is a struggle: at the top, missing fast game after game, he plays a rung lower by his third game (it held him on rung 13 all day); on the listen-only rung the stones run up once, low to high, each lit, before the tune, none lit while it plays (not on the rung below)',
+    rows.every((x) => !x.missing && x.ok), rows.filter((x) => !x.ok));
 }

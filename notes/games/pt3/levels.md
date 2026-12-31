@@ -606,13 +606,17 @@ Notes:
 - `PER_NOTE` 0.85 s at 3 stones; the fast rungs keep 9 stones' 1.4 s (T counts his turns only, not the tune); listening
   only adds 0.5 s a note;
 - listen only: the stones sing unlit, the dinosaur looks at none of them, the dots fill white, and after a wrong note the
-  look and the glow on the first stone stay away (they would give it away); his own taps light as ever.
+  look and the glow on the first stone stay away (they would give it away); his own taps light as ever. Before each new
+  tune the stones run up once, low to high, each lit as it sings (the review of step 6: the notes to name, heard where
+  they lie; without it only perfect pitch could name the first note).
 
 Measured: the skill-sim children on the song's own T and E (`tools/skill-sim.mjs`'s model, the spec swapped): the
 toddler stays on rungs 0–1, the child of 3 is within a rung by game 3 (5), the child of 6 by game 7 (9), the grown-up
 of 11 by game 12 (16), and a grown-up who can do all of it reaches 13 by game 14 (median; 19 for one in ten), never too
-hard. At the floor's 3 stones a child who taps a stone a second at random on his turn stays on rung 0 and is paid in 1
-game of 30 (10 parks; none at 4 stones). Node checks (`tools/sim/song-table.test.mjs`): every rung played to its end
+hard. At the floor's 3 stones a child who taps a stone a second at random on his turn stays on rung 0; the node check's
+30 games paid one, but a rules model of 200 000 games (the review of step 6) pays him in 5.6 % of games once he knows
+the song (1 in 18; 1.6 % at 4 stones) and 12.5 % while he learns it (8 tries; 4 % at 4 stones): the owner's question,
+as #222. Node checks (`tools/sim/song-table.test.mjs`): every rung played to its end
 with his star; the fast rungs' tune 0.5 s a note; the listen-only tune (no light, no look, white dots, nothing given
 away after a miss); a first-ladder record of rung 3 opens on rung 4; the old checks on the first ladder's rungs where
 they went; the save fixture. Browser (games section): every one of the 14 rungs' stones ≥ 64 px inside a phone's board.
@@ -774,6 +778,36 @@ Each step is node-tested before it touches the table. **Steps 1–3 are built** 
    | Spot the difference | 1–7 (**built**, #194: `spotdiff.js` `skill.v` 2) |
    | Song | 1–8 |
    | Hide and seek | 1, 2, 3, 5, 6 |
+
+   **The review of step 6** (31 Dec 2026, two fresh reviewers; fixed before the push):
+   - *A level keeps the game it played.* `remap` spread a level evenly between two new places, so a level in the upper
+     part of an old rung's band landed on a new rung above it (who is it's old 3.4, old rung 3 = new 6, played new 7 and
+     a kid's skeleton; the jigsaw's 6.3 played the empty frame). Now a level lands as far from the new place of the rung
+     it rounds to as it was from the old one (3.4 → 6.4, 3.6 → 8.6): his first game is the one he played before.
+     `save-compat.mjs` walks every game's table a tenth at a time.
+   - *A turned phone keeps his jigsaw level.* `skill.top` is the screen's (the jigsaw's board), and `adapt` clamped the
+     record to it: turning the phone upright mid-game (top 4) wiped a rung-10 level to 4.49 for good, the address bar
+     to 8.49. Now the spec names the ladder's own top (`max`), which clamps the record; the screen's caps only the rung
+     dealt (`pick` returns `cut`), his last rung stays his level's, and a game the screen cut smaller never moves him
+     down unless it was a struggle even there (`sig.cut`).
+   - *The song's kind end is a struggle.* Three misses of a tune ended "finished", and his quick wrong taps earned the
+     speed bonus (y −0.2): a player failing fast stayed on that rung all day (rung 13 six games running). It counts as
+     struggled now (`sig.failed`): two games later he plays a rung lower.
+   - *The top of the song can be heard.* The listen-only tune's first note had to be named among 9 pitches with nothing
+     to compare it with: only perfect pitch could. Before each new tune there the stones run up once, low to high, each
+     lit as it sings (0.2 s apart, a 0.6 s rest), then the tune unlit.
+   - *The jigsaw's stuck hint waits longer for a grown-up.* A fixed 45 s without a piece placed came in about half the
+     games at rung 12 (11 s a piece) and nearly all at 14 (16 s), and a hint holds the level. `skill.stuck` may be a
+     function of the rung now: six of the rung's seconds a piece, at least 45 s (66 s at 12, 96 s at 14; 45 s up to 9).
+   - Small: an older record with no level starts at `start` without mapping it again; save-compat checks each table has
+     one entry per rung of its older ladder.
+   - For the owner (on #189): the floors' random-tap pay (the song's 3 stones pay a slow random tapper about 1 game in
+     18 once he knows the song, 1 in 8 while he learns it, against 1 in 60 and 1 in 25 at 4 stones: a rules model of
+     200 000 games; the same question as #222); who is it's floor of 2 pictures pays at most 1 wrong pick and no quick
+     wrong tap (the old floor allowed 2 wrong), and a slow random picker in half his games; who is it's 6 pictures at the
+     top are 54–65 px on a small phone on its side; old rungs that now meet something new (the jigsaw's old 5 plays a
+     faint ghost, who is it's old 1 and up the dig's offset and mirror, old 4 and up a kid's skeleton); hide and seek's
+     round start costs 30–46 ms at the top (one hitch, not a freeze).
 7. **Log pace** in the table's signals (median seconds a move, his and the bot's turn apart) and read it after the next
    play test (2.3). Build nothing on it before that.
 

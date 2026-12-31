@@ -884,3 +884,27 @@ if (ON('turnlevel')) {
     rows.length === nS && rows.every((x) => x.ok), rows.filter((x) => !x.ok));
 }
 function H_top(P) { return P.JM.skill.top; }
+
+// ---------------------------------------------------------------- the stuck hint waits longer on the grown-up rungs (the review of #189 step 6, A3)
+// A grown-up hunting for one piece of 49 (rung 12, about 11 s a piece) or 64 (rung 14, 16 s) went 45 s without placing
+// one in about half and nearly all of his games: the stuck hint came, counted, and held him back. Now the table waits six
+// of the rung's own seconds a piece (at least 45 s: the low rungs as before, the 'stuck' part above): at rung 12 the
+// first hint comes at 66 s of moving pieces about without placing one, not at 45.
+if (ON('stuck12')) {
+  const rows = [];
+  for (const seed of S) {
+    const P = await lab({ seed, w: 1600, h: 1000 }), r = { seed };
+    if (P.err) { rows.push({ ...r, missing: P.err }); continue; }
+    const { J, until } = P;
+    try {
+      J.fresh(12); r.rung = J.g().rung; r.wait = P.JM.skill.stuck(12); r.low = [0, 5, 9].map((x) => P.JM.skill.stuck(x));
+      let at = null;
+      for (let k = 0; k < 40 && at == null; k++) { J.busy(); if (until(() => J.L().hint >= 1, 3)) at = r2(J.L().since); }
+      r.at = at;
+      r.ok = r.rung === 12 && r.wait > 65 && r.wait < 67 && r.low.every((x) => x === 45) && at != null && at >= r.wait - 0.1 && at < r.wait + 4;
+    } catch (e) { r.missing = String(e?.stack ?? e).split('\n').slice(0, 2).join(' | '); }
+    rows.push(r);
+  }
+  check('jigsaw: on the grown-up rungs the stuck hint waits six of the rung\'s seconds a piece (rung 12: 66 s of moving pieces about without placing one, not 45; the low rungs 45 s as before)',
+    rows.length === nS && rows.every((x) => x.ok), rows.filter((x) => !x.ok));
+}

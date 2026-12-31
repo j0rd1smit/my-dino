@@ -314,6 +314,19 @@ for (const file of files) {
   }
   check(gap.lv === 1.5 && gap.last === 1 && !('v' in gap) && half.lv === 4.5 && half.last === 3 && half.v === 2 && specs.length >= 4 && specs.some(([k]) => k === 'hide') && !noTable.length,
     `a game's grown ladder has no table for an older version (its old levels would be tagged new and never mapped), or a missing table still tags the record: ${JSON.stringify({ gap, half, noTable, specs: specs.map(([k, sp]) => [k, sp.v]) })}`);
+  // (a level plays the rung it rounds to, and lands as far from that rung's new place: he plays the game he played before,
+  // never a new rung above it; spread evenly between two new places, old 3.4 of who is it played new 7, a kid's skeleton,
+  // where old 3 is new 6 (the review of step 6, A2). Every game's table, its old levels a tenth apart, past its top too.
+  // And an older record with no level (a NaN the save tidied to null) starts at `start`, a rung of this ladder already,
+  // not mapped again as if it were an old one (B5))
+  const moved = [];
+  for (const [k, sp] of specs) for (let u = 1; u < (sp.v ?? 1); u++) {
+    const m = sp.OLD_TO_NEW?.[u] ?? [];
+    for (let i = 0; i <= (m.length - 1) * 10 + 4; i++) { const x = i / 10, y = SK.remap(x, m); if (Math.round(y) !== m[Math.min(m.length - 1, Math.round(x))] || Math.abs((y - Math.round(y)) - (x - Math.round(x))) > 1e-9) moved.push({ k, x, y }); }
+  }
+  const bare = [SK.clean({ n: 3, last: 2, sd: 0.6 }, 5, HS), SK.clean({ lv: null, n: 3, last: 2 }, 5, HS)];
+  check(!moved.length && specs.length >= 5 && bare.every((x) => x.lv === 5 && x.v === HS.v && x.last === HS.OLD_TO_NEW[1][2]),
+    `an old level does not play the game it played before (a new rung above its old one), or an older record with no level is mapped from its start: ${JSON.stringify({ moved: moved.slice(0, 5), bare })}`);
   check(a.lv === 4.5 && a.last === 3 && a.cap === 5 && a.quit === 1 && a.v === 2 && a.sd === 0.6 && a.n === 4 && same(a.ys, [0.3]) && b.lv === 5.4 && b.last === 5
     && c.lv === 5.5 && c.last === 6 && c.cap === 6 && c.v === 3 && kept.lv === 4.2 && kept.last === 4 && kept.v === 2 && newer.lv === 4.2 && newer.v === 5
     && plain.lv === 1.5 && !('v' in plain) && fresh.lv === 2 && fresh.v === 2 && !('v' in SK.clean(null)) && same(SK.clean(a, 0, two), a) && SK.remap(0, [1, 3]) === 1 && SK.remap(-2, [1, 3]) === 1,
