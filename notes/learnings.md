@@ -3355,3 +3355,14 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   circles and kinds not filtered by rung (mutants): a game of random taps has the calm-down either way. Each rule got a
   check at its edge (the second puff does not rest, the third does; tries of hand-made tap lists; which kinds a rung may
   deal; the tries a top-rung painting needs).
+- **A test child must tap like a child.** The test's patter hit one spot within ±5 px, so "patting one spot never rests
+  the pictures" held in every test and failed for a real toddler, whose pats scatter a fingertip or two (sd 12–18 px):
+  the review's probe rested the pictures in 10 of 18 such games, and 2 of 6 at the floor lost the star. Give a test
+  child the scatter a real one has (`spotdiff-table` now pats at sd 12 on both pictures), and measure a radius from the
+  middle of the taps so far, not from the first (an outlier first tap made every later pat a new spot).
+- **When a radius grows, a test's "different spots" can quietly become one.** `level-rule`'s "4 taps a difference"
+  game put its three puffs 48 px apart; once a pat was 48 px, they were one try and the game paid its star. Space a
+  test's distinct taps far beyond any radius the rule may grow to (120 px there), and say why next to it.
+- **A pause drawn in CSS must end with the game's clock, not its own.** The lids were one 1.4 s CSS animation while the
+  rest ended on game time, which runs slow below 20 fps: on a slow tablet the pictures looked open while taps still did
+  nothing. Now the lids close and stay (`forwards`) until the game ends the rest, then a second class opens them.
