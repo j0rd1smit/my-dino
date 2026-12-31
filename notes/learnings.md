@@ -3519,3 +3519,17 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - A browser step that measures a CSS sign or a ring in flight sets its animation by hand (`a.currentTime = duration ×
   0.5` for a sign's steady middle, `finish()` for a transition's end) before it reads the box: the page waits in game
   time, which ran ahead of the CSS clock, and the first run read a sign at a third of its size and a ring halfway.
+- The review before the push found what the green checks could not see, and each is a rule for the next sign or line:
+  - A line that waits ("Again!" after the pair's name) belongs to its moment: one waits at a time, and it is dropped
+    when the moment has gone (he turned a card already, a new game, the end). Before that, a quick child heard "Again!"
+    after his next two cards, and once after the last pair. At the wait's limit it is dropped, not said over the name.
+  - "Is the voice busy" must count a clip still on its way: a line's clip is fetched and decoded the first time it is
+    said (up to 2.5 s), and a line said meanwhile stopped the name before it was heard.
+  - A node check of "said after the name" needs a voice that takes time: in node nothing is ever talking, so the check
+    passed even for a line said at once. `memory-turns.test.mjs` gives the voice 1.6 s a line (the names' clips take
+    1.4–1.8 s).
+  - A sign over the board must not hide a move: the rule sign covered the middle cards, where the very first game's
+    shown pair always lies. Its first move waits for the sign, the shown pair has none, and his own first card takes it
+    away. Also check a sign against every other path that reaches the same moment: the first game at rung 2 showed ↻
+    and then ⇄ on its pair, the very confusion the owner reported.
+  - Spoken prompts are for his own moves: "Again!" in the dinosaur's turn invited a tap that only wiggled.

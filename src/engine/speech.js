@@ -191,12 +191,13 @@ export class Speech {
       this.stop(false);
       const n = ++this.n, url = this.clipFor(text), c = this.audio?.ctx;
       if (url && c && c.state === 'running') {
+        this._loading = n; // (talking already: its clip is on its way, `talking`)
         if (this.ok && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); // (a line without a clip before this one)
         // a clip that will not load, or not in time (a slow network): the device voice, at once or after LATE
         let done = false;
-        const fall = () => { if (!done && n === this.n) { done = true; this._device(text, rate, pitch); } };
+        const fall = () => { if (!done && n === this.n) { done = true; this._loading = null; this._device(text, rate, pitch); } };
         this._late = setTimeout(fall, LATE);
-        this._buffer(url).then((buf) => { if (!done && n === this.n && this.enabled) { done = true; clearTimeout(this._late); this._play(buf); } }, fall);
+        this._buffer(url).then((buf) => { if (!done && n === this.n && this.enabled) { done = true; this._loading = null; clearTimeout(this._late); this._play(buf); } }, fall);
         return;
       }
       this._device(text, rate, pitch);
@@ -217,9 +218,9 @@ export class Speech {
     A.loudUntil = Math.max(A.loudUntil ?? 0, performance.now() + buf.duration * 1000 + 400);
   }
 
-  /** A line is being said now (its clip playing, or the device's voice): table.sayAfter waits for it to end. */
+  /** A line is being said now (its clip playing or still loading, or the device's voice): table.sayAfter waits for it. */
   get talking() {
-    try { return !!this.src || (this.ok && !!(speechSynthesis.speaking || speechSynthesis.pending)); } catch { return false; }
+    try { return !!this.src || (this._loading != null && this._loading === this.n) || (this.ok && !!(speechSynthesis.speaking || speechSynthesis.pending)); } catch { return false; }
   }
 
   /** The device's own voice (no clip for this line). */

@@ -31,7 +31,8 @@ const SHOW_MISS = 1.6, SHOW_DINO_MISS = 2.0, SHOW_PAIR = 1.1; // seconds two tur
 // After a pair (owner, 31 Dec 2026: "it needs to be clear … whose turn it is and if you can go again"): at the take-turns
 // rungs the swap sign shows on the finder's badge, then the turn passes (SWAP_WAIT s later: the ring flies, table.js _fly);
 // from rung 2 the again sign, and it plays on AGAIN_WAIT s later (his turn is open at once). The lesson's sign is longer.
-const SWAP_WAIT = 0.9, AGAIN_WAIT = 1.0, AGAIN_LESSON_WAIT = 1.6;
+const SWAP_WAIT = 0.9, AGAIN_WAIT = 1.0;
+const RULE_HOLD = 2.5; // s: the rule sign at a game's start (0.2 s in, 2.2 s on the board): its first move (its footprint) waits for it to go
 const MAX_CARD = 140; // px: a desktop does not get a blown-up phone
 // seconds its end shows at least (the winner's side, his pile counted out loud) before the menu, and longer while his
 // pairs are counted (the table's END_T: the other games against the dinosaur show END_T − 1)
@@ -64,7 +65,21 @@ function hisCard(T, i, friend = false) {
   if (T.g.up.length === 2) { T.busy = true; M.settle(T, 0); }
 }
 
-function flip(T, i, on) { T.g.cards[i].classList.toggle('up', on); if (on) T.g.seenAt[i] = T.g.turnNo; }
+function flip(T, i, on) {
+  T.g.cards[i].classList.toggle('up', on);
+  if (on) { T.g.seenAt[i] = T.g.turnNo; T.root?.querySelector('.grule')?.remove(); } // (a card turns: the game is on, the rule sign goes)
+}
+
+/**
+ * A pair at the take-turns rungs (or the lesson's pair): the swap sign on the finder's badge, the board stops asking, and
+ * SWAP_WAIT s later the turn passes (the ring flies); then `then` (its pair: "your turn!").
+ */
+function passing(T, who, then = null) {
+  const g = T.g;
+  T.sign(who, 'swap');
+  T.root.classList.add('passing'); // (CSS: his cards stop breathing while the turn is about to go; _sides takes it off)
+  T.after(SWAP_WAIT, () => { if (T.g !== g) return; T.turn = 1 - who; T.next(); then?.(); });
+}
 
 /**
  * Two cards up: the bot sees both (his blunders first, for the ladder: a pair he had seen face up in the last two turns,
@@ -96,19 +111,20 @@ function settle(T, who, silly = false) {
       T.toPile(who, T.g.cards[a]); T.toPile(who, T.g.cards[b]); T.g.up = [];
       if (over(T.g)) { T.after(0.8, () => T.finish()); return; }
       if (!again) { // (take turns: the turn passes, as after a miss; the swap sign first, so the pair is seen to pass it)
-        T.sign(who, 'swap');
-        T.turn = 1 - who;
-        T.after(SWAP_WAIT, () => { T.next(); if (T.turn === 0) T.sayAfter(t('your_turn')); }); // (its pair: "your turn!")
+        passing(T, who, () => { if (T.turn === 0) T.sayAfter(t('your_turn'), () => T.g === g && T.turn === 0 && !g.up.length); }); // (its pair: "your turn!")
         return;
       }
-      // a pair is another go: the again sign on the finder's badge; "again!" said with the first in a game, and every
-      // time while he is learning it (coach skill gAgain: his first go-agains, the sign bigger and longer)
-      const lesson = !T.game.coach?.learned('gAgain');
+      // a pair is another go: the again sign on the finder's badge. His: "again!" (every time while he is learning it,
+      // then the first of a game), and his first go-agains are the lesson (coach skill gAgain: the sign bigger and longer,
+      // the hand on a card). Its own: the sign only (a spoken "again!" in its turn asked him to tap: the review of #234)
+      const lesson = who === 0 && !T.game.coach?.learned('gAgain');
       T.sign(who, 'again', lesson);
-      if (lesson || !T.g.saidAgain) { T.g.saidAgain = true; T.sayAfter(t('go_again')); }
       T.busy = who === 1; // (he goes again: his turn is open; it goes again: it plays on)
-      if (who === 1) T.after(lesson ? AGAIN_LESSON_WAIT : AGAIN_WAIT, () => dinoCards(T));
-      else { T.g.again = true; T.sides(0); T.lookAtHim(); }
+      if (who === 1) T.after(AGAIN_WAIT, () => dinoCards(T));
+      else {
+        g.again = true; T.sides(0); T.lookAtHim();
+        if (lesson || !g.saidAgain) { g.saidAgain = true; T.sayAfter(t('go_again'), () => T.g === g && !!g.again); } // (dropped once he turns a card)
+      }
     });
   } else {
     // its miss: "uh-oh", a grunt or a giggle in turn (the same grunt every time, nothing to see: emotions review)
@@ -133,6 +149,7 @@ function settle(T, who, silly = false) {
 function dinoCards(T) {
   if (!T.root || T.kind !== 'memory' || !T.actor) return;
   const g = T.g;
+  if (g.ruleUntil && T.game.time < g.ruleUntil) { T.after(g.ruleUntil - T.game.time, () => dinoCards(T)); return; } // (the rule sign over the board's middle: its first cards wait for it to go)
   if (g.demo) { g.demo = false; demoCards(T); return; } // (his first game: it shows a pair, #191)
   const [a, b] = M.think(view(g), g.M, g.rung, T.rnd);
   T.lookAt(T.g.cards[a]); // (its "hmm" is the thinking face's, at the start of its turn)
@@ -187,8 +204,10 @@ function aside(T, a, b) {
     T.after(0.45, () => {
       if (T.g !== g) return;
       for (const i of [a, b]) g.cards[i].remove();
-      T.sign(1, 'swap'); // (its lesson's pair, then his turn: taking turns, as the first rungs play)
-      T.turn = 0; T.after(SWAP_WAIT, () => { if (T.g !== g) return; T.next(); T.sayAfter(t('your_turn')); });
+      // (then his turn. At the take-turns rungs as their pairs do: the swap sign, "your turn!"; a first game at rung 2 or
+      // up plays "a pair is another go", so the lesson's pair just hands over: no sign that says otherwise, the review)
+      if (!MB.again(g.rung, true)) passing(T, 1, () => T.sayAfter(t('your_turn'), () => T.g === g && T.turn === 0 && !g.up.length));
+      else { T.turn = 0; T.after(0.35, () => { if (T.g === g) T.next(); }); }
     });
   });
 }
@@ -245,10 +264,15 @@ const M = {
     g.turnNo = 0; g.hisRun = 0; g.danger = null; // (turns of two cards; his pairs in a row; the pair its miss gave away)
     g.aside = demo ? 1 : 0; // (the pairs dealt for the lesson: no one's)
     if (demo) { rec.childFirst = false; g.demo = true; }
-    // the rule of this game, big on the board as it starts: the first memory game this visit, and whenever it changed (the
-    // jump to "a pair is another go" at rung 2, or back; owner, 31 Dec 2026). T.lastRule lives as long as the page
+    // the rule of this game, big on the board as it starts: the first memory game since the page opened, and whenever it
+    // changed (the jump to "a pair is another go" at rung 2, or back; owner, 31 Dec 2026). Not in the lesson's first game
+    // (its pair is the first thing he sees, and the rule shows after it). Its first cards wait until the sign has gone
+    // (RULE_HOLD: it covered the board's middle), and his first card takes it away (the review of #234)
     const rule = MB.again(rung, true) ? 'again' : 'swap';
-    if (T.lastRule !== rule) { T.lastRule = rule; T.after(0.3, () => T.rule(rule)); }
+    if (!demo && T.lastRule !== rule) {
+      g.ruleUntil = T.game.time + RULE_HOLD;
+      T.after(0.2, () => { if (T.g === g && !g.up.length && !g.gone.some(Boolean)) { T.lastRule = rule; T.rule(rule); } });
+    }
     return g;
   },
 

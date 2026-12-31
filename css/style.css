@@ -657,6 +657,7 @@ svg { width: 100%; height: 100%; display: block; }
 .gfly.go { opacity: 0; }
 /* memory's rule where it happens (table.js sign, rule): a pair is another go (a loop arrow that turns round once) or the
    turn passes all the same (two arrows); big on the board at a game's start when the rule is new this visit */
+.gtable.passing[data-turn] .gboard .gcard:not(.up) .back { animation: none; } /* the swap sign: the turn is about to pass, the cards stop asking */
 .gsign, .grule { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; box-shadow: 0 4px 14px #0006; display: grid; place-items: center; pointer-events: none; z-index: 5; opacity: 0; }
 .gsign svg, .grule svg { width: 80%; height: 80%; }
 .gsign { animation: gsign 1.4s ease-out forwards; }

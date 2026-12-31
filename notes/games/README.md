@@ -59,12 +59,18 @@ the prizes since #217 (the link's last element: babies, levels, mark, counts; `s
     it is and if you can go again or not"). Whose turn: the badge of whose turn it is keeps its still white ring, the
     other's sits back (smaller, faded); when the turn passes a white ring flies from one badge to the other (`_fly`,
     every turn game: tic-tac-toe and connect four too). After a pair, a sign on the finder's badge (`T.sign`): ⇄ at
-    rungs 0–1, and the turn passes 0.9 s later ("Your turn!" when its pair hands it to him); ↻ from rung 2, and the
-    finder goes on ("Again!" after the pair's name, `T.sayAfter`: every time while he learns it, then a game's first).
-    The rule big on the board as a game starts (`T.rule`), the first memory game since the page opened and whenever the
-    rule changed (up to rung 2, or back down). His first two go-agains are the lesson (coach skill `gAgain`, learned when
-    he turns a card in two of them): the sign bigger and longer, the hand on a face-down card 0.6 s into his go again
-    (a `move` cue: the next step of his pair, not held back by the 3 s between hands). The checks:
+    rungs 0–1, the cards stop breathing (`.passing`) and the turn passes 0.9 s later ("Your turn!" when its pair hands
+    it to him); ↻ from rung 2, and the finder goes on. His go again: "Again!" once the pair's name is said
+    (`T.sayAfter`: every time while he learns it, then a game's first; dropped when he has already turned a card); its
+    own go again: the sign only, nothing said (a spoken "again!" in its turn asked him to tap). The rule big on the
+    board as a game starts (`T.rule`, 2.2 s), the first memory game since the page opened and whenever the rule changed
+    (up to rung 2, or back down): its first move waits until the sign has gone (it covers the board's middle), his first
+    card takes it away. Not in the lesson's first game (its slow pair is the first thing he sees): there its pair shows
+    ⇄ and "Your turn!" at a take-turns rung, and nothing at rung 2 or up (a pair is another go there; it hands over as
+    the lesson always did). His first two go-agains are the lesson (coach skill `gAgain`, learned when he turns a card
+    in two of them; the friend's card and a palm do not count): the sign bigger and longer, the hand on a face-down card
+    0.6 s into his go again and once more 6 s later (a `move` cue: the next step of his pair, not held back by the 3 s
+    between hands; both before the hint ladder's 20 s). The checks:
     `tools/sim/memory-turns.test.mjs`; where they show on a phone and a tablet: `smoke-games.mjs` ("memory's turns").
 - **Tic-tac-toe** (`src/scenes/games/ttt.js`): his mark against its own footprints (three toes; round for the six round-footed species).
 - **His mark:** a tap on his badge goes round binoculars (the default, owner 28 Dec), an apple, a heart, a star and a flower (saved, `save.games.mark`; on the

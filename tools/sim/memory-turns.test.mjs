@@ -9,7 +9,7 @@
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { seeds } from './lib-play.mjs';
-import { boxes } from './lib-lessons.mjs';
+import { boxes, table } from './lib-lessons.mjs';
 hushConsole();
 const MEM = (await import('../../src/scenes/games/memory.js')).default;
 const { t } = await import('../../src/engine/i18n.js');
@@ -25,9 +25,7 @@ async function lab(seed) {
   step(0.5);
   const ev = (type, el, id = 7) => el.dispatchEvent(new win.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, isPrimary: true, pointerType: 'touch', button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
   const tap = (el, id = 7) => { if (!el) return false; ev('pointerdown', el, id); clock.t += 80; ev('pointerup', el, id); step(0.05); return true; };
-  const said = [];
-  const say = G.speech.say.bind(G.speech);
-  G.speech.say = (text, o) => { said.push(text); return say(text, o); };
+  const { said, saidAt } = voice(G);
   const ok = G.openTable(G.actors.find((a) => a.data.id === 1), 'park');
   if (ok) await H.untilAsync(() => G.table.state.all.length > 2, 10);
   const T = ok ? G.table : null;
@@ -48,7 +46,21 @@ async function lab(seed) {
   /** The ring that flew (the one there now): to whom, or null. */
   const flew = () => T.root.querySelector('.gfly')?.dataset.to ?? null;
   const sign = () => { const s = T.root.querySelector('.gsign'); return s ? { k: s.dataset.k, who: +s.dataset.who, big: s.classList.contains('big'), side: s.parentNode === T.mine ? 0 : s.parentNode === T.theirs ? 1 : null } : null; };
-  return { ...H, ev, tap, T, said, start, pair, miss, flew, sign };
+  return { ...H, ev, tap, T, said, saidAt, start, pair, miss, flew, sign };
+}
+
+/**
+ * What the game says, with when (game time), and a voice that takes TALK s to say a line (node has no voice: `talking`
+ * would always be false, and "after the name" would test nothing; a dinosaur's name takes 1.4–1.8 s).
+ */
+const TALK = 1.6;
+function voice(G) {
+  const said = [], saidAt = [];
+  let till = -1;
+  const say = G.speech.say.bind(G.speech);
+  G.speech.say = (text, o) => { said.push(text); saidAt.push({ text, t: G.time, over: G.time < till }); till = G.time + TALK; return say(text, o); };
+  Object.defineProperty(G.speech, 'talking', { get: () => G.time < till, configurable: true });
+  return { said, saidAt };
 }
 
 /** Its next turn is these two cards (memory's own think, put back after). */
@@ -58,7 +70,7 @@ const itsNext = (cards) => { const think = MEM.think; MEM.think = () => { MEM.th
 //    passes (the ring flies to its badge); its pair: the swap sign on its badge, the turn comes to him, "your turn!"
 const floor = [];
 for (const seed of seeds()) {
-  const L = await lab(seed), { G, T, step, until, tap, said, start, pair, miss, flew, sign } = L;
+  const L = await lab(seed), L0 = L, { G, T, step, until, tap, said, start, pair, miss, flew, sign } = L;
   if (!T) { floor.push({ seed, missing: 'table' }); continue; }
   const r = { seed };
   r.rule1 = start(0);
@@ -66,9 +78,9 @@ for (const seed of seeds()) {
   const [a, b] = pair();
   tap(T.g.cards[a]); tap(T.g.cards[b]);
   until(() => !!T.root.querySelector('.gsign'), 3);
-  r.his = { sign: sign(), turnWhile: T.turn, flewWhile: flew() };
+  r.his = { sign: sign(), turnWhile: T.turn, flewWhile: flew(), passing: T.root.classList.contains('passing') };
   until(() => T.turn === 1 && T.root.dataset.turn === '1', 3);
-  r.his.turn = T.turn; r.his.flew = flew(); r.his.dataTurn = T.root.dataset.turn;
+  r.his.turn = T.turn; r.his.flew = flew(); r.his.dataTurn = T.root.dataset.turn; r.passingAfter = T.root.classList.contains('passing');
   // its pair, then the turn comes to him: "your turn!" (after the pair's name)
   const [c, d] = pair(); itsNext([c, d]);
   const n0 = said.length;
@@ -78,6 +90,7 @@ for (const seed of seeds()) {
   until(() => T.turn === 0 && !T.busy, 4);
   step(0.4);
   r.its.flew = flew(); r.its.said = said.slice(n0); r.its.turn = T.turn;
+  { const L = L0.saidAt.slice(n0); r.its.after = L.length === 2 ? +(L[1].t - L[0].t).toFixed(2) : null; } // ("your turn!" once the name is said)
   // his miss: the turn passes, no sign, nothing said
   const n1 = said.length, [e, f] = miss();
   T.root.querySelectorAll('.gsign').forEach((x) => x.remove());
@@ -88,9 +101,9 @@ for (const seed of seeds()) {
   T.showMenu(); r.menuClean = !T.root.querySelector('.gsign, .gfly, .grule');
   r.rule2 = start(0); T.showMenu();
   r.rule3 = start(1);
-  r.ok = r.rule1 === 'swap' && r.turn0 === '0' && r.his.sign?.k === 'swap' && r.his.sign.who === 0 && r.his.sign.side === 0 && r.his.turnWhile === 1 && r.his.flewWhile === null
-    && r.his.turn === 1 && r.his.flew === '1' && r.his.dataTurn === '1'
-    && r.its.sign?.k === 'swap' && r.its.sign.who === 1 && r.its.sign.side === 1 && r.its.turn === 0 && r.its.flew === '0' && r.its.said.at(-1) === t('your_turn') && r.its.said.length === 2
+  r.ok = r.rule1 === 'swap' && r.turn0 === '0' && r.his.sign?.k === 'swap' && r.his.sign.who === 0 && r.his.sign.side === 0 && r.his.turnWhile === 0 && r.his.passing && r.his.flewWhile === null
+    && r.his.turn === 1 && r.his.flew === '1' && r.his.dataTurn === '1' && !r.passingAfter
+    && r.its.sign?.k === 'swap' && r.its.sign.who === 1 && r.its.sign.side === 1 && r.its.turn === 0 && r.its.flew === '0' && r.its.said.at(-1) === t('your_turn') && r.its.said.length === 2 && r.its.after >= TALK - 0.01
     && r.miss.sign === null && r.miss.flew === '1' && !r.miss.said.length && r.menuClean && r.rule2 === null && r.rule3 === null;
   floor.push(r);
   await L.close();
@@ -119,7 +132,9 @@ for (const seed of seeds()) {
     const hand = until(() => C.cur?.skill === 'gAgain', 1.5);
     const at = C.cur?.skill === 'gAgain' ? +C.cur.at?.el?.dataset.i : null;
     step(0.6);
-    const go = { k, sign: s, turn: T.turn, flew: flew(), said: said.slice(n0), hand, onCard: at != null && !T.g.gone[at] && !T.g.up.includes(at), learn: G.save.learn?.gAgain ?? 0, learned: C.learned('gAgain') };
+    // (over: "again!" said over another line; a pair's name is his tap's, said at once)
+    const at0 = L.saidAt.slice(n0), name = at0[0], ag = at0.find((x) => x.text === t('go_again'));
+    const go = { k, sign: s, turn: T.turn, flew: flew(), said: said.slice(n0), gap: name && ag ? +(ag.t - name.t).toFixed(2) : null, over: at0.some((x) => x.over && x.text === t('go_again')), hand, onCard: at != null && !T.g.gone[at] && !T.g.up.includes(at), learn: G.save.learn?.gAgain ?? 0, learned: C.learned('gAgain') };
     r.goes.push(go);
     T.root.querySelectorAll('.gsign').forEach((x) => x.remove());
   }
@@ -127,17 +142,17 @@ for (const seed of seeds()) {
   // a new game, the rule the same: no rule sign; its first go again says "again!" again, the sign plain
   T.showMenu();
   r.rule2 = start(2);
-  { const n0 = said.length, [a, b] = pair(); tap(T.g.cards[a]); tap(T.g.cards[b]); until(() => !!T.root.querySelector('.gsign'), 3); r.next = { sign: sign() }; until(() => !T.busy, 3); step(0.6); r.next.said = said.slice(n0); }
+  { const n0 = said.length, [a, b] = pair(); tap(T.g.cards[a]); tap(T.g.cards[b]); until(() => !!T.root.querySelector('.gsign'), 3); r.next = { sign: sign() }; until(() => !T.busy, 3); step(TALK + 0.6); r.next.said = said.slice(n0); } // (after the name)
   // its pair (it starts this game): the again sign on its badge, it plays on (its next two cards turn, no ring flies)
   T.showMenu();
   r.rule3 = start(2, false);
-  { const [c, d] = pair(); itsNext([c, d]);
+  { const [c, d] = pair(); itsNext([c, d]); const n0 = said.length;
     until(() => T.g.gone[c] && T.g.gone[d], 12);
     until(() => !!T.root.querySelector('.gsign'), 3);
     r.its = { sign: sign() };
     const flips = T.g.turnNo;
     until(() => T.g.turnNo > flips || T.turn === 0, 8);
-    r.its.flew = flew(); r.its.playedOn = T.g.turnNo > flips;
+    r.its.flew = flew(); r.its.playedOn = T.g.turnNo > flips; r.its.said = said.slice(n0);
   }
   // the turn back at the take-turns rung: the rule sign ⇄ again (it changed)
   T.showMenu(); r.rule4 = start(1);
@@ -147,13 +162,13 @@ for (const seed of seeds()) {
     && g[0].sign.big && g[1].sign.big && !g[2].sign.big && !g[3].sign.big // (the lesson: his first two)
     && g[0].hand && g[0].onCard && g[1].hand && !g[2].hand && !g[3].hand
     && learned.join() === '0,1,2,3' && !g[1].learned && g[2].learned // (his first card of each go again counts: learned after two)
-    && g[0].said.at(-1) === t('go_again') && g[1].said.at(-1) === t('go_again') && !g[2].said.includes(t('go_again')) && !g[3].said.includes(t('go_again'))
+    && g[0].said.at(-1) === t('go_again') && g[1].said.at(-1) === t('go_again') && g[0].gap >= TALK - 0.01 && g.every((x) => !x.over) && !g[2].said.includes(t('go_again')) && !g[3].said.includes(t('go_again'))
     && r.next.sign?.k === 'again' && !r.next.sign.big && r.next.said.at(-1) === t('go_again')
-    && r.its.sign?.k === 'again' && r.its.sign.who === 1 && r.its.sign.side === 1 && r.its.playedOn && r.its.flew === null;
+    && r.its.sign?.k === 'again' && r.its.sign.who === 1 && r.its.sign.side === 1 && !r.its.sign.big && r.its.playedOn && r.its.flew === null && !r.its.said.includes(t('go_again'));
   two.push(r);
   await L.close();
 }
-check('memory from rung 2: the rule sign (↻) when the rule changed (and ⇄ when it changes back); his pair shows the again sign on his badge, his turn stays (no ring flies), "again!"; his first two go-agains are the lesson (the sign bigger, the hand on a face-down card at once; coach skill gAgain learned after two); after it the sign is plain and "again!" comes with a game\'s first go again only; its pair: the again sign on its badge and it plays on',
+check('memory from rung 2: the rule sign (↻) when the rule changed (and ⇄ when it changes back); his pair shows the again sign on his badge, his turn stays (no ring flies), "again!"; his first two go-agains are the lesson (the sign bigger, the hand on a face-down card at once; coach skill gAgain learned after two); after it the sign is plain and "again!" comes with a game\'s first go again only; its pair: the again sign on its badge (plain, nothing said: "again!" is his) and it plays on; "again!" waits for the name and is never said over a line',
   two.every((r) => r.ok), two);
 
 // 3. the ring in the other turn games: tic-tac-toe's turn passes after every mark, the ring flies each time
@@ -180,3 +195,100 @@ for (const seed of seeds(1)) {
 }
 check('the ring in every turn game: in tic-tac-toe it flies to its badge after his mark and back to his after its mark',
   ttt.every((r) => r.ok), ttt);
+
+// 4. a line is for its moment (the review of #234): a quick child who turns a card of his go again while the pair's name
+//    is still said hears no "Again!" after it; the rule sign at the start: when it starts, its first card waits until the
+//    sign has gone (it covered the board's middle); his first card takes the sign away at once
+const moment = [];
+for (const seed of seeds()) {
+  const L = await lab(seed), { G, T, step, until, tap, said, start, pair } = L;
+  if (!T) { moment.push({ seed, missing: 'table' }); continue; }
+  const r = { seed };
+  start(2); // (the rule sign ↻: new this page)
+  T.root.querySelectorAll('.grule').forEach((x) => x.remove());
+  const n0 = said.length, [a, b] = pair();
+  tap(T.g.cards[a]); tap(T.g.cards[b]);
+  until(() => !T.busy && T.turn === 0 && !!T.g.again, 3);
+  const [c] = pair(); tap(T.g.cards[c]); // (at once: the name is still being said)
+  step(3);
+  r.quick = said.slice(n0);
+  // the rule sign and its first move (a new rule: rung 0; it starts)
+  T.showMenu(); start(0, false);
+  const g = T.g;
+  r.rule = { shown: !!T.root.querySelector('.grule'), until: g.ruleUntil != null };
+  // (its footprint or a card of its, while the sign is there: none)
+  let clash = 0;
+  until(() => { if (T.root.querySelector('.grule') && (g.up.length || T.marker.classList.contains('on'))) clash++; return g.up.length > 0; }, 8);
+  r.rule.clash = clash; r.rule.signAfter = !!T.root.querySelector('.grule'); r.rule.turned = g.up.length;
+  // his first card takes the rule sign away (a new page: the sign shows again)
+  const M = await lab(seed + 100);
+  M.start(1);
+  r.his = { shown: !!M.T.root.querySelector('.grule') };
+  const [d] = M.pair(); M.tap(M.T.g.cards[d]);
+  r.his.after = !!M.T.root.querySelector('.grule');
+  // its go again while he has not learned his yet: the plain sign (the lesson's big one is his), nothing said, no hand
+  M.T.showMenu(); M.start(2, false);
+  { const MT = M.T, [c, d] = M.pair(), n0 = M.said.length; itsNext([c, d]);
+    M.until(() => MT.g.gone[c] && MT.g.gone[d], 12);
+    M.until(() => !!MT.root.querySelector('.gsign'), 3);
+    const s = MT.root.querySelector('.gsign');
+    r.its = { k: s?.dataset.k, big: !!s?.classList.contains('big'), learned: M.G.coach.learned('gAgain') };
+    M.step(TALK + 0.6);
+    r.its.said = M.said.slice(n0); r.its.hand = M.G.coach.cur?.skill === 'gAgain';
+  }
+  r.ok = !r.quick.includes(t('go_again')) && r.quick.length === 1 && r.rule.shown && r.rule.until && r.rule.clash === 0 && r.rule.turned > 0 && !r.rule.signAfter && r.his.shown && !r.his.after
+    && r.its.k === 'again' && !r.its.big && !r.its.learned && !r.its.said.includes(t('go_again')) && !r.its.hand;
+  moment.push(r);
+  await M.close();
+  await L.close();
+}
+check('memory: a line is for its moment: a quick child who turns his go again\'s card while the name is said hears no late "Again!"; the rule sign: its footprint and first card wait until the sign has gone (it covered the board\'s middle), and his first card takes it away; its go again while he learns his: the plain sign, nothing said',
+  moment.every((r) => r.ok), moment);
+
+// 5. the first-game lesson (his own park, nothing played): no rule sign over its slow pair; at the take-turns rung its
+//    pair shows the swap sign and "your turn!"; a first game at rung 2 (his level from elsewhere: a pair is another go)
+//    shows no sign that says otherwise, and no "your turn!"
+const demo = [];
+for (const seed of seeds()) {
+  const r = { seed };
+  for (const lv of [0, 2]) {
+    const H = await table(seed, lv ? { edit: (s) => { s.games.memory = { v: 2, lo: { lv, step: 2, dir: 0, wins: 0 }, won: 0, lost: 0, tied: 0, left: 0, childFirst: true }; } } : {});
+    if (!H) { r.missing = 'table'; break; }
+    const { G, until } = H, T = G.table, { said } = voice(G), signs = [], rules = [];
+    const s0 = T.sign.bind(T), r0 = T.rule.bind(T);
+    T.sign = (who, k, big) => { signs.push(`${who}:${k}`); return s0(who, k, big); };
+    T.rule = (k) => { rules.push(k); return r0(k); };
+    T.palmUntil = 0; T.start('memory'); boxes(T);
+    const isDemo = !!T.g.demo;
+    until(() => T.kind === 'memory' && T.turn === 0 && !T.busy, 40);
+    H.step(2.5);
+    r[`lv${lv}`] = { demo: isDemo, rung: T.g.rung, signs, rules, said: [...said], turn: T.turn };
+    await H.close();
+  }
+  const A = r.lv0, B = r.lv2;
+  r.ok = !r.missing && A.demo && A.rung === 0 && !A.rules.length && A.signs.join() === '1:swap' && A.said.at(-1) === t('your_turn') && A.turn === 0
+    && B.demo && B.rung === 2 && !B.rules.length && !B.signs.length && !B.said.includes(t('your_turn')) && B.turn === 0;
+  demo.push(r);
+}
+check('memory\'s first-game lesson: no rule sign over its slow pair; at the take-turns rung the pair shows the swap sign, then "your turn!"; a first game at rung 2 shows no swap sign and says no "your turn!" (a pair is another go there)',
+  demo.every((r) => r.ok), demo);
+
+// 6. the voice is busy while a line's clip is still on its way (fetched and decoded the first time, up to 2.5 s): a line
+//    that waits for the name (sayAfter) must not cut it off before it is heard (the review of #234)
+{
+  const { Speech } = await import('../../src/engine/speech.js');
+  const S = new Speech({ enabled: true, ctx: { state: 'running' } });
+  const played = [];
+  S.clipFor = (text) => `clip:${text}`;
+  S._buffer = (url) => new Promise((ok) => setTimeout(() => ok({ url, duration: 1 }), 120)); // (a name's clip on its way)
+  S._play = (buf) => { played.push(buf.url); S.src = { stop() {} }; };
+  S.say('Parasaurolophus');
+  const loading = S.talking;
+  await new Promise((ok) => setTimeout(ok, 300));
+  const playing = S.talking;
+  S.src = null; // (it ended)
+  const after = S.talking;
+  check('the voice is busy while a line\'s clip is still on its way (so "again!" waits for the name), and while it plays; free after',
+    loading && playing && !after && played.join() === 'clip:Parasaurolophus', { loading, playing, after, played });
+  clearTimeout(S._late);
+}

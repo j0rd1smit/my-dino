@@ -65,7 +65,7 @@ export const SKILLS = {
   gHide: { need: 2, gaps: [0, 8, 12, 16, 24] }, // (hide and seek: round 1 of the first game, at 8 s a hand on the most visible hider)
   gTtt: { need: 2, gaps: [4, 8, 12, 16, 24] }, // (tic-tac-toe: two of his in a row and the third free, after 4 s a hand on the third)
   gFour: { need: 2, gaps: [1, 6, 10, 15, 20] }, // (connect four: his first turn the middle column; three in a row, after 4 s the fourth's column)
-  gAgain: { need: 2, gaps: [0.6, 5, 9, 14, 20] }, // (memory from rung 2: his pair is another go; at once the hand taps a card, until he has gone again twice himself; owner, 31 Dec 2026)
+  gAgain: { need: 2, gaps: [0.6, 6, 30] }, // (memory from rung 2: his pair is another go; at once the hand taps a card, until he has gone again twice himself; owner, 31 Dec 2026. Twice a go again at most, both before the hint ladder's 20 s)
 };
 /** The hand a game's picture gets on the table's menu the first time it is there, new (#191): that game's own first lesson. */
 export const NEW_GAME_SKILL = { memory: 'card', whois: 'gWhois', hide: 'gHide', ttt: 'square', jigsaw: 'jigsaw', spotdiff: 'spot', song: 'song', connect4: 'gFour' };

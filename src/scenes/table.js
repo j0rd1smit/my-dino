@@ -37,6 +37,7 @@ const V3 = THREE.Vector3;
  * The signs of a game's rule (table.sign, table.rule): pictures, nothing to read. 'again': a loop arrow (a pair is another
  * go); 'swap': two arrows, one each way (a pair, and the turn passes all the same: memory's take-turns rungs).
  */
+const RULE_SHOW = 2.2; // s: the rule sign on the board (CSS .grule's animation)
 const SIGNS = {
   again: '<svg viewBox="0 0 100 100"><path d="M67 20.6A34 34 0 1 1 33 20.6" fill="none" stroke="#e07b00" stroke-width="11" stroke-linecap="round"/><path d="M42.5 15.1L34.9 29.9L25.9 14.3Z" fill="#e07b00" stroke="#e07b00" stroke-width="4" stroke-linejoin="round"/></svg>',
   swap: '<svg viewBox="0 0 100 100"><g fill="none" stroke="#e07b00" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M20 36H78M64 22L79 36L64 50"/><path d="M80 64H22M36 50L21 64L36 78"/></g></svg>',
@@ -740,6 +741,7 @@ export class Table {
     this.mine.classList.toggle('turn', turn === 0);
     this.theirs.classList.toggle('turn', turn === 1);
     this.root.dataset.turn = turn ?? '';
+    this.root.classList.remove('passing'); // (memory's swap sign: the board stops asking while the turn is about to pass)
     if (turn == null) { for (const e of this.root.querySelectorAll('.gfly, .gsign, .grule')) e.remove(); return; } // (the menu, the end)
     if ((was === '0' || was === '1') && +was !== turn) this._fly(+was, turn);
   }
@@ -789,14 +791,21 @@ export class Table {
     r.dataset.k = k; r.innerHTML = SIGNS[k];
     Object.assign(r.style, { left: `${(parseFloat(b.left) || 0) + bw / 2}px`, top: `${(parseFloat(b.top) || 0) + bh / 2}px`, width: `${d}px`, height: `${d}px` });
     this.root.append(r);
+    this._after(RULE_SHOW, () => r.remove()); // (its animation has faded it out: CSS .grule)
   }
 
-  /** Say a line once the one being said has ended (a pair's name), `max` s at most: a short line after a name, not over it. */
-  sayAfter(text, max = 2.5) {
-    const S = this.game.speech, k = this.kind;
+  /**
+   * Say a line once the one being said has ended (a pair's name): a short line after a name, never over it. One line
+   * waits at a time (a newer one replaces it); it is dropped when `still()` stops being true (the moment it was for has
+   * gone: he turned a card), at the game's end, or when the voice is still busy after `max` s (the review of #234: an
+   * "Again!" came after his next two cards, or cut a name short).
+   */
+  sayAfter(text, still = () => true, max = 2.5) {
+    const S = this.game.speech, k = this.kind, id = (this._sayId = (this._sayId ?? 0) + 1);
     const go = (left) => {
-      if (!this.root || this.kind !== k) return;
-      if (S?.talking && left > 0) this._after(0.15, () => go(left - 0.15)); else S?.say(text);
+      if (!this.root || this.kind !== k || this._sayId !== id || this.root.dataset.phase === 'end' || !still()) return;
+      if (S?.talking) { if (left > 0) this._after(0.15, () => go(left - 0.15)); return; }
+      S?.say(text);
     };
     go(max);
   }

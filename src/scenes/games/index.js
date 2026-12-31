@@ -70,7 +70,9 @@
 // is another go), T.next() (whose turn it is now, the game having set T.turn itself), T.sides(turn) (the badges show
 // whose turn, without a new one), T.palm() (a palm rests on the table), T.lad.el (what the hint ladder shows now: its
 // rungs show the same thing all the way up), T.toPile(who, el) (a thing of the board flies to his (0) or its (1) pile
-// beside the board, which grows into a column; the end counts his).
+// beside the board, which grows into a column; the end counts his), T.sign(who, k, big) (a rule's sign on a badge for
+// a moment: 'again' a loop arrow, 'swap' two arrows; #234), T.rule(k) (the same, big on the board), T.sayAfter(text,
+// still) (a line once the voice is free, dropped when still() is false: after a pair's name).
 // His signals (every game; the table measures active time, taps and why he left by itself): T.right() a right step,
 // T.wrong() a wrong one (only counted, never shown as failing), T.hint() a hint of its own (the table's ladder counts
 // each rung itself), T.stepped() a step made that is not a right one (the dig open: the ladder starts again), T.progress(done, total, { colors?, frac? }) how far (in a game alone it draws the one shared row of rings at the
