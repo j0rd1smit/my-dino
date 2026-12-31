@@ -262,6 +262,13 @@ against nine simulated children with the pass criteria of skill.md section 4; it
    never counted as taps: the dig). A game whose look comes before the answers keeps `T.busy` on during the look, so his
    active time and the reaction time start when the answers are there. A tap on the friend is always the table's pat
    (a giggle or a wave), never a game's move or hint (#215; the `tapDino` hook went with who is it's "help me").
+5. **Seen from outside** (#228, #229, 31 Dec 2026): `src/scenes/games/levels.js` is the one place that knows where each
+   game keeps his level (the games alone: `save.games.lv[id]`, read through `skill.js clean`, so an older ladder's level
+   reads as the game reads it; the games against the dinosaur: `save.games[id].lo.lv`), each ladder's length and what a
+   rung is in words (from the rung data itself: pairs, pieces, differences, stones, how much of a hider shows, how the
+   dinosaur blocks or how far it looks ahead). The grown-ups page lists them; `dev/scenarios.html` sets them for a try.
+   **A new game, or a game's ladder changed:** add it to levels.js's `G` and its words (`lv_…`, `lvn_<id>` in
+   engine/i18n.js); `tools/sim/levels.test.mjs` checks every game's top against the game's own and words for every rung.
 Not built yet (skill.md): the dev panel and log, "played again at once", the opponent games' random flag on the
 ladder (a game they tap at random pays no star, but its win still raises his rung).
 

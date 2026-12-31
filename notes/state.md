@@ -152,7 +152,12 @@ Why it works this way: [game-loop.md](game-loop.md).
 
 ## For grown-ups
 
-Hold the gear for a second (a ring well outside it fills, starting at the bottom, so a thumb does not hide it; the page opens the moment it is full, with a short buzz on Android; let go early and the ring runs back with a hint in words; the full-screen button leaves full screen the same way) (the panel fits every screen: on a sideways phone the settings are in two columns and the QR code has its buttons beside it): language, sound, voice, microphone, squabbles on / off, poop on / off, full screen sideways on a phone (on / off; only shown on a phone that can), **the
+Hold the gear for a second (a ring well outside it fills, starting at the bottom, so a thumb does not hide it; the page opens the moment it is full, with a short buzz on Android; let go early and the ring runs back with a hint in words; the full-screen button leaves full screen the same way) (the panel fits every screen: on a sideways phone the settings are in two columns and the QR code has its buttons beside it): language, sound, voice, microphone, squabbles on / off, poop on / off, full screen sideways on a phone (on / off; only shown on a phone that can), **how far he is in the
+games** (#229; owner, 31 Dec 2026: "parents will be curious to see how good he is at certain games"): each game the table
+offers him, in the order he got them, with "Level 7 of 15", a bar of the whole ladder (a three-year-old's first game to a
+strong grown-up), a few words on what that level is ("16 pieces, only the outlines in the frame"; "the dinosaur blocks
+most lines") and his games (won, lost, drawn for the games against the dinosaur); a game not played yet says so; no games
+yet, no section (`src/scenes/games/levels.js`, words in English and Dutch), **the
 photos he took** (a tap saves or shares one: the share sheet on a phone or tablet, a download elsewhere), moving
 the save to another device (link, QR code or file; only the file carries the photos; what he has learned to do
 travels too, so the hands do not come back on a new tablet), **show the hints again** (every pointing hand comes

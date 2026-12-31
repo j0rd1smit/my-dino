@@ -74,10 +74,14 @@ async function tryScenario() {
   try {
     const list = await fetch(new URL('dev/scenarios.json', location.href), { cache: 'no-cache' }).then((r) => r.json());
     const sc = list.find((x) => x.id === id);
-    if (sc) { const s = JSON.parse(JSON.stringify(sc.save)); s.unlocked = expandLadder(s.unlocked); storeSave(s, { replace: true }); clearPhotos(); } // (the slot's own photos)
-    else console.warn('no scenario', id);
+    if (sc) {
+      const s = JSON.parse(JSON.stringify(sc.save)); s.unlocked = expandLadder(s.unlocked);
+      // (&lv=jigsaw.8,memory.3: his level in those games, picked on dev/scenarios.html (#228); in this test slot only)
+      if (params.get('lv')) await import('./scenes/games/levels.js').then((L) => L.applyLevels(s, params.get('lv')));
+      storeSave(s, { replace: true }); clearPhotos(); // (the slot's own photos)
+    } else console.warn('no scenario', id);
   } catch (e) { console.warn('scenario could not be loaded', e); }
-  params.delete('try'); params.set('slot', 'try');
+  params.delete('try'); params.delete('lv'); params.set('slot', 'try');
   history.replaceState(null, '', location.pathname + '?' + params + location.hash);
 }
 

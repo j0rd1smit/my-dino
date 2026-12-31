@@ -35,7 +35,7 @@ const SETS = { 3: [0, 2, 5], 4: [0, 2, 3, 5], 6: [0, 1, 2, 3, 5, 6], 8: [0, 1, 2
 // while it plays: the pitch alone, for grown-ups)
 const RUNG = (stones, first, o = {}) => ({ stones, first, gap: GAP, listen: false, ...o });
 const GAP = 0.62, GAP_FAST = 0.5; // s between two notes the first time; each replay 35 % slower
-const LADDER = [
+export const LADDER = [
   RUNG(3, 2), // 0 new: 3 stones
   RUNG(4, 2), // 1 (first ladder 0)
   RUNG(4, 3), // 2 (1)

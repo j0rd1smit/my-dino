@@ -429,6 +429,12 @@ photos gets `@try`; `src/main.js` `tryScenario()`), then turns the address into 
 reload plays on; a small pink "test · try" label shows at the bottom. The real park (no `slot`)
 is never touched. save-compat opens every scenario; the smoke test opens one and checks the real
 park. Add a scenario: a new entry in the JSON (an id of a-z, 0-9 and -, a title, what to test).
+**Levels** (#228; owner, 31 Dec 2026: "an option in the dev scenarios where I can try the different levels"): the page
+has a picker for each game (every level of its ladder, with what it is); a pick puts `&lv=jigsaw.8,memory.3` on every
+link and QR code (and `#lv=…` on the page's own address, so a reload keeps it). `tryScenario()` writes those levels into
+the scenario's save (`src/scenes/games/levels.js` `applyLevels`: 1 is the first rung; the rule's other memories go, so
+the next game deals exactly that level) and drops `lv` from the address; it works only with `?try=`, so never in the
+child's own park. After that the level rule moves the level as usual. `lv` is one of the live keys (engine/params.js).
 
 `node tools/pace.mjs [minutes] [runs] [profiles]` plays the real game with a scripted child
 (`keen`, `casual`, `ignoring`: how many wishes it answers and how fast), without drawing and

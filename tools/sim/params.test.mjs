@@ -10,14 +10,14 @@ import { check } from './t.mjs';
 import { pageParams, LIVE, LIVE_KEYS, TEST_FLAGS } from '../../src/engine/params.js';
 
 const root = new URL('../../', import.meta.url).pathname;
-const ALL = '?seed=1&fixed=1&hold=1&calm=1&date=2026-12-25&still=0&q=1&fast=4&open=1&care=9&autostart=1&nosw=1&try=games&slot=try&labs=games&voice=try&games=10&utm_source=x';
+const ALL = '?seed=1&fixed=1&hold=1&calm=1&date=2026-12-25&still=0&q=1&fast=4&open=1&care=9&autostart=1&nosw=1&try=games&slot=try&labs=games&voice=try&games=10&lv=jigsaw.8,memory.3&utm_source=x';
 const keys = (P) => [...new Set(P.keys())].sort();
 
 // 1. the filter
 {
   const dev = keys(pageParams(ALL, false)), live = keys(pageParams(ALL, true));
-  check('the address in a dev build: every parameter as given; on the live site only a test slot, a lab, the try-out voices (no test flag, nothing else)',
-    dev.length === 18 && live.join() === [...LIVE_KEYS].sort().join() && pageParams(ALL, true).get('try') === 'games' && !TEST_FLAGS.some((k) => LIVE_KEYS.includes(k)),
+  check('the address in a dev build: every parameter as given; on the live site only a test slot, a lab, the try-out voices, his levels in a try (no test flag, nothing else)',
+    dev.length === 19 && live.join() === [...LIVE_KEYS].sort().join() && pageParams(ALL, true).get('try') === 'games' && !TEST_FLAGS.some((k) => LIVE_KEYS.includes(k)),
     { dev, live });
 }
 

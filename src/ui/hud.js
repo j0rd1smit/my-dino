@@ -1624,6 +1624,28 @@ export class Hud {
     this._tipT = setTimeout(() => this.tip.classList.add('hidden'), 2200);
   }
 
+  /** The grown-ups page's games (#229): each game he has, his level of its ladder as a bar, what that level is, his games. */
+  _levels(box, L) {
+    const list = L.forParents(this.game.save, !!this.game.labOn?.('games')); // (the lab: every game is on the table)
+    if (!list.length || !box.isConnected) return; // (no games yet; or the page closed or opened again meanwhile)
+    box.append(el('h3', '', t('levels')), el('p', 'note', t('levels_hint')));
+    for (const g of list) {
+      const row = el('div', 'lvrow'), head = el('div', 'lvhead');
+      row.dataset.game = g.id;
+      head.append(el('b', '', g.name), el('span', 'lvof', g.lv ? t('lv_of', { n: g.lv.rung + 1, m: g.lv.top + 1 }) : t('lv_none')));
+      row.append(head);
+      if (g.lv) {
+        const bar = el('div', 'lvbar'), fill = el('i');
+        fill.style.width = `${(100 * (g.lv.rung + 1)) / (g.lv.top + 1)}%`;
+        bar.append(fill);
+        const v = g.lv, n = v.played;
+        const count = !n ? '' : 'won' in v ? t('lv_score', { n, w: v.won, l: v.lost, d: v.tied }) : t(n === 1 ? 'lv_n1' : 'lv_n', { n });
+        row.append(bar, el('p', 'note', count ? `${g.about}. ${count}.` : `${g.about}.`));
+      }
+      box.append(row);
+    }
+  }
+
   openParents() {
     const G = this.game, S = G.save.settings;
     this.onOverlayClose = null;
@@ -1684,6 +1706,11 @@ export class Hud {
     if (document.documentElement.requestFullscreen) {
       row(t('fullscreen'), btn(t('fullscreen'), () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }));
     }
+
+    // how far he is in each game (#229): the games load with the list (the first time the page opens, a moment later)
+    const lvBox = el('div', 'levels');
+    body.append(lvBox);
+    import('../scenes/games/levels.js').then((L) => this._levels(lvBox, L), (e) => console.warn('levels: not loaded', e));
 
     // the photos he took (#19): a tap saves or shares one (the share sheet on a phone or tablet, a download elsewhere)
     const shots = G.save.dinos.map((d) => [d, photoOf(d)]).filter(([, src]) => src);

@@ -9,8 +9,9 @@ export const LIVE = false;
 
 /** What works on the live site too, the owner's play-test tools: a test slot (?try=<id>, ?slot=<name>: dev/scenarios.html),
  *  a lab in it (?labs=), the try-out voices (?voice=try), their games often (?games=N: the "play-together" scenario says
- *  so; review of #218). None of them is ever in the child's address. */
-export const LIVE_KEYS = ['try', 'slot', 'labs', 'voice', 'games'];
+ *  so; review of #218), his levels in a try (?lv=jigsaw.8,memory.3 with ?try= only: dev/scenarios.html's pickers, #228).
+ *  None of them is ever in the child's address. */
+export const LIVE_KEYS = ['try', 'slot', 'labs', 'voice', 'games', 'lv'];
 /** The test flags: a dev build only (and anything else the address carries). */
 export const TEST_FLAGS = ['seed', 'fixed', 'hold', 'calm', 'date', 'still', 'q', 'fast', 'open', 'care', 'autostart', 'nosw'];
 

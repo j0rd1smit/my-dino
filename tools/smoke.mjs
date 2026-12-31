@@ -632,6 +632,35 @@ await section('scenarios', async () => {
   await tp.reload({ waitUntil: 'load' });
   await gameWait(tp, 'window.game && game.started', 60000);
   check('…a reload plays on in the test slot', await tp.evaluate(() => game.save.dinos.length === 6 && game.save.area === 'beach') && errs.length === 0, JSON.stringify(errs));
+  // his levels in a try (#228): the scenarios page's pickers put &lv= on every link, the game writes those levels into the
+  // try slot's save and drops the parameter; the grown-ups page (#229) shows them, laid out on a phone held sideways
+  // (what the levels are and do: tools/sim/levels.test.mjs)
+  {
+    const dp = await ctx.newPage(); const derr = []; dp.on('pageerror', (e) => derr.push(e.message));
+    await dp.goto(base + '/dev/scenarios.html', { waitUntil: 'load' });
+    await dp.waitForSelector('#pick select', { timeout: 30000 });
+    const pick = await dp.evaluate(() => { const s = [...document.querySelectorAll('#pick select')]; return { n: s.length, opts: s.map((x) => x.options.length) }; });
+    await dp.selectOption('#pick label:nth-child(5) select', '8'); // (the fifth game he gets: the jigsaw)
+    const link = await dp.evaluate(() => ({ go: document.querySelector('article a.go')?.href ?? '', hash: location.hash }));
+    check('the scenarios page: a level picker for each of the 8 games (every level of its ladder); a pick goes into every link',
+      pick.n === 8 && pick.opts.every((k) => k >= 11) && /&lv=jigsaw\.8$/.test(link.go) && link.hash === '#lv=jigsaw.8' && derr.length === 0, JSON.stringify({ pick, link, derr }));
+    await dp.close();
+  }
+  const phone = await browser.newContext({ viewport: { width: 844, height: 390 } }), pp = await phone.newPage();
+  const perr = []; pp.on('pageerror', (e) => perr.push(e.message));
+  await pp.goto(base + '/?try=games&lv=jigsaw.8,memory.3&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0', { waitUntil: 'load' });
+  await gameWait(pp, 'window.game && game.started', 60000);
+  await pp.evaluate(() => game.hud.openParents());
+  await gameWait(pp, 'document.querySelectorAll(".levels .lvrow").length > 0', 30000, 100);
+  const lv = await pp.evaluate(() => {
+    const rows = [...document.querySelectorAll('.levels .lvrow')], sheet = document.querySelector('.overlay.parents .sheet').getBoundingClientRect();
+    const out = rows.filter((r) => { const b = r.getBoundingClientRect(); return b.left < sheet.left - 1 || b.right > sheet.right + 1 || r.scrollWidth > r.clientWidth + 1; }).map((r) => r.dataset.game);
+    const jig = rows.find((r) => r.dataset.game === 'jigsaw'), bar = jig?.querySelector('.lvbar'), fill = bar?.querySelector('i');
+    return { url: location.search, n: rows.length, out, of: jig?.querySelector('.lvof')?.textContent, share: fill && bar ? +(fill.getBoundingClientRect().width / bar.getBoundingClientRect().width).toFixed(3) : null, rec: game.save.games?.lv?.jigsaw?.lv ?? null };
+  });
+  check('a try link with levels: the game plays them (the jigsaw at level 8) and drops &lv= from the address; the grown-ups page on a sideways phone lists the 8 games inside the page, the jigsaw "Level 8 of 15" with its bar 8/15 full',
+    lv.rec === 7 && !/lv=/.test(lv.url) && /slot=try/.test(lv.url) && lv.n === 8 && !lv.out.length && lv.of === 'Level 8 of 15' && Math.abs(lv.share - 8 / 15) < 0.01 && perr.length === 0, JSON.stringify({ lv, perr }));
+  await phone.close();
   // everything unlocked (its game rules are node tests: tools/sim/everything.test.mjs). What needs the page: the
   // dress-up pocket's first handful, whose size comes from the layout, and the bell collar's tinkle, which is the audio's
   await tp.goto(base + '/?try=everything&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0', { waitUntil: 'load' });

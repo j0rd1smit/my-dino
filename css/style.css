@@ -506,6 +506,13 @@ svg { width: 100%; height: 100%; display: block; }
 .row { flex-wrap: wrap; align-content: flex-start; }
 .row .label { flex: 1 1 0; min-width: 0; }
 .row > .note { flex: 1 0 100%; margin: -2px 0 2px; }
+/* his level in each game (#229): a name and "level 7 of 15", a bar of the whole ladder, what the level is */
+.levels .lvrow { margin: 10px 0 12px; }
+.levels .lvhead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.levels .lvof { font-size: 14px; font-weight: 700; opacity: .85; }
+.levels .lvbar { height: 10px; border-radius: 5px; background: #dfe9f7; margin: 5px 0 2px; overflow: hidden; }
+.levels .lvbar i { display: block; height: 100%; border-radius: 5px; background: #3a8cff; }
+.levels .lvrow .note { margin: 4px 0 0; }
 .xfer { display: grid; grid-template-areas: "note" "qr" "act"; }
 .xfer > .note { grid-area: note; }
 .xfer > .qr { grid-area: qr; }

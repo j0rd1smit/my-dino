@@ -21,6 +21,14 @@
   article .id { font: 600 12px ui-monospace, monospace; opacity: .6; }
   canvas { width: 200px; height: 200px; align-self: center; image-rendering: pixelated; }
   article a.go { align-self: flex-start; padding: 7px 14px; border-radius: 99px; background: #2e7d32; color: #fff; text-decoration: none; font-weight: 700; }
+  .levels { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 10px 14px 12px; margin: 4px 0 14px; }
+  .levels h2 { margin: 0 0 4px; font-size: 17px; }
+  .levels p { margin: 0 0 8px; max-width: 90ch; }
+  .levels .pick { display: grid; gap: 6px 14px; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+  .levels label { display: flex; flex-direction: column; gap: 2px; font-weight: 600; }
+  .levels select { font: inherit; font-weight: 400; padding: 4px 6px; border-radius: 8px; border: 1px solid var(--line); max-width: 100%; }
+  .levels select.set { border-color: #2e7d32; background: #eef8ee; }
+  .levels button { margin-top: 8px; font: inherit; padding: 4px 12px; border-radius: 99px; border: 1px solid var(--line); background: #fff; }
   .warn { background: #fff4d6; border: 1px solid #f0d58a; border-radius: 12px; padding: 8px 12px; }
 </style>
 </head>
@@ -34,7 +42,18 @@
     To go back to the real park, open the game's normal address (no <code>?slot=</code> in it).</p>
   <div class="keys"><a id="own" href="../">The real park</a><a id="again" href="../?slot=try">Continue the last scenario</a></div>
 </header>
-<main><div class="grid" id="grid"></div></main>
+<main>
+  <section class="levels" id="levels">
+    <h2>Levels</h2>
+    <p>Pick a level for any game: every code and button below then opens its scenario with him at those levels (only the
+      games the scenario has are at the table; a level set for another stays until he gets it). After that the game moves
+      his level as usual. Level 1 is a
+      three-year-old's very first game; the top is for a strong grown-up. The parents' page (the gear, held) shows them.</p>
+    <div class="pick" id="pick"></div>
+    <button type="button" id="clear">As the scenarios have them</button>
+  </section>
+  <div class="grid" id="grid"></div>
+</main>
 <script type="module" src="scenarios.js"></script>
 </body>
 </html>
