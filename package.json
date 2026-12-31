@@ -1,6 +1,7 @@
 {
   "name": "my-dino",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "version": "0.1.0",
   "type": "module",
   "description": "A gentle dinosaur pet game for toddlers. Static site, no build step.",

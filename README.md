@@ -96,7 +96,13 @@ roadmap.
 
 ## Licence
 
-See [LICENSE](LICENSE). Third-party: three.js (MIT), qrcode-generator (MIT) in `vendor/`.
+My Dino is shared under the [PolyForm Noncommercial License 1.0.0](LICENSE): anyone may play it,
+read the code, learn from it and change it for a noncommercial purpose (for themselves, a family,
+a school or a charity), but not use it commercially. The license text is what counts.
+Versions published before 31 December 2026 (up to and including commit `a3b064e`) were shared
+under the MIT License.
+
+Third-party parts keep their own licenses: three.js (MIT) and qrcode-generator (MIT) in `vendor/`.
 Voice: Piper – the English clips in `assets/voice/en/` are made with the
 [Piper](https://github.com/OHF-Voice/piper1-gpl) voice *en_GB-cori-high*, trained on
 public-domain LibriVox recordings; the Dutch clips in `assets/voice/nl/` with the Piper voice

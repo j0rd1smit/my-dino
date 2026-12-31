@@ -378,6 +378,11 @@ new file to `CORE` in `sw.js`.
 - three.js r187: `npm pack three`, then
   `esbuild three.module.js --bundle --format=esm --minify --outfile=vendor/three.min.js`.
 - qrcode-generator 2.0.4 (MIT) as `vendor/qrcode.mjs`.
+- **Licence** (the owner, 31 Dec 2026: no commercial copies): PolyForm Noncommercial 1.0.0 from that day on (`LICENSE`,
+  with its `Required Notice:` line; `package.json` `license`; README; a line in the about pages' footer). Up to and
+  including a3b064e the repository was MIT, and stays MIT for anyone who got a copy then; the history was not rewritten
+  (a granted licence cannot be taken back, GitHub keeps old commits reachable, and every commit hash quoted in the
+  notes and issues would break). The `vendor/` files keep their own MIT licences.
 
 ## Testing
 
