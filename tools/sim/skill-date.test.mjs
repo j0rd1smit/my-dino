@@ -11,7 +11,7 @@ const D0 = dayOf(2027, 6, 10);
 
 /** A park on ?date=… (or none), his hide-and-seek record from day `last` at level 3, a game of it started: the record then. */
 async function play(date, last = D0) {
-  const edit = (s) => { s.games = { ...(s.games ?? {}), lv: { hide: { lv: 3, sd: 0.3, last: 3, ys: [0.2, 0.2], n: 6, day: last } } }; };
+  const edit = (s) => { s.games = { ...(s.games ?? {}), lv: { hide: { lv: 3, sd: 0.3, last: 3, ys: [0.2, 0.2], n: 6, day: last, v: 2 } } }; }; // (v: a rung of the ladder as it is, #189)
   const H = await makeGame({ scenario: 'games', seed: 1, edit, params: 'try=games&calm=weather,games&still=0' + (date ? '&date=' + date : '') });
   const { G, step, untilAsync } = H;
   G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
