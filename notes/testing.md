@@ -305,6 +305,9 @@ not bugs. Baseline: 41.6 min local, 26 min CI, about 53 noise causes against 24 
   a park per case, to compare); (3) **no needless waits**: a loop that waited for a fourth round of a 3-round game spent
   30 s after each game; (4) **exact faster test-side drawing**: lib-hide keeps a depth buffer while its inputs stay the
   same (`SOFT_CHECK=1` proves the pixels identical). The whole node suite locally on 2 workers: 929 checks in 486 s.
+  On CI: the gate's two node shares 2:26 and 3:00 min (times.json refreshed); the full run on 5 seeds (212b991, by hand)
+  **23 min** in all: the browser suite 14.4 min, the node step **517 s** for 996 checks (the nightly before #226, same
+  5 seeds: 725 s; at 10 seeds the night before: 27 min).
 
 **How many parks** (#227, 31 Dec 2026): the CI gate runs every node file on 3 seeds (`seeds()`'s default), the nightly
 and a manual full run on 5 (the run's `seeds` field asks for more). To chase a flake locally, give it many parks:
