@@ -31,11 +31,23 @@ const setRung = (G, r) => {
 const OLD = (r) => [1, 2, 3, 5, 6][r];
 const lvRec = (G) => JSON.parse(JSON.stringify(G.save.games.lv.hide));
 
+/**
+ * A dinosaur's picture kept once drawn, as the browser keeps it. Node's canvas draws nothing, so every picture is a failed
+ * render there, drawn again (twice) on every ask: the strip's faces built two models a hider each time it was drawn again
+ * (every find), and the table's menu two a game picture (#226: a third of this file's time). One blank picture per ask,
+ * kept (as games-bots and lib-lessons do); a picture's model draws no random numbers (PICTURE), so the park is the same.
+ */
+function keepPictures(G) {
+  const dino = G.icons.dino.bind(G.icons), pics = new Map();
+  G.icons.dino = (...a) => { const k = JSON.stringify(a); if (!pics.has(k)) pics.set(k, dino(...a)); return pics.get(k); };
+}
+
 /** A park with the games lab on, everything that could come in between switched off. */
 async function park({ seed = 1, scenario = 'games', w = 1024, h = 768, four = false } = {}) {
   const edit = four ? (s) => { s.dinos.push({ id: 4, sp: 'stegosaurus', seed: 7, xp: 130, area: s.dinos[0].area, tricks: [] }); s.dinos.forEach((d) => { d.xp = 130; }); } : null; // (four grown-ups: the widest row)
   const H = await makeGame({ scenario, seed: seed + BASE, edit, w, h, params: 'try=games&calm=weather,games&still=0' });
   const { G, step } = H;
+  keepPictures(G);
   G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
   if (G.together) G.together.off = true;
   if (G.learning) G.learning.nextAt = 1e9;
@@ -1012,7 +1024,7 @@ if (ON(9)) {
     const rowsD = [];
     for (const seed of [1, 2, 3]) {
       const H = await makeGame({ scenario: 'games', seed: seed + BASE, edit, w: 1024, h: 768, params: 'try=games&calm=weather,games&still=0' }), { G, step } = H;
-      G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
+      keepPictures(G); G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
       if (G.together) G.together.off = true; if (G.learning) G.learning.nextAt = 1e9;
       H.settle(); step(0.5); setRung(G, OLD(2));
       if (!(await start(H))) { rowsD.push({ seed, failed: true }); continue; }
@@ -1378,7 +1390,7 @@ if (ON(14)) {
   // the back of the place (the top rung): a park with scenery behind the fence (the 'everything' scenario's valley, seed
   // 3: a bush 4.5–7 m behind it) offers it as a spot only at the top; below, as before, nothing that far back
   const HB = await makeGame({ scenario: 'everything', seed: 3, w: 1024, h: 768, params: 'try=games&calm=weather,games&still=0', edit: (sv) => { sv.area = 'valley'; for (const d of sv.dinos) d.area = 'valley'; sv.dinos = sv.dinos.slice(0, 3); } });
-  { const GB = HB.G; GB._checkMeter = () => {}; GB.wishes.off = true; for (const x of [...GB.wishes.list]) GB.wishes._end(x, false, true); if (GB.together) GB.together.off = true; if (GB.learning) GB.learning.nextAt = 1e9; HB.settle(); HB.step(0.5); }
+  { const GB = HB.G; keepPictures(GB); GB._checkMeter = () => {}; GB.wishes.off = true; for (const x of [...GB.wishes.list]) GB.wishes._end(x, false, true); if (GB.together) GB.together.off = true; if (GB.learning) GB.learning.nextAt = 1e9; HB.settle(); HB.step(0.5); }
   setRung(HB.G, 1); HB.G.save.games.hide = { level: null, rounds: 3 };
   await start(HB); HB.until(() => P(HB.G)?.phase === 'seek', 40);
   const BB = HB.G.world.bounds, far = RUNGS.map((R) => gatherSpots(HB.G, Math.random, R).real.filter((q) => q.pos.z < -(BB.rz + 4.5)).length);
