@@ -71,13 +71,16 @@ window.addEventListener('hashchange', () => { if (/[#&]s=/.test(location.hash)) 
 async function tryScenario() {
   const id = params.get('try');
   if (id == null) return;
+  // (only ever into the try slot: engine/slot.js makes every page with ?try= play there, whatever its ?slot= says; an empty
+  // or odd slot was the real park, and the scenario replaced his park and his photos: the review of #228)
+  if (SLOT !== 'try') { console.warn('a scenario plays in the try slot only', SLOT); return; }
   try {
     const list = await fetch(new URL('dev/scenarios.json', location.href), { cache: 'no-cache' }).then((r) => r.json());
     const sc = list.find((x) => x.id === id);
     if (sc) {
       const s = JSON.parse(JSON.stringify(sc.save)); s.unlocked = expandLadder(s.unlocked);
       // (&lv=jigsaw.8,memory.3: his level in those games, picked on dev/scenarios.html (#228); in this test slot only)
-      if (params.get('lv')) await import('./scenes/games/levels.js').then((L) => L.applyLevels(s, params.get('lv')));
+      if (params.get('lv')) await import('./scenes/games/levels.js').then((L) => L.applyLevels(s, params.get('lv'))).catch((e) => console.warn('levels not set', e)); // (never in the way of the scenario)
       storeSave(s, { replace: true }); clearPhotos(); // (the slot's own photos)
     } else console.warn('no scenario', id);
   } catch (e) { console.warn('scenario could not be loaded', e); }

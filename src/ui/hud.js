@@ -1638,8 +1638,10 @@ export class Hud {
         const bar = el('div', 'lvbar'), fill = el('i');
         fill.style.width = `${(100 * (g.lv.rung + 1)) / (g.lv.top + 1)}%`;
         bar.append(fill);
+        // (his games: the turn games also won, lost, drawn and the ones he stopped early, so the numbers add up)
         const v = g.lv, n = v.played;
-        const count = !n ? '' : 'won' in v ? t('lv_score', { n, w: v.won, l: v.lost, d: v.tied }) : t(n === 1 ? 'lv_n1' : 'lv_n', { n });
+        let count = n ? t(n === 1 ? 'lv_n1' : 'lv_n', { n }) : '';
+        if (n && 'won' in v) count += ': ' + t('lv_score', { w: v.won, l: v.lost, d: v.tied }) + (v.left ? ', ' + t('lv_left', { n: v.left }) : '');
         row.append(bar, el('p', 'note', count ? `${g.about}. ${count}.` : `${g.about}.`));
       }
       box.append(row);
@@ -1707,10 +1709,14 @@ export class Hud {
       row(t('fullscreen'), btn(t('fullscreen'), () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }));
     }
 
-    // how far he is in each game (#229): the games load with the list (the first time the page opens, a moment later)
+    // how far he is in each game (#229): the games load with the list (the first time the page opens, a moment later);
+    // a park without games never loads them (table.js: the games load when they come)
     const lvBox = el('div', 'levels');
     body.append(lvBox);
-    import('../scenes/games/levels.js').then((L) => this._levels(lvBox, L), (e) => console.warn('levels: not loaded', e));
+    const g = G.save.games;
+    if (G.labOn?.('games') || G.save.unlocked?.some(isGame) || (g && typeof g === 'object' && Object.keys(g).length)) {
+      import('../scenes/games/levels.js').then((L) => this._levels(lvBox, L), (e) => console.warn('levels: not loaded', e));
+    }
 
     // the photos he took (#19): a tap saves or shares one (the share sheet on a phone or tablet, a download elsewhere)
     const shots = G.save.dinos.map((d) => [d, photoOf(d)]).filter(([, src]) => src);

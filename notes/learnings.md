@@ -3463,3 +3463,10 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   and its check, starting from empty records, passed anyway: start a "set" check from a record with a history).
 - **The node harness has no test slot.** `Game.labOn()` is false there whatever the save says (engine/slot.js reads the
   address once): a check of what the lab shows sets `G.labOn` itself and says so.
+- **`??` lets an empty string through.** `slot.js` read `P.get('slot') ?? (try ? 'try' : null)`: `?try=x&slot=` gave `''`,
+  no slot, and the scenario was written over the child's own park, photos and all (#230, older than the levels work that
+  its review was for). A rule that keeps something away from the real save is decided by what must hold ("a try plays in
+  the try slot"), not by which parameter happens to be there, and checked once more where the write happens.
+- **Words about a rung are claims.** The first rung words read one knob of each ladder ("blocks every line" at a rung
+  that misses one diagonal in ten, "tunes of 2 notes" for a game of 2-, 3- and 4-note tunes). Read every knob a phrase
+  speaks for, and pin the rungs where two phrases meet in a check.

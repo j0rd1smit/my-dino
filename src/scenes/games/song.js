@@ -58,7 +58,7 @@ const perNote = (L) => PER_NOTE[L.stones] + (L.listen ? LISTEN_NOTE : 0);
 const WELL_AFTER = 0.5; // played well (#214): at least this share of his notes right after the first tune he copied
 // the grids a count may take (the biggest stones win): [cols, rows]; a single row of 4 lies in a gentle zig-zag
 const GRIDS = { 3: [[3, 1], [1, 3]], 4: [[4, 1], [2, 2]], 6: [[3, 2], [2, 3], [6, 1]], 8: [[4, 2], [2, 4]], 9: [[3, 3]] };
-const TUNES = 3; // tunes in a game
+export const TUNES = 3; // tunes in a game
 const TRIES = 8; // wrong notes before his first copied tune that are only tries, while he is learning the song (#195)
 const REPLAYS = 2; // a tune played again this often, and a miss once more: the game ends kindly (once a tune has been copied)
 const MAX_D = 210; // px: a stone on a desktop

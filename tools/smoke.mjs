@@ -632,6 +632,13 @@ await section('scenarios', async () => {
   await tp.reload({ waitUntil: 'load' });
   await gameWait(tp, 'window.game && game.started', 60000);
   check('…a reload plays on in the test slot', await tp.evaluate(() => game.save.dinos.length === 6 && game.save.area === 'beach') && errs.length === 0, JSON.stringify(errs));
+  // (a try link with an empty or odd ?slot= plays in the try slot too: it once replaced his park and his photos, the review of #228)
+  await tp.goto(base + '/?try=games&slot=&lv=jigsaw.8&autostart=1&q=1&seed=1&fixed=1&nosw=1&still=0', { waitUntil: 'load' });
+  await gameWait(tp, 'window.game && game.started', 60000);
+  const odd = await tp.evaluate(() => ({ url: location.search, mark: document.querySelector('.slotmark')?.textContent ?? null, jig: game.save.games?.lv?.jigsaw?.lv ?? null }));
+  await tp.evaluate(() => game.persist());
+  check('…a try link with an empty ?slot= plays in the test slot too (its levels with it), and his own park is still untouched',
+    /slot=try/.test(odd.url) && /try/.test(odd.mark ?? '') && odd.jig === 7 && await park() === own, JSON.stringify(odd));
   // his levels in a try (#228): the scenarios page's pickers put &lv= on every link, the game writes those levels into the
   // try slot's save and drops the parameter; the grown-ups page (#229) shows them, laid out on a phone held sideways
   // (what the levels are and do: tools/sim/levels.test.mjs)

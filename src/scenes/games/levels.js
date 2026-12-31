@@ -25,13 +25,14 @@ import { LEVELS as WHOIS, SKILL as WHOIS_SKILL } from './whois-deal.js';
 import { RUNGS as SPOT } from './spotdiff-pic.js';
 import { RUNGS as HIDE } from './hide-spots.js';
 import { RUNGS as JIG } from './jigsaw.js';
-import { LADDER as SONG } from './song.js';
+import { LADDER as SONG, TUNES } from './song.js';
 import { SPEC as HIDE_SPEC } from './hide.js';
 import { PLUGINS } from './index.js';
 import memory from './memory.js';
 import ttt from './ttt.js';
 
 const P = { ...PLUGINS, memory, ttt };
+const PHONE_SIDE = 5; // the jigsaw's largest board on a phone (jigsaw.js skill.top: 5 × 5, rung 10)
 /** Each game: its ladder's rungs (data), whether it is played against the dinosaur, and the shared rule's spec (its version). */
 const G = {
   memory: { rungs: MEM_RUNGS, turns: true },
@@ -44,29 +45,38 @@ const G = {
   connect4: { rungs: C4_RUNGS, turns: true },
 };
 export const GAMES = GAME_ORDER.map((g) => GAME_GIFTS[g]);
-export const topOf = (id) => (G[id] ? G[id].rungs.length - 1 : -1);
+/** Its entry, for a game's id only (an address can say "__proto__" or "constructor": the review of #228). */
+const gameOf = (id) => (typeof id === 'string' && Object.hasOwn(G, id) ? G[id] : null);
+export const topOf = (id) => (gameOf(id) ? G[id].rungs.length - 1 : -1);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const obj = (x) => (x && typeof x === 'object' ? x : null);
 
-/** His level in a game, or null if it has none yet (never played, nor set above the first rung). */
-export function levelOf(games, id) {
-  const g = G[id], top = topOf(id);
+/**
+ * His level in a game, or null if it has none yet (never played, nor set above the first rung). played: his games (null:
+ * a record that does not count them, as a transfer link's may not); the turn games also won, lost, tied and left (he
+ * stopped before the end). The games alone: as the next game will find it after days away (skill.js decay, on a copy;
+ * a cap for today is not his level and is left out).
+ */
+export function levelOf(games, id, day = SK.today()) {
+  const g = gameOf(id), top = topOf(id);
   if (!g || !obj(games)) return null;
   if (g.turns) {
     if (!obj(games[id])) return null;
     const r = P[id].clean(games[id]), rung = clamp(Math.round(r.lo.lv), 0, top);
-    const won = r.won | 0, lost = r.lost | 0, tied = r.tied | 0, played = won + lost + tied + (r.left | 0);
-    return played || rung ? { rung, top, played, won, lost, tied } : null;
+    const won = r.won | 0, lost = r.lost | 0, tied = r.tied | 0, left = r.left | 0, played = won + lost + tied + left;
+    return played || rung ? { rung, top, played, won, lost, tied, left } : null;
   }
   const raw = obj(obj(games.lv)?.[id]);
   if (!raw) return null;
-  const a = SK.clean(raw, 0, g.spec), rung = clamp(Math.round(a.lv), 0, top);
-  return a.n || rung ? { rung, top, played: a.n } : null;
+  const a = SK.clean(raw, 0, g.spec); // (a copy: reading never writes the save)
+  SK.decay(a, day);
+  const rung = clamp(Math.round(a.lv), 0, top), counted = Number.isFinite(raw.n);
+  return !counted || a.n || rung ? { rung, top, played: counted ? a.n : null } : null;
 }
 
 /** His level set to a rung (the try slot only: a dev tool). The rule's other memories go, so the next game deals exactly it. */
 export function setLevel(games, id, rung) {
-  const g = G[id];
+  const g = gameOf(id);
   if (!g || !obj(games)) return false;
   rung = clamp(Math.round(+rung) || 0, 0, topOf(id));
   if (g.turns) {
@@ -89,7 +99,7 @@ export function applyLevels(save, text) {
   save.games = obj(save.games) ?? {};
   for (const part of text.split(',')) {
     const [id, n] = part.split('.'), lv = Number(n);
-    if (!G[id] || !Number.isInteger(lv) || lv < 1) continue;
+    if (!gameOf(id) || !Number.isInteger(lv) || lv < 1) continue;
     if (setLevel(save.games, id, lv - 1)) done.push(id);
   }
   return done;
@@ -113,29 +123,31 @@ export const name = (id) => t(`lvn_${id}`);
 
 /** What rung r of a game is, in a few words: what he plays, or how the dinosaur plays. */
 export function about(id, r) {
-  const R = G[id]?.rungs[clamp(Math.round(r) || 0, 0, topOf(id))];
+  const R = gameOf(id)?.rungs[clamp(Math.round(r) || 0, 0, topOf(id))];
   if (!R) return '';
   const w = [];
   if (id === 'memory') {
     w.push(t('lv_pairs', { n: R.pairs }), t(R.turns ? 'lv_mem_turns' : 'lv_mem_again'));
     w.push(t(R.keep < 0.35 ? 'lv_mem_f0' : R.keep < 0.8 ? 'lv_mem_f1' : R.keep < 0.9 ? 'lv_mem_f2' : R.keep < 0.95 ? 'lv_mem_f3' : 'lv_mem_f4'));
   } else if (id === 'ttt') {
-    w.push(t(R.perfect ? (R.trap ? 'lv_ttt5' : 'lv_ttt4') : R.block >= 1 ? 'lv_ttt3' : R.block >= 0.75 ? 'lv_ttt2' : R.block >= 0.45 ? 'lv_ttt1' : 'lv_ttt0'));
+    // (its blocks of his rows and columns, its diagonals and its forks: ttt-bot.js TTT_RUNGS)
+    w.push(t(R.perfect ? (R.trap ? 'lv_ttt7' : 'lv_ttt6') : R.block >= 1 ? (R.blockD >= 1 && R.fork >= 1 ? 'lv_ttt5' : 'lv_ttt4') : R.block >= 0.75 ? 'lv_ttt3' : R.block >= 0.55 ? 'lv_ttt2' : R.block >= 0.3 ? 'lv_ttt1' : 'lv_ttt0'));
   } else if (id === 'connect4') {
-    const h = R.block?.h ?? 1;
-    w.push(R.depth ? t('lv_c4d', { n: R.deep ?? R.depth }) : t(h >= 1 ? 'lv_c43' : h >= 0.5 ? 'lv_c42' : h > 0 ? 'lv_c41' : 'lv_c40'));
+    // (how it stops his rows, h, and his diagonals, d; from rung 8 it searches: c4-bot.js C4_RUNGS)
+    const h = R.block?.h ?? 1, d = R.block?.d ?? 1;
+    w.push(R.depth ? t('lv_c4d', { n: R.deep ?? R.depth }) : t(h >= 1 ? (d >= 1 ? 'lv_c45' : 'lv_c44') : h >= 0.75 ? 'lv_c43' : h >= 0.35 ? 'lv_c42' : h > 0 ? 'lv_c41' : 'lv_c40'));
   } else if (id === 'whois') {
     const k = (R.near | 0) + (R.close | 0);
     w.push(t('lv_pics', { n: R.n }));
     if (k) w.push(k === 1 ? t('lv_alike1') : t('lv_alikes', { n: k }));
   } else if (id === 'jigsaw') {
-    w.push(t('lv_pieces', { n: R.side * R.side }));
+    w.push(t('lv_pieces', { n: R.side * R.side }) + (R.side > PHONE_SIDE ? ' ' + t('lv_phone', { n: PHONE_SIDE * PHONE_SIDE }) : ''));
     w.push(t(!R.knobs ? 'lv_jig_square' : !R.lines ? 'lv_jig_empty' : R.ghost >= 0.3 ? 'lv_jig_ghost' : R.ghost > 0 ? 'lv_jig_faint' : 'lv_jig_lines'));
   } else if (id === 'spotdiff') {
     w.push(t('lv_diffs', { n: R.n }));
     if (R.small > 0) w.push(t('lv_small'));
   } else if (id === 'song') {
-    w.push(t('lv_song', { s: R.stones, n: R.first }));
+    w.push(t('lv_song', { s: R.stones, n: R.first, m: R.first + TUNES - 1 })); // (a game is three tunes, each a note longer)
     if (R.gap < 0.55) w.push(t('lv_fast'));
     if (R.listen) w.push(t('lv_listen'));
   } else if (id === 'hide') {
