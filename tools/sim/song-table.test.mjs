@@ -10,6 +10,8 @@
 // it out (`boxes`: node has no rectangles); that the hand is drawn there is the browser's.
 // The browser opened its park with ?calm=weather,games: the harness applies the test flags from PARAMS once, as main.js
 // does, so no shower and no game of the dinosaurs starts by itself; here the lab page's quiet too (no meter, no wishes).
+//   node --import ./tools/sim/register.mjs tools/sim/song-table.test.mjs      (SEEDS=5: five deals a check; V=1: every row;
+//   FRESH=1: a new park for every check, as before #226, to compare: labTable)
 import { makeGame, hushConsole, seeds } from './lib-story.mjs';
 import { check } from './t.mjs';
 hushConsole();
@@ -18,31 +20,63 @@ const SEEDS = seeds();
 /** The first ladder's rung r, where it went (song.js OLD_TO_NEW, #189: 3 stones came below it): the checks below that play 4 stones were written on it. */
 const OLD = (r) => r + 1;
 
+/** The table at its menu with the T. rex (opened again after the ✕ closed it); false: it cannot open (said why for a new park: seed). */
+async function atMenu(H, seed = null) {
+  const { G } = H, T = G.table, rex = G.actors.find((a) => a.data.id === 1);
+  if (G.mode !== 'table' && !G.openTable(rex, 'park')) { if (seed != null) console.log(`WAIT-TIMEOUT the games table opens (seed ${seed}, mode ${G.mode})`); return false; }
+  if (T.kind) T.showMenu(); // (a game still on: put away, as a new park has none)
+  return T.actor === rex && H.untilAsync(() => T.root?.dataset.phase === 'menu' && T.state.all.includes('song'), 20);
+}
+/** The table's dice for a check: mulberry32 (the harness's kind) on a number from its seed and its place. */
+const dice = (key) => {
+  let a = 2166136261; for (const c of key) a = Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+};
+
 /**
  * The lab's park (the browser's labPage): the test flags, no meter, no wishes, no games of their own, no tricks to learn;
  * the table open with the T. rex (id 1) at its menu, the lab's games loaded, every call of the shared row recorded
- * (T.prog: [done, total, colours, the game's phase]). → the harness handles and T, or null (said why).
+ * (prog: [done, total, colours, the game's phase]). → the harness handles, T and prog, or null (said why).
+ * One park for the file (#226): making and opening one took about 0.3 s, and this file made 16 a seed, for checks that
+ * are each a game or a few at the table. Each check still starts as on a park of its own: the table at its menu, the
+ * save's game records and first-time hands as that park had them (nothing played, the song's hand not learned), the
+ * coach's hands as new (none on screen or waiting, none shown this visit), the row's log empty, the dinosaur's own look,
+ * nothing on the table from the check before (its signals, its result, a prize, the palm), and the table's own dice,
+ * from the check's seed and its number there: the seed is the deal (the tunes), the same whatever ran before. The park
+ * around the table is the first check's seed's, and goes on with its own dice. (Checked on 31 Dec 2026 against FRESH=1,
+ * a park of its own for every check made with its seed: the same rows but for the game log's times, on the park's clock,
+ * and two lengths rounded the other way: 28.65 s and 15.55 s, whole frames, a hair either side of the tie on a later clock.)
  * Node draws no pixels: a dinosaur's picture comes out blank, so the icons never keep it and build its model again, twice,
  * at every menu (ten pictures): about 0.2 s a menu, and a game here starts from the menu. Here the picture is that blank
- * canvas at once; nothing the game decides changes (a picture's model draws no random numbers). The park before is let go
- * (harness.mjs close): every check here is done with it when the next one makes its own.
+ * canvas at once; nothing the game decides changes (a picture's model draws no random numbers).
  */
-let last = null;
+let SAVE = null; // (engine/save.js, loaded after the first park: its imports read the test slot from the page's address once)
+let P = null; const checks = {};
 async function labTable(seed, { w = 844, h = 390 } = {}) {
-  await last?.close();
-  const H = last = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS });
-  const { G } = H;
-  G.icons.dino = () => { const c = document.createElement('canvas'); c.width = c.height = G.icons.size; return c; };
-  G._checkMeter = () => {}; G.wishes.off = true; G.together.off = true;
-  for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
-  if (G.learning) G.learning.nextAt = 1e9;
-  H.settle();
-  if (!G.calm?.weather || !G.calm?.games) { console.log(`FAIL  the lab's park is calm (seed ${seed}: ${JSON.stringify(G.calm)})`); process.exitCode = 1; }
-  if (!G.openTable(G.actors.find((a) => a.data.id === 1), 'park')) { console.log(`WAIT-TIMEOUT the games table opens (seed ${seed}, mode ${G.mode})`); return null; }
-  const T = G.table;
-  if (!(await H.untilAsync(() => T.root?.dataset.phase === 'menu' && T.actor?.data.id === 1 && T.state.all.includes('song'), 20))) return null;
-  const prog = [], f = T.progress;
-  T.progress = function (d, t, o) { prog.push([d, t, [...(o?.colors ?? [])], T.g?.phase ?? null]); return f.call(this, d, t, o); };
+  const key = `${w}x${h}`;
+  if (P && (P.key !== key || process.env.FRESH || !(await atMenu(P.H)))) { await P.H.close(); P = null; } // (harness.mjs close)
+  if (!P) {
+    const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS });
+    SAVE ??= await import(new URL('../../src/engine/save.js', import.meta.url).href);
+    const { G } = H;
+    G.icons.dino = () => { const c = document.createElement('canvas'); c.width = c.height = G.icons.size; return c; };
+    G._checkMeter = () => {}; G.wishes.off = true; G.together.off = true;
+    for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
+    if (G.learning) G.learning.nextAt = 1e9;
+    H.settle();
+    if (!G.calm?.weather || !G.calm?.games) { console.log(`FAIL  the lab's park is calm (seed ${seed}: ${JSON.stringify(G.calm)})`); process.exitCode = 1; }
+    if (!(await atMenu(H, seed))) { await H.close(); return null; }
+    const T = G.table, prog = [], f = T.progress;
+    T.progress = function (d, t, o) { prog.push([d, t, [...(o?.colors ?? [])], T.g?.phase ?? null]); return f.call(this, d, t, o); };
+    P = { key, H, prog, look: T.lookAt, save: JSON.stringify(G.save) }; // (as a new park is at its menu, before any check)
+  }
+  const { H, prog } = P, { G } = H, T = G.table, C = G.coach, s = SAVE.sanitize(SAVE.migrate(JSON.parse(P.save)));
+  G.save.games = s.games ?? {}; G.save.learn = s.learn ?? {};
+  if (C.cur) C._end();
+  C.offers.clear(); C.ready();
+  T.lookAt = P.look; T.palmUntil = 0; T.prized = null; T.prize = null; T.lastSig = null; T.last = null; prog.length = 0;
+  const n = checks[`${seed} ${key}`] = (checks[`${seed} ${key}`] ?? 0) + 1;
+  T.rnd = dice(`${seed} ${key} ${n}`); // (the table's own: its tunes; the park goes on with its own)
   return { ...H, T, prog };
 }
 
