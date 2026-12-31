@@ -798,14 +798,14 @@ export class Table {
    * Say a line once the one being said has ended (a pair's name): a short line after a name, never over it. One line
    * waits at a time (a newer one replaces it); it is dropped when `still()` stops being true (the moment it was for has
    * gone: he turned a card), at the game's end, or when the voice is still busy after `max` s (the review of #234: an
-   * "Again!" came after his next two cards, or cut a name short).
+   * "Again!" came after his next two cards, or cut a name short). `said()` once it is said.
    */
-  sayAfter(text, still = () => true, max = 2.5) {
+  sayAfter(text, still = () => true, max = 2.5, said = null) {
     const S = this.game.speech, k = this.kind, id = (this._sayId = (this._sayId ?? 0) + 1);
     const go = (left) => {
       if (!this.root || this.kind !== k || this._sayId !== id || this.root.dataset.phase === 'end' || !still()) return;
       if (S?.talking) { if (left > 0) this._after(0.15, () => go(left - 0.15)); return; }
-      S?.say(text);
+      S?.say(text); said?.();
     };
     go(max);
   }

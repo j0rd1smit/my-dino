@@ -29,12 +29,16 @@ async function lab(seed) {
   const ok = G.openTable(G.actors.find((a) => a.data.id === 1), 'park');
   if (ok) await H.untilAsync(() => G.table.state.all.length > 2, 10);
   const T = ok ? G.table : null;
-  /** A game at rung lv (a record that has played: no first-game lesson), his turn first; the rule sign it showed, if any. */
-  const start = (lv, first = true) => {
+  /**
+   * A game at rung lv (a record that has played: no first-game lesson), his turn first; the rule sign it showed, if any.
+   * A child who watches the sign until it goes (it counts as seen once it stayed up); `watch` false: one who taps at once.
+   */
+  const start = (lv, first = true, watch = true) => {
     G.save.games = { ...(G.save.games ?? {}), memory: { v: 2, lo: { lv, step: 1, dir: 0, wins: 0 }, won: 3, lost: 1, tied: 0, left: 0, childFirst: first } };
     T.palmUntil = 0; T.start('memory');
     step(0.6);
     const r = T.root.querySelector('.grule');
+    if (r && watch) H.until(() => !r.isConnected, 4);
     H.until(() => T.kind === 'memory' && T.turn === (first ? 0 : 1) && (first ? !T.busy : true), 10);
     boxes(T); // (node lays nothing out: the cards' boxes from their style, so the hand can aim at one)
     return r?.dataset.k ?? null;
@@ -53,7 +57,7 @@ async function lab(seed) {
  * What the game says, with when (game time), and a voice that takes TALK s to say a line (node has no voice: `talking`
  * would always be false, and "after the name" would test nothing; a dinosaur's name takes 1.4–1.8 s).
  */
-const TALK = 1.6;
+const TALK = 2.0; // (longer than any name's clip, and than the 1.67 s from its pair's name to "your turn!" without a wait: the review)
 function voice(G) {
   const said = [], saidAt = [];
   let till = -1;
@@ -131,7 +135,7 @@ for (const seed of seeds()) {
     until(() => !T.busy && T.turn === 0, 3);
     const hand = until(() => C.cur?.skill === 'gAgain', 1.5);
     const at = C.cur?.skill === 'gAgain' ? +C.cur.at?.el?.dataset.i : null;
-    step(0.6);
+    until(() => said.length > n0 + 1, TALK + 0.6); step(0.1); // (he waits for "again!", if it comes; part 4: a quick child)
     // (over: "again!" said over another line; a pair's name is his tap's, said at once)
     const at0 = L.saidAt.slice(n0), name = at0[0], ag = at0.find((x) => x.text === t('go_again'));
     const go = { k, sign: s, turn: T.turn, flew: flew(), said: said.slice(n0), gap: name && ag ? +(ag.t - name.t).toFixed(2) : null, over: at0.some((x) => x.over && x.text === t('go_again')), hand, onCard: at != null && !T.g.gone[at] && !T.g.up.includes(at), learn: G.save.learn?.gAgain ?? 0, learned: C.learned('gAgain') };
@@ -204,7 +208,7 @@ for (const seed of seeds()) {
   const L = await lab(seed), { G, T, step, until, tap, said, start, pair } = L;
   if (!T) { moment.push({ seed, missing: 'table' }); continue; }
   const r = { seed };
-  start(2); // (the rule sign ↻: new this page)
+  start(2, true, false); // (the rule sign ↻: new this page)
   T.root.querySelectorAll('.grule').forEach((x) => x.remove());
   const n0 = said.length, [a, b] = pair();
   tap(T.g.cards[a]); tap(T.g.cards[b]);
@@ -212,8 +216,14 @@ for (const seed of seeds()) {
   const [c] = pair(); tap(T.g.cards[c]); // (at once: the name is still being said)
   step(3);
   r.quick = said.slice(n0);
+  // (the lesson learned: "again!" with a game's first go again only. Dropped for the quick child, so his next go again
+  // in this game says it)
+  { const [c2] = [T.g.up[0]], mate = T.g.faces.findIndex((f, i) => i !== c2 && f === T.g.faces[c2] && !T.g.gone[i]);
+    G.save.learn = { ...(G.save.learn ?? {}), gAgain: 9 };
+    const n1 = said.length; tap(T.g.cards[mate]); until(() => !T.busy && T.turn === 0 && !!T.g.again, 3); step(TALK + 0.6);
+    r.later = said.slice(n1); }
   // the rule sign and its first move (a new rule: rung 0; it starts)
-  T.showMenu(); start(0, false);
+  T.showMenu(); start(0, false, false);
   const g = T.g;
   r.rule = { shown: !!T.root.querySelector('.grule'), until: g.ruleUntil != null };
   // (its footprint or a card of its, while the sign is there: none)
@@ -222,10 +232,12 @@ for (const seed of seeds()) {
   r.rule.clash = clash; r.rule.signAfter = !!T.root.querySelector('.grule'); r.rule.turned = g.up.length;
   // his first card takes the rule sign away (a new page: the sign shows again)
   const M = await lab(seed + 100);
-  M.start(1);
+  M.start(1, true, false);
   r.his = { shown: !!M.T.root.querySelector('.grule') };
   const [d] = M.pair(); M.tap(M.T.g.cards[d]);
   r.his.after = !!M.T.root.querySelector('.grule');
+  // (tapped away at once, it was not seen: the next game at the same rule shows it again; the second review)
+  M.T.showMenu(); r.his.again = M.start(1, true, false);
   // its go again while he has not learned his yet: the plain sign (the lesson's big one is his), nothing said, no hand
   M.T.showMenu(); M.start(2, false);
   { const MT = M.T, [c, d] = M.pair(), n0 = M.said.length; itsNext([c, d]);
@@ -236,13 +248,13 @@ for (const seed of seeds()) {
     M.step(TALK + 0.6);
     r.its.said = M.said.slice(n0); r.its.hand = M.G.coach.cur?.skill === 'gAgain';
   }
-  r.ok = !r.quick.includes(t('go_again')) && r.quick.length === 1 && r.rule.shown && r.rule.until && r.rule.clash === 0 && r.rule.turned > 0 && !r.rule.signAfter && r.his.shown && !r.his.after
+  r.ok = !r.quick.includes(t('go_again')) && r.quick.length === 1 && r.later.at(-1) === t('go_again') && r.rule.shown && r.rule.until && r.rule.clash === 0 && r.rule.turned > 0 && !r.rule.signAfter && r.his.shown && !r.his.after && r.his.again === 'swap'
     && r.its.k === 'again' && !r.its.big && !r.its.learned && !r.its.said.includes(t('go_again')) && !r.its.hand;
   moment.push(r);
   await M.close();
   await L.close();
 }
-check('memory: a line is for its moment: a quick child who turns his go again\'s card while the name is said hears no late "Again!"; the rule sign: its footprint and first card wait until the sign has gone (it covered the board\'s middle), and his first card takes it away; its go again while he learns his: the plain sign, nothing said',
+check('memory: a line is for its moment: a quick child who turns his go again\'s card while the name is said hears no late "Again!" (and hears it at his next go again); the rule sign (seen once it stayed up: tapped away at once, it shows next game too): its footprint and first card wait until the sign has gone (it covered the board\'s middle), and his first card takes it away; its go again while he learns his: the plain sign, nothing said',
   moment.every((r) => r.ok), moment);
 
 // 5. the first-game lesson (his own park, nothing played): no rule sign over its slow pair; at the take-turns rung its

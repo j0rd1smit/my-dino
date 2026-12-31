@@ -32,6 +32,7 @@ const SHOW_MISS = 1.6, SHOW_DINO_MISS = 2.0, SHOW_PAIR = 1.1; // seconds two tur
 // rungs the swap sign shows on the finder's badge, then the turn passes (SWAP_WAIT s later: the ring flies, table.js _fly);
 // from rung 2 the again sign, and it plays on AGAIN_WAIT s later (his turn is open at once). The lesson's sign is longer.
 const SWAP_WAIT = 0.9, AGAIN_WAIT = 1.0;
+const RULE_SEEN = 1.2; // s: the rule sign up this long counts as seen (not shown again while the rule stays the same)
 const RULE_HOLD = 2.5; // s: the rule sign at a game's start (0.2 s in, 2.2 s on the board): its first move (its footprint) waits for it to go
 const MAX_CARD = 140; // px: a desktop does not get a blown-up phone
 // seconds its end shows at least (the winner's side, his pile counted out loud) before the menu, and longer while his
@@ -123,7 +124,7 @@ function settle(T, who, silly = false) {
       if (who === 1) T.after(AGAIN_WAIT, () => dinoCards(T));
       else {
         g.again = true; T.sides(0); T.lookAtHim();
-        if (lesson || !g.saidAgain) { g.saidAgain = true; T.sayAfter(t('go_again'), () => T.g === g && !!g.again); } // (dropped once he turns a card)
+        if (lesson || !g.saidAgain) T.sayAfter(t('go_again'), () => T.g === g && !!g.again, undefined, () => { g.saidAgain = true; }); // (dropped once he turns a card: then not said, and the next go again says it)
       }
     });
   } else {
@@ -271,7 +272,8 @@ const M = {
     const rule = MB.again(rung, true) ? 'again' : 'swap';
     if (!demo && T.lastRule !== rule) {
       g.ruleUntil = T.game.time + RULE_HOLD;
-      T.after(0.2, () => { if (T.g === g && !g.up.length && !g.gone.some(Boolean)) { T.lastRule = rule; T.rule(rule); } });
+      // (seen once it stayed up RULE_SEEN s: a child who taps at once, or leaves, gets it again next game; the review)
+      T.after(0.2, () => { if (T.g === g && !g.up.length && !g.gone.some(Boolean)) { T.rule(rule); T.after(RULE_SEEN, () => { if (T.g === g && T.root?.querySelector('.grule')) T.lastRule = rule; }); } });
     }
     return g;
   },

@@ -3526,10 +3526,17 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   - "Is the voice busy" must count a clip still on its way: a line's clip is fetched and decoded the first time it is
     said (up to 2.5 s), and a line said meanwhile stopped the name before it was heard.
   - A node check of "said after the name" needs a voice that takes time: in node nothing is ever talking, so the check
-    passed even for a line said at once. `memory-turns.test.mjs` gives the voice 1.6 s a line (the names' clips take
+    passed even for a line said at once. `memory-turns.test.mjs` gives the voice 2 s a line (the names' clips take
     1.4–1.8 s).
   - A sign over the board must not hide a move: the rule sign covered the middle cards, where the very first game's
     shown pair always lies. Its first move waits for the sign, the shown pair has none, and his own first card takes it
     away. Also check a sign against every other path that reaches the same moment: the first game at rung 2 showed ↻
     and then ⇄ on its pair, the very confusion the owner reported.
   - Spoken prompts are for his own moves: "Again!" in the dinosaur's turn invited a tap that only wiggled.
+  - A second, short review of the fixes found a check that could not fail: "your turn!" came 1.67 s after the name
+    anyway, longer than the test voice's 1.6 s, so it passed with the wait taken out. A timing check needs a margin
+    that the thing it guards is the only way to meet (the test voice now takes 2 s, longer than any name). And "seen"
+    must mean seen: a sign a quick child tapped away after 0.1 s had counted as shown for the rest of the page.
+  - Trade-off kept: a waiting line is dropped, not said, when the voice is still busy at 2.5 s. A device voice that
+    reports `speaking` for ever (seen on some Android Chrome) or an audio clip whose end never fires (an iOS audio
+    interruption) silences "Your turn!"/"Again!" until the next line; the signs still show.

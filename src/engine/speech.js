@@ -191,12 +191,12 @@ export class Speech {
       this.stop(false);
       const n = ++this.n, url = this.clipFor(text), c = this.audio?.ctx;
       if (url && c && c.state === 'running') {
-        this._loading = n; // (talking already: its clip is on its way, `talking`)
         if (this.ok && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); // (a line without a clip before this one)
         // a clip that will not load, or not in time (a slow network): the device voice, at once or after LATE
         let done = false;
         const fall = () => { if (!done && n === this.n) { done = true; this._loading = null; this._device(text, rate, pitch); } };
         this._late = setTimeout(fall, LATE);
+        this._loading = n; // (talking already: its clip is on its way, `talking`; `fall` ends it after LATE at most)
         this._buffer(url).then((buf) => { if (!done && n === this.n && this.enabled) { done = true; this._loading = null; clearTimeout(this._late); this._play(buf); } }, fall);
         return;
       }
