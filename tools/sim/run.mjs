@@ -39,7 +39,7 @@ const width = Math.max(1, Math.min(Number(process.env.JOBS) || 4, cpus().length)
 const T0 = Date.now();
 let ok = 0, bad = 0, broken = 0, waits = 0;
 // A file that builds its own parks (a fixed set, moved by SEED: hide.test.mjs) and says so with `@seeds-by-offset` runs
-// again at SEED=10, 20, … when SEEDS asks for more than the gate's 3 (SEEDS=10: four runs, four times the parks).
+// again at SEED=10, 20, … when SEEDS asks for more than the gate's 3 (the nightly's SEEDS=5: two runs; SEEDS=10: four).
 const jobs = files.flatMap((f) => {
   const more = +process.env.SEEDS > 3 && !process.env.SEED && readFileSync(dir + f, 'utf8').includes('@seeds-by-offset') ? Math.ceil(+process.env.SEEDS / 3) : 1;
   return Array.from({ length: more }, (_, i) => ({ f, env: i ? { SEED: String(i * 10) } : {} }));

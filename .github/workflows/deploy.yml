@@ -25,6 +25,10 @@ on:
         description: 'Also play the full smoke test (slow, does not hold up the deploy)'
         type: boolean
         default: false
+      seeds:
+        description: 'Parks per node test in the full run (5 by night; more to chase a flake)'
+        type: number
+        default: 5
   schedule:
     - cron: '23 2 * * *' # the full smoke test once a night, only if main changed that day
 
@@ -168,7 +172,7 @@ jobs:
   full:
     if: github.event_name == 'schedule' || inputs.full
     runs-on: ubuntu-latest
-    timeout-minutes: 80 # (the full suite took 19–24 min on CI in December 2026, the 10-seed node step 7–15, the re-run of failed sections at most 26: room for a slow runner; it never holds up a deploy)
+    timeout-minutes: 80 # (the full suite took 12–24 min on CI in December 2026, the node step at 10 seeds up to 27 (now 5), the re-run of failed sections at most 26: room for a slow runner; it never holds up a deploy)
     concurrency:
       group: full-smoke
       cancel-in-progress: true
@@ -194,11 +198,12 @@ jobs:
           node tools/serve.mjs > serve.log 2>&1 &
           for i in $(seq 40); do curl -sf -o /dev/null http://localhost:8123/ && break; sleep 0.25; done
           npm test
-      # every node test on 10 parks (the gate runs 3; hide and seek four times its own parks): a rule broken on some
-      # parks only shows here (7–15 min on CI, December 2026)
-      - name: The real game in node on 10 seeds
+      # every node test on 5 parks (the gate runs 3; hide and seek twice its own parks): a rule broken on some parks only
+      # shows here. 10 took 27 min on CI (31 Dec 2026); the owner: "10 might be a bit much … default 5 with an option to
+      # increase" (#227): the manual run's `seeds`, or locally SEEDS=20 npm run test:node (notes/testing.md)
+      - name: The real game in node on more seeds
         if: ${{ !cancelled() && steps.fresh.outputs.run == 'yes' }}
-        run: SEEDS=10 npm run test:node
+        run: SEEDS=${{ inputs.seeds || 5 }} npm run test:node
       # a section that failed runs once more on its own, only to label it in the summary: "fails alone too" (real) or
       # "passes alone" (a race with the sections before it). Not a retry: the run stays red, a flaky step is a bug (#184)
       - name: Failed sections once more, alone (a label, not a retry)

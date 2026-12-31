@@ -40,7 +40,7 @@ their reports are in `tests-review/` (1: where the minutes and the flakes go, 2:
 | Level | What | Checks (est.) | Time (est.) | When |
 | --- | --- | ---: | --- | --- |
 | 1. Rules in node | pure functions: the level rule, deals, saves, the director's table, holidays | ~70 | < 30 s | on save, before push, CI gate |
-| 2. The real game in node | the game loop, wishes, walking, touch rules; each test its own fixture and seed | ~550 | ~1–2 min | before push, CI gate; nightly with 10 seeds |
+| 2. The real game in node | the game loop, wishes, walking, touch rules; each test its own fixture and seed | ~550 | ~1–2 min | before push, CI gate; nightly with 5 seeds |
 | 3. Browser, page opened in a known state | layout, what is on screen, buttons, pixels | ~75 | ~3–5 min | changed files before push, nightly |
 | 4. End to end | boot, hatch, a reload, the offline copy, sound | ~60 | ~6 min | the quick smoke at CI, the rest nightly |
 
@@ -290,6 +290,15 @@ not bugs. Baseline: 41.6 min local, 26 min CI, about 53 noise causes against 24 
   190 s and 150 s for the two shares, against 306 s for one job even with the longest first. hide.test.mjs is now the
   floor: splitting it would bring the gate down further. Refresh the times now and then with
   `npm run test:node -- --save-times` (a whole run rewrites every file's entry; only the proportions matter).
+
+- 31 Dec 2026: the full run's node step at 10 seeds took **27 min** on CI (6,456 s of test work on 4 cores; level-rule
+  726 s, babies 578, whois-rules 461, spotdiff-table 380, song-table 288, hide 4 × 270, jigsaw-lab 266). The owner: not
+  more machines but smarter tests (#226), and 5 seeds by night (#227).
+
+**How many parks** (#227, 31 Dec 2026): the CI gate runs every node file on 3 seeds (`seeds()`'s default), the nightly
+and a manual full run on 5 (the run's `seeds` field asks for more). To chase a flake locally, give it many parks:
+`SEEDS=20 npm run test:node <name>` or one file with `SEEDS=20 node --import ./tools/sim/register.mjs tools/sim/<file>`;
+`SEED=7 SEEDS=1` runs park 7 alone (every part of a file on that one table, as CI did).
 
 ## Decisions for the owner
 
