@@ -403,36 +403,43 @@ function covered(S, W, H) {
 // lasts. A burst of puffs (3 in 2 s at other places) and the pictures rest for a breath (0.9 s, then they open; meanwhile a tap does
 // nothing but a soft boop); the next rest 3 s after one ended at the earliest, so they never stack and a game goes on. It
 // ends (the circles are generous), but it was not played: no star, no level up. The stars games may pay are reset first,
-// so an honest game here would pay one)
+// so an honest game here would pay one. One table a seed, both games at it: his record set at the menu, as a new park's
+// would be)
 {
   const rows = [];
-  for (const seed of SEEDS) for (const rung of [2, TOP]) {
-    const H = await labTable(seed, { lv: { lv: rung, sd: 0.6, last: rung, ys: [], n: 3 } });
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
     if (!H) { rows.push({ seed, missing: 'table' }); continue; }
     const { G, T } = H;
-    G.save.games.stars = null;
-    T.start('spotdiff');
-    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { rows.push({ seed, missing: 'game' }); continue; }
-    const s = lab(T), stars0 = G.save.stars, t0 = G.time, rests = [];
-    let taps = 0, was = false, restFinds = 0;
-    const grid = []; for (let y = 6; y < s.H; y += 22) for (let x = 6; x < s.W; x += 22) grid.push([x, y]);
-    while (phase(T) === 'spotdiff' && T.g && !T.g.over && G.time - t0 < 200) {
-      const [x, y] = grid[taps++ % grid.length], resting = !!T.g.rest, f0 = T.g.found;
-      at(H, 0, x, y);
-      if (resting && T.g.found !== f0) restFinds++; // (a tap while they rest never finds)
-      H.step(0.1);
-      const L = lab(T);
-      if (L.rest && !was) rests.push({ t: +(G.time - t0).toFixed(2), busy: T.busy });
-      if (!L.rest && was) rests.at(-1).end = +(G.time - t0).toFixed(2);
-      was = L.rest;
+    for (const rung of [2, TOP]) {
+      if (!H.until(() => phase(T) === 'menu', 30)) { rows.push({ seed, rung, missing: 'menu' }); continue; }
+      (G.save.games.lv ??= {}).spotdiff = { v: SD.skill.v, lv: rung, sd: 0.6, last: rung, ys: [], n: 3 };
+      G.save.games.stars = null; T.palmUntil = 0;
+      T.start('spotdiff');
+      if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { rows.push({ seed, missing: 'game' }); continue; }
+      const s = lab(T), stars0 = G.save.stars, t0 = G.time, rests = [];
+      let taps = 0, was = false, restFinds = 0;
+      const grid = []; for (let y = 6; y < s.H; y += 22) for (let x = 6; x < s.W; x += 22) grid.push([x, y]);
+      while (phase(T) === 'spotdiff' && T.g && !T.g.over && G.time - t0 < 200) {
+        const [x, y] = grid[taps++ % grid.length], resting = !!T.g.rest, f0 = T.g.found;
+        at(H, 0, x, y);
+        if (resting && T.g.found !== f0) restFinds++; // (a tap while they rest never finds)
+        H.step(0.1);
+        const L = lab(T);
+        if (L.rest && !was) rests.push({ t: +(G.time - t0).toFixed(2), busy: T.busy });
+        if (!L.rest && was) rests.at(-1).end = +(G.time - t0).toFixed(2);
+        was = L.rest;
+      }
+      const found = lab(T)?.found, n = s.n;
+      const ended = H.until(() => phase(T) === 'menu', 30);
+      const sig = T.state.lastSig, lv = G.save.games.lv.spotdiff;
+      T.palmUntil = 0; T.start('spotdiff'); H.step(0.1);
+      const gaps = rests.slice(1).map((r, i) => +(r.t - (rests[i].end ?? Infinity)).toFixed(2)), lens = rests.filter((r) => r.end != null).map((r) => +(r.end - r.t).toFixed(2));
+      rows.push({ seed, rung: s.rung, n, taps, found, ended, secs: +(G.time - t0).toFixed(0), rests: rests.length, busy: rests.every((r) => r.busy), lens: [Math.min(...lens), Math.max(...lens)], gap: Math.min(...gaps), restFinds,
+        random: sig?.random, why: sig?.why, done: sig?.done, lv: lv?.lv, stars: G.save.stars - stars0, left: G.save.games.stars, next: lab(T)?.rung });
+      T.showMenu(); // (the next game, seen at its start only, put away unscored: the record is set anew for the next rung)
     }
-    const found = lab(T)?.found, n = s.n;
-    const ended = H.until(() => phase(T) === 'menu', 30);
-    const sig = T.state.lastSig, lv = G.save.games.lv.spotdiff;
-    T.palmUntil = 0; T.start('spotdiff'); H.step(0.1);
-    const gaps = rests.slice(1).map((r, i) => +(r.t - (rests[i].end ?? Infinity)).toFixed(2)), lens = rests.filter((r) => r.end != null).map((r) => +(r.end - r.t).toFixed(2));
-    rows.push({ seed, rung: s.rung, n, taps, found, ended, secs: +(G.time - t0).toFixed(0), rests: rests.length, busy: rests.every((r) => r.busy), lens: [Math.min(...lens), Math.max(...lens)], gap: Math.min(...gaps), restFinds,
-      random: sig?.random, why: sig?.why, done: sig?.done, lv: lv?.lv, stars: G.save.stars - stars0, left: G.save.games.stars, next: lab(T)?.rung });
+    await H.close();
   }
   check('spot the difference: random taps all over a picture, ten a second, on rung 2 and the top: the pictures rest for a breath after each burst of puffs (0.9 s, no find meanwhile), never two without 3 s between them, and the game still ends (the circles are generous): seen as random, no star, and his level does not go up (#194)',
     rows.every((r) => !r.missing && r.found === r.n && r.ended && r.rests >= 2 && r.busy && r.lens[0] >= 0.75 && r.lens[1] <= 1.1 && r.gap >= 2.95 && r.restFinds === 0
@@ -445,39 +452,45 @@ function covered(S, W, H) {
 // every time. Now the game's own sign, its darts, makes two: the party, no star, never a level up. Children who look pay
 // as before: a calm aimed game (a look of 2–5 s before each find, now and then a puff near one); one who first pats one
 // wrong spot five times quickly (not darting: the same spot); one who guesses two wrong places before each find, a few
-// seconds apart (not darting: he looked between them; his hit rate is at chance, which alone is one sign, not two))
+// seconds apart (not darting: he looked between them; his hit rate is at chance, which alone is one sign, not two). One
+// table a seed for its eight games, his record set sure of the rung at the menu before each, as the every-rung check does)
 {
   const rows = [];
-  for (const seed of SEEDS) for (const rung of [0, TOP]) for (const who of ['random', 'calm', 'patter', 'guesser']) {
-    const H = await labTable(seed, { lv: sure(rung) });
-    if (!H) { rows.push({ seed, rung, who, missing: 'table' }); continue; }
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
     const { G, T } = H;
-    G.save.games.stars = null;
-    T.start('spotdiff');
-    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { rows.push({ seed, rung, who, missing: 'game' }); continue; }
-    const s = lab(T), stars0 = G.save.stars, lv0 = G.save.games.lv.spotdiff.lv, t0 = G.time;
-    let z = 7 + seed * 977 + rung * 31; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
-    const live = () => phase(T) === 'spotdiff' && T.g && !T.g.over;
-    let taps = 0;
-    if (who === 'random') while (live() && G.time - t0 < 300) { at(H, rnd() < 0.5 ? 0 : 1, rnd() * s.W, rnd() * s.H); taps++; H.step(0.5 + rnd() * 0.5); }
-    else while (live() && G.time - t0 < 300) {
-      const L = lab(T), d = L.diffs.find((x) => !x.found); if (!d) break;
-      const free = (m = 6) => { for (let k = 0; k < 200; k++) { const x = 8 + rnd() * (L.W - 16), y = 8 + rnd() * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + m)) return [x, y]; } return [4, 4]; }; // (m: how far outside every circle)
-      // (a toddler's pats scatter: sd 12 px around the spot, on either picture as he compares; the review of #194 measured
-      // a rest in 10 of 18 such games when a pat had to land within 24 px of the run's first)
-      const near = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2832 * rnd()) * 12;
-      if (who === 'patter' && !taps) { const [x, y] = free(40); H.step(2); // (40 px clear of every circle: his pats scatter, and they are all wrong)
-        for (let k = 0; k < 5; k++) { at(H, k % 2, Math.min(L.W - 2, Math.max(2, x + near())), Math.min(L.H - 2, Math.max(2, y + near()))); taps++; H.step(0.35); } }
-      if (who === 'guesser') for (let k = 0; k < 2; k++) { H.step(2 + rnd()); const [x, y] = free(); at(H, rnd() < 0.5 ? 0 : 1, x, y); taps++; }
-      H.step(2 + rnd() * 3);
-      if (who === 'calm' && rnd() < 0.3) { const a = rnd() * 6.28, q = d.r * (1.3 + rnd() * 0.6); at(H, rnd() < 0.5 ? 0 : 1, Math.min(L.W - 2, Math.max(2, d.x + Math.cos(a) * q)), Math.min(L.H - 2, Math.max(2, d.y + Math.sin(a) * q))); taps++; H.step(0.5 + rnd()); }
-      if (live()) { at(H, rnd() < 0.5 ? 0 : 1, d.x + (rnd() - 0.5) * d.r * 0.6, d.y + (rnd() - 0.5) * d.r * 0.6); taps++; }
+    for (const rung of [0, TOP]) for (const who of ['random', 'calm', 'patter', 'guesser']) {
+      if (!H.until(() => phase(T) === 'menu', 30)) { rows.push({ seed, rung, who, missing: 'menu' }); continue; }
+      (G.save.games.lv ??= {}).spotdiff = { ...sure(rung), v: SD.skill.v };
+      G.save.games.stars = null; T.palmUntil = 0;
+      T.start('spotdiff');
+      if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { rows.push({ seed, rung, who, missing: 'game' }); continue; }
+      const s = lab(T), stars0 = G.save.stars, lv0 = G.save.games.lv.spotdiff.lv, t0 = G.time;
+      let z = 7 + seed * 977 + rung * 31; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+      const live = () => phase(T) === 'spotdiff' && T.g && !T.g.over;
+      let taps = 0;
+      if (who === 'random') while (live() && G.time - t0 < 300) { at(H, rnd() < 0.5 ? 0 : 1, rnd() * s.W, rnd() * s.H); taps++; H.step(0.5 + rnd() * 0.5); }
+      else while (live() && G.time - t0 < 300) {
+        const L = lab(T), d = L.diffs.find((x) => !x.found); if (!d) break;
+        const free = (m = 6) => { for (let k = 0; k < 200; k++) { const x = 8 + rnd() * (L.W - 16), y = 8 + rnd() * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + m)) return [x, y]; } return [4, 4]; }; // (m: how far outside every circle)
+        // (a toddler's pats scatter: sd 12 px around the spot, on either picture as he compares; the review of #194 measured
+        // a rest in 10 of 18 such games when a pat had to land within 24 px of the run's first)
+        const near = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2832 * rnd()) * 12;
+        if (who === 'patter' && !taps) { const [x, y] = free(40); H.step(2); // (40 px clear of every circle: his pats scatter, and they are all wrong)
+          for (let k = 0; k < 5; k++) { at(H, k % 2, Math.min(L.W - 2, Math.max(2, x + near())), Math.min(L.H - 2, Math.max(2, y + near()))); taps++; H.step(0.35); } }
+        if (who === 'guesser') for (let k = 0; k < 2; k++) { H.step(2 + rnd()); const [x, y] = free(); at(H, rnd() < 0.5 ? 0 : 1, x, y); taps++; }
+        H.step(2 + rnd() * 3);
+        if (who === 'calm' && rnd() < 0.3) { const a = rnd() * 6.28, q = d.r * (1.3 + rnd() * 0.6); at(H, rnd() < 0.5 ? 0 : 1, Math.min(L.W - 2, Math.max(2, d.x + Math.cos(a) * q)), Math.min(L.H - 2, Math.max(2, d.y + Math.sin(a) * q))); taps++; H.step(0.5 + rnd()); }
+        if (live()) { at(H, rnd() < 0.5 ? 0 : 1, d.x + (rnd() - 0.5) * d.r * 0.6, d.y + (rnd() - 0.5) * d.r * 0.6); taps++; }
+      }
+      const darts = T.g?.taps ? lab(T).darts : null, rests = T.g?.rests;
+      const ended = H.until(() => phase(T) === 'menu', 30);
+      const sig = T.state.lastSig;
+      rows.push({ seed, rung, who, played: s.rung, n: s.n, taps, darts, rests, secs: +(G.time - t0).toFixed(1), ended, result: T.state.last?.game === 'spotdiff' ? T.state.last.r : null, random: sig?.random, why: sig?.why, done: sig?.done, well: sig?.well,
+        lv0, lv: G.save.games.lv.spotdiff.lv, stars: G.save.stars - stars0, left: G.save.games.stars });
     }
-    const darts = T.g?.taps ? lab(T).darts : null, rests = T.g?.rests;
-    const ended = H.until(() => phase(T) === 'menu', 30);
-    const sig = T.state.lastSig;
-    rows.push({ seed, rung, who, played: s.rung, n: s.n, taps, darts, rests, secs: +(G.time - t0).toFixed(1), ended, result: T.state.last?.game === 'spotdiff' ? T.state.last.r : null, random: sig?.random, why: sig?.why, done: sig?.done, well: sig?.well,
-      lv0, lv: G.save.games.lv.spotdiff.lv, stars: G.save.stars - stars0, left: G.save.games.stars });
+    await H.close();
   }
   const R = rows.filter((r) => r.who === 'random'), C = rows.filter((r) => r.who !== 'random');
   // (a random game won by luck within its first few taps, under 3 darts and at most 3 tries a difference (#214's "played
