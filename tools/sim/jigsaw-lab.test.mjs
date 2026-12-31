@@ -31,23 +31,12 @@ function setRung(G, r) {
   G.save.games.lv.jigsaw = { lv: r, sd: 0.8, last: r, ys: [], n: 5, day: null, v: 2 };
 }
 
-/**
- * A dinosaur's picture kept once drawn, as the browser keeps it. Node's canvas draws nothing, so every picture is a failed
- * render there, drawn again (twice) on every ask: two models built for each face in the menu and the place's window, on
- * every menu, a third of this file's time (#226). One blank picture per ask, kept (as games-bots and lib-lessons do); a
- * picture's model draws no random numbers (PICTURE), so the park is the same. (The jigsaw's own picture draws its
- * dinosaurs itself, jigsaw-pic.js, untouched.)
- */
-function keepPictures(G) {
-  const dino = G.icons.dino.bind(G.icons), pics = new Map();
-  G.icons.dino = (...a) => { const k = JSON.stringify(a); if (!pics.has(k)) pics.set(k, dino(...a)); return pics.get(k); };
-}
+// (node's blank pictures are kept, each drawn once: harness.mjs makeGame's pictures 'keep', #226)
 
 /** The lab's park at w × h with the table open (dinosaur 1 at it) and the jigsaw in its menu. Returns the harness handles and J (below), or { err }. */
 async function lab({ seed, w = 1000, h = 640 } = {}) {
   const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS });
   const { G, step } = H;
-  keepPictures(G);
   G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
   if (G.together) G.together.off = true;
   if (G.learning) G.learning.nextAt = 1e9;
