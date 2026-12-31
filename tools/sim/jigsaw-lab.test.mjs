@@ -816,13 +816,20 @@ if (ON('phones')) {
 if (ON('dragresize')) {
   const rows = [];
   for (const seed of S) {
+    // (one park a seed: each case a new jigsaw on it, the window turned back to the phone first, as the screens part turns
+    // one park to each screen; until #226 a new park for each of the 16, a second each: the same deal 16 times a seed,
+    // now each case its own picture and pieces)
+    const P = await lab({ seed, w: 844, h: 390 });
+    let at0 = null; // (the board of the first case, on the park as it opened: every case starts on it)
     for (const [w1, h1] of [[667, 375], [390, 844], [844, 340], [1180, 820]]) { // (the last: bigger pieces, the finger on the same point of the piece)
       for (const how of ['held', 'moved', 'frame', 'drag']) {
-        const P = await lab({ seed, w: 844, h: 390 }), r = { seed, to: `${w1}x${h1}`, how };
+        const r = { seed, to: `${w1}x${h1}`, how };
         if (P.err) { rows.push({ ...r, missing: P.err }); continue; }
         const { T, J, step, clock } = P;
         try {
+          resize(P, 844, 390); step(0.2);
           J.fresh(OLD(7));
+          r.at = J.L().board.map(Math.round).join('x'); at0 ??= r.at; // (the board it started on: the phone's, every case)
           const g = T.g, i = g.pieces.findIndex((x) => !x.placed), x = g.pieces[i], el = x.el, p0 = J.p();
           let [bx, by] = J.mid(i);
           if (how === 'moved') bx += p0;
@@ -861,7 +868,7 @@ if (ON('dragresize')) {
           T.palmUntil = 0; J.dragSlot(i, i); step(0.5);
           r.placed = J.L().placed[i];
           const mine = how === 'drag' ? 1 : 0; // (a drag on to the frame after the change: his mistake, counted)
-          r.ok = r.under < 1 && r.miss === mine && r.wrong === mine && !r.held && !r.bad.length && r.over <= 0.12 && r.placed;
+          r.ok = r.under < 1 && r.miss === mine && r.wrong === mine && !r.held && !r.bad.length && r.over <= 0.12 && r.placed && r.at === at0;
         } catch (e) { r.missing = String(e?.stack ?? e).split('\n').slice(0, 2).join(' | '); }
         rows.push(r);
       }
