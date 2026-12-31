@@ -108,13 +108,14 @@ const TOP = M.RUNGS.length - 1;
   const sizes = [[283, 335], [598, 352], [214, 278], [325, 423], [400, 400], [520, 351]];
   const bad = [], fallback = [], touch = [], sized = { all: 0, less: 0 }, cover = M.RUNGS.map(() => 0), kinds = new Set(), things = new Set();
   let deals = 0;
-  const placesAt = M.RUNGS.map(() => ({}));
+  const placesAt = M.RUNGS.map(() => ({})), tried = M.RUNGS.map(() => []);
   for (const seed of SEEDS) {
     let z = 12345 + seed * 7919; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
     for (let rung = 0; rung < M.RUNGS.length; rung++) {
       const R = M.RUNGS[rung];
       for (let k = 0; k < 40; k++) {
-        const sc = M.deal(rung, pool, [], rnd); deals++;
+        let calls = 0; const sc = M.deal(rung, pool, [], () => (calls++, rnd())); deals++;
+        if (rung >= 9) tried[rung].push(sc.rung != null ? Infinity : calls - 6); // (room on the top rungs, below: 6 draws order the places, then one a painting tried)
         placesAt[rung][sc.place] = (placesAt[rung][sc.place] ?? 0) + 1;
         sc.diffs.forEach((d) => kinds.add(d.kind)); sc.things.forEach((t) => things.add(t));
         // the rung's rules (a rung below only if no place at all has a painting for it: never seen since #205; counted, and
@@ -148,11 +149,7 @@ const TOP = M.RUNGS.length - 1;
               if (dd < S[i].r + S[j].r || dd < S[j].ring + S[i].r) (roomy ? bad : touch).push({ seed, rung, W, H, overlap: [sc.diffs[i].kind, sc.diffs[j].kind, Math.round(dd), Math.round(S[i].r + S[j].r)] });
             }
           }
-          if (W === 400) { // (the share of a square picture the circles cover, on a 4 px grid)
-            let hit = 0, all = 0;
-            for (let y = 2; y < H; y += 4) for (let x = 2; x < W; x += 4) { all++; if (S.some((s) => Math.hypot(s.x - x, s.y - y) <= s.r)) hit++; }
-            cover[rung] += hit / all;
-          }
+          if (W === 400) cover[rung] += covered(S, W, H); // (the share of a square picture the circles cover, on a 4 px grid)
         }
       }
     }
@@ -171,26 +168,40 @@ const TOP = M.RUNGS.length - 1;
     things.size >= 25 && ['gone', 'colour', 'swap', 'hat', 'flip', 'size', 'count', 'moved', 'shade', 'detail'].every((k) => kinds.has(k)), { things: things.size, kinds: [...kinds].sort() });
   check('spot the difference: what a blind tap would hit (the share of a square picture the hit circles cover) is never more than the chance the level rule is told, on every rung',
     cv.every((c, r) => c > 0.05 && c <= chance[r]), { cover: cv, chance });
+
+  // room on the top rungs (#194): ten differences with their gaps, checked over every picture shape, fill about half a
+  // picture: near what random places allow. A painting gets 60 tries at a place before the next place, and a lower rung's
+  // painting only after all six; the margin is how many tries a painting needs (counted on the deals above: rungs 9 to the
+  // top, 40 a seed; until #226 40 deals of their own a rung, the same measure). Measured at 120 deals a rung: a median of
+  // 4–7 on rungs 9–12, never over 47. Spaced by the bottom rungs' circles, or with 80 tries a place, the top's median was
+  // 12–18 and 5–11 deals in 120 needed a second place: the fallback was 1 deal in 1 560 then
+  const rows = tried.flatMap((t, rung) => {
+    if (!t.length) return [];
+    const q = [...t].sort((a, b) => a - b);
+    return [{ rung, deals: q.length, median: q[q.length >> 1], over: q.filter((x) => x > 60).length, max: q.at(-1) }];
+  });
+  check(`spot the difference: the top rungs have room: a painting comes within a few tries at a place (median at most 10 of its 60: ${rows.map((r) => r.median).join(', ')} on rungs 9–${TOP}), so a painting of a lower rung is never needed`,
+    rows.length === TOP - 8 && rows.every((r) => r.median <= 10 && r.over <= r.deals / 40), rows);
 }
 
-// ------------------------------------------------------------------ room on the top rungs (#194)
-// (ten differences with their gaps, checked over every picture shape, fill about half a picture: near what random places
-// allow. A painting gets 60 tries at a place before the next place, and a lower rung's painting only after all six; the
-// margin is how many tries a painting needs. Measured at 120 deals a rung: a median of 4–7 on rungs 9–12, never over
-// 47. Spaced by the bottom rungs' circles, or with 80 tries a place, the top's median was 12–18 and 5–11 deals in 120
-// needed a second place: the fallback was 1 deal in 1 560 then)
-{
-  const pool = SPECIES_IDS.map((sp, i) => ({ sp, seed: 1, stage: 2, outfit: null, own: i < 2 }));
-  const rows = [];
-  for (const rung of [9, 10, 11, TOP]) {
-    let z = 4242 + rung * 31 + SEEDS[0] * 7919; const base = () => ((z = (z * 16807) % 2147483647) / 2147483647);
-    const tries = [];
-    for (let k = 0; k < 40; k++) { let calls = 0; const sc = M.deal(rung, pool, [], () => (calls++, base())); tries.push(sc.rung != null ? Infinity : calls - 6); } // (6 draws order the places; then one a painting tried)
-    tries.sort((a, b) => a - b);
-    rows.push({ rung, median: tries[tries.length >> 1], over: tries.filter((t) => t > 60).length, max: tries.at(-1) });
+/** The share of a W × H picture's points on a 4 px grid (2, 6, 10, … px) inside any of the circles S: row by row, each
+ * circle's span of the row merged with the others' (the same count as testing every point against every circle, a hundred
+ * times quicker). */
+function covered(S, W, H) {
+  const nx = Math.ceil((W - 2) / 4);
+  let hit = 0, all = 0;
+  for (let y = 2; y < H; y += 4) {
+    all += nx;
+    const spans = [];
+    for (const s of S) { const dy = s.y - y; if (Math.abs(dy) <= s.r) { const h = Math.sqrt(s.r * s.r - dy * dy); spans.push([s.x - h, s.x + h]); } }
+    spans.sort((a, b) => a[0] - b[0]);
+    let last = -1; // (the last point of the row counted: the spans come by their start, so a later one only adds what lies past it)
+    for (const [a, b] of spans) {
+      const i0 = Math.max(last + 1, Math.ceil((a - 2) / 4)), i1 = Math.min(nx - 1, Math.floor((b - 2) / 4));
+      if (i1 >= i0) { hit += i1 - i0 + 1; last = i1; }
+    }
   }
-  check(`spot the difference: the top rungs have room: a painting comes within a few tries at a place (median at most 10 of its 60: ${rows.map((r) => r.median).join(', ')} on rungs 9–${TOP}), so a painting of a lower rung is never needed`,
-    rows.every((r) => r.median <= 10 && r.over <= 1), rows);
+  return hit / all;
 }
 
 // ------------------------------------------------------------------ a try, and the calm-down's edges (#194)
