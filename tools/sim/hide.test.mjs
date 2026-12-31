@@ -21,12 +21,14 @@ const { SHOW, PX_MIN, INNER } = await import('../../src/scenes/games/hide-spots.
 // @seeds-by-offset: with SEEDS=10 (the nightly) tools/sim/run.mjs runs this file again at SEED=10, 20 and 30.
 const BASE = +(process.env.SEED ?? 0), ON = (k) => !process.env.PART || process.env.PART.split(',').includes(String(k));
 
-/** His hide-and-seek record at rung r, sure of it (the next game plays exactly that rung). */
+/** His hide-and-seek record at rung r of this ladder (v: #189), sure of it (the next game plays exactly that rung). */
 const setRung = (G, r) => {
   G.save.games = G.save.games && typeof G.save.games === 'object' ? G.save.games : {};
   G.save.games.lv = G.save.games.lv && typeof G.save.games.lv === 'object' ? G.save.games.lv : {};
-  G.save.games.lv.hide = { lv: r, sd: 0.8, last: r, ys: [], n: 5, day: null };
+  G.save.games.lv.hide = { lv: r, sd: 0.8, last: r, ys: [], n: 5, day: null, v: 2 };
 };
+/** The first ladder's rung r, where it went (hide-spots.js OLD_TO_NEW, #189): the checks below were written on it. */
+const OLD = (r) => [1, 2, 3, 5, 6][r];
 const lvRec = (G) => JSON.parse(JSON.stringify(G.save.games.lv.hide));
 
 /** A park with the games lab on, everything that could come in between switched off. */
@@ -125,7 +127,7 @@ if (ON(1)) {
   for (const [seed, four, w, h] of runs) {
     const scenario = four ? 'games+4' : 'games';
     const H = await park({ seed, four, w, h }), G = H.G;
-    setRung(G, 2);
+    setRung(G, OLD(2));
     const friend = here(G)[0], n = here(G).length;
     const seen = await start(H, friend);
     if (!seen) { rows.push({ seed, scenario, failed: 'never seeking', mode: G.mode, phase: P(G)?.phase }); continue; }
@@ -146,7 +148,7 @@ if (ON(1)) {
       placed: s.hiders.every((x) => x.ok && x.f >= 0.04 && x.f <= 0.6 && !x.covered && x.peek) && shows.every((k) => k >= 0.75 && k <= 1.25) && bigFirst(seen.order), shows, moved: s.moved, peeks: s.hiders.filter((x) => x.peek?.shows).length,
       why: s.hiders.map((x) => [x.ok ? 1 : 0, x.covered ? 'cov' : '', x.peek ? 1 : 0, +x.f.toFixed(2)]), big: bigFirst(seen.order),
       off: s.hiders.map((x) => Math.abs(x.f - s.show)), // (how far from what his rung asks: each park's middle one, and all of them)
-      spots: s.props >= 3 && s.spots.length >= s.hiders.length + 3, nSpots: `${s.spots.length}/${s.props}`, rung: s.rung === 2 && s.rungNow === 1 && s.show === SHOW[1],
+      spots: s.props >= 3 && s.spots.length >= s.hiders.length + 3, nSpots: `${s.spots.length}/${s.props}`, rung: s.rung === OLD(2) && s.rungNow === OLD(2) - 1 && s.show === SHOW[OLD(2) - 1],
       f: s.hiders.map((x) => x.f), rowAt: seen.row?.map((r) => r.x),
     });
   }
@@ -159,7 +161,7 @@ if (ON(1)) {
   // 0.33–0.40 for 0.18): none harder than asked, one about right
   for (const r of rows) {
     const phone4 = r.scenario === 'games+4' && r.w < 900;
-    r.near = !!r.off && (phone4 ? r.f.every((f) => f >= SHOW[1] - 0.06) && r.off.some((o) => o <= 0.06) : r.off.filter((o) => o <= 0.06).length >= r.off.length / 2);
+    r.near = !!r.off && (phone4 ? r.f.every((f) => f >= SHOW[OLD(2) - 1] - 0.06) && r.off.some((o) => o <= 0.06) : r.off.filter((o) => o <= 0.06).length >= r.off.length / 2);
   }
   const offAll = +mid(rows.flatMap((r) => r.off ?? [1])).toFixed(3);
   check('hide and seek: from the table\'s picture it plays in the park (no moments or visitors meanwhile, the table gone) and everybody hides, the one he played with too (8 parks, 3 and 4 dinosaurs, a phone among them)',
@@ -175,7 +177,7 @@ if (ON(1)) {
 // ----------------------------------------------------------------------- 2. one game: wrong spot, helper, ladder, rounds
 if (ON(2)) {
   const H = await park({ seed: 1 }), { G, step } = H;
-  setRung(G, 2);
+  setRung(G, OLD(2));
   const seen = await start(H);
   const g = P(G), rec0 = lvRec(G);
   // a wrong spot, the one farthest on the screen from every hider: it wiggles, nobody is found, the nearest hider giggles and lifts its tail
@@ -238,7 +240,7 @@ if (ON(2)) {
   H.until(() => g.round === 2 && g.phase === 'seek', 30);
   const s4 = g.state(), rec1 = lvRec(G);
   check('hide and seek: all found, everyone cheers (the first dot filled); then everybody hides again at his rung (0.14 showing), the strip on its second dot, every face grey; his level has not moved (once a game, at its end)',
-    cheer.phase === 'cheer' && cheer.hud.dots[0] === 'done' && s4.round === 2 && s4.hiders.length === here(G).length && s4.rungNow === 2 && s4.show === SHOW[2] && s4.hiders.every((x) => !x.covered && x.ok)
+    cheer.phase === 'cheer' && cheer.hud.dots[0] === 'done' && s4.round === 2 && s4.hiders.length === here(G).length && s4.rungNow === OLD(2) && s4.show === SHOW[OLD(2)] && s4.hiders.every((x) => !x.covered && x.ok)
       && JSON.stringify(s4.hud.dots) === '["done","now",""]' && s4.hud.faces.every((f) => !f.found) && s4.helper === null && rec1.n === rec0.n && rec1.lv === rec0.lv,
     { cheer: cheer.hud, s4: { round: s4.round, rungNow: s4.rungNow, show: s4.show, hud: s4.hud, helper: s4.helper }, rec0, rec1 });
 
@@ -260,16 +262,16 @@ if (ON(2)) {
 if (ON(3)) {
   // a clean, fast game: every hider tapped a second after the light, nothing wrong: up (once)
   const H = await park({ seed: 2 }), { G, step } = H;
-  setRung(G, 1);
+  setRung(G, OLD(1));
   await start(H);
   for (let r = 1; r <= 3; r++) { H.until(() => P(G)?.round === r && P(G).phase === 'seek', 30); step(1); findAll(H); }
   H.until(() => G.mode === 'play' && !G.parkGame, 30);
   const up = G.table.lastSig, recUp = lvRec(G);
-  check('hide and seek: a clean, fast game moves his level up (once); played well (#214: one tap a hider)', up?.done && up.err === 0 && up.hints === 0 && up.pops === 0 && !up.random && up.y > 0.3 && recUp.lv > 1.3 && recUp.n === 6 && up.good && up.well <= 1.5 && up.star, { up, recUp });
+  check('hide and seek: a clean, fast game moves his level up (once); played well (#214: one tap a hider)', up?.done && up.err === 0 && up.hints === 0 && up.pops === 0 && !up.random && up.y > 0.3 && recUp.lv > OLD(1) + 0.3 && recUp.n === 6 && up.good && up.well <= 1.5 && up.star, { up, recUp });
 
   // a keen child who taps while they count, finds every hider cleanly and presses the ✕ during the last party: finished, up, no cap
   H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
-  setRung(G, 1);
+  setRung(G, OLD(1));
   G.openTable(here(G)[0], 'park');
   await H.untilAsync(() => G.table.state?.phase === 'menu', 20);
   G.table.palmUntil = 0; G.table.start('hide');
@@ -281,11 +283,11 @@ if (ON(3)) {
   H.until(() => G.mode === 'play' && !G.parkGame, 15);
   const kx = G.table.lastSig, recKx = lvRec(G);
   check('hide and seek: taps while they count are a keen child, not random; the ✕ during the last party ends a finished game: his level goes up and no "too long" cap',
-    kx?.done && kx.left === 'finished' && !kx.random && !kx.why.includes('early') && kx.y > 0.3 && recKx.lv > 1 && recKx.cap == null, { kx, recKx });
+    kx?.done && kx.left === 'finished' && !kx.random && !kx.why.includes('early') && kx.y > 0.3 && recKx.lv > OLD(1) && recKx.cap == null, { kx, recKx });
 
   // taps on every spot at once, every round (a toddler mashing them all): the game finishes, but his level never goes up
   H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
-  setRung(G, 1);
+  setRung(G, OLD(1));
   await start(H);
   for (let r = 1; r <= 3; r++) {
     H.until(() => P(G)?.round === r && P(G).phase === 'seek', 30);
@@ -299,12 +301,12 @@ if (ON(3)) {
   const mash = G.table.lastSig, recM = lvRec(G);
   // (err: at least one wrong spot a round shows it was a mash; a hider lying in front of an empty spot takes that spot's tap)
   check('hide and seek: taps on every spot, every round: the game ends, but his level does not go up (found by tapping everything, or at random)',
-    mash?.done && mash.err >= 3 && (mash.random || mash.elim) && mash.y <= 0 && recM.lv <= 1 + 1e-9, { mash, recM });
+    mash?.done && mash.err >= 3 && (mash.random || mash.elim) && mash.y <= 0 && recM.lv <= OLD(1) + 1e-9, { mash, recM });
 
   // a slow random tapper (#214): a tap every 2 to 3 s anywhere on the park while he seeks, three rounds (the hiders he does
   // not hit pop up by themselves): not played well (too many taps a find, or most found by the ladder), never up
   H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
-  setRung(G, 1);
+  setRung(G, OLD(1));
   await start(H);
   let z = 17 + BASE * 31; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
   const vw = G.canvas.clientWidth || 1024, vh = G.canvas.clientHeight || 768;
@@ -315,7 +317,7 @@ if (ON(3)) {
   H.until(() => G.mode === 'play' && !G.parkGame, 30);
   const slow = G.table.lastSig, recS = lvRec(G);
   check('hide and seek: a slow random tapper (a tap every 2 to 3 s anywhere, three rounds): not played well (#214: too many taps a find, or most popped up), no star, his level does not go up',
-    slow?.left && !slow.good && !slow.star && slow.y <= 0 && recS.lv <= 1 + 1e-9, { slow, recS });
+    slow?.left && !slow.good && !slow.star && slow.y <= 0 && recS.lv <= OLD(1) + 1e-9, { slow, recS });
 
   // its own number (#214), case by case: half the hiders found by him at most 4 taps a find; one who found 2 of 6 himself
   // with a tap each (the rest popped up) did not; taps on ones found already (glad, no search: `again`) are not counted
@@ -329,7 +331,7 @@ if (ON(3)) {
 if (ON(4)) {
   const H = await park({ seed: 3 }), { G, step } = H;
   // the red cross in the middle of a round: the hiders come out and wave, then everything is as before
-  setRung(G, 1);
+  setRung(G, OLD(1));
   await start(H);
   const g = P(G);
   G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })); G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerup', { bubbles: true, pointerId: 7 }));
@@ -352,7 +354,7 @@ if (ON(4)) {
   const night = { ...clean(G), after: +(G.time - tN).toFixed(2), wig: wo ? +Math.max(Math.abs(wo.scale.x - w0.x), Math.abs(wo.scale.y - w0.y), Math.abs(wo.scale.z - w0.z), Math.abs(wo.rotation.z - w0.rz)).toFixed(4) : null }; // (at once: the frame night falls)
   G.setNight(false);
   H.until(() => !G.night, 10);
-  setRung(G, 2);
+  setRung(G, OLD(2));
   await start(H);
   const g2 = P(G);
   const empty = () => g2.spots.find((s) => !g2.hiders.some((h) => h.spot === s));
@@ -363,13 +365,13 @@ if (ON(4)) {
   const idle = clean(G), recI = lvRec(G), sigI = G.table.lastSig;
   // (#216: put away untouched is "called away", also when he was stuck just before: nothing changes)
   check('hide and seek: night ends it at once (a cover in mid-wiggle back as it was); 2½ minutes without a tap end it kindly (called away: his level stays, also stuck just before, #216); both leave nothing behind',
-    isClean(night) && night.after <= 0.1 && night.wig === 0 && isClean(idle) && sigI.left === 'sweep' && sigI.struggle && sigI.how === 'away' && sigI.y === 0 && recI.lv === 2, { night, idle, sigI, recI });
+    isClean(night) && night.after <= 0.1 && night.wig === 0 && isClean(idle) && sigI.left === 'sweep' && sigI.struggle && sigI.how === 'away' && sigI.y === 0 && recI.lv === OLD(2), { night, idle, sigI, recI });
 
   // called away without the sweep: a calm round, then a minute untouched in the second (the hiders' own ladder rustles,
   // peeks and pops meanwhile), then the ✕ with no tap first: the peeks were for nobody, not hints; not stuck: bored, his
   // level stays (the review of #216, B2)
   H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
-  setRung(G, 1);
+  setRung(G, OLD(1));
   await start(H);
   H.until(() => P(G)?.round === 1 && P(G).phase === 'seek', 40); step(1); findAll(H);
   H.until(() => P(G)?.round === 2 && P(G).phase === 'seek', 30);
@@ -380,7 +382,7 @@ if (ON(4)) {
   H.until(() => G.mode === 'play' && !G.parkGame, 20);
   const sigA = G.table.lastSig, recA = lvRec(G);
   check('hide and seek: a minute untouched in the second round (its peeks shown to nobody), then the ✕: no hints counted, not stuck: bored, his level stays (#216)',
-    live >= 1 && sigA.left === 'x' && sigA.hints === 0 && !sigA.struggle && sigA.how === 'bored' && recA.lv === 1, { live, sigA, recA });
+    live >= 1 && sigA.left === 'x' && sigA.hints === 0 && !sigA.struggle && sigA.how === 'bored' && recA.lv === OLD(1), { live, sigA, recA });
 
   // away while the last one of a round peeks (25 s and more untouched), then back: a search (he finds it) makes its peeks
   // count, a tap that is no search (on one found already: it is glad) does not; then the ✕ (the coordinator's rule after
@@ -389,7 +391,7 @@ if (ON(4)) {
   const ret = {};
   for (const how of ['find', 'glad', 'busy']) {
     H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
-    setRung(G, 1);
+    setRung(G, OLD(1));
     await start(H);
     H.until(() => P(G)?.round === 1 && P(G).phase === 'seek', 40); step(1); findAll(H);
     H.until(() => P(G)?.round === 2 && P(G).phase === 'seek', 30); step(1);
@@ -421,7 +423,7 @@ if (ON(4)) {
   check('hide and seek: back from a stretch away while one peeked: a search (he finds it) makes its peeks count; a tap that is no search (on one found already) does not, and the ✕ drops them (P6); tapping the found ones all along while it peeks, he was there: they count',
     ret.find?.ok && ret.glad?.ok && ret.busy?.ok, ret);
   H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
-  setRung(G, 2);
+  setRung(G, OLD(2));
   await start(H);
   for (let r = 1; r <= 3; r++) {
     H.until(() => P(G)?.round === r && P(G).phase === 'seek', 40); step(1);
@@ -432,13 +434,13 @@ if (ON(4)) {
   H.until(() => G.mode === 'play' && !G.parkGame, 200);
   const sigP = G.table.lastSig, recP = lvRec(G);
   check('hide and seek: away in the last round while the last one peeks and pops up by itself, ending the game: its peeks were for nobody (no hints), the pop never moves him up: his level stays (P3, P8)',
-    sigP?.done && sigP.left === 'finished' && sigP.pops >= 1 && sigP.hints === 0 && sigP.noUp && sigP.y <= 0 && recP.lv === 2, { h3, sigP, recP });
+    sigP?.done && sigP.left === 'finished' && sigP.pops >= 1 && sigP.hints === 0 && sigP.noUp && sigP.y <= 0 && recP.lv === OLD(2), { h3, sigP, recP });
   // the five-minute cap with 7 of 9 found and one wrong cover 4 s before it: a child doing well whose last tap missed did
   // not give up on it: tired (near the end), not "too hard" (the focused review of e04a133: it read struggled, a step down).
   // The cap ends the game, he did not leave it: no quit sign, also after a game of his that ended with one (the
   // back-to-back rule, #216: else two such games in a row moved him down)
   H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
-  setRung(G, 2); Object.assign(G.save.games.lv.hide, { quit: 2, day: SK.today() });
+  setRung(G, OLD(2)); Object.assign(G.save.games.lv.hide, { quit: OLD(2), day: SK.today() });
   await start(H);
   for (let r = 1; r <= 3; r++) {
     H.until(() => P(G)?.round === r && P(G).phase === 'seek', 40); step(1);
@@ -450,7 +452,7 @@ if (ON(4)) {
   H.until(() => G.mode === 'play' && !G.parkGame, 30);
   const sigC = G.table.lastSig, recC = lvRec(G);
   check('hide and seek: the five-minute cap with 7 of 9 found and a wrong cover 4 s before it, after a game that ended with the quit sign: the cap is no leave of his (no quit sign), tired: his level stays',
-    foundC === 1 && sigC?.left === 'long' && !sigC.done && sigC.err >= 1 && sigC.quit && sigC.quitBefore && sigC.how === 'tired' && recC.lv === 2 && recC.quit == null, { foundC, sigC, recC });
+    foundC === 1 && sigC?.left === 'long' && !sigC.done && sigC.err >= 1 && sigC.quit && sigC.quitBefore && sigC.how === 'tired' && recC.lv === OLD(2) && recC.quit == null, { foundC, sigC, recC });
 
   // how a search ends (the reviews of 537a271 and 858cfa6): a search is empty covers, so the game counts them against
   // what it expects, 2 + rung/2 a hider (rung 2: 2.5 in the warm-up round, 3 after). Not doing well: more than that for
@@ -490,7 +492,7 @@ if (ON(4)) {
   const ends = [];
   for (const w of rows) {
     H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
-    setRung(G, 2);
+    setRung(G, OLD(2));
     await start(H);
     let g = null;
     for (let r = 1; r <= w.R; r++) {
@@ -508,7 +510,7 @@ if (ON(4)) {
     H.until(() => G.mode === 'play' && !G.parkGame, 30);
     const s = G.table.lastSig, rec = lvRec(G), old = !!g && SK.struggling(g.sig.ev.filter((e) => !e.st), g.sig.active); // (old: three wrong in 30 s with no covers allowed)
     const found = (s?.right ?? 0) + (s?.pops ?? 0), played = found === w.found && s?.err === w.err && (!w.pop || s.pops === 1);
-    const ok = played && s.how === w.how && s.quit && !!s.struggle === w.stuck && (w.how === 'struggled' ? rec.lv < 2 : rec.lv === 2) && (w.Eso == null || s.Eso === w.Eso) && (w.old == null || old === w.old)
+    const ok = played && s.how === w.how && s.quit && !!s.struggle === w.stuck && (w.how === 'struggled' ? rec.lv < OLD(2) : rec.lv === OLD(2)) && (w.Eso == null || s.Eso === w.Eso) && (w.old == null || old === w.old)
       && (w.row !== 'early' || s.err > s.E * s.progress);
     ends.push({ row: w.row, ok, want: played ? undefined : `the scenario did not play as meant: ${w.found} found and ${w.err} empty covers wanted`, how: s?.how, found, pops: s?.pops, err: s?.err, Eso: s?.Eso, E: s?.E, progress: s?.progress, quit: s?.quit, struggle: s?.struggle, old, t: s?.t, lv: rec.lv });
   }
@@ -519,7 +521,7 @@ if (ON(4)) {
 // ----------------------------------------------------------------------------------- 5. nobody stuck on its way (#190)
 if (ON(5)) {
   const H = await park({ seed: 4 }), { G, step } = H;
-  setRung(G, 1);
+  setRung(G, OLD(1));
   await start(H);
   const g = P(G), h = g.hiders.find((x) => tapPoint(H, x)), a = h.a;
   // held on its way home (as behind a rock): every frame back where it was
@@ -551,7 +553,7 @@ if (ON(5)) {
 // (what the outcome check in part 1 finds only where a park happens to put a turtle, a long slide or the row in the way)
 if (ON(6)) {
   const H = await park({ seed: 2, four: true }), { G } = H;
-  setRung(G, 2);
+  setRung(G, OLD(2));
   await start(H);
   const g = P(G), share = (a) => { const r = M.measure(G, a.model.group); return r.vis / Math.max(1, r.total); };
   // a turtle (one of the park's passing creatures) right in front of a hider: no cover for the game's measure, while the
@@ -571,7 +573,7 @@ if (ON(6)) {
   const body = { model: b.model, set: (x, z, hd) => { b.pos.set(x, 0, z); b.heading = hd; b.faceTo = null; b.target = null; b.hopY = 0; b.lunge = 0; b._place(); } };
   const rows = [];
   for (const s of g.spots) {
-    const r = M.placeBehind(G, body, s, { show: SHOW[2] });
+    const r = M.placeBehind(G, body, s, { show: SHOW[OLD(2)] });
     if (!r) continue;
     b.model.group.updateMatrixWorld(true);
     rows.push({ spot: s.kind, slide: +r.slide.toFixed(2), f: +r.f.toFixed(3), now: +share(b).toFixed(3) });
@@ -746,7 +748,7 @@ if (ON(6)) {
       s0.pos.copy(keep.pos).addScaledVector(right, lo); s0.obj.position.copy(keep.at).addScaledVector(right, lo); s0.obj.updateMatrixWorld(true);
       for (const h of g.hiders) for (const side of [1, -1]) {
         const a = h.a, body = { model: a.model, set: (x, z, hd) => { a.pos.set(x, 0, z); a.heading = hd; a.faceTo = null; a.target = null; a.hopY = 0; a.lunge = 0; a._place(); } };
-        const r = M.placeBehind(G, body, s0, { show: SHOW[2], side });
+        const r = M.placeBehind(G, body, s0, { show: SHOW[OLD(2)], side });
         if (!r) continue;
         a.model.group.updateMatrixWorld(true);
         const m = M.measure(G, a.model.group, 256, null, INNER); // (as the game measures: the passing creatures are no cover)
@@ -766,7 +768,7 @@ if (ON(6)) {
     const shareOf = (G, a) => { const r = M.measure(G, a.model.group, 256); return r.vis / Math.max(1, r.total); };
     const rowsF = [];
     for (const [seed, four] of [[1], [2], [3], [1, true], [2, true], [3, true]]) {
-      const H = await park({ seed, four }), { G, step } = H; setRung(G, 2);
+      const H = await park({ seed, four }), { G, step } = H; setRung(G, OLD(2));
       if (!(await start(H))) { rowsF.push({ seed, four, failed: true }); continue; }
       const g = P(G), r = { seed, four: !!four, finds: [] };
       for (let k = 0; k < 4; k++) {
@@ -801,7 +803,7 @@ if (ON(7)) {
   const rows7 = [];
   for (const [seed, w, h] of [[2, 667, 375], [3, 667, 375], [3, 844, 390]]) {
     const H = await park({ seed, four: true, w, h }), { G } = H;
-    setRung(G, 2);
+    setRung(G, OLD(2));
     if (!(await start(H))) { rows7.push({ seed, w, failed: true }); continue; }
     const g = P(G), n = g.hiders.length, F = h <= 500 ? 36 : 46, D = h <= 500 ? 11 : 13, sw = n * F + (n - 1) * 6, circ = [];
     for (let i = 0; i < 3; i++) circ.push({ x: w / 2 - (3 * D + 18) / 2 + i * (D + 9) + D / 2, y: 8 + D / 2, r: D / 2 });
@@ -823,7 +825,7 @@ if (ON(7)) {
   // strip. Its box says "hardly under it" (the old rule: a quarter), what shows is all there: it counts as covered.
   {
     const H = await park({ seed: 2, four: true, w: 667, h: 375 }), { G } = H;
-    setRung(G, 2);
+    setRung(G, OLD(2));
     const B = { ok: !!(await start(H)) };
     if (B.ok) {
       const g = P(G), st = M.stripRect(G), a = g.hiders.find((x) => x.a.data.sp === 'stegosaurus')?.a, C = G.camera;
@@ -865,7 +867,7 @@ if (ON(7)) {
 // ------------------------------------------------------------------- 8. the fixes of the last review (29 Dec 2026, 4th)
 if (ON(8)) {
   const H = await park({ seed: 1 }), { G, step } = H;
-  setRung(G, 2);
+  setRung(G, OLD(2));
   const ok = !!(await start(H));
   const g = P(G), V3 = G.camera.position.constructor;
 
@@ -962,7 +964,7 @@ if (ON(9)) {
   const fine = (x) => x.placed && Math.abs(x.mx) < 0.95 && Math.abs(x.my) < 0.95 && !x.underX && x.vis > 0 && x.inner >= 0.45;
   for (const [seed, w, h, w2, h2, four] of [[1, 1024, 768, 768, 1024], [2, 1024, 768, 768, 1024], [3, 1180, 820, 820, 1180, true], [4, 820, 1180, 1180, 820], [5, 1024, 768, 768, 1024, true], [1, 844, 390, 390, 844], [2, 844, 390, 390, 844, true], [3, 390, 844, 844, 390]]) {
     const H = await park({ seed, w, h, four }), { G, step } = H;
-    setRung(G, 2);
+    setRung(G, OLD(2));
     const r = { seed, size: `${w}x${h}→${w2}x${h2}` };
     if (!(await start(H))) { rows.push({ ...r, failed: true }); continue; }
     const g = P(G);
@@ -987,7 +989,7 @@ if (ON(9)) {
   // later, and one measured before stood a sliver behind them (#210's second review: 1.24 of the least a place shows inside
   // the edges at its recheck, 0.50 six frames later, never placed again)
   {
-    const H = await park({ seed: 2 }), { G, step } = H; setRung(G, 2);
+    const H = await park({ seed: 2 }), { G, step } = H; setRung(G, OLD(2));
     const R = { started: !!(await start(H)) }, log = [];
     if (R.started) {
       const g = P(G), S = G.sights, set0 = S._settle, rc0 = g._recheck;
@@ -1012,7 +1014,7 @@ if (ON(9)) {
       const H = await makeGame({ scenario: 'games', seed: seed + BASE, edit, w: 1024, h: 768, params: 'try=games&calm=weather,games&still=0' }), { G, step } = H;
       G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
       if (G.together) G.together.off = true; if (G.learning) G.learning.nextAt = 1e9;
-      H.settle(); step(0.5); setRung(G, 2);
+      H.settle(); step(0.5); setRung(G, OLD(2));
       if (!(await start(H))) { rowsD.push({ seed, failed: true }); continue; }
       const g = P(G), behind = g.hiders.filter((x) => !x.found && x.spot?.src === 'decor');
       resize(H, 768, 1024); step(0.2);
@@ -1038,7 +1040,7 @@ if (ON(9)) {
     const rows2 = [];
     for (const [seed, w, h, w2, h2, four] of [[1, 1024, 768, 768, 1024], [3, 1180, 820, 820, 1180, true], [4, 820, 1180, 1180, 820], [2, 844, 390, 390, 844]]) {
       const H = await park({ seed, w, h, four }), { G } = H;
-      setRung(G, 2);
+      setRung(G, OLD(2));
       const r = { seed, size: `${w}x${h}→${w2}x${h2}`, started: !!(await start(H, null, { phase: 'count', fn: () => resize(H, w2, h2) })) };
       if (r.started) { H.step(0.5); r.hiders = look(G, w2, h2); r.ok = r.hiders.length >= 3 && r.hiders.every(fine); }
       rows2.push(r);
@@ -1053,7 +1055,7 @@ if (ON(9)) {
   // its measure says so here: the one that shows most, its pixels inside the band none, once
   {
     const H = await park({ seed: 1 }), { G, step } = H;
-    setRung(G, 2);
+    setRung(G, OLD(2));
     const s = { started: !!(await start(H)) };
     if (s.started) {
       const g = P(G); g.moved = g.hiders.length;
@@ -1124,7 +1126,7 @@ if (ON(10)) {
   let r0stood = null;
   for (const [seed, far, pair] of [[1], [2], [3], [5], [2, true], [3, false, true]]) {
     const H = await park({ seed }), { G, step } = H;
-    setRung(G, 1);
+    setRung(G, OLD(1));
     if (!(await start(H))) { rows.push({ seed, failed: true }); continue; }
     const g = P(G);
     if (far) { const b = g.hiders.find((x) => !x.found).a; b.pos.set(b.pos.x * 0.5, 0, -(G.world.bounds.rz + 7.2)); step(0.1); }
@@ -1165,7 +1167,7 @@ if (ON(10)) {
   // nowhere free along the line (its room made too big for any spot, and another one walking to the first spot tried): it
   // walks in where there is most room, not to that first spot (#210: two walked in 0.15 m apart and were shoved apart)
   {
-    const H = await park({ seed: 3 }), { G } = H; setRung(G, 1);
+    const H = await park({ seed: 3 }), { G } = H; setRung(G, OLD(1));
     const started = !!(await start(H)), g = P(G), [a, o] = G.actors.filter((x) => !x.removed), W = G.world.bounds, V3 = a.pos.constructor;
     const p = a.inside?.(new V3(0, 0, W.rz + 2)) ?? G.world.clamp(new V3(0, 0, W.rz + 2), a.radius + 0.6), first = a._reachable?.(p.clone(), 'walk') ?? p;
     // (the tries the game makes, along the fence from p; room as _roomy has it: the least, over the others, of how far over
@@ -1190,7 +1192,7 @@ if (ON(10)) {
   // on its way (#210's second review: the wait counted its walk at its full pace); and the ✕ in the frame between a
   // re-placement's two (its place given up, the new one not yet chosen: in the dark one a frame) finds it hidden, not home
   {
-    const H = await park({ seed: 2 }), { G, step } = H; setRung(G, 1);
+    const H = await park({ seed: 2 }), { G, step } = H; setRung(G, OLD(1));
     const R = { started: !!(await start(H)) };
     if (R.started) {
       const g = P(G), b = g.hiders.find((x) => !x.found && x.place).a, rz = G.world.bounds.rz;
@@ -1205,7 +1207,7 @@ if (ON(10)) {
       R.started && R.walking && R.slow && R.dist > 3 && R.atLine <= 0.15 && R.still, R);
   }
   {
-    const H = await park({ seed: 3 }), { G } = H; setRung(G, 1);
+    const H = await park({ seed: 3 }), { G } = H; setRung(G, OLD(1));
     const R = { started: !!(await start(H)) };
     if (R.started) {
       const g = P(G), h = g.hiders.find((x) => !x.found && x.place);
@@ -1221,7 +1223,7 @@ if (ON(10)) {
   {
     const R = [];
     for (const [seed, wait] of [[1, 0.4], [2, 0.4], [1, 1.6], [2, 1.6]]) {
-      const H = await park({ seed }), { G, step } = H; setRung(G, 1);
+      const H = await park({ seed }), { G, step } = H; setRung(G, OLD(1));
       const r = { seed, wait, started: !!(await start(H)) };
       if (r.started) {
         const g = P(G), h = g.hiders.find((x) => !x.found && x.place), row = g.hiders.filter((x) => x !== h);
@@ -1246,7 +1248,7 @@ if (ON(11)) {
   const rows = [];
   for (const seed of [1, 2, 3]) {
     const H = await park({ seed }), { G, step } = H;
-    setRung(G, 1);
+    setRung(G, OLD(1));
     if (!(await start(H))) { rows.push({ seed, failed: true }); continue; }
     const g = P(G), open = g.hiders.filter((x) => !x.found), pts = open.map((h) => tapPoint(H, h)).filter(Boolean);
     const f0 = g.found, w0 = g.wrong, n0 = g.sig.taps.length;
@@ -1276,7 +1278,7 @@ if (ON(12)) {
     return { x0: ((w - pad - xb - 24) / w) * 2 - 1, y0: 1 - ((pad + xb + 24) / h) * 2 }; };
   for (const [seed, w, h, big] of [[2, 667, 375], [3, 844, 390], [1, 1024, 768], [1, 1024, 768, true], [2, 844, 390, true], [3, 1024, 768, true]]) {
     const H = await park({ seed, four: true, w, h }), { G, step } = H;
-    setRung(G, 2);
+    setRung(G, OLD(2));
     // (big: a ✕ three times its size, for the game and this check alike: on the test parks nobody hides near the real one,
     // so a peek that reached under it would never show; this one they must hide and peek around)
     const xbig = big && { left: w * 0.62, right: w, top: 0, bottom: h * 0.42, width: w * 0.38, height: h * 0.42 };
@@ -1311,7 +1313,7 @@ if (ON(13)) {
   // (also on upright screens with four grown-ups: the row is wide there, its outer two near the fence: #210's review)
   for (const [seed, four, w, h] of [[1], [2], [3], [5], [1, true, 390, 844], [2, true, 600, 960], [3, true, 390, 844], [5, true, 600, 960]]) {
     const H = await park({ seed, four, w, h }), { G, step } = H;
-    setRung(G, 1);
+    setRung(G, OLD(1));
     const a0 = here(G)[0];
     G.openTable(a0, 'park');
     if (!(await H.untilAsync(() => G.table.state?.all?.includes('hide') && G.table.state.phase === 'menu', 20))) { rows.push({ seed, failed: 'menu' }); continue; }
@@ -1327,4 +1329,101 @@ if (ON(13)) {
   }
   check('hide and seek: the ✕ while they still count (all inside the fence, in the row at the front; also four grown-ups on upright screens): nobody walks aside, the game lets them go as its walk-in starts (under 2.5 s), and nobody moved more than 0.3 m',
     rows.every((r) => !r.failed && r.rel != null && r.rel < 2.5 && !r.walked && r.moved.every((m) => m <= 0.3)), rows);
+}
+
+// --------------------------------------------------------------------------------------------- 14. the longer ladder (#189)
+// Every rung played to its end by a child who finds every hider a second after the light: three rounds, the party, a
+// star he would earn (res.star), his level not down; each round as the rung says: the share showing (its warm-up round a
+// rung easier), its props (3 to 6, up to 8 from rung 4); the spots a rung wants (10, 12 from rung 4, 14 from 9: the
+// place's real ones, then props), as the place has room: the picture has room for about nine across, one placing finds 3
+// to 6 props, so from rung 4 the best of a few placings is kept (about one spot more a round), props further back only
+// then, and at the top the scenery behind counts too; the hint ladder's start
+// (6 s at the floor, 8 + 3 s a rung up to rung 6, 10 s later from 7, 45 s at the top).
+// A save from before the shared rule (its own level 3, the first ladder's) starts on rung 5; a new player on rung 0; a
+// first-ladder record (no version) of rung 3 opens on rung 5.
+if (ON(14)) {
+  const { RUNGS } = await import('../../src/scenes/games/hide-spots.js');
+  const rows = [];
+  const H = await park({ seed: 2 }), { G, step } = H;
+  for (let r = 0; r < RUNGS.length; r++) {
+    setRung(G, r); G.save.games.hide = { level: null, rounds: 3 }; // (not his first game: no lesson)
+    const seen = [];
+    await start(H, null, null);
+    const row = { r, rounds: [] };
+    for (let k = 1; k <= 3; k++) {
+      if (!H.until(() => P(G)?.round === k && P(G).phase === 'seek', 40)) { row.missing = `round ${k}`; break; }
+      const g = P(G), R = RUNGS[g.rungNow], props = g.props.length, real = g.spots.length - props;
+      const fs = g.hiders.map((h) => h.place?.f).filter((f) => f != null);
+      row.rounds.push({ rungNow: g.rungNow, show: g.show, f: fs.reduce((a, b) => a + b, 0) / Math.max(1, fs.length), spots: g.spots.length, props, real, want: R.spots, max: R.props,
+        ok: g.rungNow === (k === 1 ? Math.max(0, r - 1) : r) && g.show === R.show && props >= 3 && props <= R.props });
+      step(1); findAll(H);
+    }
+    H.until(() => G.mode === 'play' && !G.parkGame, 40);
+    const sig = G.table.lastSig, rec = lvRec(G);
+    rows.push({ ...row, ok: !row.missing && row.rounds.length === 3 && row.rounds.every((x) => x.ok) && sig?.done && sig.err === 0 && !sig.random && sig.star && rec.lv >= r - 1e-9, star: sig?.star, err: sig?.err, lv: +rec.lv.toFixed(2) });
+    seen.length = 0;
+  }
+  // the spots each rung's round would get in this place, as it stands at the light (the camera on the park's view)
+  const { gatherSpots } = await import('../../src/scenes/games/hide-spots.js');
+  setRung(G, 1); G.save.games.hide = { level: null, rounds: 3 };
+  await start(H); H.until(() => P(G)?.phase === 'seek', 40);
+  const B = G.world.bounds, room = RUNGS.map((R, r) => { // (20 rounds' spots each)
+    let z = 7 + r; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647), q = [];
+    for (let k = 0; k < 20; k++) { const { real, props } = gatherSpots(G, rnd, R); q.push({ real: real.length, props: props.length, deep: props.filter((s) => s.pos.z < -(B.rz + 3.4)).length, far: real.filter((s) => s.pos.z < -(B.rz + 4.5)).length }); }
+    const avg = (f) => +(q.reduce((a, x) => a + f(x), 0) / q.length).toFixed(2);
+    return { r, real: avg((x) => x.real), props: avg((x) => x.props), front: avg((x) => x.props - x.deep), n: avg((x) => x.real + x.props), most: Math.max(...q.map((x) => x.props)), fewest: Math.min(...q.map((x) => x.props)), deep: avg((x) => x.deep), far: avg((x) => x.far) }; });
+  P(G)?.leave?.(); H.until(() => G.mode === 'play', 20);
+  const lo = room.slice(0, 4), hi = room.slice(4), mean = (a, k = 'n') => a.reduce((s, x) => s + x[k], 0) / a.length;
+  const roomOk = room.every((x) => x.most <= RUNGS[x.r].props && x.fewest >= 3 && (x.r >= 4 || x.deep === 0) && (RUNGS[x.r].back || x.far === 0)) && mean(hi) >= mean(lo) + 0.7 && mean(hi, 'front') >= mean(lo, 'front') - 0.4;
+  // the back of the place (the top rung): a park with scenery behind the fence (the 'everything' scenario's valley, seed
+  // 3: a bush 4.5–7 m behind it) offers it as a spot only at the top; below, as before, nothing that far back
+  const HB = await makeGame({ scenario: 'everything', seed: 3, w: 1024, h: 768, params: 'try=games&calm=weather,games&still=0', edit: (sv) => { sv.area = 'valley'; for (const d of sv.dinos) d.area = 'valley'; sv.dinos = sv.dinos.slice(0, 3); } });
+  { const GB = HB.G; GB._checkMeter = () => {}; GB.wishes.off = true; for (const x of [...GB.wishes.list]) GB.wishes._end(x, false, true); if (GB.together) GB.together.off = true; if (GB.learning) GB.learning.nextAt = 1e9; HB.settle(); HB.step(0.5); }
+  setRung(HB.G, 1); HB.G.save.games.hide = { level: null, rounds: 3 };
+  await start(HB); HB.until(() => P(HB.G)?.phase === 'seek', 40);
+  const BB = HB.G.world.bounds, far = RUNGS.map((R) => gatherSpots(HB.G, Math.random, R).real.filter((q) => q.pos.z < -(BB.rz + 4.5)).length);
+  P(HB.G)?.leave?.(); HB.until(() => HB.G.mode === 'play', 20);
+  // T and E a hider: each old rung where it went as hard as before (10 + 4 r s, 2 + r/2), the new floor no stricter, never easier up the ladder
+  const { T_HIDER, E_HIDER } = await import('../../src/scenes/games/hide.js');
+  const te = RUNGS.map((_, r) => [T_HIDER(r), E_HIDER(r)]);
+  const teOk = [0, 1, 2, 3, 4].every((k) => T_HIDER(OLD(k)) === 10 + 4 * k && E_HIDER(OLD(k)) === 2 + k / 2) && T_HIDER(0) >= 10 && E_HIDER(0) >= 2
+    && te.every(([t, e], r) => r === 0 || (t >= te[r - 1][0] && e >= te[r - 1][1])) && te.every(([t, e], r) => r < 2 || t > te[r - 1][0]);
+  // the hint ladder's start by rung: its first step, timed from the round's start (nothing found), at rungs 0, 6, 7, 11
+  const hints = [];
+  for (const r of [0, 6, 7, 11]) {
+    const H2 = await park({ seed: 3 }), G2 = H2.G;
+    setRung(G2, r); G2.save.games.hide = { level: null, rounds: 3 };
+    await start(H2);
+    H2.until(() => P(G2)?.phase === 'seek', 40);
+    const g = P(G2); g.round = 2; g.rungNow = r; // (as in a round after the warm-up: the rung itself)
+    H2.until(() => g.ladder.length >= 1 || G2.mode !== 'hide', 80);
+    hints.push({ r, at: g.ladder[0]?.t, want: { 0: 6, 6: 20, 7: 30, 11: 45 }[r] });
+    g.leave?.(); H2.until(() => G2.mode === 'play', 20);
+  }
+  // where he starts: a save of the first ladder's own level, a new player, an unversioned record
+  const starts = [];
+  for (const [name, games, want] of [['level 3, before the shared rule', { hide: { level: 3, rounds: 4 } }, 5], ['a new player', {}, 0], ['a first-ladder record of 3', { hide: { level: 0, rounds: 4 }, lv: { hide: { lv: 3, sd: 0.8, last: 3, ys: [], n: 5 } } }, 5],
+    ['level 0 with games played', { hide: { level: 0, rounds: 3 } }, 1], ['opened once on the first ladder, never played', { hide: { level: 0, rounds: 0 }, lv: { hide: { lv: 0, sd: 0.8, day: null, n: 0, ys: [], last: null } } }, 0]]) {
+    const H3 = await park({ seed: 4 }), G3 = H3.G;
+    G3.save.games = JSON.parse(JSON.stringify(games));
+    await start(H3);
+    const g = P(G3);
+    starts.push({ name, rung: g?.rung, want, v: G3.save.games.lv?.hide?.v, level: G3.save.games.hide?.level });
+    g?.leave?.(); H3.until(() => G3.mode === 'play', 20);
+  }
+  // (the floor shows more than the first ladder's floor did: what the game measured when it put them there, the rounds at rung 0 against those at 1)
+  const fAt = (k) => { const q = rows.flatMap((x) => x.rounds).filter((x) => x.rungNow === k); return q.reduce((a, x) => a + x.f, 0) / Math.max(1, q.length); };
+  check(`hide and seek: at the floor more of each hider shows than at the first ladder's floor (measured as placed: ${fAt(0).toFixed(2)} at rung 0, ${fAt(1).toFixed(2)} at 1, ${fAt(10).toFixed(2)} at 10)`,
+    fAt(0) >= fAt(1) + 0.04 && fAt(10) < fAt(1), [0, 1, 10].map(fAt));
+  check(`hide and seek: a child who finds every hider plays every rung to its end, a star earned (${RUNGS.length} rungs); each round shows what the rung says (its warm-up a rung easier), 3 props or more, at most 6, 8 from rung 4 (spots a round: ${rows.slice(0, 12).map((x) => `${x.r}: ${x.rounds.map((q) => q.spots).join('/')}`).join(', ')})`,
+    rows.every((x) => x.ok), rows.filter((x) => !x.ok));
+  check(`hide and seek: the spots by rung, as this place has room (a round on average: ${room.map((x) => `${x.r}: ${x.n}`).join(', ')}): more from rung 4 (${mean(lo).toFixed(1)} below it, ${mean(hi).toFixed(1)} from it: a few placings, the most props kept, further back only when the front is full: ${mean(lo, 'front').toFixed(1)} and ${mean(hi, 'front').toFixed(1)} props at the front), never more props than the rung allows, none further back below rung 4, the scenery behind only at the top`,
+    roomOk, room);
+  check(`hide and seek: the back of the place only at the top (scenery further than 4.5 m behind the fence offered as a spot, by rung: ${far.join(' ')})`,
+    far.at(-1) >= 1 && far.slice(0, -1).every((n) => n === 0), far);
+  check(`hide and seek: T and E a hider keep each old rung where it went as hard as before, the floor no stricter, growing up the ladder (${te.map(([t, e]) => `${t}/${e}`).join(' ')})`, teOk, te);
+  check(`hide and seek: the hint ladder starts by rung (${hints.map((x) => `${x.r}: ${x.at} s`).join(', ')}): 6 s at the floor, 20 at rung 6, 10 s later at 7, 45 at the top`,
+    hints.every((x) => x.at != null && Math.abs(x.at - x.want) < 0.5), hints);
+  check('hide and seek: a save of its own level 3 from before the shared rule starts on rung 5, a new player on rung 0, a first-ladder record of rung 3 opens on rung 5 (the record on this ladder); its own level 0 with games played on rung 1, a game opened once on the first ladder and never played on the new floor',
+    starts.every((x) => x.rung === x.want && x.v === 2), starts);
 }

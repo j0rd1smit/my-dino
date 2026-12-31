@@ -506,9 +506,11 @@ if (on('slip')) {
       const quitter = SK.ending({ ...base, rung: r, acts: 1 + Math.floor(allow + 1e-9) + 1, right: 1, err: Math.floor(allow + 1e-9) + 1, progress: 1 / n, unit }, sp);
       table.push({ g, r, n, E, ok: Number.isInteger(n) && slip !== 'struggled' && quitter === 'struggled', slip, quitter });
     }
-    // hide and seek: its own count, 2 + rung/2 empty covers a hider found and the one he seeks (hide.js E_HIDER, sig.Eso)
-    for (let r = 0; r <= 5; r++) {
-      const eh = 2 + r / 2, Eso = 2 * eh, sp = { top: 5, T: () => 60, E: () => 27 };
+    // hide and seek: its own count, E_HIDER(rung) empty covers a hider found and the one he seeks (hide.js, sig.Eso; its
+    // 12 rungs since #189)
+    const { E_HIDER } = await import(new URL('../../src/scenes/games/hide.js', import.meta.url).href), { RUNGS: HR } = await import(new URL('../../src/scenes/games/hide-spots.js', import.meta.url).href);
+    for (let r = 0; r < HR.length; r++) {
+      const eh = E_HIDER(r), Eso = 2 * eh, sp = { top: HR.length - 1, T: () => 60, E: () => 27 };
       const slip = SK.ending({ ...base, rung: r, acts: 2, right: 1, err: 1, progress: 1 / 9, Eso }, sp);
       const quitter = SK.ending({ ...base, rung: r, acts: 2 + Math.floor(Eso), right: 1, err: Math.floor(Eso) + 1, progress: 1 / 9, Eso }, sp);
       table.push({ g: 'hide', r, Eso, ok: slip !== 'struggled' && quitter === 'struggled', slip, quitter });

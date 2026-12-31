@@ -3325,3 +3325,26 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **"Expected time grows up the ladder" is not a rule every ladder keeps.** Where a rung adds stones and shortens the tune
   (the song, 4 stones × 3 notes → 6 × 2), a game takes less time than the rung below; the check holds T to grow only where
   the stones stay the same.
+- **A knob the place has no room for does nothing, and one seeded draw can hide that.** Hide and seek's "more spots"
+  (12, 14) first measured 3 + 7 in the lab's valley with a test's own seeded draw, against 3 + 3 below; 40 rounds with
+  the game's own random gave the same 3–6 props at both rungs. The picture has room for about nine spots across (two
+  in one line of sight crowd each other), and one greedy placing finds 3 to 6. Now the best of 3 placings is kept on
+  those rungs (about one spot more a round, 20–35 ms in node at the round's start). A knob's effect is measured as an
+  average over many rounds of the game's own draw, and in more than the lab's one place: a full park's desert gains 2.5
+  spots, its beach 0.4, and the top rung's "back of the place" adds nothing in the lab's valley but a bush in three of
+  the five places of the scenario `everything`.
+- **A lesson's hand and the game's own hint can meet when a rung moves the hint.** The first-game hand taps at 8 s and
+  again while he looks, "until the peeks start"; it was stopped only by its own `when`, checked when it shows. At the
+  new floor the peek came at 20 s, as the hand's third tap began, and both pointed for a second and a half. The peek
+  now takes the hand away itself. A timing change in one system needs the checks of the other one that waits on it.
+- **"Has no level" and "level 0" were the same value.** Hide and seek's own record wrote `level: 0` for every new
+  player, so after the longer ladder a new player and an old save at the old floor (now rung 1) could not be told apart.
+  Its game count tells them apart: the level is read only once he has played a game (`rounds`; wave 1 raised both
+  together). The same for the shared rule's records (the review of #194): one never played (`n` 0, made when a game
+  opened) at the old floor starts on the new floor instead of being mapped up; one with no count at all (a transfer
+  link's) is mapped. Where an old field's default doubles as a real value, a migration that maps values needs another
+  field that says "never used".
+- **A missing table must not tag the record new** (the review of step 5): `skill.js` `clean` walked the versions with
+  `remap`, which returns the level unchanged without a table, and then tagged the record with the new version, so a
+  later copy with the table would never map it. The walk now stops where a table is missing, and `save-compat.mjs`
+  checks every game's spec of a grown ladder has a table for each older version.

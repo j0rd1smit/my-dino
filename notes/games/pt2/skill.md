@@ -59,7 +59,7 @@ a: {
   last: null, // the rung he played last (the next game is never more than one rung away; #189: up to 3 after clean fast games, any drop after a struggle)
   run: 0,     // clean fast games in a row (the gallop, #189)
   fall: false,// the last game that said something was a struggle or had two hints: the next may drop freely (#189)
-  v: 2,       // the version of the game's ladder the record's rungs are on (none: 1; #189, OLD_TO_NEW)
+  v: 2,       // the version of the game's ladder the record's rungs are on (none: 1; #189, OLD_TO_NEW: an older one is mapped up, one never played (n 0) at the old floor starts on the new floor; no table: left on the version it reached)
   ys: [],     // the last 5 game scores y (−1 … +1), for the exploration rule and the dev panel
   ex: false,  // the last game was an exploration (never two in a row)
   cap: null,  // a "too long" cap: he left tired at this rung; no longer games for 3 days
@@ -231,7 +231,9 @@ values**, to be calibrated from the dev log of the owner's play tests.
 
 **Hide and seek** (3 rounds, rungs in 3.3)
 - The level moves once per game (3 rounds), never per round.
-- T per hider = 10 + 4·rung s (round 1 warm-up: ×0.8). Mistakes = wrong spots tapped. E per hider = 2 + rung/2.
+- T per hider = 10 + 4·h s (round 1 warm-up: ×0.8). Mistakes = wrong spots tapped. E per hider = 2 + h/2. h is the rung
+  until the longer ladder (#189 step 6); since then the first ladder's rung each rung came from, a new one between two as
+  far between (`hide.js` `HARD`; the 12 rungs and their T and E: `notes/games/hide.md`).
 - Hints: each step of the hint ladder (sniff, peek, giggle, step out) counts as a hint; a hider found only when it stepped
   out counts two. A round that ends by the graceful exit is "helped": the game cannot score above 0.
 - Random: > 60 % of taps on grass (no spot) at > 2 taps a second.
@@ -398,6 +400,7 @@ the stones go up.
 - **All the dinosaurs in the place hide** (the owner) except the counter, at most 4 (more takes too long and crowds the
   spots); the number of hiders is the park's, not a knob.
 - Rounds inside a game: round 1 one rung easier (a warm-up), rounds 2 and 3 at the rung.
+- (The sketch's table below; what was built is in `notes/games/hide.md`, since #189 step 6 on 12 rungs.)
 
 | rung | share that shows | peeks out by itself every | first sniff hint after | spots (decoy props) |
 | --- | --- | --- | --- | --- |

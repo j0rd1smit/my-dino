@@ -608,7 +608,7 @@ away after a miss); a first-ladder record of rung 3 opens on rung 4; the old che
 they went; the save fixture. Browser (games section): every one of the 14 rungs' stones ≥ 64 px inside a phone's board.
 
 ### 3.5 Hide and seek (`hide.js` SHOW; today 0–4)
-**Today:**
+**Before** (the first ladder):
 - How much of a hider shows: SHOW 0.22, 0.18, 0.14, 0.11, 0.09.
 - The hint ladder starts after 8 s at rung 0, plus 3 s a rung.
 - 10 spots in all, with 3–6 props.
@@ -632,6 +632,36 @@ Notes:
 - SHOW_MIN 0.04 stays: never all hidden.
 - The number of hiders is his park's, not a knob.
 - What keeps it fun: the giggles and peeks, and finding his own dinosaurs.
+
+**Built** (30 Dec 2026, `hide-spots.js` RUNGS as objects `{ show, spots, props, hint, back }`, `LADDER_V` 2,
+`OLD_TO_NEW` [1, 2, 3, 5, 6]; the game's note `../hide.md` has the table):
+- the ladder as the table above; a knob a new rung adds stays on the rungs above (rung 4's spots, rung 7's later hints);
+- the hint ladder's start is rung 1's (8, 15, 22, 30, 38 s) plus the rung's `hint`: −2 s at the floor (6 s), 3 s a rung
+  up to rung 6 as before (rung 5 is the first ladder's 3: 17 s), 10 s more from rung 7 (30 s), 45 s at the top;
+- more spots: the picture has room for about nine across, and one placing finds 3 to 6 props for the rest, so a rung
+  that wants more keeps the best of 3 placings (props further back allowed, only when the front is full). Measured in
+  the lab's valley: 7.9 spots a round below rung 4, 8.7 from it (one more, not two or four: the place has no room);
+  in a full park's five places 0.4 (the beach) to 2.5 (the desert) more; rung 9's 14 differs from rung 4's 12 only in
+  a place with more real spots;
+- the back of the place (rung 11): scenery up to 7 m behind the fence (4.5 below), props up to 5.4 m (3.4); in a full
+  park one more scenery spot in the valley, the snow and the jungle;
+- T and E per hider as hard as the first ladder's rung (`HARD`: its rungs where they went, a new one between, the floor
+  as the old floor): 10 + 4 h s and 2 + h/2 wrong spots, h = 0, 0, 1, 2, 2.5, 3, 4, 4.5, 5, 5.5, 6, 6.5;
+- its own record's `level` (from before the shared rule, a first-ladder rung) maps through the table on the first
+  open, read only once he has played a game (`rounds`: a new player's record says 0 too); a new player starts at the
+  floor;
+- (all games, `skill.js` clean, the review of #194) an older record never played (`n` 0, made when a game opened) at
+  the old floor starts on the new floor instead of being mapped up; one with no count (a transfer link's) is mapped.
+
+Measured: the skill-sim children on hide and seek's T and E (three hiders, three rounds, the warm-up a rung easier):
+the toddler stays on rungs 0–1 (92 % stars), the child of 3 is within a rung by game 3 (4), the child of 6 by game 6
+(8), the grown-up of 11 (the top) by game 11 (17), never too hard. At the floor 0.30 of each hider shows as placed (0.23
+at the first ladder's floor, 0.10 at rung 10). Node checks (`tools/sim/hide.test.mjs` part 14): every rung played to
+its end with a star; each round's share and props; the spots by rung; the hint ladder's start at rungs 0, 6, 7 and 11
+(6, 20, 30, 45 s); the back of the place only at the top; T and E; an old own level 3 starts on rung 5, its level 0
+with games played on rung 1, a game opened once and never played on rung 0, a new player on 0, a first-ladder record of 3 opens on 5; the
+older parts on the first ladder's rungs where they went; the save fixture. Screenshots (1024 × 768) of rungs 0, 6 and
+11: half a body behind the log and the bush at the floor, a tail tip and a crest at the top.
 
 ---
 
@@ -722,7 +752,7 @@ Each step is node-tested before it touches the table. **Steps 1–3 are built** 
    - Jigsaw: square pieces (knob depth 0), the empty frame, `skill.top` by screen. **Built** (3.2).
    - Spot the difference: the kinds `shade` and `detail`.
    - Song: 3 stones, `GAP` by rung, listen-only. **Built** (3.4).
-   - Hide and seek: SHOW, WANT_SPOTS and the hint delay by rung.
+   - Hide and seek: SHOW, WANT_SPOTS and the hint delay by rung. **Built** (3.5).
 
    A record's old level maps to its new index through a per-game table (`OLD_TO_NEW`) in `clean()`, keyed by a ladder
    version `v`, so a known level stays the same difficulty:

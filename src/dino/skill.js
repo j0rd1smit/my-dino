@@ -56,7 +56,11 @@ export function remap(x, map) {
  * spec (the game's): a ladder that grew (#189) names its version `v` and, for each older version, where its rungs went in
  * the next one (OLD_TO_NEW[v]: a list, old rung → new rung). A record carries the version it was made on (none: 1); one
  * from an older ladder walks up through the tables, its level, last rung, cap and quit rung alike, so a known level keeps
- * its difficulty. start: the first rung of a new record, on the game's ladder as it is now.
+ * its difficulty; a missing table stops the walk there, the record keeping the version it reached (not this one: a copy
+ * that has the table maps it later; tools/save-compat.mjs checks every game's spec has them all). An older record never
+ * played (n 0: made when a game opened, he left at once) at its floor starts fresh at `start` instead, so he sees the new
+ * floor (the review of #194; one with no count, as a transfer link makes it, is mapped). start: the first rung of a new
+ * record, on the game's ladder as it is now.
  */
 export function clean(raw, start = 0, spec = null) {
   const to = Number.isInteger(spec?.v) && spec.v > 1 ? spec.v : null;
@@ -75,14 +79,17 @@ export function clean(raw, start = 0, spec = null) {
   a.run = Number.isFinite(raw.run) ? clamp(Math.floor(raw.run), 0, 99) : 0; // (clean fast games in a row: the gallop)
   a.fall = raw.fall === true; // (the last game that said something was a struggle: the next may drop freely)
   const from = Number.isInteger(raw.v) && raw.v >= 1 ? raw.v : 1;
+  if (to && from < to && raw.n === 0 && a.lv < 0.5) { const f = fresh(start); f.v = to; return f; } // (never played, at the old floor: the new floor, or where `start` says)
+  let at = from;
   if (to && from < to) {
-    for (let v = from; v < to; v++) {
-      const map = spec.OLD_TO_NEW?.[v];
+    for (; at < to; at++) {
+      const map = spec.OLD_TO_NEW?.[at];
+      if (!Array.isArray(map) || !map.length) break; // (no table for it: left on the version it reached, review of #189 step 5)
       a.lv = clamp(+remap(a.lv, map).toFixed(3), 0, 99);
       for (const k of ['last', 'cap', 'quit']) if (a[k] != null) a[k] = Math.round(remap(a[k], map));
     }
-    a.v = to;
-  } else if (from > 1) a.v = from; // (its own version: this ladder's, or a newer copy's, kept as it is)
+  }
+  if (at > 1) a.v = at; // (the version it is on now: this ladder's, the one it reached, or a newer copy's, kept as it is)
   return a;
 }
 

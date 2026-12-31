@@ -21,12 +21,34 @@ const TAU = Math.PI * 2;
 const SCENE_KINDS = new Set(['bush', 'rock', 'fern', 'bigleaf', 'treefern']);
 /** How many spots a round wants: real ones first, then props up to this many. */
 const WANT_SPOTS = 10, MAX_PROPS = 6, MIN_PROPS = 3;
-/** The share of a hider that shows, by rung (the owner: "a tail sticks out at first, less later"; skill.md 3.3). */
-export const SHOW = [0.22, 0.18, 0.14, 0.11, 0.09];
+/**
+ * His rungs (the shared level rule; #189, notes/games/pt3/levels.md 3.5: one knob a rung): how much of a hider shows
+ * (show), the spots a round wants and the most props it adds for them (spots, props), how many seconds later than rung
+ * 0's the hint ladder comes (hint: hide.js LADDER), and whether they hide in the back of the place too (back: scenery up
+ * to FAR_BACK m behind the fence, props further back). The number of hiders is his park's, never a knob.
+ */
+const RG = (show, o = {}) => ({ show, spots: WANT_SPOTS, props: MAX_PROPS, hint: 0, back: false, ...o }), MORE = { spots: 12, props: 8 };
+export const RUNGS = [
+  RG(0.3, { hint: -2 }), // 0 new: half a body shows; the first hint after 6 s
+  RG(0.22), // 1 (first ladder 0)
+  RG(0.18, { hint: 3 }), // 2 (1)
+  RG(0.14, { hint: 6 }), // 3 (2)
+  RG(0.14, { hint: 6, ...MORE }), // 4 new: more spots (12, props up to 8)
+  RG(0.11, { hint: 9, ...MORE }), // 5 (3)
+  RG(0.09, { hint: 12, ...MORE }), // 6 (4)
+  RG(0.09, { hint: 22, ...MORE }), // 7 new: the hints 10 s later
+  RG(0.07, { hint: 22, ...MORE }), // 8 new
+  RG(0.07, { hint: 22, ...MORE, spots: 14 }), // 9 new: more spots (14)
+  RG(0.05, { hint: 22, ...MORE, spots: 14 }), // 10 new: a tail tip, a crest
+  RG(0.05, { hint: 37, ...MORE, spots: 14, back: true }), // 11 new: the hints from 45 s; the back of the place too
+];
+export const SHOW = RUNGS.map((r) => r.show); // (the share of a hider that shows, by rung: the owner, "a tail sticks out at first, less later"; skill.md 3.3)
+export const LADDER_V = 2, OLD_TO_NEW = { 1: [1, 2, 3, 5, 6] }; // (a record of the first ladder: its rung where it went)
 const SHOW_MIN = 0.04, SHOW_MAX = 0.45; // never all hidden (unfair at three); a spot that leaves more than this out is no spot for it (a little one far away may show more: PX_MIN)
 export const INNER = { x0: -0.94, x1: 0.94, y0: -0.94, y1: 0.94 }; // the picture less its edges, the camera's sway twice over (±0.12 m across, ±0.06 m up: about 0.03 of it): what shows there stays in sight (the strip and the ✕ at the top: covered())
 export const PX_MIN = 0.0005; // and at least this share of the screen shows (a baby far away: a few pixels are not "a bit of tail"; about 22 × 22 px on a tablet)
-const FAR_BEHIND = 4.5; // m behind the fence: scenery further back is too far to hide in
+const FAR_BEHIND = 4.5, FAR_BACK = 7; // m behind the fence: scenery further back is too far to hide in (the back of the place, the top rung: FAR_BACK)
+const PROPS_BEHIND = 3.4, PROPS_BACK = 5.4, TRIES = 3; // m behind the fence: the furthest a prop grows (the back of the place: PROPS_BACK)
 
 // ---------------------------------------------------------------------------------------------------------------- spots
 /** The paddock's frame of reference: what the camera looks along (flat), and its right on the screen. */
@@ -116,7 +138,7 @@ export function covered(G, a) {
 }
 
 /** Not too far away: a dinosaur lying behind a bush deep in the woods is a few pixels (the spike: beyond about 4.5 m behind the fence). */
-function near(G, s) { return s.pos.z > -(G.world.bounds.rz + FAR_BEHIND) && Math.abs(s.pos.x) < G.world.bounds.rx + 6; }
+function near(G, s, far = FAR_BEHIND) { return s.pos.z > -(G.world.bounds.rz + far) && Math.abs(s.pos.x) < G.world.bounds.rx + 6; }
 /** Is the spot itself hidden behind something else (a tree in front of it)? */
 function hidden(G, s) {
   const c = G.camera.position, d = viewDir(G, s.pos), y = Math.max(0.3, s.h * 0.6);
@@ -124,7 +146,7 @@ function hidden(G, s) {
 }
 
 /** The scenery's hiding things in view: { kind, src, pos, r (its foot's radius), h, occ }. */
-export function sceneSpots(G) {
+export function sceneSpots(G, back = false) {
   const W = G.world, P = W.scenery?.geometry.attributes.position.array, out = [];
   if (!P) return out;
   for (const o of W.occluders) {
@@ -132,7 +154,7 @@ export function sceneSpots(G) {
     let r = 0; // how far its triangles reach out near the ground (its foot): the hider lies just beyond it
     for (let i = o.i0; i < o.i1; i += 3) if (P[i + 1] < Math.min(1.1, o.top * 0.8)) r = Math.max(r, Math.hypot(P[i] - o.x, P[i + 2] - o.z));
     const s = { kind: o.kind, src: 'scenery', pos: new V3(o.x, 0, o.z), r: Math.max(0.3, r * 0.85), h: o.top, occ: o };
-    if (inView(G, s) && near(G, s) && !hidden(G, s)) out.push(s);
+    if (inView(G, s) && near(G, s, back ? FAR_BACK : FAR_BEHIND) && !hidden(G, s)) out.push(s);
   }
   return out;
 }
@@ -217,9 +239,9 @@ function crowds(G, a, b) {
  * Up to `n` props at free places in the picture: behind the paddock and at its sides (the front stays free for the one
  * who counts), spread out, not on top of a spot, the scenery or a decoration. Returns the spots (not yet in the scene).
  */
-export function propSpots(G, taken, n, rnd = Math.random) {
-  const B = G.world.bounds, cand = [], out = [];
-  for (let z = B.rz * 0.6; z >= -(B.rz + 3.4); z -= 0.6) for (let x = -(B.rx + 1.5); x <= B.rx + 1.5; x += 0.6) {
+export function propSpots(G, taken, n, rnd = Math.random, back = false, more = false) {
+  const B = G.world.bounds, cand = [], out = [], deep = -(B.rz + PROPS_BEHIND);
+  for (let z = B.rz * 0.6; z >= -(B.rz + (back || more ? PROPS_BACK : PROPS_BEHIND)); z -= 0.6) for (let x = -(B.rx + 1.5); x <= B.rx + 1.5; x += 0.6) {
     if ((z > -2.8 && Math.abs(x) < B.rx * 0.55 + 0.6) || (z > 0 && Math.abs(x) < B.rx * 0.7)) continue; // (the middle at the front is where they count and come back to)
     cand.push(new V3(x + (rnd() - 0.5) * 0.3, 0, z + (rnd() - 0.5) * 0.3));
   }
@@ -229,7 +251,10 @@ export function propSpots(G, taken, n, rnd = Math.random) {
   for (let i = 0; i < n; i++) {
     const kind = kinds[i % kinds.length], [h, w, r] = PROP_SIZE[kind];
     let best = null, bd = -1;
+    // (more spots than the front has room for (#189: the lab's valley fits 3 to 6 props there): the rest further back,
+    // only when the front has none left; the back of the place: anywhere from the start)
     for (const p of cand) {
+      if (p.z < deep && !back && (!more || best)) continue;
       const s = { kind, src: 'prop', pos: p, r, h, w };
       if (!inView(G, s) || !inView(G, { pos: new V3(p.x, 0, p.z - r - 1.4), h: 0.6 })) continue; // (the hider lies behind it: that must be in the picture too)
       const near = Math.min(Infinity, ...solid.map((q) => Math.hypot(q.p.x - p.x, q.p.z - p.z) - q.r - Math.max(w, r)));
@@ -379,9 +404,9 @@ export function placeBehind(G, body, spot, { show = SHOW[0], side = 1, crouch = 
   return { x: bx + p.x * c, z: bz + p.z * c, heading, slide: best.slide, f: best.f, px: best.px, pin: best.pin, want, ok: best.f >= SHOW_MIN && best.f <= most && best.pin >= PX_MIN * 0.9 };
 }
 
-/** Every spot for a round in this place: the real ones in view, then props up to WANT_SPOTS (at least MIN_PROPS). */
-export function gatherSpots(G, rnd = Math.random) {
-  const real = [...parkSpots(G), ...sceneSpots(G)];
+/** Every spot for a round in this place: the real ones in view, then props up to the rung's spots (at least MIN_PROPS, at most its props). */
+export function gatherSpots(G, rnd = Math.random, { spots = WANT_SPOTS, props = MAX_PROPS, back = false } = {}) {
+  const real = [...parkSpots(G), ...sceneSpots(G, back)];
   // (two real spots on top of each other in the picture are one spot to a child: keep the bigger)
   const keep = [];
   for (const s of real.sort((a, b) => b.h * b.r - a.h * a.r)) {
@@ -389,6 +414,10 @@ export function gatherSpots(G, rnd = Math.random) {
     if (keep.some((k) => { const b = ndc(G, k.pos.x, k.h * 0.5, k.pos.z); return Math.hypot((a.x - b.x) * G.camera.aspect, a.y - b.y) < 0.12 || crowds(G, s, k); })) continue;
     keep.push(s);
   }
-  const n = Math.max(MIN_PROPS, Math.min(MAX_PROPS, WANT_SPOTS - keep.length));
-  return { real: keep, props: propSpots(G, keep, n, rnd) };
+  const n = Math.max(MIN_PROPS, Math.min(props, spots - keep.length)), more = spots > WANT_SPOTS;
+  // (more spots than a round wants at first (#189): the picture has room for about nine across, and one placing finds 3
+  // to 6 props for it at the front; so a few placings, the one with the most props kept, the rest further back if it fits)
+  let best = propSpots(G, keep, n, rnd, back, more);
+  for (let k = 1; more && k < TRIES && best.length < n; k++) { const p = propSpots(G, keep, n, rnd, back, more); if (p.length > best.length) best = p; }
+  return { real: keep, props: best };
 }

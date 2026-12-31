@@ -22,7 +22,7 @@
 import * as THREE from '../../three.js';
 import { t } from '../../engine/i18n.js';
 import * as SK from '../../dino/skill.js';
-import { SHOW, INNER, PX_MIN, viewDir, ndc, xRect, bodyBox, covered, boxSpot, makeProp, measure, headShows, placeBehind, gatherSpots } from './hide-spots.js';
+import { SHOW, RUNGS, LADDER_V, OLD_TO_NEW, INNER, PX_MIN, viewDir, ndc, xRect, bodyBox, covered, boxSpot, makeProp, measure, headShows, placeBehind, gatherSpots } from './hide-spots.js';
 // (the spots' and the measuring's exports, also from here: the node tests and tools/hide-spike.mjs import them as hide.js's)
 export { xRect, stripRect, inStrip, bodyBox, covered, sceneSpots, parkSpots, makeProp, propSpots, measure, setMeasure, headShows, placeBehind, gatherSpots } from './hide-spots.js';
 
@@ -32,7 +32,10 @@ const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 
-const TOP = SHOW.length - 1; // his rungs: 0 … TOP (the shared level rule, dino/skill.js: one move a game)
+const TOP = RUNGS.length - 1; // his rungs: 0 … TOP (the shared level rule, dino/skill.js: one move a game; hide-spots.js RUNGS, #189)
+const V1_TOP = 4; // (the first ladder's top: a save's own level from before the shared rule is a rung of it)
+/** The shared rule's spec for his rung: a record of the first ladder maps on to this one (OLD_TO_NEW, #189). */
+export const SPEC = { top: TOP, v: LADDER_V, OLD_TO_NEW };
 const DARK = 4.4; // seconds the screen is dark while they hide and the voice counts to five
 const COUNT_AT = 0.5, COUNT_GAP = 0.7; // the voice: one … five, from COUNT_AT, one every COUNT_GAP s (in the dark)
 const STUCK_T = 1.5, STUCK_D = 0.25; // on its way but no STUCK_D m nearer in STUCK_T s: it hops to where it was going
@@ -46,9 +49,11 @@ const GAME_MAX = 300; // seconds in all (the owner, play test 3: "I think 5 was 
  * sniffs towards it) → it peeks its head over the cover and ducks back → a longer peek with a wave and a sparkle
  * (the helper walks most of the way and sniffs right at it) → it pops up and runs home (a helped find). The helper is the
  * first one found this round (none before: the hider's own rustle, giggle and peeks are the hints then).
- * Seconds from the last find at rung 0, and LADDER_LV more for every rung (rung 3: 17, 24, 31, 39, 47 s).
+ * Seconds from the last find at rung 1 (the first ladder's floor), and the rung's `hint` more (hide-spots.js RUNGS: 2 s
+ * less at rung 0, 3 s more a rung up to rung 6, as on the first ladder: rung 5, its 3, 17, 24, 31, 39, 47 s; then 10 s
+ * more, and from 45 s at the top, #189).
  */
-const LADDER = [8, 15, 22, 30, 38], STEPS = ['rustle', 'giggle', 'peek', 'peekwave', 'pop'], LADDER_LV = 3;
+const LADDER = [8, 15, 22, 30, 38], STEPS = ['rustle', 'giggle', 'peek', 'peekwave', 'pop'];
 /**
  * His first game in his park, round 1 (#191, notes/games/pt3/release.md 3): the ladder starts lower, on the most visible
  * hider (the rustle at 2 s, the giggle and its tail up at 4 s; the peeks, which count as hints, at their own times), and at
@@ -57,8 +62,13 @@ const LADDER = [8, 15, 22, 30, 38], STEPS = ['rustle', 'giggle', 'peek', 'peekwa
 const LESSON_LADDER = [2, 4], TEACH_AT = 8;
 const PEEK_TOP = [0.45, 0.25, 0], PEEK_K = 0.5, PEEK_SURE = 0.45; // (and rises further while less than PEEK_K of the head is in sight, where it can) // how low the crouch goes at the top of a peek: the first that lifts its head over the cover from the camera
 const GAP_MAX = 15; // s: a gap without a tap counts at most this much active time (as at the table: skill.md 1.3)
-/** Per hider (skill.md 2.4): the expected active seconds of a find at a rung, and the wrong spots allowed. */
-const T_HIDER = (r) => 10 + 4 * r, E_HIDER = (r) => 2 + r / 2;
+/**
+ * Per hider (skill.md 2.4): the expected active seconds of a find at a rung, and the wrong spots allowed. HARD: each
+ * rung as hard as the first ladder's rung (its rungs where they went, a new one between two as far between, the floor as
+ * the first ladder's floor: half a body showing is easier, never stricter), on which 10 + 4 r s and 2 + r/2 were made.
+ */
+const HARD = [0, 0, 1, 2, 2.5, 3, 4, 4.5, 5, 5.5, 6, 6.5];
+export const T_HIDER = (r) => 10 + 4 * HARD[r], E_HIDER = (r) => 2 + HARD[r] / 2;
 // played well (#214): he found at least half the hiders himself (the others popped up: too slow) with at most WELL_TAPS
 // taps a find (the grass and wrong spots included: a slow random tapper needs many more); below it his level never moves up
 const WELL_TAPS = 4;
@@ -103,9 +113,10 @@ export class HideSeek {
     G.parkGame = this; G.setMode('hide'); // (together: the park's taps come here exactly while the mode is 'hide', game.js)
     // his rung: the shared level rule (save.games.lv.hide, like the table's games alone); a save from before it starts at its old level
     const S = (G.save.games = G.save.games && typeof G.save.games === 'object' ? G.save.games : {}), lv = (S.lv = S.lv && typeof S.lv === 'object' ? S.lv : {});
-    this.lv = lv.hide = SK.clean(lv.hide, Math.max(0, Math.min(TOP, Math.floor(+this.rec.level || 0))));
+    const old = +this.rec.rounds > 0 ? this.rec.level : null; // (its own level from before the shared rule, a rung of the first ladder; a game never played: none, its level is the default)
+    this.lv = lv.hide = SK.clean(lv.hide, old == null ? 0 : OLD_TO_NEW[1][Math.max(0, Math.min(V1_TOP, Math.floor(+old || 0)))], SPEC);
     this.teach = !G.labOn?.('games') && !(+this.rec.rounds > 0) && !G.coach?.learned('gHide'); // (his first game in his park, the lesson not learned (a park moved by the link carries `learn`, not its games): round 1 teaches, LESSON_LADDER; the lab is a lab)
-    const p = SK.pick(this.lv, { top: TOP }, SK.today());
+    const p = SK.pick(this.lv, SPEC, SK.today());
     this.rung = p.rung; this.explore = p.explore;
     this._dark = document.createElement('div'); this._dark.className = 'hidedark';
     G.hud.root.append(this._dark);
@@ -182,7 +193,7 @@ export class HideSeek {
     this._drawHud(); // (its faces first: the spots keep clear of the strip, stripRect)
     // the spots of this round (props grow out of the ground while it counts)
     this._clearProps();
-    const { real, props } = gatherSpots(G);
+    const { real, props } = gatherSpots(G, Math.random, RUNGS[this.rungNow]); // (the rung's spots and props; the back of the place at the top)
     this.spots = [...real];
     for (const s of props) {
       const o = makeProp(s.kind, G.world.themeId, this.round * 13 + this.spots.length);
@@ -631,13 +642,14 @@ export class HideSeek {
 
   /** When the step is due: the ladder's next step for the hardest-hidden one (LADDER, from the last find). */
   _ladder() {
-    if (this.step >= LADDER.length || this.findT < (this.lesson && this.step < LESSON_LADDER.length ? LESSON_LADDER[this.step] : LADDER[this.step] + LADDER_LV * this.rungNow)) return;
+    if (this.step >= LADDER.length || this.findT < (this.lesson && this.step < LESSON_LADDER.length ? LESSON_LADDER[this.step] : LADDER[this.step] + RUNGS[this.rungNow].hint)) return;
     const h = this._aim(); if (!h) return;
     const G = this.game, a = h.a, k = STEPS[this.step++], S = this.sig;
     this.ladder.push({ k, t: +this.findT.toFixed(2), id: a.data.id, round: this.round, rung: this.rungNow });
     if (k === 'rustle') { if (h.spot) { this._wiggle(h.spot, true); this._look(new V3(h.spot.pos.x, h.spot.h * 0.6, h.spot.pos.z)); } else this._look(a.pos); } // (its cover rustles; the helper looks there. No cover: it lies in plain sight)
     else if (k === 'giggle') { a.say('giggle'); h.wag = 2.5; h.lift = 2.5; this._sniff(h, false); } // (a giggle, its tail up over the cover; the helper turns to it and sniffs)
     else if (k === 'peek' || k === 'peekwave') { // its head comes up over the cover, a look at him, and it ducks back (with a wave and a sparkle the second time)
+      if (k === 'peek') G.coach?.hide('gHide'); // (the lesson's hand goes as the peeks start: one thing pointing at a time; at the new floor the peek, 20 s, came as its third tap began, #189)
       a.peekTop = h.peek?.top ?? PEEK_TOP[0];
       a.play(k === 'peek' ? 'peekout' : 'peekwave', true);
       this._after(k === 'peek' ? 1.5 : 2.5, () => { if (!h.found && h.spot) this._wiggle(h.spot); });
@@ -780,7 +792,7 @@ export class HideSeek {
       progress: +progress.toFixed(2), left, struggle: SK.struggling(ev, S.active, 0, E_HIDER(this.rungNow)), quit: SK.gaveUp(ev, S.active), Eso: +(S.Ef + (seeking ? E_HIDER(this.rungNow) : 0)).toFixed(2), random: rnd.random || rnd.why.includes('grass'), why: rnd.why, taps: S.taps.length, again: S.again,
       pops: S.pops, grass: S.grass, elim: S.elim, noUp: S.elim || S.pops > 0 || !!S.shown, shown: !!S.shown, hiders: S.n, T: +S.T.toFixed(1), E: S.E, rounds: this.round };
     // (the same rule as the table's games alone: how it ended, played well, the level: dino/skill.js; #216, #214)
-    const spec = { top: TOP, T: () => Math.max(1, S.T), E: () => Math.max(0.5, S.E), well };
+    const spec = { ...SPEC, T: () => Math.max(1, S.T), E: () => Math.max(0.5, S.E), well };
     sig.active = sig.t;
     SK.playedWell(sig, spec);
     const res = SK.adapt(this.lv, sig, spec);
@@ -927,7 +939,7 @@ export default {
   turns: false,
   park: true, // (played in the park, not on the table: the table closes and `play` starts it)
   // (his level is the shared rule's, save.games.lv.hide; `level` is a save's from before it, read once as where he starts)
-  clean: (raw) => ({ level: Math.max(0, Math.min(TOP, Math.floor(+raw?.level || 0))), rounds: Math.max(0, Math.floor(+raw?.rounds || 0)) }),
+  clean: (raw) => ({ level: Math.max(0, Math.min(V1_TOP, Math.floor(+raw?.level || 0))), rounds: Math.max(0, Math.floor(+raw?.rounds || 0)) }), // (level: the first ladder's, from before the shared rule; read only once he has played a game, rounds, #189)
 
   /** Its picture at the table: a big bush with a tail sticking out, and a pair of eyes peeking over it. */
   pic(T) {
