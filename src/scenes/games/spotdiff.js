@@ -84,7 +84,7 @@ function burst(g) {
   if (t < g.restEnd + COOL) return false;
   const tried = newSpots(taps);
   let n = 0;
-  for (let i = taps.length - 1; i >= 0 && t - taps[i].t <= BURST_S && taps[i].t > g.restEnd && taps[i].o !== 'find'; i--) if (taps[i].o === 'puff' && tried[i]) n++;
+  for (let i = taps.length - 1; i >= 0 && t - taps[i].t <= BURST_S && taps[i].t > g.restEnd && taps[i].t > g.findAt && taps[i].o !== 'find'; i--) if (taps[i].o === 'puff' && tried[i]) n++; // (findAt: the friend's find too, which logs no tap)
   return n >= BURST;
 }
 
@@ -124,7 +124,7 @@ function rest(T, g) {
 
 function found(T, d, friend = false) {
   const g = T.g, G = T.game;
-  d.found = true; g.found++; g.look = 0;
+  d.found = true; g.found++; g.look = 0; g.findAt = +G.time.toFixed(2); // (his find or the friend's: a burst counts only puffs after it)
   if (!friend) G.coach?.done('spot'); // (he found one himself: the hand's lesson, learned after two; not the friend's)
   for (const r of d.rings) r.classList.add('on');
   if (friend) T.stepped(); else T.right(d.hints[0]); // (the friend's find is not his right answer: it would raise the hit rate the random-tapping sign reads, #210; d.hints[0]: what the nudge shows, #216)
@@ -233,13 +233,13 @@ export default {
     if (!drawn(scene)) { scene = deal(rung, [], rec.pics, T.rnd); prepare(scene, T.game.icons); } // (a dinosaur not drawn: a painting without any, never a difference he cannot see)
     if (scene.rung != null) T.rung = scene.rung; // (no place had a painting for his rung: the lower one played is the one scored, as the jigsaw's smaller board)
     rec.pics = [...rec.pics, scene.sig].slice(-RECENT);
-    const g = { id: ++games, rec, rung: scene.rung ?? rung, scene, found: 0, misses: 0, nudges: 0, over: false, lay: null, drawn: null, taps: [], look: 0, show: null, rest: false, rests: 0, restEnd: -Infinity };
+    const g = { id: ++games, rec, rung: scene.rung ?? rung, scene, found: 0, misses: 0, nudges: 0, over: false, lay: null, drawn: null, taps: [], look: 0, show: null, rest: false, rests: 0, restEnd: -Infinity, findAt: -Infinity };
     g.pics = [0, 1].map((k) => {
       const p = el('div', 'sdpic'); p.dataset.p = k;
       p.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         const r = p.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-        T.tap(e, () => { if (T.busy) { const g = T.g; if (g?.rest) g.taps.push({ t: +T.game.time.toFixed(2), x: Math.round(x), y: Math.round(y), o: 'rest' }); if (!g?.over) T.game.audio.sfx('boop', { gain: 0.15 }); return; } T.game.coach?.hide('spot'); // (while the friend's footprint is on its way or the pictures rest: a soft boop, every tap answers; the third review of #192. A tap while they rest is a tap on the pictures for "played well")
+        T.tap(e, () => { if (T.busy) { const g = T.g; if (g?.rest) g.taps.push({ t: +T.game.time.toFixed(2), x: Math.round(x), y: Math.round(y), o: 'rest' }); if (!g?.over) T.game.audio.sfx('boop', { gain: 0.15 }); return; } T.game.coach?.hide('spot'); // (while the friend's footprint is on its way or the pictures rest: a soft boop, every tap answers; the third review of #192. A tap while they rest is logged for his signs but is no try for "played well": `newSpots`)
         tapAt(T, k, x, y); }); // (a palm finds none: table.js tap(), #193; he taps: the hand goes)
       });
       T.board.append(p);
@@ -321,16 +321,14 @@ export default {
 .gtable .g-spotdiff .sdhint { opacity: 0; }
 .gtable .g-spotdiff .sdhint.wiggle { animation: sdglow 2.4s ease-in-out; }
 @keyframes sdglow { 0%, 100% { opacity: 0; transform: scale(.8); } 20%, 60% { opacity: 1; transform: scale(1.05); box-shadow: 0 0 26px 12px #fff9, inset 0 0 20px 8px #fff9; } 40%, 80% { opacity: .5; transform: scale(.95); box-shadow: 0 0 14px 6px #fff7; } }
-.gtable .g-spotdiff .sdpic.rest { animation: sdbreathin .5s ease-in-out forwards; }
-.gtable .g-spotdiff .sdpic.wake { animation: sdbreathout .5s ease-in-out; }
+.gtable .g-spotdiff .sdpic.rest { animation: sdbreath .9s ease-in-out; }
 .gtable .g-spotdiff .sdpic.rest::before, .gtable .g-spotdiff .sdpic.rest::after, .gtable .g-spotdiff .sdpic.wake::before, .gtable .g-spotdiff .sdpic.wake::after { content: ''; position: absolute; left: 0; right: 0; height: 50%; z-index: 2; pointer-events: none; background: linear-gradient(#fff6e8, #fff6e8b0); animation: sdlidin .5s ease-in-out forwards; }
 .gtable .g-spotdiff .sdpic.wake::before, .gtable .g-spotdiff .sdpic.wake::after { animation: sdlidout .5s ease-in-out forwards; }
 .gtable .g-spotdiff .sdpic.rest::before, .gtable .g-spotdiff .sdpic.wake::before { top: 0; transform-origin: top; }
 .gtable .g-spotdiff .sdpic.rest::after, .gtable .g-spotdiff .sdpic.wake::after { bottom: 0; transform-origin: bottom; background: linear-gradient(#fff6e8b0, #fff6e8); }
 @keyframes sdlidin { 0% { transform: scaleY(0); opacity: 0; } 100% { transform: scaleY(.9); opacity: .85; } }
 @keyframes sdlidout { 0% { transform: scaleY(.9); opacity: .85; } 100% { transform: scaleY(0); opacity: 0; } }
-@keyframes sdbreathin { 0% { transform: none; } 100% { transform: scale(.97); } }
-@keyframes sdbreathout { 0% { transform: scale(.97); } 100% { transform: none; } }
+@keyframes sdbreath { 0%, 100% { transform: none; } 50% { transform: scale(.97); } }
 .gtable .g-spotdiff .sdpuff { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; background: #ffffffcc; pointer-events: none; animation: sdpuff .6s ease-out forwards; }
 @keyframes sdpuff { 0% { transform: scale(.3); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
 `,

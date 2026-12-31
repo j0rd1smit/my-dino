@@ -24,12 +24,13 @@ becomes boring; keep him engaged" (wave 2, below).
 - **A tap on nothing:** a tiny white puff where he tapped. No sound, nothing lost; counted for his level (`T.wrong()`).
 - **The calm-down** (#194; the play-test-3 review S1's "after 3 misses in 2 s, the pictures blink closed for a breath,
   as a playful pause and not a punishment"): three puffs within 2 s, each at a new spot (`newSpots`: a run of taps within
-  48 px of its middle is one spot, so a child patting the place he is sure of does not set it off; a finger smeared over
-  the picture does), none of them before a find among them (no rest straight after a find: the review of 30 Dec 2026 saw
-  the lids cut the friend's cheer), and the pictures rest for 0.9 s of game time: soft cream lids close over both from
+  48 px of its middle is one spot, so a child patting the place he is sure of does not set it off; a finger smeared fast
+  over the picture, 3–4 taps a second or more, does), none of them before a find among them, his or the friend's (no
+  rest straight after a find: the review of 30 Dec 2026 saw the lids cut the friend's cheer), and the pictures rest for 0.9 s of game time: soft cream lids close over both from
   top and bottom in 0.5 s and stay (CSS `sdpic.rest`), then open in 0.5 s once the rest is over and he may tap again
   (`sdpic.wake`: the lids follow the game's clock, so on a slow tablet they never look open while a tap still does
-  nothing), and the friend breathes with them (the silent `breathe` emote: a slow
+  nothing; the picture's breath, down to 97 % and back, is over within the rest, so a tap that counts never lands on a
+  scaled picture), and the friend breathes with them (the silent `breathe` emote: a slow
   crouch, eyes half shut, a little puff of air). No sound, nothing scolds, nothing counts as a mistake. Meanwhile a tap
   does nothing but the table's soft boop (as while the friend's footprint is on its way) and is not his turn (`T.busy`:
   such taps feed the table's "early" sign); it is logged (`o: 'rest'`) but is no try: a toddler who sees nothing happen
@@ -201,7 +202,14 @@ difference, and lost his star; now 3 tries. A toddler's pats on one place scatte
 24 px from the run's first tap the review's patter rested in 10 of 18 games at sd 12 and lost the star in 2 of 6 at the
 floor at sd 18; at 48 px from the middle, 1 of 18 and 5 of 18 rested, none lost it (`rev-spot-a/probe1.mjs pat`), and
 the node test's patter scatters sd 12 on both pictures. Measured from the run's middle, not its last tap, so a finger
-smeared over the picture is a new try every third or fourth tap. A tap while the pictures rest is no try. A slow random tapper (one tap every 2–3 s: no
+smeared over the picture is a new try every third or fourth tap. A tap while the pictures rest is no try.
+**A trade-off, from the second review:** a slow poke-around (each tap 20–30 px from the last, turning, 1.25–2 taps a
+second) cannot be told from a toddler patting one spot within the 2 s of a burst: both put taps 20–30 px apart near
+where they were. At 24 px from the run's first tap it rested the pictures (814 times in 72 games) and was seen as random
+in 70 of them, but so was the real patter; at 48 px from the middle it never rests and is not seen as random, and it
+wins a star in 9 of 144 such games (was 2), short lucky games only; it never climbs (the level reads puffs, not tries).
+That is the same band as the slow random tapper (4 stars in 40) and the same question as #222; a real child patting the
+place he is sure of comes first. A slow random tapper (one tap every 2–3 s: no
 darts) found them all at 3.3 to 27 taps a difference in the node test (`level-rule.test.mjs` "a slow random tapper",
 over its seeds: a game luck kept at 3 or fewer is paid, the check allows a third of them; by the odds about 20 % of
 games at 3 differences, 10 % at 6, are lucky enough). A game he finishes by following each glow (the nudge lights a

@@ -222,12 +222,27 @@ const TOP = M.RUNGS.length - 1;
       H.step(3.5); for (let i = 0; i < 5; i++) { at(H, 0, free[6][0] + (i % 2) * 8, free[6][1]); H.step(0.15); } row.pats = rest();
       // (puff, puff, a find, puff, all within 1.5 s: the find ends the burst, so no rest straight after it)
       H.step(3.5); const e = s.diffs[0], f1 = T.g.found; puff(7); H.step(0.4); puff(1); H.step(0.3); at(H, 1, e.x, e.y); H.step(0.3); puff(2); row.afterFind = rest(); row.found2 = T.g.found === f1 + 1;
+      // (the same with the friend's find, which he did not tap: puff, puff, the friend's step finds one, a puff at once)
+      H.step(3.5); puff(3); H.step(0.4); puff(4); const f2 = T.g.found; row.helped = SD.help(T); H.until(() => T.g.found > f2 || T.g.over, 5); puff(5); row.afterFriend = rest(); row.friendFound = T.g.found === f2 + 1 && !T.g.over;
       row.rests = T.g.rests;
     } else row = { missing: 'game' };
     T.showMenu?.();
   }
-  check('spot the difference: the calm-down comes on the third puff at a new spot within 2 s, not the second; a tap while the pictures rest finds nothing and is a try; then his turn again; three puffs over more than 2 s, or pats on one spot, never rest them (#194)',
-    row.free >= 8 && row.two === false && row.three === true && row.busy === true && row.restTap === 'rest' && row.restFind === false && row.restTry === true && row.lids === 'closed' && row.over === true && row.wake === true && row.slow === false && row.pats === false && row.afterFind === false && row.found2 && row.rests === 1, row);
+  check('spot the difference: the calm-down comes on the third puff at a new spot within 2 s, not the second; a tap while the pictures rest finds nothing and is no try; then his turn again; no rest straight after his find or the friend\'s; three puffs over more than 2 s, or pats on one spot, never rest them (#194)',
+    row.free >= 8 && row.two === false && row.three === true && row.busy === true && row.restTap === 'rest' && row.restFind === false && row.restTry === true && row.lids === 'closed' && row.over === true && row.wake === true && row.slow === false && row.pats === false && row.afterFind === false && row.found2 && row.helped === true && row.friendFound && row.afterFriend === false && row.rests === 1, row);
+}
+
+// ------------------------------------------------------------------ the lids hold while the pictures rest (#194, the review)
+// (node draws no CSS: the classes are checked above, the rules here. The lids close and stay closed (forwards) for as long
+// as the game says the pictures rest, and only the wake opens them, so on a slow tablet they never look open while a tap
+// does nothing; the picture's breath is over within the rest, so a tap that counts never lands on a scaled picture)
+{
+  const css = SD.css.replace(/\s+/g, ' '), rule = (sel) => [...css.matchAll(new RegExp(`${sel.replace(/[.]/g, '\\.')}[^{]*\\{([^}]*)\\}`, 'g'))].at(-1)?.[1] ?? ''; // (the last rule of a selector: the one that wins)
+  const lid = rule('.sdpic.rest::before, .gtable .g-spotdiff .sdpic.rest::after'), wake = rule('.sdpic.wake::before, .gtable .g-spotdiff .sdpic.wake::after'), breath = rule('.sdpic.rest ');
+  const kf = (n) => css.match(new RegExp(`@keyframes ${n} \\{(.*?\\} )\\}`))?.[1] ?? '';
+  check('spot the difference: the lids close and hold while the pictures rest (animation forwards), open only on the wake, and the picture\'s breath is back to its size within the rest (#194)',
+    /sdlidin [^;]*forwards/.test(lid) && /sdlidout [^;]*forwards/.test(wake) && /100% \{ transform: scaleY\(\.9\)/.test(kf('sdlidin')) && /sdbreath \.9s/.test(breath) && /0%, 100% \{ transform: none/.test(kf('sdbreath')) && !/forwards/.test(breath),
+    { lid, wake, breath, sdlidin: kf('sdlidin'), sdbreath: kf('sdbreath') });
 }
 
 // ------------------------------------------------------------------ an old level at the table (#189 step 6, the review)
@@ -425,11 +440,12 @@ const TOP = M.RUNGS.length - 1;
     if (who === 'random') while (live() && G.time - t0 < 300) { at(H, rnd() < 0.5 ? 0 : 1, rnd() * s.W, rnd() * s.H); taps++; H.step(0.5 + rnd() * 0.5); }
     else while (live() && G.time - t0 < 300) {
       const L = lab(T), d = L.diffs.find((x) => !x.found); if (!d) break;
-      const free = () => { for (let k = 0; k < 200; k++) { const x = 8 + rnd() * (L.W - 16), y = 8 + rnd() * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + 6)) return [x, y]; } return [4, 4]; };
+      const free = (m = 6) => { for (let k = 0; k < 200; k++) { const x = 8 + rnd() * (L.W - 16), y = 8 + rnd() * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + m)) return [x, y]; } return [4, 4]; }; // (m: how far outside every circle)
       // (a toddler's pats scatter: sd 12 px around the spot, on either picture as he compares; the review of #194 measured
       // a rest in 10 of 18 such games when a pat had to land within 24 px of the run's first)
       const near = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2832 * rnd()) * 12;
-      if (who === 'patter' && !taps) { const [x, y] = free(); H.step(2); for (let k = 0; k < 5; k++) { at(H, k % 2, Math.min(L.W - 2, Math.max(2, x + near())), Math.min(L.H - 2, Math.max(2, y + near()))); taps++; H.step(0.35); } }
+      if (who === 'patter' && !taps) { const [x, y] = free(40); H.step(2); // (40 px clear of every circle: his pats scatter, and they are all wrong)
+        for (let k = 0; k < 5; k++) { at(H, k % 2, Math.min(L.W - 2, Math.max(2, x + near())), Math.min(L.H - 2, Math.max(2, y + near()))); taps++; H.step(0.35); } }
       if (who === 'guesser') for (let k = 0; k < 2; k++) { H.step(2 + rnd()); const [x, y] = free(); at(H, rnd() < 0.5 ? 0 : 1, x, y); taps++; }
       H.step(2 + rnd() * 3);
       if (who === 'calm' && rnd() < 0.3) { const a = rnd() * 6.28, q = d.r * (1.3 + rnd() * 0.6); at(H, rnd() < 0.5 ? 0 : 1, Math.min(L.W - 2, Math.max(2, d.x + Math.cos(a) * q)), Math.min(L.H - 2, Math.max(2, d.y + Math.sin(a) * q))); taps++; H.step(0.5 + rnd()); }
