@@ -77,7 +77,13 @@ export async function touchSteps({ page, state, until, check, cdp }) {
   for (const [w, h] of [[1024, 768], [844, 390], [667, 375]]) {
     if (w !== 1024) { await page.setViewportSize({ width: w, height: h }); await state('new Promise((ok) => setTimeout(() => ok(1), 400))'); }
     await state('__t.quiet("nobody")');
-    await state(`(() => { const G = game, I = G.items; if (!I.isOut('trampoline')) G.useItem('trampoline', null, null, true); return 1; })()`);
+    // (put down where a finger can reach it: a point on the open grass near the middle of the screen, as his finger puts it
+    // down. Put down by the game, it lands anywhere within ±0.4 of the park, and on a phone held sideways part of that is
+    // under the buttons or off the screen: no point on it took the finger, #225)
+    await state(`(() => { const G = game, I = G.items; if (I.isOut('trampoline')) return 1;
+      for (const fy of [0.5, 0.45, 0.55, 0.4, 0.6]) for (const fx of [0.45, 0.4, 0.5, 0.35, 0.55, 0.3]) { const x = innerWidth * fx, y = innerHeight * fy, r = G._ray(x, y);
+        if (__t.onPark(x, y) && G._ground(r) && !G._pickActor(r) && !I.pick(r) && !G.decor.pick(r)) { G.useItem('trampoline', x, y, true); return 1; } }
+      G.useItem('trampoline', null, null, true); return 1; })()`);
     await wait('(() => { const t = game.items.tramps[0]; return t && t.landed && !t.held; })()', 15000);
     // a point on the trampoline where the game gives the finger to it (no dinosaur in front: Game._down's own rule)
     const from = await state(`(() => { const G = game, I = G.items, t = I.tramps[0], V = t.pos.constructor;
@@ -85,6 +91,9 @@ export async function touchSteps({ page, state, until, check, cdp }) {
         if (document.elementFromPoint(x, y) !== G.canvas) continue; const ray = G._ray(x, y); if (I.pick(ray)?.item === t && !G._pickActor(ray)) return [x, y]; }
       return null; })()`);
     const R = { w, h, from };
+    // (none found: where it lay, and what is drawn over it, for the next look)
+    if (!from) R.lay = await state(`(() => { const G = game, t = G.items.tramps[0]; if (!t) return 'none'; const q = t.pos.clone().setY(0.3).project(G.camera), x = (q.x + 1) / 2 * innerWidth, y = (1 - q.y) / 2 * innerHeight, el = document.elementFromPoint(x, y);
+      return { pos: [+t.pos.x.toFixed(2), +t.pos.z.toFixed(2)], at: [Math.round(x), Math.round(y)], over: el ? (el === G.canvas ? 'canvas' : el.id || el.className || el.tagName) : null }; })()`);
     if (from) {
       const mid = [from[0], from[1] - 40];
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from[0], y: from[1], id: 8 }] });

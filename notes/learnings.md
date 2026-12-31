@@ -3452,3 +3452,7 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   quarter-slide away from the finger, and on seed 7 inside its own snap (58.2 px of 58.5): it went in, and the full run's
   ten seeds failed (31 Dec 2026; one seed hid it, and it predated #189 step 6). Aim with the held offset (`drag.dx`), as
   `catchIt` does.
+- **A smoke step puts down what it will touch where it can touch it.** The toy-box step let the game drop the trampoline
+  anywhere in ±0.4 of the park; on a phone held sideways part of that is under the buttons or off the screen, and in one
+  full run in a few no point on it took the finger (#225). Put it down by a screen point on the open grass, as a finger
+  does, and log where it lay when a step finds nothing.
