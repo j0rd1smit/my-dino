@@ -44,11 +44,15 @@ function project(o, w, h) {
   return out;
 }
 
-/** Draws a mesh into the depth buffer; its pixels leave `mark` in `own` (0: not the target). */
-function draw(o, w, h, depth, own, mark) {
+/**
+ * Draws a mesh into the depth buffer; its pixels leave `mark` in `own` (0: not the target). proj: its projection, if made.
+ * d2, own2: a second depth buffer and its marks, drawn in the same pass (each pixel's test is its own: the same pixels as two
+ * passes, the triangles walked once).
+ */
+function draw(o, w, h, depth, own, mark, proj = project(o, w, h), d2 = null, own2 = null) {
   const m = Array.isArray(o.material) ? o.material[0] : o.material, side = m?.side ?? THREE.FrontSide;
   const I = o.geometry.index, nt = Math.floor((I ? I.count : o.geometry.attributes.position.count) / 3);
-  for (const { q, flip } of project(o, w, h)) {
+  for (const { q, flip } of proj) {
     for (let t = 0; t < nt; t++) {
       const a = I ? I.getX(t * 3) : t * 3, b = I ? I.getX(t * 3 + 1) : t * 3 + 1, c = I ? I.getX(t * 3 + 2) : t * 3 + 2;
       if (!q[a * 4 + 3] || !q[b * 4 + 3] || !q[c * 4 + 3]) continue;
@@ -70,15 +74,33 @@ function draw(o, w, h, depth, own, mark) {
           const l0 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) * ia, l1 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) * ia, l2 = 1 - l0 - l1;
           if (l0 < 0 || l1 < 0 || l2 < 0) continue;
           const z = l0 * az + l1 * bz + l2 * cz, i = y * w + x;
-          if (z < -1 || z > 1 || z >= depth[i]) continue;
-          depth[i] = z; own[i] = mark;
+          if (z < -1 || z > 1) continue;
+          if (!(z >= depth[i])) { depth[i] = z; own[i] = mark; }
+          if (d2 && !(z >= d2[i])) { d2[i] = z; own2[i] = mark; }
         }
       }
     }
   }
 }
 
-const _cache = { key: '', depth: null };
+const _cache = { key: '', depth: null }, _moving = { still: null, sig: null, depth: null };
+
+/**
+ * Everything the moving part's pixels depend on, as numbers: the picture, its meshes and their geometry, where each is and
+ * its pose (a skinned mesh's bones), its morphs and instances. The same numbers draw the same pixels.
+ */
+function movingSig(list, w, h) {
+  const s = [w, h, ...VP.elements];
+  for (const o of list) {
+    const m = Array.isArray(o.material) ? o.material[0] : o.material, g = o.geometry;
+    s.push(o.id, g.id, g.attributes.position.version, g.index?.version ?? -1, m?.side ?? -1, ...o.matrixWorld.elements);
+    if (o.isSkinnedMesh) { s.push(...o.bindMatrix.elements, ...o.bindMatrixInverse.elements); for (const b of o.skeleton.bones) s.push(...b.matrixWorld.elements); }
+    if (o.morphTargetInfluences) s.push(-1, ...o.morphTargetInfluences);
+    if (o.isInstancedMesh) s.push(-2, o.count, o.instanceMatrix.version, ...o.instanceMatrix.array.subarray(0, o.count * 16));
+  }
+  return s;
+}
+const sameSig = (a, b) => !!a && a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
 
 /** measure(G, target, w, probe, mask) as hide.js asks it, drawn in software. */
 export function softMeasure(G, target, w = 256, probe = null, mask = null) {
@@ -97,9 +119,25 @@ export function softMeasure(G, target, w = 256, probe = null, mask = null) {
     for (const o of still) draw(o, w, h, d, z, 0);
     _cache.key = key; _cache.depth = d;
   }
-  const depth = _cache.depth.slice(), own = new Uint8Array(px);
-  for (const o of rest) draw(o, w, h, depth, own, 0);
-  for (const o of own0) draw(o, w, h, depth, own, 1);
+  // the moving part (the other dinosaurs, whatever is skinned) drawn over it, and kept while none of it moves: a hider is
+  // placed by measuring it at many places in one frame, where only it moves (#226: the same pixels, a fraction of the
+  // drawing; SOFT_CHECK=1 draws every picture both ways and fails the run on any difference)
+  const sig = movingSig(rest, w, h);
+  if (_moving.still !== _cache.key || !sameSig(_moving.sig, sig)) {
+    const d = _cache.depth.slice(), z = new Uint8Array(px);
+    for (const o of rest) draw(o, w, h, d, z, 0);
+    Object.assign(_moving, { still: _cache.key, sig, depth: d });
+  }
+  // (the target over it, and alone for its whole size: one pass)
+  const depth = _moving.depth.slice(), own = new Uint8Array(px), d2 = new Float32Array(px).fill(Infinity), alone = new Uint8Array(px);
+  for (const o of own0) draw(o, w, h, depth, own, 1, project(o, w, h), d2, alone);
+  if (process.env.SOFT_CHECK) {
+    const d = _cache.depth.slice(), z = new Uint8Array(px), e = new Float32Array(px).fill(Infinity), a = new Uint8Array(px);
+    for (const o of rest) draw(o, w, h, d, z, 0);
+    for (const o of own0) draw(o, w, h, d, z, 1);
+    for (const o of own0) draw(o, w, h, e, a, 1);
+    if (!z.every((x, i) => x === own[i]) || !d.every((x, i) => Object.is(x, depth[i])) || !a.every((x, i) => x === alone[i]) || !e.every((x, i) => Object.is(x, d2[i]))) { console.log('FAIL  lib-hide: the kept moving part, or the one pass, drew another picture than fresh ones'); process.exitCode = 1; }
+  }
   const count = (buf) => { let n = 0; for (let i = 0; i < px; i++) n += buf[i]; return n; };
   const round = (buf) => { // (the probe's window: rows run bottom-up, like the picture's own y)
     if (!probe) return 0;
@@ -111,8 +149,6 @@ export function softMeasure(G, target, w = 256, probe = null, mask = null) {
   const vis = count(own), near = round(own);
   let masked = 0; // (of what shows, the pixels inside `mask`: a rectangle up to the picture's top (the strip) unless y1)
   if (mask) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const nx = (x + 0.5) / w * 2 - 1, ny = (y + 0.5) / h * 2 - 1; if (own[y * w + x] && nx > mask.x0 && nx < mask.x1 && ny > mask.y0 && ny < (mask.y1 ?? 1)) masked++; }
-  const d2 = new Float32Array(px).fill(Infinity), alone = new Uint8Array(px);
-  for (const o of own0) draw(o, w, h, d2, alone, 1);
   return { vis, total: count(alone), px, near, nearAll: round(alone), masked };
 }
 

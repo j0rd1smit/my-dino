@@ -19,6 +19,16 @@ const { SPECIES_IDS } = await import('../../src/dino/species.js');
 const PARAMS = 'try=games&calm=weather,games&still=0';
 const SEEDS = seeds();
 const r1 = (x) => +(+x).toFixed(1);
+/**
+ * A dinosaur's picture kept once drawn, as the browser keeps it. Node's canvas draws nothing, so every picture is a failed
+ * render there, drawn again (twice) on every ask: two models built for each game's picture in the menu, on every return to
+ * it, a quarter of a second each time (#226). One blank picture per ask, kept (as games-bots and lib-lessons do); a
+ * picture's model draws no random numbers (PICTURE), so the park is the same.
+ */
+function keepPictures(G) {
+  const dino = G.icons.dino.bind(G.icons), pics = new Map();
+  G.icons.dino = (...a) => { const k = JSON.stringify(a); if (!pics.has(k)) pics.set(k, dino(...a)); return pics.get(k); };
+}
 
 /**
  * The lab's park (the browser's labPage): the test flags, no meter, no wishes, no games of their own, no tricks to learn;
@@ -29,6 +39,7 @@ const r1 = (x) => +(+x).toFixed(1);
 async function labTable(seed, { w = 1180, h = 820, lv = null, old = false } = {}) {
   const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS, edit: lv ? (s) => { s.games = { ...(s.games ?? {}), lv: { spotdiff: old ? lv : { v: SD.skill.v, ...lv } } }; } : null }); // (v: a record of this ladder, not mapped from the one before #194)
   const { G } = H;
+  keepPictures(G);
   G._checkMeter = () => {}; G.wishes.off = true; G.together.off = true;
   for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
   if (G.learning) G.learning.nextAt = 1e9;
@@ -97,13 +108,14 @@ const TOP = M.RUNGS.length - 1;
   const sizes = [[283, 335], [598, 352], [214, 278], [325, 423], [400, 400], [520, 351]];
   const bad = [], fallback = [], touch = [], sized = { all: 0, less: 0 }, cover = M.RUNGS.map(() => 0), kinds = new Set(), things = new Set();
   let deals = 0;
-  const placesAt = M.RUNGS.map(() => ({}));
+  const placesAt = M.RUNGS.map(() => ({})), tried = M.RUNGS.map(() => []);
   for (const seed of SEEDS) {
     let z = 12345 + seed * 7919; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
     for (let rung = 0; rung < M.RUNGS.length; rung++) {
       const R = M.RUNGS[rung];
       for (let k = 0; k < 40; k++) {
-        const sc = M.deal(rung, pool, [], rnd); deals++;
+        let calls = 0; const sc = M.deal(rung, pool, [], () => (calls++, rnd())); deals++;
+        if (rung >= 9) tried[rung].push(sc.rung != null ? Infinity : calls - 6); // (room on the top rungs, below: 6 draws order the places, then one a painting tried)
         placesAt[rung][sc.place] = (placesAt[rung][sc.place] ?? 0) + 1;
         sc.diffs.forEach((d) => kinds.add(d.kind)); sc.things.forEach((t) => things.add(t));
         // the rung's rules (a rung below only if no place at all has a painting for it: never seen since #205; counted, and
@@ -137,11 +149,7 @@ const TOP = M.RUNGS.length - 1;
               if (dd < S[i].r + S[j].r || dd < S[j].ring + S[i].r) (roomy ? bad : touch).push({ seed, rung, W, H, overlap: [sc.diffs[i].kind, sc.diffs[j].kind, Math.round(dd), Math.round(S[i].r + S[j].r)] });
             }
           }
-          if (W === 400) { // (the share of a square picture the circles cover, on a 4 px grid)
-            let hit = 0, all = 0;
-            for (let y = 2; y < H; y += 4) for (let x = 2; x < W; x += 4) { all++; if (S.some((s) => Math.hypot(s.x - x, s.y - y) <= s.r)) hit++; }
-            cover[rung] += hit / all;
-          }
+          if (W === 400) cover[rung] += covered(S, W, H); // (the share of a square picture the circles cover, on a 4 px grid)
         }
       }
     }
@@ -160,26 +168,40 @@ const TOP = M.RUNGS.length - 1;
     things.size >= 25 && ['gone', 'colour', 'swap', 'hat', 'flip', 'size', 'count', 'moved', 'shade', 'detail'].every((k) => kinds.has(k)), { things: things.size, kinds: [...kinds].sort() });
   check('spot the difference: what a blind tap would hit (the share of a square picture the hit circles cover) is never more than the chance the level rule is told, on every rung',
     cv.every((c, r) => c > 0.05 && c <= chance[r]), { cover: cv, chance });
+
+  // room on the top rungs (#194): ten differences with their gaps, checked over every picture shape, fill about half a
+  // picture: near what random places allow. A painting gets 60 tries at a place before the next place, and a lower rung's
+  // painting only after all six; the margin is how many tries a painting needs (counted on the deals above: rungs 9 to the
+  // top, 40 a seed; until #226 40 deals of their own a rung, the same measure). Measured at 120 deals a rung: a median of
+  // 4–7 on rungs 9–12, never over 47. Spaced by the bottom rungs' circles, or with 80 tries a place, the top's median was
+  // 12–18 and 5–11 deals in 120 needed a second place: the fallback was 1 deal in 1 560 then
+  const rows = tried.flatMap((t, rung) => {
+    if (!t.length) return [];
+    const q = [...t].sort((a, b) => a - b);
+    return [{ rung, deals: q.length, median: q[q.length >> 1], over: q.filter((x) => x > 60).length, max: q.at(-1) }];
+  });
+  check(`spot the difference: the top rungs have room: a painting comes within a few tries at a place (median at most 10 of its 60: ${rows.map((r) => r.median).join(', ')} on rungs 9–${TOP}), so a painting of a lower rung is never needed`,
+    rows.length === TOP - 8 && rows.every((r) => r.median <= 10 && r.over <= r.deals / 40), rows);
 }
 
-// ------------------------------------------------------------------ room on the top rungs (#194)
-// (ten differences with their gaps, checked over every picture shape, fill about half a picture: near what random places
-// allow. A painting gets 60 tries at a place before the next place, and a lower rung's painting only after all six; the
-// margin is how many tries a painting needs. Measured at 120 deals a rung: a median of 4–7 on rungs 9–12, never over
-// 47. Spaced by the bottom rungs' circles, or with 80 tries a place, the top's median was 12–18 and 5–11 deals in 120
-// needed a second place: the fallback was 1 deal in 1 560 then)
-{
-  const pool = SPECIES_IDS.map((sp, i) => ({ sp, seed: 1, stage: 2, outfit: null, own: i < 2 }));
-  const rows = [];
-  for (const rung of [9, 10, 11, TOP]) {
-    let z = 4242 + rung * 31 + SEEDS[0] * 7919; const base = () => ((z = (z * 16807) % 2147483647) / 2147483647);
-    const tries = [];
-    for (let k = 0; k < 40; k++) { let calls = 0; const sc = M.deal(rung, pool, [], () => (calls++, base())); tries.push(sc.rung != null ? Infinity : calls - 6); } // (6 draws order the places; then one a painting tried)
-    tries.sort((a, b) => a - b);
-    rows.push({ rung, median: tries[tries.length >> 1], over: tries.filter((t) => t > 60).length, max: tries.at(-1) });
+/** The share of a W × H picture's points on a 4 px grid (2, 6, 10, … px) inside any of the circles S: row by row, each
+ * circle's span of the row merged with the others' (the same count as testing every point against every circle, a hundred
+ * times quicker). */
+function covered(S, W, H) {
+  const nx = Math.ceil((W - 2) / 4);
+  let hit = 0, all = 0;
+  for (let y = 2; y < H; y += 4) {
+    all += nx;
+    const spans = [];
+    for (const s of S) { const dy = s.y - y; if (Math.abs(dy) <= s.r) { const h = Math.sqrt(s.r * s.r - dy * dy); spans.push([s.x - h, s.x + h]); } }
+    spans.sort((a, b) => a[0] - b[0]);
+    let last = -1; // (the last point of the row counted: the spans come by their start, so a later one only adds what lies past it)
+    for (const [a, b] of spans) {
+      const i0 = Math.max(last + 1, Math.ceil((a - 2) / 4)), i1 = Math.min(nx - 1, Math.floor((b - 2) / 4));
+      if (i1 >= i0) { hit += i1 - i0 + 1; last = i1; }
+    }
   }
-  check(`spot the difference: the top rungs have room: a painting comes within a few tries at a place (median at most 10 of its 60: ${rows.map((r) => r.median).join(', ')} on rungs 9–${TOP}), so a painting of a lower rung is never needed`,
-    rows.every((r) => r.median <= 10 && r.over <= 1), rows);
+  return hit / all;
 }
 
 // ------------------------------------------------------------------ a try, and the calm-down's edges (#194)
@@ -381,36 +403,43 @@ const TOP = M.RUNGS.length - 1;
 // lasts. A burst of puffs (3 in 2 s at other places) and the pictures rest for a breath (0.9 s, then they open; meanwhile a tap does
 // nothing but a soft boop); the next rest 3 s after one ended at the earliest, so they never stack and a game goes on. It
 // ends (the circles are generous), but it was not played: no star, no level up. The stars games may pay are reset first,
-// so an honest game here would pay one)
+// so an honest game here would pay one. One table a seed, both games at it: his record set at the menu, as a new park's
+// would be)
 {
   const rows = [];
-  for (const seed of SEEDS) for (const rung of [2, TOP]) {
-    const H = await labTable(seed, { lv: { lv: rung, sd: 0.6, last: rung, ys: [], n: 3 } });
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
     if (!H) { rows.push({ seed, missing: 'table' }); continue; }
     const { G, T } = H;
-    G.save.games.stars = null;
-    T.start('spotdiff');
-    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { rows.push({ seed, missing: 'game' }); continue; }
-    const s = lab(T), stars0 = G.save.stars, t0 = G.time, rests = [];
-    let taps = 0, was = false, restFinds = 0;
-    const grid = []; for (let y = 6; y < s.H; y += 22) for (let x = 6; x < s.W; x += 22) grid.push([x, y]);
-    while (phase(T) === 'spotdiff' && T.g && !T.g.over && G.time - t0 < 200) {
-      const [x, y] = grid[taps++ % grid.length], resting = !!T.g.rest, f0 = T.g.found;
-      at(H, 0, x, y);
-      if (resting && T.g.found !== f0) restFinds++; // (a tap while they rest never finds)
-      H.step(0.1);
-      const L = lab(T);
-      if (L.rest && !was) rests.push({ t: +(G.time - t0).toFixed(2), busy: T.busy });
-      if (!L.rest && was) rests.at(-1).end = +(G.time - t0).toFixed(2);
-      was = L.rest;
+    for (const rung of [2, TOP]) {
+      if (!H.until(() => phase(T) === 'menu', 30)) { rows.push({ seed, rung, missing: 'menu' }); continue; }
+      (G.save.games.lv ??= {}).spotdiff = { v: SD.skill.v, lv: rung, sd: 0.6, last: rung, ys: [], n: 3 };
+      G.save.games.stars = null; T.palmUntil = 0;
+      T.start('spotdiff');
+      if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { rows.push({ seed, missing: 'game' }); continue; }
+      const s = lab(T), stars0 = G.save.stars, t0 = G.time, rests = [];
+      let taps = 0, was = false, restFinds = 0;
+      const grid = []; for (let y = 6; y < s.H; y += 22) for (let x = 6; x < s.W; x += 22) grid.push([x, y]);
+      while (phase(T) === 'spotdiff' && T.g && !T.g.over && G.time - t0 < 200) {
+        const [x, y] = grid[taps++ % grid.length], resting = !!T.g.rest, f0 = T.g.found;
+        at(H, 0, x, y);
+        if (resting && T.g.found !== f0) restFinds++; // (a tap while they rest never finds)
+        H.step(0.1);
+        const L = lab(T);
+        if (L.rest && !was) rests.push({ t: +(G.time - t0).toFixed(2), busy: T.busy });
+        if (!L.rest && was) rests.at(-1).end = +(G.time - t0).toFixed(2);
+        was = L.rest;
+      }
+      const found = lab(T)?.found, n = s.n;
+      const ended = H.until(() => phase(T) === 'menu', 30);
+      const sig = T.state.lastSig, lv = G.save.games.lv.spotdiff;
+      T.palmUntil = 0; T.start('spotdiff'); H.step(0.1);
+      const gaps = rests.slice(1).map((r, i) => +(r.t - (rests[i].end ?? Infinity)).toFixed(2)), lens = rests.filter((r) => r.end != null).map((r) => +(r.end - r.t).toFixed(2));
+      rows.push({ seed, rung: s.rung, n, taps, found, ended, secs: +(G.time - t0).toFixed(0), rests: rests.length, busy: rests.every((r) => r.busy), lens: [Math.min(...lens), Math.max(...lens)], gap: Math.min(...gaps), restFinds,
+        random: sig?.random, why: sig?.why, done: sig?.done, lv: lv?.lv, stars: G.save.stars - stars0, left: G.save.games.stars, next: lab(T)?.rung });
+      T.showMenu(); // (the next game, seen at its start only, put away unscored: the record is set anew for the next rung)
     }
-    const found = lab(T)?.found, n = s.n;
-    const ended = H.until(() => phase(T) === 'menu', 30);
-    const sig = T.state.lastSig, lv = G.save.games.lv.spotdiff;
-    T.palmUntil = 0; T.start('spotdiff'); H.step(0.1);
-    const gaps = rests.slice(1).map((r, i) => +(r.t - (rests[i].end ?? Infinity)).toFixed(2)), lens = rests.filter((r) => r.end != null).map((r) => +(r.end - r.t).toFixed(2));
-    rows.push({ seed, rung: s.rung, n, taps, found, ended, secs: +(G.time - t0).toFixed(0), rests: rests.length, busy: rests.every((r) => r.busy), lens: [Math.min(...lens), Math.max(...lens)], gap: Math.min(...gaps), restFinds,
-      random: sig?.random, why: sig?.why, done: sig?.done, lv: lv?.lv, stars: G.save.stars - stars0, left: G.save.games.stars, next: lab(T)?.rung });
+    await H.close();
   }
   check('spot the difference: random taps all over a picture, ten a second, on rung 2 and the top: the pictures rest for a breath after each burst of puffs (0.9 s, no find meanwhile), never two without 3 s between them, and the game still ends (the circles are generous): seen as random, no star, and his level does not go up (#194)',
     rows.every((r) => !r.missing && r.found === r.n && r.ended && r.rests >= 2 && r.busy && r.lens[0] >= 0.75 && r.lens[1] <= 1.1 && r.gap >= 2.95 && r.restFinds === 0
@@ -423,39 +452,45 @@ const TOP = M.RUNGS.length - 1;
 // every time. Now the game's own sign, its darts, makes two: the party, no star, never a level up. Children who look pay
 // as before: a calm aimed game (a look of 2–5 s before each find, now and then a puff near one); one who first pats one
 // wrong spot five times quickly (not darting: the same spot); one who guesses two wrong places before each find, a few
-// seconds apart (not darting: he looked between them; his hit rate is at chance, which alone is one sign, not two))
+// seconds apart (not darting: he looked between them; his hit rate is at chance, which alone is one sign, not two). One
+// table a seed for its eight games, his record set sure of the rung at the menu before each, as the every-rung check does)
 {
   const rows = [];
-  for (const seed of SEEDS) for (const rung of [0, TOP]) for (const who of ['random', 'calm', 'patter', 'guesser']) {
-    const H = await labTable(seed, { lv: sure(rung) });
-    if (!H) { rows.push({ seed, rung, who, missing: 'table' }); continue; }
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
     const { G, T } = H;
-    G.save.games.stars = null;
-    T.start('spotdiff');
-    if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { rows.push({ seed, rung, who, missing: 'game' }); continue; }
-    const s = lab(T), stars0 = G.save.stars, lv0 = G.save.games.lv.spotdiff.lv, t0 = G.time;
-    let z = 7 + seed * 977 + rung * 31; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
-    const live = () => phase(T) === 'spotdiff' && T.g && !T.g.over;
-    let taps = 0;
-    if (who === 'random') while (live() && G.time - t0 < 300) { at(H, rnd() < 0.5 ? 0 : 1, rnd() * s.W, rnd() * s.H); taps++; H.step(0.5 + rnd() * 0.5); }
-    else while (live() && G.time - t0 < 300) {
-      const L = lab(T), d = L.diffs.find((x) => !x.found); if (!d) break;
-      const free = (m = 6) => { for (let k = 0; k < 200; k++) { const x = 8 + rnd() * (L.W - 16), y = 8 + rnd() * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + m)) return [x, y]; } return [4, 4]; }; // (m: how far outside every circle)
-      // (a toddler's pats scatter: sd 12 px around the spot, on either picture as he compares; the review of #194 measured
-      // a rest in 10 of 18 such games when a pat had to land within 24 px of the run's first)
-      const near = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2832 * rnd()) * 12;
-      if (who === 'patter' && !taps) { const [x, y] = free(40); H.step(2); // (40 px clear of every circle: his pats scatter, and they are all wrong)
-        for (let k = 0; k < 5; k++) { at(H, k % 2, Math.min(L.W - 2, Math.max(2, x + near())), Math.min(L.H - 2, Math.max(2, y + near()))); taps++; H.step(0.35); } }
-      if (who === 'guesser') for (let k = 0; k < 2; k++) { H.step(2 + rnd()); const [x, y] = free(); at(H, rnd() < 0.5 ? 0 : 1, x, y); taps++; }
-      H.step(2 + rnd() * 3);
-      if (who === 'calm' && rnd() < 0.3) { const a = rnd() * 6.28, q = d.r * (1.3 + rnd() * 0.6); at(H, rnd() < 0.5 ? 0 : 1, Math.min(L.W - 2, Math.max(2, d.x + Math.cos(a) * q)), Math.min(L.H - 2, Math.max(2, d.y + Math.sin(a) * q))); taps++; H.step(0.5 + rnd()); }
-      if (live()) { at(H, rnd() < 0.5 ? 0 : 1, d.x + (rnd() - 0.5) * d.r * 0.6, d.y + (rnd() - 0.5) * d.r * 0.6); taps++; }
+    for (const rung of [0, TOP]) for (const who of ['random', 'calm', 'patter', 'guesser']) {
+      if (!H.until(() => phase(T) === 'menu', 30)) { rows.push({ seed, rung, who, missing: 'menu' }); continue; }
+      (G.save.games.lv ??= {}).spotdiff = { ...sure(rung), v: SD.skill.v };
+      G.save.games.stars = null; T.palmUntil = 0;
+      T.start('spotdiff');
+      if (!H.until(() => lab(T)?.W > 0 && !T.busy, 5)) { rows.push({ seed, rung, who, missing: 'game' }); continue; }
+      const s = lab(T), stars0 = G.save.stars, lv0 = G.save.games.lv.spotdiff.lv, t0 = G.time;
+      let z = 7 + seed * 977 + rung * 31; const rnd = () => ((z = (z * 16807) % 2147483647) / 2147483647);
+      const live = () => phase(T) === 'spotdiff' && T.g && !T.g.over;
+      let taps = 0;
+      if (who === 'random') while (live() && G.time - t0 < 300) { at(H, rnd() < 0.5 ? 0 : 1, rnd() * s.W, rnd() * s.H); taps++; H.step(0.5 + rnd() * 0.5); }
+      else while (live() && G.time - t0 < 300) {
+        const L = lab(T), d = L.diffs.find((x) => !x.found); if (!d) break;
+        const free = (m = 6) => { for (let k = 0; k < 200; k++) { const x = 8 + rnd() * (L.W - 16), y = 8 + rnd() * (L.H - 16); if (L.diffs.every((q) => Math.hypot(q.x - x, q.y - y) > q.r + m)) return [x, y]; } return [4, 4]; }; // (m: how far outside every circle)
+        // (a toddler's pats scatter: sd 12 px around the spot, on either picture as he compares; the review of #194 measured
+        // a rest in 10 of 18 such games when a pat had to land within 24 px of the run's first)
+        const near = () => Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(6.2832 * rnd()) * 12;
+        if (who === 'patter' && !taps) { const [x, y] = free(40); H.step(2); // (40 px clear of every circle: his pats scatter, and they are all wrong)
+          for (let k = 0; k < 5; k++) { at(H, k % 2, Math.min(L.W - 2, Math.max(2, x + near())), Math.min(L.H - 2, Math.max(2, y + near()))); taps++; H.step(0.35); } }
+        if (who === 'guesser') for (let k = 0; k < 2; k++) { H.step(2 + rnd()); const [x, y] = free(); at(H, rnd() < 0.5 ? 0 : 1, x, y); taps++; }
+        H.step(2 + rnd() * 3);
+        if (who === 'calm' && rnd() < 0.3) { const a = rnd() * 6.28, q = d.r * (1.3 + rnd() * 0.6); at(H, rnd() < 0.5 ? 0 : 1, Math.min(L.W - 2, Math.max(2, d.x + Math.cos(a) * q)), Math.min(L.H - 2, Math.max(2, d.y + Math.sin(a) * q))); taps++; H.step(0.5 + rnd()); }
+        if (live()) { at(H, rnd() < 0.5 ? 0 : 1, d.x + (rnd() - 0.5) * d.r * 0.6, d.y + (rnd() - 0.5) * d.r * 0.6); taps++; }
+      }
+      const darts = T.g?.taps ? lab(T).darts : null, rests = T.g?.rests;
+      const ended = H.until(() => phase(T) === 'menu', 30);
+      const sig = T.state.lastSig;
+      rows.push({ seed, rung, who, played: s.rung, n: s.n, taps, darts, rests, secs: +(G.time - t0).toFixed(1), ended, result: T.state.last?.game === 'spotdiff' ? T.state.last.r : null, random: sig?.random, why: sig?.why, done: sig?.done, well: sig?.well,
+        lv0, lv: G.save.games.lv.spotdiff.lv, stars: G.save.stars - stars0, left: G.save.games.stars });
     }
-    const darts = T.g?.taps ? lab(T).darts : null, rests = T.g?.rests;
-    const ended = H.until(() => phase(T) === 'menu', 30);
-    const sig = T.state.lastSig;
-    rows.push({ seed, rung, who, played: s.rung, n: s.n, taps, darts, rests, secs: +(G.time - t0).toFixed(1), ended, result: T.state.last?.game === 'spotdiff' ? T.state.last.r : null, random: sig?.random, why: sig?.why, done: sig?.done, well: sig?.well,
-      lv0, lv: G.save.games.lv.spotdiff.lv, stars: G.save.stars - stars0, left: G.save.games.stars });
+    await H.close();
   }
   const R = rows.filter((r) => r.who === 'random'), C = rows.filter((r) => r.who !== 'random');
   // (a random game won by luck within its first few taps, under 3 darts and at most 3 tries a difference (#214's "played

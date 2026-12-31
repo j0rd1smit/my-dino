@@ -31,10 +31,23 @@ function setRung(G, r) {
   G.save.games.lv.jigsaw = { lv: r, sd: 0.8, last: r, ys: [], n: 5, day: null, v: 2 };
 }
 
+/**
+ * A dinosaur's picture kept once drawn, as the browser keeps it. Node's canvas draws nothing, so every picture is a failed
+ * render there, drawn again (twice) on every ask: two models built for each face in the menu and the place's window, on
+ * every menu, a third of this file's time (#226). One blank picture per ask, kept (as games-bots and lib-lessons do); a
+ * picture's model draws no random numbers (PICTURE), so the park is the same. (The jigsaw's own picture draws its
+ * dinosaurs itself, jigsaw-pic.js, untouched.)
+ */
+function keepPictures(G) {
+  const dino = G.icons.dino.bind(G.icons), pics = new Map();
+  G.icons.dino = (...a) => { const k = JSON.stringify(a); if (!pics.has(k)) pics.set(k, dino(...a)); return pics.get(k); };
+}
+
 /** The lab's park at w × h with the table open (dinosaur 1 at it) and the jigsaw in its menu. Returns the harness handles and J (below), or { err }. */
 async function lab({ seed, w = 1000, h = 640 } = {}) {
   const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS });
   const { G, step } = H;
+  keepPictures(G);
   G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
   if (G.together) G.together.off = true;
   if (G.learning) G.learning.nextAt = 1e9;
@@ -744,11 +757,13 @@ if (ON('rungs')) {
 if (ON('resize')) {
   const rows = [];
   for (const seed of S) {
+    const P = await lab({ seed, w: 844, h: 390 }); // (one park a seed, turned to each start's screen before its jigsaw: as a page opened at that size, J.menu; until #226 a park each)
     for (const [w0, h0, rung, path] of [[844, 390, OLD(7), [[844, 340], [667, 375], [390, 844], [844, 390]]], [1180, 820, OLD(7), [[844, 390], [1180, 820]]]]) {
-      const P = await lab({ seed, w: w0, h: h0 }), r = { seed, at: `${w0}x${h0}`, sizes: [] };
+      const r = { seed, at: `${w0}x${h0}`, sizes: [] };
       if (P.err) { rows.push({ ...r, missing: P.err }); continue; }
       const { T, J, step } = P;
       try {
+        resize(P, w0, h0); step(0.2);
         J.fresh(rung);
         r.side = J.L().side; r.sizes.push(J.p());
         r.bad = [];
@@ -777,11 +792,13 @@ if (ON('resize')) {
 // have too few cells at that size: the loose pieces' cells overlap, lay.tight, as designed (#201), rather than shrink.)
 if (ON('phones')) {
   const rows = [];
+  const P = await lab({ seed: S[0], w: 568, h: 320 }); // (one park, turned to each phone before its jigsaw: as a page opened at that size, J.menu; until #226 a park each)
   for (const [w0, h0] of [[568, 320], [640, 360], [667, 375], [740, 360], [780, 360], [812, 375], [844, 390], [915, 412], [932, 430]]) {
-    const P = await lab({ seed: S[0], w: w0, h: h0 }), r = { at: `${w0}x${h0}` };
+    const r = { at: `${w0}x${h0}` };
     if (P.err) { rows.push({ ...r, missing: P.err }); continue; }
     const { T, J, step } = P;
     try {
+      resize(P, w0, h0); step(0.2);
       J.fresh(OLD(7));
       r.side = J.L().side; r.p = [J.p()];
       for (const [w, h] of [[w0, h0 - 56], [w0, h0]]) { resize(P, w, h); step(0.2); r.p.push(J.p()); r.tight = r.tight || !!T.g.lay.tight; }
@@ -803,13 +820,20 @@ if (ON('phones')) {
 if (ON('dragresize')) {
   const rows = [];
   for (const seed of S) {
+    // (one park a seed: each case a new jigsaw on it, the window turned back to the phone first, as the screens part turns
+    // one park to each screen; until #226 a new park for each of the 16, a second each: the same deal 16 times a seed,
+    // now each case its own picture and pieces)
+    const P = await lab({ seed, w: 844, h: 390 });
+    let at0 = null; // (the board of the first case, on the park as it opened: every case starts on it)
     for (const [w1, h1] of [[667, 375], [390, 844], [844, 340], [1180, 820]]) { // (the last: bigger pieces, the finger on the same point of the piece)
       for (const how of ['held', 'moved', 'frame', 'drag']) {
-        const P = await lab({ seed, w: 844, h: 390 }), r = { seed, to: `${w1}x${h1}`, how };
+        const r = { seed, to: `${w1}x${h1}`, how };
         if (P.err) { rows.push({ ...r, missing: P.err }); continue; }
         const { T, J, step, clock } = P;
         try {
+          resize(P, 844, 390); step(0.2);
           J.fresh(OLD(7));
+          r.at = J.L().board.map(Math.round).join('x'); at0 ??= r.at; // (the board it started on: the phone's, every case)
           const g = T.g, i = g.pieces.findIndex((x) => !x.placed), x = g.pieces[i], el = x.el, p0 = J.p();
           let [bx, by] = J.mid(i);
           if (how === 'moved') bx += p0;
@@ -848,7 +872,7 @@ if (ON('dragresize')) {
           T.palmUntil = 0; J.dragSlot(i, i); step(0.5);
           r.placed = J.L().placed[i];
           const mine = how === 'drag' ? 1 : 0; // (a drag on to the frame after the change: his mistake, counted)
-          r.ok = r.under < 1 && r.miss === mine && r.wrong === mine && !r.held && !r.bad.length && r.over <= 0.12 && r.placed;
+          r.ok = r.under < 1 && r.miss === mine && r.wrong === mine && !r.held && !r.bad.length && r.over <= 0.12 && r.placed && r.at === at0;
         } catch (e) { r.missing = String(e?.stack ?? e).split('\n').slice(0, 2).join(' | '); }
         rows.push(r);
       }
