@@ -805,15 +805,18 @@ Each step is node-tested before it touches the table. **Steps 1–3 are built** 
    **A second fresh reviewer went over those fixes** (31 Dec 2026; fixed too):
    - *A cut game moves him only down, and only when it went badly.* Blocking every move down held a child on a rung
      too hard for him (a phone topped at 8, his level 9.3, slow with a hint: 9.3 for good); a cut game with y < 0 now
-     moves him down as any game. It sets no cap (a tired 9-piece game capped a level-10 player at 4 for three days, on a
+     moves him down, from his level as far as it went badly (a third look found the target taken from the small rung:
+     a game a little slow there took a level of 10.2 to 8, or 5.5 when unsure; now 10.1). It sets no cap (a tired 9-piece game capped a level-10 player at 4 for three days, on a
      tablet too, and each capped game dragged his level down) and leaves his sureness, last scores and gallop (two
      trivially clean cut games armed the gallop and made the next full game count three times as much).
    - *The first game after a ladder grew is the old pick's.* His level and last rung mapped each on its own dealt
      another game whenever his level did not round to his last rung: 3.4 after an explore of rung 4 dealt new 8 (old 3
      is new 6). `clean` now works out the rung the old ladder's pick would deal next (his level within a rung of his last
-     game, the gallop, the free fall, the cap) and sets his last rung so the new pick deals where that rung went.
+     game, the gallop, the free fall) and sets his last rung so the new pick deals where that rung went. Not the cap:
+     clean does not know today, and a cap from three days ago had run out for the old pick (the third look); the new
+     pick applies the cap, mapped, while it holds.
      `save-compat.mjs` goes through `pick` for every old level a tenth apart, last rungs up to 2 away, runs 0–2, the free
-     fall and a cap.
+     fall, a cap that holds and one that has run out.
    - The jigsaw's stuck time never gets shorter up the ladder (rung 10's empty frame takes longer a piece than rung
      11's outlines: 54 s at both), and any rung value is safe; taps along the song's run up are left out of its mash
      sign (tapping each lit stone once never reaches it, so this is a guard, checked on the sign itself).

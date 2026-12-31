@@ -141,7 +141,8 @@ The rungs (`RUNGS`, a list of objects since #189: `side`, `knobs`, `ghost`, `lin
   the highest rung at or below his that fits, not the next size down); tablets (776 × 779, 1000 × 640) reach 8 × 8 at
   49 px. The screen's top caps only the rung dealt, never his level (the review of #189 step 6: a phone turned upright
   mid-game clamped a rung-10 record to 4.49 for good): `skill.max` is the ladder's own top and clamps the record; a game
-  the screen cut smaller (`sig.cut`) moves him down only when it went badly, sets no cap and leaves his sureness, scores
+  the screen cut smaller (`sig.cut`) moves him down only when it went badly, and then from his level (not towards the
+  small rung), sets no cap and leaves his sureness, scores
   and gallop; his last rung stays the one his level gave (`jigsaw-lab.test.mjs` part `turnlevel`, `tools/skill-sim.mjs`).
 - Time: n·(3 + 0.12 n) s, ×1.15 with the faint ghost, ×1.3 with none, ×1.5 with an empty frame (#189). Mistakes
   (`T.wrong()`): a drop on the frame away from its place (a drop on the table is just putting it down); E = 1 + n/2, ×1.5

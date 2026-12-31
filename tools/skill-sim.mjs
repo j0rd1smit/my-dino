@@ -140,13 +140,17 @@ const check = (name, ok, extra = '') => { if (!ok || process.env.V) console.log(
     const p = rec(), dealt = S.pick(p, js, null, () => 0.99);
     const good = rec(), gy = S.adapt(good, { done: true, rung: 4, t: 5, err: 0, hints: 0, cut: true }, js).y;
     const bad = rec(), by = S.adapt(bad, { done: true, rung: 4, t: 120, err: 6, hints: 1, cut: true }, js).y;
+    // (a little slow there, one slip: a little down from his level, not towards the small rung (it took 10.2 to 8 at this
+    // sureness, 5.5 at sd 1.2: the third review of the step 6 fixes, 1); unsure, four such games in a row)
+    const slight = rec(), sy = S.adapt(slight, { done: true, rung: 4, t: 45, err: 1, hints: 0, cut: true }, js).y;
+    const unsure = S.clean({ lv: 10.2, sd: 1.2, last: 10, n: 8 }); for (let i = 0; i < 4; i++) S.adapt(unsure, { done: true, rung: 4, t: 45, err: 1, hints: 0, cut: true }, js);
     const tired = rec(); S.adapt(tired, { done: false, left: 'x', rung: 4, t: 200, active: 200, acts: 9, progress: 0.7, cut: true }, js);
     const tiredFull = rec(); S.adapt(tiredFull, { done: false, left: 'x', rung: 10, t: 200, active: 200, acts: 9, progress: 0.7 }, js);
     const full = rec(); S.adapt(full, { done: true, rung: 10, t: 5, err: 0, hints: 0 }, js);
-    const o = { dealt, last: p.last, good, gy, bad, by, tired, tiredFull: tiredFull.cap, full: full.lv };
-    check('a game the screen cut smaller: dealt at the screen\'s top (cut), his last rung his level\'s; played well it never moves him down nor touches his sureness, scores or gallop; played badly it moves him down; tired, no cap; a full game\'s level past the screen\'s top',
+    const o = { dealt, last: p.last, good, gy, bad, by, slight: [sy, slight.lv], unsure: unsure.lv, tired, tiredFull: tiredFull.cap, full: full.lv };
+    check('a game the screen cut smaller: dealt at the screen\'s top (cut), his last rung his level\'s; played well it never moves him down nor touches his sureness, scores or gallop; played badly it moves him down, from his level as far as it went badly (a little slow: a little); tired, no cap; a full game\'s level past the screen\'s top',
       dealt.rung === 4 && dealt.cut && p.last === 10 && gy > 0 && good.lv >= 10.2 && good.sd === 0.6 && good.run === 1 && good.ys.join() === '0.3,0.4'
-      && by < 0 && bad.lv < 10 && tired.cap == null && tired.lv === 10.2 && tiredFull.cap === 10 && full.lv > 10.49, JSON.stringify(o));
+      && by < 0 && bad.lv < 10 && sy < 0 && sy > -0.1 && slight.lv > 10.1 && unsure.lv > 9.8 && tired.cap == null && tired.lv === 10.2 && tiredFull.cap === 10 && full.lv > 10.49, JSON.stringify(o));
   }
   const day = S.today(Date.UTC(2026, 11, 28, 12));
   check('today() is a whole local day number', Number.isInteger(day) && day > 20000 && S.today(Date.UTC(2026, 11, 29, 12)) === day + 1);

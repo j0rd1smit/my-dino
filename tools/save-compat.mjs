@@ -331,10 +331,11 @@ for (const file of files) {
       const x = i / 10, y = SK.remap(x, m);
       if (Math.round(y) !== m[Math.min(n, Math.round(x))] || Math.abs((y - Math.round(y)) - (x - Math.round(x))) > 1e-9) moved.push({ k, x, y });
       if (u !== (sp.v ?? 1) - 1) continue; // (the pick: from the last older ladder to this one)
-      for (let last = Math.round(x) - 2; last <= Math.round(x) + 2; last++) for (const run of [0, 1, 2]) for (const fall of [false, true]) for (const cap of [null, last]) {
+      // (a cap that holds today, and one set four days ago that the old pick would have let go (the third review, 2))
+      for (let last = Math.round(x) - 2; last <= Math.round(x) + 2; last++) for (const run of [0, 1, 2]) for (const fall of [false, true]) for (const [cap, capDay] of [[null, null], [last, 5], [last, 1]]) {
         if (last < 0 || last > n || (cap != null && cap < 0)) continue;
-        let d = Math.max(fall ? 0 : last - 1, Math.min(Math.round(x), last + SK.upTo(run))); if (cap != null) d = Math.min(d, cap); d = Math.max(0, Math.min(n, d));
-        const rec = SK.clean({ lv: x, sd: 1.1, last, run, fall, cap, capDay: 5, day: 5, n: 6, ys: [] }, 0, sp), got = SK.pick(rec, sp, 5, () => 0.99).rung;
+        let d = Math.max(fall ? 0 : last - 1, Math.min(Math.round(x), last + SK.upTo(run))); if (cap != null && capDay === 5) d = Math.min(d, cap); d = Math.max(0, Math.min(n, d));
+        const rec = SK.clean({ lv: x, sd: 1.1, last, run, fall, cap, capDay, day: 5, n: 6, ys: [] }, 0, sp), got = SK.pick(rec, sp, 5, () => 0.99).rung;
         if (got !== m[d]) moved.push({ k, x, last, run, fall, cap, want: m[d], got });
       }
     }

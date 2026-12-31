@@ -3438,7 +3438,11 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **A guard that blocks one direction must say which results it trusts.** "A cut game never moves him down" was meant
   for a good game on a small puzzle, but it also held a child who did badly there on a rung too hard for him, and the
   cap and the gallop still read the cut game as a full one. For a game that says little, list each thing the record
-  takes from a game (level, cap, sureness, scores, run, fall) and decide for each.
+  takes from a game (level, cap, sureness, scores, run, fall) and decide for each. And the target: a game on a rung far below
+  his level pulls him towards that rung, so a little slow there was a big fall (10.2 to 8).
 - **A test file that does not load prints no FAIL.** A check's title in single quotes with "song's" in it stopped the
   file at its first line, and a grep for FAIL found nothing, read as a pass (twice in this project). Read the exit code
   and count the ok lines (`node --check` on an edited test file first).
+- **A mutant run must not use `git checkout` on a file with uncommitted work.** Restoring the file after a mutant
+  restored it to the last commit and threw the fix away; the next mutant then "failed" on the old code. Commit the fix
+  first, or restore from a copy.

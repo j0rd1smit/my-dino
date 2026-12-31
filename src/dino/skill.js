@@ -94,7 +94,8 @@ export function clean(raw, start = 0, spec = null) {
       // that went so-so (3.4 after rung 4) dealt new 8 where old 3 went to 6, the review of the step 6 fixes, 3. Only
       // until his first game here, which sets it again; so it may be below 0)
       let d = null;
-      if (known && a.last != null) { d = clamp(Math.round(a.lv), a.fall ? 0 : a.last - 1, a.last + upTo(a.run)); if (a.cap != null) d = Math.min(d, a.cap); d = clamp(d, 0, map.length - 1); }
+      // (not the cap: it may have run out by today, which clean does not know; the new pick applies it, mapped, while it holds)
+      if (known && a.last != null) d = clamp(clamp(Math.round(a.lv), a.fall ? 0 : a.last - 1, a.last + upTo(a.run)), 0, map.length - 1);
       if (known) a.lv = clamp(+remap(a.lv, map).toFixed(3), 0, 99);
       for (const k of ['cap', 'quit']) if (a[k] != null) a[k] = Math.round(remap(a[k], map));
       if (a.last != null && d == null) a.last = Math.round(remap(a.last, map));
@@ -296,14 +297,15 @@ export function adapt(a, sig, spec) {
   if (e > a.lv) k *= DEF.upDamp; // (up slower than down: too hard costs a toddler more than too easy)
   if (sig.explore && y < 0) k *= 0.5; // (a peek one rung up that went badly costs little)
   // (a game the screen made smaller than his rung (sig.cut: the jigsaw on a phone, turned or with the address bar in):
-  // one that went well says nothing of his level above it, so it never moves him down; one that went badly does (its
-  // target is below the rung it played); and the record is clamped by the ladder's own top, not the screen's: a turned
+  // one that went well says nothing of his level above it, so it never moves him down; one that went badly moves him
+  // down from his level as far as it went badly, not towards the small rung (a game a little slow there took a level of
+  // 10.2 to 8 or 5.5: the third review, 1); and the record is clamped by the ladder's own top, not the screen's: a turned
   // phone wiped a rung-10 level to 4.49 for good, the review of step 6, A1. Nor does it set a cap (tired of a small
   // puzzle; a cap at its rung dealt that small one on a big board for three days and dragged the level down), nor move
   // the gallop, his sureness or his last scores: a trivially clean small game would arm the gallop and make the next
   // full game count three times as much (the review of the step 6 fixes, 1, 2, 4)
   const cut = !!sig.cut;
-  if (cut && y >= 0 && e < a.lv) e = a.lv;
+  if (cut && e < a.lv) e = y >= 0 ? a.lv : Math.max(e, a.lv + DEF.span * y);
   a.lv = clamp(a.lv + k * (e - a.lv), 0, (spec.max ?? spec.top) + 0.49);
   if (w && !cut) a.sd = Math.max(DEF.sdMin, Math.sqrt(1 - k) * a.sd);
   if (tired && !cut) { a.cap = sig.rung; a.capDay = a.day; } // (left tired: not longer than this for three days)
