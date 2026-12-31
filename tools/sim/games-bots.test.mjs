@@ -26,8 +26,6 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 async function lab(seed) {
   const H = await makeGame({ scenario: 'games', seed, w: 1000, h: 640, params: PARAMS });
   const { G, win, clock, step } = H;
-  const dino = G.icons.dino.bind(G.icons), pics = new Map(); // (node draws nothing: one blank picture per call)
-  G.icons.dino = (...a) => { const k = JSON.stringify(a); if (!pics.has(k)) pics.set(k, dino(...a)); return pics.get(k); };
   H.settle();
   G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
   G.together.off = true; if (G.learning) G.learning.nextAt = 1e9;

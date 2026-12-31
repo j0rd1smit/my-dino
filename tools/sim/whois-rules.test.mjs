@@ -104,17 +104,7 @@ const gateOk = (o) => (o.frac >= 0.35 && o.key >= 0.4) || o.frac >= 0.55;
 const shows = (d) => { let n = 0, k = 0; for (let i = 0; i < d.sand.length; i++) if (d.sand[i] < 0.3) { n++; if (d.key[i]) k++; } return { frac: n / Math.max(1, d.sand.length), key: d.keyN ? k / d.keyN : n / Math.max(1, d.sand.length) }; };
 
 // ------------------------------------------------------------------ a game at the table
-/**
- * The pictures kept, as a page keeps them (ui/icons.js `_cached`). Node draws no pixels, so every render came out empty,
- * counted as failed, and was built again at each ask, twice (the second go): 45 % of this file's time went into building
- * the same dinosaurs' models for pictures nobody sees. Here a render counts as good: the blank canvas is kept, and a clue's
- * side view keeps the places node measured for it (whois-pics.js), the ones every ask got before. Pictures' models draw
- * no random numbers (PICTURE), so the parks are the same.
- */
-function keepPictures(G) {
-  const snap = G.icons.snapshot;
-  G.icons.snapshot = function (...a) { const c = snap.apply(this, a); this.failed = false; return c; };
-}
+// (node's blank pictures are kept, each drawn once: harness.mjs makeGame's pictures 'keep', #226)
 
 /**
  * The games lab's park (as the browser's labPage opens it), quiet; a game of who is it started from the table's menu
@@ -124,7 +114,6 @@ function keepPictures(G) {
 async function open({ seed, rung = null, deal = 'last', rounds = null, friend = null, w = 1024, h = 768 } = {}) {
   const H = await makeGame({ scenario: 'games', seed, w, h, params: GAME });
   const { G, step } = H;
-  keepPictures(G);
   W ??= await import('../../src/scenes/games/whois.js'); D ??= await import('../../src/scenes/games/whois-deal.js');
   F ??= await import('../../src/scenes/games/fossil-draw.js'); dinoText ??= (await import('../../src/engine/i18n.js')).dinoText; charadeOf ??= D.charadeOf;
   G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);

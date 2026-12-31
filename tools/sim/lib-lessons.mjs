@@ -13,8 +13,6 @@ export async function table(seed, { scenario = 'his-park', learn = { table: 2, g
   const H = await makeGame(lab ? { scenario, seed, w: 1000, h: 640, params: 'try=games&calm=weather,games&still=0' }
     : { scenario, seed, w: 1000, h: 640, edit: (s) => { for (const g of ['tictactoe', 'jigsaw', 'fourrow']) if (!s.unlocked.includes(g)) s.unlocked.push(g); s.learn = { ...learn }; s.games = {}; s.fresh = []; edit?.(s); } });
   const { G, step } = H;
-  const dino = G.icons.dino.bind(G.icons), pics = new Map(); // (node draws no pictures: one blank picture per call, kept)
-  G.icons.dino = (...a) => { const k = JSON.stringify(a); if (!pics.has(k)) pics.set(k, dino(...a)); return pics.get(k); };
   H.settle();
   G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
   G.together.off = true; if (G.learning) G.learning.nextAt = 1e9;

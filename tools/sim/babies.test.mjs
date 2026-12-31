@@ -34,22 +34,11 @@ function park(dinos, { playT = 30000, eggAt = 600, places = ['beach'], areas = {
   };
 }
 
-/**
- * The pictures kept, as a page keeps them (ui/icons.js `_cached`). Node draws no pixels, so every render came out empty,
- * counted as failed, and was built again at each ask, twice (the second go): over half of this file's time went into
- * the same dinosaurs' pictures, the close-up button's at every wish and the places' windows' at every refresh. Here a
- * render counts as good and its blank canvas is kept. Pictures' models draw no random numbers (PICTURE), so the parks
- * are the same (every value the checks read, V=1, the same as before).
- */
-function keepPictures(G) {
-  const snap = G.icons.snapshot;
-  G.icons.snapshot = function (...a) { const c = snap.apply(this, a); this.failed = false; return c; };
-}
+// (node's blank pictures are kept, each drawn once: harness.mjs makeGame's pictures 'keep', #226)
 
 /** Nothing in the way (no holiday box: it is the date's, not the rule's), and a watch on the babies: the most babies and nests at once, every step (never more than two, #186). */
 function watch(H, most = 0) {
   const G = H.G;
-  keepPictures(G);
   G._holidayGift = () => false;
   H.most = most;
   G.every(() => { H.most = Math.max(H.most, babies(G).length + AREA_IDS.filter((id) => G.save.areas[id]?.pending?.kind === 'egg').length); });

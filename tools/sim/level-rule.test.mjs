@@ -19,12 +19,7 @@ const on = (k) => { part = k; return !process.env.ONLY || process.env.ONLY.split
 const SK = await import(new URL('../../src/dino/skill.js', import.meta.url).href);
 let SAVE = null; // (engine/save.js, loaded after the first park: its imports read the test slot from the page's address once)
 
-/**
- * Node draws no pixels: a dinosaur's picture comes out blank, so the icons never keep it and build its model again, twice,
- * at every menu (ten pictures) and every memory card: about 0.2 s a menu. Here it is that blank canvas at once; nothing the
- * game decides changes (a picture's model draws no random numbers; the pictures themselves are the browser's).
- */
-const blankPics = (G) => { G.icons.dino = () => { const c = document.createElement('canvas'); c.width = c.height = G.icons.size; return c; }; };
+// (node's blank pictures are kept, each drawn once: harness.mjs makeGame's pictures 'keep', #226)
 
 /** The table at its menu with the T. rex (opened again after the ✕ closed it); false: it cannot open (the night). */
 async function atMenu(H) {
@@ -60,7 +55,6 @@ async function labTable(seed, { lv = null, w = 1180, h = 820 } = {}) {
     const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS });
     SAVE ??= await import(new URL('../../src/engine/save.js', import.meta.url).href);
     const { G } = H;
-    blankPics(G);
     G._checkMeter = () => {}; G.wishes.off = true; G.together.off = true;
     for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
     if (G.learning) G.learning.nextAt = 1e9;

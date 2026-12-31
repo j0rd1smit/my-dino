@@ -20,8 +20,6 @@ const r1 = (x) => Math.round(x * 10) / 10;
 async function lab(seed) {
   const H = await makeGame({ scenario: 'games', seed, w: 1000, h: 640, params: PARAMS });
   const { G, step } = H;
-  const dino = G.icons.dino.bind(G.icons), pics = new Map(); // (node draws no pictures: one blank picture per call, kept)
-  G.icons.dino = (...a) => { const k = JSON.stringify(a); if (!pics.has(k)) pics.set(k, dino(...a)); return pics.get(k); };
   H.settle();
   G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
   G.together.off = true; if (G.learning) G.learning.nextAt = 1e9;

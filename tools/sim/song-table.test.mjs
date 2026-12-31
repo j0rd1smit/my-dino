@@ -46,9 +46,7 @@ const dice = (key) => {
  * around the table is the first check's seed's, and goes on with its own dice. (Checked on 31 Dec 2026 against FRESH=1,
  * a park of its own for every check made with its seed: the same rows but for the game log's times, on the park's clock,
  * and two lengths rounded the other way: 28.65 s and 15.55 s, whole frames, a hair either side of the tie on a later clock.)
- * Node draws no pixels: a dinosaur's picture comes out blank, so the icons never keep it and build its model again, twice,
- * at every menu (ten pictures): about 0.2 s a menu, and a game here starts from the menu. Here the picture is that blank
- * canvas at once; nothing the game decides changes (a picture's model draws no random numbers).
+ * (Node's blank pictures are kept, each drawn once: harness.mjs makeGame's pictures 'keep', #226.)
  */
 let SAVE = null; // (engine/save.js, loaded after the first park: its imports read the test slot from the page's address once)
 let P = null; const checks = {};
@@ -59,7 +57,6 @@ async function labTable(seed, { w = 844, h = 390 } = {}) {
     const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS });
     SAVE ??= await import(new URL('../../src/engine/save.js', import.meta.url).href);
     const { G } = H;
-    G.icons.dino = () => { const c = document.createElement('canvas'); c.width = c.height = G.icons.size; return c; };
     G._checkMeter = () => {}; G.wishes.off = true; G.together.off = true;
     for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
     if (G.learning) G.learning.nextAt = 1e9;
