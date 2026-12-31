@@ -34,9 +34,22 @@ function park(dinos, { playT = 30000, eggAt = 600, places = ['beach'], areas = {
   };
 }
 
+/**
+ * The pictures kept, as a page keeps them (ui/icons.js `_cached`). Node draws no pixels, so every render came out empty,
+ * counted as failed, and was built again at each ask, twice (the second go): over half of this file's time went into
+ * the same dinosaurs' pictures, the close-up button's at every wish and the places' windows' at every refresh. Here a
+ * render counts as good and its blank canvas is kept. Pictures' models draw no random numbers (PICTURE), so the parks
+ * are the same (every value the checks read, V=1, the same as before).
+ */
+function keepPictures(G) {
+  const snap = G.icons.snapshot;
+  G.icons.snapshot = function (...a) { const c = snap.apply(this, a); this.failed = false; return c; };
+}
+
 /** Nothing in the way (no holiday box: it is the date's, not the rule's), and a watch on the babies: the most babies and nests at once, every step (never more than two, #186). */
 function watch(H, most = 0) {
   const G = H.G;
+  keepPictures(G);
   G._holidayGift = () => false;
   H.most = most;
   G.every(() => { H.most = Math.max(H.most, babies(G).length + AREA_IDS.filter((id) => G.save.areas[id]?.pending?.kind === 'egg').length); });
@@ -214,8 +227,10 @@ for (const seed of seeds()) {
 
   // ---- every old save (tools/fixtures, versions 1 to 6) once the game runs, not only once loaded (review of #186): none
   // turns into a park that keeps two babies by itself (v1 and v2 already have two babies, v2 a nest too); they keep the
-  // one-baby rule, so v1's two babies bring a nest only once neither is a baby any more
-  for (const file of OLD) {
+  // one-baby rule, so v1's two babies bring a nest only once neither is a baby any more. In the run's first park only (a
+  // quarter of this file's time at every seed): the fixtures are the cases, the rule reads only the save's clocks and
+  // flag, and another seed only walks the dinosaurs elsewhere (each fixture's clocks as loaded: tools/save-compat.mjs)
+  for (const file of seed === seeds()[0] ? OLD : []) {
     const r = { seed, file }; R.old.push(r);
     const H = await open(JSON.parse(readFileSync(new URL(file, FIXTURES), 'utf8')), seed), G = H.G;
     const n0 = babies(G).length, nest0 = nestAt(G), v1 = file === 'save-v1.json';
@@ -249,15 +264,18 @@ for (const seed of seeds()) {
 
   // ---- the late eggs (LATE_EGG dinosaurs): no second baby there; the baby grows by itself from BABY_GROWS minutes on, a
   // point every BABY_DRIP s of play (not times BABY_RATE), to a kid about an hour later, with its show, no stars; a reload
-  // in between keeps its clock and its points
+  // in between keeps its clock and its points. (The baby hatched 84 minutes before the park opens: long past SECOND_BABY,
+  // so a second nest would come at once, and just short of BABY_GROWS. Its first 84 minutes are not played: nothing
+  // happens to it in them, the rule reads only its clock.)
   {
     const r = { seed }; R.late.push(r);
     const save = park([['trex', 100], ['triceratops', 100], ['stegosaurus', 100], ['brachiosaurus', 100, 'beach'], ['ankylosaurus', 100, 'beach'],
-      ['parasaurolophus', 100, 'beach'], ['spinosaurus', 100, 'beach'], ['velociraptor', 0]], { playT: 50000 });
+      ['parasaurolophus', 100, 'beach'], ['spinosaurus', 100, 'beach'], ['velociraptor', 0, 'valley', { babyAt: 50000 - 84 * 60 }]], { playT: 50000 });
     let H = await open(save, seed), G = H.G;
-    const t0 = G.save.playT, B = () => G.save.dinos[7], stars = G.save.stars;
-    playTo(H, t0, 46);
-    r.at46 = { nest: nestAt(G), rule: eggRule(G.save), xp: r2(B().xp) };
+    const t0 = G.save.dinos[7].babyAt, B = () => G.save.dinos[7], stars = G.save.stars;
+    r.born = { ago: min(G, t0) };
+    playTo(H, t0, 88); // (4 minutes of play after it opens: a second nest would be there by then)
+    r.at88 = { nest: nestAt(G), rule: eggRule(G.save), xp: r2(B().xp) };
     playTo(H, t0, BABY_GROWS - 0.5);
     r.at89 = { xp: r2(B().xp) };
     playTo(H, t0, BABY_GROWS + 30);
@@ -273,28 +291,30 @@ for (const seed of seeds()) {
     H.until(() => show && !G.growShow && a?.stage === 1, 30);
     r.kid = { at, show, stage: a?.stage, shown: B().shown, stars: G.save.stars - stars, nest: nestAt(G), rule: eggRule(G.save), two: !!G.save.twoBabies };
     const want = BABY_GROWS + XP_KID * BABY_DRIP / 60; // (from nothing: 90 + 60 minutes)
-    r.ok = !r.at46.nest && r.at46.rule === '' && r.at46.xp === 0 && r.at89.xp === 0 && r.at120.babyAt && Math.abs(r.at120.xp - 30 * 60 / BABY_DRIP) < 0.3
+    r.ok = Math.abs(r.born.ago - 84) < 0.5 && !r.at88.nest && r.at88.rule === '' && r.at88.xp === 0 && r.at89.xp === 0 && r.at120.babyAt && Math.abs(r.at120.xp - 30 * 60 / BABY_DRIP) < 0.3
       && r.kid.at >= want && r.kid.at <= want + 0.5 && r.reload.stage === 0 && r.reload.saveStage === 1 && r.kid.show && r.kid.stage === 1 && r.kid.shown === 1 && r.kid.stars === 0
       && !r.kid.nest && r.kid.rule === '' && !r.kid.two;
   }
 
   // ---- a baby in another place grows by itself too (the play clock is the park's), but only up to the edge of a kid: it
-  // becomes one where he is, so he sees its show, and the nest follows it
+  // becomes one where he is, so he sees its show, and the nest follows it. (It opens 147 minutes old, a point short of a
+  // kid, as it would be by then: it reaches the edge in 3 minutes of play and waits there 7 more.)
   {
     const r = { seed }; R.away.push(r);
     const save = park([['trex', 100], ['triceratops', 100], ['stegosaurus', 100], ['brachiosaurus', 100], ['ankylosaurus', 100, 'beach'],
-      ['parasaurolophus', 100, 'beach'], ['spinosaurus', 100, 'beach'], ['velociraptor', 0, 'beach']], { playT: 50000 });
+      ['parasaurolophus', 100, 'beach'], ['spinosaurus', 100, 'beach'], ['velociraptor', XP_KID - 1, 'beach', { babyAt: 50000 - 147 * 60 }]], { playT: 50000 });
     const H = await open(save, seed), G = H.G;
     const t0 = G.save.playT, B = () => G.save.dinos[7];
-    playTo(H, t0, BABY_GROWS + 65);
-    r.there = { xp: r2(B().xp), baby: isBaby(B()), show: !!G.growShow };
+    let shows = 0; G.every(() => { if (G.growShow) shows++; });
+    playTo(H, t0, 10);
+    r.there = { xp: r2(B().xp), baby: isBaby(B()), show: !!G.growShow, shows };
     let show = false;
     G.every(() => { if (G.growShow?.actor?.data === B()) show = true; });
     const went = goTo(H, 'beach'), at = G.time;
     H.until(() => !isBaby(B()) && show && !G.growShow, 30);
     const a = G.actors.find((x) => x.data === B());
     r.here = { went, show, secs: r2(G.time - at), stage: a?.stage, xp: r2(B().xp) };
-    r.ok = r.there.baby && r.there.xp >= XP_KID - 0.02 && !r.there.show && r.here.went && r.here.show && r.here.stage === 1 && r.here.secs < 12;
+    r.ok = r.there.baby && r.there.xp >= XP_KID - 0.02 && !r.there.show && !r.there.shows && r.here.went && r.here.show && r.here.stage === 1 && r.here.secs < 12;
   }
 
   // ---- the nest follows a baby that grew up elsewhere (a park that keeps two babies, review of #186): the older baby lives
