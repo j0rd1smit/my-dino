@@ -2,7 +2,7 @@
 
 A proposal (29 Dec 2026) for #189 and play test 3 groups II and III (`../playtest-3.md`). **Built so far (30 Dec 2026):
 steps 1–3 of section 4, the three opponents as pure modules with node checks (section 8), wired into the table in step 4
-(8.6); step 5, the solo games' gallop and free fall (section 4); step 6 for spot the difference (3.3, #194).**
+(8.6); step 5, the solo games' gallop and free fall (section 4); step 6 for who is it (3.1), the jigsaw (3.2), spot the difference (3.3, #194) and copy the song (3.4).**
 The owner's answers to section 6 are there too. The
 numbers come from simulations in plain node, kept next to this note as `levels-*.mjs` (how to run them: section 7). The
 simulated players are made-up models, so the numbers compare rules with each other; they are not a promise about a real
@@ -449,6 +449,31 @@ way the bodies already do by stage.
 
 T and E: one round more costs as today (3 + 1.5·n s a round). With 5 and 6 choices, E stays 3.
 
+**Built** (30 Dec 2026, step 6): the table above, as written, in `whois-deal.js` `LEVELS` (`v: 2`, `OLD_TO_NEW`
+`{ 1: [1, 3, 5, 6, 9, 10, 11] }`), with these choices where the table left room:
+- each rung names the rung whose pictures its dig deals (`dig.choices`; "one level easier" kept for the first ladder's
+  rungs where they went), and the heavy bush's "either side" is a knob (`bushFlip`, from rung 9 as the first ladder's 4);
+- rung 6 keeps the first ladder's 3 as it was (tilt 35°, no bones missing; rung 5's 15 % does not carry on), so each old
+  rung plays exactly as before (`tools/whois-sim.mjs` compares them knob by knob);
+- the dig's place: its middle up to 12 % of the patch off centre, 85–100 % of the size, clamped inside the patch
+  (`whois.js` `digArgs`); mirrored about the box's middle (`drawSkeleton({ mirror })`); the kid's and baby's skeletons
+  are the body at that age (`skeleton(sp, stage)` through `species.js` `applyAge`) and smaller in the patch (0.88 and
+  0.75 of a grown-up's: `STAGE_SIZE`);
+- at the floor's 2 pictures a blind pick is right half the time, so played well there is 1 wrong pick and no rushed
+  round (otherwise the slow random picker was paid in 7 games of 8);
+- 5 and 6 pictures: a column of two or three beside the clue, or two rows of three under it (an upright phone);
+- a save whose wave-1 level, shadow or fossil records start the game maps that level too; one with none starts at 0.
+
+Measured (`tools/whois-sim.mjs`, 300 runs of 30 games, with the game's adjust and played well, which the sim did not
+apply before): a detail child (a grown-up who knows every telling detail) reaches rung 14 by his 18th game (median; 20th
+for one in ten); the body-plan child (the family, never the detail) is right first time on rungs 0–2 and at 45–53 % from
+rung 3, and settles at rung 5, the first ladder's 2, as before; a fast random tapper stays at rung 0 with a star in 19 %
+of games (18 % on the first ladder), a slow one at rung 0 with 50 % (37 %: the floor's 2 pictures). Six pictures are at
+least 79 px on a phone's board, 111 on an upright tablet's. Node checks (`tools/sim/whois-rules.test.mjs`): a good player
+plays every rung to its end with his star; a first-ladder record of rung 3 opens on rung 6; the drawing mirrored and by
+age; the save fixture `tools/fixtures/save-v7-levels.json` (`tools/save-compat.mjs`). 28 mutants on the new rules, all
+caught (two after adding checks: the dig's scale in `digArgs`, and the table passing the game's spec to `clean`).
+
 ### 3.2 Jigsaw (`jigsaw.js` RUNGS [side, ghost, snap]; today 0–7)
 **Today:**
 - 2×2, then 3×3, 4×4, 5×5 and 6×6, each with a strong and then a faint ghost picture.
@@ -486,6 +511,32 @@ Notes:
 - **The snap stays generous** at every rung (J2: at least 30 px).
 - **What keeps it fun**: his own photos and places, the friend's hints (the owner: "useful and well done") and the
   finished picture.
+
+**Built** (30 Dec 2026, `jigsaw.js` RUNGS as objects `{ side, knobs, ghost, lines, ref, snap }`, `LADDER_V` 2,
+`OLD_TO_NEW` as in step 6; the game's note `../jigsaw.md` has the table with each rung's T and E):
+- the ladder as the table above; each first-ladder rung keeps its size, ghost and snap where it went;
+- square pieces: `cut(side, rnd, knobs)` makes every edge straight with the same dice (a seed deals the same picture and
+  scatter either way);
+- the empty frame: no outlines, and the picture to copy beside it (72–180 px; under the frame on a tablet, at the top of
+  the right-hand column on a phone); the loose pieces' cells leave it free, and a drop on it slides off (no mistake);
+- `skill.top` is the highest rung the last board fits (`choose(w, h, TOP).rung`), the whole ladder before any board; a
+  board plays the highest rung at or below his that fits, so a small board where 4 × 4 has no room for the picture beside
+  it plays 4 × 4 with the outlines (rung 7), not 3 × 3 (a first try went down by size and lost rungs 5–7 there: found by
+  the node check of the screen's top, not by the sketch);
+- a screen turned smaller mid-game with no room for the picture beside the pieces drops it and draws the outlines;
+- T ×1.3 with no ghost and ×1.5 in an empty frame, E ×1.5 in an empty frame.
+
+Measured: a phone's board (578 × 371) ends at rung 10 (5 × 5 at 44 px, the picture 72 px under the frame), 650 × 300 at
+8, 520 × 300 at 7, tablets at 14 (8 × 8 at 49 px); on every common phone in landscape the biggest puzzle is 3 × 3 to
+5 × 5 at 44 px or more, as before. The skill-sim children on the jigsaw's own T and E (`tools/skill-sim.mjs`'s model,
+the spec swapped): the toddler (ability 0.5) stays on rungs 0–1 (2 at most) with a star in 92 % of games, the child of 3 within a rung of 3 by game 3 (5 for one in ten),
+the child of 6 by game 6 (9), the grown-up of 11 by game 12 (16), and a grown-up who can do all of it reaches rung 14 by
+game 15 (median; 20 for one in ten), never too hard. Node checks (`tools/sim/jigsaw-lab.test.mjs`): a child who drags
+every piece in plays every rung to its end with his star; the knobs, ghost, outlines and picture beside the frame as
+each rung says (the calls counted: node draws no pixels); a first-ladder record of rung 3 opens on rung 5; the screen's
+top; the picture beside the frame and a resize without room for it; the save fixture (`tools/save-compat.mjs`).
+Browser (games section): square pieces drawn flat at rung 0, knobs from rung 1, the picture beside the frame on a phone
+off the frame and the pieces.
 
 ### 3.3 Spot the difference (`spotdiff-pic.js` RUNGS; 0–12 since #194, before 0–6)
 **Before #194:** 3–6 differences; a difficulty per kind (gone and colour 0; hat, swap and size 1; flip and count 2;
@@ -548,8 +599,26 @@ Notes:
 - `PER_NOTE` needs values for 3 stones and for the fast rungs.
 - What keeps it fun: the friend dances to his tune, and replays stay free and slower.
 
+**Built** (30 Dec 2026, `song.js` LADDER as objects `{ stones, first, gap, listen }`, `LADDER_V` 2, `OLD_TO_NEW`
+[1 … 8]; the game's note `../song.md` has the table with each rung's T):
+- the ladder as the table above; rung 12 keeps rung 11's faster tempo, and rung 13 is rung 12 heard only;
+- 3 stones are red, yellow and blue (G4, C5, G5: far apart in colour and pitch), in a zig-zag row (a column upright);
+- `PER_NOTE` 0.85 s at 3 stones; the fast rungs keep 9 stones' 1.4 s (T counts his turns only, not the tune); listening
+  only adds 0.5 s a note;
+- listen only: the stones sing unlit, the dinosaur looks at none of them, the dots fill white, and after a wrong note the
+  look and the glow on the first stone stay away (they would give it away); his own taps light as ever.
+
+Measured: the skill-sim children on the song's own T and E (`tools/skill-sim.mjs`'s model, the spec swapped): the
+toddler stays on rungs 0–1, the child of 3 is within a rung by game 3 (5), the child of 6 by game 7 (9), the grown-up
+of 11 by game 12 (16), and a grown-up who can do all of it reaches 13 by game 14 (median; 19 for one in ten), never too
+hard. At the floor's 3 stones a child who taps a stone a second at random on his turn stays on rung 0 and is paid in 1
+game of 30 (10 parks; none at 4 stones). Node checks (`tools/sim/song-table.test.mjs`): every rung played to its end
+with his star; the fast rungs' tune 0.5 s a note; the listen-only tune (no light, no look, white dots, nothing given
+away after a miss); a first-ladder record of rung 3 opens on rung 4; the old checks on the first ladder's rungs where
+they went; the save fixture. Browser (games section): every one of the 14 rungs' stones ≥ 64 px inside a phone's board.
+
 ### 3.5 Hide and seek (`hide.js` SHOW; today 0–4)
-**Today:**
+**Before** (the first ladder):
 - How much of a hider shows: SHOW 0.22, 0.18, 0.14, 0.11, 0.09.
 - The hint ladder starts after 8 s at rung 0, plus 3 s a rung.
 - 10 spots in all, with 3–6 props.
@@ -573,6 +642,36 @@ Notes:
 - SHOW_MIN 0.04 stays: never all hidden.
 - The number of hiders is his park's, not a knob.
 - What keeps it fun: the giggles and peeks, and finding his own dinosaurs.
+
+**Built** (30 Dec 2026, `hide-spots.js` RUNGS as objects `{ show, spots, props, hint, back }`, `LADDER_V` 2,
+`OLD_TO_NEW` [1, 2, 3, 5, 6]; the game's note `../hide.md` has the table):
+- the ladder as the table above; a knob a new rung adds stays on the rungs above (rung 4's spots, rung 7's later hints);
+- the hint ladder's start is rung 1's (8, 15, 22, 30, 38 s) plus the rung's `hint`: −2 s at the floor (6 s), 3 s a rung
+  up to rung 6 as before (rung 5 is the first ladder's 3: 17 s), 10 s more from rung 7 (30 s), 45 s at the top;
+- more spots: the picture has room for about nine across, and one placing finds 3 to 6 props for the rest, so a rung
+  that wants more keeps the best of 3 placings (props further back allowed, only when the front is full). Measured in
+  the lab's valley: 7.9 spots a round below rung 4, 8.7 from it (one more, not two or four: the place has no room);
+  in a full park's five places 0.4 (the beach) to 2.5 (the desert) more; rung 9's 14 differs from rung 4's 12 only in
+  a place with more real spots;
+- the back of the place (rung 11): scenery up to 7 m behind the fence (4.5 below), props up to 5.4 m (3.4); in a full
+  park one more scenery spot in the valley, the snow and the jungle;
+- T and E per hider as hard as the first ladder's rung (`HARD`: its rungs where they went, a new one between, the floor
+  as the old floor): 10 + 4 h s and 2 + h/2 wrong spots, h = 0, 0, 1, 2, 2.5, 3, 4, 4.5, 5, 5.5, 6, 6.5;
+- its own record's `level` (from before the shared rule, a first-ladder rung) maps through the table on the first
+  open, read only once he has played a game (`rounds`: a new player's record says 0 too); a new player starts at the
+  floor;
+- (all games, `skill.js` clean, the review of #194) an older record never played (`n` 0, made when a game opened) at
+  the old floor starts on the new floor instead of being mapped up; one with no count (a transfer link's) is mapped.
+
+Measured: the skill-sim children on hide and seek's T and E (three hiders, three rounds, the warm-up a rung easier):
+the toddler stays on rungs 0–1 (92 % stars), the child of 3 is within a rung by game 3 (4), the child of 6 by game 6
+(8), the grown-up of 11 (the top) by game 11 (17), never too hard. At the floor 0.30 of each hider shows as placed (0.23
+at the first ladder's floor, 0.10 at rung 10). Node checks (`tools/sim/hide.test.mjs` part 14): every rung played to
+its end with a star; each round's share and props; the spots by rung; the hint ladder's start at rungs 0, 6, 7 and 11
+(6, 20, 30, 45 s); the back of the place only at the top; T and E; an old own level 3 starts on rung 5, its level 0
+with games played on rung 1, a game opened once and never played on rung 0, a new player on 0, a first-ladder record of 3 opens on 5; the
+older parts on the first ladder's rungs where they went; the save fixture. Screenshots (1024 × 768) of rungs 0, 6 and
+11: half a body behind the log and the bush at the floor, a tail tip and a crest at the top.
 
 ---
 
@@ -659,10 +758,11 @@ Each step is node-tested before it touches the table. **Steps 1–3 are built** 
 6. **The solo ladders**, one game at a time. Each game's ladder becomes a list of objects (one field per knob, as
    `whois-deal.js` LEVELS already is), and its `SKILL.T` and `E` cover the new rungs.
    - Who is it: offset, mirror and scale of the dig in `whois.js` and `fossil-draw.js`; `skeleton(sp, stage)`.
-   - Jigsaw: square pieces (knob depth 0), the empty frame, `skill.top` by screen.
+     **Built** (3.1).
+   - Jigsaw: square pieces (knob depth 0), the empty frame, `skill.top` by screen. **Built** (3.2).
    - Spot the difference: the kinds `shade` and `detail`.
-   - Song: 3 stones, `GAP` by rung, listen-only.
-   - Hide and seek: SHOW, WANT_SPOTS and the hint delay by rung.
+   - Song: 3 stones, `GAP` by rung, listen-only. **Built** (3.4).
+   - Hide and seek: SHOW, WANT_SPOTS and the hint delay by rung. **Built** (3.5).
 
    A record's old level maps to its new index through a per-game table (`OLD_TO_NEW`) in `clean()`, keyed by a ladder
    version `v`, so a known level stays the same difficulty:

@@ -8,12 +8,12 @@
 export async function steps({ browser, base, check, labPage }) {
   const { ctx, state, until, errs } = await labPage({ browser, base, w: 844, h: 390 });
   const L = 'game.table.state.lab';
-  // a game at a rung of the shared ladder (the level rule picks round(lv) for a sure record with no history)
-  const startAt = (lv) => state(`(game.table.showMenu(), game.save.games.lv = { ...(game.save.games.lv || {}), song: { lv: ${lv}, sd: 0.5 } }, game.save.games.stars = null, game.table.palmUntil = 0, game.table.start('song'), 1)`);
+  // a game at a rung of the shared ladder (the level rule picks round(lv) for a sure record with no history; v: this ladder's, #189)
+  const startAt = (lv) => state(`(game.table.showMenu(), game.save.games.lv = { ...(game.save.games.lv || {}), song: { lv: ${lv}, sd: 0.5, v: 2 } }, game.save.games.stars = null, game.table.palmUntil = 0, game.table.start('song'), 1)`);
   // every rung on a phone: every stone at least 64 px and inside the real board (the ✕ and the full-screen button take
   // their room: node's board has none)
   const rungs = [];
-  for (let r = 0; r <= 7; r++) {
+  for (let r = 0; r <= 13; r++) {
     await startAt(r);
     await until(`${L}?.stones > 0`, 10000);
     await state(`(game.table.layout(), 1)`);
@@ -21,7 +21,7 @@ export async function steps({ browser, base, check, labPage }) {
       return { rung: game.table.state.rung, n: st.length, min: Math.min(...st.map((s) => s.w)), out: st.filter((s) => !s.in).length }; })()`));
   }
   check('games lab · copy the song: on a phone, on every rung, every stone is at least 64 px and inside the real board (the rules: tools/sim/song-table.test.mjs)',
-    rungs.length === 8 && rungs.every((x, r) => x.rung === r && x.n >= 4 && x.min >= 64 && !x.out) && !errs.length, JSON.stringify({ rungs, page: errs }));
+    rungs.length === 14 && rungs.every((x, r) => x.rung === r && x.n >= 3 && x.min >= 64 && !x.out) && !errs.length, JSON.stringify({ rungs, page: errs }));
   // the first tunes show how (#195): his turn opens with the coach's hand drawn on the first stone of the tune (the real
   // stone's box, nothing over it: node has no rectangles), and it goes when he taps it
   await state(`(game.save.learn && delete game.save.learn.song, game.coach.ready(), 1)`);

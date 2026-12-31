@@ -1,9 +1,9 @@
 // Copy the song at the games table (#173, the games lab; owner, 28 Dec 2026; play test 2, notes/games/song.md). Played
-// together (turns: false): big round singing stones (4, 6, 8 or 9 of them, each its own colour, note and picture) sing
+// together (turns: false): big round singing stones (3, 4, 6, 8 or 9 of them, each its own colour, note and picture) sing
 // a short tune, each lighting up as it sings, and the dinosaur at the table looks at each one; a row of dots (the table's
-// shared row, T.progress) fills in the colour of each stone as it sings, so he sees how long the tune is. Then it is his
-// turn: the dots empty, each tap lights and sings that stone and fills the next dot in its colour; the dinosaur nods at
-// every right note. Right all the way: the dinosaur cheers, the stones echo his tune, and the next tune is the same one
+// shared row, T.progress) fills in the colour of each stone as it sings, so he sees how long the tune is (at the grown-ups'
+// top the tune comes faster, and then the stones only sing it, unlit: #189). Then it is his turn: the dots empty, each
+// tap lights and sings that stone and fills the next dot in its colour; the dinosaur nods at every right note. Right all the way: the dinosaur cheers, the stones echo his tune, and the next tune is the same one
 // with one note more. A wrong note: no buzzer: the stone wobbles, a soft comic "wah-wah", the dinosaur shakes its head
 // (big: "no-no-no"), then "listen!" (eyes wide, a look at him and at the first stone, a paw up, ding-ding), the stones
 // shimmer, and the tune plays again, a little slower (nothing lost). A game is TUNES tunes; when the same tune has been
@@ -27,18 +27,40 @@ const STONES = [
   ['#ff7ac8', 1047, 'cloud', '#fff'],
   ['#f4f1ea', 1175, 'diamond', '#8b8fa0'],
 ];
-// which stones lie on the table for a count (the four of the park's singing stepping stones first: red, yellow, green, blue)
-const SETS = { 4: [0, 2, 3, 5], 6: [0, 1, 2, 3, 5, 6], 8: [0, 1, 2, 3, 4, 5, 6, 7], 9: [0, 1, 2, 3, 4, 5, 6, 7, 8] };
-// the ladder (skill.md 3.1): [stones, the first tune's length]; when the stones go up, the tune gets one note shorter
-const LADDER = [[4, 2], [4, 3], [6, 2], [6, 3], [8, 3], [8, 4], [9, 4], [9, 5]];
-const PER_NOTE = { 4: 0.9, 6: 1.1, 8: 1.3, 9: 1.4 }; // s of his turn a note (the expected time: skill.md 2.4)
+// which stones lie on the table for a count (the four of the park's singing stepping stones first: red, yellow, green,
+// blue; three: red, yellow and blue, far apart in colour and pitch)
+const SETS = { 3: [0, 2, 5], 4: [0, 2, 3, 5], 6: [0, 1, 2, 3, 5, 6], 8: [0, 1, 2, 3, 4, 5, 6, 7], 9: [0, 1, 2, 3, 4, 5, 6, 7, 8] };
+// the ladder (skill.md 3.1; #189, levels.md 3.4: one knob a rung): the stones, the first tune's length (when the stones
+// go up, the tune gets one note shorter), the gap between its notes (fast: GAP_FAST) and listen (the stones do not light
+// while it plays: the pitch alone, for grown-ups)
+const RUNG = (stones, first, o = {}) => ({ stones, first, gap: GAP, listen: false, ...o });
+const GAP = 0.62, GAP_FAST = 0.5; // s between two notes the first time; each replay 35 % slower
+const LADDER = [
+  RUNG(3, 2), // 0 new: 3 stones
+  RUNG(4, 2), // 1 (first ladder 0)
+  RUNG(4, 3), // 2 (1)
+  RUNG(6, 2), // 3 (2)
+  RUNG(6, 3), // 4 (3)
+  RUNG(8, 3), // 5 (4)
+  RUNG(8, 4), // 6 (5)
+  RUNG(9, 4), // 7 (6)
+  RUNG(9, 5), // 8 (7)
+  RUNG(9, 6), // 9 new
+  RUNG(9, 7), // 10 new: a grown-up's span for such tunes is roughly 6 to 9
+  RUNG(9, 7, { gap: GAP_FAST }), // 11 new: faster
+  RUNG(9, 8, { gap: GAP_FAST }), // 12 new
+  RUNG(9, 8, { gap: GAP_FAST, listen: true }), // 13 new: listen only
+];
+export const LADDER_V = 2, OLD_TO_NEW = { 1: [1, 2, 3, 4, 5, 6, 7, 8] };
+// s of his turn a note (the expected time: skill.md 2.4); listening only, a note takes longer to find (LISTEN_NOTE more)
+const PER_NOTE = { 3: 0.85, 4: 0.9, 6: 1.1, 8: 1.3, 9: 1.4 }, LISTEN_NOTE = 0.5;
+const perNote = (L) => PER_NOTE[L.stones] + (L.listen ? LISTEN_NOTE : 0);
 const WELL_AFTER = 0.5; // played well (#214): at least this share of his notes right after the first tune he copied
 // the grids a count may take (the biggest stones win): [cols, rows]; a single row of 4 lies in a gentle zig-zag
-const GRIDS = { 4: [[4, 1], [2, 2]], 6: [[3, 2], [2, 3], [6, 1]], 8: [[4, 2], [2, 4]], 9: [[3, 3]] };
+const GRIDS = { 3: [[3, 1], [1, 3]], 4: [[4, 1], [2, 2]], 6: [[3, 2], [2, 3], [6, 1]], 8: [[4, 2], [2, 4]], 9: [[3, 3]] };
 const TUNES = 3; // tunes in a game
 const TRIES = 8; // wrong notes before his first copied tune that are only tries, while he is learning the song (#195)
 const REPLAYS = 2; // a tune played again this often, and a miss once more: the game ends kindly (once a tune has been copied)
-const GAP = 0.62; // s between two notes the first time; each replay 35 % slower
 const MAX_D = 210; // px: a stone on a desktop
 const BEAT = 0.5; // s a note while it dances (the dance bounces twice a second)
 const HAND = { gesture: 'tap', prio: 90 }; // the coach's hand on the first stone ('song': learned after two tunes copied; its gaps in ui/coach.js)
@@ -76,33 +98,39 @@ function nextNote(T, tune, n) {
 }
 
 const colour = (g, i) => STONES[g.set[i]][0];
+const DARK_DOT = '#fff'; // (a dot of the listen-only tune: no stone's colour)
 /** For the tests and the owner: what the stones and the dinosaur did, on the game's clock. */
 const log = (T, k, i = null) => { const g = T.g; if (g) g.log.push({ k, t: +T.game.time.toFixed(2), emote: T.actor?.emote ? T.actor.emoteName : null, ...(i != null ? { i } : {}) }); };
 
 /** The shared row of dots (the table's T.progress): one a note of this tune, done ones in the colour of their stone. */
 function dots(T, g, done, cols) { T.progress(done, g.tune.length, { colors: cols, frac: g.tunesDone / TUNES, unit: 1 / TUNES }); }
 
-/** Stone i lights up and sings (hold: seconds it stays lit). */
-function sing(T, i, hold = 0.42) {
+/** Stone i lights up and sings (hold: seconds it stays lit); dark: it only sings (the listen-only rung's tune, #189). */
+function sing(T, i, hold = 0.42, dark = false) {
   const g = T.g, s = g.stones[i];
-  s.classList.remove('lit'); void s.offsetWidth; s.classList.add('lit');
   T.game.audio.sfx('note', { f: STONES[g.set[i]][1] });
+  if (dark) return;
+  s.classList.remove('lit'); void s.offsetWidth; s.classList.add('lit');
   const k = (g.litN[i] = (g.litN[i] ?? 0) + 1);
   T.after(hold, () => { if (g.litN[i] === k) s.classList.remove('lit'); });
   const n = el('i', 'snote'); n.textContent = '\u266a'; s.append(n); setTimeout(() => n.remove(), 1000); // (a note floats up)
 }
 
-/** The stones play the tune (slower on a replay), the dots filling as they sing; then it is his turn (the dots empty). */
+/**
+ * The stones play the tune (slower on a replay), the dots filling as they sing; then it is his turn (the dots empty). On
+ * the listen-only rung (g.listen) the stones only sing: none lights, the dinosaur does not look at them and the dots fill
+ * in white, so the pitch alone tells which stone.
+ */
 function play(T, lead = 0.55) {
-  const g = T.g, gap = GAP * (1 + 0.35 * Math.min(g.replays, REPLAYS)), id = ++g.playN; // (the first tune can be played again any number of times: never slower than the last replay)
+  const g = T.g, gap = g.gap * (1 + 0.35 * Math.min(g.replays, REPLAYS)), id = ++g.playN; // (the first tune can be played again any number of times: never slower than the last replay)
   g.phase = 'tune'; g.pos = 0; g.picked = []; T.busy = true; g.helped = false;
   dots(T, g, 0, []);
   g.tune.forEach((n, k) => T.after(lead + k * gap, () => {
     if (g.playN !== id) return;
     if (k === 0) log(T, g.replays ? 'replay' : 'tune');
-    sing(T, n, gap * 0.7);
-    T.lookAt(g.stones[n]);
-    dots(T, g, k + 1, g.tune.slice(0, k + 1).map((x) => colour(g, x)));
+    sing(T, n, gap * 0.7, g.listen);
+    if (!g.listen) T.lookAt(g.stones[n]);
+    dots(T, g, k + 1, g.tune.slice(0, k + 1).map((x) => (g.listen ? DARK_DOT : colour(g, x))));
     if (k === 0 && T.actor?.bubbleAnchor) T.game.fx.notes(T.actor.bubbleAnchor(), 1); // (it listens along)
   }));
   T.after(lead + g.tune.length * gap + 0.15, () => {
@@ -149,9 +177,10 @@ function wrong(T, i) {
   const shake = n === 0 ? 'headshake' : 'headshake2', sd = n === 0 ? 1.2 : 0.8;
   T.after(0.25, () => { A?.play(shake, true); log(T, shake); });
   T.after(0.25 + sd, () => { T.lookAtHim(); A?.play('listen', true); log(T, 'listen'); });
-  T.after(0.25 + sd + 0.3, () => T.lookAt(g.stones[g.tune[0]]));
+  if (!g.listen) T.after(0.25 + sd + 0.3, () => T.lookAt(g.stones[g.tune[0]])); // (listening only: no look and no glow that would give the first stone away)
   T.after(0.25 + sd + 0.35, () => { // "here it comes": the stones shimmer once, low to high; the first of the tune glows a moment longer
     g.stones.forEach((x, k) => T.after(k * 0.08, () => { x.classList.remove('ready'); void x.offsetWidth; x.classList.add('ready'); }));
+    if (g.listen) return;
     const f = g.stones[g.tune[0]]; f.classList.add('first');
     T.after(0.9, () => f.classList.remove('first'));
   });
@@ -222,13 +251,14 @@ export default {
     // (his tries before the first tune was copied are answers too, though not mistakes: #195)
     signs: (T, s) => { const over = s?.taps.filter((x) => !x.ready).length ?? 0; return over >= 12 && over >= 3 * ((s?.right ?? 0) + (s?.wrong ?? 0) + (T.g?.tries ?? 0) + 1) ? ['early', 'mash'] : []; },
     top: LADDER.length - 1,
-    T: (r) => { const [n, L] = LADDER[r] ?? LADDER[0]; let t = 0; for (let k = 0; k < TUNES; k++) t += 1.5 + PER_NOTE[n] * (L + k); return t; },
+    v: LADDER_V, OLD_TO_NEW, // (a record of the first ladder maps on to this one: the same stones and tune, #189)
+    T: (r) => { const L = LADDER[r] ?? LADDER[0]; let t = 0; for (let k = 0; k < TUNES; k++) t += 1.5 + perNote(L) * (L.first + k); return t; },
     E: () => 3, // (a mistake is a replay: none → up, one → a little up, two → a little down, three → down)
     // the kind end (he could not copy the tune) never moves him up, and counts as its three misses: a first-timer wrong at
     // every note has 8 tries and 1 miss, and with only that 1 his level went up (the fourth review)
     adjust: (T, sig) => { if (T.g?.how === 'kind') { sig.noUp = true; sig.err = Math.max(sig.err, 3); } },
-    chance: (r) => 1 / (LADDER[r] ?? LADDER[0])[0],
-    pause: (r) => 1.5 + PER_NOTE[(LADDER[r] ?? LADDER[0])[0]], // (s: to start his tune, as in T; the 20 s nudge always counts, #216)
+    chance: (r) => 1 / (LADDER[r] ?? LADDER[0]).stones,
+    pause: (r) => 1.5 + perNote(LADDER[r] ?? LADDER[0]), // (s: to start his tune, as in T; the 20 s nudge always counts, #216)
     // played well (#214): a tune copied (none: the kind end, owner: "no reward when getting it all wrong"), and at least
     // half his notes right once he had copied one (WELL_AFTER). A random tapper copies a first tune of 2 in 4 stones by luck
     // in 44 % of games (8 tries and a miss) but then gets about one note in four right (pt2/skill.md 2.6)
@@ -250,8 +280,8 @@ export default {
   },
 
   start(T) {
-    const rung = Math.max(0, Math.min(LADDER.length - 1, T.rung ?? 0)), [n, L] = LADDER[rung];
-    const g = { id: ++games, rung, set: SETS[n], tune: [], pos: 0, phase: 'tune', tunesDone: 0, replays: 0, misses: 0, tries: 0, taps: 0, after: [0, 0], done: false, litN: [], picked: [], playN: 0, log: [] };
+    const rung = Math.max(0, Math.min(LADDER.length - 1, T.rung ?? 0)), { stones: n, first: L, gap, listen } = LADDER[rung];
+    const g = { id: ++games, rung, gap, listen, set: SETS[n], tune: [], pos: 0, phase: 'tune', tunesDone: 0, replays: 0, misses: 0, tries: 0, taps: 0, after: [0, 0], done: false, litN: [], picked: [], playN: 0, log: [] };
     for (let k = 0; k < L; k++) g.tune.push(nextNote(T, g.tune, n));
     g.stones = g.set.map((si, i) => {
       const [c, , sym, sc] = STONES[si];
@@ -330,7 +360,7 @@ export default {
     return 1;
   },
 
-  state: (T) => ({ tune: [...T.g.tune], pos: T.g.pos, phase: T.g.phase, tunesDone: T.g.tunesDone, replays: T.g.replays, misses: T.g.misses, tries: T.g.tries, rung: T.g.rung, stones: T.g.stones.length,
+  state: (T) => ({ tune: [...T.g.tune], pos: T.g.pos, phase: T.g.phase, tunesDone: T.g.tunesDone, replays: T.g.replays, misses: T.g.misses, tries: T.g.tries, rung: T.g.rung, stones: T.g.stones.length, gap: T.g.gap, listen: T.g.listen,
     done: T.g.done, how: T.g.how ?? null, picked: [...T.g.picked], log: T.g.log.slice(-40) }),
 
   css: `

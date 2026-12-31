@@ -285,6 +285,28 @@ for (const file of files) {
   const spec = { v: 3, OLD_TO_NEW: { 1: [1, 3, 5], 2: [0, 1, 2, 3, 4, 6, 7] } }, two = { v: 2, OLD_TO_NEW: { 1: [1, 3, 5] } };
   const a = SK.clean({ lv: 1.5, sd: 0.6, last: 1, cap: 2, quit: 0, n: 4, ys: [0.3] }, 0, two), b = SK.clean({ lv: 2.4, last: 2 }, 0, two), c = SK.clean({ lv: 1.5, last: 2, cap: 2 }, 0, spec);
   const kept = SK.clean({ lv: 4.2, last: 4, v: 2 }, 0, two), newer = SK.clean({ lv: 4.2, v: 5 }, 0, two), plain = SK.clean({ lv: 1.5, last: 1 }), fresh = SK.clean(null, 2, two);
+  // (a table missing: the walk stops where it is, the record keeping the version it reached, not this one: review of #189
+  // step 5. And every game's spec of a grown ladder has a table for each older version: old rung → new rung, whole rungs
+  // that never go down, on the ladder (the last one's within its top), so no game's old levels are tagged and not mapped)
+  const gap = SK.clean({ lv: 1.5, last: 1 }, 0, { v: 3, OLD_TO_NEW: { 2: [0, 1, 2, 3] } }), half = SK.clean({ lv: 1.5, last: 1 }, 0, { v: 3, OLD_TO_NEW: { 1: [1, 3, 5] } });
+  // (an older record never played (n 0, made when a game opened) at its floor starts fresh at the start, so he sees the
+  // new floor (the review of #194); one played there, one never played higher up (who is it's start from the lab), and
+  // one with no count (a transfer link's) are mapped)
+  const unplayed = SK.clean({ lv: 0.2, sd: 0.8, n: 0, ys: [], last: null }, 0, two), unplayedAt = SK.clean({ lv: 0, n: 0 }, 2, two), played0 = SK.clean({ lv: 0, n: 3, last: 0 }, 0, two);
+  const high0 = SK.clean({ lv: 2, n: 0 }, 0, two), linked = SK.clean({ lv: 0, sd: 0.8 }, 0, two), sameV = SK.clean({ lv: 0, n: 0, v: 2 }, 0, two);
+  check(unplayed.lv === 0 && unplayed.v === 2 && unplayed.n === 0 && unplayedAt.lv === 2 && unplayedAt.v === 2 && played0.lv === 1 && played0.last === 1 && high0.lv === 5 && linked.lv === 1 && linked.v === 2 && sameV.lv === 0,
+    `an older record never played at its floor is mapped up (he would never see the new floor), or one played, higher up or from a link is not: ${JSON.stringify({ unplayed, unplayedAt, played0, high0, linked, sameV })}`);
+  const { PLUGINS } = await import(resolve(root, 'src/scenes/games/index.js')), { SPEC: HS } = await import(resolve(root, 'src/scenes/games/hide.js'));
+  const specs = [...Object.entries(PLUGINS).filter(([, P]) => P.skill).map(([k, P]) => [k, P.skill]), ['hide', HS]], noTable = [];
+  for (const [k, sp] of specs) {
+    if (sp.v != null && !(Number.isInteger(sp.v) && sp.v >= 1)) { noTable.push({ k, v: sp.v }); continue; }
+    for (let u = 1; u < (sp.v ?? 1); u++) {
+      const m = sp.OLD_TO_NEW?.[u];
+      if (!Array.isArray(m) || m.length < 2 || !m.every((r, i) => Number.isInteger(r) && r >= 0 && (i === 0 || r >= m[i - 1])) || (u === sp.v - 1 && m.at(-1) > sp.top)) noTable.push({ k, u, m, top: sp.top });
+    }
+  }
+  check(gap.lv === 1.5 && gap.last === 1 && !('v' in gap) && half.lv === 4 && half.last === 3 && half.v === 2 && specs.length >= 4 && specs.some(([k]) => k === 'hide') && !noTable.length,
+    `a game's grown ladder has no table for an older version (its old levels would be tagged new and never mapped), or a missing table still tags the record: ${JSON.stringify({ gap, half, noTable, specs: specs.map(([k, sp]) => [k, sp.v]) })}`);
   check(a.lv === 4 && a.last === 3 && a.cap === 5 && a.quit === 1 && a.v === 2 && a.sd === 0.6 && a.n === 4 && same(a.ys, [0.3]) && b.lv === 5.4 && b.last === 5
     && c.lv === 4 && c.last === 6 && c.cap === 6 && c.v === 3 && kept.lv === 4.2 && kept.last === 4 && kept.v === 2 && newer.lv === 4.2 && newer.v === 5
     && plain.lv === 1.5 && !('v' in plain) && fresh.lv === 2 && fresh.v === 2 && !('v' in SK.clean(null)) && same(SK.clean(a, 0, two), a) && SK.remap(0, [1, 3]) === 1 && SK.remap(-2, [1, 3]) === 1,
@@ -307,6 +329,35 @@ for (const file of files) {
   check(SD.v === 2 && old.lv === 4.4 && old.last === 4 && old.cap === 3 && old.quit === 4 && old.v === 2 && old.n === 12 && top.lv === 7.4 && top.last === 7 && low.lv === 1 && low.last === 1
     && now.lv === 3.4 && now.last === 3 && fresh.lv === 0 && fresh.v === 2 && back.lv === 5 && back.v === 2 && arrived.games?.lv?.spotdiff?.v === 2 && arrivedOld.lv === 6 && arrivedOld.v === 2,
     `spot the difference: an old level does not keep its difficulty on the longer ladder: ${JSON.stringify({ old, top, low, now, fresh, back, arrivedOld })}`);
+}
+
+// a park from before the longer ladders (#189 step 6; tools/fixtures/save-v7-levels.json: his levels of the games alone
+// on their first ladders, with no version): each game alone's record opens on the rung its OLD_TO_NEW gives (the table's
+// clean, with the game's own spec, as the table and the park's hide and seek do), its last rung, cap and quit rung too;
+// its next game is dealt from there (the gallop: at most his last rung + 2 after one clean game); a second clean keeps it.
+// Who is it's own record (the lab's level, on the first ladder) stays as it was, and its start maps it; hide and seek's too
+{
+  const SK = await import(resolve(root, 'src/dino/skill.js'));
+  const old = JSON.parse(readFileSync(resolve(root, 'tools/fixtures/save-v7-levels.json'), 'utf8')), now = sanitize(migrate(JSON.parse(JSON.stringify(old))));
+  const W = (await import(resolve(root, 'src/scenes/games/whois.js'))).default, JG = (await import(resolve(root, 'src/scenes/games/jigsaw.js'))).default;
+  const SO = (await import(resolve(root, 'src/scenes/games/song.js'))).default;
+  const { SPEC: HS } = await import(resolve(root, 'src/scenes/games/hide.js'));
+  const games = { whois: { spec: W.skill, map: [1, 3, 5, 6, 9, 10, 11] }, jigsaw: { spec: JG.skill, map: [1, 2, 3, 5, 6, 9, 9, 11] }, song: { spec: SO.skill, map: [1, 2, 3, 4, 5, 6, 7, 8] }, hide: { spec: HS, map: [1, 2, 3, 5, 6] } };
+  const rnd = ((z) => () => ((z = (z * 16807) % 2147483647) / 2147483647))(7), bad = [];
+  for (const [k, { spec, map }] of Object.entries(games)) {
+    const was = old.games.lv[k], a = SK.clean(now.games.lv[k], 0, spec), want = SK.remap(was.lv, map);
+    const ok = spec.v >= 2 && Math.abs(a.lv - want) < 1e-3 && a.lv > was.lv && a.last === map[was.last] && (was.cap == null || a.cap === map[was.cap]) && (was.quit == null || a.quit === map[was.quit])
+      && a.v === spec.v && a.n === was.n && same(a.ys, was.ys) && same(SK.clean(JSON.parse(JSON.stringify(a)), 0, spec), a);
+    const r = SK.pick(JSON.parse(JSON.stringify(a)), spec, was.day, rnd).rung;
+    if (!ok || r < a.last - 1 || r > a.last + SK.upTo(a.run)) bad.push({ k, was, a, want, r });
+  }
+  const wr = W.clean(old.games.whois);
+  // (hide and seek's own record keeps its level from before the shared rule, a rung of the first ladder (0 … 4), and the
+  // games he played; its game maps the level on the first open once he has played one (tools/sim/hide.test.mjs part 14))
+  const HP = (await import(resolve(root, 'src/scenes/games/hide.js'))).default, hc = [HP.clean({ level: 3, rounds: 4 }), HP.clean(undefined), HP.clean({ level: 9, rounds: 1 }), HP.clean({ level: 0, rounds: 2 }), HP.clean(JSON.parse(JSON.stringify(HP.clean({}))))];
+  check(!bad.length && wr.level === 3 && W.skill.start(now.games) === 6 && W.skill.start({}) === 0 && W.clean({ level: 12 }).level === 6
+    && hc[0].level === 3 && hc[0].rounds === 4 && hc[1].level === 0 && hc[1].rounds === 0 && hc[2].level === 4 && hc[3].level === 0 && hc[3].rounds === 2 && same(hc[4], hc[1]),
+    `an old level of a game alone does not land on its rung of the longer ladder: ${JSON.stringify({ bad, wr, start: W.skill.start(now.games), hc })}`);
 }
 
 // the games played well of each kind (#217, src/prizes.js: the tenth brings that game's prize): kept as whole numbers by

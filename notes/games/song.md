@@ -8,12 +8,14 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
 
 ## How it plays
 - Played *together* (`turns: false`): he copies, the dinosaur at the table listens along, nods, and cheers. No loser.
-- **Singing stones on the table: 4, 6, 8 or 9** (his level, below). Each has its own colour, note and picture (for
+- **Singing stones on the table: 3, 4, 6, 8 or 9** (his level, below; 3 since #189). Each has its own colour, note and picture (for
   colour-blind eyes too; no letters), low to high in rainbow order, one pentatonic scale over two octaves so no two
   clash: red heart G4, orange sun A4, yellow star C5, green leaf D5, teal drop E5, blue moon G5, purple flower A5, pink
-  cloud C6, white diamond D6. Four are the park's stepping-stone colours (red, yellow, green, blue); six add orange and
-  purple; eight teal and pink; nine the white one. The notes go through `sfx('note', { f })`.
-- Layout: the grid that gives the biggest stones (at most 210 px): 4 in a gentle zig-zag row or 2 × 2, 6 in 3 × 2 or
+  cloud C6, white diamond D6. Three are red, yellow and blue (far apart in colour and in pitch: G4, C5, G5); four are
+  the park's stepping-stone colours (red, yellow, green, blue); six add orange and purple; eight teal and pink; nine the
+  white one. The notes go through `sfx('note', { f })`.
+- Layout: the grid that gives the biggest stones (at most 210 px): 3 in a gentle zig-zag row (a column on an upright
+  phone), 4 in a gentle zig-zag row or 2 × 2, 6 in 3 × 2 or
   2 × 3, 8 in 4 × 2 or 2 × 4, 9 in 3 × 3; low notes on the left and the bottom row. On a phone (844 × 390) 9 stones are
   about 94 px, 8 about 100 px; on a tablet 9 are about 178 px. Checked ≥ 64 px and inside the board for every rung.
 - **The dots** (owner: "visual feedback of how many items are in the sequence, how far along you are and which you
@@ -62,11 +64,36 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
 - A game is 3 tunes, about 30–60 s.
 
 ## His level: the shared rule (`src/dino/skill.js`; README "His level and signals")
-- `skill` spec: 8 rungs, `top: 7`. Rung → [stones, the first tune's length]: 0 [4, 2], 1 [4, 3], 2 [6, 2], 3 [6, 3],
-  4 [8, 3], 5 [8, 4], 6 [9, 4], 7 [9, 5] (skill.md 3.1: when the stones go up, the tune gets one note shorter; the 3
-  tunes of a game are that length, +1, +2).
-- `T(rung)` = Σ over the 3 tunes of (1.5 + p·length) s, p = 0.9 / 1.1 / 1.3 / 1.4 s a note at 4 / 6 / 8 / 9 stones (his
-  turns only: the tune playing is busy time). `E` = 3 mistakes (a wrong note, which is a replay). `chance` = 1 / stones.
+- `skill` spec: 14 rungs since #189 (levels.md 3.4), `top: 13`, `LADDER` a list of objects `{ stones, first, gap,
+  listen }`; the 3 tunes of a game are `first` long, +1, +2 (skill.md 3.1: when the stones go up, the tune gets one
+  note shorter):
+
+  | rung | stones | first tune | gap | | T | first ladder |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 0 | 3 | 2 | 0.62 s | | 12.2 s | new |
+  | 1 | 4 | 2 | | | 12.6 s | 0 |
+  | 2 | 4 | 3 | | | 15.3 s | 1 |
+  | 3 | 6 | 2 | | | 14.4 s | 2 |
+  | 4 | 6 | 3 | | | 17.7 s | 3 |
+  | 5 | 8 | 3 | | | 20.1 s | 4 |
+  | 6 | 8 | 4 | | | 24.0 s | 5 |
+  | 7 | 9 | 4 | | | 25.5 s | 6 |
+  | 8 | 9 | 5 | | | 29.7 s | 7 |
+  | 9 | 9 | 6 | | | 33.9 s | new |
+  | 10 | 9 | 7 | | | 38.1 s | new |
+  | 11 | 9 | 7 | **0.5 s** | | 38.1 s | new |
+  | 12 | 9 | 8 | 0.5 s | | 42.3 s | new |
+  | 13 | 9 | 8 | 0.5 s | **listen only** | 55.8 s | new |
+
+  A first-ladder record maps on (`LADDER_V` 2, `OLD_TO_NEW` { 1: [1 … 8] }): the same stones and tune as before.
+  **Listen only**: the stones sing the tune unlit, the dinosaur looks at none of them, the dots fill in white, and
+  after a wrong note neither the look nor the glow on the first stone comes; his own taps light as ever (the pitch alone
+  tells which stone: for grown-ups). The fast rungs sing 0.5 s a note (replays still 35 % slower each).
+- `T(rung)` = Σ over the 3 tunes of (1.5 + p·length) s, p = 0.85 / 0.9 / 1.1 / 1.3 / 1.4 s a note at 3 / 4 / 6 / 8 / 9
+  stones, + 0.5 s listening only (his turns only: the tune playing is busy time, so the fast rungs' p is the same). `E`
+  = 3 mistakes (a wrong note, which is a replay). `chance` = 1 / stones. At the floor's 3 stones a child who taps a
+  stone a second at random on his turn stays on rung 0 and is paid seldom (node, 10 parks: 1 star in 30 games; none at
+  4 stones).
 - The game reports `T.right()` per right note, `T.wrong()` per wrong one, and `T.progress(done, len, { colors, frac })`
   with `frac` = tunes done ÷ 3 (leaving during the third tune after two copied = tired, skill.md). Its own level moves
   are gone; `save.games.song` keeps only `played` (games he finished: since #210 not one he left; an old `level` is dropped), the level is `save.games.lv.song`.
@@ -103,6 +130,7 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
 - Is the wrong-note beat (2.4 s) clear now, and not too long? Does the head shake read on a phone, where the head turns
   partly out of its column?
 - Do the coloured dots help him see "how long" and "which I picked"? On a phone they are small (about 22 px).
-- The stone count going up (4 → 6 at rung 2): does he cope with more stones and a shorter tune at once?
+- The stone count going up (4 → 6 at rung 3): does he cope with more stones and a shorter tune at once? Are 3 stones at
+  the floor obvious enough to win at once (#189)?
 - The end dance: long enough, too long (the menu comes about 8–10 s after his last note)?
 - Are the pictures in the stones helpful or distracting? Are orange/red and teal/blue/green distinct enough for him?

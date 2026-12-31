@@ -3366,3 +3366,62 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
 - **A pause drawn in CSS must end with the game's clock, not its own.** The lids were one 1.4 s CSS animation while the
   rest ended on game time, which runs slow below 20 fps: on a slow tablet the pictures looked open while taps still did
   nothing. Now the lids close and stay (`forwards`) until the game ends the rest, then a second class opens them.
+
+## The longer ladders, game by game: what the checks taught (#189 step 6, 30 Dec 2026)
+
+- **A sim that leaves out the game's own adjust measures a different game** (again, as memory's lesson above).
+  `tools/whois-sim.mjs` never applied who is it's `SKILL.adjust` (a game with two digs scaled to one dig's time, a wrong
+  pick never up) nor its played well. On 7 rungs it did not matter; on 15 the detail child stalled at rung 11, its
+  two-dig games "slow". With the table's own steps in the sim he reaches 14 by game 18. A sim of a game alone has to
+  run `adjust` and `playedWell` as `table.js` does.
+- **Two seeded generators can line up.** The slow random picker of `whois-rules.test` drew his picks from a minstd
+  stream (`z × 16807 mod 2³¹ − 1`) while the game dealt from the harness's mulberry32. With the floor at 2 pictures,
+  park 3's picks fell on the right picture in 12 rounds of 13, and the "random" picker climbed to rung 3. Nothing in
+  the game was wrong. A test's "random" child gets its own mulberry32 seeded apart from the park, and a check that
+  fails because a model player got lucky is a test bug.
+- **A test that draws with the game's own helper cannot see that helper drop a knob.** The dig's bone count in node
+  rebuilds the drawing with `whois.js` `digArgs`; a mutant that drew every skeleton grown-up and facing right passed,
+  because the test's copy did the same. The test now takes the mirror and the stage from the deal itself, and the box's
+  size is checked on its own in `whois-sim.mjs`.
+- **Moving every old rung to a new number moves every test that named one.** "Rung 5 has 4 pictures", "a new save
+  plays 3 pictures", "four = [5, 6]": each was a fact about the first ladder. Checks now say what they mean (the rungs
+  with 4 rounds, the first rung with a look-alike) or name the rung through `OLD_TO_NEW`.
+- **"Fewer pieces" is not the only way down once a size has several rungs.** The jigsaw's `choose()` cut a puzzle that
+  did not fit to the highest rung of the next size down. With the empty frame (which needs room for the picture to copy
+  beside it), a board that fits 4 × 4 with the outlines but not 4 × 4 with the picture went from rung 8 straight to
+  3 × 3, rung 4, and its screen top hid rungs 5–7 that fit. A board now walks down rung by rung. The node check that
+  found it was the screen's top on a small board; the browser smoke's phone and tablet would not have.
+- **A module-level "last screen" leaks between node tests.** The jigsaw's `skill.top` comes from the last board laid
+  out (`fits`, as on a page). In one node process every later park inherited the previous park's phone, so a check of
+  "the biggest puzzle on this phone" played 3 × 3 because the phone before was small. The test kit forgets it with the
+  records (`_fits(null)`), as a page opened at that size would.
+- **A record written without a ladder version is read as the first ladder's.** The song's node checks wrote
+  `{ lv: 0, sd: 0.5 }` and, after the longer ladder, played 4 stones, not the new floor's 3: the shared rule's `clean`
+  mapped the unversioned record through `OLD_TO_NEW` (as it should for an old save). A test that means a rung of the new
+  ladder writes `v: 2`; one written on the first ladder names its rung through `OLD(r)`.
+- **"Expected time grows up the ladder" is not a rule every ladder keeps.** Where a rung adds stones and shortens the tune
+  (the song, 4 stones × 3 notes → 6 × 2), a game takes less time than the rung below; the check holds T to grow only where
+  the stones stay the same.
+- **A knob the place has no room for does nothing, and one seeded draw can hide that.** Hide and seek's "more spots"
+  (12, 14) first measured 3 + 7 in the lab's valley with a test's own seeded draw, against 3 + 3 below; 40 rounds with
+  the game's own random gave the same 3–6 props at both rungs. The picture has room for about nine spots across (two
+  in one line of sight crowd each other), and one greedy placing finds 3 to 6. Now the best of 3 placings is kept on
+  those rungs (about one spot more a round, 20–35 ms in node at the round's start). A knob's effect is measured as an
+  average over many rounds of the game's own draw, and in more than the lab's one place: a full park's desert gains 2.5
+  spots, its beach 0.4, and the top rung's "back of the place" adds nothing in the lab's valley but a bush in three of
+  the five places of the scenario `everything`.
+- **A lesson's hand and the game's own hint can meet when a rung moves the hint.** The first-game hand taps at 8 s and
+  again while he looks, "until the peeks start"; it was stopped only by its own `when`, checked when it shows. At the
+  new floor the peek came at 20 s, as the hand's third tap began, and both pointed for a second and a half. The peek
+  now takes the hand away itself. A timing change in one system needs the checks of the other one that waits on it.
+- **"Has no level" and "level 0" were the same value.** Hide and seek's own record wrote `level: 0` for every new
+  player, so after the longer ladder a new player and an old save at the old floor (now rung 1) could not be told apart.
+  Its game count tells them apart: the level is read only once he has played a game (`rounds`; wave 1 raised both
+  together). The same for the shared rule's records (the review of #194): one never played (`n` 0, made when a game
+  opened) at the old floor starts on the new floor instead of being mapped up; one with no count at all (a transfer
+  link's) is mapped. Where an old field's default doubles as a real value, a migration that maps values needs another
+  field that says "never used".
+- **A missing table must not tag the record new** (the review of step 5): `skill.js` `clean` walked the versions with
+  `remap`, which returns the level unchanged without a table, and then tagged the record with the new version, so a
+  later copy with the table would never map it. The walk now stops where a table is missing, and `save-compat.mjs`
+  checks every game's spec of a grown ladder has a table for each older version.

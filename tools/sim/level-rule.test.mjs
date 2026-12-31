@@ -500,9 +500,10 @@ if (on('slip')) {
     for (const g of ['whois', 'jigsaw', 'spotdiff', 'song']) spec[g] = (await import(new URL(`../../src/scenes/games/${g}.js`, import.meta.url).href)).default.skill;
     const { LEVELS } = await import(new URL('../../src/scenes/games/whois-deal.js', import.meta.url).href);
     const { RUNGS } = await import(new URL('../../src/scenes/games/spotdiff-pic.js', import.meta.url).href);
-    // (steps in a game at rung r: who is it its rounds; the jigsaw its pieces, side², E being 1 + side²/2; spot the
-    // difference its differences; the song its three tunes, the share of one its unit)
-    size.whois = (r) => LEVELS[r].rounds; size.jigsaw = (r) => 2 * (spec.jigsaw.E(r) - 1); size.spotdiff = (r) => RUNGS[r].n; size.song = () => 3;
+    const JR = (await import(new URL('../../src/scenes/games/jigsaw.js', import.meta.url).href)).RUNGS;
+    // (steps in a game at rung r: who is it its rounds; the jigsaw its pieces, side²; spot the difference its
+    // differences; the song its three tunes, the share of one its unit)
+    size.whois = (r) => LEVELS[r].rounds; size.jigsaw = (r) => JR[r].side ** 2; size.spotdiff = (r) => RUNGS[r].n; size.song = () => 3;
     const base = { done: false, left: 'x', active: 14, t: 14, quit: true, struggle: false, hints: 0 };
     for (const [g, sp] of Object.entries(spec)) for (let r = 0; r <= sp.top; r++) {
       const n = size[g](r), E = sp.E(r), unit = 1 / n, allow = E * Math.min(1, 2 / n);
@@ -510,9 +511,11 @@ if (on('slip')) {
       const quitter = SK.ending({ ...base, rung: r, acts: 1 + Math.floor(allow + 1e-9) + 1, right: 1, err: Math.floor(allow + 1e-9) + 1, progress: 1 / n, unit }, sp);
       table.push({ g, r, n, E, ok: Number.isInteger(n) && slip !== 'struggled' && quitter === 'struggled', slip, quitter });
     }
-    // hide and seek: its own count, 2 + rung/2 empty covers a hider found and the one he seeks (hide.js E_HIDER, sig.Eso)
-    for (let r = 0; r <= 5; r++) {
-      const eh = 2 + r / 2, Eso = 2 * eh, sp = { top: 5, T: () => 60, E: () => 27 };
+    // hide and seek: its own count, E_HIDER(rung) empty covers a hider found and the one he seeks (hide.js, sig.Eso; its
+    // 12 rungs since #189)
+    const { E_HIDER } = await import(new URL('../../src/scenes/games/hide.js', import.meta.url).href), { RUNGS: HR } = await import(new URL('../../src/scenes/games/hide-spots.js', import.meta.url).href);
+    for (let r = 0; r < HR.length; r++) {
+      const eh = E_HIDER(r), Eso = 2 * eh, sp = { top: HR.length - 1, T: () => 60, E: () => 27 };
       const slip = SK.ending({ ...base, rung: r, acts: 2, right: 1, err: 1, progress: 1 / 9, Eso }, sp);
       const quitter = SK.ending({ ...base, rung: r, acts: 2 + Math.floor(Eso), right: 1, err: Math.floor(Eso) + 1, progress: 1 / 9, Eso }, sp);
       table.push({ g: 'hide', r, Eso, ok: slip !== 'struggled' && quitter === 'struggled', slip, quitter });

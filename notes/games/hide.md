@@ -57,7 +57,7 @@ page: the strip's layout, a real mouse click, the peek on the GPU, the ✕).
   share showing; it stays the one until found) **of those whose peek he can see** (any else: the fourth review found a
   triceratops behind a fern whose head never came over it, and the hints went on it while the others waited; a peek he
   cannot see is not counted as a hint), timed from the last find, each step louder than the one before, no words:
-  | step | at (rung 0; +3 s a rung) | the hider | the helper (the first one found) |
+  | step | at (rung 1; plus the rung's `hint`, the ladder below) | the hider | the helper (the first one found) |
   | --- | --- | --- | --- |
   | rustle | 8 s | its cover wiggles (a prop rocks; scenery puffs leaves), shh-shh-shh | looks there |
   | giggle | 15 s | a giggle, its tail goes up over the cover and wags (2.5 s) | turns to it and sniffs (no step: below) |
@@ -141,20 +141,49 @@ page: the strip's layout, a real mouse click, the peek on the GPU, the ✕).
 
 ## His level: the shared rule (wave 2, 28 Dec 2026)
 **Everybody hides, every round** (owner's play test 2: "sometimes not all dinos hide, that feels strange"; since play
-test 3 the one he played with too). His rung only sets how much of a hider shows, and how long the hint ladder waits (+3 s a rung):
-| rung | share of a hider that shows |
-| --- | --- |
-| 0 | about 0.22 |
-| 1 | 0.18 |
-| 2 | 0.14 |
-| 3 | 0.11 |
-| 4 | 0.09 |
+test 3 the one he played with too). His rung sets how much of a hider shows, how many spots a round wants, how long the
+hint ladder waits and, at the top, whether they hide in the back of the place too. The longer ladder (#189 step 6,
+`hide-spots.js` RUNGS; `notes/games/pt3/levels.md` 3.5), with each rung's T and E a hider:
+| rung | share showing | spots (props at most) | first hint | back | T s | E | first ladder |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 0.30 (half a body) | 10 (6) | 6 s | | 10 | 2 | new |
+| 1 | 0.22 | 10 (6) | 8 s | | 10 | 2 | 0 |
+| 2 | 0.18 | 10 (6) | 11 s | | 14 | 2.5 | 1 |
+| 3 | 0.14 | 10 (6) | 14 s | | 18 | 3 | 2 |
+| 4 | 0.14 | **12 (8)** | 14 s | | 20 | 3.25 | new |
+| 5 | 0.11 | 12 (8) | 17 s | | 22 | 3.5 | 3 |
+| 6 | 0.09 | 12 (8) | 20 s | | 26 | 4 | 4 |
+| 7 | 0.09 | 12 (8) | **30 s** | | 28 | 4.25 | new |
+| 8 | 0.07 | 12 (8) | 30 s | | 30 | 4.5 | new |
+| 9 | 0.07 | **14 (8)** | 30 s | | 32 | 4.75 | new |
+| 10 | 0.05 (a tail tip, a crest) | 14 (8) | 30 s | | 34 | 5 | new |
+| 11 | 0.05 | 14 (8) | **45 s** | **yes** | 36 | 5.25 | new |
+
+- The hint ladder: rung 1's 8, 15, 22, 30, 38 s plus the rung's `hint` (−2 at the floor, 3 s a rung up to 6, 22 from 7,
+  37 at the top). Its lesson round keeps `LESSON_LADDER`.
+- Spots: the place's real ones first, then props. The picture has room for about nine across (`crowds`), and one
+  placing finds 3 to 6 props, so a rung that wants more than 10 keeps the best of 3 placings, props further back than
+  3.4 m behind the fence allowed only when the front has no room left. In the lab's valley that is one spot more a
+  round (7.9 → 8.7), not the two to four the table names: the place has no more room; in the five places of a full
+  park (the scenario `everything`, seed 3) rung 4 adds 0.4 (the beach) to 2.5 (the desert). Rung 9's 14 differs from 12
+  only where a place has more real spots (the desert: 7.0 props at rung 4, 7.8 at 10).
+- The back of the place (rung 11): scenery up to 7 m behind the fence counts (4.5 below), props up to 5.4 m. In a full
+  park it adds a bush or a rock behind in the valley, the snow and the jungle (none on the beach or in the desert).
+- T and E keep each rung as hard as the first ladder's rung it came from (`HARD` in `hide.js`: 10 + 4 h, 2 + h/2, h the
+  first ladder's rung, a new rung between two as far between, the new floor as the old floor: no stricter for an easier
+  game).
+- A record of the first ladder (no `v`) maps through `OLD_TO_NEW` [1, 2, 3, 5, 6] (`skill.js` clean); one never
+  played (`n` 0) at the old floor starts on the new floor. Its own record's `level` (from before the shared rule: a
+  first-ladder rung, 0–4) maps through the same table on the first open, read only once he has played a game
+  (`rounds` > 0: a new player's record says level 0 too) and starts on rung 0 otherwise.
+
 The first round of a game plays a rung easier (a warm-up). Hide and seek is a park game, not a table game, so it uses
-`src/dino/skill.js` itself (`HideSeek.begin`: `pick`; `_end`: `adapt`), with the same record as the table's games
-alone (`save.games.lv.hide`; an old save's `save.games.hide.level` is where he starts). **His level moves once a game**
-(three rounds), never per round, from the game's own signals (skill.md 2.4):
-- `t` the active seconds seeking (a gap without a tap counts at most 15 s), against T = 10 + 4·rung s a hider (the warm-up
-  round ×0.8); `err` the wrong spots tapped, against E = 2 + rung/2 a hider; `right` the hiders he found himself.
+`src/dino/skill.js` itself (`HideSeek.begin`: `pick`; `_end`: `adapt`; both with `SPEC`), with the same record as the
+table's games alone (`save.games.lv.hide`; an old save's `save.games.hide.level` is where he starts). **His level moves
+once a game** (three rounds), never per round, from the game's own signals (skill.md 2.4):
+- `t` the active seconds seeking (a gap without a tap counts at most 15 s), against T_HIDER(rung) s a hider (the table
+  above; the warm-up round ×0.8); `err` the wrong spots tapped, against E_HIDER(rung) a hider; `right` the hiders he
+  found himself.
 - `hints`: **only the two peeks count** (a peek, a long peek; a hider that popped up had both: it counts two). The rustle
   and the giggle are small nudges that come before T at every rung; counted, nearly no game could move him up. Any peek in
   a game: it cannot move him up (the shared rule). `pops` the hiders that popped up (logged).
@@ -170,7 +199,7 @@ alone (`save.games.lv.hide`; an old save's `save.games.hide.level` is where he s
   it, a burst of wrong spots after a find, or no find for 30 s, in the last 30 s of active time) makes a leave
   "too hard" (−0.7), and so does giving up on a wrong spot (the ✕ within 10 s of it, no find since) past the first 10 s
   when not doing well or for the second game in a row today at that rung (`skill.js` gaveUp, tooHard). A search is
-  wrong spots, so both count against what the game expects, 2 + rung/2 empty covers a hider (`E_HIDER`; the review of
+  wrong spots, so both count against what the game expects, E_HIDER(rung) empty covers a hider (the table above; the review of
   537a271 and of 858cfa6): stuck is the empty covers since his last find, in the last 30 s, three or more beyond one
   hider's (`struggling(…, per)`: a burst after a find; a pop-up is no find of his); not doing well is more wrong spots
   than it expects for the hiders found so far, popped up ones too, and the one he seeks (`sig.Eso`: `S.Ef` plus
