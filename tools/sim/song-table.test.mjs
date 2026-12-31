@@ -22,10 +22,17 @@ const OLD = (r) => r + 1;
  * The lab's park (the browser's labPage): the test flags, no meter, no wishes, no games of their own, no tricks to learn;
  * the table open with the T. rex (id 1) at its menu, the lab's games loaded, every call of the shared row recorded
  * (T.prog: [done, total, colours, the game's phase]). → the harness handles and T, or null (said why).
+ * Node draws no pixels: a dinosaur's picture comes out blank, so the icons never keep it and build its model again, twice,
+ * at every menu (ten pictures): about 0.2 s a menu, and a game here starts from the menu. Here the picture is that blank
+ * canvas at once; nothing the game decides changes (a picture's model draws no random numbers). The park before is let go
+ * (harness.mjs close): every check here is done with it when the next one makes its own.
  */
+let last = null;
 async function labTable(seed, { w = 844, h = 390 } = {}) {
-  const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS });
+  await last?.close();
+  const H = last = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS });
   const { G } = H;
+  G.icons.dino = () => { const c = document.createElement('canvas'); c.width = c.height = G.icons.size; return c; };
   G._checkMeter = () => {}; G.wishes.off = true; G.together.off = true;
   for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
   if (G.learning) G.learning.nextAt = 1e9;
