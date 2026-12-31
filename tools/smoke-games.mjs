@@ -105,6 +105,36 @@ async function tableUxSteps({ browser, base, check }) {
     await until(`game.table.state.phase === 'menu'`, 20000);
     const back = await state(`(() => { const T = game.table, a = T.actor, v = a.model.boneWorld('head', a.pos.clone()).project(game.camera); return { col: T._box().x1, head: +v.x.toFixed(2) }; })()`);
     check(`games lab · the table (${dev}): back at the menu the friend's column is wide again`, back.col === two.col && back.head > -0.95 && back.head < 2 * back.col - 1, JSON.stringify(back));
+    // memory's turns, seen (owner, 31 Dec 2026; what happens when: node, memory-turns.test): the rule big on the board as the
+    // game starts; whose turn it is (the other badge smaller and faded); his pair at rung 2: the again sign over his badge,
+    // on the screen; his miss: the ring flies and stops on its badge, now the bright one
+    {
+      await state(`(() => { const S = game.save; S.games.memory = { v: 2, lo: { lv: 2, step: 1, dir: 0, wins: 0 }, won: 3, lost: 1, tied: 0, left: 0, childFirst: true }; const T = game.table; T.lastRule = null; T.showMenu(); T.palmUntil = 0; T.start('memory'); window.__t0 = game.time; return 1; })()`);
+      await until(`game.time > __t0 + 0.8 && game.table.turn === 0 && !game.table.busy`, 10000);
+      // (CSS moves only when the page draws a frame, notes/learnings.md: the badges' fade and the ring's flight finished by
+      // hand, a sign set to the middle of its time, where it stands at full size)
+      const AT = `((e, f) => { if (e) for (const a of e.getAnimations()) if (f == null) a.finish(); else a.currentTime = a.effect.getTiming().duration * f; return e; })`;
+      const WHO = `((T, k) => { const e = ${AT}(T[k].querySelector('.who')), r = e.getBoundingClientRect(); return { c: [r.left + r.width / 2, r.top + r.height / 2], w: r.width, op: +getComputedStyle(e).opacity }; })`;
+      const start = await state(`(() => { const box = ${BOX}, T = game.table, who = ${WHO}; return { rule: box(${AT}(document.querySelector('.grule'), 0.5)), k: document.querySelector('.grule')?.dataset.k ?? null, board: box(T.board), me: who(T, 'mine'), it: who(T, 'theirs') }; })()`);
+      const [a, b] = await state(`(() => { const g = game.table.g, L = g.faces.map((f, i) => [f, i]); const [f, a] = L[0]; return [a, L.find(([x, j]) => x === f && j !== a)[1]]; })()`);
+      await tap(`.gcard[data-i="${a}"]`); await tap(`.gcard[data-i="${b}"]`);
+      await until(`!!document.querySelector('.gsign') && !game.table.busy`, 10000);
+      const again = await state(`(() => { const box = ${BOX}, T = game.table, who = ${WHO}, s = box(${AT}(document.querySelector('.gsign'), 0.5)); return { s, k: document.querySelector('.gsign')?.dataset.k ?? null, me: who(T, 'mine') }; })()`);
+      // his go again misses: the turn passes, the ring flies to its badge
+      const miss = await state(`(() => { const g = game.table.g, L = g.faces.map((f, i) => i).filter((i) => !g.gone[i]); return [L[0], L.find((j) => g.faces[j] !== g.faces[L[0]])]; })()`);
+      await tap(`.gcard[data-i="${miss[0]}"]`); await tap(`.gcard[data-i="${miss[1]}"]`);
+      await until(`!!document.querySelector('.gfly') && game.table.turn === 1`, 10000);
+      const flew = await state(`(() => { const T = game.table, who = ${WHO}, f = ${AT}(document.querySelector('.gfly')).getBoundingClientRect(); return { f: [f.left + f.width / 2, f.top + f.height / 2], fw: f.width, me: who(T, 'mine'), it: who(T, 'theirs') }; })()`);
+      const near = (p, q, px = 4) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= px, inScreen = (r) => r && r[0] >= 0 && r[1] >= 0 && r[2] <= w && r[3] <= h;
+      const sc = again.s && [(again.s[0] + again.s[2]) / 2, (again.s[1] + again.s[3]) / 2];
+      check(`games lab · memory's turns (${dev}): the rule sign big in the board as the game starts; the other's badge smaller and faded; his pair at rung 2: the again sign over his badge, on the screen; his miss: the ring flies to its badge, which is the bright one now`,
+        start.k === 'again' && start.rule && start.board && start.rule[0] >= start.board[0] && start.rule[2] <= start.board[2] && start.rule[2] - start.rule[0] >= 90
+          && start.it.op < 0.6 && start.it.w < start.me.w * 0.9 && start.me.op > 0.95
+          && again.k === 'again' && inScreen(again.s) && near(sc, again.me.c) && again.s[2] - again.s[0] >= again.me.w * 0.85
+          && near(flew.f, flew.it.c) && flew.it.op > 0.95 && flew.me.op < 0.6 && !errs.length,
+        JSON.stringify({ start, again, flew, page: errs }));
+      await state(`(game.table.showMenu(), 1)`);
+    }
     // a game's prize (#217): at the end of a game its box lands on the board, on top and in full, clear of the ✕; a real tap
     // opens it, its picture shows, and the friend wears it (when it comes and what cuts it short: node, game-prize.test)
     {

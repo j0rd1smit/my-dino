@@ -71,7 +71,8 @@ export const SKILL_IDS = ['present', 'feed', 'pick', 'toys', 'place', 'moon', 'p
   'sun', 'poop', 'water', 'seesaw', 'whistle', 'callFace', 'area', 'nest', 'album', 'ptero', 'plesio', 'dig', 'song', 'spot',
   'card', 'square', 'jigsaw', // (the games table's first games: copy the song, spot the difference, memory's card, tic-tac-toe's square, the jigsaw's drag, #195, #196)
   'table', 'gamePick', // (the games released, #191: the games button opened, a game picked from the table's menu)
-  'gWhois', 'gHide', 'gTtt', 'gFour']; // (#191: the first-game lessons of who is it, hide and seek, tic-tac-toe's line, connect four)
+  'gWhois', 'gHide', 'gTtt', 'gFour', // (#191: the first-game lessons of who is it, hide and seek, tic-tac-toe's line, connect four)
+  'gAgain']; // (memory's go again, from rung 2: owner, 31 Dec 2026)
 /** The `tips` counters that stay (not hints: `trick` lets trick wishes come, `photo` says "Cheese!" the first times). */
 const TIPS_KEPT = ['trick', 'photo'];
 

@@ -36,7 +36,7 @@ export function spokenLines(lang) {
     for (const k of ['come_here', 'growing', 'grew_kid', 'grew_big', 'likes', 'not_eat']) add(`${k}.${sp}`, t(k, { name }));
   }
   shown = (s) => s;
-  for (const k of ['who_gets', 'cheese', 'brush', 'clean']) add(k, t(k));
+  for (const k of ['who_gets', 'cheese', 'brush', 'clean', 'your_turn', 'go_again']) add(k, t(k));
   for (const k of TRICKS) add(`trick_${k}`, t('trick_' + k));
   for (let n = 1; n <= 10; n++) add(`n${n}`, t('n' + n));
   for (const key of textKeys().filter((k) => k.startsWith('sightfact_'))) {

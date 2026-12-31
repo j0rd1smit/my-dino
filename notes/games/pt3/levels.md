@@ -875,7 +875,9 @@ phone-sized page (jigsaw caps at 5×5; who is it with 6 choices fits).
 
 ## 6. What the owner must decide
 **Answered (30 Dec 2026):**
-1. Take turns on memory's first two rungs: yes.
+1. Take turns on memory's first two rungs: yes. Asked again after playing it (31 Dec 2026: "normally in memory … if you find
+   a pair you get to go again?"), with the win shares at 5 pairs (a toddler 66 % taking turns, 35 % with the real rule):
+   "lets keep it that way", but it must be seen: whose turn it is, and whether a pair goes again (#234).
 2. Memory's mistake at rungs 0 and 2: "maybe let it remember longer for harder modes. or even more fancy use belief
    system that gives probabilities for each card what it could be, where forgetting slowly increases these probabilities
    back to uniform. he then does not always pick the highest probability but samples based on those probabilities, then

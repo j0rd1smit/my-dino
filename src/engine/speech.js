@@ -217,6 +217,11 @@ export class Speech {
     A.loudUntil = Math.max(A.loudUntil ?? 0, performance.now() + buf.duration * 1000 + 400);
   }
 
+  /** A line is being said now (its clip playing, or the device's voice): table.sayAfter waits for it to end. */
+  get talking() {
+    try { return !!this.src || (this.ok && !!(speechSynthesis.speaking || speechSynthesis.pending)); } catch { return false; }
+  }
+
   /** The device's own voice (no clip for this line). */
   _device(text, rate, pitch) {
     if (!this.ok) return;

@@ -54,6 +54,18 @@ the prizes since #217 (the link's last element: babies, levels, mark, counts; `s
   interesting"). The grid is the one that gives the biggest cards (15 pairs on a phone: cards about 50 px wide). At rungs
   0–1 they **take turns** (a pair does not play again, for either: no draws with 5 pairs); from rung 2 a pair is another
   go. A pair's name is said; the piles grow into columns; at the end his pairs are counted out loud.
+  - **The turn and the rule, seen** (#234; owner, 31 Dec 2026, who kept take turns but found it unclear: "it needs to be
+    clear that is the way we are playing at this level and that [we] play differently from level 3 onwards … whose turn
+    it is and if you can go again or not"). Whose turn: the badge of whose turn it is keeps its still white ring, the
+    other's sits back (smaller, faded); when the turn passes a white ring flies from one badge to the other (`_fly`,
+    every turn game: tic-tac-toe and connect four too). After a pair, a sign on the finder's badge (`T.sign`): ⇄ at
+    rungs 0–1, and the turn passes 0.9 s later ("Your turn!" when its pair hands it to him); ↻ from rung 2, and the
+    finder goes on ("Again!" after the pair's name, `T.sayAfter`: every time while he learns it, then a game's first).
+    The rule big on the board as a game starts (`T.rule`), the first memory game since the page opened and whenever the
+    rule changed (up to rung 2, or back down). His first two go-agains are the lesson (coach skill `gAgain`, learned when
+    he turns a card in two of them): the sign bigger and longer, the hand on a face-down card 0.6 s into his go again
+    (a `move` cue: the next step of his pair, not held back by the 3 s between hands). The checks:
+    `tools/sim/memory-turns.test.mjs`; where they show on a phone and a tablet: `smoke-games.mjs` ("memory's turns").
 - **Tic-tac-toe** (`src/scenes/games/ttt.js`): his mark against its own footprints (three toes; round for the six round-footed species).
 - **His mark:** a tap on his badge goes round binoculars (the default, owner 28 Dec), an apple, a heart, a star and a flower (saved, `save.games.mark`; on the
   board too). It shows in both games. **It locks once his first piece is on the board** (play test 2: connect four's mix

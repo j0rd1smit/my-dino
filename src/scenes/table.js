@@ -33,6 +33,14 @@ let LAB_GAMES = [], PLUGINS = { ...OWN }, labLoad = null;
 export const loadLab = () => (labLoad ??= import('./games/index.js').then((m) => { LAB_GAMES = m.LAB_GAMES; PLUGINS = { ...OWN, ...m.PLUGINS }; }, (e) => { console.warn('games lab: not loaded', e); }));
 
 const V3 = THREE.Vector3;
+/**
+ * The signs of a game's rule (table.sign, table.rule): pictures, nothing to read. 'again': a loop arrow (a pair is another
+ * go); 'swap': two arrows, one each way (a pair, and the turn passes all the same: memory's take-turns rungs).
+ */
+const SIGNS = {
+  again: '<svg viewBox="0 0 100 100"><path d="M67 20.6A34 34 0 1 1 33 20.6" fill="none" stroke="#e07b00" stroke-width="11" stroke-linecap="round"/><path d="M42.5 15.1L34.9 29.9L25.9 14.3Z" fill="#e07b00" stroke="#e07b00" stroke-width="4" stroke-linejoin="round"/></svg>',
+  swap: '<svg viewBox="0 0 100 100"><g fill="none" stroke="#e07b00" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M20 36H78M64 22L79 36L64 50"/><path d="M80 64H22M36 50L21 64L36 78"/></g></svg>',
+};
 /** Each game's first-time hand (its coach skill), learned at once for a child who played the game before it came. */
 const OLD_HANDS = { memory: 'card', ttt: 'square', song: 'song', spotdiff: 'spot', jigsaw: 'jigsaw' };
 const GAMES = ['memory', 'ttt']; // (the order never changes: a child who cannot read finds things by where they are); then the lab's own games (games/index.js)
@@ -728,9 +736,69 @@ export class Table {
 
   _sides(turn) {
     if (!this.root) return;
+    const was = this.root.dataset.turn;
     this.mine.classList.toggle('turn', turn === 0);
     this.theirs.classList.toggle('turn', turn === 1);
     this.root.dataset.turn = turn ?? '';
+    if (turn == null) { for (const e of this.root.querySelectorAll('.gfly, .gsign, .grule')) e.remove(); return; } // (the menu, the end)
+    if ((was === '0' || was === '1') && +was !== turn) this._fly(+was, turn);
+  }
+
+  /**
+   * The turn passing, seen (owner, 31 Dec 2026: "not clear whose turn it is and if you can go again"): a white ring flies
+   * from one badge to the other, where the still ring of whose turn it is lights up; the other badge sits back, smaller
+   * and faded (CSS). A turn that stays (a pair, another go) flies nowhere.
+   */
+  _fly(from, to) {
+    const at = (side) => {
+      const w = side.querySelector('.who'), d = w.offsetWidth || 60;
+      return { x: (parseFloat(side.style.left) || 0) + w.offsetLeft + d / 2, y: (parseFloat(side.style.top) || 0) + w.offsetTop + d / 2, d };
+    };
+    const A = at(from === 0 ? this.mine : this.theirs), B = at(to === 0 ? this.mine : this.theirs);
+    for (const e of this.root.querySelectorAll('.gfly')) e.remove();
+    const f = el('div', 'gfly');
+    f.dataset.to = to;
+    Object.assign(f.style, { left: `${A.x}px`, top: `${A.y}px`, width: `${A.d}px`, height: `${A.d}px` });
+    this.root.append(f);
+    void f.offsetWidth; // (its start drawn first: then the move is a transition)
+    Object.assign(f.style, { left: `${B.x}px`, top: `${B.y}px`, width: `${B.d}px`, height: `${B.d}px` });
+    f.classList.add('go');
+  }
+
+  /**
+   * A sign on a badge for a moment (0 his, 1 its): a game's rule made visible where it happens (memory: 'again', a pair is
+   * another go, a loop arrow that turns round once; 'swap', a pair and the turn passes all the same, two arrows). `big`:
+   * bigger and longer (a lesson). Nothing to tap; it fades by itself (CSS), and the menu or the end clears it.
+   */
+  sign(who, k, big = false) {
+    if (!this.root || !SIGNS[k]) return;
+    for (const e of this.root.querySelectorAll('.gsign')) e.remove();
+    const side = who === 0 ? this.mine : this.theirs, w = side.querySelector('.who'), d = w.offsetWidth || 60;
+    const s = el('div', `gsign ${k}${big ? ' big' : ''}`);
+    s.dataset.k = k; s.dataset.who = who; s.innerHTML = SIGNS[k];
+    Object.assign(s.style, { left: `${w.offsetLeft + d / 2}px`, top: `${w.offsetTop + d / 2}px`, width: `${Math.round(d * (big ? 1.2 : 0.9))}px`, height: `${Math.round(d * (big ? 1.2 : 0.9))}px` });
+    side.append(s);
+  }
+
+  /** The game's rule, big in the middle of the board for a moment (memory: its first game this visit, and when it changed). */
+  rule(k) {
+    if (!this.root || !SIGNS[k]) return;
+    for (const e of this.root.querySelectorAll('.grule')) e.remove();
+    const b = this.board.style, bw = parseFloat(b.width) || 0, bh = parseFloat(b.height) || 0, d = Math.round(Math.max(90, Math.min(220, Math.min(bw, bh) * 0.42)));
+    const r = el('div', `grule ${k}`);
+    r.dataset.k = k; r.innerHTML = SIGNS[k];
+    Object.assign(r.style, { left: `${(parseFloat(b.left) || 0) + bw / 2}px`, top: `${(parseFloat(b.top) || 0) + bh / 2}px`, width: `${d}px`, height: `${d}px` });
+    this.root.append(r);
+  }
+
+  /** Say a line once the one being said has ended (a pair's name), `max` s at most: a short line after a name, not over it. */
+  sayAfter(text, max = 2.5) {
+    const S = this.game.speech, k = this.kind;
+    const go = (left) => {
+      if (!this.root || this.kind !== k) return;
+      if (S?.talking && left > 0) this._after(0.15, () => go(left - 0.15)); else S?.say(text);
+    };
+    go(max);
   }
 
   _after(t, fn) { this.waits.push({ t, fn, kind: this.kind }); }

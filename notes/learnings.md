@@ -3505,3 +3505,17 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   test park had the rainbow standing. Now one function (`hide-spots.js seeThrough`) serves both, and a test draws the
   suspect thing as the eye sees it (made fully solid) and measures again. When a test copies the rule it checks, it
   can only find the game's slips, not the rule's.
+
+## A house rule the owner agreed to was invisible in the game (#234, 31 Dec 2026)
+- Memory's "take turns" at rungs 0–1 was the owner's own answer (levels.md §6, 30 Dec), and still, playing it, he could
+  not tell whether a pair passing the turn was the rule or a bug, nor whose turn it was. A rule decided on paper is not a
+  rule the player sees: the game showed the turn on the board (the cards breathe, the board dims) and a soft ring on a
+  badge, and nothing at the one moment the rule acts. What fixed it: show the rule where and when it acts (a sign on the
+  finder's badge right after the pair, the turn moving as a ring that flies, or staying), say it once in words for the
+  child ("Your turn!", "Again!"), and show it once up front when it is new (big on the board as the game starts). For the
+  next rule that differs from what grown-ups expect, plan its sign with the rule.
+- The pointing hand of a "go on" lesson must be a `move` cue: the coach keeps 3 s between two hands, and the hand that
+  taught his last card had just gone, so the go-again hand came 2 s late and the node check caught it.
+- A browser step that measures a CSS sign or a ring in flight sets its animation by hand (`a.currentTime = duration ×
+  0.5` for a sign's steady middle, `finish()` for a transition's end) before it reads the box: the page waits in game
+  time, which ran ahead of the CSS clock, and the first run read a sign at a third of its size and a ring halfway.

@@ -28,6 +28,10 @@ const view = (g) => ({ faces: g.faces, gone: g.gone, turn: g.turnNo, cols: g.col
 
 const copy = (src) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); return c; };
 const SHOW_MISS = 1.6, SHOW_DINO_MISS = 2.0, SHOW_PAIR = 1.1; // seconds two turned cards stay up
+// After a pair (owner, 31 Dec 2026: "it needs to be clear … whose turn it is and if you can go again"): at the take-turns
+// rungs the swap sign shows on the finder's badge, then the turn passes (SWAP_WAIT s later: the ring flies, table.js _fly);
+// from rung 2 the again sign, and it plays on AGAIN_WAIT s later (his turn is open at once). The lesson's sign is longer.
+const SWAP_WAIT = 0.9, AGAIN_WAIT = 1.0, AGAIN_LESSON_WAIT = 1.6;
 const MAX_CARD = 140; // px: a desktop does not get a blown-up phone
 // seconds its end shows at least (the winner's side, his pile counted out loud) before the menu, and longer while his
 // pairs are counted (the table's END_T: the other games against the dinosaur show END_T − 1)
@@ -42,12 +46,14 @@ function tapCard(T, i) {
   // (the first games' hand, #196, #191: his turn of two cards is the move it teaches, counted when he turns the second
   // himself; his first one only ends the hand that showed it, the next one shows the second card)
   if (T.g.up.length === 1) T.game.coach?.done('card'); else T.game.coach?.hide('card');
+  if (g.again && !g.up.length) T.game.coach?.done('gAgain'); // (his own first card of a go again: the lesson counts it)
   hisCard(T, i);
 }
 
 /** His card turns (his tap, or the friend's help: the ladder's last rung). */
 function hisCard(T, i, friend = false) {
   T.placed(T.g.cards[i], friend); // (the card: a hint that showed it counts, #216; the friend's turn of it is not his step)
+  T.g.again = false; // (his go again has started: the lesson's hand goes)
   if (T.g.up.length === 0 && T.actor?.mood) T.feel('calm'); // (his move: the mood ends)
   M.flip(T, i, true);
   T.g.up.push(i);
@@ -89,10 +95,20 @@ function settle(T, who, silly = false) {
     T.after(SHOW_PAIR, () => {
       T.toPile(who, T.g.cards[a]); T.toPile(who, T.g.cards[b]); T.g.up = [];
       if (over(T.g)) { T.after(0.8, () => T.finish()); return; }
-      if (!again) { T.turn = 1 - who; T.after(0.35, () => T.next()); return; } // (take turns: the turn passes, as after a miss)
+      if (!again) { // (take turns: the turn passes, as after a miss; the swap sign first, so the pair is seen to pass it)
+        T.sign(who, 'swap');
+        T.turn = 1 - who;
+        T.after(SWAP_WAIT, () => { T.next(); if (T.turn === 0) T.sayAfter(t('your_turn')); }); // (its pair: "your turn!")
+        return;
+      }
+      // a pair is another go: the again sign on the finder's badge; "again!" said with the first in a game, and every
+      // time while he is learning it (coach skill gAgain: his first go-agains, the sign bigger and longer)
+      const lesson = !T.game.coach?.learned('gAgain');
+      T.sign(who, 'again', lesson);
+      if (lesson || !T.g.saidAgain) { T.g.saidAgain = true; T.sayAfter(t('go_again')); }
       T.busy = who === 1; // (he goes again: his turn is open; it goes again: it plays on)
-      if (who === 1) T.after(0.8, () => dinoCards(T));
-      else { T.sides(0); T.lookAtHim(); }
+      if (who === 1) T.after(lesson ? AGAIN_LESSON_WAIT : AGAIN_WAIT, () => dinoCards(T));
+      else { T.g.again = true; T.sides(0); T.lookAtHim(); }
     });
   } else {
     // its miss: "uh-oh", a grunt or a giggle in turn (the same grunt every time, nothing to see: emotions review)
@@ -171,7 +187,8 @@ function aside(T, a, b) {
     T.after(0.45, () => {
       if (T.g !== g) return;
       for (const i of [a, b]) g.cards[i].remove();
-      T.turn = 0; T.after(0.35, () => T.next());
+      T.sign(1, 'swap'); // (its lesson's pair, then his turn: taking turns, as the first rungs play)
+      T.turn = 0; T.after(SWAP_WAIT, () => { if (T.g !== g) return; T.next(); T.sayAfter(t('your_turn')); });
     });
   });
 }
@@ -228,6 +245,10 @@ const M = {
     g.turnNo = 0; g.hisRun = 0; g.danger = null; // (turns of two cards; his pairs in a row; the pair its miss gave away)
     g.aside = demo ? 1 : 0; // (the pairs dealt for the lesson: no one's)
     if (demo) { rec.childFirst = false; g.demo = true; }
+    // the rule of this game, big on the board as it starts: the first memory game this visit, and whenever it changed (the
+    // jump to "a pair is another go" at rung 2, or back; owner, 31 Dec 2026). T.lastRule lives as long as the page
+    const rule = MB.again(rung, true) ? 'again' : 'swap';
+    if (T.lastRule !== rule) { T.lastRule = rule; T.after(0.3, () => T.rule(rule)); }
     return g;
   },
 
@@ -261,20 +282,29 @@ const M = {
    * it taps a face-down card in the middle of the board, and once he has turned one, at once another (never the partner
    * of the one up: the hand teaches the move, not the answer, #211). Learned after his first two turns done himself (coach
    * skill 'card'; the friend's help does not count). The hand goes when his turn does, and while the hint ladder is on.
+   * His go again (a pair from rung 2: `g.again`, until his next card) has a lesson of its own (coach skill gAgain, owner
+   * 31 Dec 2026: the rule changes at rung 2): at once, the hand taps a card, "your turn again"; learned after two.
    */
   how(T) {
-    const C = T.game.coach, k = 'card';
-    if (!C || C.learned(k)) return;
+    const C = T.game.coach, g = T.g, lesson = !!g.again && !!C && !C.learned('gAgain'), k = lesson ? 'gAgain' : 'card';
+    if (!C) return;
+    if (!lesson && C.cur?.skill === 'gAgain') C.hide('gAgain');
+    if (C.learned(k)) return;
     if (T.turn !== 0 || T.busy || T.root.dataset.phase === 'end' || T.lad?.on) { if (C.cur?.skill === k) C.hide(k); return; } // (the hint ladder on: its hints alone, one thing pointing at a time)
-    const g = T.g, up = g.up.length, mate = (i) => up && i !== g.up[0] && g.faces[i] === g.faces[g.up[0]];
+    const up = g.up.length, mate = (i) => up && i !== g.up[0] && g.faces[i] === g.faces[g.up[0]];
     const ok = (c) => c?.isConnected && !g.gone[+c.dataset.i] && !g.up.includes(+c.dataset.i) && !mate(+c.dataset.i);
     if (!ok(g.howEl)) {
       const all = g.cards.filter((_, i) => !g.gone[i] && !g.up.includes(i)), list = all.filter((c) => !mate(+c.dataset.i));
       const pool = list.length ? list : all;
       g.howEl = pool[Math.floor(pool.length / 2)] ?? null;
     }
-    // (a key a turn and card: his first card 3 s into his turn, the skill's first gap; his second as the next step of the move)
-    if (g.howEl) C._want(k, { key: `card:${g.turnNo}:${up}`, at: { el: g.howEl, dy: 0.4 }, gesture: 'tap', prio: 90, when: () => !T.lad?.on, ...(up ? { move: true, gaps: [0.8, 4, 8, 12, 16] } : {}) }); // (its finger well on it)
+    if (!g.howEl) return;
+    // (his go again: a key a pair, the skill's own gaps, at once; else a key a turn and card: his first card 3 s into his
+    // turn, the skill's first gap; his second as the next step of the move)
+    // (the go again's hand is the next step of his move, the pair just found: 0.6 s after the last hand, not the 3 s
+    // between two cues, and nothing new holds it back)
+    if (lesson) C._want(k, { key: `gAgain:${g.turnNo}`, at: { el: g.howEl, dy: 0.4 }, gesture: 'tap', prio: 95, move: true, when: () => !T.lad?.on && !!T.g?.again });
+    else C._want(k, { key: `card:${g.turnNo}:${up}`, at: { el: g.howEl, dy: 0.4 }, gesture: 'tap', prio: 90, when: () => !T.lad?.on, ...(up ? { move: true, gaps: [0.8, 4, 8, 12, 16] } : {}) }); // (its finger well on it)
   },
 
   /** The score so far (1 he leads or won, −1 it, 0 even): a game he leaves while behind counts as a loss (ladder.js). */

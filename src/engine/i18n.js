@@ -142,6 +142,7 @@ const STR = {
     sideways: 'Phone: full screen, sideways',
     sideways_hint: 'On a phone the game asks for full screen held sideways when it starts: more room to play, and no browser bar to tap by mistake. Not every phone allows it (an iPhone does not); the game also works held upright.',
     likes: 'Yum! {name} likes that.', not_eat: '{name} does not eat that.', who_gets: 'Who is it for?', clean: 'All clean!',
+    your_turn: 'Your turn!', go_again: 'Again!', // (memory: the turn passes to him after its pair at the take-turns rungs; a pair that plays again)
     grew_kid: '{name} is bigger now!',
     grew_big: '{name} is all grown up!',
   },
@@ -282,6 +283,7 @@ const STR = {
     sideways: 'Telefoon: volledig scherm, liggend',
     sideways_hint: 'Op een telefoon vraagt het spel bij het begin om volledig scherm, liggend: meer ruimte om te spelen en geen browserbalk om per ongeluk op te tikken. Niet elke telefoon staat dat toe (een iPhone niet); het spel werkt ook rechtop.',
     likes: 'Mjam! {name} vindt dat lekker.', not_eat: '{name} eet dat niet.', who_gets: 'Voor wie is het?', clean: 'Helemaal schoon!',
+    your_turn: 'Jij bent aan de beurt!', go_again: 'Nog een keer!',
     grew_kid: '{name} is nu groter!',
     grew_big: '{name} is nu helemaal groot!',
   },
