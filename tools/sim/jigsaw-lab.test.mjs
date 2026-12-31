@@ -757,11 +757,13 @@ if (ON('rungs')) {
 if (ON('resize')) {
   const rows = [];
   for (const seed of S) {
+    const P = await lab({ seed, w: 844, h: 390 }); // (one park a seed, turned to each start's screen before its jigsaw: as a page opened at that size, J.menu; until #226 a park each)
     for (const [w0, h0, rung, path] of [[844, 390, OLD(7), [[844, 340], [667, 375], [390, 844], [844, 390]]], [1180, 820, OLD(7), [[844, 390], [1180, 820]]]]) {
-      const P = await lab({ seed, w: w0, h: h0 }), r = { seed, at: `${w0}x${h0}`, sizes: [] };
+      const r = { seed, at: `${w0}x${h0}`, sizes: [] };
       if (P.err) { rows.push({ ...r, missing: P.err }); continue; }
       const { T, J, step } = P;
       try {
+        resize(P, w0, h0); step(0.2);
         J.fresh(rung);
         r.side = J.L().side; r.sizes.push(J.p());
         r.bad = [];
@@ -790,11 +792,13 @@ if (ON('resize')) {
 // have too few cells at that size: the loose pieces' cells overlap, lay.tight, as designed (#201), rather than shrink.)
 if (ON('phones')) {
   const rows = [];
+  const P = await lab({ seed: S[0], w: 568, h: 320 }); // (one park, turned to each phone before its jigsaw: as a page opened at that size, J.menu; until #226 a park each)
   for (const [w0, h0] of [[568, 320], [640, 360], [667, 375], [740, 360], [780, 360], [812, 375], [844, 390], [915, 412], [932, 430]]) {
-    const P = await lab({ seed: S[0], w: w0, h: h0 }), r = { at: `${w0}x${h0}` };
+    const r = { at: `${w0}x${h0}` };
     if (P.err) { rows.push({ ...r, missing: P.err }); continue; }
     const { T, J, step } = P;
     try {
+      resize(P, w0, h0); step(0.2);
       J.fresh(OLD(7));
       r.side = J.L().side; r.p = [J.p()];
       for (const [w, h] of [[w0, h0 - 56], [w0, h0]]) { resize(P, w, h); step(0.2); r.p.push(J.p()); r.tight = r.tight || !!T.g.lay.tight; }
