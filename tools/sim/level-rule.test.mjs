@@ -339,7 +339,7 @@ if (on('friend')) {
     // the same with 4 taps a difference (three puffs first): finished, but not played well: no star
     H = await spot(seed, 1);
     if (H) {
-      for (let k = 0; k < 6 && !H.T.g?.over; k++) { for (let j = 0; j < 3; j++) { H.step(2.5); at(H, 0, ...free(H.T, j * 4 + k)); } H.step(2.5); findOne(H); }
+      for (let k = 0; k < 6 && !H.T.g?.over; k++) { for (let j = 0; j < 3; j++) { H.step(2.5); at(H, 0, ...free(H.T, j * 10 + k)); } H.step(2.5); findOne(H); } // (j * 10: 120 px apart, three new spots; a pat is within 48 px, spotdiff.js PAT)
       H.step(0.5); const over = !!H.T.g?.over && phase(H.T) === 'spotdiff';
       xPress(H);
       const s = H.T.lastSig;
