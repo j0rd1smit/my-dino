@@ -119,12 +119,19 @@ function sing(T, i, hold = 0.42, dark = false) {
 /**
  * The stones play the tune (slower on a replay), the dots filling as they sing; then it is his turn (the dots empty). On
  * the listen-only rung (g.listen) the stones only sing: none lights, the dinosaur does not look at them and the dots fill
- * in white, so the pitch alone tells which stone.
+ * in white, so the pitch alone tells which stone. Before a new tune there, the stones run up once, low to high, each
+ * lighting as it sings (RUN s apart): the notes to name, heard where they lie (without it only perfect pitch could name
+ * the first note of the tune; most grown-ups would spend a miss to hear one: the review of step 6, B2).
  */
+const RUN = 0.2, RUN_REST = 0.6; // s between the stones of the run up before a listen-only tune, and its rest before the tune
 function play(T, lead = 0.55) {
   const g = T.g, gap = g.gap * (1 + 0.35 * Math.min(g.replays, REPLAYS)), id = ++g.playN; // (the first tune can be played again any number of times: never slower than the last replay)
   g.phase = 'tune'; g.pos = 0; g.picked = []; T.busy = true; g.helped = false;
   dots(T, g, 0, []);
+  if (g.listen && !g.replays) {
+    g.stones.forEach((_, i) => T.after(lead + i * RUN, () => { if (g.playN === id) { sing(T, i, RUN * 0.8); if (i === 0) log(T, 'run'); } }));
+    lead += g.stones.length * RUN + RUN_REST;
+  }
   g.tune.forEach((n, k) => T.after(lead + k * gap, () => {
     if (g.playN !== id) return;
     if (k === 0) log(T, g.replays ? 'replay' : 'tune');
@@ -256,7 +263,9 @@ export default {
     E: () => 3, // (a mistake is a replay: none → up, one → a little up, two → a little down, three → down)
     // the kind end (he could not copy the tune) never moves him up, and counts as its three misses: a first-timer wrong at
     // every note has 8 tries and 1 miss, and with only that 1 his level went up (the fourth review)
-    adjust: (T, sig) => { if (T.g?.how === 'kind') { sig.noUp = true; sig.err = Math.max(sig.err, 3); } },
+    // It is a struggle too (sig.failed): as a finished game his quick wrong taps earned the speed bonus, and a player who
+    // failed fast stayed on that rung all day (the review of step 6, B1)
+    adjust: (T, sig) => { if (T.g?.how === 'kind') { sig.noUp = true; sig.failed = true; sig.err = Math.max(sig.err, 3); } },
     chance: (r) => 1 / (LADDER[r] ?? LADDER[0]).stones,
     pause: (r) => 1.5 + perNote(LADDER[r] ?? LADDER[0]), // (s: to start his tune, as in T; the 20 s nudge always counts, #216)
     // played well (#214): a tune copied (none: the kind end, owner: "no reward when getting it all wrong"), and at least

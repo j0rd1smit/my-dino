@@ -847,3 +847,40 @@ if (ON('dragresize')) {
   check(`jigsaw: the screen changes while a piece is held (a smaller phone, a turn upright, the address bar, a tablet): the piece stays under the finger, a lift there is no mistake of his (${rows.filter((x) => x.onFrame).length} of ${rows.length} over the new frame) and leaves the board tidy, and it still goes into its place; dragged on after the change on to another place in the frame, the lift there is his mistake again (#210)`,
     rows.length === 16 * nS && rows.every((x) => x.ok) && rows.filter((x) => x.how === 'frame').every((x) => x.onFrame), rows.filter((x) => !x.ok || (x.how === 'frame' && !x.onFrame)).length ? rows.filter((x) => !x.ok || (x.how === 'frame' && !x.onFrame)) : rows.slice(0, 9));
 }
+
+// ---------------------------------------------------------------- a turned phone keeps his level (the review of #189 step 6, A1)
+// A rung-10 player on a phone (844 × 390: its top is rung 10) turns it upright mid-game (360 × 740: that board's top is
+// 4) and finishes it. The screen's top caps only the rung dealt, never his level: it wiped 10 to 4.49 for good, the cap
+// was the screen's (skill.top), now the ladder's own (skill.max). The next game, dealt on the top the upright board left
+// (4: a smaller puzzle, cut), played well, does not move him down (sig.cut); the game after plays his rung again (his last
+// rung is the one his level gave, not the cut one, so no crawl back up).
+if (ON('turnlevel')) {
+  const rows = [];
+  for (const seed of S) {
+    const P = await lab({ seed, w: 844, h: 390 }), r = { seed };
+    if (P.err) { rows.push({ ...r, missing: P.err }); continue; }
+    const { G, T, J, step, until } = P;
+    const rec = () => G.save.games.lv.jigsaw, play = (half) => {
+      const n = T.g.pieces.length;
+      for (let i = 0; i < (half ? Math.floor(n / 2) : n); i++) if (!T.g.pieces[i].placed) { T.palmUntil = 0; J.dragSlot(i, i); step(1); }
+    };
+    try {
+      J.menu(10); J.start();
+      r.r1 = T.g.rung; play(true);
+      resize(P, 360, 740); step(0.5); r.top1 = H_top(P);
+      play(false); J.placeAll(); r.end1 = until(() => T.state.phase === 'end', 5);
+      r.lv1 = rec().lv; r.y1 = T.state.lastSig?.y;
+      resize(P, 844, 390); step(0.5);
+      P.JM._fits(4); // (the top the upright board left, if no layout ran since: the next game is dealt on it)
+      J.start(); r.r2 = T.g.rung; r.cut2 = !!T.cut;
+      play(false); J.placeAll(); r.end2 = until(() => T.state.phase === 'end', 5);
+      r.lv2 = rec().lv; r.y2 = T.state.lastSig?.y;
+      J.start(); r.r3 = T.g.rung; r.top3 = H_top(P);
+      r.ok = r.r1 === 10 && r.top1 === 4 && r.end1 && r.lv1 >= 10 && r.r2 === 4 && r.cut2 && r.end2 && r.y2 > 0 && r.lv2 >= r.lv1 - 1e-3 && r.r3 === 10;
+    } catch (e) { r.missing = String(e?.stack ?? e).split('\n').slice(0, 2).join(' | '); }
+    rows.push(r);
+  }
+  check('jigsaw: a phone turned upright mid-game keeps his level (a rung-10 game finished upright leaves it at 10 or more, not 4.49); a game the screen cut smaller, played well, does not move him down, and the next plays his rung again',
+    rows.length === nS && rows.every((x) => x.ok), rows.filter((x) => !x.ok));
+}
+function H_top(P) { return P.JM.skill.top; }

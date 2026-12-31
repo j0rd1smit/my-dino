@@ -278,7 +278,8 @@ for (const file of files) {
 
 // a longer ladder keeps a known level's difficulty (#189, notes/games/pt3/levels.md 4 step 6): a record carries the version
 // of the ladder it was made on (none: 1); dino/skill.js clean walks an older one up through the game's OLD_TO_NEW tables,
-// its level (between two rungs: as far between their new places; past the old top: as far past), last rung, cap and quit
+// its level (as far from the new place of the rung it rounds to as it was from the old one, so he plays the same game:
+// the review of step 6, A2; past the old top: as far past), last rung, cap and quit
 // rung; a record of this ladder or a newer copy's stays as it is; a new one gets the version; stable on a second clean
 {
   const SK = await import(resolve(root, 'src/dino/skill.js'));
@@ -298,17 +299,23 @@ for (const file of files) {
     `an older record never played at its floor is mapped up (he would never see the new floor), or one played, higher up or from a link is not: ${JSON.stringify({ unplayed, unplayedAt, played0, high0, linked, sameV })}`);
   const { PLUGINS } = await import(resolve(root, 'src/scenes/games/index.js')), { SPEC: HS } = await import(resolve(root, 'src/scenes/games/hide.js'));
   const specs = [...Object.entries(PLUGINS).filter(([, P]) => P.skill).map(([k, P]) => [k, P.skill]), ['hide', HS]], noTable = [];
+  // (the rungs of each game's older ladders, by version: first ladders of notes/games/pt3/levels.md 3.1–3.5; a ladder that
+  // grows again adds its version here)
+  const OLD_RUNGS = { whois: { 1: 7 }, jigsaw: { 1: 8 }, spotdiff: { 1: 7 }, song: { 1: 8 }, hide: { 1: 5 } };
   for (const [k, sp] of specs) {
     if (sp.v != null && !(Number.isInteger(sp.v) && sp.v >= 1)) { noTable.push({ k, v: sp.v }); continue; }
     for (let u = 1; u < (sp.v ?? 1); u++) {
       const m = sp.OLD_TO_NEW?.[u];
-      if (!Array.isArray(m) || m.length < 2 || !m.every((r, i) => Number.isInteger(r) && r >= 0 && (i === 0 || r >= m[i - 1])) || (u === sp.v - 1 && m.at(-1) > sp.top)) noTable.push({ k, u, m, top: sp.top });
+      // (one entry for each rung of that older ladder: a table one short would send its top rung past it by +1 a rung,
+      // and pass; the review of step 6, B7)
+      const len = OLD_RUNGS[k]?.[u], top = sp.max ?? sp.top;
+      if (!Array.isArray(m) || m.length < 2 || !m.every((r, i) => Number.isInteger(r) && r >= 0 && (i === 0 || r >= m[i - 1])) || (u === sp.v - 1 && m.at(-1) > top) || m.length !== len) noTable.push({ k, u, m, top, len });
     }
   }
-  check(gap.lv === 1.5 && gap.last === 1 && !('v' in gap) && half.lv === 4 && half.last === 3 && half.v === 2 && specs.length >= 4 && specs.some(([k]) => k === 'hide') && !noTable.length,
+  check(gap.lv === 1.5 && gap.last === 1 && !('v' in gap) && half.lv === 4.5 && half.last === 3 && half.v === 2 && specs.length >= 4 && specs.some(([k]) => k === 'hide') && !noTable.length,
     `a game's grown ladder has no table for an older version (its old levels would be tagged new and never mapped), or a missing table still tags the record: ${JSON.stringify({ gap, half, noTable, specs: specs.map(([k, sp]) => [k, sp.v]) })}`);
-  check(a.lv === 4 && a.last === 3 && a.cap === 5 && a.quit === 1 && a.v === 2 && a.sd === 0.6 && a.n === 4 && same(a.ys, [0.3]) && b.lv === 5.4 && b.last === 5
-    && c.lv === 4 && c.last === 6 && c.cap === 6 && c.v === 3 && kept.lv === 4.2 && kept.last === 4 && kept.v === 2 && newer.lv === 4.2 && newer.v === 5
+  check(a.lv === 4.5 && a.last === 3 && a.cap === 5 && a.quit === 1 && a.v === 2 && a.sd === 0.6 && a.n === 4 && same(a.ys, [0.3]) && b.lv === 5.4 && b.last === 5
+    && c.lv === 5.5 && c.last === 6 && c.cap === 6 && c.v === 3 && kept.lv === 4.2 && kept.last === 4 && kept.v === 2 && newer.lv === 4.2 && newer.v === 5
     && plain.lv === 1.5 && !('v' in plain) && fresh.lv === 2 && fresh.v === 2 && !('v' in SK.clean(null)) && same(SK.clean(a, 0, two), a) && SK.remap(0, [1, 3]) === 1 && SK.remap(-2, [1, 3]) === 1,
     `an old level does not land on its rung of the longer ladder: ${JSON.stringify({ a, b, c, kept, newer, plain, fresh })}`);
 }

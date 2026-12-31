@@ -13,13 +13,13 @@
 //   playedWell(sig, spec, ctx)   → true | false             a star and growth only for a game played well (#214)
 //   adapt(rec, sig, spec)        → { y, rated, star, how }  after it (finished, left or swept)
 //
-// spec (a game's `skill` in games/index.js): { top, T(rung), E(rung), chance?(rung), stuck?, sweep?, pause?(rung),
-// well?(sig, ctx), v?, OLD_TO_NEW? }: its last rung, the expected ACTIVE seconds at a rung, the mistakes allowed at a rung, what a blind tap
-// would hit (for random tapping), the seconds without progress before a hint, the seconds untouched before the game is put
+// spec (a game's `skill` in games/index.js): { top, max?, T(rung), E(rung), chance?(rung), stuck?, sweep?, pause?(rung),
+// well?(sig, ctx), v?, OLD_TO_NEW? }: its last rung (max: the ladder's own, where top is the screen's: the jigsaw), the expected ACTIVE seconds at a rung, the mistakes allowed at a rung, what a blind tap
+// would hit (for random tapping), the seconds without progress before a hint (or a function of the rung), the seconds untouched before the game is put
 // away, the seconds a step of his may take at a rung without it being a pause (#216), its "played well" number (#214), its
 // ladder's version and where an older version's rungs went (#189: clean, remap).
 // sig (the table collects it, table.js _sigEnd): { rung, explore, done, t, active, err, hints, acts, progress, left,
-// struggle, quit, random, helped?, behind?, noUp?, good?, Eso?, quitBefore? } (struggle: struggling(), quit: gaveUp(), on his
+// struggle, quit, random, helped?, behind?, noUp?, good?, Eso?, quitBefore?, cut?, failed? } (struggle: struggling(), quit: gaveUp(), on his
 // events; Eso: a game's own expected mistakes so far, mistakes(); quitBefore: quitAt()).
 import { pageParams } from '../engine/params.js';
 
@@ -42,13 +42,15 @@ export function fresh(start = 0) { return { lv: start, sd: DEF.sd0, day: null, n
 
 /**
  * Where a level of an older ladder lands on the next one (#189, notes/games/pt3/levels.md 4 step 6): map[r] is the new rung
- * of old rung r. A level between two rungs lands as far between their new places; past the old top, as far past the old
- * top's new place. No map: the level as it is.
+ * of old rung r. A level plays the rung it rounds to, so it lands as far from that rung's new place as it was from the
+ * old one (3.4 with old 3 → new 6: 6.4; 3.6 with old 4 → new 9: 8.6): he plays exactly the game he played before, never
+ * one of the new rungs above it (a level spread evenly between two new places did: the review of step 6, A2); past the
+ * old top, as far past the old top's new place. No map: the level as it is.
  */
 export function remap(x, map) {
   if (!Array.isArray(map) || !map.length || !Number.isFinite(x)) return x;
-  const n = map.length - 1, v = Math.max(0, x), i = Math.min(n, Math.floor(v));
-  return i >= n ? map[n] + (v - n) : map[i] + (map[i + 1] - map[i]) * (v - i);
+  const n = map.length - 1, v = Math.max(0, x), i = Math.min(n, Math.round(v));
+  return map[i] + (v - i);
 }
 
 /**
@@ -66,6 +68,7 @@ export function clean(raw, start = 0, spec = null) {
   const to = Number.isInteger(spec?.v) && spec.v > 1 ? spec.v : null;
   if (!raw || typeof raw !== 'object') { const f = fresh(start); if (to) f.v = to; return f; }
   const a = fresh(start);
+  const known = Number.isFinite(raw.lv); // (none or broken: `start`, a rung of this ladder already, never mapped again: the review of step 6, B5)
   a.lv = clamp(num(raw.lv, start), 0, 99);
   a.sd = clamp(num(raw.sd, 0.8), DEF.sdMin, DEF.sdMax);
   a.day = Number.isFinite(raw.day) ? raw.day : null;
@@ -85,7 +88,7 @@ export function clean(raw, start = 0, spec = null) {
     for (; at < to; at++) {
       const map = spec.OLD_TO_NEW?.[at];
       if (!Array.isArray(map) || !map.length) break; // (no table for it: left on the version it reached, review of #189 step 5)
-      a.lv = clamp(+remap(a.lv, map).toFixed(3), 0, 99);
+      if (known) a.lv = clamp(+remap(a.lv, map).toFixed(3), 0, 99);
       for (const k of ['last', 'cap', 'quit']) if (a[k] != null) a[k] = Math.round(remap(a[k], map));
     }
   }
@@ -129,17 +132,21 @@ export function decay(a, day) {
  */
 export function pick(a, spec, day, rnd = Math.random) {
   decay(a, day);
-  const up = upTo(a.run);
-  let base = clamp(Math.round(a.lv), 0, spec.top);
+  const up = upTo(a.run), max = spec.max ?? spec.top, top = Math.min(max, spec.top);
+  let base = clamp(Math.round(a.lv), 0, max);
   if (a.last != null) base = clamp(base, a.fall ? 0 : a.last - 1, a.last + up);
   if (a.cap != null) base = Math.min(base, a.cap);
   const y2 = a.ys.slice(-2);
-  const can = a.sd <= 0.8 && y2.length === 2 && y2.every((y) => y >= 0.15) && !a.ex && base < spec.top && (a.cap == null || base < a.cap);
+  const can = a.sd <= 0.8 && y2.length === 2 && y2.every((y) => y >= 0.15) && !a.ex && base < top && (a.cap == null || base < a.cap);
   const explore = can && rnd() < DEF.explore;
   a.ex = explore;
-  const rung = clamp(a.last != null ? Math.min(base + (explore ? 1 : 0), a.last + up) : base, 0, spec.top);
+  const rung = clamp(a.last != null ? Math.min(base + (explore ? 1 : 0), a.last + up) : base, 0, max);
+  // (a screen smaller than his rung (the jigsaw's board, spec.top below the ladder's own spec.max) deals the most it
+  // plays; his last rung stays the one his level gave, so the next game on a bigger board is his again, not a crawl up
+  // from the small one: the review of step 6, A1)
   a.last = rung;
-  return { rung, explore: rung > base };
+  const dealt = Math.min(rung, top);
+  return { rung: dealt, explore: dealt > base, cut: dealt < rung };
 }
 
 // How a game ended (#216, #211; pt2/skill.md 2.5). Guesses, with their reasons there (the owner: "just make a reasonable guess"):
@@ -167,6 +174,9 @@ export const PAUSE_X = 2; // a hint for a pause (the idle nudge) counts once the
 export function ending(sig, spec = {}) {
   if (sig.left === 'sweep' || sig.left === 'night') return 'away';
   // (the friend's step: never up; stuck before it, or still stuck when it finished the game, a step down: #219 1b)
+  // (a game that ended by itself without him doing it, sig.failed: the song's kind end after three misses of a tune, too
+  // hard; as "finished" its quick wrong taps earned the speed bonus and held him on that rung all day: the review of step 6, B1)
+  if (sig.done && sig.failed) return 'struggled';
   if (sig.done) return !sig.helped ? 'finished' : sig.helpStruggled || tooHard(sig, spec) ? 'struggled' : 'helped';
   const active = sig.active ?? sig.t ?? 0, acts = sig.acts ?? 0, prog = sig.progress ?? 0;
   if (tooHard(sig, spec)) return 'struggled';
@@ -276,7 +286,11 @@ export function adapt(a, sig, spec) {
   if ((sig.random || sig.good === false || (sig.hints ?? 0) > 0 || sig.noUp || sig.helped) && e > a.lv) e = a.lv;
   if (e > a.lv) k *= DEF.upDamp; // (up slower than down: too hard costs a toddler more than too easy)
   if (sig.explore && y < 0) k *= 0.5; // (a peek one rung up that went badly costs little)
-  a.lv = clamp(a.lv + k * (e - a.lv), 0, spec.top + 0.49);
+  // (a game the screen made smaller than his rung (sig.cut: the jigsaw on a phone, turned or with the address bar in)
+  // never moves him down, unless it was a struggle even there; and the record is clamped by the ladder's own top, not
+  // the screen's: a turned phone wiped a rung-10 level to 4.49 for good, the review of step 6, A1)
+  if (sig.cut && how !== 'struggled' && e < a.lv) e = a.lv;
+  a.lv = clamp(a.lv + k * (e - a.lv), 0, (spec.max ?? spec.top) + 0.49);
   if (w) a.sd = Math.max(DEF.sdMin, Math.sqrt(1 - k) * a.sd);
   if (tired) { a.cap = sig.rung; a.capDay = a.day; } // (left tired: not longer than this for three days)
   // (the gallop and the free fall, for the next pick; a game that says nothing leaves them. Two clean fast games in a row:

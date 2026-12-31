@@ -937,12 +937,12 @@ export class Table {
     // wait for him are marked in ev: _count); helped: the friend did a step; helpStruggled: he was stuck then; t0: the game's start)
     this._sig = { k, active: 0, right: 0, wrong: 0, hints: 0, done: 0, total: 0, taps: [], reacts: [], ev: [], ready: false, readyAt: null, lastRight: 0, stuckHint: false, moves: 0, pend: [], helped: false, helpStruggled: false, t0: this.game.time };
     this.lad = { on: false, n: 0, t: 0, why: null, el: null }; this._nudged = false; // (a new game: a new ladder)
-    this.rung = null; this.explore = false;
+    this.rung = null; this.explore = false; this.cut = false;
     if (P?.skill && !P.turns) {
       const S = this.game.save.games, lv = (S.lv = S.lv && typeof S.lv === 'object' ? S.lv : {});
       const st = typeof P.skill.start === 'function' ? P.skill.start(this.game.save.games) : P.skill.start ?? 0; // (a function: the first rung from older records)
       const a = (lv[k] = SK.clean(lv[k], st, P.skill)), p = SK.pick(a, P.skill, SK.today(), this.rnd); // (P.skill: a record from an older ladder keeps its difficulty, #189)
-      this.rung = p.rung; this.explore = p.explore;
+      this.rung = p.rung; this.explore = p.explore; this.cut = !!p.cut; // (cut: the screen dealt less than his rung, skill.js pick)
     }
     if (this.prog) { this.prog.remove(); this.prog = null; }
   }
@@ -995,7 +995,7 @@ export class Table {
     if (s.pend.length) this._pause();
     if (this.idle < GAP_MAX) s.active += dt;
     // the progress clock: busy but not getting anywhere is stuck too (the owner's "45 s and no action" for the jigsaw)
-    const stuck = this.plugin?.skill?.stuck ?? STUCK;
+    const st = this.plugin?.skill?.stuck, stuck = typeof st === 'function' ? st(this.rung ?? 0) : st ?? STUCK; // (a function: by the rung, the jigsaw's grown-up rungs)
     if (!this.lad?.on && !s.stuckHint && s.active - s.lastRight > stuck) this._ladder('stuck');
   }
 
@@ -1111,7 +1111,7 @@ export class Table {
     const ev = seenEv(s);
     const sig = { game: s.k, rung: this.rung, explore: this.explore, done, t: +s.active.toFixed(1), active: +s.active.toFixed(1), err: s.wrong, tries: s.tries ?? 0, right: s.right, hints: s.hints - unseenN(s), acts: s.right + s.wrong + s.moves,
       progress: prog, unit: s.unit ?? 0, left: why, struggle: SK.struggling(ev, s.active), quit: SK.gaveUp(ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length, helped: s.helped, helpStruggled: s.helpStruggled,
-      behind: !!P?.turns && !done && r < 0, turns: !!P?.turns, span: +(this.game.time - s.t0).toFixed(1), shown: !!s.shown }; // (span: the game's seconds, its turns too: D3; shown: Table.shown)
+      behind: !!P?.turns && !done && r < 0, turns: !!P?.turns, cut: !!this.cut, span: +(this.game.time - s.t0).toFixed(1), shown: !!s.shown }; // (span: the game's seconds, its turns too: D3; shown: Table.shown)
     if (sig.shown) sig.noUp = true;
     P?.skill?.adjust?.(this, sig); // (a game's own correction of its signals: who is it's extra digs)
     SK.playedWell(sig, P?.skill, this); // (#214: sig.well, its number; sig.good)

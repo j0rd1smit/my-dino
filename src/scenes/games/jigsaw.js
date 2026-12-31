@@ -57,6 +57,7 @@ const CELL = 1 + 2 * KN + 0.02; // a loose piece's cell, in pieces (+ CELL_PX): 
 const CELL_PX = 4, MARGIN = 12; // px: between cells, and round the frame
 const TILT = 4; // degrees: loose pieces lie a little crooked (± this)
 const STUCK = 45, HINT2 = 25; // seconds without a piece placed (the table's progress clock, active time): a piece wiggles, its place glows; 25 s later (game time) it is walked over
+const piece = (r) => { const n = RUNGS[r].side ** 2; return (3 + 0.12 * n) * effort(r); }; // (s a piece at a rung, as in skill.T)
 const LOG = 10; // games kept in the record's signals log
 
 /** A tidy record (kept in place): finished games, the last pictures, the signals log. His level is the shared rule's (save.games.lv.jigsaw). */
@@ -479,11 +480,15 @@ export default {
     // layout; a phone on its side ends at 5 × 5, rung 10. Before the first game the whole ladder: a game the screen cuts
     // smaller plays and scores the rung of that size)
     get top() { return fits ?? TOP; },
+    max: TOP, // (the ladder's own top: his level is never clamped by a screen, only the rung dealt is; skill.js pick, adapt)
     v: LADDER_V, OLD_TO_NEW, // (a record of the first ladder keeps its difficulty, #189)
     T: (r) => { const n = RUNGS[r].side ** 2; return n * (3 + 0.12 * n) * effort(r); }, // (expected active seconds: 4 → 14, 9 → 37, 16 → 79, 25 → 150, 36 → 264, 49 → 435, 64 → 683; ×effort: faint 1.15, none 1.3, empty 1.5)
     E: (r) => 1 + RUNGS[r].side ** 2 / 2 * (RUNGS[r].lines ? 1 : 1.5), // (drops on the frame away from their place, allowed; more in an empty frame, where a place is found by trying)
-    stuck: STUCK, // (the table's progress clock: no piece placed for 45 s of active time, even while he moves pieces about → the first hint)
-    pause: (r) => { const n = RUNGS[r].side ** 2; return (3 + 0.12 * n) * effort(r); }, // (s a piece, as in T: the 20 s nudge always counts, #216)
+    // (the table's progress clock: no piece placed for 45 s of active time, even while he moves pieces about → the first
+    // hint; on the grown-up rungs six of the rung's own seconds a piece, so a grown-up hunting for one piece of 49 or 64
+    // is not helped in most games: at 45 s, about half at rung 12 and nearly all at 14; the review of step 6, A3)
+    stuck: (r) => Math.max(STUCK, 6 * piece(Math.max(0, Math.min(TOP, r)))),
+    pause: (r) => piece(r), // (s a piece, as in T: the 20 s nudge always counts, #216)
     // played well (#214): at least half the pieces put in by him (a drag), not by a tap on the piece the friend walked over:
     // with taps alone (the walks every 25 s) a random tapper finishes too
     well: (sig, T) => { const g = T?.g, n = g?.pieces?.length || 1, v = ((g?.sig?.placed ?? 0) - (g?.sig?.tapIn ?? 0)) / n; return { v, ok: v >= 0.5 }; },
@@ -536,7 +541,7 @@ export default {
       g.side = side; rec._played = side; g.floor = Math.min(MIN_PIECE, L.p);
       if (L.rung !== g.rung) { // (a small screen cut it smaller: the rung really played is the highest one of that size, and it is scored as that)
         const R = RUNGS[(g.rung = L.rung)]; g.ghostK = R.ghost; g.snap = R.snap; g.lines = R.lines; g.knobs = R.knobs;
-        T.rung = g.rung;
+        T.rung = g.rung; T.cut = true; // (scored as that rung, and a good game there never moves him down: skill.js adapt)
       }
       g.sig = rec._sig = { n: side * side, side, rung: g.rung, ghost: g.ghostK, t: 0, placed: 0, hints: 0, miss: 0, drops: 0 };
       // a new picture, not one of the last ten
