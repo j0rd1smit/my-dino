@@ -105,6 +105,18 @@ const shows = (d) => { let n = 0, k = 0; for (let i = 0; i < d.sand.length; i++)
 
 // ------------------------------------------------------------------ a game at the table
 /**
+ * The pictures kept, as a page keeps them (ui/icons.js `_cached`). Node draws no pixels, so every render came out empty,
+ * counted as failed, and was built again at each ask, twice (the second go): 45 % of this file's time went into building
+ * the same dinosaurs' models for pictures nobody sees. Here a render counts as good: the blank canvas is kept, and a clue's
+ * side view keeps the places node measured for it (whois-pics.js), the ones every ask got before. Pictures' models draw
+ * no random numbers (PICTURE), so the parks are the same.
+ */
+function keepPictures(G) {
+  const snap = G.icons.snapshot;
+  G.icons.snapshot = function (...a) { const c = snap.apply(this, a); this.failed = false; return c; };
+}
+
+/**
  * The games lab's park (as the browser's labPage opens it), quiet; a game of who is it started from the table's menu
  * picture with `deal` ('last' | 'first': one dig there) or `rounds` (forced). Every step it watches the game's promise:
  * never a choice on the table before the look (1.2 s), never a dig's pictures before enough bone shows.
@@ -112,6 +124,7 @@ const shows = (d) => { let n = 0, k = 0; for (let i = 0; i < d.sand.length; i++)
 async function open({ seed, rung = null, deal = 'last', rounds = null, friend = null, w = 1024, h = 768 } = {}) {
   const H = await makeGame({ scenario: 'games', seed, w, h, params: GAME });
   const { G, step } = H;
+  keepPictures(G);
   W ??= await import('../../src/scenes/games/whois.js'); D ??= await import('../../src/scenes/games/whois-deal.js');
   F ??= await import('../../src/scenes/games/fossil-draw.js'); dinoText ??= (await import('../../src/engine/i18n.js')).dinoText; charadeOf ??= D.charadeOf;
   G._checkMeter = () => {}; G.wishes.off = true; for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
@@ -491,7 +504,8 @@ const report = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
     for (let n = 0; n < 10; n++) {
       if (!(await K.start())) break;
       const lv0 = G.save.games.lv.whois?.lv ?? 0;
-      for (let k = 0; k < 4; k++) {
+      // (the game's own rounds: a wait for a fourth round in a game of three ran its 30 s at the menu after every game)
+      for (let k = 0, nR = T.g.rounds.length; k < nR; k++) {
         if (!K.ready(k)) break;
         const c = K.cur();
         for (let tries = 0; tries < 5 && !c.done; tries++) {
