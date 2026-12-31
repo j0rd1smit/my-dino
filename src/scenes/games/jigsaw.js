@@ -487,7 +487,9 @@ export default {
     // (the table's progress clock: no piece placed for 45 s of active time, even while he moves pieces about → the first
     // hint; on the grown-up rungs six of the rung's own seconds a piece, so a grown-up hunting for one piece of 49 or 64
     // is not helped in most games: at 45 s, about half at rung 12 and nearly all at 14; the review of step 6, A3)
-    stuck: (r) => Math.max(STUCK, 6 * piece(Math.max(0, Math.min(TOP, r)))),
+    // (never shorter on a higher rung: rung 10's empty frame takes longer a piece than rung 11's outlines; any rung: a
+    // number, whole, on the ladder; the review of the step 6 fixes, 6)
+    stuck: (r) => { const k = Math.max(0, Math.min(TOP, Math.round(+r || 0))); let s = STUCK; for (let i = 0; i <= k; i++) s = Math.max(s, 6 * piece(i)); return s; },
     pause: (r) => piece(r), // (s a piece, as in T: the 20 s nudge always counts, #216)
     // played well (#214): at least half the pieces put in by him (a drag), not by a tap on the piece the friend walked over:
     // with taps alone (the walks every 25 s) a random tapper finishes too

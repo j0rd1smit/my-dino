@@ -130,7 +130,8 @@ function play(T, lead = 0.55) {
   dots(T, g, 0, []);
   if (g.listen && !g.replays) {
     g.stones.forEach((_, i) => T.after(lead + i * RUN, () => { if (g.playN === id) { sing(T, i, RUN * 0.8); if (i === 0) log(T, 'run'); } }));
-    lead += g.stones.length * RUN + RUN_REST;
+    const t0 = T.game.time + lead; lead += g.stones.length * RUN + RUN_REST;
+    g.runs.push([t0, T.game.time + lead]); // (taps along the run up are no mashing: `signs`, the review of the step 6 fixes, 5)
   }
   g.tune.forEach((n, k) => T.after(lead + k * gap, () => {
     if (g.playN !== id) return;
@@ -256,7 +257,7 @@ export default {
     ignore: ['early', 'fast'], // (tapping along while it sings, and a quick first note, are a keen child here: review 1 D)
     // but taps all over its tune, many more than his own notes, are a mash: two signs at once (the smoke's mash: 70+ taps, 3 notes)
     // (his tries before the first tune was copied are answers too, though not mistakes: #195)
-    signs: (T, s) => { const over = s?.taps.filter((x) => !x.ready).length ?? 0; return over >= 12 && over >= 3 * ((s?.right ?? 0) + (s?.wrong ?? 0) + (T.g?.tries ?? 0) + 1) ? ['early', 'mash'] : []; },
+    signs: (T, s) => { const runs = T.g?.runs ?? [], over = s?.taps.filter((x) => !x.ready && !runs.some(([a, b]) => x.t >= a && x.t <= b)).length ?? 0; return over >= 12 && over >= 3 * ((s?.right ?? 0) + (s?.wrong ?? 0) + (T.g?.tries ?? 0) + 1) ? ['early', 'mash'] : []; },
     top: LADDER.length - 1,
     v: LADDER_V, OLD_TO_NEW, // (a record of the first ladder maps on to this one: the same stones and tune, #189)
     T: (r) => { const L = LADDER[r] ?? LADDER[0]; let t = 0; for (let k = 0; k < TUNES; k++) t += 1.5 + perNote(L) * (L.first + k); return t; },
@@ -290,7 +291,7 @@ export default {
 
   start(T) {
     const rung = Math.max(0, Math.min(LADDER.length - 1, T.rung ?? 0)), { stones: n, first: L, gap, listen } = LADDER[rung];
-    const g = { id: ++games, rung, gap, listen, set: SETS[n], tune: [], pos: 0, phase: 'tune', tunesDone: 0, replays: 0, misses: 0, tries: 0, taps: 0, after: [0, 0], done: false, litN: [], picked: [], playN: 0, log: [] };
+    const g = { id: ++games, rung, gap, listen, set: SETS[n], tune: [], pos: 0, phase: 'tune', tunesDone: 0, replays: 0, misses: 0, tries: 0, taps: 0, after: [0, 0], done: false, litN: [], picked: [], playN: 0, log: [], runs: [] };
     for (let k = 0; k < L; k++) g.tune.push(nextNote(T, g.tune, n));
     g.stones = g.set.map((si, i) => {
       const [c, , sym, sc] = STONES[si];

@@ -312,22 +312,37 @@ for (const file of files) {
       if (!Array.isArray(m) || m.length < 2 || !m.every((r, i) => Number.isInteger(r) && r >= 0 && (i === 0 || r >= m[i - 1])) || (u === sp.v - 1 && m.at(-1) > top) || m.length !== len) noTable.push({ k, u, m, top, len });
     }
   }
-  check(gap.lv === 1.5 && gap.last === 1 && !('v' in gap) && half.lv === 4.5 && half.last === 3 && half.v === 2 && specs.length >= 4 && specs.some(([k]) => k === 'hide') && !noTable.length,
+  check(gap.lv === 1.5 && gap.last === 1 && !('v' in gap) && half.lv === 4.5 && half.last === 5 && half.v === 2 && specs.length >= 4 && specs.some(([k]) => k === 'hide') && !noTable.length,
     `a game's grown ladder has no table for an older version (its old levels would be tagged new and never mapped), or a missing table still tags the record: ${JSON.stringify({ gap, half, noTable, specs: specs.map(([k, sp]) => [k, sp.v]) })}`);
   // (a level plays the rung it rounds to, and lands as far from that rung's new place: he plays the game he played before,
   // never a new rung above it; spread evenly between two new places, old 3.4 of who is it played new 7, a kid's skeleton,
   // where old 3 is new 6 (the review of step 6, A2). Every game's table, its old levels a tenth apart, past its top too.
   // And an older record with no level (a NaN the save tidied to null) starts at `start`, a rung of this ladder already,
   // not mapped again as if it were an old one (B5))
+  // (and through the pick itself: an old record's level, last rung, gallop and free fall each mapped on its own dealt
+  // another game whenever his level did not round to his last rung (3.4 after an explore of rung 4: new 8, where old 3
+  // went to 6; the review of the step 6 fixes, 3). Every old level a tenth apart, last rungs up to 2 away, the run of
+  // clean games 0 to 2, with and without the free fall and a cap: his first game here is the rung the old pick would
+  // have dealt, where it went)
   const moved = [];
   for (const [k, sp] of specs) for (let u = 1; u < (sp.v ?? 1); u++) {
-    const m = sp.OLD_TO_NEW?.[u] ?? [];
-    for (let i = 0; i <= (m.length - 1) * 10 + 4; i++) { const x = i / 10, y = SK.remap(x, m); if (Math.round(y) !== m[Math.min(m.length - 1, Math.round(x))] || Math.abs((y - Math.round(y)) - (x - Math.round(x))) > 1e-9) moved.push({ k, x, y }); }
+    const m = sp.OLD_TO_NEW?.[u] ?? [], n = m.length - 1;
+    for (let i = 0; i <= n * 10 + 4; i++) {
+      const x = i / 10, y = SK.remap(x, m);
+      if (Math.round(y) !== m[Math.min(n, Math.round(x))] || Math.abs((y - Math.round(y)) - (x - Math.round(x))) > 1e-9) moved.push({ k, x, y });
+      if (u !== (sp.v ?? 1) - 1) continue; // (the pick: from the last older ladder to this one)
+      for (let last = Math.round(x) - 2; last <= Math.round(x) + 2; last++) for (const run of [0, 1, 2]) for (const fall of [false, true]) for (const cap of [null, last]) {
+        if (last < 0 || last > n || (cap != null && cap < 0)) continue;
+        let d = Math.max(fall ? 0 : last - 1, Math.min(Math.round(x), last + SK.upTo(run))); if (cap != null) d = Math.min(d, cap); d = Math.max(0, Math.min(n, d));
+        const rec = SK.clean({ lv: x, sd: 1.1, last, run, fall, cap, capDay: 5, day: 5, n: 6, ys: [] }, 0, sp), got = SK.pick(rec, sp, 5, () => 0.99).rung;
+        if (got !== m[d]) moved.push({ k, x, last, run, fall, cap, want: m[d], got });
+      }
+    }
   }
   const bare = [SK.clean({ n: 3, last: 2, sd: 0.6 }, 5, HS), SK.clean({ lv: null, n: 3, last: 2 }, 5, HS)];
   check(!moved.length && specs.length >= 5 && bare.every((x) => x.lv === 5 && x.v === HS.v && x.last === HS.OLD_TO_NEW[1][2]),
     `an old level does not play the game it played before (a new rung above its old one), or an older record with no level is mapped from its start: ${JSON.stringify({ moved: moved.slice(0, 5), bare })}`);
-  check(a.lv === 4.5 && a.last === 3 && a.cap === 5 && a.quit === 1 && a.v === 2 && a.sd === 0.6 && a.n === 4 && same(a.ys, [0.3]) && b.lv === 5.4 && b.last === 5
+  check(a.lv === 4.5 && a.last === 5 && a.cap === 5 && a.quit === 1 && a.v === 2 && a.sd === 0.6 && a.n === 4 && same(a.ys, [0.3]) && b.lv === 5.4 && b.last === 5
     && c.lv === 5.5 && c.last === 6 && c.cap === 6 && c.v === 3 && kept.lv === 4.2 && kept.last === 4 && kept.v === 2 && newer.lv === 4.2 && newer.v === 5
     && plain.lv === 1.5 && !('v' in plain) && fresh.lv === 2 && fresh.v === 2 && !('v' in SK.clean(null)) && same(SK.clean(a, 0, two), a) && SK.remap(0, [1, 3]) === 1 && SK.remap(-2, [1, 3]) === 1,
     `an old level does not land on its rung of the longer ladder: ${JSON.stringify({ a, b, c, kept, newer, plain, fresh })}`);
@@ -346,7 +361,7 @@ for (const file of files) {
   const as = (games) => sanitize({ v: SAVE_VERSION, dinos: [{ id: 1, sp: 'trex', xp: 90 }], games: { mark: 'egg', ...games } });
   const sent = as({ lv: { spotdiff: { lv: 5.2, sd: 0.6, last: 5, v: 2 } } }), arrived = await decodeSave(await encodeSave(sent)), back = SK.clean(arrived.games?.lv?.spotdiff, 0, SD);
   const before = as({ lv: { spotdiff: { lv: 5.2, sd: 0.6, last: 5 } } }), arrivedOld = SK.clean((await decodeSave(await encodeSave(before))).games?.lv?.spotdiff, 0, SD);
-  check(SD.v === 2 && old.lv === 4.4 && old.last === 4 && old.cap === 3 && old.quit === 4 && old.v === 2 && old.n === 12 && top.lv === 7.4 && top.last === 7 && low.lv === 1 && low.last === 1
+  check(SD.v === 2 && old.lv === 4.4 && SK.pick(JSON.parse(JSON.stringify(old)), SD, null, () => 0.99).rung === 3 && old.cap === 3 && old.quit === 4 && old.v === 2 && old.n === 12 && top.lv === 7.4 && top.last === 7 && low.lv === 1 && low.last === 1
     && now.lv === 3.4 && now.last === 3 && fresh.lv === 0 && fresh.v === 2 && back.lv === 5 && back.v === 2 && arrived.games?.lv?.spotdiff?.v === 2 && arrivedOld.lv === 6 && arrivedOld.v === 2,
     `spot the difference: an old level does not keep its difficulty on the longer ladder: ${JSON.stringify({ old, top, low, now, fresh, back, arrivedOld })}`);
 }
@@ -366,7 +381,7 @@ for (const file of files) {
   const rnd = ((z) => () => ((z = (z * 16807) % 2147483647) / 2147483647))(7), bad = [];
   for (const [k, { spec, map }] of Object.entries(games)) {
     const was = old.games.lv[k], a = SK.clean(now.games.lv[k], 0, spec), want = SK.remap(was.lv, map);
-    const ok = spec.v >= 2 && Math.abs(a.lv - want) < 1e-3 && a.lv > was.lv && a.last === map[was.last] && (was.cap == null || a.cap === map[was.cap]) && (was.quit == null || a.quit === map[was.quit])
+    const ok = spec.v >= 2 && Math.abs(a.lv - want) < 1e-3 && a.lv > was.lv && SK.pick(JSON.parse(JSON.stringify(a)), spec, was.day, () => 0.99).rung === map[Math.min(was.cap ?? 99, Math.max(was.last - 1, Math.min(Math.round(was.lv), was.last + SK.upTo(was.run ?? 0))))] && (was.cap == null || a.cap === map[was.cap]) && (was.quit == null || a.quit === map[was.quit])
       && a.v === spec.v && a.n === was.n && same(a.ys, was.ys) && same(SK.clean(JSON.parse(JSON.stringify(a)), 0, spec), a);
     const r = SK.pick(JSON.parse(JSON.stringify(a)), spec, was.day, rnd).rung;
     if (!ok || r < a.last - 1 || r > a.last + SK.upTo(a.run)) bad.push({ k, was, a, want, r });

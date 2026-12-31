@@ -88,8 +88,17 @@ export function clean(raw, start = 0, spec = null) {
     for (; at < to; at++) {
       const map = spec.OLD_TO_NEW?.[at];
       if (!Array.isArray(map) || !map.length) break; // (no table for it: left on the version it reached, review of #189 step 5)
+      // (the rung the older ladder's pick would deal next, without the explore: his level within a rung of his last game,
+      // or 1–3 above after clean fast games, the free fall, the cap; its new place is his first game here. His last rung
+      // is set so this ladder's pick deals exactly that, not his level and last rung mapped each on its own: an explore
+      // that went so-so (3.4 after rung 4) dealt new 8 where old 3 went to 6, the review of the step 6 fixes, 3. Only
+      // until his first game here, which sets it again; so it may be below 0)
+      let d = null;
+      if (known && a.last != null) { d = clamp(Math.round(a.lv), a.fall ? 0 : a.last - 1, a.last + upTo(a.run)); if (a.cap != null) d = Math.min(d, a.cap); d = clamp(d, 0, map.length - 1); }
       if (known) a.lv = clamp(+remap(a.lv, map).toFixed(3), 0, 99);
-      for (const k of ['last', 'cap', 'quit']) if (a[k] != null) a[k] = Math.round(remap(a[k], map));
+      for (const k of ['cap', 'quit']) if (a[k] != null) a[k] = Math.round(remap(a[k], map));
+      if (a.last != null && d == null) a.last = Math.round(remap(a.last, map));
+      else if (a.last != null) { const m = Math.round(remap(d, map)), r = Math.round(a.lv); a.last = r > m ? m - upTo(a.run) : r < m && !a.fall ? m + 1 : m; }
     }
   }
   if (at > 1) a.v = at; // (the version it is on now: this ladder's, the one it reached, or a newer copy's, kept as it is)
@@ -286,22 +295,27 @@ export function adapt(a, sig, spec) {
   if ((sig.random || sig.good === false || (sig.hints ?? 0) > 0 || sig.noUp || sig.helped) && e > a.lv) e = a.lv;
   if (e > a.lv) k *= DEF.upDamp; // (up slower than down: too hard costs a toddler more than too easy)
   if (sig.explore && y < 0) k *= 0.5; // (a peek one rung up that went badly costs little)
-  // (a game the screen made smaller than his rung (sig.cut: the jigsaw on a phone, turned or with the address bar in)
-  // never moves him down, unless it was a struggle even there; and the record is clamped by the ladder's own top, not
-  // the screen's: a turned phone wiped a rung-10 level to 4.49 for good, the review of step 6, A1)
-  if (sig.cut && how !== 'struggled' && e < a.lv) e = a.lv;
+  // (a game the screen made smaller than his rung (sig.cut: the jigsaw on a phone, turned or with the address bar in):
+  // one that went well says nothing of his level above it, so it never moves him down; one that went badly does (its
+  // target is below the rung it played); and the record is clamped by the ladder's own top, not the screen's: a turned
+  // phone wiped a rung-10 level to 4.49 for good, the review of step 6, A1. Nor does it set a cap (tired of a small
+  // puzzle; a cap at its rung dealt that small one on a big board for three days and dragged the level down), nor move
+  // the gallop, his sureness or his last scores: a trivially clean small game would arm the gallop and make the next
+  // full game count three times as much (the review of the step 6 fixes, 1, 2, 4)
+  const cut = !!sig.cut;
+  if (cut && y >= 0 && e < a.lv) e = a.lv;
   a.lv = clamp(a.lv + k * (e - a.lv), 0, (spec.max ?? spec.top) + 0.49);
-  if (w) a.sd = Math.max(DEF.sdMin, Math.sqrt(1 - k) * a.sd);
-  if (tired) { a.cap = sig.rung; a.capDay = a.day; } // (left tired: not longer than this for three days)
+  if (w && !cut) a.sd = Math.max(DEF.sdMin, Math.sqrt(1 - k) * a.sd);
+  if (tired && !cut) { a.cap = sig.rung; a.capDay = a.day; } // (left tired: not longer than this for three days)
   // (the gallop and the free fall, for the next pick; a game that says nothing leaves them. Two clean fast games in a row:
   // he is better than we thought, so the level listens again)
   if (how !== 'wrong' && how !== 'away') {
-    a.run = y >= CLEAN ? a.run + 1 : 0; // (y: never above 0 for a random game, one not played well, with a hint or noUp)
+    if (!cut) a.run = y >= CLEAN ? a.run + 1 : 0; // (y: never above 0 for a random game, one not played well, with a hint or noUp)
     a.fall = how === 'struggled' || (sig.hints ?? 0) >= FALL_HINTS;
-    if (a.run >= 2) a.sd = Math.max(a.sd, DEF.sd0);
+    if (a.run >= 2 && !cut) a.sd = Math.max(a.sd, DEF.sd0);
   }
   a.lv = +a.lv.toFixed(3); a.sd = +a.sd.toFixed(3); // (short in the save: review 1 A)
-  if (w) a.ys = [...a.ys, +y.toFixed(3)].slice(-5);
+  if (w && !cut) a.ys = [...a.ys, +y.toFixed(3)].slice(-5);
   a.n++;
   return { y, rated, how, star: !!sig.done && rated && sig.good !== false };
 }
