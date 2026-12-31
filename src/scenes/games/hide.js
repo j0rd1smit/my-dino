@@ -99,6 +99,7 @@ export class HideSeek {
     // the park's own view at once (the table's close-up would glide back for seconds: the spots are chosen for this view)
     G.world.resetZoom(); G.world.release();
     this._snapCam();
+    G.weather?.dropRainbow?.(); // (one out after a shower would stand behind the fence for up to 14 s while they hide: #232)
     // a whole hand on the park: the fingers after the first find nobody (#183: each one was a tap, and found hiders); heard
     // first, on the window, before the game hands the finger to tap()
     this.downs = []; this.palmUntil = 0;

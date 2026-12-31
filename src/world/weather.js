@@ -285,7 +285,9 @@ export class Weather {
     for (const a of G.actors) if (!a.busy && !a.asleep && !a.removed && Math.random() < 0.5) G.after(rand(0.2, 1.2), () => { if (!a.busy && !a.asleep && !a.removed) a.play('hop'); }, a);
     const own = G.decor.list.find((d) => d.id === 'rainbow'); // he has one standing there already: it sparkles
     if (own) { G.decor.poke(own); return; }
-    if (this.rainbow) return;
+    // (none while hide and seek is on: it stands behind the fence, where a hider may lie, for 14 s; the owner's play test
+    // of 31 Dec 2026 found a dinosaur all but hidden behind the rainbow decoration there)
+    if (this.rainbow || G.parkGame) return;
     const obj = makeDecor('rainbow');
     obj.position.set(0, 0, -(b.rz + 3.2));
     obj.scale.setScalar(0.01);
@@ -299,11 +301,16 @@ export class Weather {
     R.t += dt;
     const k = Math.min(1, R.t / 1.4) * Math.min(1, Math.max(0, (14 - R.t) / 1.5));
     R.obj.scale.setScalar(Math.max(0.01, k * k * (3 - 2 * k)));
-    if (R.t > 14 || this.game.night) {
-      this.game.scene.remove(R.obj);
-      R.obj.traverse((c) => { c.geometry?.dispose(); if (c.material && c.material.type === 'MeshBasicMaterial') c.material.dispose(); });
-      this.rainbow = null;
-    }
+    if (R.t > 14 || this.game.night) this.dropRainbow();
+  }
+
+  /** The rainbow after a shower goes at once (hide and seek begins: it stands behind the fence, where a hider may lie). */
+  dropRainbow() {
+    const R = this.rainbow;
+    if (!R) return;
+    this.game.scene.remove(R.obj);
+    R.obj.traverse((c) => { c.geometry?.dispose(); if (c.material && c.material.type === 'MeshBasicMaterial') c.material.dispose(); });
+    this.rainbow = null;
   }
 
   // ------------------------------------------------------------------ puddles

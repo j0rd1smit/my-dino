@@ -258,7 +258,12 @@ placement has a little chance in it, so a round may get one more or one fewer.) 
    for that dinosaur; the game tries the 6 spots that suit its size best (a little one prefers near ones) and takes the
    one closest to the aim.
 - **Measured**: the dinosaur drawn white, everything else black (then everything else away) into a 256-px-wide target,
-  pixels counted (`measure()`): share = visible / visible-when-alone, both **where it lies now** (until 29 Dec every
+  pixels counted (`measure()`). "Everything else" is what the eye cannot see through (`seeThrough`, shared with the node
+  tests' software pixels): at least three quarters opaque, drawn with depth, not a glow. It was 0.95 until the owner's
+  play test of 31 Dec 2026, and the rainbow decoration's bands (0.9, nearly 7 m wide, 3.2 m behind the back fence) were
+  glass: on rung 0 a dinosaur behind a bush beyond the fence lay all but hidden behind them (3 px) while the game
+  measured a third of it showing (`hide.test.mjs` part 16). The weather's own rainbow does not come out while hide and
+  seek is on (it would stand there 14 s). Share = visible / visible-when-alone, both **where it lies now** (until 29 Dec every
   slide was divided by its size at the first one: a brachiosaurus slid along showed up to 1.4 × the measured share).
   About 7 ms a draw in software WebGL; a hider costs about 15 draws, done behind the dark. Its peek is tried at each
   spot that could win (`_peekFit`: up to 3 heights, each a swing of 16 posed boxes, `bodyBox`, ~0.4 ms each): 18–93

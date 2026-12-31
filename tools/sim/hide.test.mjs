@@ -16,7 +16,7 @@ hushConsole();
 // (the games lab is loaded before any game: tools/sim/harness.mjs, and tools/sim/same-park.test.mjs for why)
 const M = await useSoftPixels();
 // (the game's own rungs: the share of a hider that shows; the least share of the screen a hider shows; the picture less its edges)
-const { SHOW, PX_MIN, INNER } = await import('../../src/scenes/games/hide-spots.js');
+const { SHOW, PX_MIN, INNER, RUNGS: RUNGS_ } = await import('../../src/scenes/games/hide-spots.js');
 // SEED=k plays every park k seeds further on (the 10-seed proof: notes/testing.md); PART=2,5 runs only those parts.
 // @seeds-by-offset: with SEEDS=10 (the nightly) tools/sim/run.mjs runs this file again at SEED=10, 20 and 30.
 const BASE = +(process.env.SEED ?? 0), ON = (k) => !process.env.PART || process.env.PART.split(',').includes(String(k));
@@ -1477,4 +1477,56 @@ if (ON(15)) {
   const nS = S.missed.length, nK = K.wrong.length; S.missed = S.missed.slice(0, 4); K.wrong = K.wrong.slice(0, 4);
   check('hide and seek: under the ✕ is the box\'s outline on the screen, not one corner: swept round that corner on a phone with the full-screen button, every pose that reaches it with no single corner there is covered where a hider is put, and the peek\'s own check says under exactly when a box it measured reaches there',
     ok && !!xp && S.noCorner > 0 && nS === 0 && K.calls > 50 && K.noCorner > 0 && nK === 0, { ok, S: { ...S, nMissed: nS }, K: { ...K, nWrong: nK } });
+}
+
+// ------------------------------------------------------------------ 16. the rainbow is cover
+// The owner's play test of 31 Dec 2026: on the easiest rung a dinosaur lay behind a bush beyond the back fence with the
+// rainbow decoration in front of it, all but hidden, while the game measured a third of it showing: its bands (0.9
+// opaque, nearly 7 m wide) counted as glass (hide-spots.js seeThrough). Two parks where that happened (the rung-0 rounds
+// put a Stegosaurus there that showed 3 and 6 px with the bands drawn): every hider shows its rung's share with the
+// bands made fully solid, as the eye sees them. And the weather's own rainbow, which stands there for 14 s after a
+// shower, does not come out while hide and seek is on (it does once the game is over).
+if (ON(16)) {
+  const rows = [];
+  for (const seed of [5, 6]) {
+    const H = await park({ seed: seed + BASE, scenario: 'everything' }), { G } = H;
+    G.decor.add('rainbow');
+    setRung(G, 0);
+    let outBefore = null; // (one weather rainbow out as the game begins: it goes)
+    if (seed === 5) { const own = G.decor.list.find((d) => d.id === 'rainbow'); G.decor.list.splice(G.decor.list.indexOf(own), 1); G.weather._sunshine(); G.decor.list.push(own); outBefore = !!G.weather.rainbow; }
+    const ok = !!(await start(H)), g = P(G), bands = [];
+    for (const d of G.decor.list) if (d.id === 'rainbow') d.obj.traverse((o) => { if (o.isMesh && o.material.transparent) bands.push(o.material); }); // (its six bands; its clouds are solid)
+    const r = { seed, ok, bands: bands.length, hiders: [], outBefore, goneAtStart: outBefore ? !G.weather.rainbow : null };
+    for (const h of g?.hiders ?? []) {
+      for (const m of bands) m.transparent = false; // (drawn as the eye sees it: not something to see through)
+      const m = M.measure(G, h.a.model.group);
+      for (const b of bands) b.transparent = true;
+      r.hiders.push({ id: h.a.data.id, spot: h.spot?.kind, z: +h.a.pos.z.toFixed(1), f: +(m.vis / Math.max(1, m.total)).toFixed(2), px: m.vis });
+    }
+    // (the decoration put away first: with one standing, the weather only makes it sparkle)
+    G.decor.list.filter((d) => d.id === 'rainbow').forEach((d) => G.decor._goHome(d));
+    const own = G.decor.list.some((d) => d.id === 'rainbow');
+    let duringGame = 'no game';
+    if (g) { G.weather._sunshine(); duringGame = !!G.weather.rainbow; }
+    g?.leave(true); H.step(0.5);
+    G.weather._sunshine(); r.weather = { own, duringGame, after: !!G.weather.rainbow, parkGame: !!G.parkGame };
+    rows.push(r);
+  }
+  // (and no decoration has a big part that looks solid to the eye yet counts as glass: drawn with depth, between 0.4
+  // opaque and the rule's line; a new one like the rainbow would hide hiders again. The snowglobe's dome, 0.16 and
+  // without depth, is glass; the lighthouse's beam adds light)
+  const { makeDecor, DECOR_IDS } = await import('../../src/world/decor.js'), { SOLID, seeThrough } = await import('../../src/scenes/games/hide-spots.js');
+  const glassy = [], sz = new THREE.Vector3();
+  for (const id of DECOR_IDS) makeDecor(id).traverse((o) => {
+    if (!o.isMesh) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!seeThrough(m) || m.depthWrite === false || m.blending === THREE.AdditiveBlending || (m.opacity ?? 1) < 0.4) return;
+    new THREE.Box3().setFromObject(o).getSize(sz);
+    if (Math.max(sz.x, sz.y, sz.z) > 0.5) glassy.push({ id, opacity: m.opacity, size: +Math.max(sz.x, sz.y, sz.z).toFixed(2) });
+  });
+  rows.push({ glassy, SOLID });
+  const least = 0.6 * RUNGS_[0].show;
+  check(`hide and seek: the rainbow decoration is cover, not glass: on the easiest rung, with its bands drawn as the eye sees them, every hider still shows at least ${least.toFixed(2)} of itself (owner's play test, 31 Dec 2026); no weather rainbow comes out while the game is on (one does after) and one that is out goes when it begins; no decoration has a big part that looks solid yet counts as glass`,
+    rows.length === 3 && rows.slice(0, 2).every((r) => r.ok && r.bands === 6 && r.hiders.length >= 3 && r.hiders.every((h) => h.f >= least) && r.weather.own === false && r.weather.duringGame === false && r.weather.after === true)
+      && rows[0].outBefore === true && rows[0].goneAtStart === true && rows[2].glassy.length === 0, rows);
 }

@@ -6,6 +6,7 @@
 // kept. The answer has the render's shape { vis, total, px, near, nearAll }. Not the GPU's exact pixels (no clipping at
 // the near plane, pixel centres only), but the same for the same seed: the browser keeps the checks of real pixels.
 import * as THREE from '../../src/three.js';
+import { seeThrough } from '../../src/scenes/games/hide-spots.js';
 
 const M4 = new THREE.Matrix4(), VP = new THREE.Matrix4(), v = new THREE.Vector3(), iM = new THREE.Matrix4();
 
@@ -15,7 +16,7 @@ function drawn(S) {
   S.traverseVisible((o) => {
     if (!o.isMesh || !o.geometry?.attributes?.position) return;
     const m = Array.isArray(o.material) ? o.material[0] : o.material;
-    if (!m || (m.transparent && (m.opacity ?? 1) < 0.95) || m.depthWrite === false || m.blending === THREE.AdditiveBlending) return;
+    if (seeThrough(m)) return; // (the game's own rule: hide-spots.js)
     out.push(o);
   });
   return out;

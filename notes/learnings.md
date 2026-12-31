@@ -3498,3 +3498,10 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   the full-screen button on a phone). A node sweep over positions and turns found 34 such poses that the corner rule
   missed (`hide.test.mjs` part 8). A step that passes alone and fails in the full run is often a real rule caught at an
   unlucky angle, not noise.
+- **"What counts as cover" is a claim about the eye, and a threshold in code is easy to forget.** Hide and seek's measure
+  left out every mesh under 0.95 opacity, meant for glows and rings. The rainbow decoration's bands are 0.9: to the eye
+  solid, to the measure glass, and on the easiest rung a dinosaur lay all but hidden behind them (the owner's play test,
+  31 Dec 2026). No test saw it: the node tests drew by a copy of the same rule, so they agreed with the game, and no
+  test park had the rainbow standing. Now one function (`hide-spots.js seeThrough`) serves both, and a test draws the
+  suspect thing as the eye sees it (made fully solid) and measures again. When a test copies the rule it checks, it
+  can only find the game's slips, not the rule's.

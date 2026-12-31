@@ -279,6 +279,15 @@ export function propSpots(G, taken, n, rnd = Math.random, back = false, more = f
 // ---------------------------------------------------------------------------------------------------------- measuring
 const _M = { rt: null, buf: null, black: null, white: null };
 /**
+ * Does `m` (a mesh's material) let the eye see what is behind it? Only what is mostly see-through: under three quarters
+ * opaque, drawn without depth (a glow, a ring on the ground) or added on light. The rest hides what is behind it as the
+ * eye sees it. (It said "under 0.95" until the owner's play test of 31 Dec 2026: the rainbow's bands, 0.9 and nearly 7 m
+ * wide behind the back fence, counted as glass, and on the easiest rung a dinosaur behind a bush beyond the fence lay
+ * all but hidden behind them while the game measured a third of it showing.) The node tests draw by the same rule.
+ */
+export const SOLID = 0.75;
+export const seeThrough = (m) => !m || (m.transparent && (m.opacity ?? 1) < SOLID) || m.depthWrite === false || m.blending === THREE.AdditiveBlending;
+/**
  * How much of `target` (an Object3D: a dinosaur's model group) the park's camera sees: { vis, total } pixels at a small
  * size (w wide), counted with the target drawn white and everything else black (then: everything else away).
  * probe (optional, { x, y, r }: a point in the picture's own units, -1 … 1, and a radius in the small picture's pixels):
@@ -312,7 +321,7 @@ function gpuMeasure(G, target, w = 256, probe = null, mask = null) {
       saved.push([o, o.material, o.visible]);
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       if (own.has(o)) o.material = _M.white;
-      else if (!m || (m.transparent && (m.opacity ?? 1) < 0.95) || m.depthWrite === false || m.blending === THREE.AdditiveBlending) o.visible = false;
+      else if (seeThrough(m)) o.visible = false;
       else o.material = _M.black;
     } else if (o.isPoints || o.isSprite || o.isLine) { saved.push([o, null, o.visible]); o.visible = false; }
   });
