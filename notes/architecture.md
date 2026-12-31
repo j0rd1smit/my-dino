@@ -392,7 +392,10 @@ new file to `CORE` in `sw.js`.
 - CI (`.github/workflows/deploy.yml`, December 2026 review): `test` (check + quick smoke,
   a newer push cancels it) → `deploy` (one at a time, never cancelled); notes-only pushes do
   not run; `full` = the whole `npm test`, nightly when main changed, or `workflow_dispatch`
-  with `full`. The repository is public, so standard runners cost no Actions minutes.
+  with `full` (and `seeds`, the node step's parks, 5 by default: #227). By hand:
+  `gh api -X POST repos/j0rd1smit/my-dino/actions/workflows/454193431/dispatches -f ref=main -F 'inputs[full]=true' -f 'inputs[seeds]=10'`
+  (`seeds` as text, `-f`: a number sent with `-F` is refused with 422). The repository is public, so standard runners
+  cost no Actions minutes.
 - `node tools/play.mjs '/?autostart=1&q=1&nosw=1&fast=4' outdir 1180 820 wait:3000 tap:0.5,0.5 shot:a …`
   for scripted sessions with screenshots (see the header of the file for the step list).
 - Test flags (`src/engine/testflags.js`, #60; nothing changes without them; **a dev build only**: every reader of the
