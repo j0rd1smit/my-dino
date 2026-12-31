@@ -3,8 +3,9 @@
 // src/dino/skill.js `ending` and `playedWell`. Spot the difference (a game alone), copy the song (its own "played well"),
 // tic-tac-toe and memory (the turn games' ladder, dino/ladder.js `hold`). Who is it's act-out under the pause rule
 // is in whois-rules.test.mjs, hide and seek's in hide.test.mjs, the pure cases in tools/skill-sim.mjs.
-//   node --import ./tools/sim/register.mjs tools/sim/level-rule.test.mjs      (SEEDS=10: ten parks a case; V=1: every row;
-//   ONLY=ended,pause,friend,spot,quit,slip,song,turns,memory: those sections)
+//   node --import ./tools/sim/register.mjs tools/sim/level-rule.test.mjs      (SEEDS=5: five deals a case; V=1: every row;
+//   ONLY=ended,pause,friend,spot,quit,slip,song,turns,memory: those sections; FRESH=1: a new park for every case, as
+//   before #226, to compare: labTable)
 import { makeGame, hushConsole, seeds } from './lib-story.mjs';
 import { check } from './t.mjs';
 hushConsole();
@@ -12,9 +13,11 @@ const PARAMS = 'try=games&calm=weather,games&still=0';
 const SEEDS = seeds();
 const r2 = (x) => (x == null ? x : +(+x).toFixed(2));
 const show = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
-const on = (k) => !process.env.ONLY || process.env.ONLY.split(',').includes(k);
+let part = null; // (the section whose cases are playing: its cases share a park, labTable)
+const on = (k) => { part = k; return !process.env.ONLY || process.env.ONLY.split(',').includes(k); };
 // (the game's own skill.js, the same module the pages load: today's day number for a record saved today)
 const SK = await import(new URL('../../src/dino/skill.js', import.meta.url).href);
+let SAVE = null; // (engine/save.js, loaded after the first park: its imports read the test slot from the page's address once)
 
 /**
  * Node draws no pixels: a dinosaur's picture comes out blank, so the icons never keep it and build its model again, twice,
@@ -23,22 +26,55 @@ const SK = await import(new URL('../../src/dino/skill.js', import.meta.url).href
  */
 const blankPics = (G) => { G.icons.dino = () => { const c = document.createElement('canvas'); c.width = c.height = G.icons.size; return c; }; };
 
-/** The lab's park, quiet, the table open with the T. rex at its menu. lv: save.games.lv before it opens. */
-let last = null; // (the game before: every case here is done with it when the next one opens; see harness.mjs close)
+/** The table at its menu with the T. rex (opened again after the ✕ closed it); false: it cannot open (the night). */
+async function atMenu(H) {
+  const { G } = H, T = G.table, rex = G.actors.find((a) => a.data.id === 1);
+  if (G.mode !== 'table' && !G.openTable(rex, 'park')) return false;
+  if (T.kind) T.showMenu(); // (a game still on: put away, as a new park has none)
+  return T.actor === rex && H.untilAsync(() => T.root?.dataset.phase === 'menu' && ['spotdiff', 'song'].every((k) => T.state.all.includes(k)), 20);
+}
+/** The dice of a case: mulberry32 (the harness's kind) on a number from its part, seed and place in that part. */
+const dice = (key) => {
+  let a = 2166136261; for (const c of key) a = Math.imul(a ^ c.charCodeAt(0), 16777619) >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+};
+
+/**
+ * The lab's park, quiet, the table open with the T. rex at its menu. lv: save.games.lv as the park loads it.
+ * One park a section (#226): making and opening one was most of this file's time (about 0.3 s, for some 400 cases at the
+ * nightly's 5 seeds), and a case is one game at the table. Each case still starts as on a park of its own: the table at
+ * its menu, the save's game records as that park had them (with the case's `lv`, read by the save's own cleaner as a
+ * load reads it), the first-time hands learned, nothing on the table from the case before (its signals, its result, a
+ * prize, the palm), and the table's own dice, from the case's section, seed and number there: the seed is the deal (the
+ * painting, the tunes, the cards, the dinosaur's moves), and a case deals the same game whatever ran before it. The
+ * park around the table is the first case's seed's, and goes on with its own dice. (Checked on 31 Dec 2026: four games
+ * and half a minute played on every park before its first case, and FRESH=1, a park of its own for every case made with
+ * its seed: the same rows but for memory's seconds rounded the other way, 48.15 s and 29.55 s, whole frames, a hair either
+ * side of the tie on a later clock.) After the night (it closes the table) the next case makes a park.
+ */
+let park = null; const cases = {};
 async function labTable(seed, { lv = null, w = 1180, h = 820 } = {}) {
-  await last?.close();
-  const H = last = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS, edit: lv ? (s) => { s.games = { ...(s.games ?? {}), lv }; } : null });
-  const { G } = H;
-  blankPics(G);
-  G._checkMeter = () => {}; G.wishes.off = true; G.together.off = true;
-  for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
-  if (G.learning) G.learning.nextAt = 1e9;
-  H.settle();
-  if (!G.openTable(G.actors.find((a) => a.data.id === 1), 'park')) return null;
-  const T = G.table;
-  if (!(await H.untilAsync(() => T.root?.dataset.phase === 'menu' && T.actor?.data.id === 1 && ['spotdiff', 'song'].every((k) => T.state.all.includes(k)), 20))) return null;
-  G.save.learn ??= {}; G.save.learn.spot = 9; G.save.learn.song = 9; G.save.learn.card = 9; G.save.learn.square = 9; // (no first-time hands here)
-  T.palmUntil = 0;
+  const key = `${part} ${w}x${h}`;
+  if (park && (park.key !== key || process.env.FRESH || !(await atMenu(park.H)))) { await park.H.close(); park = null; } // (harness.mjs close)
+  if (!park) {
+    const H = await makeGame({ scenario: 'games', seed, w, h, params: PARAMS });
+    SAVE ??= await import(new URL('../../src/engine/save.js', import.meta.url).href);
+    const { G } = H;
+    blankPics(G);
+    G._checkMeter = () => {}; G.wishes.off = true; G.together.off = true;
+    for (const x of [...G.wishes.list]) G.wishes._end(x, false, true);
+    if (G.learning) G.learning.nextAt = 1e9;
+    H.settle();
+    if (!(await atMenu(H))) { await H.close(); return null; }
+    park = { key, H, save: JSON.stringify(G.save) }; // (as a new park is at its menu, before any case)
+  }
+  const { H } = park, { G } = H, T = G.table, s0 = JSON.parse(park.save);
+  if (lv) s0.games = { ...(s0.games ?? {}), lv };
+  const s = SAVE.sanitize(SAVE.migrate(s0));
+  G.save.games = s.games ?? {}; G.save.learn = { ...s.learn, spot: 9, song: 9, card: 9, square: 9 }; // (no first-time hands here)
+  T.palmUntil = 0; T.prized = null; T.prize = null; T.lastSig = null; T.last = null;
+  const n = cases[`${part} ${seed}`] = (cases[`${part} ${seed}`] ?? 0) + 1;
+  T.rnd = dice(`${part} ${seed} ${n}`); // (the table's own: its deals and its moves; the park goes on with its own)
   return { ...H, T };
 }
 const sure = (r) => ({ lv: r, sd: 0.5, last: r, ys: [], n: 9 });
@@ -104,7 +140,7 @@ if (on('ended')) {
       rows.bored.push({ seed, ok: s?.how === 'bored' && s.right === 2 && !s.struggle && s.hints === 0 && lv.lv === lv0.lv && lv.sd === lv0.sd, how: s?.how, t: s?.t, struggle: s?.struggle, hints: s?.hints, lv0: lv0.lv, lv: lv?.lv });
     } else rows.bored.push({ seed, ok: false, missing: 'game' });
     // called away: one found, then nobody touches it until it is put away (the nudges and the friend's step meanwhile
-    // were for nobody: no hints); and the night in the middle of a game
+    // were for nobody: no hints); and the night in the middle of a game (last: it closes the table, labTable)
     H = await spot(seed, 3);
     if (H) {
       const lv0 = { ...lvOf(H.G, 'spotdiff') };
@@ -113,14 +149,6 @@ if (on('ended')) {
       const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
       rows.sweep.push({ seed, ok: s?.left === 'sweep' && s.how === 'away' && s.hints === 0 && lv.lv === lv0.lv, how: s?.how, left: s?.left, hints: s?.hints, helped: s?.helped, lv0: lv0.lv, lv: lv?.lv });
     } else rows.sweep.push({ seed, ok: false, missing: 'game' });
-    H = await spot(seed, 3);
-    if (H) {
-      const lv0 = { ...lvOf(H.G, 'spotdiff') };
-      H.step(3); at(H, 0, ...free(H.T)); H.step(3); at(H, 0, ...free(H.T, 3)); H.step(3); at(H, 0, ...free(H.T, 6)); H.step(8); // (three puffs: stuck, as far as the rule can see)
-      H.G.setNight(true); H.step(0.2);
-      const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
-      rows.night.push({ seed, ok: s?.left === 'night' && s.how === 'away' && lv.lv === lv0.lv, how: s?.how, left: s?.left, lv0: lv0.lv, lv: lv?.lv });
-    } else rows.night.push({ seed, ok: false, missing: 'game' });
     // bored, a pause he never came back from: two found, then 25 s untouched (the nudge came at 20 s and its pause counts at
     // rung 3), then the ✕: the nudge was for nobody, so he was not stuck (the review of #216, T5): his level stays
     H = await spot(seed, 3);
@@ -185,6 +213,14 @@ if (on('ended')) {
       const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
       rows.hinted.push({ seed, ok: s?.how === 'struggled' && !s.struggle && s.right === 2 && s.hints === 1 && s.active >= 60 && lv.lv < lv0.lv - 0.1, how: s?.how, struggle: s?.struggle, right: s?.right, hints: s?.hints, active: s?.active, lv0: lv0.lv, lv: lv?.lv });
     } else rows.hinted.push({ seed, ok: false, missing: 'game' });
+    H = await spot(seed, 3);
+    if (H) {
+      const lv0 = { ...lvOf(H.G, 'spotdiff') };
+      H.step(3); at(H, 0, ...free(H.T)); H.step(3); at(H, 0, ...free(H.T, 3)); H.step(3); at(H, 0, ...free(H.T, 6)); H.step(8); // (three puffs: stuck, as far as the rule can see)
+      H.G.setNight(true); H.step(0.2);
+      const s = H.T.lastSig, lv = lvOf(H.G, 'spotdiff');
+      rows.night.push({ seed, ok: s?.left === 'night' && s.how === 'away' && lv.lv === lv0.lv, how: s?.how, left: s?.left, lv0: lv0.lv, lv: lv?.lv });
+    } else rows.night.push({ seed, ok: false, missing: 'game' });
   }
   check('how a game ended (#216): the wrong game (a puff and the ✕ within a few seconds): his level stays', rows.wrong.every((r) => r.ok), show(rows.wrong));
   check('how a game ended (#216): bored (two found, not stuck, then the ✕): his level stays (it was not too hard)', rows.bored.every((r) => r.ok), show(rows.bored));
@@ -419,7 +455,7 @@ if (on('quit')) {
   for (const seed of SEEDS) {
     const rec = { lv: 5.4, sd: 0.5, last: 5, ys: [], n: 9, v: SPOT_V }, lvs = [], hows = [], ts = [];
     for (let k = 0; k < 3; k++) {
-      const H = await spot(seed + 10 * k, null, rec);
+      const H = await spot(seed, null, rec); // (the next game on the same park, with dice of its own: another painting, labTable)
       if (!H) break;
       H.step(6); findOne(H);
       for (let j = 0; j <= k % 2; j++) { H.step(4); at(H, 0, ...free(H.T, j)); }
@@ -481,7 +517,7 @@ if (on('quit')) {
     let rec = { ...sure(5), ...(odd ? { day: odd === 'yday' ? day - 1 : day, quit: { 5: 5, 4: 4, yday: 5, true: true }[odd] ?? odd } : {}) };
     const hows = [], quits = [], lvs = [r2(rec.lv)];
     for (const [k, g] of games.split(',').entries()) {
-      const H = await spot(seed + 10 * k, null, rec);
+      const H = await spot(seed, null, rec); // (the next game on the same park, with dice of its own: another painting, labTable)
       if (!H) break;
       ({ well, clean, wrong, away })[g](H);
       const s = H.T.lastSig;
@@ -562,7 +598,8 @@ if (on('slip')) {
         row({ seed, how: 'one tap', got: s?.how, t: s?.t, acts: s?.acts, lv0: lv0.lv, lv: lv?.lv }, [s?.acts === 1, s?.err === 1, s?.t >= 10, s?.quit], s.how === 'wrong' && lv.lv === lv0.lv);
       }
     }
-    // copy the song
+  }
+  for (const seed of SEEDS) { // (the song on a phone: its own park, labTable)
     const stone = (H, i) => { const e = H.T.root.querySelector(`.sstone[data-i="${i}"]`); if (e) press(H, e); return !!e; };
     const his = (H) => H.until(() => H.T.g?.phase === 'his' && !H.T.busy, 30);
     const copy = (H) => { his(H); for (const i of [...H.T.g.tune]) { H.step(2.5); stone(H, i); } H.step(0.2); };
@@ -592,7 +629,7 @@ if (on('slip')) {
       // (the kind end is a struggle (the review of #189 step 6): his level goes down and the next game would come a rung
       // lower; the claim here is its quit sign, so the next game is put at the same rung, his record otherwise as it was)
       const kLv = rec.lv; Object.assign(rec, { lv: k?.rung, last: k?.rung, fall: false, ys: [] });
-      H = await song(seed + 10, rec);
+      H = await song(seed, rec); // (with dice of its own: labTable)
       if (!H) { rows.push({ seed, how: 'kind', ok: false, missing: 'table' }); continue; }
       copy(H); copy(H); miss(H); H.step(2); H.G.hud.xPress();
       const s = H.T.lastSig, lv = lvOf(H.G, 'song').lv;
@@ -644,10 +681,10 @@ if (on('turns')) {
     // memory while behind (a pair down: its result is a loss, so a rule that let these count would step the staircase
     // down): the ✕ a few seconds in (the wrong game); put away untouched by the sweep (the friend's step turned a pair with
     // him meanwhile: not his); the night a few cards in (called away). The game is counted as left, who starts turns, the
-    // staircase does not move (#216; the review's T2)
-    for (const how of ['wrong', 'sweep', 'night']) {
+    // staircase does not move (#216; the review's T2). (The night last: it closes the table, labTable)
+    const behind = async (how) => {
       const H = await labTable(seed);
-      if (!H) { rows.push({ seed, how, ok: false, missing: 'table' }); continue; }
+      if (!H) { rows.push({ seed, how, ok: false, missing: 'table' }); return; }
       const { G, T } = H;
       lift(G, 'memory');
       T.start('memory');
@@ -661,7 +698,8 @@ if (on('turns')) {
       }
       const s = T.lastSig, m = G.save.games.memory, want = { wrong: 'wrong', sweep: 'away', night: 'away' }[how];
       rows.push({ seed, how, ok: s?.how === want && s.behind && still(m, m0) && m.lost === m0.lost && m.left === m0.left + 1 && m.childFirst === !m0.childFirst, sig: s?.how, left: s?.left, behind: s?.behind, lo0: m0.lo, lo: m.lo, lost0: m0.lost, lost: m.lost });
-    }
+    };
+    await behind('wrong'); await behind('sweep');
     // the friend's step: tic-tac-toe untouched until it sets his mark (80 s), then he plays on to the end: the result
     // counts (won, lost or tied), who starts turns, his level does not move (not stuck: a minute untouched is not a try)
     {
@@ -733,6 +771,7 @@ if (on('turns')) {
       const s = T.lastSig, paid = G.save.games.stars === 2;
       rows.push({ seed, how, ok: s?.done && (how === 'mash' ? s.random && !paid : !s.random && paid), random: s?.random, why: s?.why, paid });
     }
+    await behind('night');
   }
   check('the turn games (#216, #211, #219): memory left behind a pair within a few seconds (the wrong game), put away by the sweep or the night while behind (called away), tic-tac-toe finished with the friend\'s step: the game is counted, who starts turns, but the staircase does not move; one he was stuck in before the step: won, it holds (never up), lost, a loss; one tapped at random: won, it holds (never up), lost, a loss',
     rows.filter((r) => r.how !== 'mash' && r.how !== 'calm').every((r) => r.ok), show(rows.filter((r) => r.how !== 'mash' && r.how !== 'calm')));
