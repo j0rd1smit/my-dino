@@ -3456,3 +3456,10 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   anywhere in ±0.4 of the park; on a phone held sideways part of that is under the buttons or off the screen, and in one
   full run in a few no point on it took the finger (#225). Put it down by a screen point on the open grass, as a finger
   does, and log where it lay when a step finds nothing.
+- **A level read from outside goes through the game's own reader.** The grown-ups page and the scenarios' pickers (#228,
+  #229) read and set the games' levels from `src/scenes/games/levels.js`, never `rec.lv` directly: a record of an older
+  ladder (most of the nephew's, the day the ladders grew) means another rung until `skill.js clean` maps it, and a level
+  set with the old record's last rung or cap left in it is not the rung the next game deals (the first version kept them
+  and its check, starting from empty records, passed anyway: start a "set" check from a record with a history).
+- **The node harness has no test slot.** `Game.labOn()` is false there whatever the save says (engine/slot.js reads the
+  address once): a check of what the lab shows sets `G.labOn` itself and says so.
