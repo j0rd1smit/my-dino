@@ -326,12 +326,18 @@ export default {
   result: (T) => (T.g?.done ? 1 : null),
 
   /**
+   * Every frame. His turn (the tune has played, until his copy is right or a note wrong): every stone breathes, as
+   * memory's cards and connect four's columns do (owner, 1 Jan 2027, #235: "now you", without words); all of them, never
+   * only the right one (that is the idle hint's glow); a stone that is lit, glows or wiggles shows that instead (CSS).
    * The first tunes show how (#195, #196): at his turn, until he has copied two tunes (the coach's 'song'), the pointing
    * hand taps the first stone of the tune, at once and then now and again (the coach's gaps), until he taps a stone.
    */
   tick(T) {
     const g = T.g, C = T.game.coach;
-    if (!C || !g || g.phase !== 'his' || T.busy || g.pos > 0 || C.learned('song')) return;
+    if (!g?.stones) return;
+    const on = g.phase === 'his' && !T.busy;
+    if (on !== !!g.breathe) { g.breathe = on; for (const s of g.stones) s.classList.toggle('breathe', on); }
+    if (!C || g.phase !== 'his' || T.busy || g.pos > 0 || C.learned('song')) return;
     C._want('song', { key: `song:${g.id}:${g.playN}`, at: { el: g.stones[g.tune[0]], dy: 0.5 }, ...HAND, when: () => T.g === g && g.phase === 'his' && !T.busy && g.pos === 0 });
   },
 
@@ -384,6 +390,7 @@ export default {
 .gtable .g-song .sstone.ready { animation: sready .4s ease-out; }
 @keyframes sready { 0% { box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 40%), 0 0 0 0 #fff0; } 40% { box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 40%), 0 0 0 9px #fffe; } 100% { box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 40%), 0 0 0 16px #fff0; } }
 .gtable .g-song .sstone.first { filter: brightness(1.15); box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 40%), 0 0 0 6px #fffc, 0 0 30px 10px var(--c); }
+.gtable .g-song .sstone.breathe:not(.lit):not(.hint):not(.wiggle):not(.miss):not(.first):not(.ready) { animation: gbreathe 2.2s ease-in-out infinite; } /* (his turn: every stone, #235) */
 .gtable .g-song .sstone.hint { animation: shint 1s ease-in-out infinite alternate; }
 @keyframes shint { from { box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 40%), 0 0 0 0 #fff0; } to { box-shadow: 0 7px 0 color-mix(in srgb, var(--c), #000 40%), 0 0 0 10px #fffc, 0 0 40px 18px var(--c); } }
 .gtable .g-song .sstone.wiggle { animation: gnope .45s ease-in-out; }

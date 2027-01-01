@@ -22,6 +22,11 @@ brainstorms `pt2/emotions.md` §2 and `pt2/skill.md` §2.4 and §3.1).
   pick"): the table's one shared row (`T.progress`), one dot a note of the tune. While the stones sing, each dot fills in
   the colour of its stone (he sees the length before his turn); at his turn they empty and the first breathes; each tap
   fills the next one in the colour of the stone he picked (right or wrong). The row grows a dot with each tune.
+- **His turn, seen** (#235, owner, 1 Jan 2027): from the end of the tune until his copy is right or a note is wrong,
+  **every stone breathes** (the gentle brightening of memory's cards and connect four's columns: `tick`, class
+  `breathe`). All of them, never only the right one (that would give the answer away: the idle hint's glow is for that);
+  a stone that is lit, glows, wiggles or dims shows that instead (CSS). None while the stones sing, after a wrong note
+  ("listen!" and the replay) or while the dinosaur cheers. Checked in `tools/sim/song-table.test.mjs` ("his turn, seen").
 - **The first tunes show how** (#195, the play-test-3 review G1: no "now you"): until he has copied two tunes (the coach's
   skill `song`, `save.learn.song`, as who is it's dig), his turn opens with the pointing hand tapping the first stone of
   the tune (at once, then 5, 8, 12, 16 s after the last show while he waits; `ui/coach.js` SKILLS). It goes when he taps

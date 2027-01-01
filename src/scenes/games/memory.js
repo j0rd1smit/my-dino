@@ -33,7 +33,8 @@ const SHOW_MISS = 1.6, SHOW_DINO_MISS = 2.0, SHOW_PAIR = 1.1; // seconds two tur
 // from rung 2 the again sign, and it plays on AGAIN_WAIT s later (his turn is open at once). The lesson's sign is longer.
 const SWAP_WAIT = 0.9, AGAIN_WAIT = 1.0;
 const RULE_SEEN = 1.2; // s: the rule sign up this long counts as seen (not shown again while the rule stays the same)
-const RULE_HOLD = 2.5; // s: the rule sign at a game's start (0.2 s in, 2.2 s on the board): its first move (its footprint) waits for it to go
+const RULE_HOLD = 2.8; // s: the rule sign at a game's start (RULE_IN s in, 2.2 s on the board): its first move (its footprint) waits for it to go
+const RULE_IN = 0.5; // s: the rule sign comes once the ring from the board's middle has landed on whoever begins (table.js _fly, #235)
 const MAX_CARD = 140; // px: a desktop does not get a blown-up phone
 // seconds its end shows at least (the winner's side, his pile counted out loud) before the menu, and longer while his
 // pairs are counted (the table's END_T: the other games against the dinosaur show END_T − 1)
@@ -273,7 +274,7 @@ const M = {
     if (!demo && T.lastRule !== rule) {
       g.ruleUntil = T.game.time + RULE_HOLD;
       // (seen once it stayed up RULE_SEEN s: a child who taps at once, or leaves, gets it again next game; the review)
-      T.after(0.2, () => { if (T.g === g && !g.up.length && !g.gone.some(Boolean)) { T.rule(rule); T.after(RULE_SEEN, () => { if (T.g === g && T.root?.querySelector('.grule')) T.lastRule = rule; }); } });
+      T.after(RULE_IN, () => { if (T.g === g && !g.up.length && !g.gone.some(Boolean)) { T.rule(rule); T.after(RULE_SEEN, () => { if (T.g === g && T.root?.querySelector('.grule')) T.lastRule = rule; }); } });
     }
     return g;
   },

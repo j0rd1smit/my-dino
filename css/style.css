@@ -652,9 +652,9 @@ svg { width: 100%; height: 100%; display: block; }
 /* whose turn, at a glance (owner, 31 Dec 2026): the other's badge sits back, smaller and faded; when the turn passes, a
    white ring flies from one badge to the other (table.js _fly); still once it is there */
 .gtable[data-turn="0"] .gside.it .who, .gtable[data-turn="1"] .gside.me .who { opacity: .45; transform: scale(.78); }
-.gfly { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; box-shadow: 0 0 0 6px #fff, 0 0 20px 6px #ffffffcc; pointer-events: none; z-index: 5;
+.gfly, .gstart { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; box-shadow: 0 0 0 6px #fff, 0 0 20px 6px #ffffffcc; pointer-events: none; z-index: 5;
   transition: left .45s ease-in-out, top .45s ease-in-out, width .45s ease-in-out, height .45s ease-in-out, opacity .2s .45s; }
-.gfly.go { opacity: 0; }
+.gfly.go, .gstart.go { opacity: 0; } /* (.gstart: a game with turns starts, the ring comes from the board's middle to whoever begins, #235) */
 /* memory's rule where it happens (table.js sign, rule): a pair is another go (a loop arrow that turns round once) or the
    turn passes all the same (two arrows); big on the board at a game's start when the rule is new this visit */
 .gtable.passing[data-turn] .gboard .gcard:not(.up) .back { animation: none; } /* the swap sign: the turn is about to pass, the cards stop asking */

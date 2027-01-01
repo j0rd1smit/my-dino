@@ -58,7 +58,10 @@ the prizes since #217 (the link's last element: babies, levels, mark, counts; `s
     clear that is the way we are playing at this level and that [we] play differently from level 3 onwards … whose turn
     it is and if you can go again or not"). Whose turn: the badge of whose turn it is keeps its still white ring, the
     other's sits back (smaller, faded); when the turn passes a white ring flies from one badge to the other (`_fly`,
-    every turn game: tic-tac-toe and connect four too). After a pair, a sign on the finder's badge (`T.sign`): ⇄ at
+    every turn game: tic-tac-toe and connect four too). As a turn game starts (#235, owner, 1 Jan 2027) the ring comes
+    from the middle of the board to whoever begins (`.gstart`, its own class: a `.gfly` is "the turn passed"; it takes
+    itself away after 0.8 s); memory's rule sign comes once it has landed (`RULE_IN`, 0.5 s: they met in the board's
+    middle). "Your turn!" stays memory's alone (#235: the other games' levels do not change how turns work). After a pair, a sign on the finder's badge (`T.sign`): ⇄ at
     rungs 0–1, the cards stop breathing (`.passing`) and the turn passes 0.9 s later ("Your turn!" when its pair hands
     it to him); ↻ from rung 2, and the finder goes on. His go again: "Again!" once the pair's name is said
     (`T.sayAfter`: every time while he learns it, then a game's first; dropped when he has already turned a card); its
@@ -71,7 +74,8 @@ the prizes since #217 (the link's last element: babies, levels, mark, counts; `s
     in two of them; the friend's card and a palm do not count): the sign bigger and longer, the hand on a face-down card
     0.6 s into his go again and once more about 9 s in (a `move` cue: the next step of his pair, not held back by the 3 s
     between hands; both before the hint ladder's 20 s). The checks:
-    `tools/sim/memory-turns.test.mjs`; where they show on a phone and a tablet: `smoke-games.mjs` ("memory's turns").
+    `tools/sim/memory-turns.test.mjs` (the start ring too: all three turn games, both starters, none in a game played
+    together); where they show on a phone and a tablet: `smoke-games.mjs` ("memory's turns").
 - **Tic-tac-toe** (`src/scenes/games/ttt.js`): his mark against its own footprints (three toes; round for the six round-footed species).
 - **His mark:** a tap on his badge goes round binoculars (the default, owner 28 Dec), an apple, a heart, a star and a flower (saved, `save.games.mark`; on the
   board too). It shows in both games. **It locks once his first piece is on the board** (play test 2: connect four's mix

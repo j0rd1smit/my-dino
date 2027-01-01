@@ -38,6 +38,7 @@ const V3 = THREE.Vector3;
  * go); 'swap': two arrows, one each way (a pair, and the turn passes all the same: memory's take-turns rungs).
  */
 const RULE_SHOW = 2.2; // s: the rule sign on the board (CSS .grule's animation)
+const START_RING = 0.8; // s: the ring from the board's middle at a game's start (CSS .gstart: 0.45 s flying, then it fades), then it goes
 const SIGNS = {
   again: '<svg viewBox="0 0 100 100"><path d="M67 20.6A34 34 0 1 1 33 20.6" fill="none" stroke="#e07b00" stroke-width="11" stroke-linecap="round"/><path d="M42.5 15.1L34.9 29.9L25.9 14.3Z" fill="#e07b00" stroke="#e07b00" stroke-width="4" stroke-linejoin="round"/></svg>',
   swap: '<svg viewBox="0 0 100 100"><g fill="none" stroke="#e07b00" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M20 36H78M64 22L79 36L64 50"/><path d="M80 64H22M36 50L21 64L36 78"/></g></svg>',
@@ -742,24 +743,30 @@ export class Table {
     this.theirs.classList.toggle('turn', turn === 1);
     this.root.dataset.turn = turn ?? '';
     this.root.classList.remove('passing'); // (memory's swap sign: the board stops asking while the turn is about to pass)
-    if (turn == null) { for (const e of this.root.querySelectorAll('.gfly, .gsign, .grule')) e.remove(); return; } // (the menu, the end)
+    if (turn == null) { for (const e of this.root.querySelectorAll('.gfly, .gstart, .gsign, .grule')) e.remove(); return; } // (the menu, the end)
     if ((was === '0' || was === '1') && +was !== turn) this._fly(+was, turn);
+    else if (was !== '0' && was !== '1' && this.plugin?.turns && (turn === 0 || turn === 1)) this._fly(null, turn); // (a game starts: who begins, #235)
   }
 
   /**
    * The turn passing, seen (owner, 31 Dec 2026: "not clear whose turn it is and if you can go again"): a white ring flies
    * from one badge to the other, where the still ring of whose turn it is lights up; the other badge sits back, smaller
-   * and faded (CSS). A turn that stays (a pair, another go) flies nowhere.
+   * and faded (CSS). A turn that stays (a pair, another go) flies nowhere. `from` null: a game with turns starts (owner,
+   * 1 Jan 2027, #235): the ring comes from the middle of the board to whoever begins, bigger there and the badge's size on
+   * it (its own class, .gstart: the checks read a .gfly as "the turn passed"); it takes itself away once it has landed.
    */
   _fly(from, to) {
     const at = (side) => {
       const w = side.querySelector('.who'), d = w.offsetWidth || 60;
       return { x: (parseFloat(side.style.left) || 0) + w.offsetLeft + d / 2, y: (parseFloat(side.style.top) || 0) + w.offsetTop + d / 2, d };
     };
-    const A = at(from === 0 ? this.mine : this.theirs), B = at(to === 0 ? this.mine : this.theirs);
-    for (const e of this.root.querySelectorAll('.gfly')) e.remove();
-    const f = el('div', 'gfly');
-    f.dataset.to = to;
+    const B = at(to === 0 ? this.mine : this.theirs), b = this.board.style;
+    const A = from != null ? at(from === 0 ? this.mine : this.theirs)
+      : { x: (parseFloat(b.left) || 0) + (parseFloat(b.width) || 0) / 2, y: (parseFloat(b.top) || 0) + (parseFloat(b.height) || 0) / 2, d: B.d * 1.6 };
+    for (const e of this.root.querySelectorAll('.gfly, .gstart')) e.remove();
+    const f = el('div', from != null ? 'gfly' : 'gstart');
+    f.dataset.to = to; f.dataset.from = from ?? 'board';
+    if (from == null) this._after(START_RING, () => f.remove());
     Object.assign(f.style, { left: `${A.x}px`, top: `${A.y}px`, width: `${A.d}px`, height: `${A.d}px` });
     this.root.append(f);
     void f.offsetWidth; // (its start drawn first: then the move is a transition)

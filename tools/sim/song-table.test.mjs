@@ -159,6 +159,39 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     rows.every((x) => !x.missing && x.hint.hint.length === 1 && x.hint.hint[0] === x.hint.want && x.hint.after >= 19.5 && x.hint.after <= 21), rows.map((x) => ({ seed: x.seed, missing: x.missing, ...x.hint })));
 }
 
+// ------------------------------------------------------------------ 2b. his turn, seen: every stone breathes (#235)
+// (owner, 1 Jan 2027: as memory's cards and connect four's columns do; all of them, never only the right one; none while
+// the stones sing, after a wrong note, nor while the dinosaur cheers)
+{
+  const rows = [];
+  const breathing = (T) => [...T.root.querySelectorAll('.sstone')].filter((e) => e.classList.contains('breathe')).length;
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { rows.push({ seed, missing: 'table' }); continue; }
+    const { T } = H;
+    startAt(H, OLD(0));
+    if (!copyFirst(H)) { rows.push({ seed, missing: 'the first tune' }); continue; } // (the second tune: a wrong note is a miss and plays it again)
+    H.until(() => T.g.phase === 'tune' && T.busy, 10); H.step(0.3);
+    const g = T.g, n = g.stones.length, row = { seed, n, tune: [...g.tune], singing: breathing(T) };
+    rows.push(row);
+    if (!his(H) || phase(T) === 'end') { row.missing = 'his turn'; continue; }
+    H.step(1 / 60);
+    row.his = breathing(T);
+    tapStone(H, g.tune[0]); H.step(1 / 60);
+    row.afterRight = { n: breathing(T), phase: g.phase, pos: g.pos };
+    tapStone(H, (g.tune[1] + 1) % n); H.step(1 / 60);
+    row.afterWrong = { n: breathing(T), phase: g.phase };
+    if (!his(H) || phase(T) === 'end') { row.missing = 'his turn after the replay'; continue; }
+    H.step(1 / 60);
+    row.again = breathing(T);
+    for (const i of [...g.tune]) { tapStone(H, i); H.step(0.05); }
+    row.party = { n: breathing(T), phase: g.phase };
+  }
+  check('copy the song: his turn, seen (#235): every stone breathes while it is his turn, all of them (never only the right one), also after a right note; none while the stones sing, after a wrong note, nor while the dinosaur cheers',
+    rows.length && rows.every((x) => !x.missing && x.singing === 0 && x.his === x.n && x.n >= 4 && x.afterRight.n === x.n && x.afterRight.phase === 'his' && x.afterRight.pos === 1
+      && x.afterWrong.n === 0 && x.afterWrong.phase === 'again' && x.again === x.n && x.party.n === 0 && x.party.phase === 'party'), rows);
+}
+
 // ------------------------------------------------------------------ 3, 4. a right note, then three wrong ones in one tune
 // (the second tune: before the first is copied a wrong note is a try, not a miss, #195, below)
 {

@@ -304,3 +304,50 @@ check('memory\'s first-game lesson: no rule sign over its slow pair; at the take
     loading && playing && !after && played.join() === 'clip:Parasaurolophus', { loading, playing, after, played });
   clearTimeout(S._late);
 }
+
+// 7. who begins, seen (owner, 1 Jan 2027, #235): as a game with turns starts (memory, tic-tac-toe, connect four), the ring
+//    comes from the middle of the board to whoever begins (its own class: a .gfly is "the turn passed"), and takes itself
+//    away once it has landed; memory's rule sign comes after it has landed (they met in the board's middle); a game
+//    played together (no turns) has none; back to the menu mid-flight takes it away
+{
+  const rows = [];
+  for (const seed of seeds()) {
+    const L = await lab(seed), { G, T, step } = L;
+    if (!T) { rows.push({ seed, missing: 'table' }); continue; }
+    const r = { seed, games: [] };
+    for (const k of ['memory', 'ttt', 'connect4']) {
+      for (const first of [true, false]) {
+        G.save.games = { ...(G.save.games ?? {}), [k]: { ...(G.save.games?.[k] ?? {}), v: G.save.games?.[k]?.v ?? 2, childFirst: first } };
+        if (k === 'memory') G.save.games.memory = { v: 2, lo: { lv: 0, step: 1, dir: 0, wins: 0 }, won: 3, lost: 1, tied: 0, left: 0, childFirst: first };
+        T.lastRule = null; // (memory: a rule sign due, as on a new page)
+        T.palmUntil = 0; T.start(k); step(1 / 60);
+        const s = T.root.querySelectorAll('.gstart'), f = s[0];
+        const row = { k, first, turn: T.turn, n: s.length, to: f?.dataset.to ?? null, from: f?.dataset.from ?? null, fly: T.root.querySelectorAll('.gfly').length };
+        step(0.42); // (the ring lands 0.45 s after the start: CSS .gstart)
+        row.rule0 = !!T.root.querySelector('.grule');
+        step(0.2);
+        row.rule = !!T.root.querySelector('.grule');
+        step(0.25);
+        row.gone = !T.root.querySelector('.gstart');
+        r.games.push(row);
+        T.showMenu();
+      }
+    }
+    // a game played together: none
+    T.palmUntil = 0; T.start('jigsaw'); step(1 / 60);
+    r.together = { kind: T.kind, n: T.root.querySelectorAll('.gstart, .gfly').length };
+    T.showMenu();
+    // back to the menu while it flies: gone
+    T.palmUntil = 0; T.start('ttt'); step(1 / 60);
+    const flying = !!T.root.querySelector('.gstart');
+    T.showMenu();
+    r.menu = { flying, clean: !T.root.querySelector('.gstart, .gfly') };
+    rows.push(r);
+    await L.close();
+  }
+  check('who begins, seen (#235): as memory, tic-tac-toe and connect four start, one ring comes from the middle of the board to whoever begins (him or the dinosaur), no "turn passed" ring; it is gone a second later; memory\'s rule sign comes only once it has landed',
+    rows.length && rows.every((r) => !r.missing && r.games.length === 6 && r.games.every((x) => x.n === 1 && x.from === 'board' && x.to === String(x.turn) && x.turn === (x.first ? 0 : 1) && x.fly === 0 && x.gone && !x.rule0 && (x.k !== 'memory' || x.rule))),
+    rows);
+  check('…a game played together (the jigsaw) has no ring at its start, and back at the menu while it flies the ring goes',
+    rows.length && rows.every((r) => !r.missing && r.together.kind === 'jigsaw' && r.together.n === 0 && r.menu.flying && r.menu.clean), rows.map((r) => ({ seed: r.seed, together: r.together, menu: r.menu })));
+}
