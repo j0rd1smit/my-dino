@@ -616,8 +616,8 @@ between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
     order) gets the rest of that stretch in its own order; editing the steps later (adding, moving, splitting) is as
     safe as adding a gift was, and needs no migration. Each step is shuffled by its own gifts, not by where it stands:
     an edit gives the step it touches a new order in every park and leaves the others as they were (save-compat
-    checks it for a step taken out, one put in and a gift added, also at the digger's step, which has no toy after
-    it; the focused review found that step's neighbour reordered while a step's first kind hung on the gift before
+    checks it for a step taken out, one put in and a gift added, and at the digger's step, which has no toy after
+    it, a gift taken out and a step put in after it; the focused review found that step's neighbour reordered while a step's first kind hung on the gift before
     it).
   - **The games** stay a fixed track (below): memory must come first (it brings the table and teaches taking turns),
     tic-tac-toe before connect four. The designer's questions for the owner (toys swapping within pairs, the games in

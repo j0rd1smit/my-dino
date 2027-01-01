@@ -704,9 +704,10 @@ for (const file of files) {
   // by its own gifts, not by where it stands. A step taken out, a new one put in, a gift added to one: the other steps
   // keep their order in every park
   const bad4 = [], within = (o, st) => o.filter((u) => st.includes(u)).join();
+  const hat = Object.keys(OUTFITS).find((u) => OUTFITS[u].slot === 'hat' && !UNLOCK_ORDER.includes(u)), dig = STEPS.findIndex((st) => st.includes('digger'));
+  check(hat && dig >= 0, 'the check of step edits needs a hat that is on no step (a holiday or prize hat) and the digger\'s step: change its edits');
   for (const sd of seeds.slice(0, 40)) {
     const o = parkOrder(sd);
-    const hat = Object.keys(OUTFITS).find((u) => OUTFITS[u].slot === 'hat' && !UNLOCK_ORDER.includes(u)), dig = STEPS.findIndex((st) => st.includes('digger'));
     const edits = [STEPS.filter((_, k) => k !== 8), [...STEPS.slice(0, 5), [hat, 'newthing'], ...STEPS.slice(5)], STEPS.map((st, k) => (k === 12 ? [...st, 'newthing'] : st)),
       // (the digger's step: the step after it has no toy between; an edit there reordered it while a step's start hung on
       // the gift before it, the focused review of the steps)
