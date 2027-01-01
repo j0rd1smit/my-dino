@@ -3556,9 +3556,15 @@ adversarial reviewer checked the idea before any code; what they found shaped it
 - **A plain shuffle clumps.** Inside the old stretches 84 % of parks got 4–5 of one kind in a row (the designer's
   simulation); dealing the hats and the park things taking turns keeps it at two.
 - **Tests that named a gift passed by the scenario's seed.** Once the order depends on the park, a test that expects
-  "the pinwheel" passes only because every scenario's first dinosaur has seed 10. Compute the expected gift from the same
+  "the pinwheel" passes only because most scenarios' first dinosaur has seed 10 (16 of 21). Compute the expected gift from the same
   pure function with the park's seed (`nextLadder(unlocked, parkSeed(dinos))`), or ask the ladder alone (no seed: the
   written order) and say so.
 - **A "same after a reload" check needs room to differ.** In the first version it ran at a step with only two possible
   orders, and a mutant with a random part in the pick passed it (its draws happened to be 0). It now runs at the start
   of a step of six, for three parks with three different first gifts; a mutant that used the play clock fails it.
+- **The node "reload" is not a reload.** It builds a new game in the same process, so module state (a cache, a salt
+  taken from the clock at load) survives it. The pre-push review's mutant (a per-process salt) passed every check; the
+  order is now also computed in a second node process and compared.
+- **Key a step's shuffle by its content, not its position.** Keyed by the step's number, inserting a step reshuffled
+  every later step in every park (nothing lost, but the "easy future migrations" the owner asked for means an edit
+  touches only what it edits).

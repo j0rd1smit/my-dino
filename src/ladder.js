@@ -1,4 +1,5 @@
-// The gift ladder: what the gift boxes hand out, in order. THE place to make the game last longer.
+// The gift ladder: what the gift boxes hand out, step by step (STEPS; each park its own order inside a step,
+// `parkOrder`). THE place to make the game last longer.
 //
 // WHY THIS ORDER (owner, 19 December 2026, #143): "ordered by when it is nice to unlock it for the gameplay, not by
 // when somebody thought of it". This replaced an earlier "toys come last" (the big ball, the sandpit and the seesaw
@@ -7,17 +8,20 @@
 //   48, 55; three inside the first hour of keen play), never two side by side. The strongest for a toddler first:
 //   the sandpit and the drum need nobody (every tap answers), the seesaw works alone (he is the other rider); the toys
 //   that want a pair of one size (tug rope) or are the ball again (stick, frisbee) come later;
-// - places come when they are nice to have (#144): the beach (5) well before the fifth dinosaur, the snow (18) once
-//   the family fills two places, the desert (45) late and scenic, after every species. A nest that fits nowhere opens
-//   the next place by itself (Game._eggArea), so a place on the ladder is a nicety, never a requirement;
-// - outfits and decorations fill the rungs in between (in the order they were added).
-// `npm run check` (tools/save-compat.mjs) checks the shape: rung 1 the binoculars, 2 a hat, 3 a decoration (each opens
-// a button), places in AREA_IDS order, at most 12 rungs between two toys and never three toys in a row.
+// - places come when they are nice to have (#144): the beach (rung 5–7) well before the fifth dinosaur, the snow
+//   (14–19) once the family fills two places, the desert (42–47) late and scenic, after every species. A nest that fits
+//   nowhere opens the next place by itself (Game._eggArea), so a place on the ladder is a nicety, never a requirement;
+// - outfits and decorations fill the steps in between, in each park's own order (owner, 1 January 2027).
+// `npm run check` (tools/save-compat.mjs) checks the shape: the binoculars, a hat and the flower bed first, each alone
+// (each opens a button), a toy a step of its own, places in AREA_IDS order, at most 12 rungs between two toys and never
+// three toys in a row, and all of that for the orders of 400 parks.
 //
 // Changing it needs no save migration (notes/game-loop.md, "Making it last longer"):
-// - a gift may go anywhere, also into the middle: a park keeps what it has and gets the first id it has not got
-//   (Game._nextUnlock; a park that had everything, `allDone`, simply gets gift boxes again). Star prices go by the
-//   number of boxes opened, not by the rung, so a reorder changes no price;
+// - a gift may go into any step, also in the middle: a park keeps what it has and gets the first gift of its order it
+//   has not got (Game._nextUnlock; a park that had everything, `allDone`, simply gets gift boxes again). Star prices go
+//   by the number of boxes opened, not by the rung, so a reorder changes no price. Each step is shuffled by its own
+//   gifts: editing a step gives that step a new order in every park (a park halfway through it gets the rest in the
+//   new order), the other steps keep theirs;
 // - append every new id at the END of LINK_IDS in engine/save.js (that list is the link's number table: never reorder
 //   it; `npm run check` says so if you forget);
 // - every later gift costs the last of STAR_STEPS (20 stars) up to box 60, then a little more (`boxPrice` below): each one adds a few minutes.
@@ -80,28 +84,33 @@ export function parkSeed(dinos) {
   return best ? best.seed >>> 0 : null;
 }
 
-// a small seeded random (mulberry32) and a shuffle with it: the same seed, the same order, on every device and version
+// a small seeded random (mulberry32) and a shuffle with it: the same seed and the same steps, the same order, on every
+// device and after every reload (save-compat checks it in a fresh process)
 const rng = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const shuffled = (list, r) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const orders = new Map();
+/** A number from a text (FNV-1a): a step's own key, so a step keeps its order when another step is added or moved. */
+const textHash = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return h >>> 0; };
 
 /**
- * A park's whole gift order (a permutation of UNLOCK_ORDER), from its seed (parkSeed); no seed: the written order. The
- * steps in their order; inside a step of more than one its hats and its park things each shuffled (seed and the step's
- * number), then dealt taking turns: the kind there are more of first, with as many of each the other kind than the gift
- * before (a toy before it: a coin of the same seed). Nothing of the park but the seed goes in, so the next gift never
- * changes while a box waits, nor at a reload during its reveal (the review of the idea: an order that counted what came
- * changed a waiting box when a nest opened a place), and the save stores nothing new.
+ * A park's whole gift order (a permutation of UNLOCK_ORDER), from its seed (parkSeed); no seed: the written order.
+ * The steps come in their order. Inside a step of more than one gift, its hats and its park things (decorations and
+ * places) are each shuffled with a random of the seed and the step's own gifts, then dealt taking turns, a hat, a park
+ * thing, a hat …, so never three of a kind in a row. Which kind starts: the one the step has more of; with as many of
+ * each, the other kind than the gift before the step (a toy before it: a coin of the same random). Nothing of the park
+ * but the seed goes in, so the next gift never changes while a box waits, nor at a reload during its reveal (the review
+ * of the idea: an order that counted what came changed a waiting box when a nest opened a place), and the save stores
+ * nothing new.
  */
-export function parkOrder(seed) {
-  if (seed == null || !Number.isFinite(seed)) return UNLOCK_ORDER;
-  const key = seed >>> 0;
-  if (orders.has(key)) return orders.get(key);
+export function parkOrder(seed, steps = STEPS) {
+  if (seed == null || !Number.isFinite(seed)) return steps === STEPS ? UNLOCK_ORDER : steps.flat();
+  const key = seed >>> 0, mine = steps === STEPS; // (other steps: the checks' edited ladders, not kept)
+  if (mine && orders.has(key)) return orders.get(key);
   const out = [];
   let last = null;
-  STEPS.forEach((step, k) => {
-    if (step.length < 2) { out.push(...step); last = giftKind(step[0]); return; }
-    const r = rng((key ^ Math.imul(k + 1, 0x9E3779B9)) >>> 0);
+  for (const step of steps) {
+    if (step.length < 2) { out.push(...step); last = giftKind(step[0]); continue; }
+    const r = rng((key ^ textHash(step.join())) >>> 0);
     const O = shuffled(step.filter((u) => giftKind(u) === 'outfit'), r), P = shuffled(step.filter((u) => giftKind(u) !== 'outfit'), r);
     let kind = O.length !== P.length ? (O.length > P.length ? 'outfit' : 'park') : last === 'outfit' ? 'park' : last === 'park' ? 'outfit' : r() < 0.5 ? 'outfit' : 'park';
     while (O.length || P.length) {
@@ -110,7 +119,8 @@ export function parkOrder(seed) {
       out.push(id); last = giftKind(id) === 'outfit' ? 'outfit' : 'park';
       kind = last === 'outfit' ? 'park' : 'outfit';
     }
-  });
+  }
+  if (!mine) return out;
   if (orders.size > 32) orders.clear();
   orders.set(key, out);
   return out;

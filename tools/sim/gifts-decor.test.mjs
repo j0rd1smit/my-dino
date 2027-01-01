@@ -94,7 +94,7 @@ async function wave(seed) {
 
 const SEEDS = seeds(3);
 for (const seed of SEEDS) await wave(seed);
-const { UNLOCK_ORDER } = await gameModule('ladder.js');
+const { UNLOCK_ORDER, nextLadder } = await gameModule('ladder.js');
 const NAMES = {
   decor: 'longer ladder: four new decorations go out from the places pocket where a finger drops them, are saved, and are in the pocket once unlocked (not before)',
   taps: '…a tap launches the rocket (up, and down on its parachute), chimes and lights the crystals, opens the cactus flower; no star',
@@ -112,11 +112,16 @@ for (const [k, name] of Object.entries(NAMES)) {
   check(`${name} (${rs.length} seeds)`, rs.length === SEEDS.length && !bad.length && !errs.length, { bad: bad.slice(0, 3), errs: errs.slice(0, 3) });
 }
 
-// the ladder: the six come after the digger in this order; a park that had everything up to the digger gets the ski
-// goggles in its next box, and then the island, which opens its window (a pure rule: Game._nextUnlock)
+// the ladder: the six come after the digger in this order (the written order: what a park with no dinosaur gets, the
+// game asked with only `unlocked`); a park that had everything up to the digger gets the ski goggles and the island in
+// its next two boxes, in its own order (the rest of their step, owner 1 Jan 2027), the island opening its window
+// (a pure rule: Game._nextUnlock; a park's own order in the game: ladder-steps.test.mjs)
 {
   const { Game } = await gameModule('game.js');
   const at = UNLOCK_ORDER.indexOf('digger'), next = (unlocked) => Game.prototype._nextUnlock.call({ save: { unlocked } });
   const lad = { tail: UNLOCK_ORDER.slice(at + 1, at + 7), first: next(UNLOCK_ORDER.slice(0, at + 1)), second: next([...UNLOCK_ORDER.slice(0, at + 1), 'skigoggles']) };
-  check('…on the ladder after the digger: ski goggles, the volcano island, tutu, treasure chest, knight\'s helmet, snow globe', JSON.stringify(lad.tail) === JSON.stringify(WAVE3) && lad.first === 'skigoggles' && lad.second === 'island', lad);
+  check('…on the written ladder after the digger: ski goggles, the volcano island, tutu, treasure chest, knight\'s helmet, snow globe', JSON.stringify(lad.tail) === JSON.stringify(WAVE3) && lad.first === 'skigoggles' && lad.second === 'island', lad);
+  // (seeds 1 and 4: the two orders of that step)
+  const own = [1, 4].map((seed) => { const U = UNLOCK_ORDER.slice(0, at + 1), a = nextLadder(U, seed); return [a, nextLadder([...U, a], seed), nextLadder([...U, 'skigoggles', 'island'], seed)]; });
+  check('…a park of its own: the ski goggles and the island in its next two boxes, either first, then the last step', own.every((o) => [o[0], o[1]].sort().join() === 'island,skigoggles' && WAVE3.slice(2).includes(o[2])) && own[0][0] !== own[1][0], own);
 }

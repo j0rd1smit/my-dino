@@ -8,7 +8,8 @@
 // example of the *previous* version as a new fixture, and describe below what must survive.
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { migrate, sanitize, SAVE_VERSION, MIGRATIONS, OPEN_KEYS, encodeSave, decodeSave, AREA_IDS, AREA_ROOM, areasOwned, LINK_IDS, LATER_SIGHTS, SKILL_IDS, LEVEL_IDS, MARK_IDS, fromNewer } = await import(resolve(root, 'src/engine/save.js'));
@@ -699,6 +700,27 @@ for (const file of files) {
     }
   }
   check(!bad3.length, `a waiting box must keep its gift when something else arrives: ${bad3.join('; ')}`);
+  // an edit of the steps (the owner: "easy future migrations") changes only the step it touches: each step is shuffled
+  // by its own gifts, not by where it stands. A step taken out, a new one put in, a gift added to one: the other steps
+  // keep their order in every park
+  const bad4 = [], within = (o, st) => o.filter((u) => st.includes(u)).join();
+  for (const sd of seeds.slice(0, 40)) {
+    const o = parkOrder(sd);
+    const edits = [STEPS.filter((_, k) => k !== 8), [...STEPS.slice(0, 5), ['newhat', 'newthing'], ...STEPS.slice(5)], STEPS.map((st, k) => (k === 12 ? [...st, 'newthing'] : st))];
+    for (const [e, S2] of edits.entries()) {
+      const o2 = parkOrder(sd, S2);
+      for (const [k, st] of STEPS.entries()) if (st.length > 1 && S2.includes(st) && within(o, st) !== within(o2, st) && bad4.length < 6) bad4.push(`seed ${sd}, edit ${e + 1}: step ${k + 1} changed`);
+    }
+  }
+  check(!bad4.length, `an edit of one step must leave the other steps' order in every park: ${bad4.join('; ')}`);
+  check(parkOrder(null, [['a'], ['b', 'c']]).join() === 'a,b,c' && parkOrder(5, [['a'], ['b', 'c']]).length === 3 && parkOrder(5) === parkOrder(5), 'parkOrder of other steps: their written order with no seed, a permutation with one (the game\'s own is kept)');
+  // the same order in a fresh process (a real reload, another device): nothing of the running page may go in (a clock, a
+  // random number, a count of the process); the node reload of the tests keeps the loaded modules, so it cannot see that
+  // (the review of the steps: a salt of Date.now passed every other check)
+  const some = [1, 10, 17, 123456789];
+  const there = execFileSync(process.execPath, ['--input-type=module', '-e',
+    `const L = await import(${JSON.stringify(pathToFileURL(resolve(root, 'src/ladder.js')).href)}); console.log(JSON.stringify(${JSON.stringify(some)}.map((s) => L.parkOrder(s))))`], { encoding: 'utf8' });
+  check(JSON.stringify(some.map((sd) => parkOrder(sd))) === there.trim(), 'a park\'s order must be the same in a fresh process (a reload, another device): parkOrder must use nothing but the seed and the steps');
 }
 
 // the price of a gift box (ladder.js boxPrice, 26 December 2026): what a live park paid never goes up. Pinned: the first
@@ -793,6 +815,10 @@ for (const file of files) {
   for (const seed of [1, 10, 17, 123456789, 0xffffffff]) {
     for (const every of [0, 60]) rules(`a new park (seed ${seed}), a box every ${every} s`, [], { every, seed });
     for (let d = 0; d <= UNLOCK_ORDER.length; d += 7) rules(`an old park with ${d} gifts of the written order (seed ${seed})`, UNLOCK_ORDER.slice(0, d), { every: 45, playT: 7200, seed });
+    // the written order before the steps (1 January 2027): every live park then got its gifts in it; the cape and the
+    // paper lanterns have since swapped stretches
+    const before = UNLOCK_ORDER.map((u) => (u === 'cape' ? 'lanterns' : u === 'lanterns' ? 'cape' : u));
+    for (let d = 20; d <= 35; d++) rules(`a park with ${d} gifts of the order before the steps (seed ${seed})`, before.slice(0, d), { every: 45, playT: 7200, seed });
   }
   // the first game waits for the second dinosaur: one dinosaur, the ladder alone (as before the games)
   {

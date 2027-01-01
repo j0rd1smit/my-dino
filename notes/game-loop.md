@@ -589,25 +589,33 @@ between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
     steps of their own, at the rungs above (the same for every park: the buttons open as before, the place button's
     picture is the flower bed he owns, on a phone the flower bed is the only thing that gets thirsty, and the toys keep
     their spacing). The hats, decorations and places between two toys form one step, so they come in another order in
-    every park: 74 of the 90 gifts move, each only inside its stretch. The places now come at: the beach rung 5–7, the
+    every park: 71 of the 90 gifts move, each only inside its stretch. Taking turns (below) fixes which *kind* comes
+    where in a step (in a step of four hats and two park things the park things are always its 2nd and 4th gift), so
+    a gift alone of its kind in a step of three stays in its middle (the shades, the mushrooms, the ski goggles);
+    which hat and which park thing vary. The places now come at: the beach rung 5–7, the
     snow 14–19, the desert 42–47, the jungle 63–68, the volcano island 84–86 (the last stretch is split so the island
     still comes soon). The cape and the paper lanterns swapped stretches, so each stretch has hats and park things at
     most 2 apart in number.
   - **Whose order**: `parkOrder(seed)` from the seed of the park's first dinosaur (`parkSeed`: the lowest id; it is in
     every save and in the transfer link, and never changes). Inside a step its hats and its park things are each
-    shuffled (a small seeded random of the seed and the step's number) and dealt **taking turns**, the kind there are
-    more of first (so never three hats or three park things in a row; a plain shuffle of the old stretches gave 4–5 of
-    one kind in a row in 84 % of parks). No seed (no dinosaur yet, or a test that asks the ladder alone): the written
+    shuffled (a small seeded random of the seed and the step's own gifts) and dealt **taking turns**, the kind there
+    are more of first (so a new park never gets three hats or three park things in a row; a plain shuffle of the old
+    stretches gave 4–5 of one kind in a row in 84 % of parks. A park halfway through a step when the steps came can
+    get three park things once, as it finishes that step). No seed (no dinosaur yet, or a test that asks the ladder alone): the written
     order. A new park, another child's tablet, a fresh start: another order; the same park on another device: the same.
   - **Why the whole order and not "a random missing gift of the step"**: the adversarial review found that a pick that
     counted his gifts changed a box while it waited (a nest opens a place, a game or a holiday thing arrives, the page
     reloads during the reveal: a different gift). A fixed order per park changes only when he gets that very gift.
-    `tools/save-compat.mjs` checks it: for 400 seeds, every order keeps every rule here, and a waiting box keeps its
-    gift whatever else arrives; `tools/sim/ladder-steps.test.mjs` plays it in the game (and a reload mid-reveal).
+    `tools/save-compat.mjs` checks it: for 400 seeds every order keeps every rule here; for 60 seeds, at every rung, a
+    waiting box keeps its gift whatever else arrives; the order is the same in a fresh process (a reload in the node
+    tests keeps the loaded modules, so only a second process sees a page's clock or count slipping in: the review of
+    the steps); and `tools/sim/ladder-steps.test.mjs` plays it in the game (and a reload mid-reveal).
   - **The save needs nothing**: the box's gift is decided when it opens (`Game._nextUnlock`), from `unlocked` and the
     dinosaurs' seeds. A park halfway through a stretch when this came (every park alive then: they got the written
     order) gets the rest of that stretch in its own order; editing the steps later (adding, moving, splitting) is as
-    safe as adding a gift was, and needs no migration.
+    safe as adding a gift was, and needs no migration. Each step is shuffled by its own gifts, not by where it stands:
+    an edit gives the step it touches a new order in every park and leaves the others as they were (save-compat
+    checks it for a step taken out, one put in and a gift added).
   - **The games** stay a fixed track (below): memory must come first (it brings the table and teaches taking turns),
     tic-tac-toe before connect four. The designer's questions for the owner (toys swapping within pairs, the games in
     small groups, places pinned or not, a choice of first hat) are #236.

@@ -54,7 +54,7 @@ for (const seed of seeds()) {
   // 2. a reload in the middle of the reveal brings the same box back, and it gives the same gift (the gift is not in the
   //    save: it is worked out again from what the park has, and that did not change). At the start of a step of six
   //    (the medal, the top hat, the sand castle, the stars, the snow and the snowman: many orders), three parks
-  for (const first of [1, 2, 3]) { // (their first gifts there: the sand castle, the stars, the snow)
+  for (const first of [1, 2, 10]) { // (their first gifts there: the sand castle, the snowman, the medal)
     const H = await park(first, seed, at9), G = H.G;
     G.wishes.off = true;
     H.until(() => G.present?.prop.landed && G.mode === 'play', 30);

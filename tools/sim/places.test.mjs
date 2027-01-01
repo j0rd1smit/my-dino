@@ -143,15 +143,16 @@ check('a loaded park with five in one place: four here (the newest baby among th
   R.five.every((r) => r.five.owned.join() === 'valley,beach' && r.five.lives.valley === 4 && r.five.lives.beach === 1 && r.five.wins.length === 2 && r.actors === 4 && r.newest), R.five);
 check('…and a reload (the save as stored, in a new game) keeps it', R.again.every((r) => r.ok), R.again);
 {
-  // 5. the gift ladder's order (#143): a new game gets the ladder as it stands; a park from before the reorder catches up
-  //    on the toys it missed, but never three toys in a row (Game._nextUnlock)
+  // 5. the gift ladder's order (#143), the written order (asked with only `unlocked`: no dinosaur, no seed; a park's own
+  //    order: ladder-steps.test.mjs and save-compat): a new game gets the ladder as it stands; a park from before the
+  //    reorder catches up on the toys it missed, but never three toys in a row (Game._nextUnlock)
   const H = await makeGame({ seed: 1 }), G = H.G;
   const next = (unlocked) => G._nextUnlock.call({ save: { unlocked } });
   const order = { fresh: L.every((u, k) => next(L.slice(0, k)) === u) && next([...L]) === null, early: next(F.slice(0, 10)), streak: next([...F, 'sandpit', 'drum']),
     onlyToys: next([...L.filter((u) => !['seesaw', 'bigball', 'kite', 'frisbee'].includes(u)), 'kite', 'frisbee']) }; // (only toys left: the next toy all the same)
   // (the first missing outfit, decoration or place of the written order: no seed, no dinosaur)
   const firstNonToy = L.find((u) => ![...F, 'sandpit', 'drum'].includes(u) && !TOY_IDS.includes(u));
-  check('the gift ladder: a new game gets it in order; an old park gets the toys it missed, never a third toy in a row',
+  check('the written gift ladder: a new game gets it in order; an old park gets the toys it missed, never a third toy in a row',
     order.fresh && order.early === 'sandpit' && order.streak === firstNonToy && order.onlyToys === 'seesaw', { ...order, firstNonToy });
 }
 check('…a decoration this copy does not know (a newer game\'s) stays in the save through two trips', R.kept.every((r) => r.there && r.kept === 1), R.kept);
