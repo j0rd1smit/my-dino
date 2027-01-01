@@ -89,21 +89,16 @@ export const memTally = () => ({ turns: 0, bad: 0, n1_1: 0, n1_1o: 0, n1_2: 0, n
  * One game of memory at `rung` against a player model. → { r: his result (1, 0, −1), score, his: { bl, dec } (his
  * blunders and the moments for one, by the bot's `blunders` as the table counts them), big (most of the pairs his) }.
  * T: the dinosaur's never-rules (memRules); also counts pairs and extra turns after a pair (the take-turns rule).
- * demo: his first game in his park as the table plays it (memory.js demoCards, aside): one pair more is dealt, the
- * dinosaur turns the pair nearest the middle and it is set aside (no one's), then his turn (hisFirst is not read).
+ * (His first game in his park, the table's lesson: the dinosaur shows a pair, then the cards are mixed and the real game
+ * starts with his turn, memory.js restart: a game he begins, nothing known of a card. ladder.test.mjs plays it so.)
  */
-export function memGame(kid, rung, hisFirst, rnd, T = null, bot = MB, demo = false) {
-  const R = bot.MEM_RUNGS[rung], P = R.pairs + (demo ? 1 : 0), n = 2 * P, faces = [];
+export function memGame(kid, rung, hisFirst, rnd, T = null, bot = MB) {
+  const R = bot.MEM_RUNGS[rung], P = R.pairs, n = 2 * P, faces = [];
   for (let i = 0; i < P; i++) faces.push(i, i);
   for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [faces[i], faces[j]] = [faces[j], faces[i]]; }
   const g = { faces, gone: Array(n).fill(false), turn: 0, cols: bot.colsFor(n) };
   const seenAt = Array(n).fill(-1), M = bot.mind(n), K = kidMind(n), score = [0, 0], his = { bl: 0, dec: 0 };
   let last = [], who = hisFirst ? 0 : 1, guard = 0;
-  if (demo) { // (the table's demoCards: no dice, the pair nearest the middle; seen by both, then gone)
-    const mid = (n - 1) / 2, a = faces.map((_, i) => i).reduce((m, i) => (Math.abs(i - mid) < Math.abs(m - mid) ? i : m), 0), b = faces.findIndex((f, j) => j !== a && f === faces[a]);
-    for (const i of [a, b]) { kidLook(K, kid, i, g.turn, rnd); seenAt[i] = g.turn; }
-    g.gone[a] = g.gone[b] = true; last = [a, b]; g.turn++; who = 0;
-  }
   while (g.gone.some((x) => !x) && guard++ < 5000) {
     let a, b;
     if (who === 0) { [a, b] = kidTurn(g, seenAt, K, kid, rnd); const q = MB.blunders(g, M, a, b); his.bl += q.n1x + q.n2; his.dec += q.n1xo + q.n2o; }

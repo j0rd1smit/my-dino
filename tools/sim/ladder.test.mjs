@@ -118,9 +118,9 @@ const pc = (x) => Math.round(100 * x);
 
 // ================================================================== 2. the ladders, with players
 const RUNS = Math.round(400 * SEEDS / 3), C4RUNS = Math.round(150 * SEEDS / 3), GAMES = 30;
-/** One game at `rung` for a player: { r, bl, dec, big, score? } (demo: memory's first game in his park, its lesson's pair set aside). */
-function play(id, P, rung, hisFirst, rnd, demo = false) {
-  if (id === 'memory') { const x = L.memGame(P, rung, hisFirst, rnd, null, undefined, demo); return { r: x.r, bl: x.his.bl, dec: x.his.dec, big: x.big, score: x.score }; }
+/** One game at `rung` for a player: { r, bl, dec, big, score? }. */
+function play(id, P, rung, hisFirst, rnd) {
+  if (id === 'memory') { const x = L.memGame(P, rung, hisFirst, rnd); return { r: x.r, bl: x.his.bl, dec: x.his.dec, big: x.big, score: x.score }; }
   if (id === 'ttt') { const x = L.tttGame(P, rung, hisFirst, rnd); return { r: x.r, bl: x.his.bl, dec: x.his.dec }; }
   let t = 0; const x = L.c4Game(P, rung, hisFirst, rnd, { now: () => (t += 0.05), his: true }); // (the top rung's clock: 0.05 ms a look)
   return { r: x.r, bl: x.his.bl, dec: x.his.dec };
@@ -133,10 +133,10 @@ function runs(id, P, n, seed, opts = {}) {
     const m = LD.fresh();
     let lr = 0, worst = 0, rs = 0, fl = GAMES + 1, wr = 0, bw = 0;
     for (let i = 0; i < GAMES; i++) {
-      const demo = id === 'memory' && i === 0; // (his first game of memory in his park: the dinosaur shows a pair first, as the table does; it "starts", the next game is his)
-      if (demo) m.childFirst = false;
+      // (memory's first game in his park: the dinosaur shows a pair, the cards are mixed and the real game is his to begin,
+      // memory.js restart, #238: a fresh record's childFirst)
       if (m.childFirst) out.hisFirst++;
-      const rung = lad.rung(m), g = play(id, P, rung, m.childFirst, rnd, demo), pts = L.pts(g.r);
+      const rung = lad.rung(m), g = play(id, P, rung, m.childFirst, rnd), pts = L.pts(g.r);
       out.all++; if (g.score && g.r < 0 && g.score[0] === 0) out.zeroAll++;
       if (g.r < 0 && fl > GAMES) fl = i + 1;
       wr = g.r > 0 ? wr + 1 : 0; if (i >= 3) bw = Math.max(bw, wr); // (the wins in a row past his first three, the run that reaches them counted whole)

@@ -44,6 +44,7 @@ const END_T = 4.6;
 function tapCard(T, i) {
   const g = T.g;
   if (T.kind !== 'memory' || T.palm()) return;
+  if (g.mixing) return; // (the lesson's cards in a heap being mixed, #238: a wiggle would throw one back to its place)
   if (T.busy || T.turn !== 0 || g.gone[i] || T.g.up.includes(i)) { if (!g.gone[i]) T.nope(T.g.cards[i]); return; }
   T.idle = 0;
   // (the first games' hand, #196, #191: his turn of two cards is the move it teaches, counted when he turns the second
@@ -167,7 +168,8 @@ function dinoCards(T) {
 /**
  * His first game of memory in his park (#191, notes/games/pt3/release.md 3): the dinosaur goes first and turns a pair,
  * slowly (its footprint stays on each card longer, a pause between them), so he sees what a pair does before his own
- * first turn: the name is said and the pair is set aside (aside). No dice: the pair nearest the middle.
+ * first turn: the name is said, then the cards are mixed and the real game starts (restart). No dice: the pair nearest
+ * the middle.
  */
 function demoCards(T) {
   const g = T.g, n = g.cards.length, mid = (n - 1) / 2;
@@ -182,36 +184,86 @@ function demoCards(T) {
     T.after(1.4, () => {
       if (T.g !== g) return;
       T.lookAt(g.cards[b]);
-      T.point(g.cards[b], () => { if (T.g !== g) return; M.flip(T, b, true); T.game.audio.sfx('tap', { gain: 0.5 }); g.up = [a, b]; aside(T, a, b); }, DEMO_HOLD);
+      T.point(g.cards[b], () => { if (T.g !== g) return; M.flip(T, b, true); T.game.audio.sfx('tap', { gain: 0.5 }); g.up = [a, b]; restart(T, a, b); }, DEMO_HOLD);
     });
   }, DEMO_HOLD);
 }
 const DEMO_HOLD = 1.3; // s: its footprint on a card of the first game's pair (its usual turn: 0.6)
 
 /**
- * The lesson's pair (demoCards): its name is said, then it shrinks away off the board: no one's pile, no one's point, not
- * in `result` (the game deals one pair more for it: start), and the game begins with his turn. A pair that counted gave
- * the dinosaur a lead before he had played (his first game 0–1 with 4 pairs left; the bot cannot see the score to make up
- * for it): the owner's answer 3, "early on it must be obvious he can win" (the pre-push reviews of the integration).
+ * The lesson's pair (demoCards), then the real game (owner, 1 Jan 2027, #238: a pair that shrank away, no one's, read as
+ * a bug, "make it more clear it is a tutorial, e.g. reshuffle and restart"). Its name is said; the pair turns back; every
+ * card slides to the middle of the board, they are mixed (new places for all: no one knows a card, no one has a point)
+ * and dealt out again; then the game begins as any game does, with his turn: the ring from the board's middle to his
+ * badge (table.js _fly, #235), and the rule sign as a game's start shows it (ruleSign). Nobody's turn while the cards are
+ * mixed: no badge lit, no card breathing, a tap wiggles. He began the real game, so the next one is the dinosaur's to
+ * start (turn and turn about: endGame turns childFirst). A pair that counted gave the dinosaur a lead before he had
+ * played (the owner's answer 3: "early on it must be obvious he can win").
  */
-function aside(T, a, b) {
+function restart(T, a, b) {
   const G = T.game, g = T.g, [sp] = g.cardPics[g.faces[a]];
-  g.gone[a] = g.gone[b] = true;
+  const live = () => T.g === g && T.kind === 'memory' && !!T.root;
   g.turnNo++; T.moveNo++;
-  T.after(SHOW_PAIR * 0.3, () => { if (T.g !== g) return; G.audio.sfx('chime'); G.speech.say(dinoText(sp).say); T.lookAtHim(); });
-  T.after(SHOW_PAIR, () => {
-    if (T.g !== g) return;
-    for (const i of [a, b]) Object.assign(g.cards[i].style, { opacity: '0', transform: 'scale(0.4)', pointerEvents: 'none' });
-    g.up = [];
-    T.after(0.45, () => {
-      if (T.g !== g) return;
-      for (const i of [a, b]) g.cards[i].remove();
-      // (then his turn. At the take-turns rungs as their pairs do: the swap sign, "your turn!"; a first game at rung 2 or
-      // up plays "a pair is another go", so the lesson's pair just hands over: no sign that says otherwise, the review)
-      if (!MB.again(g.rung, true)) passing(T, 1, () => T.sayAfter(t('your_turn'), () => T.g === g && T.turn === 0 && !g.up.length));
-      else { T.turn = 0; T.after(0.35, () => { if (T.g === g) T.next(); }); }
+  T.after(SHOW_PAIR * 0.3, () => { if (!live()) return; G.audio.sfx('chime'); G.speech.say(dinoText(sp).say); T.lookAtHim(); });
+  T.after(LESSON_UP, () => {
+    if (!live()) return;
+    M.flip(T, a, false); M.flip(T, b, false); g.up = [];
+    G.audio.sfx('pop', { gain: 0.4 });
+    T.sides(null); // (nobody's turn while the cards are mixed)
+    g.mixing = true;
+    T.after(0.5, () => {
+      if (!live()) return;
+      // (to the middle, in a loose heap: each card a little turned, by its place, not by the game's dice)
+      const bs = T.board.style, cx = (parseFloat(bs.width) || 0) / 2, cy = (parseFloat(bs.height) || 0) / 2;
+      g.cards.forEach((c, i) => {
+        const s = c.style, x = (parseFloat(s.left) || 0) + (parseFloat(s.width) || 0) / 2, y = (parseFloat(s.top) || 0) + (parseFloat(s.height) || 0) / 2;
+        s.transform = `translate(${(cx - x).toFixed(1)}px, ${(cy - y).toFixed(1)}px) rotate(${((i * 37) % 17) - 8}deg)`;
+      });
+      G.audio.sfx('whoosh', { gain: 0.5 });
+      T.after(0.45, () => {
+        if (!live()) return;
+        const d = deal(g.faces.length / 2, T.rnd); // (mixed: a new deal of the same cards)
+        g.faces = d.faces; g.gone = d.gone; g.score = d.score;
+        g.seenAt = g.faces.map(() => -9); g.M = MB.mind(g.faces.length); g.danger = null; g.hisRun = 0; g.howEl = null;
+        g.cards.forEach((c, i) => { dress(T, c, g.faces[i]); c.classList.remove('mix'); void c.offsetWidth; c.classList.add('mix'); });
+        G.audio.sfx('flutter', { gain: 0.6 });
+        T.after(MIX_T, () => {
+          if (!live()) return;
+          for (const c of g.cards) { c.classList.remove('mix'); c.style.transform = ''; } // (dealt out again, each to its place)
+          G.audio.sfx('whoosh', { gain: 0.4 });
+          T.after(0.5, () => {
+            if (!live()) return;
+            g.mixing = false;
+            if (T.rec) T.rec.childFirst = true; // (he begins the real game: endGame turns it, the next is the dinosaur's)
+            T.turn = 0; T.next(); // (a game starts: the ring from the board's middle to him)
+            ruleSign(T, g);
+          });
+        });
+      });
     });
   });
+}
+const LESSON_UP = 1.9; // s: the lesson's pair stays face up (its name said) before the cards are mixed
+const MIX_T = 0.6; // s: the heap in the middle jiggles (CSS .gcard.mix)
+
+/** A card's face: the friend picture of face f, in what he dressed it in (owner, 28 Dec 2026). */
+function dress(T, c, f, g = T.g) {
+  const [sp, seed, st, wear] = g.cardPics[f];
+  c.querySelector('.front').replaceChildren(copy(T.game.icons.dino(sp, seed, st, false, wear)));
+}
+
+/**
+ * The rule of this game, big on the board as it starts: the first memory game since the page opened, and whenever it
+ * changed (the jump to "a pair is another go" at rung 2, or back; owner, 31 Dec 2026). In the lesson's first game it
+ * comes at the real game's start, once the cards are mixed (restart), not over its slow pair. Its first cards wait
+ * until the sign has gone (RULE_HOLD: it covered the board's middle), and his first card takes it away (the review of #234).
+ */
+function ruleSign(T, g) {
+  const rule = MB.again(g.rung, true) ? 'again' : 'swap';
+  if (T.lastRule === rule) return;
+  g.ruleUntil = T.game.time + RULE_HOLD;
+  // (seen once it stayed up RULE_SEEN s: a child who taps at once, or leaves, gets it again next game; the review)
+  T.after(RULE_IN, () => { if (T.g === g && !g.up.length && !g.gone.some(Boolean)) { T.rule(rule); T.after(RULE_SEEN, () => { if (T.g === g && T.root?.querySelector('.grule')) T.lastRule = rule; }); } });
 }
 
 const M = {
@@ -221,7 +273,7 @@ const M = {
   /** Its looks give its squares away (nervous, eager) on the lower rungs only (ladder.js TELL). */
   tells: (rung) => LAD.tells(rung),
   /** His level (ladder.js): the rung it played at, his blunders, most of the pairs his (a clean win climbs a rung more). */
-  endGame: (m, r, o, T) => LAD.end(m, { r, left: o.left, hold: o.hold, ...T.g?.his, big: !!T.g?.score && T.g.score[0] >= 0.7 * (T.g.faces.length / 2 - (T.g.aside ?? 0)) }, T.g?.rung ?? LAD.rung(m), Date.now()), // (big: of the pairs played, not the lesson's)
+  endGame: (m, r, o, T) => LAD.end(m, { r, left: o.left, hold: o.hold, ...T.g?.his, big: !!T.g?.score && T.g.score[0] >= 0.7 * (T.g.faces.length / 2) }, T.g?.rung ?? LAD.rung(m), Date.now()),
 
   /** Its picture in the menu: a card face down and one face up with the friend at the table on it. */
   pic(T) {
@@ -241,12 +293,11 @@ const M = {
 
   /** The deal (his rung's pairs) and the cards: his own dinosaurs first, the one at the table first (15 pairs need 15 kinds: there are 16). */
   start(T, rec) {
-    // (his first game in his park, #191: it goes first and shows a pair, demoCards, set aside: one pair more, so the pairs
-    // played are its rung's (a first game's rung 0: five, no draw; 15 + 1 still fit the 16 kinds); the next game is his to
-    // start, endGame turns it about. Not when he knows the game: the hand learned on another tablet, or memory played in
-    // the lab days)
+    // (his first game in his park, #191: it goes first and shows a pair, demoCards, then the cards are mixed and the
+    // real game starts with his turn, restart. Not when he knows the game: the hand learned on another tablet, or memory
+    // played in the lab days)
     const G = T.game, rung = LAD.rung(rec), demo = !!T.teach && !(rec.won + rec.lost + rec.tied + rec.left) && !G.coach?.learned('card');
-    const pairs = MB.MEM_RUNGS[rung].pairs + (demo ? 1 : 0);
+    const pairs = MB.MEM_RUNGS[rung].pairs;
     const g = deal(pairs, T.rnd);
     g.rung = rung; g.M = MB.mind(g.faces.length); g.his = { bl: 0, dec: 0 }; g.cols = MB.colsFor(g.faces.length); // (its mind; his blunders for the ladder; the grid's columns, set by the layout)
     g.seenAt = g.faces.map(() => -9);
@@ -255,27 +306,16 @@ const M = {
       const c = el('div', 'gcard');
       c.dataset.i = i;
       const inner = el('div', 'in'), back = el('div', 'back'), front = el('div', 'front');
-      const [sp, seed, st, wear] = g.cardPics[f];
-      front.append(copy(G.icons.dino(sp, seed, st, false, wear))); // (in what he dressed it in: owner, 28 Dec 2026)
       inner.append(back, front); c.append(inner);
       c.addEventListener('pointerdown', (e) => { e.preventDefault(); T.tap(e, () => tapCard(T, i)); }); // (a palm turns none: #193)
       T.board.append(c);
       return c;
     });
+    g.cards.forEach((c, i) => dress(T, c, g.faces[i], g));
     g.up = []; // (the cards face up now: two at most)
     g.turnNo = 0; g.hisRun = 0; g.danger = null; // (turns of two cards; his pairs in a row; the pair its miss gave away)
-    g.aside = demo ? 1 : 0; // (the pairs dealt for the lesson: no one's)
-    if (demo) { rec.childFirst = false; g.demo = true; }
-    // the rule of this game, big on the board as it starts: the first memory game since the page opened, and whenever it
-    // changed (the jump to "a pair is another go" at rung 2, or back; owner, 31 Dec 2026). Not in the lesson's first game
-    // (its pair is the first thing he sees, and the rule shows after it). Its first cards wait until the sign has gone
-    // (RULE_HOLD: it covered the board's middle), and his first card takes it away (the review of #234)
-    const rule = MB.again(rung, true) ? 'again' : 'swap';
-    if (!demo && T.lastRule !== rule) {
-      g.ruleUntil = T.game.time + RULE_HOLD;
-      // (seen once it stayed up RULE_SEEN s: a child who taps at once, or leaves, gets it again next game; the review)
-      T.after(RULE_IN, () => { if (T.g === g && !g.up.length && !g.gone.some(Boolean)) { T.rule(rule); T.after(RULE_SEEN, () => { if (T.g === g && T.root?.querySelector('.grule')) T.lastRule = rule; }); } });
-    }
+    if (demo) { rec.childFirst = false; g.demo = true; } // (the dinosaur shows a pair first: restart gives him the real game's start)
+    else ruleSign(T, g);
     return g;
   },
 

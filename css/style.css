@@ -688,6 +688,10 @@ svg { width: 100%; height: 100%; display: block; }
 .gtable[data-turn="1"] .gcard, .gtable[data-turn="1"] .gcell { cursor: default; }
 .gcard.wiggle, .gcell.wiggle, .gboard .wiggle { animation: gnope .45s ease-in-out; } /* (any game's thing: the idle nudge always shows) */
 @keyframes gnope { 20% { transform: rotate(-6deg); } 50% { transform: rotate(5deg); } 80% { transform: rotate(-3deg); } }
+/* memory's first game, after the lesson's pair (#238): the cards in a heap in the middle, mixed (the inner card jiggles: the card itself holds its slide to the middle) */
+.gcard.mix .in { animation: gmix .3s ease-in-out 2; }
+.gcard.mix:nth-child(odd) .in { animation-direction: reverse; }
+@keyframes gmix { 25% { transform: rotate(-12deg) translateY(-8%); } 75% { transform: rotate(10deg) translateY(6%); } }
 .gcell { position: absolute; display: grid; place-items: center; touch-action: none; cursor: pointer; background: #ffffff10; border-radius: 12%; } /* (the lines are .gline) */
 .gcell > canvas, .gcell > svg { width: 74%; height: 74%; animation: pop .3s ease-out; pointer-events: none; }
 .gcell.line { background: #ffe27a88; }

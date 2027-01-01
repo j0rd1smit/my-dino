@@ -1203,8 +1203,9 @@ memory and tic-tac-toe 400 parks, connect four 150; his points, a draw half):
 
 (The numbers since the review of step 4: his winning move no longer counts as a moment for a blunder. Before, the first
 games were 72 / 89 / 93 % and the q 0.3 child's runs 5 %. Memory's rows since the integration with #191: his first game
-in his park is the lesson's (`memory.js` `demoCards`): the dinosaur turns a pair first, set aside as no one's, one pair
-more dealt, then his turn; `lib-bots` `memGame(…, demo)` plays it. Scored as the dinosaur's, as first merged, that pair
+in his park is the lesson's (`memory.js` `demoCards`): the dinosaur turns a pair first, then (since #238) the cards are
+mixed and the real game is his to begin; `lib-bots` `memGame` plays it as a game he begins (until #238 the pair was set
+aside, one pair more dealt). Scored as the dinosaur's, as first merged, that pair
 took the toddler's first game from 71 to 45 % (the real table, 80 seeds: 83 → 48 %), as the bots' memory cannot see
 the score to make up for it.) The owner's rule the other way round (not always winning
 before he loses sometimes) is checked too, as `opponent-sim` did: every child's first loss by game 8 and at most 6 wins

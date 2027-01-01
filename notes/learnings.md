@@ -3296,7 +3296,8 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   of #189 cannot see the score, so the child's first game started 0–1 with four pairs left, and a toddler's first game
   went from 71 to 45 %. That is against the owner's answer 3 ("early on it must be obvious he can win"). Now the pair is
   set aside, as no one's, and one more pair is dealt so the pairs played stay odd. When a lesson acts in a game, ask
-  whose point it is, and whether whatever balanced it before is still there.
+  whose point it is, and whether whatever balanced it before is still there. (Since #238 the lesson ends in a visible
+  reshuffle instead: see "A lesson that looks like a move", 1 Jan 2027.)
 - **A sim that leaves out the lesson checks a different game.** `ladder.test`'s first-game check passed because
   `lib-bots` `memGame` had no demo: it measured a game no child gets. The sim now plays the first game as the table
   does (`memGame(…, demo)`; the table's `childFirst = false` before it). A check of "his first game" has to play the
@@ -3595,3 +3596,20 @@ adversarial reviewer checked the idea before any code; what they found shaped it
   which showed nothing for months. The breathing then skipped stones with `ready`, so the top stone never breathed
   again that game. A node check that counts a class says nothing about what a stone shows: count the stones that have it
   and none of the classes that win over it, and play the biggest board too.
+
+## A lesson that looks like a move (#238, 1 Jan 2027)
+
+- **A lesson step that looks like play has to end the way the game explains.** In the owner's words, playing memory's
+  first game: "a Dino went first … got it right on the first try. Yet the pair did not appear on his side. They just
+  disappeared". The lesson's pair was set aside by design, so the dinosaur would not lead before he had played. But it
+  looked like a move of the game, and then broke the game's own rule (a pair goes to the finder's pile). Now the cards
+  gather in a heap in the middle, are mixed and dealt out again, and the real game starts the way every game starts:
+  the ring from the middle to him, the rule sign. A code comment that cites the owner's earlier answer is not the owner
+  seeing it: look at a design rule from the child's side of the table.
+- **An animation on an element beats its inline transform.** A wiggle on a card slid to the heap would have thrown it
+  back to its place for 0.45 s. So the mix jiggles the card's inner part, and a tap during the mix does nothing.
+- **Checking the other games for the same kind of confusion** (a fresh reviewer, the same day) found no other lesson
+  move that is taken away. It did find results that read as "it broke" or "that didn't count": hide and seek's
+  five-minute cap cut in mid-search with no party; the friend's last-rung step that won the game for him, followed by
+  the friend being sad it lost; a game wish that stays after a finished game not "played well" (#239); the song's dots
+  that fill and empty (#240); and pieces that jump on a resize (#241).

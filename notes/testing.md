@@ -201,9 +201,10 @@ first session).
     everywhere) survived too, as no caller used it: taken out.
   - With #189's bots (the integration, 30 Dec 2026): the turn games' level checks read the ladder's `lo.lv` (the old
     staircase's `s` is gone; `s0 === s1` with both undefined held "the hold" for the wrong reason), and a held game is
-    still counted, turns who starts and pays its star. Memory's first-game pair is set aside (no one's, one pair more
-    dealt; the pre-push reviews: it was the dinosaur's free point), then the turn is his at any rung; `lib-bots`
-    `memGame(…, demo)` plays that game, so ladder.test's first-game check measures what the child gets. A probe (not kept) played tic-tac-toe and connect
+    still counted, turns who starts and pays its star. Memory's first-game pair was set aside (no one's, one pair more
+    dealt; the pre-push reviews: it was the dinosaur's free point), then the turn was his at any rung; since #238 (1 Jan
+    2027) the cards are mixed after it and the real game is his to begin, so `lib-bots` `memGame` plays a plain game he
+    begins and ladder.test's first-game check still measures what the child gets. A probe (not kept) played tic-tac-toe and connect
     four against the bots at rungs 0 and 3, seeds 1–4: every line hand shown pointed at his winning square or column,
     and the first-turn hand at the middle column.
   - The games' prizes (#217 decision 3, 30 Dec 2026): `tools/sim/game-prize.test.mjs` (8 checks, parts 1–7: the

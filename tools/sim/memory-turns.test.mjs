@@ -9,7 +9,7 @@
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { seeds } from './lib-play.mjs';
-import { boxes, table } from './lib-lessons.mjs';
+import { boxes, table, press } from './lib-lessons.mjs';
 hushConsole();
 const MEM = (await import('../../src/scenes/games/memory.js')).default;
 const { t } = await import('../../src/engine/i18n.js');
@@ -257,9 +257,12 @@ for (const seed of seeds()) {
 check('memory: a line is for its moment: a quick child who turns his go again\'s card while the name is said hears no late "Again!" (and hears it at his next go again); the rule sign (seen once it stayed up: tapped away at once, it shows next game too): its footprint and first card wait until the sign has gone (it covered the board\'s middle), and his first card takes it away; its go again while he learns his: the plain sign, nothing said',
   moment.every((r) => r.ok), moment);
 
-// 5. the first-game lesson (his own park, nothing played): no rule sign over its slow pair; at the take-turns rung its
-//    pair shows the swap sign and "your turn!"; a first game at rung 2 (his level from elsewhere: a pair is another go)
-//    shows no sign that says otherwise, and no "your turn!"
+// 5. the first-game lesson (his own park, nothing played): no sign over its slow pair, and no "your turn!": its pair is
+//    not a move of the game (#238: the cards are mixed and the real game starts). The rule sign comes at the real game's
+//    start (after the start ring, as any game's start: ⇄ at rung 0, ↻ at a first game at rung 2, his level from
+//    elsewhere), over a board of cards all face down, his turn. A tap while they are mixed turns nothing (no card up, no
+//    wiggle that would throw a card back to its place); he can leave while they are mixed: no lesson timer reaches the
+//    menu or the next game, and that one starts as it should (his to start: he left the first before it was his)
 const demo = [];
 for (const seed of seeds()) {
   const r = { seed };
@@ -269,20 +272,39 @@ for (const seed of seeds()) {
     const { G, until } = H, T = G.table, { said } = voice(G), signs = [], rules = [];
     const s0 = T.sign.bind(T), r0 = T.rule.bind(T);
     T.sign = (who, k, big) => { signs.push(`${who}:${k}`); return s0(who, k, big); };
-    T.rule = (k) => { rules.push(k); return r0(k); };
+    T.rule = (k) => { rules.push({ k, up: T.g.cards.some((c) => c.classList.contains('up')), turn: T.turn }); return r0(k); };
     T.palmUntil = 0; T.start('memory'); boxes(T);
     const isDemo = !!T.g.demo;
+    // a tap on a card of the heap while it is mixed: nothing turns, nothing wiggles
+    let tapped = null;
+    until(() => { if (T.g.mixing && T.g.cards.some((c) => c.classList.contains('mix'))) { const c = T.g.cards[0]; T.palmUntil = 0; press(H, c); tapped = { up: T.g.cards.some((x) => x.classList.contains('up')), wiggle: c.classList.contains('wiggle'), mixing: T.g.mixing }; return true; } return false; }, 20);
     until(() => T.kind === 'memory' && T.turn === 0 && !T.busy, 40);
     H.step(2.5);
-    r[`lv${lv}`] = { demo: isDemo, rung: T.g.rung, signs, rules, said: [...said], turn: T.turn };
+    r[`lv${lv}`] = { demo: isDemo, rung: T.g.rung, signs, rules, said: [...said], turn: T.turn, tapped };
     await H.close();
   }
-  const A = r.lv0, B = r.lv2;
-  r.ok = !r.missing && A.demo && A.rung === 0 && !A.rules.length && A.signs.join() === '1:swap' && A.said.at(-1) === t('your_turn') && A.turn === 0
-    && B.demo && B.rung === 2 && !B.rules.length && !B.signs.length && !B.said.includes(t('your_turn')) && B.turn === 0;
+  // leaving while the cards are mixed
+  const L = await table(seed);
+  if (L) {
+    const T = L.G.table; T.palmUntil = 0; T.start('memory'); boxes(T);
+    L.until(() => T.g?.mixing && T.g.cards.some((c) => c.classList.contains('mix')), 20);
+    const mid = !!T.g?.mixing;
+    T._leaveGame('x'); T.showMenu(); L.step(4);
+    const menu = { kind: T.kind, turn: T.root?.dataset.turn ?? null, phase: T.root?.dataset.phase };
+    T.palmUntil = 0; T.start('memory'); L.step(4);
+    const g = T.g;
+    r.left = { mid, menu, demo: !!g.demo, turn: T.turn, clean: g.cards.every((c) => !c.style.transform && !c.classList.contains('mix')), pairs: g.faces.length / 2 };
+    await L.close();
+  } else r.missing = 'table';
+  const A = r.lv0, B = r.lv2, rule = (x, k) => x.rules.length === 1 && x.rules[0].k === k && !x.rules[0].up && x.rules[0].turn === 0;
+  const quiet = (x) => x.said.length === 1 && !x.said.includes(t('your_turn')) && !x.signs.length;
+  const tap = (x) => x.tapped && !x.tapped.up && !x.tapped.wiggle && x.tapped.mixing;
+  r.ok = !r.missing && A.demo && A.rung === 0 && quiet(A) && rule(A, 'swap') && A.turn === 0 && tap(A)
+    && B.demo && B.rung === 2 && quiet(B) && rule(B, 'again') && B.turn === 0 && tap(B)
+    && r.left.mid && r.left.menu.kind == null && !r.left.demo && r.left.turn === 0 && r.left.clean;
   demo.push(r);
 }
-check('memory\'s first-game lesson: no rule sign over its slow pair; at the take-turns rung the pair shows the swap sign, then "your turn!"; a first game at rung 2 shows no swap sign and says no "your turn!" (a pair is another go there)',
+check('memory\'s first-game lesson (#238): its pair shows no sign and no "your turn!" (only its name is said); the rule sign comes at the real game\'s start, over cards all face down, his turn (⇄ at rung 0, ↻ at a first game at rung 2); a tap on the mixed heap turns and wiggles nothing; leaving while they are mixed: no lesson timer reaches the menu, and the next game starts clean, his to start',
   demo.every((r) => r.ok), demo);
 
 // 6. the voice is busy while a line's clip is still on its way (fetched and decoded the first time, up to 2.5 s): a line

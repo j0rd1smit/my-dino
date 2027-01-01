@@ -180,8 +180,8 @@ the prizes since #217 (the link's last element: babies, levels, mark, counts; `s
   loss; `skill.md`'s "random tapping (no step up)", which `_level` missed until the integration's pre-push reviews:
   mashing moved the rung 0 → 1, `level-rule.test` "turns"). Checked in node:
   `tools/sim/ladder.test.mjs` (the rule by hand, and 30-game parks of every player model: a first-time toddler wins
-  his first game 71 / 92 / 94 % at memory / tic-tac-toe / connect four (memory's first game with its lesson's pair set
-  aside, as the table plays it), every child settles at 59–69 % of his points,
+  his first game 75 / 92 / 94 % at memory / tic-tac-toe / connect four (memory's first game as the table plays it: the
+  lesson's pair, then the cards mixed and the real game his to begin, #238), every child settles at 59–69 % of his points,
   loses his first game by game 2–6 and wins at most 4–6 in a row (medians), memory's games lost with no pair of his own
   0.5–1.6 %, a child at connect four who sees a line 3 times in 10 loses four in a row in 3 % of parks, 19 % without the
   rung more), `tools/sim/games-bots.test.mjs` (the bots through the real table), `tools/sim/opponents.test.mjs` (the bots'
