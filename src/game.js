@@ -1227,7 +1227,7 @@ export class Game {
     let pos = null;
     if (clientX != null) pos = this._ground(this._ray(clientX, clientY));
     // let go over the park by hand: it appears under the finger, not out of the sky (#237: Items.byHand); a tap drops it in
-    const put = !!pos && !auto, hand = (o) => (put ? this.items.byHand(o) : o); // (decided now: food from a tap gets a spot near a dinosaur below, and still drops in)
+    const put = pos && !auto ? pos.clone() : null, hand = (o) => (put ? this.items.byHand(o, put) : o); // (decided now: food from a tap gets a spot near a dinosaur below, and still drops in)
     // a toy somebody is wishing for lands with the one who asked
     const fan = TOY_IDS.includes(id) ? this.wishes.brought(id) : null;
     if (FOOD_IDS.includes(id)) {

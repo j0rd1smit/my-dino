@@ -478,6 +478,8 @@ export const FOOD_SCALE = 1.15;
 
 /** How high a thing put down by hand starts over its spot (Items.byHand, #237): under the finger, not out of the sky. */
 export const HAND_Y = 0.35;
+/** Moved further than this from under the finger (it did not fit there), a thing put down by hand drops in as from a tap. */
+export const HAND_FAR = 1.2;
 
 class Food {
   constructor(items, type, pos) {
@@ -2853,34 +2855,37 @@ export class Items {
   }
 
   /**
-   * The finger let go. Over the toy box it is put away (it is still in the toy pocket: nothing is lost); anywhere else it
-   * drops onto the grass there, off things that stand in the park (as when it came out of the pocket; the seesaw and the
-   * sandpit hop aside by themselves when they still do not fit). Nobody is called and nothing is paid: it was only moved.
-   */
-  /**
    * Put down by hand (#237, the owner: "if I drag and drop food from the menu it first shows it under my cursor but when I
    * release it drops from the sky … for drag and drop I expect it to appear under my released cursor"): food or a toy
    * dragged out of a menu and let go over the park, or food given to a dinosaur, starts a hand's height (HAND_Y) over
    * its spot instead of three or four metres up, and lands there at once with its own plop, boing or puff. A tap in the
    * menu still drops it in (it comes from somewhere). The stick and the frisbee are thrown (fetch) and bubbles float up
-   * from the spot: those stay as they are. Returns t.
+   * from the spot: those stay as they are. A big toy that did not fit under the finger (the spawn moved it more than
+   * a metre and a bit: a seesaw to where it has room) still drops in from above where it went, so he sees where that is
+   * (the review of #237). at: the grass under the finger. Returns t.
    */
-  byHand(t) {
+  byHand(t, at = null) {
     if (!t || t.gone) return t;
+    if (at && Math.hypot(t.pos.x - at.x, t.pos.z - at.z) > HAND_FAR) return t;
     if (t instanceof Food || ['trampoline', 'drum', 'sprinkler', 'bowling', 'ballpit'].includes(t.type)) {
       if (!t.landed && t.y > HAND_Y) { t.y = HAND_Y; t.vy = 0; }
     } else if (t.type === 'ball' || t.type === 'bigball') {
       if (t.pos.y > t.radius + HAND_Y) { t.pos.y = t.radius + HAND_Y; t.vel.y = Math.min(t.vel.y, 0); } // (its centre: its bottom a hand's height up)
     } else if (['sandpit', 'seesaw', 'hulahoop'].includes(t.type)) {
-      if (t.phase === 'drop' && t.y > HAND_Y) t.drop(t.pos.clone(), HAND_Y);
+      if (t.phase === 'drop' && t.y > HAND_Y) { t.drop(t.pos.clone(), HAND_Y); t.vy = 0; } // (no hop up: drop()'s low start is the hop aside)
     } else if (t.type === 'tugrope') {
-      if (t.phase === 'drop' && t.y > HAND_Y) t.drop(t.pos.clone(), HAND_Y, t.dir.clone());
+      if (t.phase === 'drop' && t.y > HAND_Y) { t.drop(t.pos.clone(), HAND_Y, t.dir.clone()); t.vy = 0; }
     } else if (t.type === 'kite') { // (it still floats down onto the grass like a leaf, from a hand's height)
       if (t.phase === 'drop') { t.k.y = Math.min(t.k.y, HAND_Y + 0.5); t.s.y = Math.min(t.s.y, HAND_Y + 0.2); t.from.k.copy(t.k); t.from.s.copy(t.s); }
     }
     return t;
   }
 
+  /**
+   * The finger let go. Over the toy box it is put away (it is still in the toy pocket: nothing is lost); anywhere else it
+   * drops onto the grass there, off things that stand in the park (as when it came out of the pocket; the seesaw and the
+   * sandpit hop aside by themselves when they still do not fit). Nobody is called and nothing is paid: it was only moved.
+   */
   releaseToy(t) {
     if (!t || t.gone || !t.held) return false;
     const G = this.game;
