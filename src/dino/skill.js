@@ -258,15 +258,21 @@ export const pauseCounts = (waited, spec, rung) => waited > PAUSE_X * (spec?.pau
 
 /** His own steps in a game: his right and wrong ones, his moves, and the song's wrong tries at a tune (not in `acts`). */
 export const ownSteps = (sig) => (sig.acts ?? 0) + (sig.tries ?? 0);
+/** His own steps that got somewhere: the right ones, or a turn game's moves (each one his go, right or not). */
+export const goodSteps = (sig) => (sig.turns ? sig.acts ?? 0 : sig.right ?? 0);
 
 /**
  * A game wish (#217) asks him to play that game, and a reasonable try does it (the owner, #239: "If he at least reasonably
  * tried he gets a star"), played well or not, never tapped at random:
- * - the game finished with two steps of his own (the song's kind end too: its three misses of a tune are his; a time bar
- *   there dropped a child who copied two tunes, as the song's low rungs are hardly QUICK s of play: the review of 8fda496);
- * - finished with the friend's steps: one step of his own and QUICK s of play (the level rule's bar for "he played it",
- *   `ending`'s 'wrong'; one find of two in spot the difference with the friend's help is a try, as it is played well,
- *   #214 decision 4; the friend's steps alone finished memory and who is it for a child who touched nothing: 53d4cef's review);
+ * - the game finished with two steps of his own;
+ * - the song's kind end (three misses of a tune end it): two steps and a right note, or LONG s of the game (its tunes
+ *   played to him again and again: a first-timer who gets none right); three wrong stones mashed in ten seconds are no
+ *   try (the song ignores the tapping-along signs, so its random check cannot see them; a flat QUICK s bar dropped a child
+ *   who copied two tunes instead: the reviews of 8fda496 and da5910b);
+ * - finished with the friend's steps: a step of his own that got somewhere (`goodSteps`: a right one, or a turn game's
+ *   move) and QUICK s of play (one find of two in spot the difference with the friend's help is a try, as it is played
+ *   well, #214 decision 4; one wrong tap and the friend's steps for the rest is none; the friend's steps alone finished
+ *   memory and who is it for a child who touched nothing: 53d4cef's review);
  * - hide and seek's five minutes run out, with two steps (finds or covers) and QUICK s;
  * - most of the game played (TIRED: `share`, a turn game's own measure of it, else its progress), with two steps and QUICK
  *   s, then the ✕: 'tired', the level rule's long try.
@@ -276,7 +282,9 @@ export const ownSteps = (sig) => (sig.acts ?? 0) + (sig.tries ?? 0);
 export function triedWish(sig) {
   if (!sig || sig.random) return false;
   const own = ownSteps(sig), some = own >= 2 && playT(sig) >= QUICK;
-  if (sig.done) return sig.helped ? own >= 1 && playT(sig) >= QUICK : own >= 2;
+  if (sig.done && sig.helped) return goodSteps(sig) >= 1 && playT(sig) >= QUICK;
+  if (sig.done && sig.failed) return own >= 2 && ((sig.right ?? 0) >= 1 || (sig.span ?? playT(sig)) >= LONG);
+  if (sig.done) return own >= 2;
   return some && (sig.left === 'long' || (sig.left === 'x' && (sig.share ?? sig.progress ?? 0) >= TIRED));
 }
 
@@ -288,9 +296,10 @@ export function triedWish(sig) {
 export function playedWell(sig, spec, ctx = null) {
   const W = sig.done ? spec?.well?.(sig, ctx) : null;
   if (W) sig.well = Number.isFinite(W.v) ? +W.v.toFixed(2) : W.v;
-  // (and a game the friend's steps finished with none of his own: he did not play it, the review of 53d4cef; one of his
-  // own counts, as the friend may help finish a game, #214 decision 4: the review of 8fda496)
-  sig.good = !!sig.done && !sig.random && !(sig.helped && ownSteps({ acts: sig.acts ?? 1, tries: sig.tries }) < 1) && (!W || !!W.ok);
+  // (and a game the friend's steps finished with no step of his that got somewhere: he did not play it, the review of
+  // 53d4cef; one right step of his counts, as the friend may help finish a game, #214 decision 4: the reviews of 8fda496
+  // and da5910b)
+  sig.good = !!sig.done && !sig.random && !(sig.helped && goodSteps({ turns: sig.turns, acts: sig.acts ?? 1, right: sig.right ?? 1 }) < 1) && (!W || !!W.ok);
   return sig.good;
 }
 

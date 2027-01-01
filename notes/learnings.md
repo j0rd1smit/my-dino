@@ -3654,5 +3654,9 @@ adversarial reviewer checked the idea before any code; what they found shaped it
   did part of it (the friend's help) or he left. And a turn game reports no progress, so "most of it played" needs its
   own measure (`share`: memory's pairs taken). A table of cases from the reviews' probes (`game-wish` section 11) now
   pins the rule down game by game.
+- **Loosening a bar reopens what it closed.** Dropping the song's time bar to save the honest child let the masher back
+  in (three wrong stones end the song kindly in ten seconds), and "one step of his" with help counted a wrong tap. Each
+  review round found the hole the last fix opened; the table of cases now holds both sides of every edge (the honest
+  child and the one who did not play), so a future change that moves one edge shows what it does to the other.
 - **Node children play faster than children.** A who-is-it bot that picks the moment it can had 1.2 s of active play after
   two rounds, under `QUICK`: a check of "most of it played" needs a child who looks first (6 s a round).

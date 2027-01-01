@@ -102,11 +102,13 @@ badly (not at random) does the wish (#239, below); two hours at the table bring 
   wish should be to play the game. If he at least reasonably tried he gets a star. If he didn't play it, got bored or
   something, it should go away. Maybe he does not like the game"): `skill.js` `triedWish`, never tapped at random, played
   well or not (the #214 bar is for the free games' star and the prizes), one of:
-  - the game finished with two steps of his own (`ownSteps`: his acts and the song's wrong tries; the song's kind end is
-    his try: its three misses of a tune are his);
-  - finished with the friend's steps: one step of his own and `QUICK` s of play (the level rule's bar for "he played it",
-    `ending`'s 'wrong'; one find of two in spot the difference with the friend's help counts, as it is played well,
-    decision 4);
+  - the game finished with two steps of his own (`ownSteps`: his acts and the song's wrong tries);
+  - the song's kind end (three misses of a tune): two steps and a right note, or `LONG` s of the game (a first-timer who
+    gets none right while the tune is played to him again and again); three wrong stones mashed in ten seconds are no try
+    (the song ignores the tapping-along signs, so its random check cannot see a mash);
+  - finished with the friend's steps: a step of his that got somewhere (`goodSteps`: a right one, or a turn game's move)
+    and `QUICK` s of play (one find of two in spot the difference with the friend's help counts, as it is played well,
+    decision 4; one wrong tap and the friend's steps for the rest is no try, and not played well either);
   - hide and seek's five minutes run out, with two steps and `QUICK` s (finds or covers of his own: the pops alone are
     no try);
   - most of it played (`TIRED`, 60 %: its progress, or a turn game's `share`, memory's pairs taken) with two steps and
@@ -117,7 +119,8 @@ badly (not at random) does the wish (#239, below); two hours at the table bring 
   finishing memory and who is it, and the pops hide and seek, for a child who touched nothing, and it paid. The fix's
   review (8fda496) showed a flat time bar is wrong for short games: the song's low rungs are hardly `QUICK` s of active
   play, so it dropped a child who copied two tunes; the bar is now steps of his own, with time only where the friend
-  helped or he left. Until #239 the wish stayed in the park after a game he finished but did not play well,
+  helped or he left. Its review (da5910b) found the two holes that opened: three wrong stones mashed in the song, and one
+  wrong tap in a game the friend finished (both paid, the second also "played well"): a right step is asked there. Until #239 the wish stayed in the park after a game he finished but did not play well,
   which read as "that did not count". Another game than the one asked for pays its own star (the cap) and the wish runs
   on.
 - **Checks**: `tools/sim/game-wish.test.mjs` (when one may come, each guard; bubble → table → pay; left early and mashed:

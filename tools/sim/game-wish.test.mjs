@@ -482,10 +482,13 @@ if (ON(10)) {
 // numbers from their probes): what a try is, game by game
 if (ON(11)) {
   const cases = [
-    ['the song\'s kind end at a toddler\'s pace: two tunes copied, the third missed three times', { done: true, failed: true, acts: 8, tries: 0, active: 9.1, span: 36 }, true],
-    ['the song\'s kind end for a first-timer: eight tries and a miss, no note right', { done: true, failed: true, acts: 1, tries: 8, active: 9, span: 46 }, true],
-    ['spot the difference, one of two found by him, the friend the other', { done: true, helped: true, acts: 1, active: 70 }, true],
-    ['the friend\'s steps, one step of his in 4 s of play', { done: true, helped: true, acts: 1, active: 4 }, false],
+    ['the song\'s kind end at a toddler\'s pace: two tunes copied, the third missed three times', { done: true, failed: true, acts: 8, tries: 0, right: 7, active: 9.1, span: 36 }, true],
+    ['the song\'s kind end for a first-timer: eight tries and a miss, no note right', { done: true, failed: true, acts: 1, tries: 8, right: 0, active: 9, span: 46 }, true],
+    ['the song\'s kind end mashed: three wrong stones in ten seconds', { done: true, failed: true, acts: 3, tries: 0, right: 0, active: 2, span: 10 }, false],
+    ['spot the difference, one of two found by him, the friend the other', { done: true, helped: true, acts: 1, right: 1, active: 70 }, true],
+    ['the friend\'s steps, his one step a wrong one', { done: true, helped: true, acts: 1, right: 0, active: 70 }, false],
+    ['memory with the friend\'s steps, one go of his (a pair missed)', { done: true, helped: true, turns: true, acts: 2, right: 0, span: 150 }, true],
+    ['the friend\'s steps, one step of his in 4 s of play', { done: true, helped: true, acts: 1, right: 1, active: 4 }, false],
     ['memory finished by the friend\'s steps, untouched', { done: true, helped: true, acts: 0, turns: true, span: 200, active: 15 }, false],
     ['who is it finished by the ladder, untouched', { done: true, helped: true, acts: 0, active: 30 }, false],
     ['finished by him, quickly', { done: true, acts: 3, active: 5 }, true],
@@ -500,16 +503,17 @@ if (ON(11)) {
     ['the night at nine tenths', { left: 'night', acts: 12, active: 90, progress: 0.9 }, false],
   ];
   const rows = cases.map(([what, sig, want]) => ({ what, want, got: SK.triedWish(sig) })).map((r) => ({ ...r, ok: r.got === r.want }));
-  check('a try, case by case (the reviews of 53d4cef and 8fda496): the song\'s kind end is his try (its misses are his), one find of his with the friend\'s help is a try, untouched is none, most of a memory\'s pairs then the ✕ is a try',
+  check('a try, case by case (the reviews of 53d4cef and 8fda496): the song\'s kind end is his try (its misses are his) unless mashed in seconds, one find of his with the friend\'s help is a try (one wrong tap is not), untouched is none, most of a memory\'s pairs then the ✕ is a try',
     rows.every((x) => x.ok), show(rows));
   // played well (#214): a game the friend's steps finished with none of his own is not; one of his own is (decision 4)
   const good = (sig) => SK.playedWell({ ...sig }, null);
   const pw = [
-    { what: 'helped, one find of his', got: good({ done: true, helped: true, acts: 1 }), want: true },
-    { what: 'helped, untouched', got: good({ done: true, helped: true, acts: 0 }), want: false },
-    { what: 'helped, the song\'s tries', got: good({ done: true, helped: true, acts: 0, tries: 3 }), want: true },
+    { what: 'helped, one find of his', got: good({ done: true, helped: true, acts: 1, right: 1 }), want: true },
+    { what: 'helped, untouched', got: good({ done: true, helped: true, acts: 0, right: 0 }), want: false },
+    { what: 'helped, one wrong pick of his, the right ones the friend\'s', got: good({ done: true, helped: true, acts: 1, right: 0 }), want: false },
+    { what: 'a turn game helped, moves of his', got: good({ done: true, helped: true, turns: true, acts: 3, right: 0 }), want: true },
     { what: 'by him', got: good({ done: true, acts: 4 }), want: true },
   ].map((r) => ({ ...r, ok: r.got === r.want }));
-  check('played well is his own: a game the friend\'s steps finished while he touched nothing is not played well (no free star, no prize count); one step of his with the friend\'s help is',
+  check('played well is his own: a game the friend\'s steps finished while he touched nothing is not played well (no free star, no prize count); one right step of his with the friend\'s help is (one wrong one is not)',
     pw.every((x) => x.ok), show(pw));
 }
