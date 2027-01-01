@@ -41,6 +41,7 @@ const COUNT_AT = 0.5, COUNT_GAP = 0.7; // the voice: one … five, from COUNT_AT
 const STUCK_T = 1.5, STUCK_D = 0.25; // on its way but no STUCK_D m nearer in STUCK_T s: it hops to where it was going
 const IDLE_END = 150; // seconds without a tap: it ends kindly (a minute until play test 3: "only on really long periods without interaction")
 const POP_GAP = 0.8; // s between two hiders popping up when the time is up (_timeUp)
+const NEXT_T = 3.4; // s from a round's party to the next round (_allFound)
 const MIN_SEEK = 15; // s of search a round the five minutes ran out in before it got going still gets, before the pops (_timeUp)
 const SINK_T = 0.5, SINK_N = 10; // s and steps: the round's props sinking back into the ground (_clearProps)
 const ROUNDS = 3; // a game: three rounds, then a party and back to the park (owner's play test 2: "it seems to go on forever")
@@ -686,10 +687,10 @@ export class HideSeek {
   _timeUp() {
     this.timeUp = true;
     // (his level from where he was when the time ran out, not from the pops that end the round: _end; the review of 21cdacc)
-    this.upAt = { round: this.round, f: this.hiders.length ? this.hiders.filter((h) => h.found).length / this.hiders.length : 0, Ef: this.sig.Ef };
+    this.upAt = { round: this.round, Ef: this.sig.Ef };
     this.game.coach?.hide('gHide');
     const left = this.hiders.filter((h) => !h.found);
-    left.forEach((h, i) => this._after(0.3 + i * POP_GAP, () => { if (this.phase === 'seek' && !h.found) { this.helped = true; this.sig.pops++; this._found(h, true); } }));
+    left.forEach((h, i) => this._after(0.3 + i * POP_GAP, () => { if (this.phase === 'seek' && !h.found) { this.helped = true; this.sig.pops++; h.upPop = true; this._found(h, true); } })); // (upPop: not his, _end; one he finds meanwhile is)
   }
 
   /**
@@ -785,14 +786,15 @@ export class HideSeek {
     G.persistSoon?.();
     // three rounds make a game: a bigger party, then back to the park (and the round the five minutes ran out in: _timeUp;
     // or in whose search they ran out, no next round: its count to five with no search at all, the review of 21cdacc)
-    if (!this.timeUp && this.round < ROUNDS && this.played > GAME_MAX) this.timeUp = true;
+    // (ahead: the next round would start after them, the review of 5706aff)
+    if (!this.timeUp && this.round < ROUNDS && this.played + NEXT_T > GAME_MAX) this.timeUp = true;
     if (this.round >= ROUNDS || this.timeUp) {
       this._after(1.2, () => { G.fx.confetti(top().add(new V3(0, 0.3, 0)), 70); G.audio.sfx('chime'); all.forEach((a) => a.play('hop', true)); });
       this._after(4.2, () => this.leave(false, this.timeUp ? 'long' : 'done'));
       return;
     }
     // and the next round (everybody hides again)
-    this._after(3.4, () => this._round());
+    this._after(NEXT_T, () => this._round());
   }
 
   /**
@@ -809,7 +811,8 @@ export class HideSeek {
     const done = !this.timeUp && (why === 'done' || (this.round >= ROUNDS && (this.phase === 'cheer' || (this.phase === 'home' && this.hiders.every((h) => h.found)))));
     const left = done ? 'finished' : why === 'idle' ? 'sweep' : why === 'night' ? 'night' : why === 'long' || this.timeUp ? 'long' : 'x';
     const round = this.hiders.length ? this.hiders.filter((h) => h.found).length / this.hiders.length : 0;
-    const up = this.upAt; // (the time up mid-search: from where he was then, the pops that ended the round not his: _timeUp)
+    // (the time up mid-search: from where he was, the pops that ended the round not his, one he found meanwhile his: _timeUp)
+    const up = this.upAt && { ...this.upAt, f: this.hiders.length ? this.hiders.filter((h) => h.found && !h.upPop).length / this.hiders.length : 0 };
     const progress = done ? 1 : up ? (Math.max(0, up.round - 1) + up.f) / ROUNDS : Math.max(0, Math.min(1, (Math.max(0, this.round - 1) + (this.phase === 'seek' || this.phase === 'home' || this.phase === 'cheer' ? round : 0)) / ROUNDS));
     const chance = S.chance.length ? S.chance.reduce((p, q) => p + q, 0) / S.chance.length : null;
     const rnd = SK.randomTapping({ taps: S.taps, right: S.finds, wrong: S.wrong, reacts: S.reacts, chance });

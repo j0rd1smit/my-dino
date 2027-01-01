@@ -3623,6 +3623,9 @@ adversarial reviewer checked the idea before any code; what they found shaped it
   sees at an ending (a party, the pops) and what his level reads (where he was) are two things; take the snapshot
   (`upAt`) at the moment his play stops. And a timer checked in one phase misses the others: the five minutes could
   run out between rounds, and the next round's pops came at the light, before any search (the review of 21cdacc).
+  The second look (5706aff) found the same gap one step later: a check at the party's start misses the time running
+  out during it, so look ahead by the wait (`NEXT_T`); and a snapshot taken at the time up misses his own finds during
+  the pops, so mark what is not his (`upPop`) instead of freezing what is.
 - **A new ending path owes the old one's waits.** `_endTogether` waited its own 3.6 s and cut memory's count of his
   pairs at "four"; `_end` took the game's `endT`. A second path to the menu must take every wait the first one has.
 - **Checking the other games for the same kind of confusion** (a fresh reviewer, the same day) found no other lesson
