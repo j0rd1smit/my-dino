@@ -272,7 +272,7 @@ console.log(`| hand seconds in the busiest minute | ${results.map((r) => Math.ma
 console.log(`| skills learned at the end (of ${SKILL_N}) | ${results.map((r) => r.hand?.n ?? '–').join(' | ')} |`);
 // the games (#191; notes/game-loop.md "The games"): the first between the second and the third dinosaur, then one about every
 // 15–30 minutes of play. Minutes of play each came at, and the minutes since the one before
-const gameAt = (r) => GAME_ORDER.map((g) => r.marks['game: ' + g]).filter((x) => x != null);
+const gameAt = (r) => GAME_ORDER.map((g) => r.marks['game: ' + g]).filter((x) => x != null).sort((a, b) => a - b); // (in the order they came: each park its own, #236)
 console.log(`| games: 2nd hatch → first game → 3rd hatch (min) | ${results.map((r) => `${r.marks['dinosaur 2 hatched'] ?? '–'} → ${r.marks['game: ' + GAME_ORDER[0]] ?? '–'} → ${r.marks['dinosaur 3 hatched'] ?? '–'}`).join(' | ')} |`);
 console.log(`| games: minutes between one and the next | ${results.map((r) => { const t = gameAt(r); return t.length > 1 ? t.slice(1).map((x, i) => (x - t[i]).toFixed(1)).join(', ') : '–'; }).join(' | ')} |`);
 // game wishes (#217: at most one per 10 minutes of park play): how many came, how many he answered, per hour of play, and

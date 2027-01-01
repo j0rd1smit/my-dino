@@ -7,7 +7,9 @@
 // - toys change play the most: they come early and spread out, one about every 7 rungs (4, 8, 13, 20, 27, 34, 41,
 //   48, 55; three inside the first hour of keen play), never two side by side. The strongest for a toddler first:
 //   the sandpit and the drum need nobody (every tap answers), the seesaw works alone (he is the other rider); the toys
-//   that want a pair of one size (tug rope) or are the ball again (stick, frisbee) come later;
+//   that want a pair of one size (tug rope) or are the ball again (stick, frisbee) come later. (Since #236, 1 Jan 2027,
+//   each park fills a group's rungs in its own order, TOY_SWAPS below: the tug rope can come at 41 and the stick at 27;
+//   each has a game alone too);
 // - places come when they are nice to have (#144): the beach (rung 5–7) well before the fifth dinosaur, the snow
 //   (14–19) once the family fills two places, the desert (42–47) late and scenic, after every species. A nest that fits
 //   nowhere opens the next place by itself (Game._eggArea), so a place on the ladder is a nicety, never a requirement;
@@ -35,10 +37,11 @@ import { isPrize } from './prizes.js';
  * gift from the step … when everything in that step is given we move on to the next step"). Every park gets its own order
  * inside each step (`parkOrder`, from its first dinosaur's seed: a new park, another child, a fresh start each get another
  * one), and the steps come in this order, so what must come first still does:
- * - the first three open a button each, the same for every park: `look` is the child's own binoculars (and with them
- *   the dinosaurs' pair in the dress-up box, #48), the first hat brings dress-up, the flower bed brings the place tray
+ * - the first three open a button each: `look` is the child's own binoculars (and with them the dinosaurs' pair in the
+ *   dress-up box, #48), the first hat brings dress-up (which hat: each park its own, FIRST_HAT), the flower bed the place tray
  *   (its button's picture, ui/hud.js; on a phone the only thing that can get thirsty, world/garden.js);
- * - every toy is a step of its own, at the rung #143 gave it (spread out, never two side by side);
+ * - every toy is a step of its own, at the rungs #143 gave (spread out, never two side by side; which toy of its group
+ *   fills a rung: each park its own, TOY_SWAPS);
  * - the steps between two toys hold the hats, decorations and places of that stretch (at most one place in a step, the
  *   places in AREA_IDS order, at most 7 gifts, hats and park things at most 2 apart in number: `parkOrder` lets a hat and
  *   a thing for the park take turns, never three of a kind in a row). The design and its checks: notes/game-loop.md,
@@ -235,7 +238,8 @@ export const isGame = (id) => GAME_ORDER.includes(id);
 /**
  * The gift ladder's own next gift (null: he has every one): the first of the park's order (`parkOrder(seed)`; no seed:
  * the written order) he has not got; but never a third toy in a row (#143): when his last two gifts were toys
- * (`unlocked` is in the order they came) the first missing outfit, decoration or place comes first. A new park never
+ * (`unlocked` is in the order they came) the first missing outfit, decoration or place comes first; and never a toy
+ * right after the other toy of its group (TOY_SWAPS, #236: a park from before the swaps). A new park never
  * needs that (every toy is a step of its own, never two side by side); a park from before the reorder catches up on the
  * toys it missed two at a time. A park halfway through a step (an old one, or the step had a gift added) gets the rest
  * of that step first, in its own order.
@@ -243,8 +247,12 @@ export const isGame = (id) => GAME_ORDER.includes(id);
 export function nextLadder(unlocked, seed = null) {
   const U = Array.isArray(unlocked) ? unlocked.filter((u) => !isPrize(u)) : [], missing = parkOrder(seed).filter((u) => !U.includes(u));  // (a game's prize is no gift: the toy rule looks past it, src/prizes.js)
   if (!missing.length) return null;
-  const toy = (u) => TOY_IDS.includes(u);
-  if (toy(missing[0]) && U.length >= 2 && toy(U[U.length - 1]) && toy(U[U.length - 2])) return missing.find((u) => !toy(u)) ?? missing[0];
+  const toy = (u) => TOY_IDS.includes(u), last = U[U.length - 1];
+  if (toy(missing[0]) && U.length >= 2 && toy(last) && toy(U[U.length - 2])) return missing.find((u) => !toy(u)) ?? missing[0];
+  // (nor a toy straight after the other toy of its group: a park from before the swaps has the toy of a rung its own
+  // order gives the other; that one is then its first missing gift, and came at once, two toys back to back: the review
+  // of #236. After one thing between, it comes)
+  if (toy(missing[0]) && toy(last) && TOY_SWAPS.some((g) => g.includes(last) && g.includes(missing[0]))) return missing.find((u) => !toy(u)) ?? missing[0];
   return missing[0];
 }
 /** The next game he has not got (the park's order, `parkGames(seed)`), or null. */

@@ -644,6 +644,10 @@ between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
   first catches up on the toys it missed (the sandpit, the drum, the seesaw, the big ball); `_nextUnlock` never gives a
   third toy in a row (after two toys the first missing outfit, decoration or place comes first), so they come two at
   a time. A new game never needs that rule. It gets the rest of the step it is in first, in its own order (above).
+  Nor does a toy come straight after the other toy of its group (TOY_SWAPS, #236): a park from before the swaps that
+  has the toy of a rung its own order gives the other finds that one first missing; it would come at once, two toys back
+  to back and then 13 rungs without one (the review of #236 found it in about half the parks just after rungs 4, 13, 27
+  and 41). One thing comes between (save-compat checks it for 406 seeds after every toy of the written order).
 
 **The games** (#191, owner, 30 December 2026: "it should be released between the 2nd and 3rd dino and then roughly every
 15–30 m"; "memory" first; then "who is it, hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the song, connect

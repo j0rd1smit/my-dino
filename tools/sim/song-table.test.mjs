@@ -164,7 +164,11 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
 // the stones sing, after a wrong note, nor while the dinosaur cheers)
 {
   const rows = [];
+  // (the stones with the class, and the ones that show it: a lit, glowing, wiggling, dimmed, shimmering or first stone
+  // shows that instead, CSS)
+  const OWN = ['lit', 'hint', 'wiggle', 'miss', 'first', 'ready'];
   const breathing = (T) => [...T.root.querySelectorAll('.sstone')].filter((e) => e.classList.contains('breathe')).length;
+  const shows = (T) => [...T.root.querySelectorAll('.sstone')].filter((e) => e.classList.contains('breathe') && !OWN.some((c) => e.classList.contains(c))).length;
   for (const seed of SEEDS) {
     const H = await labTable(seed);
     if (!H) { rows.push({ seed, missing: 'table' }); continue; }
@@ -174,22 +178,49 @@ const inOrder = (s) => !!(s.miss && s.wah && s.shake && s.listen && s.replay && 
     H.until(() => T.g.phase === 'tune' && T.busy, 10); H.step(0.3);
     const g = T.g, n = g.stones.length, row = { seed, n, tune: [...g.tune], singing: breathing(T) };
     rows.push(row);
+    if (row.tune.length < 3) { row.missing = 'a tune of 3'; continue; }
     if (!his(H) || phase(T) === 'end') { row.missing = 'his turn'; continue; }
     H.step(1 / 60);
-    row.his = breathing(T);
-    tapStone(H, g.tune[0]); H.step(1 / 60);
-    row.afterRight = { n: breathing(T), phase: g.phase, pos: g.pos };
-    tapStone(H, (g.tune[1] + 1) % n); H.step(1 / 60);
+    row.his = shows(T);
+    // the friend's help (the hint ladder's last rung): its paw on the stone, his taps meanwhile are not his turn
+    row.help = { ok: T.plugin.help(T) }; H.step(1 / 60); row.help.n = breathing(T);
+    H.until(() => g.phase !== 'his' || (!T.busy && g.pos === 1), 10); H.step(1 / 60);
+    row.help.after = { n: breathing(T), phase: g.phase, pos: g.pos }; // (its note's stone is lit a moment: the class)
+    if (g.phase !== 'his' || g.pos !== 1) { row.missing = 'his turn after the help'; continue; }
+    // (and it is his turn again: its note's light gone, he taps the tune's next note)
+    H.step(0.5);
+    tapStone(H, g.tune[1]); H.step(1 / 60);
+    row.afterRight = { n: breathing(T), shown: shows(T), phase: g.phase, pos: g.pos };
+    tapStone(H, (g.tune[2] + 1) % n); H.step(1 / 60);
     row.afterWrong = { n: breathing(T), phase: g.phase };
     if (!his(H) || phase(T) === 'end') { row.missing = 'his turn after the replay'; continue; }
     H.step(1 / 60);
-    row.again = breathing(T);
+    row.again = shows(T);
     for (const i of [...g.tune]) { tapStone(H, i); H.step(0.05); }
     row.party = { n: breathing(T), phase: g.phase };
   }
   check('copy the song: his turn, seen (#235): every stone breathes while it is his turn, all of them (never only the right one), also after a right note; none while the stones sing, after a wrong note, nor while the dinosaur cheers',
-    rows.length && rows.every((x) => !x.missing && x.singing === 0 && x.his === x.n && x.n >= 4 && x.afterRight.n === x.n && x.afterRight.phase === 'his' && x.afterRight.pos === 1
+    rows.length && rows.every((x) => !x.missing && x.singing === 0 && x.his === x.n && x.n >= 4 && x.help.ok && x.help.n === 0 && x.help.after.n === x.n
+      && x.afterRight.n === x.n && x.afterRight.shown >= x.n - 1 && x.afterRight.phase === 'his' && x.afterRight.pos === 2
       && x.afterWrong.n === 0 && x.afterWrong.phase === 'again' && x.again === x.n && x.party.n === 0 && x.party.phase === 'party'), rows);
+  // nine stones (rungs 7 on): after a wrong note (a try here, the first tune) every stone shows its breathing again, the
+  // top one too (the review of #235: the shimmer before the replay left `ready` on the ninth, and it stopped breathing)
+  const nine = [];
+  for (const seed of SEEDS) {
+    const H = await labTable(seed);
+    if (!H) { nine.push({ seed, missing: 'table' }); continue; }
+    const { T } = H;
+    startAt(H, 7);
+    if (!his(H) || phase(T) === 'end') { nine.push({ seed, missing: 'his turn' }); continue; }
+    const g = T.g, n = g.stones.length;
+    tapStone(H, (g.tune[0] + 1) % n);
+    const wrong = g.phase;
+    if (!his(H) || phase(T) === 'end') { nine.push({ seed, missing: 'his turn after the replay' }); continue; }
+    H.step(1 / 60);
+    nine.push({ seed, n, wrong, shown: shows(T), ready: [...T.root.querySelectorAll('.sstone.ready')].map((e) => +e.dataset.i) });
+  }
+  check('…nine stones: after a wrong note every stone breathes again at his turn, the top one too (nothing left shimmering)',
+    nine.length && nine.every((x) => !x.missing && x.n === 9 && x.wrong === 'again' && x.shown === 9 && !x.ready.length), nine);
 }
 
 // ------------------------------------------------------------------ 3, 4. a right note, then three wrong ones in one tune

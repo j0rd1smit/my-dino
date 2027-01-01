@@ -8,7 +8,7 @@
 // staircase's record (dino/ladder.js: `lo.lv`). A level is shown as the rung + 1 ("level 1" is the first rung), of the
 // whole ladder (the jigsaw on a phone plays at most 5 × 5: its level may be above what the phone deals).
 //
-//   GAMES                       the games, in the order he gets them (ladder.js GAME_ORDER)
+//   GAMES                       the games, in the written order (ladder.js GAME_ORDER; each park gets them in its own, #236)
 //   levelOf(games, id)          { rung, top, played, won?, lost?, tied? } or null (never played, no level yet); a record
 //                               of an older ladder is read as the game would read it (skill.js clean: mapped)
 //   setLevel(games, id, rung)   his level at that rung: the next game deals it (a dev tool: the try slot only)
@@ -107,7 +107,7 @@ export function applyLevels(save, text) {
 
 /**
  * The grown-ups page's list (#229): the games the table offers him (all: the lab, a test slot; else the ones he has,
- * Game.gamesOn) and any he has a level in, in the order he gets them, with his level (null: not played yet), its words
+ * Game.gamesOn) and any he has a level in, in the written order (a list to look up: each park gets them in its own, #236), with his level (null: not played yet), its words
  * and his games. Empty: no games yet (the page leaves the section out).
  */
 export function forParents(save, all = false) {

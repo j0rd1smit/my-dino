@@ -315,19 +315,30 @@ check('memory\'s first-game lesson: no rule sign over its slow pair; at the take
     const L = await lab(seed), { G, T, step } = L;
     if (!T) { rows.push({ seed, missing: 'table' }); continue; }
     const r = { seed, games: [] };
+    // (where the ring starts: its place as it is put on the page, before it moves; node has no transition, it is at its
+    // end at once after)
+    const starts = [], append = T.root.append.bind(T.root);
+    T.root.append = (...els) => { for (const e of els) if (e.classList?.contains('gstart')) starts.push([parseFloat(e.style.left), parseFloat(e.style.top)]); return append(...els); };
+    const mid = () => { const b = T.board.style; return [(parseFloat(b.left) || 0) + (parseFloat(b.width) || 0) / 2, (parseFloat(b.top) || 0) + (parseFloat(b.height) || 0) / 2]; };
+    const badge = (side) => { const w = side.querySelector('.who'), d = w.offsetWidth || 60; return [(parseFloat(side.style.left) || 0) + w.offsetLeft + d / 2, (parseFloat(side.style.top) || 0) + w.offsetTop + d / 2]; };
+    const near = (p, q) => !!p && !!q && Math.hypot(p[0] - q[0], p[1] - q[1]) < 1;
     for (const k of ['memory', 'ttt', 'connect4']) {
       for (const first of [true, false]) {
         G.save.games = { ...(G.save.games ?? {}), [k]: { ...(G.save.games?.[k] ?? {}), v: G.save.games?.[k]?.v ?? 2, childFirst: first } };
         if (k === 'memory') G.save.games.memory = { v: 2, lo: { lv: 0, step: 1, dir: 0, wins: 0 }, won: 3, lost: 1, tied: 0, left: 0, childFirst: first };
         T.lastRule = null; // (memory: a rule sign due, as on a new page)
+        const n0 = starts.length;
         T.palmUntil = 0; T.start(k); step(1 / 60);
         const s = T.root.querySelectorAll('.gstart'), f = s[0];
-        const row = { k, first, turn: T.turn, n: s.length, to: f?.dataset.to ?? null, from: f?.dataset.from ?? null, fly: T.root.querySelectorAll('.gfly').length };
-        step(0.42); // (the ring lands 0.45 s after the start: CSS .gstart)
+        const end = f ? [parseFloat(f.style.left), parseFloat(f.style.top)] : null, mine = badge(T.mine), theirs = badge(T.theirs);
+        const row = { k, first, turn: T.turn, n: s.length, to: f?.dataset.to ?? null, fly: T.root.querySelectorAll('.gfly').length,
+          fromMid: starts.length === n0 + 1 && near(starts[n0], mid()) && !near(starts[n0], mine) && !near(starts[n0], theirs),
+          toHis: near(end, T.turn === 0 ? mine : theirs) && !near(end, T.turn === 0 ? theirs : mine) };
+        step(0.42); // (the ring lands 0.45 s after the start: CSS .gstart's transition; the rule sign comes at memory.js RULE_IN)
         row.rule0 = !!T.root.querySelector('.grule');
         step(0.2);
         row.rule = !!T.root.querySelector('.grule');
-        step(0.25);
+        step(0.25); // (gone by table.js START_RING, 0.8 s)
         row.gone = !T.root.querySelector('.gstart');
         r.games.push(row);
         T.showMenu();
@@ -342,11 +353,12 @@ check('memory\'s first-game lesson: no rule sign over its slow pair; at the take
     const flying = !!T.root.querySelector('.gstart');
     T.showMenu();
     r.menu = { flying, clean: !T.root.querySelector('.gstart, .gfly') };
+    T.root.append = append;
     rows.push(r);
     await L.close();
   }
   check('who begins, seen (#235): as memory, tic-tac-toe and connect four start, one ring comes from the middle of the board to whoever begins (him or the dinosaur), no "turn passed" ring; it is gone a second later; memory\'s rule sign comes only once it has landed',
-    rows.length && rows.every((r) => !r.missing && r.games.length === 6 && r.games.every((x) => x.n === 1 && x.from === 'board' && x.to === String(x.turn) && x.turn === (x.first ? 0 : 1) && x.fly === 0 && x.gone && !x.rule0 && (x.k !== 'memory' || x.rule))),
+    rows.length && rows.every((r) => !r.missing && r.games.length === 6 && r.games.every((x) => x.n === 1 && x.fromMid && x.toHis && x.to === String(x.turn) && x.turn === (x.first ? 0 : 1) && x.fly === 0 && x.gone && !x.rule0 && (x.k !== 'memory' || x.rule))),
     rows);
   check('…a game played together (the jigsaw) has no ring at its start, and back at the menu while it flies the ring goes',
     rows.length && rows.every((r) => !r.missing && r.together.kind === 'jigsaw' && r.together.n === 0 && r.menu.flying && r.menu.clean), rows.map((r) => ({ seed: r.seed, together: r.together, menu: r.menu })));

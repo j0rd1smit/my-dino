@@ -187,7 +187,10 @@ function wrong(T, i) {
   T.after(0.25 + sd, () => { T.lookAtHim(); A?.play('listen', true); log(T, 'listen'); });
   if (!g.listen) T.after(0.25 + sd + 0.3, () => T.lookAt(g.stones[g.tune[0]])); // (listening only: no look and no glow that would give the first stone away)
   T.after(0.25 + sd + 0.35, () => { // "here it comes": the stones shimmer once, low to high; the first of the tune glows a moment longer
-    g.stones.forEach((x, k) => T.after(k * 0.08, () => { x.classList.remove('ready'); void x.offsetWidth; x.classList.add('ready'); }));
+    // (all of them before the replay clears them: nine at 0.08 s put the last one after it, and it kept `ready`, which
+    // stopped it breathing on his turns: the review of #235; and none once the replay has begun)
+    const dk = Math.min(0.08, 0.5 / g.stones.length);
+    g.stones.forEach((x, k) => T.after(k * dk, () => { if (g.phase !== 'again') return; x.classList.remove('ready'); void x.offsetWidth; x.classList.add('ready'); }));
     if (g.listen) return;
     const f = g.stones[g.tune[0]]; f.classList.add('first');
     T.after(0.9, () => f.classList.remove('first'));

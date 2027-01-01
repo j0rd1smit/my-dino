@@ -1763,7 +1763,7 @@
  {
   "id": "games-catchup",
   "title": "An old park gets the games",
-  "test": "A park that played long before the games came (fourteen gifts, four dinosaurs, no game yet). Answer one wish: its next gift box holds memory, the first game, and the purple games button arrives with the pointing hand. The next game (who is it) waits for 15 minutes of play and two more gift boxes; reload with ?slot=try to play on.",
+  "test": "A park that played long before the games came (fourteen gifts, four dinosaurs, no game yet). Answer one wish: its next gift box holds memory, the first game, and the purple games button arrives with the pointing hand. The next game (who is it or hide and seek: the park's own order) waits for 15 minutes of play and two more gift boxes; reload with ?slot=try to play on.",
   "save": {
    "v": 6,
    "area": "valley",

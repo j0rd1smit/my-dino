@@ -3577,3 +3577,13 @@ adversarial reviewer checked the idea before any code; what they found shaped it
   asks that the first hat changes only to the hat the edit added (a mutant that mixed the list's size into the number
   fails it). And check the spread of a new random choice over many seeds before trusting a handful: five parks all
   swapping the drum and the seesaw looked like a stuck coin (it was chance: 1960 to 2040 over 4000 seeds).
+- **A per-park order meets parks that already played another one** (the review of #236). Each park's own order is
+  fine from the start; a park that got the written order until today has the trampoline at rung 4 while its own order
+  puts the sandpit there, so the sandpit is its first missing gift and came straight after the trampoline. Check a new
+  order against every old one at every depth ("old parks at depths stepping by 7" missed the rungs right after a toy),
+  and look at what the old parks' runs actually test: there the first game landed between the two toys and hid them.
+- **A class that did nothing becomes state once a new rule keys on it** (the review of #235). Before the replay the
+  song's stones shimmer one by one (`ready`, a one-shot animation); with nine stones the last one got it after the clear,
+  which showed nothing for months. The breathing then skipped stones with `ready`, so the top stone never breathed
+  again that game. A node check that counts a class says nothing about what a stone shows: count the stones that have it
+  and none of the classes that win over it, and play the biggest board too.
