@@ -1226,6 +1226,8 @@ export class Game {
     if (this.mode !== 'play') return;
     let pos = null;
     if (clientX != null) pos = this._ground(this._ray(clientX, clientY));
+    // let go over the park by hand: it appears under the finger, not out of the sky (#237: Items.byHand); a tap drops it in
+    const put = !!pos && !auto, hand = (o) => (put ? this.items.byHand(o) : o); // (decided now: food from a tap gets a spot near a dinosaur below, and still drops in)
     // a toy somebody is wishing for lands with the one who asked
     const fan = TOY_IDS.includes(id) ? this.wishes.brought(id) : null;
     if (FOOD_IDS.includes(id)) {
@@ -1250,12 +1252,12 @@ export class Game {
         if (near) pos = new V3(near.pos.x + rand(-1.6, 1.6), 0, near.pos.z + rand(0.6, 1.8));
       }
       this.together.end('food'); // (food beats a game of their own: the hungry one may go to it, #21 review)
-      const f = this.items.spawnFood(id, pos);
+      const f = hand(this.items.spawnFood(id, pos));
       if (clientX != null) f.putAt = this.time; // he put it there himself: the one wishing for it that comes and eats it is his wish done (#130)
       this.audio.sfx('whoosh');
     } else if (id === 'ball') {
       this.together.end('toy'); // (a toy he brings beats a game of their own: they are free to play with it)
-      const ball = this.items.spawnBall(pos ?? this._inFrontOf(fan, 1.2));
+      const ball = hand(this.items.spawnBall(pos ?? this._inFrontOf(fan, 1.2)));
       if (fan && !fan.busy && !fan.frozen) fan._goPlay(ball);
       this.audio.sfx('whoosh');
     } else if (id === 'bubbles') {
@@ -1264,7 +1266,7 @@ export class Game {
       this.audio.sfx('pop', { gain: 0.6 });
     } else if (id === 'trampoline') {
       this.together.end('toy');
-      this.items.spawnTrampoline(pos);
+      hand(this.items.spawnTrampoline(pos));
       this.audio.sfx('whoosh');
     } else if (id === 'stick') {
       this.together.end('toy');
@@ -1276,42 +1278,42 @@ export class Game {
       this.audio.sfx('whoosh');
     } else if (id === 'drum') { // it drops in with a beat, next to the one that wished for it (#107)
       this.together.end('toy');
-      this.items.spawnDrum(pos ?? (fan ? this._inFrontOf(fan, 1.6) : null));
+      hand(this.items.spawnDrum(pos ?? (fan ? this._inFrontOf(fan, 1.6) : null)));
       this.audio.sfx('whoosh');
     } else if (id === 'kite') { // it floats down onto the grass, and a dinosaur runs with it (the one that wished for it first; #107)
       this.together.end('toy');
-      this.items.spawnKite(pos, fan && !fan.busy && !fan.frozen ? fan : null);
+      hand(this.items.spawnKite(pos, fan && !fan.busy && !fan.frozen ? fan : null));
       this.audio.sfx('whoosh');
     } else if (id === 'tugrope') { // it drops in, and two of about the same size play tug of war with it (or one shakes it; #107, #21)
       this.together.end('toy');
-      this.items.spawnRope(pos, fan); // (the one that wished for it plays: its wish pays, Items._granted)
+      hand(this.items.spawnRope(pos, fan)); // (the one that wished for it plays: its wish pays, Items._granted)
       this.audio.sfx('whoosh');
     } else if (id === 'bigball') { // it drops in with a boing (beside the one that wished for it), and two pass it to and fro (or one plays with it)
       this.together.end('toy');
-      this.items.spawnBigBall(pos ?? (fan ? this._inFrontOf(fan, 1.6) : null), fan); // (the wisher plays first if it is free then; its wish pays either way)
+      hand(this.items.spawnBigBall(pos ?? (fan ? this._inFrontOf(fan, 1.6) : null), fan)); // (the wisher plays first if it is free then; its wish pays either way)
       this.audio.sfx('whoosh');
     } else if (id === 'sandpit') { // it drops in, and somebody comes for a dig (the one that wished for it first)
-      this.items.spawnSand(pos ?? (fan ? this._inFrontOf(fan, 1.8) : null), fan);
+      hand(this.items.spawnSand(pos ?? (fan ? this._inFrontOf(fan, 1.8) : null), fan));
       this.audio.sfx('whoosh');
     } else if (id === 'seesaw') { // it drops in (beside the one that wished for it), and two ride it (or one, and he is the other rider)
       this.together.end('toy');
-      this.items.spawnSeesaw(pos ?? (fan ? this._inFrontOf(fan, 2.5) : null), fan); // (the wisher rides; its wish pays, Items._granted)
+      hand(this.items.spawnSeesaw(pos ?? (fan ? this._inFrontOf(fan, 2.5) : null), fan)); // (the wisher rides; its wish pays, Items._granted)
       this.audio.sfx('whoosh');
     } else if (id === 'sprinkler') { // it drops in (beside the one that wished for it) and sprays round; the dinosaurs near it run through the water
       this.together.end('toy');
-      this.items.spawnSprinkler(pos ?? (fan ? this._inFrontOf(fan, 1.8) : null), fan && !fan.busy && !fan.frozen ? fan : null);
+      hand(this.items.spawnSprinkler(pos ?? (fan ? this._inFrontOf(fan, 1.8) : null), fan && !fan.busy && !fan.frozen ? fan : null));
       this.audio.sfx('whoosh');
     } else if (id === 'hulahoop') { // it drops onto the grass, and somebody comes to spin it (the one that wished for it first)
       this.together.end('toy');
-      this.items.spawnHoop(pos ?? (fan ? this._inFrontOf(fan, 1.4) : null), fan && !fan.busy && !fan.frozen ? fan : null);
+      hand(this.items.spawnHoop(pos ?? (fan ? this._inFrontOf(fan, 1.4) : null), fan && !fan.busy && !fan.frozen ? fan : null));
       this.audio.sfx('whoosh');
     } else if (id === 'bowling') { // the pins drop in (beside the one that wished for them), and somebody charges over and knocks them flying
       this.together.end('toy');
-      this.items.spawnPins(pos ?? (fan ? this._inFrontOf(fan, 1.8) : null), fan && !fan.busy && !fan.frozen ? fan : null);
+      hand(this.items.spawnPins(pos ?? (fan ? this._inFrontOf(fan, 1.8) : null), fan && !fan.busy && !fan.frozen ? fan : null));
       this.audio.sfx('whoosh');
     } else if (id === 'ballpit') { // it drops in with a shower of balls, and a little one comes to dive in (the one that wished for it first)
       this.together.end('toy');
-      this.items.spawnPit(pos ?? (fan ? this._inFrontOf(fan, 2.0) : null), fan && !fan.busy && !fan.frozen ? fan : null);
+      hand(this.items.spawnPit(pos ?? (fan ? this._inFrontOf(fan, 2.0) : null), fan && !fan.busy && !fan.frozen ? fan : null));
       this.audio.sfx('whoosh');
     } else if (id === 'music') {
       this.together.end('toy');
@@ -1424,7 +1426,7 @@ export class Game {
     // of it, a big drumstick hid a baby's whole head shake, and the shake is the message ("not this one")
     const no = !a.spec.likes.includes(id), size = no ? clamp(a.model.dims.headLen * a.model.scale, 0.3, FOOD_SCALE) : FOOD_SCALE;
     const p = no ? this._besideMouth(a, size) : this._inFrontOf(a, 0.3);
-    const f = this.items.spawnFood(id, p, a);
+    const f = this.items.byHand(this.items.spawnFood(id, p, a)); // (by his hand: in front of it at once, not out of the sky, #237)
     f.putAt = this.time; // (said no to by this one, and eaten by the one wishing for it a moment later: still his doing, #130)
     if (no) { f.size = size / FOOD_SCALE; f.beside = a; }
     this.audio.sfx('whoosh');
