@@ -647,7 +647,12 @@ between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
   Nor does a toy come straight after the other toy of its group (TOY_SWAPS, #236): a park from before the swaps that
   has the toy of a rung its own order gives the other finds that one first missing; it would come at once, two toys back
   to back and then 13 rungs without one (the review of #236 found it in about half the parks just after rungs 4, 13, 27
-  and 41). One thing comes between (save-compat checks it for 406 seeds after every toy of the written order).
+  and 41). One thing of the ladder comes between, never a place. "His last gift" here is his last ladder gift that is not
+  a place (a game, a prize, a favourite, a holiday thing or a place a nest opened do not count), so what a waiting box
+  holds still changes only when he gets that very gift (the focused review of the fix found a first version that looked
+  at whatever came last). save-compat checks it after every toy of the written order for 406 seeds, the waiting box for
+  parks of the written order too, and parks just after each toy whose first game came a moment before (with memory
+  coming first, the old runs hid two toys back to back).
 
 **The games** (#191, owner, 30 December 2026: "it should be released between the 2nd and 3rd dino and then roughly every
 15–30 m"; "memory" first; then "who is it, hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the song, connect

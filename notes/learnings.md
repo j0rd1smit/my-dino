@@ -3582,6 +3582,9 @@ adversarial reviewer checked the idea before any code; what they found shaped it
   puts the sandpit there, so the sandpit is its first missing gift and came straight after the trampoline. Check a new
   order against every old one at every depth ("old parks at depths stepping by 7" missed the rungs right after a toy),
   and look at what the old parks' runs actually test: there the first game landed between the two toys and hid them.
+  And a fix must keep the invariants of what it fixes: the first version of the rule looked at his very last gift, so
+  a game or a place arriving after a toy changed what a waiting box would hold (the focused review); it now looks at
+  his last ladder gift that is not a place, and save-compat's waiting-box check runs on old parks too.
 - **A class that did nothing becomes state once a new rule keys on it** (the review of #235). Before the replay the
   song's stones shimmer one by one (`ready`, a one-shot animation); with nine stones the last one got it after the clear,
   which showed nothing for months. The breathing then skipped stones with `ready`, so the top stone never breathed

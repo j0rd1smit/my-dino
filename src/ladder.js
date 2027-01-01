@@ -31,6 +31,7 @@
 import { TOY_IDS } from './world/items.js';
 import { OUTFITS } from './dino/outfits.js';
 import { isPrize } from './prizes.js';
+import { AREA_IDS } from './engine/save.js';
 
 /**
  * Gift boxes hand these out step by step (owner, 1 Jan 2027: "steps in the ladder: a gift randomly selects an unreceived
@@ -247,12 +248,15 @@ export const isGame = (id) => GAME_ORDER.includes(id);
 export function nextLadder(unlocked, seed = null) {
   const U = Array.isArray(unlocked) ? unlocked.filter((u) => !isPrize(u)) : [], missing = parkOrder(seed).filter((u) => !U.includes(u));  // (a game's prize is no gift: the toy rule looks past it, src/prizes.js)
   if (!missing.length) return null;
-  const toy = (u) => TOY_IDS.includes(u), last = U[U.length - 1];
-  if (toy(missing[0]) && U.length >= 2 && toy(last) && toy(U[U.length - 2])) return missing.find((u) => !toy(u)) ?? missing[0];
+  const toy = (u) => TOY_IDS.includes(u);
+  if (toy(missing[0]) && U.length >= 2 && toy(U[U.length - 1]) && toy(U[U.length - 2])) return missing.find((u) => !toy(u)) ?? missing[0];
   // (nor a toy straight after the other toy of its group: a park from before the swaps has the toy of a rung its own
   // order gives the other; that one is then its first missing gift, and came at once, two toys back to back: the review
-  // of #236. After one thing between, it comes)
-  if (toy(missing[0]) && toy(last) && TOY_SWAPS.some((g) => g.includes(last) && g.includes(missing[0]))) return missing.find((u) => !toy(u)) ?? missing[0];
+  // of #236. One thing of the ladder comes between. Its last ladder gift and the one between are never a place, and
+  // nothing off the ladder counts: so what a waiting box holds changes only when he gets that very gift, not when a nest
+  // opens a place or a game, a prize, a favourite or a holiday thing arrives: the focused review of the fix)
+  const mine = U.filter((u) => UNLOCK_ORDER.includes(u) && !AREA_IDS.includes(u)), last = mine[mine.length - 1];
+  if (toy(missing[0]) && toy(last) && TOY_SWAPS.some((g) => g.includes(last) && g.includes(missing[0]))) return missing.find((u) => !toy(u) && !AREA_IDS.includes(u)) ?? missing.find((u) => !toy(u)) ?? missing[0];
   return missing[0];
 }
 /** The next game he has not got (the park's order, `parkGames(seed)`), or null. */

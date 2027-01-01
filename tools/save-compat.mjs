@@ -701,7 +701,7 @@ for (const file of files) {
     if (r() < 0.3) U.push('memory', 'starmedal', 'xmastree');
     const g = nextLadder(U, sd), miss = UNLOCK_ORDER.filter((u) => !U.includes(u));
     const step = parkSteps(sd).find((st) => st.some((u) => !U.includes(u))), L2 = U.filter((u) => UNLOCK_ORDER.includes(u)).slice(-2);
-    const first = parkOrder(sd).find((u) => !U.includes(u)), partner = toy(L2.at(-1)) && toy(first) && TOY_SWAPS.some((grp) => grp.includes(L2.at(-1)) && grp.includes(first));
+    const L1 = U.filter((u) => UNLOCK_ORDER.includes(u) && !AREA_IDS.includes(u)).at(-1), first = parkOrder(sd).find((u) => !U.includes(u)), partner = toy(L1) && toy(first) && TOY_SWAPS.some((grp) => grp.includes(L1) && grp.includes(first));
     const ok = miss.length ? typeof g === 'string' && !U.includes(g) && (step.includes(g) || (((L2.length === 2 && L2.every(toy)) || partner) && !toy(g))) : g === null;
     if (!ok && bad2.length < 6) bad2.push(`seed ${sd}, ${miss.length} missing: ${g}`);
   }
@@ -717,9 +717,9 @@ for (const file of files) {
   check(!badT.length, `a park just after a toy of the written order must not get the other toy of its group next: ${badT.join('; ')}`);
   // a waiting box keeps its gift: what comes next changes only when he gets THAT gift, never when something else arrives
   // meanwhile (a place a nest opened, a game, a prize, a holiday thing, a favourite); the review of the idea
+  // (new parks, and parks that got the written order before: the toy rules must keep this too, the focused review of #236)
   const bad3 = [];
-  for (const sd of seeds.slice(0, 60)) {
-    const o = parkOrder(sd);
+  for (const sd of seeds.slice(0, 60)) for (const o of [parkOrder(sd), UNLOCK_ORDER]) {
     for (let d = 0; d < o.length; d++) {
       const U = o.slice(0, d), g = nextLadder(U, sd);
       for (const x of [...AREA_IDS.slice(1).filter((a) => !U.includes(a) && a !== g), 'memory', 'starmedal', 'pond', 'xmastree']) {
@@ -858,8 +858,9 @@ for (const file of files) {
   for (const seed of [0, 1, 10, 17, 123456789, 2842855745, 0xffffffff]) { // (0 and 2842855745: parks whose own toy trades the written one's rung, the review of #236)
     for (const every of [0, 60]) rules(`a new park (seed ${seed}), a box every ${every} s`, [], { every, seed });
     for (let d = 0; d <= UNLOCK_ORDER.length; d += 7) rules(`an old park with ${d} gifts of the written order (seed ${seed})`, UNLOCK_ORDER.slice(0, d), { every: 45, playT: 7200, seed });
-    // (right after each toy of the written order: a park's own order may give that rung the other toy of its group)
-    for (const d of UNLOCK_ORDER.flatMap((u, i) => (TOY_IDS.includes(u) ? [i + 1] : []))) rules(`an old park just after the written ${UNLOCK_ORDER[d - 1]} (seed ${seed})`, UNLOCK_ORDER.slice(0, d), { every: 45, playT: 7200, seed });
+    // (right after each toy of the written order: a park's own order may give that rung the other toy of its group. Its
+    // first game came a moment before, so no game comes between to hide two toys back to back: the focused review of #236)
+    for (const d of UNLOCK_ORDER.flatMap((u, i) => (TOY_IDS.includes(u) ? [i + 1] : []))) rules(`an old park just after the written ${UNLOCK_ORDER[d - 1]}, memory a moment ago (seed ${seed})`, ['memory', ...UNLOCK_ORDER.slice(0, d)], { every: 45, playT: 7200, gameAt: 7200, seed });
     // the written order before the steps (1 January 2027): every live park then got its gifts in it; the cape and the
     // paper lanterns have since swapped stretches
     const before = UNLOCK_ORDER.map((u) => (u === 'cape' ? 'lanterns' : u === 'lanterns' ? 'cape' : u));
