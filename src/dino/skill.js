@@ -265,10 +265,11 @@ export const goodSteps = (sig) => (sig.turns ? sig.acts ?? 0 : sig.right ?? 0);
  * A game wish (#217) asks him to play that game, and a reasonable try does it (the owner, #239: "If he at least reasonably
  * tried he gets a star"), played well or not, never tapped at random:
  * - the game finished with two steps of his own;
- * - the song's kind end (three misses of a tune end it): two steps and a right note, or LONG s of the game (its tunes
- *   played to him again and again: a first-timer who gets none right); three wrong stones mashed in ten seconds are no
- *   try (the song ignores the tapping-along signs, so its random check cannot see them; a flat QUICK s bar dropped a child
- *   who copied two tunes instead: the reviews of 8fda496 and da5910b);
+ * - the song's kind end (three misses of a tune end it): two steps and a tune copied (its progress), or LONG s of the
+ *   game (its tunes played to him again and again: a first-timer who gets none right); three stones mashed in about ten
+ *   seconds are no try, also with a right note by luck (one stone in three: the review of c1e4a60; the song ignores the
+ *   tapping-along signs, so its random check cannot see a mash; a flat QUICK s bar dropped a child who copied two tunes
+ *   instead: the reviews of 8fda496 and da5910b);
  * - finished with the friend's steps: a step of his own that got somewhere (`goodSteps`: a right one, or a turn game's
  *   move) and QUICK s of play (one find of two in spot the difference with the friend's help is a try, as it is played
  *   well, #214 decision 4; one wrong tap and the friend's steps for the rest is none; the friend's steps alone finished
@@ -283,7 +284,7 @@ export function triedWish(sig) {
   if (!sig || sig.random) return false;
   const own = ownSteps(sig), some = own >= 2 && playT(sig) >= QUICK;
   if (sig.done && sig.helped) return goodSteps(sig) >= 1 && playT(sig) >= QUICK;
-  if (sig.done && sig.failed) return own >= 2 && ((sig.right ?? 0) >= 1 || (sig.span ?? playT(sig)) >= LONG);
+  if (sig.done && sig.failed) return own >= 2 && ((sig.progress ?? 0) > 0 || (sig.span ?? playT(sig)) >= LONG);
   if (sig.done) return own >= 2;
   return some && (sig.left === 'long' || (sig.left === 'x' && (sig.share ?? sig.progress ?? 0) >= TIRED));
 }

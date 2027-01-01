@@ -482,9 +482,10 @@ if (ON(10)) {
 // numbers from their probes): what a try is, game by game
 if (ON(11)) {
   const cases = [
-    ['the song\'s kind end at a toddler\'s pace: two tunes copied, the third missed three times', { done: true, failed: true, acts: 8, tries: 0, right: 7, active: 9.1, span: 36 }, true],
-    ['the song\'s kind end for a first-timer: eight tries and a miss, no note right', { done: true, failed: true, acts: 1, tries: 8, right: 0, active: 9, span: 46 }, true],
-    ['the song\'s kind end mashed: three wrong stones in ten seconds', { done: true, failed: true, acts: 3, tries: 0, right: 0, active: 2, span: 10 }, false],
+    ['the song\'s kind end at a toddler\'s pace: two tunes copied, the third missed three times', { done: true, failed: true, acts: 8, tries: 0, right: 7, progress: 0.67, active: 9.1, span: 36 }, true],
+    ['the song\'s kind end for a first-timer: eight tries and a miss, no note right', { done: true, failed: true, acts: 1, tries: 8, right: 0, progress: 0, active: 9, span: 46 }, true],
+    ['the song\'s kind end mashed: three wrong stones in ten seconds', { done: true, failed: true, acts: 3, tries: 0, right: 0, progress: 0, active: 2, span: 10 }, false],
+    ['the song\'s kind end mashed, a right note by luck (one stone in three)', { done: true, failed: true, acts: 4, tries: 0, right: 1, progress: 0, active: 3, span: 13 }, false],
     ['spot the difference, one of two found by him, the friend the other', { done: true, helped: true, acts: 1, right: 1, active: 70 }, true],
     ['the friend\'s steps, his one step a wrong one', { done: true, helped: true, acts: 1, right: 0, active: 70 }, false],
     ['memory with the friend\'s steps, one go of his (a pair missed)', { done: true, helped: true, turns: true, acts: 2, right: 0, span: 150 }, true],
@@ -503,7 +504,7 @@ if (ON(11)) {
     ['the night at nine tenths', { left: 'night', acts: 12, active: 90, progress: 0.9 }, false],
   ];
   const rows = cases.map(([what, sig, want]) => ({ what, want, got: SK.triedWish(sig) })).map((r) => ({ ...r, ok: r.got === r.want }));
-  check('a try, case by case (the reviews of 53d4cef and 8fda496): the song\'s kind end is his try (its misses are his) unless mashed in seconds, one find of his with the friend\'s help is a try (one wrong tap is not), untouched is none, most of a memory\'s pairs then the ✕ is a try',
+  check('a try, case by case (the reviews of 53d4cef and 8fda496): the song\'s kind end is his try (a tune copied, or the tunes played to him again and again) unless mashed in seconds (a lucky note too), one find of his with the friend\'s help is a try (one wrong tap is not), untouched is none, most of a memory\'s pairs then the ✕ is a try',
     rows.every((x) => x.ok), show(rows));
   // played well (#214): a game the friend's steps finished with none of his own is not; one of his own is (decision 4)
   const good = (sig) => SK.playedWell({ ...sig }, null);

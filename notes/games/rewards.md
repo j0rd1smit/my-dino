@@ -103,9 +103,10 @@ badly (not at random) does the wish (#239, below); two hours at the table bring 
   something, it should go away. Maybe he does not like the game"): `skill.js` `triedWish`, never tapped at random, played
   well or not (the #214 bar is for the free games' star and the prizes), one of:
   - the game finished with two steps of his own (`ownSteps`: his acts and the song's wrong tries);
-  - the song's kind end (three misses of a tune): two steps and a right note, or `LONG` s of the game (a first-timer who
-    gets none right while the tune is played to him again and again); three wrong stones mashed in ten seconds are no try
-    (the song ignores the tapping-along signs, so its random check cannot see a mash);
+  - the song's kind end (three misses of a tune): two steps and a tune copied, or `LONG` s of the game (a first-timer who
+    gets none right while the tune is played to him again and again); three stones mashed in about ten seconds are no
+    try, also with a right note by luck (one stone in three: a right note alone let most mashers through, the review of
+    c1e4a60; the song ignores the tapping-along signs, so its random check cannot see a mash);
   - finished with the friend's steps: a step of his that got somewhere (`goodSteps`: a right one, or a turn game's move)
     and `QUICK` s of play (one find of two in spot the difference with the friend's help counts, as it is played well,
     decision 4; one wrong tap and the friend's steps for the rest is no try, and not played well either);
