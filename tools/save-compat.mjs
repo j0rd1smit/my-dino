@@ -17,7 +17,7 @@ const { SKILLS } = await import(resolve(root, 'src/ui/coach.js'));
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
 const { knownTricks, tricksOf } = await import(resolve(root, 'src/dino/tricks.js'));
 const { SPECIES } = await import(resolve(root, 'src/dino/species.js'));
-const { UNLOCK_ORDER, STEPS, parkOrder, parkSteps, parkGames, GAME_STEPS, TOY_SWAPS, FIRST_HAT, parkSeed, giftKind, FIRST_LADDER, expandLadder, boxPrice, RAMP_TOP, GAME_ORDER, GAME_GIFTS, GAME_DINOS, GAME_EVERY, GAME_GAP, isGame, nextGift, nextLadder, hasAll, giftCount } = await import(resolve(root, 'src/ladder.js'));
+const { PLACES, UNLOCK_ORDER, STEPS, parkOrder, parkSteps, parkGames, GAME_STEPS, TOY_SWAPS, FIRST_HAT, parkSeed, giftKind, FIRST_LADDER, expandLadder, boxPrice, RAMP_TOP, GAME_ORDER, GAME_GIFTS, GAME_DINOS, GAME_EVERY, GAME_GAP, isGame, nextGift, nextLadder, hasAll, giftCount } = await import(resolve(root, 'src/ladder.js'));
 const { TOY_IDS } = await import(resolve(root, 'src/world/items.js'));
 const { OUTFITS } = await import(resolve(root, 'src/dino/outfits.js'));
 const { DECOR_IDS } = await import(resolve(root, 'src/world/decor.js'));
@@ -762,6 +762,15 @@ for (const file of files) {
   const there = execFileSync(process.execPath, ['--input-type=module', '-e',
     `const L = await import(${JSON.stringify(pathToFileURL(resolve(root, 'src/ladder.js')).href)}); console.log(JSON.stringify(${JSON.stringify(some)}.map((s) => [L.parkOrder(s), L.parkGames(s)])))`], { encoding: 'utf8' });
   check(JSON.stringify(some.map((sd) => [parkOrder(sd), parkGames(sd)])) === there.trim(), 'a park\'s order must be the same in a fresh process (a reload, another device): parkOrder and parkGames must use nothing but the seed and the steps (#236: the games too)');
+  // ladder.js reads nothing of the page: no import of it may reach params.js (the test slot and the flags are read once
+  // as that loads; a node test that imported the ladder first lost its ?slot=, #236's fixes). Its places are its own list
+  const reach = new Set(), walk = (f) => {
+    if (reach.has(f)) return; reach.add(f);
+    for (const m of readFileSync(f, 'utf8').matchAll(/^\s*(?:import|export)[^'"]*?from\s*['"](\.[^'"]+)['"]/gm)) walk(resolve(dirname(f), m[1]));
+  };
+  walk(resolve(root, 'src/ladder.js'));
+  check(![...reach].some((f) => f.endsWith('/engine/params.js') || f.endsWith('/engine/slot.js')), `ladder.js must import nothing that reads the page (params.js, slot.js): ${[...reach].map((f) => f.slice(root.length + 1)).join(', ')}`);
+  check(JSON.stringify(PLACES) === JSON.stringify(AREA_IDS.slice(1)), `ladder.js PLACES must be save.js AREA_IDS after the valley: ${PLACES} / ${AREA_IDS}`);
 }
 
 // the price of a gift box (ladder.js boxPrice, 26 December 2026): what a live park paid never goes up. Pinned: the first

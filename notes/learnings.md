@@ -3585,6 +3585,11 @@ adversarial reviewer checked the idea before any code; what they found shaped it
   And a fix must keep the invariants of what it fixes: the first version of the rule looked at his very last gift, so
   a game or a place arriving after a toy changed what a waiting box would hold (the focused review); it now looks at
   his last ladder gift that is not a place, and save-compat's waiting-box check runs on old parks too.
+- **A pure module stays pure: an import can move when the page is read** (#236's fixes). ladder.js took the place list
+  from save.js, which pulls in slot.js, which reads `?slot=` once as it loads. The node tests import ladder.js before
+  the harness sets the page's address, so every later game in that process had no test slot and no lab (table-frame's
+  friends got "no table"). The browser never noticed. ladder.js keeps its own PLACES (checked against AREA_IDS), and
+  save-compat fails when anything ladder.js imports reaches params.js or slot.js.
 - **A class that did nothing becomes state once a new rule keys on it** (the review of #235). Before the replay the
   song's stones shimmer one by one (`ready`, a one-shot animation); with nine stones the last one got it after the clear,
   which showed nothing for months. The breathing then skipped stones with `ready`, so the top stone never breathed

@@ -31,7 +31,6 @@
 import { TOY_IDS } from './world/items.js';
 import { OUTFITS } from './dino/outfits.js';
 import { isPrize } from './prizes.js';
-import { AREA_IDS } from './engine/save.js';
 
 /**
  * Gift boxes hand these out step by step (owner, 1 Jan 2027: "steps in the ladder: a gift randomly selects an unreceived
@@ -89,6 +88,11 @@ export const TOY_SWAPS = [['trampoline', 'sandpit'], ['drum', 'seesaw'], ['bigba
 /** The written first hat (rung 2, it brings dress-up): a park's own first hat is any hat of the ladder (owner, #236: "that
  *  can be any hat"); this one then takes that hat's place in its step. */
 export const FIRST_HAT = 'cowboy';
+
+/** The places after the valley (save.js AREA_IDS without its first; a nest can open one off the ladder). Here, not
+ *  imported: ladder.js imports nothing that reads the page (save.js pulls in the test slot, read once as it loads: a
+ *  node test that imports this first then lost its ?slot=). save-compat checks it against AREA_IDS. */
+export const PLACES = ['beach', 'snow', 'desert', 'jungle', 'island'];
 
 /** What kind of gift (the steps let a hat and a thing for the park take turns): 'toy', 'outfit' or 'park' (a decoration or a place). */
 export const giftKind = (id) => (TOY_IDS.includes(id) ? 'toy' : OUTFITS[id] ? 'outfit' : 'park');
@@ -255,8 +259,8 @@ export function nextLadder(unlocked, seed = null) {
   // of #236. One thing of the ladder comes between. Its last ladder gift and the one between are never a place, and
   // nothing off the ladder counts: so what a waiting box holds changes only when he gets that very gift, not when a nest
   // opens a place or a game, a prize, a favourite or a holiday thing arrives: the focused review of the fix)
-  const mine = U.filter((u) => UNLOCK_ORDER.includes(u) && !AREA_IDS.includes(u)), last = mine[mine.length - 1];
-  if (toy(missing[0]) && toy(last) && TOY_SWAPS.some((g) => g.includes(last) && g.includes(missing[0]))) return missing.find((u) => !toy(u) && !AREA_IDS.includes(u)) ?? missing.find((u) => !toy(u)) ?? missing[0];
+  const mine = U.filter((u) => UNLOCK_ORDER.includes(u) && !PLACES.includes(u)), last = mine[mine.length - 1];
+  if (toy(missing[0]) && toy(last) && TOY_SWAPS.some((g) => g.includes(last) && g.includes(missing[0]))) return missing.find((u) => !toy(u) && !PLACES.includes(u)) ?? missing.find((u) => !toy(u)) ?? missing[0];
   return missing[0];
 }
 /** The next game he has not got (the park's order, `parkGames(seed)`), or null. */
