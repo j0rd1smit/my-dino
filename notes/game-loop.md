@@ -718,8 +718,10 @@ before: a game counts as a gift, `giftCount`), but *when* is the play clock's an
   starting again after ten minutes away; not at night, with a box or a nest waiting or on the way elsewhere, nor in the
   lab; never the game asked for last; then one wish pick in ten, never over a sleepy one). Its bubble opens the table
   with it seated and that game glowing; that game played with a reasonable try is the wish done (a star and 2 growth for
-  it, the cap refilled), instead of the game's own star: finished (or hide's five minutes run out) and not at random,
-  played well or not (#239, `SK.triedWish`); left early, walked away or mashed, the wish goes with no star. Free games pay a star **and a growth point** three times
+  it, the cap refilled), instead of the game's own star: his own play (two steps at least; `QUICK` s where the friend's
+  steps or the time ended it), finished, hide's five minutes run out, or most of it played and then left; not at random,
+  played well or not (#239, `SK.triedWish`). Left early, walked away, mashed, or finished by the friend's help while he
+  touched nothing: the wish goes with no star. Free games pay a star **and a growth point** three times
   (`GAME_STARS`), then nothing until a wish is done. Time at the table runs no egg clock (every egg clock is
   `save.playT`, park play only; `tools/sim/game-wish.test.mjs`: two hours at the table, every clock as it was), but the
   growth is real: 3 points a refill for the friend (×`BABY_RATE` for a baby) and a game wish's 2, and any wish done

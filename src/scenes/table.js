@@ -1201,8 +1201,9 @@ export class Table {
     const own = P?.skill?.signs?.(this, s) ?? []; // (a game's own signs count as more of the "two of": who is it's rushed picks)
     rnd.why.push(...own); rnd.random = rnd.why.length >= 2;
     const prog = s.frac ?? (s.total ? s.done / s.total : 0);
-    // (the ✕ during its finale, everything found or placed, is a finished game, not "left tired": review 2)
-    const done = why === 'finished' || (why === 'x' && prog >= 1);
+    // (the ✕ during its finale, everything found or placed, or a game decided in the moment before its end shows (a turn
+    // game's last move: it finishes 0.2–1 s later), is a finished game, not "left tired": review 2; the review of 53d4cef)
+    const done = why === 'finished' || (why === 'x' && (prog >= 1 || (P?.over ? !!P.over(this) : P?.result?.(this) != null)));
     // (hints from an untouched stretch no step of his followed, the table's or a game's own on its clock: called away, not
     // help, #216's reviews B2, P6; also when the friend's step finished the game while he was away, P1)
     const ev = seenEv(s);

@@ -3634,3 +3634,19 @@ adversarial reviewer checked the idea before any code; what they found shaped it
   then the big party; the round's bushes sink away instead of vanishing); the friend's last-rung step that won the
   game for him, followed by the friend being sad it lost (now a game played together: confetti for both, a cheer); a game wish that stays after a finished game not "played well" (#239); the song's dots
   that fill and empty (#240); and pieces that jump on a resize (#241).
+
+## "He tried" is his own play, not the game's end (#239, 1 Jan 2027)
+
+- **A game can end without him.** The first build of #239 read "a reasonable try" as "finished, not at random". Its review
+  finished memory and who is it with the friend's steps (a finger beside the board every 10 s keeps the table open) and
+  hide and seek with the hint ladder's pops, for a child who touched nothing: each paid the wish. The friend's help, the
+  song's kind end and the five-minute cap all exist so a game never traps him; each also ends a game he did not play.
+  Any rule that rewards an ending needs his own steps in it: `triedWish` asks two acts (and `QUICK` s of play where the
+  game ended without his last step), the level rule's own "he played it" bar (`skill.js` `playT`, shared with `ending`
+  and `quitSign`). `playedWell` had the same hole (a helped game with no act of his was "played well"); fixed with it.
+- **The moment between the last move and the end.** The turn games call `T.finish()` 0.2–1 s after the last move and never
+  report progress, so `_sigEnd`'s "the ✕ during the finale is a finished game" (`progress >= 1`) missed them: a ✕ there
+  was "left". A plugin now says whether it is decided (`over`, or a `result` that is not null); memory's result is the
+  score so far, so it has its own `over`.
+- **Node children play faster than children.** A who-is-it bot that picks the moment it can had 1.2 s of active play after
+  two rounds, under `QUICK`: a check of "most of it played" needs a child who looks first (6 s a round).

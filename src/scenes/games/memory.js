@@ -380,6 +380,7 @@ const M = {
 
   /** The score so far (1 he leads or won, −1 it, 0 even): a game he leaves while behind counts as a loss (ladder.js). */
   result: (T) => Math.sign(T.g.score[0] - T.g.score[1]),
+  over: (T) => !!T.g && over(T.g), // (its result is the score so far: whether every pair is taken, the table's ✕ before its end)
 
   /**
    * The hint ladder (#192): a card to turn, the same one all the way up; with one card up, its partner (another card would

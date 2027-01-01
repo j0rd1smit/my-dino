@@ -5,9 +5,10 @@
 // button or in the games lab, one wish pick in 10 when it may (never over a sleepy wish), never the game asked for last;
 // a tap on its bubble opens the table with that dinosaur seated and that game glowing; the wish rests at the table and in
 // the asker's close-up; finished and played well, the wish is done (a star and 2 growth for the one that asked, the cap
-// refilled) instead of the game's own star; played through badly but not at random, a try: done too (#239); left early
-// or mashed through at random: nothing, and the wish goes (maybe he does not like the game); another game: the wish runs
-// on in the park. Free games pay a star and a growth point three times, then nothing (growth too) until a wish is done;
+// refilled) instead of the game's own star; played through badly but not at random, a try: done too (#239), also most of
+// it played and then left, the ✕ just after its last move, hide and seek's five minutes run out with finds of his own;
+// left early, walked away, mashed through at random, or finished by the friend's steps (or the pops) while he touched
+// nothing: nothing, and the wish goes (maybe he does not like the game); another game: the wish runs on in the park. Free games pay a star and a growth point three times, then nothing (growth too) until a wish is done;
 // two hours at the table bring no egg closer (every egg clock is park play).
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
@@ -55,11 +56,12 @@ function tapBubble(H, a) {
 }
 const atMenu = async (H) => (await H.untilAsync(() => H.G.table.root?.querySelector('.ggame') && H.G.table.root.dataset.phase === 'menu', 10)) && (boxes(H.G.table), true);
 /** Who is it played through, the right picture each round (the dig opened by the friend's pawful); `bad`: that many rounds a wrong picture first (not played well, #214, yet no random tapping). */
-function whoisThrough(H, bad = 0) {
+function whoisThrough(H, bad = 0, stop = null) {
   const { G, until, step } = H, T = G.table;
   for (let k = 0; k < 8; k++) {
     until(() => T.kind !== 'whois' || T.g.over || !T.g.cur?.done, 10);
     if (T.kind !== 'whois' || T.g.over) break;
+    if (stop?.()) return 'stopped';
     const c = T.g.cur;
     if (c.dig && !c.on) until(() => !T.busy && T.plugin.help(T), 10);
     if (!until(() => T.g.cur === c && c.on && T.g.clock >= c.lockUntil, 20)) break;
@@ -70,7 +72,9 @@ function whoisThrough(H, bad = 0) {
   }
   return until(() => T.root?.dataset.phase === 'menu', 30);
 }
-const whoisGame = (H, bad = 0) => { quickFirst(); H.G.table.palmUntil = 0; H.G.table.start('whois'); return whoisThrough(H, bad); };
+const whoisGame = (H, bad = 0, stop = null) => { quickFirst(); H.G.table.palmUntil = 0; H.G.table.start('whois'); return whoisThrough(H, bad, stop); };
+/** A finger on the table beside the board (not on a piece): the table is not put away, yet nothing is played. */
+const touchBeside = (H) => { const R = H.G.table.root, e = (t) => R.dispatchEvent(new H.win.PointerEvent(t, { bubbles: true, clientX: 4, clientY: 4, pointerId: 33, pointerType: 'touch', buttons: t === 'pointerup' ? 0 : 1 })); e('pointerdown'); H.clock.t += 80; e('pointerup'); };
 /** Memory with a card a second and a half into each of his turns, remembering every card (a calm game), or mashed (a card every 0.15 s, its turns too). */
 function memoryGame(H, how) {
   const { G } = H, T = G.table, phase = () => T.root?.dataset.phase;
@@ -343,5 +347,113 @@ if (ON(8)) {
     rows.push(r);
   }
   check('a game wish in the asker\'s close-up: it rests there (no bubble, its time standing still); back in the park it runs on',
+    rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 9. the edges of a try
+// (the review of 53d4cef) A try needs his own play: memory he never touched, the friend's steps finishing it (a finger
+// beside the board every 10 s keeps the table from being put away): the party, yet no try (nothing paid, the wish gone)
+// and not played well (no free star either, #214); walked away (the table put away): gone; the ✕ in the moment between
+// the last pair and the game's end: a finished game, the wish done; who is it asked, two of its three rounds played and
+// then the ✕ (most of it played: 'tired'): the wish done
+if (ON(9)) {
+  const rows = [];
+  for (const seed of seeds()) {
+    const H = await park(seed), { G } = H, W = G.wishes, S = G.save, T = G.table, a = dino(G, 2), r = { seed };
+    const x0 = xps(G), s0 = S.stars, paid = () => ({ stars: S.stars - s0, xp: r2(xps(G)[2] - x0[2]), gone: !W.of(a) });
+    const phase = () => T.root?.dataset.phase;
+    // memory untouched: the friend's steps finish it
+    ask(H, a, 'memory'); tapBubble(H, a); await atMenu(H);
+    T.palmUntil = 0; T.start('memory'); boxes(T);
+    for (let k = 0; k < 90 && phase() === 'memory'; k++) { H.step(10); if (phase() === 'memory') touchBeside(H); }
+    r.helpedEnd = H.until(() => phase() === 'menu', 30);
+    const sh = T.lastSig; r.sh = { done: sh?.done, helped: sh?.helped, acts: sh?.acts, good: sh?.good, random: sh?.random, left: sh?.left };
+    r.untouched = paid();
+    // walked away: the table puts the game away
+    ask(H, a, 'memory'); tapBubble(H, a); await atMenu(H);
+    T.palmUntil = 0; T.start('memory'); H.step(3); T.idle = 1e3; // (as long past SWEEP without a touch)
+    r.swept = H.until(() => T.kind !== 'memory', 5); r.sweepLeft = T.lastSig?.left;
+    r.away = paid();
+    // the ✕ between the last pair and the game's end
+    ask(H, a, 'memory'); tapBubble(H, a); await atMenu(H); const e1 = 2 * rate(G, a);
+    T.palmUntil = 0; T.start('memory'); boxes(T);
+    const over = () => !!T.g?.gone.every(Boolean);
+    const pick = () => { const g = T.g, up = g.up[0], i = up == null ? g.cards.findIndex((_, j) => !g.gone[j]) : g.faces.findIndex((f, j) => j !== up && !g.gone[j] && f === g.faces[up]); return g.cards[i]; };
+    for (let k = 0; k < 200 && phase() === 'memory' && !over(); k++) {
+      if (!H.until(() => phase() !== 'memory' || over() || (T.turn === 0 && !T.busy), 20) || phase() !== 'memory' || over()) break;
+      H.step(1.5); const c = pick(); if (c) { T.palmUntil = 0; press(H, c); } H.until(() => over() || T.turn !== 0 || T.busy, 0.5);
+    }
+    H.until(() => over() || phase() !== 'memory', 20);
+    r.xAt = phase(); r.over = over(); G.hud.xPress(); H.until(() => !T.kind, 3);
+    const sx = T.lastSig; r.sx = { done: sx?.done, left: sx?.left, random: sx?.random };
+    r.xLast = paid();
+    // who is it: two of its three rounds, then the ✕
+    ask(H, a, 'whois'); tapBubble(H, a); await atMenu(H); const e2 = 2 * rate(G, a);
+    // (a look of 6 s at each round, as a child who thinks: the level rule's QUICK s of play, skill.js)
+    r.part = whoisGame(H, 0, () => { if (T._sig?.total && T._sig.done / T._sig.total >= 0.6) return true; H.step(6); return false; });
+    r.partAt = T._sig ? r2(T._sig.done / T._sig.total) : null; G.hud.xPress(); H.until(() => !T.kind, 3);
+    const sp = T.lastSig; r.sp = { done: sp?.done, left: sp?.left, progress: sp?.progress, how: sp?.how, acts: sp?.acts, active: sp?.active, random: sp?.random };
+    r.tired = paid();
+    r.ok = r.helpedEnd && r.sh.done && r.sh.helped && r.sh.acts < 2 && r.sh.good === false && r.untouched.stars === 0 && r.untouched.xp === 0 && r.untouched.gone
+      && r.swept && r.sweepLeft === 'sweep' && r.away.stars === 0 && r.away.gone
+      && r.xAt === 'memory' && r.over && r.sx.done && r.sx.left === 'x' && !r.sx.random && r.xLast.stars === 1 && r.xLast.xp === r2(e1) && r.xLast.gone
+      && r.part === 'stopped' && r.partAt >= 0.6 && r.partAt < 1 && !r.sp.done && r.sp.left === 'x' && r.sp.how === 'tired' && r.tired.stars === 2 && r.tired.xp === r2(e1 + e2) && r.tired.gone;
+    rows.push(r);
+  }
+  check('a try is his own play (the review of 53d4cef): memory finished by the friend\'s steps while he touched nothing, no try (nothing, the wish gone) and not played well; walked away, gone; the ✕ between the last pair and the end, a finished game: done; who is it, two of three rounds and the ✕ (tired): done',
+    rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 10. hide's five minutes
+// Hide and seek asked for: the five minutes run out while he seeks (the pops end it, 'long'): with two finds of his own a
+// try, the wish done; untouched (the hint ladder's pops found them all), no try, the wish gone; another that asked for it
+// and hid in a game he played with the first (everybody hides): its wish done
+if (ON(10)) {
+  const rows = [];
+  for (const seed of seeds()) {
+    const H = await park(seed), { G } = H, W = G.wishes, S = G.save, T = G.table, a = dino(G, 2), r = { seed };
+    const x0 = xps(G), s0 = S.stars, paid = () => ({ stars: S.stars - s0, xp: r2(xps(G)[2] - x0[2]), gone: !W.of(a) });
+    const P = () => G.parkGame, tap = ([x, y]) => { H.ev('pointerdown', x, y); H.clock.t += 80; H.ev('pointerup', x, y); };
+    const point = (g, h) => { const s = H.spotOn(h.a); if (s && g._finds(h, ...s)) return s; const b = g._bit(h); return b ? [b.x, b.y] : null; };
+    const start = async () => { tapBubble(H, a); await atMenu(H); T.palmUntil = 0; T.start('hide'); return H.until(() => P()?.phase === 'seek', 60); };
+    // two finds of his own, then the time is up
+    ask(H, a, 'hide'); const e1 = 2 * rate(G, a);
+    r.seek = await start(); H.step(1);
+    let finds = 0;
+    for (let i = 0; i < 90 && finds < 2 && P()?.phase === 'seek'; i++) {
+      const g = P(), f0 = g.hiders.filter((q) => q.found).length, p = g.hiders.filter((q) => !q.found).map((h) => point(g, h)).find(Boolean);
+      if (p) { tap(p); H.step(0.6); if (P()?.hiders.filter((q) => q.found).length > f0) finds++; } else H.step(1);
+    }
+    r.finds = finds;
+    // (at least the round's 15 s of search, hide.js MIN_SEEK; the round may have ended with his finds: the next one)
+    H.until(() => P()?.phase === 'seek' && P().t > 15.2, 60); if (P()) P().played = 299.9;
+    r.end1 = H.until(() => !P(), 60); H.step(1);
+    const s1 = T.lastSig; r.s1 = { left: s1?.left, acts: s1?.acts, random: s1?.random, wish: s1?.wish };
+    r.tried = paid();
+    // untouched: the time up, every hider popped up
+    ask(H, a, 'hide');
+    r.seek2 = await start();
+    H.until(() => P()?.phase === 'seek' && P().t > 15.2, 60); if (P()) P().played = 299.9;
+    r.end2 = H.until(() => !P(), 60); H.step(1);
+    const s2 = T.lastSig; r.s2 = { left: s2?.left, acts: s2?.acts, random: s2?.random, wish: s2?.wish };
+    r.none = paid();
+    // another one asked, the table opened with the first: it hides too, so he played it with it
+    const b = dino(G, 3); ask(H, b, 'hide'); const e3 = 2 * rate(G, b), xb = xps(G)[3], sb = S.stars;
+    r.opened = G.openTable(a); await atMenu(H); T.palmUntil = 0; T.start('hide'); r.seek3 = H.until(() => P()?.phase === 'seek', 60);
+    r.bHides = !!P()?.hiders.some((h) => h.a === b); r.friend3 = P()?.friend === a; H.step(1);
+    let f3 = 0;
+    for (let i = 0; i < 90 && f3 < 2 && P()?.phase === 'seek'; i++) {
+      const g = P(), k0 = g.hiders.filter((q) => q.found).length, p = g.hiders.filter((q) => !q.found).map((h) => point(g, h)).find(Boolean);
+      if (p) { tap(p); H.step(0.6); if (P()?.hiders.filter((q) => q.found).length > k0) f3++; } else H.step(1);
+    }
+    H.until(() => P()?.phase === 'seek' && P().t > 15.2, 60); if (P()) P().played = 299.9;
+    r.end3 = H.until(() => !P(), 60); H.step(1);
+    r.other = { stars: S.stars - sb, xp: r2(xps(G)[3] - xb), gone: !W.of(b), wish: T.lastSig?.wish };
+    r.ok = r.opened && r.seek3 && r.bHides && r.friend3 && r.end3 && r.other.stars === 1 && r.other.xp === r2(e3) && r.other.gone && r.other.wish === true
+      && r.seek && r.finds === 2 && r.end1 && r.s1.left === 'long' && r.s1.acts >= 2 && !r.s1.random && r.s1.wish === true && r.tried.stars === 1 && r.tried.xp === r2(e1) && r.tried.gone
+      && r.seek2 && r.end2 && r.s2.left === 'long' && r.s2.acts === 0 && r.s2.wish === false && r.none.stars === 1 && r.none.xp === r2(e1) && r.none.gone;
+    rows.push(r);
+  }
+  check('hide and seek asked for, the five minutes run out while he seeks: with two finds of his own a try (the wish done); untouched (the pops found them all), no try (the wish gone); one that hid in it, asked while he played with another: its wish done',
     rows.every((x) => x.ok), show(rows));
 }

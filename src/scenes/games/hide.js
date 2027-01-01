@@ -838,12 +838,13 @@ export class HideSeek {
     SK.playedWell(sig, spec);
     const res = SK.adapt(this.lv, sig, spec);
     sig.y = +res.y.toFixed(2); sig.lv = +this.lv.lv.toFixed(2); sig.how = res.how; sig.star = res.star; // (no star of its own is paid here yet: res.star says whether one would be)
-    // the one he played with asked for this game (a game wish, #217, #239): a reasonable try (finished or the five minutes run
-    // out, not at random; played well or not: SK.triedWish) does the wish (its star and growth, the cap refilled: wishes.js
-    // _pay); no try (left early, walked away, mashed; the night too, as wishes.js nightfall ends every wish) takes it away
-    // with no star (maybe he does not like the game)
-    const f = this.friend, fw = f && !f.removed ? G.wishes?.of(f) : null;
-    if (fw?.kind === 'game' && fw.item === 'hide') {
+    // one he played with (the friend, or any that hid: everybody hides) asked for this game (a game wish, #217, #239): a
+    // reasonable try (SK.triedWish: finished or the five minutes run out with finds or covers of his own, or most of it
+    // played; not at random; played well or not) does the wish (its star and growth, the cap refilled: wishes.js _pay); no
+    // try (left early, walked away, mashed; the night too, as wishes.js nightfall ends every wish) takes it away with no star
+    const wants = (a) => a && !a.removed && G.wishes?.of(a)?.kind === 'game' && G.wishes.of(a).item === 'hide';
+    const f = [this.friend, ...this.hiders.map((h) => h.a)].find(wants);
+    if (f) {
       if (SK.triedWish(sig)) sig.wish = !!G.wishes.did(f, 'game', 'hide');
       else { G.wishes.drop(f, 'game', 'hide'); sig.wish = false; }
     }

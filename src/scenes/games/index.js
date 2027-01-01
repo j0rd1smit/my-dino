@@ -27,7 +27,8 @@
 //              nervous darts when he can: T.feel); without it they always do. The three against the dinosaur: the lower
 //              60 % of their ladder (dino/ladder.js TELL)
 //   result(T)  null while it goes on; else the result (see turns). A game against the dinosaur may give the score so far
-//              instead (memory): a game he leaves while behind then counts as a loss (endGame's left)
+//              instead (memory): a game he leaves while behind then counts as a loss (endGame's left); such a game also
+//   over(T)    says whether it is decided (the ✕ between its last move and its end is a finished game: table _sigEnd)
 //   nudge(T, rung) the table's hint ladder (#192: his turn untouched for 20 s, or stuck), rungs 1 to 3: the element to show
 //              (the table makes it glow and wiggle, the friend looks; at 2 peeks; at 3 its footprints walk there), or null
 //   help(T)    optional, the ladder's last rung: the friend does the next step with him (true when it did). Without it the

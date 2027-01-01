@@ -188,9 +188,9 @@ export function ending(sig, spec = {}) {
   // hard; as "finished" its quick wrong taps earned the speed bonus and held him on that rung all day: the review of step 6, B1)
   if (sig.done && sig.failed) return 'struggled';
   if (sig.done) return !sig.helped ? 'finished' : sig.helpStruggled || tooHard(sig, spec) ? 'struggled' : 'helped';
-  const active = sig.active ?? sig.t ?? 0, acts = sig.acts ?? 0, prog = sig.progress ?? 0;
+  const acts = sig.acts ?? 0, prog = sig.progress ?? 0;
   if (tooHard(sig, spec)) return 'struggled';
-  if (acts < 2 || (sig.turns ? sig.span ?? active : active) < QUICK) return 'wrong';
+  if (acts < 2 || playT(sig) < QUICK) return 'wrong';
   if (sig.behind) return 'struggled'; // (a turn game left while it was ahead: a child who drops the games he is losing would only report wins)
   return prog >= TIRED ? 'tired' : 'bored';
 }
@@ -200,7 +200,10 @@ export function ending(sig, spec = {}) {
  * song's kind end, hide and seek's last pop-up or its five-minute cap, the friend's last step), right after a mistake
  * (sig.quit: gaveUp), past the wrong game's QUICK s.
  */
-export const quitSign = (sig) => !sig.done && sig.left === 'x' && !!sig.quit && (sig.turns ? sig.span ?? sig.active ?? sig.t ?? 0 : sig.active ?? sig.t ?? 0) >= QUICK;
+export const quitSign = (sig) => !sig.done && sig.left === 'x' && !!sig.quit && playT(sig) >= QUICK;
+
+/** The seconds he played a game: a turn game's whole span (the friend's turns too, D3), else the time he was active. */
+export const playT = (sig) => (sig.turns ? sig.span ?? sig.active ?? sig.t ?? 0 : sig.active ?? sig.t ?? 0);
 
 /**
  * More mistakes so far than the game allows for how far he got (#216: not doing well)? The level rule's own model: the
@@ -255,11 +258,21 @@ export const pauseCounts = (waited, spec, rung) => waited > PAUSE_X * (spec?.pau
 
 /**
  * A game wish (#217) asks him to play that game, and a reasonable try does it (the owner, #239: "If he at least reasonably
- * tried he gets a star"): the game finished, or hide and seek's five minutes ran out, and not tapped at random; played
- * well or not. Anything else is no try (left early, walked away, mashed through): the wish goes with no star ("maybe he
- * does not like the game"). Table._payEnd, HideSeek._end.
+ * tried he gets a star"), played well or not, never tapped at random:
+ * - the game finished by him (a game the friend's steps or the song's kind end finished: only with two steps of his own
+ *   and QUICK s of play, the level rule's bar for "he played it" (`ending`'s 'wrong'); the friend's steps alone finished
+ *   memory and who is it, the hint ladder's pops hide and seek, for a child who touched nothing: the review of 53d4cef);
+ * - hide and seek's five minutes run out, with that bar;
+ * - most of the game played (TIRED), then the ✕: 'tired', the level rule's long try.
+ * Anything else is no try (left early, walked away, mashed through): the wish goes with no star ("maybe he does not like
+ * the game"). Table._payEnd, HideSeek._end.
  */
-export const triedWish = (sig) => !!sig && !sig.random && (!!sig.done || sig.left === 'long');
+export function triedWish(sig) {
+  if (!sig || sig.random) return false;
+  const some = (sig.acts ?? 0) >= 2 && playT(sig) >= QUICK;
+  if (sig.done) return some || (!sig.helped && !sig.failed && (sig.acts ?? 0) >= 2);
+  return some && (sig.left === 'long' || (sig.left === 'x' && (sig.progress ?? 0) >= TIRED));
+}
 
 /**
  * Played well (#214): finished, not tapped at random, and the game's own number past its threshold (spec.well(sig, ctx)
@@ -269,7 +282,8 @@ export const triedWish = (sig) => !!sig && !sig.random && (!!sig.done || sig.lef
 export function playedWell(sig, spec, ctx = null) {
   const W = sig.done ? spec?.well?.(sig, ctx) : null;
   if (W) sig.well = Number.isFinite(W.v) ? +W.v.toFixed(2) : W.v;
-  sig.good = !!sig.done && !sig.random && (!W || !!W.ok);
+  // (and a game the friend's steps finished with fewer than two of his own: he did not play it, the review of 53d4cef)
+  sig.good = !!sig.done && !sig.random && !(sig.helped && (sig.acts ?? 2) < 2) && (!W || !!W.ok);
   return sig.good;
 }
 
