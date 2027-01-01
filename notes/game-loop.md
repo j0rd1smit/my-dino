@@ -590,16 +590,17 @@ between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
     picture is the flower bed he owns, on a phone the flower bed is the only thing that gets thirsty, and the toys keep
     their spacing). The hats, decorations and places between two toys form one step, so they come in another order in
     every park: 71 of the 90 gifts move, each only inside its stretch. Taking turns (below) fixes which *kind* comes
-    where in a step (in a step of four hats and two park things the park things are always its 2nd and 4th gift), so
-    a gift alone of its kind in a step of three stays in its middle (the shades, the mushrooms, the ski goggles);
-    which hat and which park thing vary. The places now come at: the beach rung 5–7, the
+    where in a step that has more of one kind (four hats and two park things: the park things always its 2nd and 4th
+    gift), so a gift alone of its kind there always has the same place in it (the shades and the ski goggles in the
+    middle of their three, the mushrooms 2nd of their four); which hat and which park thing vary. In a step with as
+    many of each, a coin of the park's random picks the kind that starts. The places now come at: the beach rung 5–7, the
     snow 14–19, the desert 42–47, the jungle 63–68, the volcano island 84–86 (the last stretch is split so the island
     still comes soon). The cape and the paper lanterns swapped stretches, so each stretch has hats and park things at
     most 2 apart in number.
   - **Whose order**: `parkOrder(seed)` from the seed of the park's first dinosaur (`parkSeed`: the lowest id; it is in
     every save and in the transfer link, and never changes). Inside a step its hats and its park things are each
     shuffled (a small seeded random of the seed and the step's own gifts) and dealt **taking turns**, the kind there
-    are more of first (so a new park never gets three hats or three park things in a row; a plain shuffle of the old
+    are more of first, a coin of the same random with as many of each (so a new park never gets three hats or three park things in a row; a plain shuffle of the old
     stretches gave 4–5 of one kind in a row in 84 % of parks. A park halfway through a step when the steps came can
     get three park things once, as it finishes that step). No seed (no dinosaur yet, or a test that asks the ladder alone): the written
     order. A new park, another child's tablet, a fresh start: another order; the same park on another device: the same.
@@ -615,7 +616,9 @@ between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
     order) gets the rest of that stretch in its own order; editing the steps later (adding, moving, splitting) is as
     safe as adding a gift was, and needs no migration. Each step is shuffled by its own gifts, not by where it stands:
     an edit gives the step it touches a new order in every park and leaves the others as they were (save-compat
-    checks it for a step taken out, one put in and a gift added).
+    checks it for a step taken out, one put in and a gift added, also at the digger's step, which has no toy after
+    it; the focused review found that step's neighbour reordered while a step's first kind hung on the gift before
+    it).
   - **The games** stay a fixed track (below): memory must come first (it brings the table and teaches taking turns),
     tic-tac-toe before connect four. The designer's questions for the owner (toys swapping within pairs, the games in
     small groups, places pinned or not, a choice of first hat) are #236.

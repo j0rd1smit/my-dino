@@ -3565,6 +3565,9 @@ adversarial reviewer checked the idea before any code; what they found shaped it
 - **The node "reload" is not a reload.** It builds a new game in the same process, so module state (a cache, a salt
   taken from the clock at load) survives it. The pre-push review's mutant (a per-process salt) passed every check; the
   order is now also computed in a second node process and compared.
-- **Key a step's shuffle by its content, not its position.** Keyed by the step's number, inserting a step reshuffled
-  every later step in every park (nothing lost, but the "easy future migrations" the owner asked for means an edit
-  touches only what it edits).
+- **Key a step's shuffle by its content, not its position, and let nothing of the step before in.** Keyed by the
+  step's number, inserting a step reshuffled every later step in every park (nothing lost, but the "easy future
+  migrations" the owner asked for means an edit touches only what it edits). The second, focused review then found the
+  same leak one level down: a step with as many hats as park things started with "the other kind than the gift before
+  it", so an edit of the digger's step reordered the step after it (no toy between to reset it). The check of "an
+  edit touches only its step" had only tried edits between toy steps; it now also edits there.

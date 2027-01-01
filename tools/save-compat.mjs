@@ -706,14 +706,22 @@ for (const file of files) {
   const bad4 = [], within = (o, st) => o.filter((u) => st.includes(u)).join();
   for (const sd of seeds.slice(0, 40)) {
     const o = parkOrder(sd);
-    const edits = [STEPS.filter((_, k) => k !== 8), [...STEPS.slice(0, 5), ['newhat', 'newthing'], ...STEPS.slice(5)], STEPS.map((st, k) => (k === 12 ? [...st, 'newthing'] : st))];
+    const hat = Object.keys(OUTFITS).find((u) => OUTFITS[u].slot === 'hat' && !UNLOCK_ORDER.includes(u)), dig = STEPS.findIndex((st) => st.includes('digger'));
+    const edits = [STEPS.filter((_, k) => k !== 8), [...STEPS.slice(0, 5), [hat, 'newthing'], ...STEPS.slice(5)], STEPS.map((st, k) => (k === 12 ? [...st, 'newthing'] : st)),
+      // (the digger's step: the step after it has no toy between; an edit there reordered it while a step's start hung on
+      // the gift before it, the focused review of the steps)
+      STEPS.map((st, k) => (k === dig ? st.filter((u) => u !== 'island') : st)), [...STEPS.slice(0, dig + 1), [hat, 'newthing'], ...STEPS.slice(dig + 1)]];
     for (const [e, S2] of edits.entries()) {
       const o2 = parkOrder(sd, S2);
       for (const [k, st] of STEPS.entries()) if (st.length > 1 && S2.includes(st) && within(o, st) !== within(o2, st) && bad4.length < 6) bad4.push(`seed ${sd}, edit ${e + 1}: step ${k + 1} changed`);
     }
   }
   check(!bad4.length, `an edit of one step must leave the other steps' order in every park: ${bad4.join('; ')}`);
-  check(parkOrder(null, [['a'], ['b', 'c']]).join() === 'a,b,c' && parkOrder(5, [['a'], ['b', 'c']]).length === 3 && parkOrder(5) === parkOrder(5), 'parkOrder of other steps: their written order with no seed, a permutation with one (the game\'s own is kept)');
+  {
+    const mine5 = [...parkOrder(5)], other = parkOrder(5, [...STEPS].reverse()), again = parkOrder(5);
+    check(parkOrder(null, [['a'], ['b', 'c']]).join() === 'a,b,c' && same([...other].sort(), [...UNLOCK_ORDER].sort()) && !same(other, mine5) && same(again, mine5),
+      'parkOrder of other steps: their written order with no seed, a permutation of their gifts with one, and the game\'s own order untouched by it');
+  }
   // the same order in a fresh process (a real reload, another device): nothing of the running page may go in (a clock, a
   // random number, a count of the process); the node reload of the tests keeps the loaded modules, so it cannot see that
   // (the review of the steps: a salt of Date.now passed every other check)

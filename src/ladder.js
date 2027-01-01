@@ -97,8 +97,9 @@ const textHash = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++)
  * The steps come in their order. Inside a step of more than one gift, its hats and its park things (decorations and
  * places) are each shuffled with a random of the seed and the step's own gifts, then dealt taking turns, a hat, a park
  * thing, a hat …, so never three of a kind in a row. Which kind starts: the one the step has more of; with as many of
- * each, the other kind than the gift before the step (a toy before it: a coin of the same random). Nothing of the park
- * but the seed goes in, so the next gift never changes while a box waits, nor at a reload during its reveal (the review
+ * each, a coin of the same random. So a step's order is its own: nothing of the step before goes in (an edit of one
+ * step leaves every other step's order as it was: the focused review of the steps). Nothing of the park but the seed
+ * goes in, so the next gift never changes while a box waits, nor at a reload during its reveal (the review
  * of the idea: an order that counted what came changed a waiting box when a nest opened a place), and the save stores
  * nothing new.
  */
@@ -107,17 +108,15 @@ export function parkOrder(seed, steps = STEPS) {
   const key = seed >>> 0, mine = steps === STEPS; // (other steps: the checks' edited ladders, not kept)
   if (mine && orders.has(key)) return orders.get(key);
   const out = [];
-  let last = null;
   for (const step of steps) {
-    if (step.length < 2) { out.push(...step); last = giftKind(step[0]); continue; }
+    if (step.length < 2) { out.push(...step); continue; }
     const r = rng((key ^ textHash(step.join())) >>> 0);
     const O = shuffled(step.filter((u) => giftKind(u) === 'outfit'), r), P = shuffled(step.filter((u) => giftKind(u) !== 'outfit'), r);
-    let kind = O.length !== P.length ? (O.length > P.length ? 'outfit' : 'park') : last === 'outfit' ? 'park' : last === 'park' ? 'outfit' : r() < 0.5 ? 'outfit' : 'park';
+    let kind = O.length !== P.length ? (O.length > P.length ? 'outfit' : 'park') : r() < 0.5 ? 'outfit' : 'park';
     while (O.length || P.length) {
       const from = (kind === 'outfit' && O.length) || !P.length ? O : P;
-      const id = from.shift();
-      out.push(id); last = giftKind(id) === 'outfit' ? 'outfit' : 'park';
-      kind = last === 'outfit' ? 'park' : 'outfit';
+      out.push(from.shift());
+      kind = from === O ? 'park' : 'outfit';
     }
   }
   if (!mine) return out;
