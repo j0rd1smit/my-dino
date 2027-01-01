@@ -3540,3 +3540,25 @@ jigsaw, hide and seek) and found real bugs that every test had passed:
   - Trade-off kept: a waiting line is dropped, not said, when the voice is still busy at 2.5 s. A device voice that
     reports `speaking` for ever (seen on some Android Chrome) or an audio clip whose end never fires (an iOS audio
     interruption) silences "Your turn!"/"Again!" until the next line; the signs still show.
+
+## The gift ladder in steps (1 January 2027)
+
+The owner asked for "a little randomness" in the gift order, with the save not knowing about it. A game designer and an
+adversarial reviewer checked the idea before any code; what they found shaped it:
+- **A random pick in a saved game must not depend on anything that changes while the result waits.** The first plan
+  hashed (seed, gifts owned); the reviewer's probe showed a waiting box changing its gift in 152 of 499 cases when a nest
+  opened a place meanwhile, and in 251 of 597 when prizes counted. What works: a fixed order per park (a permutation from
+  a seed that never changes: the first dinosaur's), handed out as "the first of it he has not got". Then only getting
+  that very gift changes the next one, and a reload mid-reveal gives the same gift with nothing stored.
+- **Rules that held for one written list must hold for every order the randomness can make.** Toys side by side, places
+  out of order, three hats in a row: each is possible inside a step unless the steps' shapes forbid it. save-compat
+  checks the shapes and then 400 seeds' orders against every rule.
+- **A plain shuffle clumps.** Inside the old stretches 84 % of parks got 4–5 of one kind in a row (the designer's
+  simulation); dealing the hats and the park things taking turns keeps it at two.
+- **Tests that named a gift passed by the scenario's seed.** Once the order depends on the park, a test that expects
+  "the pinwheel" passes only because every scenario's first dinosaur has seed 10. Compute the expected gift from the same
+  pure function with the park's seed (`nextLadder(unlocked, parkSeed(dinos))`), or ask the ladder alone (no seed: the
+  written order) and say so.
+- **A "same after a reload" check needs room to differ.** In the first version it ran at a step with only two possible
+  orders, and a mutant with a random part in the pick passed it (its draws happened to be 0). It now runs at the start
+  of a step of six, for three parks with three different first gifts; a mutant that used the play clock fails it.

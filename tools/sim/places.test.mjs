@@ -12,7 +12,8 @@ import { hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { makeGame, seeds, tapEl, reloadFrom } from './lib-story.mjs';
 import { SPECIES } from '../../src/dino/species.js';
-import { UNLOCK_ORDER as L, FIRST_LADDER as F } from '../../src/ladder.js';
+import { UNLOCK_ORDER as L, FIRST_LADDER as F, nextLadder, parkSeed } from '../../src/ladder.js';
+import { TOY_IDS } from '../../src/world/items.js';
 import { SIGHTS } from '../../src/world/sights.js';
 import { makePuddle } from '../../src/world/decor.js';
 
@@ -42,7 +43,7 @@ for (const seed of seeds()) {
     const a = G.actors.reduce((m, x) => (x.data.xp < m.data.xp ? x : m)); a.data.xp = 19.95; G.reward(a, 'test', 1, 0);
     const sent = H.until(() => !G.growShow && G.save.areas.beach?.pending?.kind === 'egg', 90);
     H.step(0.8); // (the nest flies into its window)
-    const one = where(G), next = G._nextUnlock.call({ save: { unlocked: G.save.unlocked } }); // (the ladder's own next: a park of four gets memory first, the games' track, #191)
+    const one = where(G), next = nextLadder(G.save.unlocked, parkSeed(G.save.dinos)); // (the ladder's own next in the park's order: a park of four gets memory first, the games' track, #191)
     R.one.push({ seed, sent, before, one, next, beach: G.save.unlocked.includes('beach') });
     const tapped = tapWin(H, 'beach');
     H.until(() => G.save.area === 'beach' && !G.travelling, 20);
@@ -130,7 +131,7 @@ for (const seed of seeds()) {
 }
 
 check('a full valley (#144): the next nest opens the beach by itself and waits in its window; nobody moves, and the gift ladder skips the beach',
-  R.one.every((r) => r.sent && r.before.owned.join() === 'valley' && r.one.owned.join() === 'valley,beach' && r.one.lives.valley === 4 && r.one.wins.includes('beach:nest') && r.beach && r.next !== 'beach' && r.next === 'shades'), R.one);
+  R.one.every((r) => r.sent && r.before.owned.join() === 'valley' && r.one.owned.join() === 'valley,beach' && r.one.lives.valley === 4 && r.one.wins.includes('beach:nest') && r.beach && r.next !== 'beach' && ['shades', 'pinwheel'].includes(r.next)), R.one);
 check('…a tap on its window goes there, the nest lands and hatches: the baby lives in the beach, every place within its room',
   R.two.every((r) => r.tapped && r.landed && r.hatched && r.two.area === 'beach' && r.two.lives.beach === 1 && r.two.lives.valley === 4 && r.room), R.two);
 check('…a gift box waiting in the only place with room: the nest opens the snow instead, and the box stays where it was',
@@ -148,8 +149,10 @@ check('…and a reload (the save as stored, in a new game) keeps it', R.again.ev
   const next = (unlocked) => G._nextUnlock.call({ save: { unlocked } });
   const order = { fresh: L.every((u, k) => next(L.slice(0, k)) === u) && next([...L]) === null, early: next(F.slice(0, 10)), streak: next([...F, 'sandpit', 'drum']),
     onlyToys: next([...L.filter((u) => !['seesaw', 'bigball', 'kite', 'frisbee'].includes(u)), 'kite', 'frisbee']) }; // (only toys left: the next toy all the same)
+  // (the first missing outfit, decoration or place of the written order: no seed, no dinosaur)
+  const firstNonToy = L.find((u) => ![...F, 'sandpit', 'drum'].includes(u) && !TOY_IDS.includes(u));
   check('the gift ladder: a new game gets it in order; an old park gets the toys it missed, never a third toy in a row',
-    order.fresh && order.early === 'sandpit' && order.streak === 'cape' && order.onlyToys === 'seesaw', order);
+    order.fresh && order.early === 'sandpit' && order.streak === firstNonToy && order.onlyToys === 'seesaw', { ...order, firstNonToy });
 }
 check('…a decoration this copy does not know (a newer game\'s) stays in the save through two trips', R.kept.every((r) => r.there && r.kept === 1), R.kept);
 check('…the volcano island: the sea and a volcano near and big (the binoculars\' volcano and its lava on it), every sight of the sea and the volcano can be found there and not the geyser, dark sand that is not black, its own puddle',

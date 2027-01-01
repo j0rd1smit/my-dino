@@ -23,32 +23,98 @@
 // - every later gift costs the last of STAR_STEPS (20 stars) up to box 60, then a little more (`boxPrice` below): each one adds a few minutes.
 // The test scenario "everything" (dev/scenarios.json) unlocks the whole ladder with "*": nothing to update there.
 import { TOY_IDS } from './world/items.js';
+import { OUTFITS } from './dino/outfits.js';
 import { isPrize } from './prizes.js';
 
 /**
- * Gift boxes hand these out in this order (outfits, places, decorations and toys, mixed).
- * The first three open a button each: `look` is the child's own binoculars (and with them the
- * dinosaurs' pair in the dress-up box, #48: two gifts that looked alike confused a child), the first hat
- * brings dress-up, the first decoration brings the place tray (notes/game-loop.md).
- * The species' favourite things (the pond among them) are not in here: those are earned by
- * a dinosaur growing up (dino/favourites.js).
+ * Gift boxes hand these out step by step (owner, 1 Jan 2027: "steps in the ladder: a gift randomly selects an unreceived
+ * gift from the step … when everything in that step is given we move on to the next step"). Every park gets its own order
+ * inside each step (`parkOrder`, from its first dinosaur's seed: a new park, another child, a fresh start each get another
+ * one), and the steps come in this order, so what must come first still does:
+ * - the first three open a button each, the same for every park: `look` is the child's own binoculars (and with them
+ *   the dinosaurs' pair in the dress-up box, #48), the first hat brings dress-up, the flower bed brings the place tray
+ *   (its button's picture, ui/hud.js; on a phone the only thing that can get thirsty, world/garden.js);
+ * - every toy is a step of its own, at the rung #143 gave it (spread out, never two side by side);
+ * - the steps between two toys hold the hats, decorations and places of that stretch (at most one place in a step, the
+ *   places in AREA_IDS order, at most 7 gifts, hats and park things at most 2 apart in number: `parkOrder` lets a hat and
+ *   a thing for the park take turns, never three of a kind in a row). The design and its checks: notes/game-loop.md,
+ *   "The gift ladder's order"; tools/save-compat.mjs checks every rule above.
+ * The species' favourite things (the pond among them) are not in here: those are earned by a dinosaur growing up
+ * (dino/favourites.js). The games are a track of their own (GAME_ORDER below), in a fixed order.
  */
-export const UNLOCK_ORDER = [
-  'look', 'cowboy', 'flowerbed', 'trampoline', 'beach', 'shades', 'pinwheel', 'sandpit', 'scarf', 'crown',
-  'mushrooms', 'flower', 'drum', 'medal', 'tophat', 'sandcastle', 'stars', 'snow', 'snowman', 'seesaw',
-  'cap', 'flowers', 'rainbow', 'propeller', 'pirate', 'cape', 'bigball', 'lanterns', 'chef', 'fossil',
-  'hearts', 'swing', 'viking', 'stick', 'waterfall', 'wings', 'hedge', 'wizard', 'birdbath', 'bellcollar',
-  'kite', 'windmill', 'bunnyears', 'tent', 'desert', 'headphones', 'bowtie', 'tugrope', 'perch', 'beanie',
-  'sunflowers', 'snorkel', 'fountain', 'firehelmet', 'frisbee', 'sombrero', 'train', 'swimring', 'minivolcano', 'unicorn',
-  // the longer ladder (owner, 26 December 2026: "he will run out of things to unlock"); boxes from 61 on cost a little more
-  // (boxPrice). The jungle (the fifth place) after the first toy and hat, for the new species' babies
-  'duckhat', 'sprinkler', 'rocket', 'mask', 'jungle', 'slide', 'balloon', 'crystals', 'hulahoop', 'umbrellahat', 'cactus', 'clownnose',
-  // the longer ladder's second wave (rungs 73–84, December 2026)
-  'hotairballoon', 'backpack', 'conch', 'bowling', 'toadstool', 'carousel', 'moustache', 'lighthouse', 'fairylights', 'hardhat', 'ballpit', 'digger',
-  // the third wave (rungs 85–90, December 2026): the volcano island (the sixth place) second, after the ski goggles; no toy
-  // (the ball pit at 83 is the last: the next toy may come by rung 95)
-  'skigoggles', 'island', 'tutu', 'treasure', 'knight', 'snowglobe',
+export const STEPS = [
+  ['look'], ['cowboy'], ['flowerbed'], ['trampoline'],
+  ['beach', 'shades', 'pinwheel'], ['sandpit'],
+  ['scarf', 'crown', 'mushrooms', 'flower'], ['drum'],
+  ['medal', 'tophat', 'sandcastle', 'stars', 'snow', 'snowman'], ['seesaw'],
+  ['cap', 'flowers', 'rainbow', 'propeller', 'pirate', 'lanterns'], ['bigball'],
+  ['cape', 'chef', 'fossil', 'hearts', 'swing', 'viking'], ['stick'],
+  ['waterfall', 'wings', 'hedge', 'wizard', 'birdbath', 'bellcollar'], ['kite'],
+  ['windmill', 'bunnyears', 'tent', 'desert', 'headphones', 'bowtie'], ['tugrope'],
+  ['perch', 'beanie', 'sunflowers', 'snorkel', 'fountain', 'firehelmet'], ['frisbee'],
+  ['sombrero', 'train', 'swimring', 'minivolcano', 'unicorn', 'duckhat'], ['sprinkler'],
+  // the longer ladder (owner, 26 December 2026: "he will run out of things to unlock"); boxes from 61 on cost a little
+  // more (boxPrice). The jungle (the fifth place) after the first toy and hat, for the new species' babies
+  ['rocket', 'mask', 'jungle', 'slide', 'balloon', 'crystals'], ['hulahoop'],
+  ['umbrellahat', 'cactus', 'clownnose', 'hotairballoon', 'backpack', 'conch'], ['bowling'],
+  ['toadstool', 'carousel', 'moustache', 'lighthouse', 'fairylights', 'hardhat'], ['ballpit'],
+  // the third wave (December 2026): the volcano island (the sixth place) soon, in a short step of its own; no toy (the
+  // ball pit is the last: the next toy may come by rung 95)
+  ['digger', 'skigoggles', 'island'], ['tutu', 'treasure', 'knight', 'snowglobe'],
 ];
+
+/**
+ * Every gift of the ladder, the steps one after the other: the written order (a park with no dinosaur yet, and every
+ * check that asks the ladder alone, get this one). A flat list of ids: prices, `hasAll`, "*" in a scenario and the
+ * checks count it and look things up in it; the steps are only for the order.
+ */
+export const UNLOCK_ORDER = STEPS.flat();
+
+/** What kind of gift (the steps let a hat and a thing for the park take turns): 'toy', 'outfit' or 'park' (a decoration or a place). */
+export const giftKind = (id) => (TOY_IDS.includes(id) ? 'toy' : OUTFITS[id] ? 'outfit' : 'park');
+
+/** The seed of a park's order: its first dinosaur's (the lowest id; the first in the list if two share one), or null. */
+export function parkSeed(dinos) {
+  let best = null;
+  for (const d of Array.isArray(dinos) ? dinos : []) if (d && Number.isFinite(d.id) && Number.isFinite(d.seed) && (!best || d.id < best.id)) best = d;
+  return best ? best.seed >>> 0 : null;
+}
+
+// a small seeded random (mulberry32) and a shuffle with it: the same seed, the same order, on every device and version
+const rng = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const shuffled = (list, r) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const orders = new Map();
+
+/**
+ * A park's whole gift order (a permutation of UNLOCK_ORDER), from its seed (parkSeed); no seed: the written order. The
+ * steps in their order; inside a step of more than one its hats and its park things each shuffled (seed and the step's
+ * number), then dealt taking turns: the kind there are more of first, with as many of each the other kind than the gift
+ * before (a toy before it: a coin of the same seed). Nothing of the park but the seed goes in, so the next gift never
+ * changes while a box waits, nor at a reload during its reveal (the review of the idea: an order that counted what came
+ * changed a waiting box when a nest opened a place), and the save stores nothing new.
+ */
+export function parkOrder(seed) {
+  if (seed == null || !Number.isFinite(seed)) return UNLOCK_ORDER;
+  const key = seed >>> 0;
+  if (orders.has(key)) return orders.get(key);
+  const out = [];
+  let last = null;
+  STEPS.forEach((step, k) => {
+    if (step.length < 2) { out.push(...step); last = giftKind(step[0]); return; }
+    const r = rng((key ^ Math.imul(k + 1, 0x9E3779B9)) >>> 0);
+    const O = shuffled(step.filter((u) => giftKind(u) === 'outfit'), r), P = shuffled(step.filter((u) => giftKind(u) !== 'outfit'), r);
+    let kind = O.length !== P.length ? (O.length > P.length ? 'outfit' : 'park') : last === 'outfit' ? 'park' : last === 'park' ? 'outfit' : r() < 0.5 ? 'outfit' : 'park';
+    while (O.length || P.length) {
+      const from = (kind === 'outfit' && O.length) || !P.length ? O : P;
+      const id = from.shift();
+      out.push(id); last = giftKind(id) === 'outfit' ? 'outfit' : 'park';
+      kind = last === 'outfit' ? 'park' : 'outfit';
+    }
+  });
+  if (orders.size > 32) orders.clear();
+  orders.set(key, out);
+  return out;
+}
 
 /**
  * The first ladder's 24 gifts, as they were before the reorder (#143). NEVER CHANGE: a save from before `allDone`
@@ -105,13 +171,15 @@ export const GAME_GAP = 2;
 export const isGame = (id) => GAME_ORDER.includes(id);
 
 /**
- * The gift ladder's own next gift (null: he has every one): the first rung he has not got; but never a third toy in a
- * row (#143): when his last two gifts were toys (`unlocked` is in the order they came) the first missing outfit,
- * decoration or place comes first. A new game never needs that (no two toys stand side by side in the ladder); a park
- * from before the reorder catches up on the toys it missed two at a time.
+ * The gift ladder's own next gift (null: he has every one): the first of the park's order (`parkOrder(seed)`; no seed:
+ * the written order) he has not got; but never a third toy in a row (#143): when his last two gifts were toys
+ * (`unlocked` is in the order they came) the first missing outfit, decoration or place comes first. A new park never
+ * needs that (every toy is a step of its own, never two side by side); a park from before the reorder catches up on the
+ * toys it missed two at a time. A park halfway through a step (an old one, or the step had a gift added) gets the rest
+ * of that step first, in its own order.
  */
-export function nextLadder(unlocked) {
-  const U = Array.isArray(unlocked) ? unlocked.filter((u) => !isPrize(u)) : [], missing = UNLOCK_ORDER.filter((u) => !U.includes(u));  // (a game's prize is no gift: the toy rule looks past it, src/prizes.js)
+export function nextLadder(unlocked, seed = null) {
+  const U = Array.isArray(unlocked) ? unlocked.filter((u) => !isPrize(u)) : [], missing = parkOrder(seed).filter((u) => !U.includes(u));  // (a game's prize is no gift: the toy rule looks past it, src/prizes.js)
   if (!missing.length) return null;
   const toy = (u) => TOY_IDS.includes(u);
   if (toy(missing[0]) && U.length >= 2 && toy(U[U.length - 1]) && toy(U[U.length - 2])) return missing.find((u) => !toy(u)) ?? missing[0];
@@ -136,11 +204,11 @@ export function gameDue(unlocked, { dinos = 0, playT = 0, gameAt = null } = {}, 
 
 /**
  * What the next gift box holds: a game when one is due (gameDue), else the ladder's next gift; null when there is nothing
- * to give now (the meter then waits full: Game._checkMeter). `park`: { dinos, playT, gameAt } (none: no game, today's
- * ladder alone, as the tests that ask the ladder by itself call it).
+ * to give now (the meter then waits full: Game._checkMeter). `park`: { dinos, playT, gameAt, seed } (seed: parkSeed of
+ * its dinosaurs, its own order; none: no game, the written ladder alone, as the tests that ask the ladder by itself call it).
  */
 export function nextGift(unlocked, park = {}) {
-  const U = Array.isArray(unlocked) ? unlocked : [], gift = nextLadder(U), game = nextGame(U);
+  const U = Array.isArray(unlocked) ? unlocked : [], gift = nextLadder(U, park?.seed ?? null), game = nextGame(U);
   if (game && gameDue(U, park, !!gift)) return game;
   return gift;
 }

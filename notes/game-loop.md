@@ -464,10 +464,12 @@ child's empty windows went from 10 to 14 of 73: nothing in the reorder adds or r
 **Making it last longer** (owner, December 2026: "10 h is the final goal … future content will make it happen …
 make sure the pace is easier to extend in the future with minimal migration"). Everything that paces the late game
 grows by adding, and none of it needs a save migration:
-- **A gift**: put its id in `UNLOCK_ORDER` in `src/ladder.js` **where it is nice to get** (owner, 19 December 2026,
-  #143: the ladder is ordered by gameplay value; see "The gift ladder's order" below), and append it at the end of
-  `LINK_IDS` in `src/engine/save.js` (`npm run check` names any id that is missing there; that list is the link's
-  number table and is never reordered). A gift in the middle is safe: a park gets the first id it has not got
+- **A gift**: put its id in a step of `STEPS` in `src/ladder.js` **where it is nice to get** (owner, 19 December 2026,
+  #143: the ladder is ordered by gameplay value; 1 January 2027: in steps, each park its own order inside a step; see
+  "The gift ladder's order" below): a hat or a decoration into the step of its stretch (`npm run check` says when a step
+  gets too big or too one-sided), a toy as a step of its own. Append it at the end of `LINK_IDS` in
+  `src/engine/save.js` (`npm run check` names any id that is missing there; that list is the link's number table and is
+  never reordered). A gift in the middle is safe: a park gets the first gift of its order it has not got
   (`Game._nextUnlock`), and star prices go by the number of boxes opened, not by the rung. Every later gift costs the
   last of `STAR_STEPS` (20 stars, about 5–10 minutes of keen play) up to box 60, then a little more (the ramp, below). A park that had everything (`allDone`) gets gift
   boxes again. `npm run check` checks the ladder's shape (below). `FIRST_LADDER` (the first ladder's 24, for a save
@@ -570,17 +572,49 @@ between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
   the long late game; the **tug rope** (48) wants a same-eater pair of one size, plenty once everybody is grown up; the
   **frisbee** (55) is the stick that flies; the longer ladder adds the **sprinkler** (62), the **hula hoop** (69), the **bowling pins** (76) and the **ball pit** (83). No toy needs two dinosaurs: each toy for two has a solo game that also pays
   its wish.
-- **Places come when they are nice to have** (#144): the beach (5) half an hour before the fifth dinosaur even for a
-  slower child, the snow (18) once the family fills two places, the desert (45) late and scenic, after every species.
+- **Places come when they are nice to have** (#144): the beach (5; since the steps 5–7) half an hour before the fifth
+  dinosaur even for a slower child, the snow (18; now 14–19) once the family fills two places, the desert (45; now
+  42–47) late and scenic, after every species.
   A place is never *needed* from the ladder: a nest that fits nowhere opens the next place itself ("Areas").
 - **Outfits and decorations** fill the rungs between (in the order they were added; the owner: "filler").
-- **Rules** (`npm run check`, `tools/save-compat.mjs`): rung 1 the binoculars, 2 a hat, 3 a decoration (each opens its
+- **Rules** (`npm run check`, `tools/save-compat.mjs`): rung 1 the binoculars, 2 a hat, 3 the flower bed (each opens its
   button: "When things arrive"); the places in `AREA_IDS` order; at most 12 rungs between two toys and never three
   toys in a row.
+- **Steps, and every park its own order** (owner, 1 January 2027: "The gift ladder is currently deterministic … that
+  might not be so much fun on replays … steps in the ladder: a gift randomly selects an unreceived gift from the step
+  … everything in that step is given, we move on to the next step … the save does not need to know about it"). A game
+  designer and an adversarial reviewer checked the idea first; both said build it, in this shape:
+  - `STEPS` (30 steps) holds the ladder; `UNLOCK_ORDER` is `STEPS.flat()`, the written order, still the flat list that
+    prices, `hasAll`, `"*"` and the checks count. The binoculars, the cowboy hat, the flower bed and **every toy** are
+    steps of their own, at the rungs above (the same for every park: the buttons open as before, the place button's
+    picture is the flower bed he owns, on a phone the flower bed is the only thing that gets thirsty, and the toys keep
+    their spacing). The hats, decorations and places between two toys form one step, so they come in another order in
+    every park: 74 of the 90 gifts move, each only inside its stretch. The places now come at: the beach rung 5–7, the
+    snow 14–19, the desert 42–47, the jungle 63–68, the volcano island 84–86 (the last stretch is split so the island
+    still comes soon). The cape and the paper lanterns swapped stretches, so each stretch has hats and park things at
+    most 2 apart in number.
+  - **Whose order**: `parkOrder(seed)` from the seed of the park's first dinosaur (`parkSeed`: the lowest id; it is in
+    every save and in the transfer link, and never changes). Inside a step its hats and its park things are each
+    shuffled (a small seeded random of the seed and the step's number) and dealt **taking turns**, the kind there are
+    more of first (so never three hats or three park things in a row; a plain shuffle of the old stretches gave 4–5 of
+    one kind in a row in 84 % of parks). No seed (no dinosaur yet, or a test that asks the ladder alone): the written
+    order. A new park, another child's tablet, a fresh start: another order; the same park on another device: the same.
+  - **Why the whole order and not "a random missing gift of the step"**: the adversarial review found that a pick that
+    counted his gifts changed a box while it waited (a nest opens a place, a game or a holiday thing arrives, the page
+    reloads during the reveal: a different gift). A fixed order per park changes only when he gets that very gift.
+    `tools/save-compat.mjs` checks it: for 400 seeds, every order keeps every rule here, and a waiting box keeps its
+    gift whatever else arrives; `tools/sim/ladder-steps.test.mjs` plays it in the game (and a reload mid-reveal).
+  - **The save needs nothing**: the box's gift is decided when it opens (`Game._nextUnlock`), from `unlocked` and the
+    dinosaurs' seeds. A park halfway through a stretch when this came (every park alive then: they got the written
+    order) gets the rest of that stretch in its own order; editing the steps later (adding, moving, splitting) is as
+    safe as adding a gift was, and needs no migration.
+  - **The games** stay a fixed track (below): memory must come first (it brings the table and teaches taking turns),
+    tic-tac-toe before connect four. The designer's questions for the owner (toys swapping within pairs, the games in
+    small groups, places pinned or not, a choice of first hat) are #236.
 - **A park from before the reorder** goes on with the first gift of the new order it has not got, so a mid-game park
   first catches up on the toys it missed (the sandpit, the drum, the seesaw, the big ball); `_nextUnlock` never gives a
   third toy in a row (after two toys the first missing outfit, decoration or place comes first), so they come two at
-  a time. A new game never needs that rule.
+  a time. A new game never needs that rule. It gets the rest of the step it is in first, in its own order (above).
 
 **The games** (#191, owner, 30 December 2026: "it should be released between the 2nd and 3rd dino and then roughly every
 15–30 m"; "memory" first; then "who is it, hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the song, connect
@@ -1158,7 +1192,7 @@ option")**. Brainstormed by four sub-agents (toddler game design, pre-reader UX,
 architecture, wild variations); the choice:
 
 - **The places are the areas**: valley, beach, snow, desert, jungle (in that order; the jungle came with the longer ladder, 26 December 2026, #114). The valley is his
-  from the start; a place opens with its gift box (`beach`, `snow`, `desert` are rungs 5, 18 and 45 of
+  from the start; a place opens with its gift box (`beach`, `snow`, `desert` are rungs 5–7, 14–19 and 42–47 of
   `UNLOCK_ORDER`, placed where a place is nice to have: #144, "The gift ladder's order"), or when a nest
   fits nowhere (below). The ladder is a nicety, never a requirement. The place tile no longer switches the scenery; each area has its own scenery, its
   own decorations (the places pocket puts them in the area he is in) and its own waiting present.

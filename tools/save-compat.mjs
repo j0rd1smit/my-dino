@@ -16,7 +16,7 @@ const { SKILLS } = await import(resolve(root, 'src/ui/coach.js'));
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
 const { knownTricks, tricksOf } = await import(resolve(root, 'src/dino/tricks.js'));
 const { SPECIES } = await import(resolve(root, 'src/dino/species.js'));
-const { UNLOCK_ORDER, FIRST_LADDER, expandLadder, boxPrice, RAMP_TOP, GAME_ORDER, GAME_GIFTS, GAME_DINOS, GAME_EVERY, GAME_GAP, isGame, nextGift, nextLadder, hasAll, giftCount } = await import(resolve(root, 'src/ladder.js'));
+const { UNLOCK_ORDER, STEPS, parkOrder, parkSeed, giftKind, FIRST_LADDER, expandLadder, boxPrice, RAMP_TOP, GAME_ORDER, GAME_GIFTS, GAME_DINOS, GAME_EVERY, GAME_GAP, isGame, nextGift, nextLadder, hasAll, giftCount } = await import(resolve(root, 'src/ladder.js'));
 const { TOY_IDS } = await import(resolve(root, 'src/world/items.js'));
 const { OUTFITS } = await import(resolve(root, 'src/dino/outfits.js'));
 const { DECOR_IDS } = await import(resolve(root, 'src/world/decor.js'));
@@ -635,6 +635,72 @@ for (const file of files) {
   check(FIRST_LADDER.length === 24 && FIRST_LADDER.every((u) => L.includes(u)), 'FIRST_LADDER (src/ladder.js) must stay the old 24 gifts, all still in the ladder: an old save without allDone is judged by it');
 }
 
+// the ladder's steps and every park's own order (owner, 1 Jan 2027: a random gift of the step, step after step; the design
+// and its review: notes/game-loop.md, "The gift ladder's order"). The shape of the steps, then each park's order for many
+// seeds: the rules above must hold for EVERY order inside the steps, not only the written one
+{
+  const toy = (u) => TOY_IDS.includes(u), place = (u) => AREA_IDS.includes(u);
+  check(same(UNLOCK_ORDER, STEPS.flat()) && STEPS.every((st) => Array.isArray(st) && st.length > 0), 'UNLOCK_ORDER must be the steps one after the other (STEPS.flat()), and no step empty');
+  check(same(STEPS[0], ['look']) && STEPS[1]?.length === 1 && OUTFITS[STEPS[1][0]]?.slot === 'hat' && same(STEPS[2], ['flowerbed']),
+    'the first three steps must be the binoculars, one hat and the flower bed, each alone: they open their buttons, the place button shows the flower bed (ui/hud.js), on a phone it is the only thing that gets thirsty');
+  for (const [k, st] of STEPS.entries()) {
+    if (st.length < 2) continue;
+    const at = `step ${k + 1} (${st.join(' ')})`, O = st.filter((u) => giftKind(u) === 'outfit').length;
+    check(!st.some(toy), `${at}: a toy must be a step of its own (toys keep their rungs: never two side by side, #143)`);
+    check(st.filter(place).length <= 1, `${at}: at most one place in a step (the places come in AREA_IDS order)`);
+    check(st.length <= 7, `${at}: at most 7 gifts in a step (a gift moves at most a few boxes)`);
+    check(Math.abs(O - (st.length - O)) <= 2, `${at}: hats and park things at most 2 apart in number (they take turns: never three of a kind in a row)`);
+  }
+  // parkSeed: the lowest id (the first in the list of two with one), broken ones skipped, none: null (the written order)
+  check(parkSeed([{ id: 3, seed: 7 }, { id: 1, seed: 99 }, { id: 1, seed: 5 }, { id: 0.5, seed: NaN }]) === 99 && parkSeed([]) === null && parkSeed(null) === null && parkSeed([{ id: 1 }]) === null,
+    'parkSeed: the seed of the lowest id (the first of two with one), nothing broken, null with no dinosaur');
+  check(parkOrder(null) === UNLOCK_ORDER && parkOrder(undefined) === UNLOCK_ORDER && parkOrder(NaN) === UNLOCK_ORDER, 'no seed: the written order');
+  const seeds = [0, 1, 2, 10, 17, 0xffffffff, ...Array.from({ length: 400 }, (_, i) => (Math.imul(i + 3, 2654435761) >>> 0))];
+  const bad = [], starts = [];
+  for (const sd of seeds) {
+    const o = parkOrder(sd), say = (m) => bad.length < 12 && bad.push(`seed ${sd}: ${m}`);
+    if (!same([...o].sort(), [...UNLOCK_ORDER].sort())) { say('its order is not the whole ladder, each gift once'); continue; }
+    let i = 0;
+    for (const st of STEPS) { if (!same(o.slice(i, i + st.length).sort(), [...st].sort())) say(`step ${st.join(' ')} is not together at rungs ${i + 1}–${i + st.length}`); i += st.length; }
+    const places = o.filter(place);
+    if (!same(places, AREA_IDS.filter((a) => places.includes(a)))) say(`places out of order: ${places}`);
+    const T = o.map((u, j) => (toy(u) ? j : -1)).filter((j) => j >= 0);
+    for (let k = 1; k < T.length; k++) if (T[k] - T[k - 1] > 12 || T[k] - T[k - 1] < 2) say(`toys at rungs ${T[k - 1] + 1} and ${T[k] + 1}`);
+    for (let j = 2; j < o.length; j++) if (!toy(o[j]) && giftKind(o[j]) === giftKind(o[j - 1]) && giftKind(o[j]) === giftKind(o[j - 2])) say(`three ${giftKind(o[j])}s in a row at rung ${j + 1}`);
+    starts.push(o.join());
+  }
+  check(!bad.length, `every park's order must keep the ladder's rules: ${bad.join('; ')}`);
+  check(new Set(starts).size > seeds.length * 0.9, `parks should get different orders: ${new Set(starts).size} of ${seeds.length}`);
+  // the next gift for any park (a seed, random gifts owned in a random order, prizes and games among them): a gift of the
+  // ladder whenever one is missing, never one he has, null only when he has them all; the first step with one missing,
+  // unless the toy rule (his last two gifts toys) sends the first missing non-toy
+  let rnd = 7;
+  const r = () => ((rnd = (Math.imul(rnd, 1103515245) + 12345) >>> 0) / 4294967296);
+  const bad2 = [];
+  for (let n = 0; n < 3000; n++) {
+    const sd = seeds[n % seeds.length], U = UNLOCK_ORDER.filter(() => r() < (n % 7) / 6).sort(() => r() - 0.5);
+    if (r() < 0.3) U.push('memory', 'starmedal', 'xmastree');
+    const g = nextLadder(U, sd), miss = UNLOCK_ORDER.filter((u) => !U.includes(u));
+    const step = STEPS.find((st) => st.some((u) => !U.includes(u))), L2 = U.filter((u) => UNLOCK_ORDER.includes(u)).slice(-2);
+    const ok = miss.length ? typeof g === 'string' && !U.includes(g) && (step.includes(g) || (L2.length === 2 && L2.every(toy) && !toy(g))) : g === null;
+    if (!ok && bad2.length < 6) bad2.push(`seed ${sd}, ${miss.length} missing: ${g}`);
+  }
+  check(!bad2.length, `the next gift must be a missing gift of the first unfinished step (or the toy rule's), null only with everything: ${bad2.join('; ')}`);
+  // a waiting box keeps its gift: what comes next changes only when he gets THAT gift, never when something else arrives
+  // meanwhile (a place a nest opened, a game, a prize, a holiday thing, a favourite); the review of the idea
+  const bad3 = [];
+  for (const sd of seeds.slice(0, 60)) {
+    const o = parkOrder(sd);
+    for (let d = 0; d < o.length; d++) {
+      const U = o.slice(0, d), g = nextLadder(U, sd);
+      for (const x of [...AREA_IDS.slice(1).filter((a) => !U.includes(a) && a !== g), 'memory', 'starmedal', 'pond', 'xmastree']) {
+        if (nextLadder([...U, x], sd) !== g) { if (bad3.length < 6) bad3.push(`seed ${sd}, rung ${d + 1}: ${x} arrived and ${g} became ${nextLadder([...U, x], sd)}`); }
+      }
+    }
+  }
+  check(!bad3.length, `a waiting box must keep its gift when something else arrives: ${bad3.join('; ')}`);
+}
+
 // the price of a gift box (ladder.js boxPrice, 26 December 2026): what a live park paid never goes up. Pinned: the first
 // steps, and 20 stars for every box up to 61 (the ladder of 60 before the longer one); after that slowly more, never
 // more than RAMP_TOP, never less than the box before
@@ -678,14 +744,14 @@ for (const file of files) {
    * once), asked nextGift each time; nothing to give: the play clock runs on a minute. Returns what came, in order, with
    * the play clock of each.
    */
-  const play = (start, { dinos = 3, every = 60, gameAt = null, playT = 0 } = {}) => {
+  const play = (start, { dinos = 3, every = 60, gameAt = null, playT = 0, seed = null } = {}) => {
     const U = [...start], got = [];
     let t = playT, at = gameAt;
     for (let n = 0; n < 2000 && !hasAll(U); n++) {
-      const g = nextGift(U, { dinos, playT: t, gameAt: at });
+      const g = nextGift(U, { dinos, playT: t, gameAt: at, seed });
       if (!g) { t += 60; continue; }
       if (U.includes(g)) { got.push({ id: g, t, twice: true }); break; }
-      const left = !!nextLadder(U);
+      const left = !!nextLadder(U, seed);
       U.push(g); got.push({ id: g, t, left });
       if (isGame(g)) at = t;
       t += every;
@@ -707,7 +773,7 @@ for (const file of files) {
     }
     // the ladder's own order (a fresh ladder never needs the toy rule) and never three toys in a row
     const lad = got.filter((x) => !isGame(x.id)).map((x) => x.id);
-    if (!start.length && !same(lad, UNLOCK_ORDER)) say('the ladder\'s gifts did not come in the ladder\'s order');
+    if (!start.length && !same(lad, parkOrder(opt?.seed ?? null))) say('the ladder\'s gifts did not come in the park\'s order');
     const all = [...start, ...got.map((x) => x.id)], toy = (u) => TOY_IDS.includes(u);
     for (let i = Math.max(2, start.length); i < all.length; i++) if (toy(all[i]) && toy(all[i - 1]) && toy(all[i - 2]) && UNLOCK_ORDER.some((u) => !toy(u) && !all.slice(0, i).includes(u))) say(`three toys in a row at ${all[i]}`);
     // the price of every box: what that box number cost before the games (a box is a box)
@@ -722,6 +788,12 @@ for (const file of files) {
   rules('a new park, boxes all at once', [], { every: 0 });
   rules('a new park, a box every 10 min', [], { every: 600 });
   for (let d = 0; d <= UNLOCK_ORDER.length; d++) for (const every of [0, 45, 300]) rules(`an old park with ${d} gifts, a box every ${every} s`, UNLOCK_ORDER.slice(0, d), { every, playT: 7200 });
+  // with a park's own order (owner 1 Jan 2027): new parks, and parks that got their gifts in the written order before
+  // (every park alive then: halfway through a step it gets the rest of that step, in its own order)
+  for (const seed of [1, 10, 17, 123456789, 0xffffffff]) {
+    for (const every of [0, 60]) rules(`a new park (seed ${seed}), a box every ${every} s`, [], { every, seed });
+    for (let d = 0; d <= UNLOCK_ORDER.length; d += 7) rules(`an old park with ${d} gifts of the written order (seed ${seed})`, UNLOCK_ORDER.slice(0, d), { every: 45, playT: 7200, seed });
+  }
   // the first game waits for the second dinosaur: one dinosaur, the ladder alone (as before the games)
   {
     const { got } = play([], { dinos: 1, every: 60 });

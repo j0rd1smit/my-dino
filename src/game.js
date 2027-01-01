@@ -9,7 +9,7 @@ import { Beds } from './world/beds.js';
 import { Actor, WATCH_OUT } from './dino/actor.js';
 import { stageForXp, XP_KID } from './dino/growth.js';
 import { SPECIES_IDS } from './dino/species.js';
-import { UNLOCK_ORDER, FIRST_LADDER, boxPrice, giftCount, nextGift, hasAll, isGame } from './ladder.js';
+import { UNLOCK_ORDER, FIRST_LADDER, boxPrice, giftCount, nextGift, hasAll, isGame, parkSeed } from './ladder.js';
 import { OUTFITS, STARTER_OUTFITS, applyOutfit, outfitGlow } from './dino/outfits.js';
 import { Squabble } from './dino/care.js';
 import { Together } from './dino/together.js';
@@ -861,12 +861,13 @@ export class Game {
   /**
    * What the next gift box holds (null: nothing to give now. Then a full meter sends nothing, owner: no box with nothing in it).
    * A game when one is due (#191: the first once the park has two dinosaurs, every next one after 15 minutes of play and
-   * two other gifts), else the first id of the ladder he has not got, never a third toy in a row (#143). The rule itself:
-   * ladder.js `nextGift` (pure; a test may call this with only `{ save: { unlocked } }`: the ladder alone).
+   * two other gifts), else the first gift of the park's own order he has not got (its steps, shuffled inside by its
+   * first dinosaur's seed, owner 1 Jan 2027), never a third toy in a row (#143). The rule itself: ladder.js `nextGift`
+   * (pure; a test may call this with only `{ save: { unlocked } }`: no dinosaur, the written ladder alone).
    */
   _nextUnlock() {
     const S = this.save;
-    return nextGift(S.unlocked, { dinos: S.dinos?.length ?? 0, playT: S.playT ?? 0, gameAt: S.gameAt ?? null });
+    return nextGift(S.unlocked, { dinos: S.dinos?.length ?? 0, playT: S.playT ?? 0, gameAt: S.gameAt ?? null, seed: parkSeed(S.dinos) });
   }
 
   /**

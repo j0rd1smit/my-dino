@@ -11,7 +11,7 @@ import { seeds } from './lib-play.mjs';
 import { tapEl, reloadFrom } from './lib-story.mjs';
 import { readFileSync } from 'node:fs';
 hushConsole();
-const { GAME_ORDER, GAME_EVERY, isGame } = await import('../../src/ladder.js');
+const { GAME_ORDER, GAME_EVERY, isGame, nextLadder, parkSeed, STEPS } = await import('../../src/ladder.js');
 const { encodeSave, decodeSave } = await import('../../src/engine/save.js');
 
 /** The park at rest for a gift box: no wish asking, nobody about to grow, no box or nest lying there. */
@@ -100,8 +100,9 @@ for (const seed of seeds()) {
 {
   const H = await makeGame({ scenario: 'games-first', edit: (s) => { s.dinos = s.dinos.slice(1); }, seed: 1 }), { G } = H;
   calm(H);
+  const want = nextLadder(G.save.unlocked, parkSeed(G.save.dinos)); // (the park's own order: its first dinosaur's seed)
   const got = box(H);
-  R.one.push({ got, btn: !G.hud.gamesBtn.hidden, opens: G.openTable(null, 'park'), games: G.save.unlocked.filter(isGame) });
+  R.one.push({ got, want, btn: !G.hud.gamesBtn.hidden, opens: G.openTable(null, 'park'), games: G.save.unlocked.filter(isGame) });
 }
 
 // 5. parks from before the games (the fixtures of every format with two or more dinosaurs): the next box is memory
@@ -236,7 +237,7 @@ check('…the table opens from his own park with exactly one picture, memory, tw
 check('the next game: never before two other gifts, never before 15 minutes of play after the last; then who is it, the button glows again',
   R.next.every((r) => r.seq.slice(0, 3).every((x) => x && !isGame(x) && x !== '(nothing)' && x !== '(stuck)') && r.seq[3] === 'whois' && r.t1 - r.t0 >= GAME_EVERY * 60 && r.again.glow && r.again.skill === 'table' && r.m2?.join() === 'memory,whois*'),
   R.next);
-check('one dinosaur: the box holds the ladder\'s next gift; no game, no button, no table', R.one.every((r) => r.got === 'pinwheel' && !r.btn && !r.opens && !r.games.length), R.one);
+check('one dinosaur: the box holds the ladder\'s next gift; no game, no button, no table', R.one.every((r) => r.got === r.want && STEPS[4].includes(r.got) && !r.btn && !r.opens && !r.games.length), R.one);
 check('a park from before the games (the old formats): its next gift box is memory, the button with it', R.old.every((r) => r.dinos < 2 || (r.got === 'memory' && r.games.join() === 'memory' && r.btn)), R.old);
 check('a save written back by an older copy (memory in it, the button\'s flag gone): the button is back, quietly, and the table opens with memory', R.heal.every((r) => r.open && r.btn && !r.arrive && r.m?.join() === 'memory'), R.heal);
 check('the lab stays a lab: a save and an address asking for it outside a test slot get his own games only (no button without one)',
