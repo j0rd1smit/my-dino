@@ -711,6 +711,24 @@ if (on('turns')) {
       const s = T.lastSig, m = G.save.games.ttt, n = (m.won | 0) + (m.lost | 0) + (m.tied | 0);
       rows.push({ seed, how: 'helped', ok: s?.done && s.helped && s.how === 'helped' && still(m, m0) && n === n0 + 1 && m.childFirst === !m0.childFirst && G.save.games.stars === 2, sig: s?.how, helped: s?.helped, lo0: m0.lo, lo: m.lo, n0, n, first0: m0.childFirst, first: m.childFirst, stars: G.save.games.stars });
     }
+    // the ✕ between the last move and the end (shown 1 s later): a finished game with its result, not a game left (table
+    // _sigEnd: tic-tac-toe's result is no longer null; the review of 8fda496)
+    {
+      const H = await labTable(seed);
+      if (!H) { rows.push({ seed, how: 'xLast', ok: false, missing: 'table' }); continue; }
+      const { G, T } = H;
+      lift(G, 'ttt');
+      T.start('ttt');
+      const res = () => (T.kind === 'ttt' && T.g ? T.plugin.result(T) : null);
+      H.until(() => hisTurn(T), 20);
+      const m0 = { ...G.save.games.ttt }, n0 = (m0.won | 0) + (m0.lost | 0) + (m0.tied | 0);
+      for (let k = 0; k < 12 && phase(T) === 'ttt' && res() == null; k++) { H.until(() => hisTurn(T) || res() != null || phase(T) !== 'ttt', 15); if (!hisTurn(T) || res() != null) break; H.step(1.2); press(H, freeCell(T)); H.until(() => !hisTurn(T), 2); }
+      H.until(() => res() != null || phase(T) !== 'ttt', 15);
+      const at = phase(T), r = res();
+      xPress(H); H.until(() => !T.kind || phase(T) === 'menu', 5);
+      const s = T.lastSig, m = G.save.games.ttt, n = (m.won | 0) + (m.lost | 0) + (m.tied | 0);
+      rows.push({ seed, how: 'xLast', ok: at === 'ttt' && r != null && !!s?.done && s.left === 'x' && n === n0 + 1 && (m.left | 0) === (m0.left | 0), at, r, done: s?.done, left: s?.left, n0, n });
+    }
     // the friend's step in a game he was stuck in (#219 1b), as the table's _level sees its end: won with its help, the
     // staircase holds (never up); lost, it steps down (a loss). The signals set as a stuck game's at the step
     for (const r of [1, -1]) {
@@ -767,7 +785,7 @@ if (on('turns')) {
     }
     await behind('night');
   }
-  check('the turn games (#216, #211, #219): memory left behind a pair within a few seconds (the wrong game), put away by the sweep or the night while behind (called away), tic-tac-toe finished with the friend\'s step: the game is counted, who starts turns, but the staircase does not move; one he was stuck in before the step: won, it holds (never up), lost, a loss; one tapped at random: won, it holds (never up), lost, a loss',
+  check('the turn games (#216, #211, #219): memory left behind a pair within a few seconds (the wrong game), put away by the sweep or the night while behind (called away), tic-tac-toe finished with the friend\'s step: the game is counted, who starts turns, but the staircase does not move; one he was stuck in before the step: won, it holds (never up), lost, a loss; one tapped at random: won, it holds (never up), lost, a loss; the ✕ between its last move and its end: finished, with its result',
     rows.filter((r) => r.how !== 'mash' && r.how !== 'calm').every((r) => r.ok), show(rows.filter((r) => r.how !== 'mash' && r.how !== 'calm')));
   const mc = rows.filter((r) => r.how === 'mash' || r.how === 'calm');
   check('the turn games (#214): memory mashed through (a card every 0.15 s, its turns too) is random play: the party, no star; a calm game pays its star',

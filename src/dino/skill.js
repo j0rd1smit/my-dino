@@ -256,22 +256,28 @@ export function gaveUp(ev, now) {
 /** Does a pause of `waited` s on his turn make a pause's hint count (#216)? Only when clearly longer than the game's own. */
 export const pauseCounts = (waited, spec, rung) => waited > PAUSE_X * (spec?.pause?.(rung) ?? 0);
 
+/** His own steps in a game: his right and wrong ones, his moves, and the song's wrong tries at a tune (not in `acts`). */
+export const ownSteps = (sig) => (sig.acts ?? 0) + (sig.tries ?? 0);
+
 /**
  * A game wish (#217) asks him to play that game, and a reasonable try does it (the owner, #239: "If he at least reasonably
  * tried he gets a star"), played well or not, never tapped at random:
- * - the game finished by him (a game the friend's steps or the song's kind end finished: only with two steps of his own
- *   and QUICK s of play, the level rule's bar for "he played it" (`ending`'s 'wrong'); the friend's steps alone finished
- *   memory and who is it, the hint ladder's pops hide and seek, for a child who touched nothing: the review of 53d4cef);
- * - hide and seek's five minutes run out, with that bar;
- * - most of the game played (TIRED), then the ✕: 'tired', the level rule's long try.
- * Anything else is no try (left early, walked away, mashed through): the wish goes with no star ("maybe he does not like
- * the game"). Table._payEnd, HideSeek._end.
+ * - the game finished with two steps of his own (the song's kind end too: its three misses of a tune are his; a time bar
+ *   there dropped a child who copied two tunes, as the song's low rungs are hardly QUICK s of play: the review of 8fda496);
+ * - finished with the friend's steps: one step of his own and QUICK s of play (the level rule's bar for "he played it",
+ *   `ending`'s 'wrong'; one find of two in spot the difference with the friend's help is a try, as it is played well,
+ *   #214 decision 4; the friend's steps alone finished memory and who is it for a child who touched nothing: 53d4cef's review);
+ * - hide and seek's five minutes run out, with two steps (finds or covers) and QUICK s;
+ * - most of the game played (TIRED: `share`, a turn game's own measure of it, else its progress), with two steps and QUICK
+ *   s, then the ✕: 'tired', the level rule's long try.
+ * Anything else is no try (left early, walked away, mashed through, or the pops or the friend's steps alone): the wish goes
+ * with no star ("maybe he does not like the game"). Table._payEnd, HideSeek._end.
  */
 export function triedWish(sig) {
   if (!sig || sig.random) return false;
-  const some = (sig.acts ?? 0) >= 2 && playT(sig) >= QUICK;
-  if (sig.done) return some || (!sig.helped && !sig.failed && (sig.acts ?? 0) >= 2);
-  return some && (sig.left === 'long' || (sig.left === 'x' && (sig.progress ?? 0) >= TIRED));
+  const own = ownSteps(sig), some = own >= 2 && playT(sig) >= QUICK;
+  if (sig.done) return sig.helped ? own >= 1 && playT(sig) >= QUICK : own >= 2;
+  return some && (sig.left === 'long' || (sig.left === 'x' && (sig.share ?? sig.progress ?? 0) >= TIRED));
 }
 
 /**
@@ -282,8 +288,9 @@ export function triedWish(sig) {
 export function playedWell(sig, spec, ctx = null) {
   const W = sig.done ? spec?.well?.(sig, ctx) : null;
   if (W) sig.well = Number.isFinite(W.v) ? +W.v.toFixed(2) : W.v;
-  // (and a game the friend's steps finished with fewer than two of his own: he did not play it, the review of 53d4cef)
-  sig.good = !!sig.done && !sig.random && !(sig.helped && (sig.acts ?? 2) < 2) && (!W || !!W.ok);
+  // (and a game the friend's steps finished with none of his own: he did not play it, the review of 53d4cef; one of his
+  // own counts, as the friend may help finish a game, #214 decision 4: the review of 8fda496)
+  sig.good = !!sig.done && !sig.random && !(sig.helped && ownSteps({ acts: sig.acts ?? 1, tries: sig.tries }) < 1) && (!W || !!W.ok);
   return sig.good;
 }
 

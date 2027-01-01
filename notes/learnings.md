@@ -3648,5 +3648,11 @@ adversarial reviewer checked the idea before any code; what they found shaped it
   report progress, so `_sigEnd`'s "the ✕ during the finale is a finished game" (`progress >= 1`) missed them: a ✕ there
   was "left". A plugin now says whether it is decided (`over`, or a `result` that is not null); memory's result is the
   score so far, so it has its own `over`.
+- **A bar in seconds does not fit every game.** The fix's first bar (two acts and `QUICK` s of active play for any game
+  the game itself ended) dropped the song's honest tries: its low rungs are a whole game in about `QUICK` s of active
+  play, and its wrong tries are not in `acts`. Count his own steps (`ownSteps`); ask for time only where somebody else
+  did part of it (the friend's help) or he left. And a turn game reports no progress, so "most of it played" needs its
+  own measure (`share`: memory's pairs taken). A table of cases from the reviews' probes (`game-wish` section 11) now
+  pins the rule down game by game.
 - **Node children play faster than children.** A who-is-it bot that picks the moment it can had 1.2 s of active play after
   two rounds, under `QUICK`: a check of "most of it played" needs a child who looks first (6 s a round).

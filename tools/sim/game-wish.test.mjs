@@ -19,6 +19,7 @@ hushConsole();
 await useSoftPixels();
 const { GAME_WISH_GAP, GAME_WISH_IN } = await import('../../src/dino/wishes.js');
 const { stageForXp } = await import('../../src/dino/growth.js');
+const SK = await import('../../src/dino/skill.js');
 const show = (rows) => (process.env.V ? rows : rows.filter((r) => !r.ok));
 const r2 = (x) => +(+x).toFixed(2);
 const ON = (k) => !process.env.PART || process.env.PART.split(',').includes(String(k));
@@ -394,13 +395,25 @@ if (ON(9)) {
     r.partAt = T._sig ? r2(T._sig.done / T._sig.total) : null; G.hud.xPress(); H.until(() => !T.kind, 3);
     const sp = T.lastSig; r.sp = { done: sp?.done, left: sp?.left, progress: sp?.progress, how: sp?.how, acts: sp?.acts, active: sp?.active, random: sp?.random };
     r.tired = paid();
-    r.ok = r.helpedEnd && r.sh.done && r.sh.helped && r.sh.acts < 2 && r.sh.good === false && r.untouched.stars === 0 && r.untouched.xp === 0 && r.untouched.gone
+    // memory, most of its pairs taken (his and the friend's: a turn game reports no progress, its `share` does), then the ✕
+    ask(H, a, 'memory'); tapBubble(H, a); await atMenu(H); const e3 = 2 * rate(G, a);
+    T.palmUntil = 0; T.start('memory'); boxes(T);
+    const share = () => (T.g ? T.g.gone.filter(Boolean).length / T.g.gone.length : 0);
+    for (let k = 0; k < 200 && phase() === 'memory' && share() < 0.6; k++) {
+      if (!H.until(() => phase() !== 'memory' || share() >= 0.6 || (T.turn === 0 && !T.busy), 20) || phase() !== 'memory' || share() >= 0.6) break;
+      H.step(3); const c = pick(); if (c) { T.palmUntil = 0; press(H, c); } H.until(() => share() >= 0.6 || T.turn !== 0 || T.busy, 0.5);
+    }
+    r.mShare = r2(share()); r.mOver = over(); G.hud.xPress(); H.until(() => !T.kind, 3);
+    const sm = T.lastSig; r.sm = { done: sm?.done, share: sm?.share, progress: sm?.progress, acts: sm?.acts, span: sm?.span, random: sm?.random };
+    r.mTired = paid();
+    r.ok = r.mShare >= 0.6 && !r.mOver && !r.sm.done && r.sm.share === r.mShare && !r.sm.random && r.mTired.stars === 3 && r.mTired.xp === r2(e1 + e2 + e3) && r.mTired.gone
+      && r.helpedEnd && r.sh.done && r.sh.helped && r.sh.acts < 2 && r.sh.good === false && r.untouched.stars === 0 && r.untouched.xp === 0 && r.untouched.gone
       && r.swept && r.sweepLeft === 'sweep' && r.away.stars === 0 && r.away.gone
       && r.xAt === 'memory' && r.over && r.sx.done && r.sx.left === 'x' && !r.sx.random && r.xLast.stars === 1 && r.xLast.xp === r2(e1) && r.xLast.gone
       && r.part === 'stopped' && r.partAt >= 0.6 && r.partAt < 1 && !r.sp.done && r.sp.left === 'x' && r.sp.how === 'tired' && r.tired.stars === 2 && r.tired.xp === r2(e1 + e2) && r.tired.gone;
     rows.push(r);
   }
-  check('a try is his own play (the review of 53d4cef): memory finished by the friend\'s steps while he touched nothing, no try (nothing, the wish gone) and not played well; walked away, gone; the ✕ between the last pair and the end, a finished game: done; who is it, two of three rounds and the ✕ (tired): done',
+  check('a try is his own play (the review of 53d4cef): memory finished by the friend\'s steps while he touched nothing, no try (nothing, the wish gone) and not played well; walked away, gone; the ✕ between the last pair and the end, a finished game: done; who is it, two of three rounds and the ✕ (tired): done; memory, most pairs taken and the ✕: done',
     rows.every((x) => x.ok), show(rows));
 }
 
@@ -449,11 +462,54 @@ if (ON(10)) {
     H.until(() => P()?.phase === 'seek' && P().t > 15.2, 60); if (P()) P().played = 299.9;
     r.end3 = H.until(() => !P(), 60); H.step(1);
     r.other = { stars: S.stars - sb, xp: r2(xps(G)[3] - xb), gone: !W.of(b), wish: T.lastSig?.wish };
-    r.ok = r.opened && r.seek3 && r.bHides && r.friend3 && r.end3 && r.other.stars === 1 && r.other.xp === r2(e3) && r.other.gone && r.other.wish === true
+    // …and left in round 1 with the ✕: its wish goes too (no try), nothing paid
+    ask(H, b, 'hide'); const xb2 = xps(G)[3], sb2 = S.stars;
+    G.openTable(a); await atMenu(H); T.palmUntil = 0; T.start('hide'); r.seek4 = H.until(() => P()?.phase === 'seek', 60);
+    H.step(2); G.hud.xPress(); r.end4 = H.until(() => !P(), 30); H.step(1);
+    r.otherLeft = { stars: S.stars - sb2, xp: r2(xps(G)[3] - xb2), gone: !W.of(b), wish: T.lastSig?.wish };
+    r.ok = r.seek4 && r.end4 && r.otherLeft.stars === 0 && r.otherLeft.xp === 0 && r.otherLeft.gone && r.otherLeft.wish === false
+      && r.opened && r.seek3 && r.bHides && r.friend3 && r.end3 && r.other.stars === 1 && r.other.xp === r2(e3) && r.other.gone && r.other.wish === true
       && r.seek && r.finds === 2 && r.end1 && r.s1.left === 'long' && r.s1.acts >= 2 && !r.s1.random && r.s1.wish === true && r.tried.stars === 1 && r.tried.xp === r2(e1) && r.tried.gone
       && r.seek2 && r.end2 && r.s2.left === 'long' && r.s2.acts === 0 && r.s2.wish === false && r.none.stars === 1 && r.none.xp === r2(e1) && r.none.gone;
     rows.push(r);
   }
-  check('hide and seek asked for, the five minutes run out while he seeks: with two finds of his own a try (the wish done); untouched (the pops found them all), no try (the wish gone); one that hid in it, asked while he played with another: its wish done',
+  check('hide and seek asked for, the five minutes run out while he seeks: with two finds of his own a try (the wish done); untouched (the pops found them all), no try (the wish gone); one that hid in it, asked while he played with another: its wish done, and gone when he left in round 1',
     rows.every((x) => x.ok), show(rows));
+}
+
+// ---------------------------------------------------------------------------------------------------- 11. the rule's cases
+// SK.triedWish and the played-well gate on the games' signals, the cases of the reviews of 53d4cef and 8fda496 (the
+// numbers from their probes): what a try is, game by game
+if (ON(11)) {
+  const cases = [
+    ['the song\'s kind end at a toddler\'s pace: two tunes copied, the third missed three times', { done: true, failed: true, acts: 8, tries: 0, active: 9.1, span: 36 }, true],
+    ['the song\'s kind end for a first-timer: eight tries and a miss, no note right', { done: true, failed: true, acts: 1, tries: 8, active: 9, span: 46 }, true],
+    ['spot the difference, one of two found by him, the friend the other', { done: true, helped: true, acts: 1, active: 70 }, true],
+    ['the friend\'s steps, one step of his in 4 s of play', { done: true, helped: true, acts: 1, active: 4 }, false],
+    ['memory finished by the friend\'s steps, untouched', { done: true, helped: true, acts: 0, turns: true, span: 200, active: 15 }, false],
+    ['who is it finished by the ladder, untouched', { done: true, helped: true, acts: 0, active: 30 }, false],
+    ['finished by him, quickly', { done: true, acts: 3, active: 5 }, true],
+    ['finished at random', { done: true, acts: 20, active: 30, random: true }, false],
+    ['hide and seek\'s five minutes, untouched', { left: 'long', acts: 0, active: 20 }, false],
+    ['hide and seek\'s five minutes, two finds of his', { left: 'long', acts: 2, active: 60 }, true],
+    ['memory, three of four pairs taken, then the ✕', { left: 'x', acts: 10, turns: true, span: 120, progress: 0, share: 0.75 }, true],
+    ['memory, a third of its pairs taken, then the ✕', { left: 'x', acts: 6, turns: true, span: 60, progress: 0, share: 0.33 }, false],
+    ['who is it, two of three rounds, then the ✕', { left: 'x', acts: 2, active: 14, progress: 0.67 }, true],
+    ['who is it, two of three rounds in 6 s, then the ✕', { left: 'x', acts: 2, active: 6, progress: 0.67 }, false],
+    ['walked away at nine tenths', { left: 'sweep', acts: 12, active: 90, progress: 0.9 }, false],
+    ['the night at nine tenths', { left: 'night', acts: 12, active: 90, progress: 0.9 }, false],
+  ];
+  const rows = cases.map(([what, sig, want]) => ({ what, want, got: SK.triedWish(sig) })).map((r) => ({ ...r, ok: r.got === r.want }));
+  check('a try, case by case (the reviews of 53d4cef and 8fda496): the song\'s kind end is his try (its misses are his), one find of his with the friend\'s help is a try, untouched is none, most of a memory\'s pairs then the ✕ is a try',
+    rows.every((x) => x.ok), show(rows));
+  // played well (#214): a game the friend's steps finished with none of his own is not; one of his own is (decision 4)
+  const good = (sig) => SK.playedWell({ ...sig }, null);
+  const pw = [
+    { what: 'helped, one find of his', got: good({ done: true, helped: true, acts: 1 }), want: true },
+    { what: 'helped, untouched', got: good({ done: true, helped: true, acts: 0 }), want: false },
+    { what: 'helped, the song\'s tries', got: good({ done: true, helped: true, acts: 0, tries: 3 }), want: true },
+    { what: 'by him', got: good({ done: true, acts: 4 }), want: true },
+  ].map((r) => ({ ...r, ok: r.got === r.want }));
+  check('played well is his own: a game the friend\'s steps finished while he touched nothing is not played well (no free star, no prize count); one step of his with the friend\'s help is',
+    pw.every((x) => x.ok), show(pw));
 }

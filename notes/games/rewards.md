@@ -102,15 +102,22 @@ badly (not at random) does the wish (#239, below); two hours at the table bring 
   wish should be to play the game. If he at least reasonably tried he gets a star. If he didn't play it, got bored or
   something, it should go away. Maybe he does not like the game"): `skill.js` `triedWish`, never tapped at random, played
   well or not (the #214 bar is for the free games' star and the prizes), one of:
-  - the game finished by him (two steps of his own at least; a game the friend's steps or the song's kind end finished
-    also needs `QUICK` s of his play: the level rule's bar for "he played it", `ending`'s 'wrong');
-  - hide and seek's five minutes run out, with that bar (finds or covers of his own: the pops alone are no try);
-  - most of it played (`TIRED`, 60 %) with that bar, then the ✕: the level rule's 'tired' (a long try he left near its
-    end is a try; a short one, 'bored', is not).
+  - the game finished with two steps of his own (`ownSteps`: his acts and the song's wrong tries; the song's kind end is
+    his try: its three misses of a tune are his);
+  - finished with the friend's steps: one step of his own and `QUICK` s of play (the level rule's bar for "he played it",
+    `ending`'s 'wrong'; one find of two in spot the difference with the friend's help counts, as it is played well,
+    decision 4);
+  - hide and seek's five minutes run out, with two steps and `QUICK` s (finds or covers of his own: the pops alone are
+    no try);
+  - most of it played (`TIRED`, 60 %: its progress, or a turn game's `share`, memory's pairs taken) with two steps and
+    `QUICK` s, then the ✕: the level rule's 'tired' (a short try, 'bored', is not).
   No try (left early with the ✕, walked away, mashed through at random, the night, or finished by the friend's steps or
   the pops while he touched nothing): the wish goes with no star and no "oh well" (`wishes.drop`); the next game wish is
   another game anyway (`wishK`). The first build (53d4cef) read "finished" as a try; its review showed the friend's steps
-  finishing memory and who is it, and the pops hide and seek, for a child who touched nothing, and it paid. Until #239 the wish stayed in the park after a game he finished but did not play well,
+  finishing memory and who is it, and the pops hide and seek, for a child who touched nothing, and it paid. The fix's
+  review (8fda496) showed a flat time bar is wrong for short games: the song's low rungs are hardly `QUICK` s of active
+  play, so it dropped a child who copied two tunes; the bar is now steps of his own, with time only where the friend
+  helped or he left. Until #239 the wish stayed in the park after a game he finished but did not play well,
   which read as "that did not count". Another game than the one asked for pays its own star (the cap) and the wish runs
   on.
 - **Checks**: `tools/sim/game-wish.test.mjs` (when one may come, each guard; bubble → table → pay; left early and mashed:
@@ -128,7 +135,7 @@ badly (not at random) does the wish (#239, below); two hours at the table bring 
   number; any friend, any result; a game the friend helped finish counts, decision 4). Counted where every game's end
   comes once: `Table._level` (`sig.star`, which is false for a game not finished; the ✕ during the finale is a finished game,
   also a turn game's ✕ between its last move and its end: `_sigEnd`, a plugin's `over` or `result`; and a game the
-  friend's steps finished with fewer than two of his own is not played well, `playedWell`) and `HideSeek._end`
+  friend's steps finished with none of his own is not played well, `playedWell`) and `HideSeek._end`
   (`res.star`). Left, swept, ended by the night, tapped at random or played badly: not counted. Kept by `cleanGames`
   (`cleanWell`: whole numbers 1 … 9999, any lower-case id, so a newer copy's game is not lost) and carried by the link
   (below). An old save starts at 0 for every game: its records counted finished games, not games played well, and the

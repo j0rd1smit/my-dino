@@ -891,7 +891,7 @@ export class Table {
     // done: wishes.js _pay). Stars without a cap piled up at the table into a shower of presents on the way out, "unearned";
     // a boost to the park's stars afterwards was tried and dropped (owner, 27 and 28 Dec 2026). Not for a game tapped
     // through at random (#214: the table's "two of" signs; the party still plays). A game wish: a reasonable try (#239)
-    this._payEnd(sig ?? { done: true, left: 'finished' }, sig?.star !== false);
+    this._payEnd(sig ?? { done: true, left: 'finished', acts: 2 }, sig?.star !== false);
     this._showPrize();
     const extra = P?.end?.(this, r) ?? 0; // (memory: his pairs counted out loud)
     // (long enough for its whole feeling, and for the game's own end (endT): the menu cuts what is still waiting)
@@ -929,7 +929,7 @@ export class Table {
     const extra = P.end?.(this, r) ?? 0;
     // (a game tapped at random, or not played well, pays no star and no growth: the party still plays, #180, #214; a game
     // wish: a reasonable try, #239)
-    this._payEnd(sig ?? { done: true, left: 'finished' }, sig?.star !== false);
+    this._payEnd(sig ?? { done: true, left: 'finished', acts: 2 }, sig?.star !== false);
     this._showPrize();
     // a game that ends on a picture (`linger`: the jigsaw) stays while he touches it, and for a few seconds after (owner's
     // play test 3: "I want to look a little longer at the image; if I press, it should not go yet"), a minute at most
@@ -1211,6 +1211,7 @@ export class Table {
       progress: prog, unit: s.unit ?? 0, left: why, struggle: SK.struggling(ev, s.active), quit: SK.gaveUp(ev, s.active), random: rnd.random, why: rnd.why, taps: s.taps.length, helped: s.helped, helpStruggled: s.helpStruggled,
       behind: !!P?.turns && !done && r < 0, turns: !!P?.turns, cut: !!this.cut, span: +(this.game.time - s.t0).toFixed(1), shown: !!s.shown }; // (span: the game's seconds, its turns too: D3; shown: Table.shown)
     if (sig.shown) sig.noUp = true;
+    if (P?.share && this.g) sig.share = +P.share(this).toFixed(2); // (how much of a turn game is behind them: memory's pairs taken, for "most of it played", SK.triedWish)
     P?.skill?.adjust?.(this, sig); // (a game's own correction of its signals: who is it's extra digs)
     SK.playedWell(sig, P?.skill, this); // (#214: sig.well, its number; sig.good)
     if (P?.skill && !P.turns) sig.quitBefore = SK.quitAt(this.game.save.games.lv?.[s.k], sig.rung); // (his last game of this kind, today, at this rung, ended with the quit sign: a pattern, skill.js tooHard)
