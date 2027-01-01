@@ -474,7 +474,7 @@ export class Table {
         row.append(b);
       }
       this.menu.append(row);
-      const itLost = this.last?.r > 0 && (!PLUGINS[this.last.game] || PLUGINS[this.last.game].turns); // (a game alone ends in 1 for both: no loser, #183)
+      const itLost = this.last?.r > 0 && !this.last.together && (!PLUGINS[this.last.game] || PLUGINS[this.last.game].turns); // (a game alone ends in 1 for both: no loser, #183; won together with its step: no loser either)
       if (last) { this._lookAtHim(); this.actor.play(itLost ? 'peek' : 'hop', true); } // ("again?": from the friend, not only from a glowing picture; after its loss a hopeful head tilt, never a hop right after the sad: play test 2)
     }
     this.layout();
@@ -634,6 +634,7 @@ export class Table {
    */
   placed(on = null, friend = false) {
     this.locked = true;
+    this.friendLast = friend; // (his last piece was the friend's step: a game it ends in his win is "done together", _end)
     const s = this._sig; if (!s || friend) return;
     s.moves++; this._his(); this._took(on); s.ev.push({ t: s.active, k: 'step' }); // ('step': his move, progress for struggling())
   }
@@ -694,7 +695,7 @@ export class Table {
     if (PLUGINS[k]?.park) { const a = this.actor, rec = this._rec(k), G = this.game; G.closeTable(); PLUGINS[k].play(G, a, rec); return; } // (a game played in the park: the table closes, games/hide.js)
     const G = this.game, m = this._rec(k);
     this.rec = m; // (cleaned once here: the end and leaving move this same object, never a fresh copy)
-    this.kind = k; this.idle = 0; this.waits = []; this.busy = false; this.locked = false;
+    this.kind = k; this.idle = 0; this.waits = []; this.busy = false; this.locked = false; this.friendLast = false;
     this.moveNo = 0; this.felt = { n: {}, at: {}, log: [], slot: -1 }; this._mood(null); // (its feelings: feel())
     this.menu.innerHTML = ''; this.board.innerHTML = '';
     this.root.dataset.phase = k; G.hud?.xBtn?.classList.remove('learn');
@@ -718,6 +719,7 @@ export class Table {
 
   /** Whose turn: his (the table waits for a finger) or the dinosaur's (it plays after a moment). */
   _next() {
+    if (this.turn === 1) this.friendLast = false; // (its own move since: the game's end is not the friend's step for him)
     this._sides(this.turn);
     this.busy = this.turn === 1;
     this.stepped(); // (a turn changes: the hint ladder ends, his progress clock starts again)
@@ -821,7 +823,7 @@ export class Table {
 
   /** A tap that cannot do anything now still answers: the thing wiggles; during its turn the dinosaur holds up a paw. */
   _nope(c) {
-    c.classList.remove('wiggle'); void c.offsetWidth; c.classList.add('wiggle');
+    if (c) { c.classList.remove('wiggle'); void c.offsetWidth; c.classList.add('wiggle'); } // (null: the sound and the paw only)
     this.game.audio.sfx('boop', { gain: 0.35 });
     if (this.turn === 1 && this.actor && this.game.time > this.waveT) { this.waveT = this.game.time + 1.5; this._lookAtHim(); this.actor.play('wave', true); }
   }
@@ -858,8 +860,13 @@ export class Table {
   _end() {
     const G = this.game, A = this.actor, r = this._score(), k = this.kind, m = this.rec, P = this.plugin;
     const sig = this._level('finished', r);
-    this.last = { game: k, r, rung: this.g?.rung ?? null, lv: m.lo?.lv ?? null }; // (the rung it played at; his level after the game)
+    // (won with the friend's step, the hint ladder's last rung, #192: its footprint set his winning mark; he had been away.
+    // The friend sad that "it lost" a game it won for him read as a bug (the check of the games for moments that confuse,
+    // after #238): done together, as a game played together ends, the level as the rule says, #219)
+    const together = !!(P?.turns && r > 0 && this.friendLast);
+    this.last = { game: k, r, rung: this.g?.rung ?? null, lv: m.lo?.lv ?? null, together }; // (the rung it played at; his level after the game)
     if (P && !P.turns) return this._endTogether(P, r, sig);
+    if (together) { this._mood(null); return this._endTogether(P, r, sig); }
     this._sides(null);
     this._mood(null);
     this.root.dataset.phase = 'end'; this.root.dataset.result = r > 0 ? 'me' : r < 0 ? 'it' : 'tie';
@@ -1058,6 +1065,7 @@ export class Table {
   _tapSig(e) {
     const s = this._sig;
     if (!s || !this.kind || this.root.dataset.phase === 'end' || this._palm() || !this.board.contains(e.target)) return;
+    if (this.g?.lesson) return; // (a game's lesson, the friend showing how (memory's first pair and its mix, #238): his taps meanwhile say nothing of his play)
     if (e.target.closest?.('[data-smear]')) return; // (a surface he smears, like the dig's sand, is play, never taps: skill.md 2.2)
     // (a picture he points at, who is it's mystery: looking, never a guess; review pt3 W2. By its place: it lets taps through)
     for (const L of this.board.querySelectorAll('[data-look]')) {

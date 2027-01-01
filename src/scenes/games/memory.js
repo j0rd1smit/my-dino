@@ -44,7 +44,7 @@ const END_T = 4.6;
 function tapCard(T, i) {
   const g = T.g;
   if (T.kind !== 'memory' || T.palm()) return;
-  if (g.mixing) return; // (the lesson's cards in a heap being mixed, #238: a wiggle would throw one back to its place)
+  if (g.mixing) { T.nope(null); return; } // (the lesson's cards being mixed, #238: the boop and its paw, but no wiggle: it would throw a card of the heap back to its place)
   if (T.busy || T.turn !== 0 || g.gone[i] || T.g.up.includes(i)) { if (!g.gone[i]) T.nope(T.g.cards[i]); return; }
   T.idle = 0;
   // (the first games' hand, #196, #191: his turn of two cards is the move it teaches, counted when he turns the second
@@ -196,7 +196,7 @@ const DEMO_HOLD = 1.3; // s: its footprint on a card of the first game's pair (i
  * card slides to the middle of the board, they are mixed (new places for all: no one knows a card, no one has a point)
  * and dealt out again; then the game begins as any game does, with his turn: the ring from the board's middle to his
  * badge (table.js _fly, #235), and the rule sign as a game's start shows it (ruleSign). Nobody's turn while the cards are
- * mixed: no badge lit, no card breathing, a tap wiggles. He began the real game, so the next one is the dinosaur's to
+ * mixed: no badge lit, no card breathing, a tap gets the boop and its paw (never a wiggle). He began the real game, so the next one is the dinosaur's to
  * start (turn and turn about: endGame turns childFirst). A pair that counted gave the dinosaur a lead before he had
  * played (the owner's answer 3: "early on it must be obvious he can win").
  */
@@ -213,12 +213,7 @@ function restart(T, a, b) {
     g.mixing = true;
     T.after(0.5, () => {
       if (!live()) return;
-      // (to the middle, in a loose heap: each card a little turned, by its place, not by the game's dice)
-      const bs = T.board.style, cx = (parseFloat(bs.width) || 0) / 2, cy = (parseFloat(bs.height) || 0) / 2;
-      g.cards.forEach((c, i) => {
-        const s = c.style, x = (parseFloat(s.left) || 0) + (parseFloat(s.width) || 0) / 2, y = (parseFloat(s.top) || 0) + (parseFloat(s.height) || 0) / 2;
-        s.transform = `translate(${(cx - x).toFixed(1)}px, ${(cy - y).toFixed(1)}px) rotate(${((i * 37) % 17) - 8}deg)`;
-      });
+      g.heap = true; heap(T); // (to the middle, in a loose heap)
       G.audio.sfx('whoosh', { gain: 0.5 });
       T.after(0.45, () => {
         if (!live()) return;
@@ -229,11 +224,11 @@ function restart(T, a, b) {
         G.audio.sfx('flutter', { gain: 0.6 });
         T.after(MIX_T, () => {
           if (!live()) return;
-          for (const c of g.cards) { c.classList.remove('mix'); c.style.transform = ''; } // (dealt out again, each to its place)
+          g.heap = false; for (const c of g.cards) { c.classList.remove('mix'); c.style.transform = ''; } // (dealt out again, each to its place)
           G.audio.sfx('whoosh', { gain: 0.4 });
           T.after(0.5, () => {
             if (!live()) return;
-            g.mixing = false;
+            g.mixing = false; g.lesson = false; // (his taps count for the level's signs again: table.js _tapSig)
             if (T.rec) T.rec.childFirst = true; // (he begins the real game: endGame turns it, the next is the dinosaur's)
             T.turn = 0; T.next(); // (a game starts: the ring from the board's middle to him)
             ruleSign(T, g);
@@ -241,6 +236,14 @@ function restart(T, a, b) {
         });
       });
     });
+  });
+}
+/** The lesson's heap: each card slid from its place to the board's middle, a little turned (by its place, not the game's dice); again after a layout (a turned screen). */
+function heap(T) {
+  const g = T.g, bs = T.board.style, cx = (parseFloat(bs.width) || 0) / 2, cy = (parseFloat(bs.height) || 0) / 2;
+  g.cards.forEach((c, i) => {
+    const s = c.style, x = (parseFloat(s.left) || 0) + (parseFloat(s.width) || 0) / 2, y = (parseFloat(s.top) || 0) + (parseFloat(s.height) || 0) / 2;
+    s.transform = `translate(${(cx - x).toFixed(1)}px, ${(cy - y).toFixed(1)}px) rotate(${((i * 37) % 17) - 8}deg)`;
   });
 }
 const LESSON_UP = 1.9; // s: the lesson's pair stays face up (its name said) before the cards are mixed
@@ -314,7 +317,7 @@ const M = {
     g.cards.forEach((c, i) => dress(T, c, g.faces[i], g));
     g.up = []; // (the cards face up now: two at most)
     g.turnNo = 0; g.hisRun = 0; g.danger = null; // (turns of two cards; his pairs in a row; the pair its miss gave away)
-    if (demo) { rec.childFirst = false; g.demo = true; } // (the dinosaur shows a pair first: restart gives him the real game's start)
+    if (demo) { rec.childFirst = false; g.demo = g.lesson = true; } // (the dinosaur shows a pair first: restart gives him the real game's start; lesson: his taps meanwhile are no signs, table.js _tapSig)
     else ruleSign(T, g);
     return g;
   },
@@ -335,6 +338,7 @@ const M = {
       const xrow = (bw - inRow * cw - (inRow - 1) * gap) / 2;
       Object.assign(c.style, { left: `${xrow + (i % cols) * (cw + gap)}px`, top: `${y0c + row * (ch + gap)}px`, width: `${cw}px`, height: `${ch}px` });
     });
+    if (T.g.heap) heap(T); // (the lesson's heap, a turned screen under it: to the new middle)
     T.pileSize(cw, n); // (the piles' cards: small enough that a whole game's worth fits the side's width)
   },
 

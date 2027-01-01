@@ -6,6 +6,7 @@
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { seeds } from './lib-play.mjs';
+import { press } from './lib-lessons.mjs';
 hushConsole();
 const PARAMS = 'try=games&calm=weather,games&still=0';
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -86,3 +87,45 @@ for (const seed of seeds()) {
 }
 check('the hint ladder\'s last rung in spot the difference, copy the song, connect four and tic-tac-toe: 80 s untouched on his turn the friend does one step with him (the difference the ladder showed found, the next note sung, his counter dropped in the column it showed, his mark set), each rung a hint, never one of his right answers (#210) nor his own step in a turn game (the review of #216), and never counted as his own for the first-time hands (a song tune the friend helped with, the rest copied by him, teaches no hand)',
   rows.every((x) => !x.missing && x.ok), rows);
+
+// a game the friend's step won for him (the check of the games for moments that confuse, after #238): he had been away,
+// its footprint set his winning mark, and the friend was sad that "it lost". Now it ends as a game played together: the
+// confetti of both, the friend cheers (never sad, never the swoon), its losses in a row stay as they were and the menu
+// after it has no "again?" head tilt; still counted as his win, and held (helped: his level does not move up, #219). His
+// own winning move, the friend's step never in it, still ends as his win over it (sad), and so does one after a step of
+// the friend's earlier in that game (its own move came between). Memory too: the friend's pair the last one (together),
+// or its pair and then the dinosaur's turn taking the last (the game ends on its move, his win on pairs: his own)
+{
+  const rows = [];
+  const games = [['ttt', ['friend', 'own', 'earlier']], ['connect4', ['friend', 'own', 'earlier']], ['memory', ['friend', 'earlier']]];
+  for (const [k, hows] of games) for (const seed of seeds()) for (const how of hows) {
+    const L = await lab(seed), r = { k, seed, how };
+    if (!L) { rows.push({ ...r, missing: 'table' }); continue; }
+    const { G, T, step, until } = L;
+    T.palmUntil = 0; T.start(k);
+    until(() => T.kind === k && T.turn === 0 && !T.busy && (k === 'memory' || T.g?.b), 30);
+    if (k === 'memory') { // (one pair left for the friend's step, or two: its pair, then the dinosaur's turn takes the last; he leads)
+      const g = T.g, fs = [...new Set(g.faces)], kept = fs.slice(0, how === 'friend' ? 1 : 2);
+      g.rung = 0; g.faces.forEach((f, i) => { if (!kept.includes(f)) g.gone[i] = true; }); g.score[0] = fs.length - kept.length; g.score[1] = 0;
+    } else if (how === 'earlier') { // (the friend's step first, on an open board; then its move; then his own win, set up by hand)
+      until(() => T.turn === 1, 100); until(() => T.kind === k && T.turn === 0 && !T.busy, 30);
+    }
+    if (k === 'ttt') T.g.b = [0, 0, null, null, 1, null, null, null, 1];
+    else if (k === 'connect4') { const b = T.g.b; b.fill(null); for (const c of [0, 1, 2]) b[c] = 0; for (const c of [5, 6]) b[c] = 1; b[12] = 1; }
+    const emotes = [], A = T.actor, play = A.play.bind(A), lost0 = T.itLost ?? 0, won0 = T.rec.won;
+    A.play = (n, ...a) => { emotes.push([n, T.root?.dataset.phase]); return play(n, ...a); }; // (what it plays, and when: the game, its end, the menu)
+    if (how !== 'friend' && k !== 'memory') { const e = T.plugin.nudge(T); T.palmUntil = 0; press(L, e); step(0.3); }
+    until(() => T.root?.dataset.phase === 'end', 100);
+    r.result = T.root?.dataset.result; r.helped = !!T.lastSig?.helped; r.won = T.rec.won - won0; r.lost = (T.itLost ?? 0) - lost0;
+    until(() => T.root?.dataset.phase !== 'end', 20); step(0.5); // (and the menu after it)
+    const at = (ph) => [...new Set(emotes.filter((e) => (ph === 'menu' ? e[1] !== 'end' && e[1] !== k : e[1] === ph)).map((e) => e[0]))];
+    r.end = at('end'); r.menu = at('menu'); r.menuPhase = T.root?.dataset.phase;
+    const sad = r.end.includes('sad') || r.end.includes('swoon');
+    r.ok = r.won === 1 && (how === 'friend' ? r.result === 'together' && r.helped && !sad && r.end.includes('cheer') && r.lost === 0 && !r.menu.includes('peek') && r.menu.includes('hop')
+      : r.result === 'me' && sad && r.lost === 1 && (how === 'own' ? !r.helped : r.helped));
+    rows.push(r);
+    await L.close?.();
+  }
+  check('a game the friend\'s step (the hint ladder\'s last rung) won for him ends as one played together: confetti for both, the friend cheers (never sad), its losses in a row unchanged, no "again?" tilt at the menu; counted as his win, held (helped); his own winning move, also after a step of the friend\'s earlier in the game (memory: its pair, then the dinosaur\'s turn ends the game), is still his win over it (tic-tac-toe, connect four)',
+    rows.every((x) => !x.missing && x.ok), rows);
+}

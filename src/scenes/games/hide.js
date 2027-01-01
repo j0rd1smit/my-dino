@@ -40,8 +40,10 @@ const DARK = 4.4; // seconds the screen is dark while they hide and the voice co
 const COUNT_AT = 0.5, COUNT_GAP = 0.7; // the voice: one … five, from COUNT_AT, one every COUNT_GAP s (in the dark)
 const STUCK_T = 1.5, STUCK_D = 0.25; // on its way but no STUCK_D m nearer in STUCK_T s: it hops to where it was going
 const IDLE_END = 150; // seconds without a tap: it ends kindly (a minute until play test 3: "only on really long periods without interaction")
+const POP_GAP = 0.8; // s between two hiders popping up when the time is up (_timeUp)
+const SINK_T = 0.5, SINK_N = 10; // s and steps: the round's props sinking back into the ground (_clearProps)
 const ROUNDS = 3; // a game: three rounds, then a party and back to the park (owner's play test 2: "it seems to go on forever")
-const GAME_MAX = 300; // seconds in all (the owner, play test 3: "I think 5 was fine here"): then whoever is still hidden comes out and waves, and the game ends kindly
+const GAME_MAX = 300; // seconds in all (the owner, play test 3: "I think 5 was fine here"): then the round he is in is the last: whoever is still hidden pops up, and the party (_timeUp)
 /**
  * The hint ladder (owner's play test 2: "a graceful fallback in case he cannot find one, e.g. some hints, peeking out";
  * pt2/emotions.md 3), aimed at the hardest-hidden one (the smallest share showing), timed from the last find, each step
@@ -248,9 +250,21 @@ export class HideSeek {
   /** Looks at a point: the helper (the first found), if there is one yet. */
   _look(p) { if (this.helper && !this.helper.removed) c0(this.helper, p); }
 
-  _clearProps() {
-    for (const o of this.props) { o.removeFromParent(); o.userData.mesh?.geometry.dispose(); }
+  /**
+   * The round's props go: they sink back into the ground, as they grew out of it (a new round, the game's end), or at once
+   * (`now`: night). Gone in a blink, in daylight, they read as a glitch (the check of the games for moments that confuse,
+   * after #238). Game timers without an owner: they finish after the game is over.
+   */
+  _clearProps(now = false) {
+    const objs = this.props, G = this.game, gone = (o) => { o.removeFromParent(); o.userData.mesh?.geometry.dispose(); };
     this.props = [];
+    if (now || !objs.length) { for (const o of objs) gone(o); return; }
+    const s0 = objs.map((o) => o.scale.clone());
+    for (let k = 1; k <= SINK_N; k++) G.after(k * (SINK_T / SINK_N), () => {
+      const e = 1 - k / SINK_N;
+      objs.forEach((o, i) => o.scale.set(s0[i].x * Math.max(0.01, e), s0[i].y * Math.max(0.01, e * e), s0[i].z * Math.max(0.01, e)));
+      if (k === SINK_N) for (const o of objs) gone(o);
+    });
   }
 
   update(dt) {
@@ -291,10 +305,9 @@ export class HideSeek {
       const lost = this.hiders.find((x) => !x.found && !x.place); if (lost) this._hide(lost);
       this.findT += dt;
       if (this.idle < GAP_MAX) this.sig.active += dt;
-      if (this.idle > IDLE_END) { this.leave(false, 'idle'); return; }
-      if (this.played > GAME_MAX) { this.leave(false, 'long'); return; }
-      this._ladder();
-      this._teach();
+      if (this.idle > IDLE_END && !this.timeUp) { this.leave(false, 'idle'); return; }
+      if (this.played > GAME_MAX && !this.timeUp) this._timeUp();
+      if (!this.timeUp) { this._ladder(); this._teach(); }
     }
   }
 
@@ -662,6 +675,21 @@ export class HideSeek {
   }
 
   /**
+   * Five minutes in all (GAME_MAX, the owner: "5 was fine"): the round he is in is the last. It cut in mid-search: all still
+   * hidden stood up, waved and walked off with the others, no party, which read as the game breaking (the check of the
+   * games for moments that confuse, after #238). Now whoever is still hidden pops up, one after another, "boo!", and runs
+   * home, as the hint ladder's last step does (a helped find: S.pops); once all are home the game's big party plays, and
+   * back to the park. It still ends as the time ending it, 'long' (_end): no star, his level as the rule says; only what he
+   * sees changed. No hints, no lesson's hand and no idle end meanwhile.
+   */
+  _timeUp() {
+    this.timeUp = true;
+    this.game.coach?.hide('gHide');
+    const left = this.hiders.filter((h) => !h.found);
+    left.forEach((h, i) => this._after(0.3 + i * POP_GAP, () => { if (this.phase === 'seek' && !h.found) { this.helped = true; this.sig.pops++; this._found(h, true); } }));
+  }
+
+  /**
    * The lesson's hand (round 1 of his first game, #191): TEACH_AT s after the last find, the coach taps the bit of the most
    * visible hider that shows (`_bit`), until he finds one himself (_found hides it) or the peeks start (the game's own hints
    * that count: one thing pointing at a time). Learned after two finished games (_end). Never a hint for his level (#211).
@@ -752,10 +780,10 @@ export class HideSeek {
     this._drawHud();
     this.rec.rounds = (this.rec.rounds ?? 0) + 1; // (his level moves once a game, at its end: _end)
     G.persistSoon?.();
-    // three rounds make a game: a bigger party, then back to the park
-    if (this.round >= ROUNDS) {
+    // three rounds make a game: a bigger party, then back to the park (and the round the five minutes ran out in: _timeUp)
+    if (this.round >= ROUNDS || this.timeUp) {
       this._after(1.2, () => { G.fx.confetti(top().add(new V3(0, 0.3, 0)), 70); G.audio.sfx('chime'); all.forEach((a) => a.play('hop', true)); });
-      this._after(4.2, () => this.leave(false, 'done'));
+      this._after(4.2, () => this.leave(false, this.timeUp ? 'long' : 'done'));
       return;
     }
     // and the next round (everybody hides again)
@@ -772,8 +800,9 @@ export class HideSeek {
     this.ended = true;
     const G = this.game, S = this.sig;
     // (a ✕ or night during the last round's party, or on the way home to it, ends a finished game: review 3, 1)
-    const done = why === 'done' || (this.round >= ROUNDS && (this.phase === 'cheer' || (this.phase === 'home' && this.hiders.every((h) => h.found))));
-    const left = done ? 'finished' : why === 'idle' ? 'sweep' : why === 'night' ? 'night' : why === 'long' ? 'long' : 'x';
+    // (the time up, _timeUp: its last round's party is no finished game, also when it was round 3, and a ✕ during it is the time's)
+    const done = !this.timeUp && (why === 'done' || (this.round >= ROUNDS && (this.phase === 'cheer' || (this.phase === 'home' && this.hiders.every((h) => h.found)))));
+    const left = done ? 'finished' : why === 'idle' ? 'sweep' : why === 'night' ? 'night' : why === 'long' || this.timeUp ? 'long' : 'x';
     const round = this.hiders.length ? this.hiders.filter((h) => h.found).length / this.hiders.length : 0;
     const progress = done ? 1 : Math.max(0, Math.min(1, (Math.max(0, this.round - 1) + (this.phase === 'seek' || this.phase === 'home' || this.phase === 'cheer' ? round : 0)) / ROUNDS));
     const chance = S.chance.length ? S.chance.reduce((p, q) => p + q, 0) / S.chance.length : null;
@@ -812,13 +841,13 @@ export class HideSeek {
     return res;
   }
 
-  /** The end: the ✕, 2½ minutes without a tap, five minutes in all, night. Whoever is still hidden comes out and waves; then all is as before. */
+  /** The end: the ✕, 2½ minutes without a tap, five minutes in all (after its last round's party: _timeUp), night. Whoever is still hidden comes out and waves; then all is as before. */
   leave(now = false, why = '') {
     this._end(now ? 'night' : why);
-    if (this.phase === 'out' || this.phase === 'done') { if (now) this._release(); return; }
+    if (this.phase === 'out' || this.phase === 'done') { if (now) this._release(true); return; }
     this.phase = 'out'; this.t = 0; this.waits = [];
     this._dark?.classList.remove('on');
-    if (now) { this._release(); return; }
+    if (now) { this._release(true); return; }
     let late = 0;
     // (hid: placed once this round; one between a re-placement's two frames has no place, and is no one at home: #210's
     // second review)
@@ -895,8 +924,8 @@ export class HideSeek {
     return best;
   }
 
-  /** Everything back as it was: the dinosaurs free (inside the fence again), the props gone, the mode 'play'. */
-  _release() {
+  /** Everything back as it was: the dinosaurs free (inside the fence again), the props gone (at once at night: `now`), the mode 'play'. */
+  _release(now = false) {
     const G = this.game;
     if (this.phase === 'done') return;
     this.phase = 'done'; this.waits = [];
@@ -911,7 +940,7 @@ export class HideSeek {
       a.comeBackIn?.();
     }
     this.touched.clear();
-    this._clearProps();
+    this._clearProps(now);
     this.spots = [];
     this._dark?.remove(); this._dark = null;
     this._hud?.remove(); this._hud = null;

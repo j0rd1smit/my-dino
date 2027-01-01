@@ -38,7 +38,8 @@ const watch = (H, skill, f, sec, seen) => H.until(() => { if (H.G.coach.cur?.ski
     // a bug), and the real game starts with his turn: the rung's pairs, no one's pile or point, the bot knows no card, the
     // start ring from the middle to him; nobody's turn while they are mixed
     const turned = (X) => {
-      const XT = X.G.table, ups = [], seen = { heap: false, mix: false, nobody: false, start: 0, passed: 0 }, faces0 = XT.g.faces.join();
+      const XT = X.G.table, ups = [], seen = { heap: false, mix: false, nobody: false, start: 0, to: null, passed: 0 }, faces0 = XT.g.faces.join();
+      const drawn = [], d0 = X.G.icons.dino.bind(X.G.icons); X.G.icons.dino = (...a) => { drawn.push(a.slice(0, 3).join()); return d0(...a); }; // (the card fronts drawn: dress)
       X.until(() => {
         const g = XT.g;
         g.cards.forEach((c, i) => { if (c.classList.contains('up') && !ups.some((u) => u.i === i)) ups.push({ i, f: g.faces[i], t: X.G.time, turn: XT.turn }); });
@@ -48,7 +49,10 @@ const watch = (H, skill, f, sec, seen) => H.until(() => { if (H.G.coach.cur?.ski
         if (XT.root.querySelector('.gfly')) seen.passed++;
         return ready(XT, 'memory');
       }, 40);
-      X.until(() => { if (XT.root.querySelector('.gstart')) seen.start++; if (XT.root.querySelector('.gfly')) seen.passed++; return seen.start > 0; }, 1);
+      X.until(() => { const s = XT.root.querySelector('.gstart'); if (s) { seen.start++; seen.to = s.dataset.to; } if (XT.root.querySelector('.gfly')) seen.passed++; return seen.start > 0; }, 1);
+      X.G.icons.dino = d0;
+      // (the last fronts drawn are the new deal's, card by card: each shows the picture of its new face)
+      const g = XT.g, n = g.cards.length; seen.fronts = drawn.length >= n && drawn.slice(-n).every((k, i) => k === g.cardPics[g.faces[i]].slice(0, 3).join());
       return { ups, seen, faces0 };
     };
     const mixed = (X, { ups, seen, faces0 }) => {
@@ -57,7 +61,7 @@ const watch = (H, skill, f, sec, seen) => H.until(() => { if (H.G.coach.cur?.ski
         board: g.cards.every((c, i) => c.isConnected && !g.gone[i] && !c.classList.contains('up') && !c.style.transform && !c.classList.contains('mix')), dealt: g.faces.join() !== faces0,
         knows: g.M.face.some((f) => f >= 0) || g.seenAt.some((x) => x !== -9), first: XT.rec.childFirst, ...seen };
     };
-    const set = (x) => x.pairs === 0 && x.score === '0,0' && x.result === 0 && x.piles === 0 && x.board && x.dealt && !x.knows && x.first === true && x.heap && x.mix && x.nobody && x.start > 0 && !x.passed;
+    const set = (x) => x.pairs === 0 && x.score === '0,0' && x.result === 0 && x.piles === 0 && x.board && x.dealt && !x.knows && x.first === true && x.heap && x.mix && x.nobody && x.start > 0 && String(x.to) === '0' && x.fronts && !x.passed;
     r.rung = T.g.rung; const tr = turned(H), ups = tr.ups;
     r.pair = ups.length >= 2 && ups[0].f === ups[1].f;
     r.slow = ups.length >= 2 ? r1(ups[1].t - ups[0].t) : null;

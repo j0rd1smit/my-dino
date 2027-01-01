@@ -68,9 +68,9 @@ the prizes since #217 (the link's last element: babies, levels, mark, counts; `s
     own go again: the sign only, nothing said (a spoken "again!" in its turn asked him to tap). The rule big on the
     board as a game starts (`T.rule`, 2.2 s), the first memory game since the page opened and whenever the rule changed
     (up to rung 2, or back down; it counts as seen once it stayed up 1.2 s, so a child who taps at once sees it next game
-    too): its first move waits until the sign has gone (it covers the board's middle), his first card takes it away. Not in the lesson's first game (its slow pair is the first thing he sees): there its pair shows
-    ⇄ and "Your turn!" at a take-turns rung, and nothing at rung 2 or up (a pair is another go there; it hands over as
-    the lesson always did). His first two go-agains are the lesson (coach skill `gAgain`, learned when he turns a card
+    too): its first move waits until the sign has gone (it covers the board's middle), his first card takes it away. Not over the lesson's slow pair (the first thing he sees in his first game): that pair shows no
+    sign and says only its name, the cards are mixed, and the rule sign comes at the real game's start, after the ring
+    to him, as at any start (#238; until then its pair showed ⇄ and "Your turn!" at a take-turns rung). His first two go-agains are the lesson (coach skill `gAgain`, learned when he turns a card
     in two of them; the friend's card and a palm do not count): the sign bigger and longer, the hand on a face-down card
     0.6 s into his go again and once more about 9 s in (a `move` cue: the next step of his pair, not held back by the 3 s
     between hands; both before the hint ladder's 20 s). The checks:
@@ -152,6 +152,10 @@ the prizes since #217 (the link's last element: babies, levels, mark, counts; `s
   friend's footprint comes onto the difference and it is found with him, onto the next stone and the note sounds, onto the
   column that helps (`connect4.js` `C.hint`: his four, its block, a safe middle) and his counter drops. The friend's step
   is never his own for the first-time hands (a song tune it helped with teaches no hand, nor a difference it found).
+  A turn game the step won for him (his winning mark, counter or pair was the friend's step: `Table.friendLast`, cleared
+  when the dinosaur's turn starts) ends as one played together (`_endTogether`: confetti for both, the friend cheers, its
+  losses in a row unchanged, no "again?" tilt at the menu); it was sad that "it lost" a game it had just won for him (the
+  check of the games for moments that confuse, after #238). Still counted as his win, held (helped).
   Checked in node: `tools/sim/table-ladder.test.mjs`, `tools/sim/table-help.test.mjs`.
 - **The opponents** (#189, `pt3/levels.md` sections 1, 2, 8): a bot per game that **knows the rules at every rung**
   (`src/dino/memory-bot.js`, `ttt-bot.js`, `c4-bot.js`, pure: it never misses a pair face up in its last turn or the

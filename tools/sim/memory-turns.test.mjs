@@ -275,12 +275,24 @@ for (const seed of seeds()) {
     T.rule = (k) => { rules.push({ k, up: T.g.cards.some((c) => c.classList.contains('up')), turn: T.turn }); return r0(k); };
     T.palmUntil = 0; T.start('memory'); boxes(T);
     const isDemo = !!T.g.demo;
-    // a tap on a card of the heap while it is mixed: nothing turns, nothing wiggles
+    // a tap on a card of the heap while it is mixed: nothing turns, nothing wiggles, but it answers (the boop, its paw)
     let tapped = null;
-    until(() => { if (T.g.mixing && T.g.cards.some((c) => c.classList.contains('mix'))) { const c = T.g.cards[0]; T.palmUntil = 0; press(H, c); tapped = { up: T.g.cards.some((x) => x.classList.contains('up')), wiggle: c.classList.contains('wiggle'), mixing: T.g.mixing }; return true; } return false; }, 20);
+    const sfx = [], play = [], sf0 = G.audio.sfx.bind(G.audio), pl0 = T.actor.play.bind(T.actor);
+    G.audio.sfx = (n, ...a) => { sfx.push(n); return sf0(n, ...a); }; T.actor.play = (n, ...a) => { play.push(n); return pl0(n, ...a); };
+    until(() => { if (T.g.mixing && T.g.cards.some((c) => c.classList.contains('mix'))) { const c = T.g.cards[0], s0 = sfx.length, p0 = play.length, n0 = T._sig?.taps.length ?? 0; T.palmUntil = 0; press(H, c); tapped = { up: T.g.cards.some((x) => x.classList.contains('up')), wiggle: c.classList.contains('wiggle'), mixing: T.g.mixing, boop: sfx.slice(s0).includes('boop'), paw: play.slice(p0).includes('wave'), sig: (T._sig?.taps.length ?? 0) - n0 }; return true; } return false; }, 20);
+    // the screen turned under the heap (a narrower window): the heap goes to the new middle, not apart (the review of #238)
+    let turned = null;
+    if (T.g.heap) {
+      const px = (q) => parseFloat(q) || 0, R = T.root, w0 = R.clientWidth || innerWidth, h0 = R.clientHeight || innerHeight;
+      const size = (w, h) => { for (const [k, v] of [['clientWidth', w], ['clientHeight', h]]) Object.defineProperty(R, k, { value: v, configurable: true, writable: true }); };
+      const bw0 = px(T.board.style.width); size(Math.round(w0 * 0.6), h0); T.layout();
+      const bs = T.board.style, cx = px(bs.width) / 2, cy = px(bs.height) / 2;
+      const far = Math.max(...T.g.cards.map((c) => { const q = c.style, m = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(q.transform); return m ? Math.hypot(px(q.left) + px(q.width) / 2 + +m[1] - cx, px(q.top) + px(q.height) / 2 + +m[2] - cy) : 1e9; }));
+      turned = { bw0, bw: px(bs.width), far: +far.toFixed(1) }; delete R.clientWidth; delete R.clientHeight; T.layout();
+    }
     until(() => T.kind === 'memory' && T.turn === 0 && !T.busy, 40);
     H.step(2.5);
-    r[`lv${lv}`] = { demo: isDemo, rung: T.g.rung, signs, rules, said: [...said], turn: T.turn, tapped };
+    r[`lv${lv}`] = { demo: isDemo, rung: T.g.rung, signs, rules, said: [...said], turn: T.turn, tapped, turned };
     await H.close();
   }
   // leaving while the cards are mixed
@@ -298,13 +310,14 @@ for (const seed of seeds()) {
   } else r.missing = 'table';
   const A = r.lv0, B = r.lv2, rule = (x, k) => x.rules.length === 1 && x.rules[0].k === k && !x.rules[0].up && x.rules[0].turn === 0;
   const quiet = (x) => x.said.length === 1 && !x.said.includes(t('your_turn')) && !x.signs.length;
-  const tap = (x) => x.tapped && !x.tapped.up && !x.tapped.wiggle && x.tapped.mixing;
-  r.ok = !r.missing && A.demo && A.rung === 0 && quiet(A) && rule(A, 'swap') && A.turn === 0 && tap(A)
+  const tap = (x) => x.tapped && !x.tapped.up && !x.tapped.wiggle && x.tapped.mixing && x.tapped.boop && x.tapped.paw && x.tapped.sig === 0;
+  const heaped = (x) => x.turned && x.turned.bw < x.turned.bw0 - 20 && x.turned.far < 1;
+  r.ok = !r.missing && A.demo && A.rung === 0 && quiet(A) && rule(A, 'swap') && A.turn === 0 && tap(A) && heaped(A)
     && B.demo && B.rung === 2 && quiet(B) && rule(B, 'again') && B.turn === 0 && tap(B)
-    && r.left.mid && r.left.menu.kind == null && !r.left.demo && r.left.turn === 0 && r.left.clean;
+    && r.left.mid && r.left.menu.kind == null && !r.left.menu.turn && !r.left.demo && r.left.turn === 0 && r.left.clean;
   demo.push(r);
 }
-check('memory\'s first-game lesson (#238): its pair shows no sign and no "your turn!" (only its name is said); the rule sign comes at the real game\'s start, over cards all face down, his turn (⇄ at rung 0, ↻ at a first game at rung 2); a tap on the mixed heap turns and wiggles nothing; leaving while they are mixed: no lesson timer reaches the menu, and the next game starts clean, his to start',
+check('memory\'s first-game lesson (#238): its pair shows no sign and no "your turn!" (only its name is said); the rule sign comes at the real game\'s start, over cards all face down, his turn (⇄ at rung 0, ↻ at a first game at rung 2); a tap on the mixed heap turns and wiggles nothing but answers (the boop, its paw) and is no sign of his play; a narrower screen under the heap keeps it in the new middle; leaving while they are mixed: no lesson timer reaches the menu, and the next game starts clean, his to start',
   demo.every((r) => r.ok), demo);
 
 // 6. the voice is busy while a line's clip is still on its way (fetched and decoded the first time, up to 2.5 s): a line

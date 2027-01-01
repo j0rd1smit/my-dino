@@ -193,7 +193,7 @@ once a game** (three rounds), never per round, from the game's own signals (skil
 - Random: the shared rule's `randomTapping` (rate, precision at chance — chance is the hiders over the spots —, taps while
   not seeking, a fast first tap after the light), or this game's own: most taps on the bare grass in a fast burst (> 6
   in 3 s, > 60 % of the taps). Random never moves him up.
-- Why it ended: `'finished'` (three rounds), `'x'`, `'sweep'` (2½ minutes without a tap; a minute until play test 3), `'long'` (five minutes in all),
+- Why it ended: `'finished'` (three rounds), `'x'`, `'sweep'` (2½ minutes without a tap; a minute until play test 3), `'long'` (five minutes in all: since the check of the games after #238, the round the time runs out in is the last, the ones still hidden pop up one after another as helped finds (`pops`), and the big party plays before the park; still `'long'`, not done, also when it was round 3: `_timeUp`),
   `'night'`. How (`skill.js` `ending`, #216, `pt2/skill.md` 2.5): the sweep and the night are "called away" (nothing
   moves; until 30 Dec 2026 a sweep after a hint read as too hard); struggling just before (a peek with no find after
   it, a burst of wrong spots after a find, or no find for 30 s, in the last 30 s of active time) makes a leave

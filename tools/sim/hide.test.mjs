@@ -253,7 +253,7 @@ if (ON(2)) {
   H.until(() => g.round === 3 && g.phase === 'seek', 30);
   const rec2 = lvRec(G);
   step(1); findAll(H);
-  H.until(() => G.mode === 'play' && !G.parkGame, 30);
+  H.until(() => G.mode === 'play' && !G.parkGame, 30); step(0.6); // (its bushes sink back into the ground: half a second)
   const end3 = clean(G), rec3 = lvRec(G), sig3 = G.table.lastSig;
   const n = here(G).length;
   check('hide and seek: after three rounds it ends by itself with a party and leaves nothing behind (no frozen, lying or hidden dinosaur, no prop, no dark, no strip); his level moved once, at the end, and not up (one popped up)',
@@ -340,7 +340,7 @@ if (ON(4)) {
   const g = P(G);
   G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerdown', { bubbles: true, pointerId: 7 })); G.hud.xBtn.dispatchEvent(new H.win.PointerEvent('pointerup', { bubbles: true, pointerId: 7 }));
   const out = g.phase;
-  H.until(() => G.mode === 'play' && !G.parkGame, 15);
+  H.until(() => G.mode === 'play' && !G.parkGame, 15); step(0.6); // (its bushes sink back into the ground)
   const after = clean(G);
   step(10);
   const back = G.actors.every((a) => inFence(G, a.pos, 0.3)), sigX = G.table.lastSig;
@@ -365,7 +365,7 @@ if (ON(4)) {
   for (let k = 0; k < 6; k++) g2._wrong(empty()); g2.step = 2; g2.findT = 999; // (six wrong spots: stuck, as the rule sees it: three beyond the 2.5 a hider takes at the warm-up rung)
   H.until(() => g2.ladder.some((x) => x.k === 'peek'), 10);
   g2.idle += 149; // (2½ minutes without a tap: the last second on the game's clock)
-  H.until(() => G.mode === 'play' && !G.parkGame, 15);
+  H.until(() => G.mode === 'play' && !G.parkGame, 15); step(0.6); // (its bushes sink back into the ground)
   const idle = clean(G), recI = lvRec(G), sigI = G.table.lastSig;
   // (#216: put away untouched is "called away", also when he was stuck just before: nothing changes)
   check('hide and seek: night ends it at once (a cover in mid-wiggle back as it was); 2½ minutes without a tap end it kindly (called away: his level stays, also stuck just before, #216); both leave nothing behind',
@@ -457,6 +457,40 @@ if (ON(4)) {
   const sigC = G.table.lastSig, recC = lvRec(G);
   check('hide and seek: the five-minute cap with 7 of 9 found and a wrong cover 4 s before it, after a game that ended with the quit sign: the cap is no leave of his (no quit sign), tired: his level stays',
     foundC === 1 && sigC?.left === 'long' && !sigC.done && sigC.err >= 1 && sigC.quit && sigC.quitBefore && sigC.how === 'tired' && recC.lv === OLD(2) && recC.quit == null, { foundC, sigC, recC });
+
+  // the five minutes running out in the middle of a search (the check of the games for moments that confuse, after #238:
+  // it cut in, all still hidden stood up and walked off with the rest, no party: it read as the game breaking). Round 2,
+  // one found: the round he is in is the last; the ones still hidden pop up one after another ("boo!", a helped find, in
+  // turn: never all at once), no hint or hand meanwhile, no next round; the game's big party plays (all home, the cheer),
+  // and then back to the park, as the time's ending: 'long', not done, the pops counted. And the round's bushes: at the
+  // start of round 2 the first round's sink back into the ground (still there a moment, smaller), gone half a second later
+  H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
+  setRung(G, OLD(2));
+  await start(H);
+  const tu = { sink: null };
+  H.until(() => P(G)?.round === 1 && P(G).phase === 'seek', 40); step(1);
+  { const g1 = P(G), old = [...g1.props], s0 = old.map((o) => o.scale.y); findAll(H);
+    H.until(() => P(G)?.round === 2, 30);
+    const at0 = old.map((o) => !!o.parent), sc0 = old.map((o, i) => o.scale.y / s0[i]); step(0.25);
+    const at1 = old.map((o) => !!o.parent), sc1 = old.map((o, i) => o.scale.y / s0[i]); step(0.4);
+    tu.sink = { n: old.length, there: at0.every(Boolean) && at1.every(Boolean), smaller: sc1.every((x, i) => x < sc0[i] && x < 0.9), gone: old.every((o) => !o.parent) }; }
+  H.until(() => P(G)?.round === 2 && P(G).phase === 'seek', 30); step(1);
+  { const g = P(G), h1 = g.hiders.find((x) => !x.found && tapPoint(H, x)); if (h1) { tapHider(H, h1); step(0.6); }
+    const left0 = g.hiders.filter((x) => !x.found), pops = [], lad0 = g.ladder.length, rounds = new Set([g.round]);
+    g.played = 299.9; const t0 = G.time;
+    for (let k = 0; k < 200 && G.parkGame === g && g.phase !== 'out'; k++) {
+      step(0.1); rounds.add(g.round);
+      for (const h of left0) if (h.found && !pops.some((p) => p.h === h)) pops.push({ h, t: +(G.time - t0).toFixed(1), helped: h.helped });
+      if (g.phase === 'cheer') tu.cheer ??= +(G.time - t0).toFixed(1);
+    }
+    H.until(() => G.mode === 'play' && !G.parkGame, 30); step(0.6);
+    const sg = G.table.lastSig, gaps = pops.slice(1).map((p, i) => +(p.t - pops[i].t).toFixed(1));
+    Object.assign(tu, { left: left0.length, popped: pops.length, helped: pops.every((p) => p.helped), first: pops[0]?.t, gaps, rounds: [...rounds], ladder: g.ladder.length - lad0, sig: { left: sg?.left, done: sg?.done, pops: sg?.pops, rounds: sg?.rounds }, clean: isClean(clean(G)) });
+    tu.ok = tu.left >= 1 && tu.popped === tu.left && tu.helped && tu.first <= 1 && tu.gaps.every((x) => x >= 0.5) && tu.rounds.join() === '2' && tu.ladder === 0 && tu.cheer > 0
+      && sg?.left === 'long' && !sg.done && sg.pops === tu.left && sg.rounds === 2 && tu.clean && tu.sink.n >= 3 && tu.sink.there && tu.sink.smaller && tu.sink.gone;
+  }
+  check('hide and seek: the five minutes running out mid-search: the ones still hidden pop up one after another (helped finds), no hint and no next round, the big party, then the park (\'long\', not done, the pops counted); and a new round\'s start: the last round\'s bushes sink back into the ground, gone half a second later',
+    tu.ok, tu);
 
   // how a search ends (the reviews of 537a271 and 858cfa6): a search is empty covers, so the game counts them against
   // what it expects, 2 + rung/2 a hider (rung 2: 2.5 in the warm-up round, 3 after). Not doing well: more than that for

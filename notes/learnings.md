@@ -3607,9 +3607,20 @@ adversarial reviewer checked the idea before any code; what they found shaped it
   the ring from the middle to him, the rule sign. A code comment that cites the owner's earlier answer is not the owner
   seeing it: look at a design rule from the child's side of the table.
 - **An animation on an element beats its inline transform.** A wiggle on a card slid to the heap would have thrown it
-  back to its place for 0.45 s. So the mix jiggles the card's inner part, and a tap during the mix does nothing.
+  back to its place for 0.45 s. So the mix jiggles the card's inner part, and a tap during the mix gets the boop and
+  the paw, never a wiggle. (It first did nothing at all; the pre-push review saw that "every tap answers" fell for 2 s.
+  A guard that ends a tap early still owes it an answer: `T.nope(null)` is the sound and the paw alone.)
+- **A heap is a layout too.** The heap's translate was measured from the cards' places; a turned screen moved the
+  places and scattered the heap off the board until the deal. A transform that depends on the layout is set again in
+  `layout()` (`memory.js` `heap`). And taps during a lesson say nothing of his play (`g.lesson`, `_tapSig`): a moving
+  heap invites 20 taps, which counted towards "random tapping".
+- **A mutant that survives can be the one game the check leaves out.** Clearing "the friend's step was his last" when
+  the dinosaur's turn starts survived every tic-tac-toe and connect four case: there his own next move clears it
+  anyway. It matters only in memory, where the game can end on the dinosaur's move while he wins on pairs. The check
+  got memory's two cases, and the mutant died.
 - **Checking the other games for the same kind of confusion** (a fresh reviewer, the same day) found no other lesson
   move that is taken away. It did find results that read as "it broke" or "that didn't count": hide and seek's
-  five-minute cap cut in mid-search with no party; the friend's last-rung step that won the game for him, followed by
-  the friend being sad it lost; a game wish that stays after a finished game not "played well" (#239); the song's dots
+  five-minute cap cut in mid-search with no party (now the round is the last: the ones still hidden pop up one by one,
+  then the big party; the round's bushes sink away instead of vanishing); the friend's last-rung step that won the
+  game for him, followed by the friend being sad it lost (now a game played together: confetti for both, a cheer); a game wish that stays after a finished game not "played well" (#239); the song's dots
   that fill and empty (#240); and pieces that jump on a resize (#241).
