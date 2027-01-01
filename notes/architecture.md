@@ -382,7 +382,8 @@ new file to `CORE` in `sw.js`.
   with its `Required Notice:` line; `package.json` `license`; README; a line in the about pages' footer). Up to and
   including a3b064e the repository was MIT, and stays MIT for anyone who got a copy then; the history was not rewritten
   (a granted licence cannot be taken back, GitHub keeps old commits reachable, and every commit hash quoted in the
-  notes and issues would break). The `vendor/` files keep their own MIT licences.
+  notes and issues would break). The owner, asked, settled it (1 Jan 2027): "no need to rewrite the git history". The
+  `vendor/` files keep their own MIT licences.
 
 ## Testing
 
