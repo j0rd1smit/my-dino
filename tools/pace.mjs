@@ -63,7 +63,7 @@ function installBot(P, minutes, session, nSpecies, xpAdult, games = []) {
   // nothing open, no show, no night: that is where he puts the tablet down), and again
   let phase = 'on', phaseT = 0;
   // game wishes (#217): every one that starts; the child who answers it opens the table from its bubble and plays there
-  // for 60–120 s, then the game's end is a stub (the wish done, as a game finished well pays it: scenes/table.js _payGame)
+  // for 60–120 s, then the game's end is a stub (the wish done, as a game played with a reasonable try pays it: scenes/table.js _payEnd, #239)
   B.gw = [];
   const ws0 = G.wishes.start.bind(G.wishes);
   G.wishes.start = (...a) => { const w = ws0(...a); if (w?.kind === 'game') B.gw.push({ t: B.t, k: w.item, ans: null }); return w; };

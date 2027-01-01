@@ -25,7 +25,8 @@
 //   teeth   Visit (brushing in the close-up)
 //   trick   Visit.trick (the picture in the close-up's play row, or a gesture)
 //   wash    Visit (the sponge in the close-up scrubs the last patch of mud off: dino/mud.js)
-//   game    Table._payGame (that game finished with it, played well: scenes/table.js) · HideSeek._end (scenes/games/hide.js)
+//   game    Table._payEnd (that game played with it, a reasonable try: scenes/table.js) · HideSeek._end (scenes/games/hide.js);
+//           no try (left early, walked away, mashed) drops it: drop(), #239
 import { t, dinoText } from '../engine/i18n.js';
 import { favouriteOf } from './favourites.js';
 import { knownTricks, trickFor } from './tricks.js';
@@ -320,6 +321,17 @@ export class Wishes {
     // a toy that was lying about already: it is happy, but the star is for bringing it (like food found on the ground)
     if (kind === 'play' && !w.given) { this._end(w, false, true); return false; }
     this._end(w, true);
+    return true;
+  }
+
+  /**
+   * The wish goes without being done: no star, no "oh well" (#239: a game wish he did not really play; maybe he does not
+   * like the game: the next game wish is another game anyway, start's wishK). Returns whether there was such a wish.
+   */
+  drop(actor, kind, item = null) {
+    const w = this.of(actor);
+    if (!w || w.kind !== kind || (item && w.item !== item)) return false;
+    this._end(w, false, true);
     return true;
   }
 

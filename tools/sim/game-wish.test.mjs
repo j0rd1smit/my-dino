@@ -5,8 +5,9 @@
 // button or in the games lab, one wish pick in 10 when it may (never over a sleepy wish), never the game asked for last;
 // a tap on its bubble opens the table with that dinosaur seated and that game glowing; the wish rests at the table and in
 // the asker's close-up; finished and played well, the wish is done (a star and 2 growth for the one that asked, the cap
-// refilled) instead of the game's own star; another game, left early, played at random or badly, nothing, and the wish
-// runs on in the park. Free games pay a star and a growth point three times, then nothing (growth too) until a wish is done;
+// refilled) instead of the game's own star; played through badly but not at random, a try: done too (#239); left early
+// or mashed through at random: nothing, and the wish goes (maybe he does not like the game); another game: the wish runs
+// on in the park. Free games pay a star and a growth point three times, then nothing (growth too) until a wish is done;
 // two hours at the table bring no egg closer (every egg clock is park play).
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
@@ -53,8 +54,8 @@ function tapBubble(H, a) {
   return true;
 }
 const atMenu = async (H) => (await H.untilAsync(() => H.G.table.root?.querySelector('.ggame') && H.G.table.root.dataset.phase === 'menu', 10)) && (boxes(H.G.table), true);
-/** Who is it played through, the right picture each round (the dig opened by the friend's pawful). */
-function whoisThrough(H) {
+/** Who is it played through, the right picture each round (the dig opened by the friend's pawful); `bad`: that many rounds a wrong picture first (not played well, #214, yet no random tapping). */
+function whoisThrough(H, bad = 0) {
   const { G, until, step } = H, T = G.table;
   for (let k = 0; k < 8; k++) {
     until(() => T.kind !== 'whois' || T.g.over || !T.g.cur?.done, 10);
@@ -62,12 +63,14 @@ function whoisThrough(H) {
     const c = T.g.cur;
     if (c.dig && !c.on) until(() => !T.busy && T.plugin.help(T), 10);
     if (!until(() => T.g.cur === c && c.on && T.g.clock >= c.lockUntil, 20)) break;
+    // (bad: a look first, then a wrong picture: a wrong pick, not a rushed one, whois-deal.js RUSH)
+    if (bad-- > 0) { step(2); const no = c.cards.find((b) => b.dataset.sp !== c.R.target[0]); boxes(T); T.palmUntil = 0; press(H, no); step(2); until(() => T.g.cur === c && !T.busy && T.g.clock >= c.lockUntil, 10); }
     boxes(T); T.palmUntil = 0; press(H, right(T)); step(0.3);
     until(() => T.g.cur !== c || T.g.over, 10);
   }
   return until(() => T.root?.dataset.phase === 'menu', 30);
 }
-const whoisGame = (H) => { quickFirst(); H.G.table.palmUntil = 0; H.G.table.start('whois'); return whoisThrough(H); };
+const whoisGame = (H, bad = 0) => { quickFirst(); H.G.table.palmUntil = 0; H.G.table.start('whois'); return whoisThrough(H, bad); };
 /** Memory with a card a second and a half into each of his turns, remembering every card (a calm game), or mashed (a card every 0.15 s, its turns too). */
 function memoryGame(H, how) {
   const { G } = H, T = G.table, phase = () => T.root?.dataset.phase;
@@ -164,30 +167,42 @@ if (ON(2)) {
     rows.every((x) => x.ok), show(rows));
 }
 
-// ---------------------------------------------------------------------------------------------------- 3. left early, at random: nothing
+// ---------------------------------------------------------------------------------------------------- 3. no try, a try (#239)
+// A game wish asks him to play that game (the owner, #239: "If he at least reasonably tried he gets a star. If he didn't
+// play it, got bored or something, it should go away. Maybe he does not like the game"). Left a few seconds in: nothing
+// paid and the wish gone (no bubble back in the park); asked again, mashed through (random play): nothing, gone; who is
+// it asked, played through with wrong picks (not played well, #214, not random): the wish done, a star and 2 growth; a
+// calm memory asked: done
 if (ON(3)) {
   const rows = [];
   for (const seed of seeds()) {
     const H = await park(seed), { G } = H, W = G.wishes, S = G.save, T = G.table, a = dino(G, 2), r = { seed };
-    const w = ask(H, a, 'memory'), x0 = xps(G), s0 = S.stars;
+    const x0 = xps(G), s0 = S.stars, paid = () => ({ stars: S.stars - s0, xp: r2(xps(G)[2] - x0[2]), gone: !W.of(a) });
+    ask(H, a, 'memory');
     tapBubble(H, a); await atMenu(H);
     T.palmUntil = 0; T.start('memory'); H.step(5);
     G.hud.xPress(); r.menu = H.until(() => !T.kind, 3); // (the game left: its menu, or the park)
     if (G.mode === 'table') G.closeTable(); H.until(() => G.mode === 'play', 5); H.step(1);
-    r.left = { stars: S.stars - s0, xp: xps(G)[2] - x0[2], wish: W.of(a) === w, mode: G.mode, bubble: G.fx.bubbles.some((b) => b.actor === a) };
-    // again from its bubble: memory mashed through (random play): the party, nothing paid, the wish still on
-    tapBubble(H, a); await atMenu(H);
+    r.left = { ...paid(), mode: G.mode, bubble: G.fx.bubbles.some((b) => b.actor === a) };
+    // asked again: memory mashed through (random play): the party, nothing paid, the wish gone
+    ask(H, a, 'memory'); tapBubble(H, a); await atMenu(H);
     r.seated = T.actor === a;
     r.mashed = memoryGame(H, 'mash'); r.random = !!T.lastSig?.random;
-    r.mash = { stars: S.stars - s0, xp: xps(G)[2] - x0[2], wish: W.of(a) === w };
-    // a calm game: paid
+    r.mash = paid();
+    // who is it asked: two wrong pictures on the way, through to the end: not played well, yet a try: the wish done
+    const ww = ask(H, a, 'whois'); r.asked = ww?.item; tapBubble(H, a); await atMenu(H); const e1 = 2 * rate(G, a);
+    r.whois = whoisGame(H, 2); const sw = T.lastSig; r.sw = { done: sw?.done, good: sw?.good, random: sw?.random, err: sw?.err, why: sw?.why, right: sw?.right, well: sw?.well };
+    r.tried = paid();
+    // a calm memory asked: paid
+    ask(H, a, 'memory'); tapBubble(H, a); await atMenu(H); const e2 = 2 * rate(G, a);
     r.calm = memoryGame(H, 'calm');
-    r.paid = { stars: S.stars - s0, xp: r2(xps(G)[2] - x0[2]), wish: !W.of(a) };
-    r.ok = r.menu && r.left.stars === 0 && r.left.xp === 0 && r.left.wish && r.left.mode === 'play' && r.left.bubble && r.seated && r.mashed && r.random && r.mash.stars === 0 && r.mash.xp === 0 && r.mash.wish
-      && r.calm && r.paid.stars === 1 && r.paid.xp === r2(2 * rate(G, a)) && r.paid.wish;
+    r.paid = paid();
+    r.ok = r.menu && r.left.stars === 0 && r.left.xp === 0 && r.left.gone && r.left.mode === 'play' && !r.left.bubble && r.seated && r.mashed && r.random && r.mash.stars === 0 && r.mash.xp === 0 && r.mash.gone
+      && r.asked === 'whois' && r.whois && r.sw.done && r.sw.good === false && !r.sw.random && r.tried.stars === 1 && r.tried.xp === r2(e1) && r.tried.gone
+      && r.calm && r.paid.stars === 2 && r.paid.xp === r2(e1 + e2) && r.paid.gone;
     rows.push(r);
   }
-  check('a game wish left early (the ✕ a few seconds in, the table closed): nothing paid, the wish on in the park with its bubble; from its bubble again, the game mashed through (random play): nothing, the wish on; a calm game: the wish done',
+  check('a game wish is a game he plays with a reasonable try (#239): left a few seconds in, nothing paid and the wish gone (no bubble back in the park); mashed through at random, nothing and gone; played through with wrong picks (not played well, not random), the wish done (a star and 2 growth); a calm game, done',
     rows.every((x) => x.ok), show(rows));
 }
 
@@ -217,25 +232,27 @@ if (ON(4)) {
       }
       return H.until(() => !P(), 60);
     };
-    // left in round 1 (the ✕): nothing, the wish on in the park
+    // left in round 1 (the ✕): nothing, the wish gone (#239: no try)
     r.seek = await start(); H.step(2); G.hud.xPress(); H.until(() => !P(), 30); H.step(1);
-    r.left = { ...paid(), done: T.lastSig?.done };
-    // played through badly: nothing, the wish on
+    r.left = { ...paid(), gone: !W.of(a), done: T.lastSig?.done };
+    // asked again, played through badly (not played well, not random): a try, the wish done (#239)
+    const w2 = ask(H, a, 'hide'), e1 = 2 * rate(G, a);
     await start(); r.asks = [...(T.root?.querySelectorAll('.ggame.ask') ?? [])].length;
     r.badEnd = play(true); H.step(1);
-    r.bad = { ...paid(), done: T.lastSig?.done, star: T.lastSig?.star, well: T.lastSig?.well, random: T.lastSig?.random };
-    // played through well: the wish done
+    r.bad = { stars: S.stars - s0, xp: r2(xps(G)[2] - x0[2]), gone: !W.of(a), done: T.lastSig?.done, star: T.lastSig?.star, well: T.lastSig?.well, random: T.lastSig?.random, wish: T.lastSig?.wish, w2: !!w2 };
+    // asked again, played through well: the wish done
+    const w3 = ask(H, a, 'hide'), e2 = 2 * rate(G, a); r.w3 = !!w3;
     tapBubble(H, a); await atMenu(H);
     r.asks = [...(T.root?.querySelectorAll('.ggame.ask') ?? [])].map((e) => e.dataset.game).join(' ');
     T.palmUntil = 0; T.start('hide');
     r.end = play(false);
     const s = T.lastSig; r.done = s?.done; r.star = s?.star; r.sigWish = s?.wish;
     r.stars = S.stars - s0; r.grew = r2(xps(G)[2] - x0[2]); r.gone = !W.of(a); r.wishW = w.kind;
-    r.ok = r.seek && r.left.done === false && r.left.stars === 0 && r.left.xp === 0 && r.left.wish && r.badEnd && r.bad.done && r.bad.star === false && !r.bad.random && r.bad.stars === 0 && r.bad.xp === 0 && r.bad.wish
-      && r.asks === 'hide' && r.end && r.done && r.star && r.sigWish === true && r.stars === 1 && r.grew === r2(2 * rate(G, a)) && r.gone;
+    r.ok = r.seek && r.left.done === false && r.left.stars === 0 && r.left.xp === 0 && r.left.gone && r.badEnd && r.bad.w2 && r.bad.done && r.bad.star === false && !r.bad.random && r.bad.stars === 1 && r.bad.xp === r2(e1) && r.bad.gone && r.bad.wish === true
+      && r.w3 && r.asks === 'hide' && r.end && r.done && r.star && r.sigWish === true && r.stars === 2 && r.grew === r2(e1 + e2) && r.gone;
     rows.push(r);
   }
-  check('a game wish for hide and seek: left in round 1, nothing (the wish on); played through badly (a dozen taps on the grass each round), nothing (the wish on); the table glows it; played through in the park, well: the wish done (a star and 2 growth for the one that asked)',
+  check('a game wish for hide and seek: left in round 1, nothing and the wish gone (#239); asked again, played through badly (a dozen taps on the grass each round: not played well, not random), a try: the wish done (a star and 2 growth); the table glows it; asked again, played through in the park, well: the wish done',
     rows.every((x) => x.ok), show(rows));
 }
 

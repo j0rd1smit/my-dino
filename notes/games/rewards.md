@@ -73,8 +73,8 @@ played well: **yes** (and leaves his level alone, #211; built in the level rule'
 
 As `pt3/economy.md` "What to build" items 1–4, plus: `_payStar` pays growth only while the cap allows; every pay goes
 through the "played well" gate of #214. Node checks: the 4th free game pays nothing; a wish done refills the cap; a game
-wish pays once, to the dinosaur that asked; a game below the threshold pays nothing, also when a dinosaur asked for it
-(the wish runs on); two hours at the table bring no egg closer.
+wish pays once, to the dinosaur that asked; a game below the threshold pays nothing, but a wished game played through
+badly (not at random) does the wish (#239, below); two hours at the table bring no egg closer.
 
 ## What was built (30 Dec 2026, #191 phase 2)
 
@@ -95,13 +95,20 @@ wish pays once, to the dinosaur that asked; a game below the threshold pays noth
   asked game's picture glowing gold (`.ggame.ask`, `Table.asked`; the "again" glow left off). The wish rests at the table
   and in the asker's close-up, where it cannot be answered (as a sleepy or a decoration wish, #135: no bubble, its time
   standing still); it ages and acts only in the park and in other close-ups.
-- **Paid once, to the one that asked** (`Table._payGame`): a finished game played well whose kind is the friend's game
-  wish ends the wish (`wishes.did`): its star and 2 growth (×`BABY_RATE` for a baby), the cap refilled (`Wishes._pay`),
-  instead of the game's own star. Hide and seek: `HideSeek._end` (its friend is the one he played with; `sig.wish`).
-  Below the threshold, left early or played at random: nothing, and the wish waits in the park with its bubble. Another
-  game than the one asked for pays its own star (the cap) and the wish runs on.
+- **Paid once, to the one that asked** (`Table._payEnd`): a game whose kind is the friend's game wish, played with a
+  reasonable try, ends the wish (`wishes.did`): its star and 2 growth (×`BABY_RATE` for a baby), the cap refilled
+  (`Wishes._pay`), instead of the game's own star. Hide and seek: `HideSeek._end` (its friend is the one he played with;
+  `sig.wish`). **A reasonable try** (the owner, 1 Jan 2027, #239: "The wish should be to play the game. If he at least
+  reasonably tried he gets a star. If he didn't play it, got bored or something, it should go away. Maybe he does not
+  like the game"): `skill.js` `triedWish`: finished (or hide's five minutes run out), not tapped at random, played well
+  or not (the #214 bar is for the free games' star and the prizes). No try (left early with the ✕, walked away, mashed
+  through at random, the night): the wish goes with no star and no "oh well" (`wishes.drop`); the next game wish is
+  another game anyway (`wishK`). Until #239 the wish stayed in the park after a game he finished but did not play well,
+  which read as "that did not count". Another game than the one asked for pays its own star (the cap) and the wish runs
+  on.
 - **Checks**: `tools/sim/game-wish.test.mjs` (when one may come, each guard; bubble → table → pay; left early and mashed:
-  nothing; hide and seek left, played badly, played well; another game; the close-up; the cap 1/1/0 1/1/0 1/1/0 0/0/0 and
+  nothing, the wish gone; who is it with wrong picks: the wish done; hide and seek left (gone), played badly (done),
+  played well (done); another game; the close-up; the cap 1/1/0 1/1/0 1/1/0 0/0/0 and
   the refill; two hours at the table: every egg clock as it was, 3 growth and 3 stars). Pace: `tools/pace.mjs` answers
   them (the table opened from the bubble, 60–120 s there, then the game's end as a stub) and plays free games (one
   table visit in three it starts itself, one game, paid as a game played well); numbers in `notes/game-loop.md`, "The

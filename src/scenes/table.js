@@ -890,8 +890,8 @@ export class Table {
     // a star for a finished game, win or lose, but only GAME_STARS of them until he takes care of a dinosaur again (a wish
     // done: wishes.js _pay). Stars without a cap piled up at the table into a shower of presents on the way out, "unearned";
     // a boost to the park's stars afterwards was tried and dropped (owner, 27 and 28 Dec 2026). Not for a game tapped
-    // through at random (#214: the table's "two of" signs; the party still plays)
-    if (sig?.star !== false) this._payGame();
+    // through at random (#214: the table's "two of" signs; the party still plays). A game wish: a reasonable try (#239)
+    this._payEnd(sig ?? { done: true, left: 'finished' }, sig?.star !== false);
     this._showPrize();
     const extra = P?.end?.(this, r) ?? 0; // (memory: his pairs counted out loud)
     // (long enough for its whole feeling, and for the game's own end (endT): the menu cuts what is still waiting)
@@ -927,8 +927,9 @@ export class Table {
     this._confetti(B.stack ? { x: R.width * 0.3, y: R.height * B.y1 } : { x: R.width * B.x1, y: R.height * 0.42 });
     G.audio.sfx('twinkle'); A.play('cheer', true); this._after(1.3, () => A.play('hop', true));
     const extra = P.end?.(this, r) ?? 0;
-    // (a game tapped at random, or not played well, pays no star and no growth: the party still plays, #180, #214)
-    if (sig?.star !== false) this._payGame();
+    // (a game tapped at random, or not played well, pays no star and no growth: the party still plays, #180, #214; a game
+    // wish: a reasonable try, #239)
+    this._payEnd(sig ?? { done: true, left: 'finished' }, sig?.star !== false);
     this._showPrize();
     // a game that ends on a picture (`linger`: the jigsaw) stays while he touches it, and for a few seconds after (owner's
     // play test 3: "I want to look a little longer at the image; if I press, it should not go yet"), a minute at most
@@ -944,14 +945,18 @@ export class Table {
   }
 
   /**
-   * A finished game played well pays (#217, notes/games/rewards.md): the friend asked for this very game (a game wish) →
-   * the wish is done, a star and 2 growth for it (wishes.js _pay, which refills the cap), instead of the game's own star;
-   * else the capped star. Below the threshold nothing is paid (the callers' sig.star) and a wish runs on in the park.
+   * What a game's end or leave pays (#217, notes/games/rewards.md). The friend asked for this very game (a game wish): a
+   * reasonable try (SK.triedWish, #239: finished, played well or not, not at random) does the wish, a star and 2 growth for
+   * it (wishes.js _pay, which refills the cap), instead of the game's own star; no try (left early, walked away, mashed
+   * through) takes the wish away with no star (wishes.js drop: maybe he does not like the game). Any other game: the capped star when `pay` (the callers' gate: played well, #214).
    */
-  _payGame() {
-    const G = this.game, a = this.actor;
-    if (a && this.kind && G.wishes?.did(a, 'game', this.kind)) { G.persist?.(); return; }
-    this._payStar();
+  _payEnd(sig, pay) {
+    const G = this.game, a = this.actor, k = this.kind, w = a && k ? G.wishes?.of(a) : null;
+    if (w?.kind === 'game' && w.item === k) { // (a night's leave drops it, as nightfall drops every wish: the same silent end)
+      if (SK.triedWish(sig)) { G.wishes.did(a, 'game', k); G.persist?.(); } else G.wishes.drop(a, 'game', k);
+      return;
+    }
+    if (pay) this._payStar();
   }
 
   /** The game's own star and its growth, GAME_STARS of them until he takes care of a dinosaur again (the cap covers the growth too, #217: an hour at the table grows nobody). */
@@ -986,7 +991,7 @@ export class Table {
     if (!this.kind || !this.g || this.root?.dataset.phase === 'end') return;
     const sig = this._level(why, this.plugin?.result(this) ?? 0);
     this._stopPlugin();
-    if (sig?.done && sig.star) this._payGame();
+    this._payEnd(sig ?? { left: why }, !!(sig?.done && sig.star)); // (a game wish left without a try: it goes, #239)
     this._showPrize(); // (the ✕ during the finale of the tenth game played well: the table closes now, and the park shows it, ui/prize.js parkAgain)
     this.kind = null; this.g = null;
   }

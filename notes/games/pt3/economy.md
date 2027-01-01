@@ -348,7 +348,8 @@ played well; pace: `notes/game-loop.md`.)
 
 - Node: a game wish starts only when its rules allow (never two within 10 minutes of play, never at night, never with a
   box waiting); a tap on its bubble opens the table with that dinosaur and that game glowing; finishing it pays exactly
-  one star and 2 growth to that dinosaur and refills the cap; leaving early pays nothing and the wish runs on in the park.
+  one star and 2 growth to that dinosaur and refills the cap; leaving early pays nothing (and since #239 the wish goes:
+  a reasonable try does it, played well or not; no try takes it away, `notes/games/rewards.md`).
 - Node: free games: the 4th finished game in a row without a wish pays no star and no growth; a wish done refills it;
   a random game pays nothing (already in the lab's tests: keep them).
 - Node: the bottle is not brought closer by table time (two hours at the table: `growAt` clock unchanged).

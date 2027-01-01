@@ -254,6 +254,14 @@ export function gaveUp(ev, now) {
 export const pauseCounts = (waited, spec, rung) => waited > PAUSE_X * (spec?.pause?.(rung) ?? 0);
 
 /**
+ * A game wish (#217) asks him to play that game, and a reasonable try does it (the owner, #239: "If he at least reasonably
+ * tried he gets a star"): the game finished, or hide and seek's five minutes ran out, and not tapped at random; played
+ * well or not. Anything else is no try (left early, walked away, mashed through): the wish goes with no star ("maybe he
+ * does not like the game"). Table._payEnd, HideSeek._end.
+ */
+export const triedWish = (sig) => !!sig && !sig.random && (!!sig.done || sig.left === 'long');
+
+/**
  * Played well (#214): finished, not tapped at random, and the game's own number past its threshold (spec.well(sig, ctx)
  * → { v, ok }; a game without one: finished and not random). Sets sig.well (the number) and sig.good. Below it the party
  * still plays, but no star, no growth, and his level never moves up.
