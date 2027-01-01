@@ -3618,6 +3618,13 @@ adversarial reviewer checked the idea before any code; what they found shaped it
   the dinosaur's turn starts survived every tic-tac-toe and connect four case: there his own next move clears it
   anyway. It matters only in memory, where the game can end on the dinosaur's move while he wins on pairs. The check
   got memory's two cases, and the mutant died.
+- **A helped ending still feeds the level: freeze the signals where his play stopped.** Hide's time-up pops were
+  helped finds, so the round read complete: progress 0.44 became 0.67, a struggle read 'tired' and set a cap. What he
+  sees at an ending (a party, the pops) and what his level reads (where he was) are two things; take the snapshot
+  (`upAt`) at the moment his play stops. And a timer checked in one phase misses the others: the five minutes could
+  run out between rounds, and the next round's pops came at the light, before any search (the review of 21cdacc).
+- **A new ending path owes the old one's waits.** `_endTogether` waited its own 3.6 s and cut memory's count of his
+  pairs at "four"; `_end` took the game's `endT`. A second path to the menu must take every wait the first one has.
 - **Checking the other games for the same kind of confusion** (a fresh reviewer, the same day) found no other lesson
   move that is taken away. It did find results that read as "it broke" or "that didn't count": hide and seek's
   five-minute cap cut in mid-search with no party (now the round is the last: the ones still hidden pop up one by one,

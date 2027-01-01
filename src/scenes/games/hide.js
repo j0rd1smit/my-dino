@@ -41,6 +41,7 @@ const COUNT_AT = 0.5, COUNT_GAP = 0.7; // the voice: one … five, from COUNT_AT
 const STUCK_T = 1.5, STUCK_D = 0.25; // on its way but no STUCK_D m nearer in STUCK_T s: it hops to where it was going
 const IDLE_END = 150; // seconds without a tap: it ends kindly (a minute until play test 3: "only on really long periods without interaction")
 const POP_GAP = 0.8; // s between two hiders popping up when the time is up (_timeUp)
+const MIN_SEEK = 15; // s of search a round the five minutes ran out in before it got going still gets, before the pops (_timeUp)
 const SINK_T = 0.5, SINK_N = 10; // s and steps: the round's props sinking back into the ground (_clearProps)
 const ROUNDS = 3; // a game: three rounds, then a party and back to the park (owner's play test 2: "it seems to go on forever")
 const GAME_MAX = 300; // seconds in all (the owner, play test 3: "I think 5 was fine here"): then the round he is in is the last: whoever is still hidden pops up, and the party (_timeUp)
@@ -306,7 +307,7 @@ export class HideSeek {
       this.findT += dt;
       if (this.idle < GAP_MAX) this.sig.active += dt;
       if (this.idle > IDLE_END && !this.timeUp) { this.leave(false, 'idle'); return; }
-      if (this.played > GAME_MAX && !this.timeUp) this._timeUp();
+      if (this.played > GAME_MAX && !this.timeUp && this.t > MIN_SEEK) this._timeUp(); // (a round begun as the time ran out, in its count or dark: a search of its own first)
       if (!this.timeUp) { this._ladder(); this._teach(); }
     }
   }
@@ -684,6 +685,8 @@ export class HideSeek {
    */
   _timeUp() {
     this.timeUp = true;
+    // (his level from where he was when the time ran out, not from the pops that end the round: _end; the review of 21cdacc)
+    this.upAt = { round: this.round, f: this.hiders.length ? this.hiders.filter((h) => h.found).length / this.hiders.length : 0, Ef: this.sig.Ef };
     this.game.coach?.hide('gHide');
     const left = this.hiders.filter((h) => !h.found);
     left.forEach((h, i) => this._after(0.3 + i * POP_GAP, () => { if (this.phase === 'seek' && !h.found) { this.helped = true; this.sig.pops++; this._found(h, true); } }));
@@ -780,7 +783,9 @@ export class HideSeek {
     this._drawHud();
     this.rec.rounds = (this.rec.rounds ?? 0) + 1; // (his level moves once a game, at its end: _end)
     G.persistSoon?.();
-    // three rounds make a game: a bigger party, then back to the park (and the round the five minutes ran out in: _timeUp)
+    // three rounds make a game: a bigger party, then back to the park (and the round the five minutes ran out in: _timeUp;
+    // or in whose search they ran out, no next round: its count to five with no search at all, the review of 21cdacc)
+    if (!this.timeUp && this.round < ROUNDS && this.played > GAME_MAX) this.timeUp = true;
     if (this.round >= ROUNDS || this.timeUp) {
       this._after(1.2, () => { G.fx.confetti(top().add(new V3(0, 0.3, 0)), 70); G.audio.sfx('chime'); all.forEach((a) => a.play('hop', true)); });
       this._after(4.2, () => this.leave(false, this.timeUp ? 'long' : 'done'));
@@ -804,7 +809,8 @@ export class HideSeek {
     const done = !this.timeUp && (why === 'done' || (this.round >= ROUNDS && (this.phase === 'cheer' || (this.phase === 'home' && this.hiders.every((h) => h.found)))));
     const left = done ? 'finished' : why === 'idle' ? 'sweep' : why === 'night' ? 'night' : why === 'long' || this.timeUp ? 'long' : 'x';
     const round = this.hiders.length ? this.hiders.filter((h) => h.found).length / this.hiders.length : 0;
-    const progress = done ? 1 : Math.max(0, Math.min(1, (Math.max(0, this.round - 1) + (this.phase === 'seek' || this.phase === 'home' || this.phase === 'cheer' ? round : 0)) / ROUNDS));
+    const up = this.upAt; // (the time up mid-search: from where he was then, the pops that ended the round not his: _timeUp)
+    const progress = done ? 1 : up ? (Math.max(0, up.round - 1) + up.f) / ROUNDS : Math.max(0, Math.min(1, (Math.max(0, this.round - 1) + (this.phase === 'seek' || this.phase === 'home' || this.phase === 'cheer' ? round : 0)) / ROUNDS));
     const chance = S.chance.length ? S.chance.reduce((p, q) => p + q, 0) / S.chance.length : null;
     const rnd = SK.randomTapping({ taps: S.taps, right: S.finds, wrong: S.wrong, reacts: S.reacts, chance });
     // and this game's own (skill.md 2.4): most taps on the bare grass, fast
@@ -819,9 +825,9 @@ export class HideSeek {
     // never have seen (behind a fern): never up, as the table's friend's step, #219; the review of #216, P8)
     // (seeking: a hider still hidden in a round he searches: its empty covers are expected too, the step he is on, as the
     // table's sig.unit; the review of 858cfa6)
-    const seeking = this.phase === 'seek' && this.hiders.some((h) => !h.found);
+    const seeking = !!up || (this.phase === 'seek' && this.hiders.some((h) => !h.found));
     const sig = { game: 'hide', rung: this.rung, explore: this.explore, done, t: +S.active.toFixed(1), err: S.wrong, right: S.finds, hints: S.hints - unseen, acts: S.finds + S.wrong,
-      progress: +progress.toFixed(2), left, struggle: SK.struggling(ev, S.active, 0, E_HIDER(this.rungNow)), quit: SK.gaveUp(ev, S.active), Eso: +(S.Ef + (seeking ? E_HIDER(this.rungNow) : 0)).toFixed(2), random: rnd.random || rnd.why.includes('grass'), why: rnd.why, taps: S.taps.length, again: S.again,
+      progress: +progress.toFixed(2), left, struggle: SK.struggling(ev, S.active, 0, E_HIDER(this.rungNow)), quit: SK.gaveUp(ev, S.active), Eso: +((up ? up.Ef : S.Ef) + (seeking ? E_HIDER(this.rungNow) : 0)).toFixed(2), random: rnd.random || rnd.why.includes('grass'), why: rnd.why, taps: S.taps.length, again: S.again,
       pops: S.pops, grass: S.grass, elim: S.elim, noUp: S.elim || S.pops > 0 || !!S.shown, shown: !!S.shown, hiders: S.n, T: +S.T.toFixed(1), E: S.E, rounds: this.round };
     // (the same rule as the table's games alone: how it ended, played well, the level: dino/skill.js; #216, #214)
     const spec = { ...SPEC, T: () => Math.max(1, S.T), E: () => Math.max(0.5, S.E), well };

@@ -451,6 +451,7 @@ if (ON(4)) {
     const g = P(G);
     for (let k = 0; k < 8 && g.hiders.filter((x) => !x.found).length > (r < 3 ? 0 : 2); k++) { const h = g.hiders.find((x) => !x.found && tapPoint(H, x)); if (!h) break; tapHider(H, h); step(0.6); }
   }
+  if (P(G)) H.until(() => P(G).t > 12, 20); // (the wrong cover 4 s before the cap: the round's search past MIN_SEEK by then)
   const gC = P(G), foundC = gC?.hiders.filter((x) => x.found).length, emptyC = gC?.spots.find((sp) => !gC.hiders.some((h) => h.spot === sp && !h.found));
   if (gC) { gC.played = 296; gC._wrong(emptyC); }
   H.until(() => G.mode === 'play' && !G.parkGame, 30);
@@ -476,7 +477,8 @@ if (ON(4)) {
     tu.sink = { n: old.length, there: at0.every(Boolean) && at1.every(Boolean), smaller: sc1.every((x, i) => x < sc0[i] && x < 0.9), gone: old.every((o) => !o.parent) }; }
   H.until(() => P(G)?.round === 2 && P(G).phase === 'seek', 30); step(1);
   { const g = P(G), h1 = g.hiders.find((x) => !x.found && tapPoint(H, x)); if (h1) { tapHider(H, h1); step(0.6); }
-    const left0 = g.hiders.filter((x) => !x.found), pops = [], lad0 = g.ladder.length, rounds = new Set([g.round]);
+    H.until(() => g.t > 15.2, 30); // (past the search a round always gets, MIN_SEEK: the time runs out mid-search)
+    const left0 = g.hiders.filter((x) => !x.found), pops = [], lad0 = g.ladder.length, rounds = new Set([g.round]), n = g.hiders.length;
     g.played = 299.9; const t0 = G.time;
     for (let k = 0; k < 200 && G.parkGame === g && g.phase !== 'out'; k++) {
       step(0.1); rounds.add(g.round);
@@ -485,12 +487,43 @@ if (ON(4)) {
     }
     H.until(() => G.mode === 'play' && !G.parkGame, 30); step(0.6);
     const sg = G.table.lastSig, gaps = pops.slice(1).map((p, i) => +(p.t - pops[i].t).toFixed(1));
-    Object.assign(tu, { left: left0.length, popped: pops.length, helped: pops.every((p) => p.helped), first: pops[0]?.t, gaps, rounds: [...rounds], ladder: g.ladder.length - lad0, sig: { left: sg?.left, done: sg?.done, pops: sg?.pops, rounds: sg?.rounds }, clean: isClean(clean(G)) });
+    Object.assign(tu, { left: left0.length, popped: pops.length, helped: pops.every((p) => p.helped), first: pops[0]?.t, gaps, rounds: [...rounds], ladder: g.ladder.length - lad0, sig: { left: sg?.left, done: sg?.done, pops: sg?.pops, rounds: sg?.rounds, progress: sg?.progress }, clean: isClean(clean(G)) });
+    tu.want = +((1 + (n - left0.length) / n) / 3).toFixed(2); // (his level from where he was: round 2, the found ones then; not the pops' full round)
     tu.ok = tu.left >= 1 && tu.popped === tu.left && tu.helped && tu.first <= 1 && tu.gaps.every((x) => x >= 0.5) && tu.rounds.join() === '2' && tu.ladder === 0 && tu.cheer > 0
-      && sg?.left === 'long' && !sg.done && sg.pops === tu.left && sg.rounds === 2 && tu.clean && tu.sink.n >= 3 && tu.sink.there && tu.sink.smaller && tu.sink.gone;
+      && sg?.left === 'long' && !sg.done && sg.pops === tu.left && sg.rounds === 2 && Math.abs(sg.progress - tu.want) < 0.011 && tu.clean && tu.sink.n >= 3 && tu.sink.there && tu.sink.smaller && tu.sink.gone;
   }
-  check('hide and seek: the five minutes running out mid-search: the ones still hidden pop up one after another (helped finds), no hint and no next round, the big party, then the park (\'long\', not done, the pops counted); and a new round\'s start: the last round\'s bushes sink back into the ground, gone half a second later',
+  check('hide and seek: the five minutes running out mid-search: the ones still hidden pop up one after another (helped finds), no hint and no next round, the big party, then the park (\'long\', not done, the pops counted; his level from where he was when it ran out, the pops not his); and a new round\'s start: the last round\'s bushes sink back into the ground, gone half a second later',
     tu.ok, tu);
+
+  // the five minutes running out between rounds (the review of 21cdacc): in a round's party, no next round (it counted to
+  // five, then everyone popped up at the light: no search at all), the big party, 'long' from a whole round; in the next
+  // round's count or dark, a search of its own first (MIN_SEEK, 15 s), then the pops
+  const br = {};
+  for (const when of ['home', 'count', 'x']) { // (x: the ✕ during the pops, the time's ending: 'long', never his quitting)
+    H.until(() => G.mode === 'play' && !G.parkGame, 30); H.until(() => G.actors.every((a) => inFence(G, a.pos, 0.3)), 20); step(6);
+    setRung(G, OLD(2));
+    await start(H);
+    H.until(() => P(G)?.round === 1 && P(G).phase === 'seek', 40); step(1);
+    const g = P(G), rounds = new Set(); findAll(H);
+    H.until(() => g.phase === (when === 'home' ? 'home' : 'count') || G.parkGame !== g, 40);
+    if (when === 'x') { H.until(() => g.phase === 'seek' && g.t > 15.2, 60); g.played = 299.9; H.until(() => g.timeUp && g.hiders.some((h) => h.helped), 5); const X = G.hud.xBtn, ev = (t) => X.dispatchEvent(new H.win.PointerEvent(t, { bubbles: true, pointerId: 7 })); ev('pointerdown'); ev('pointerup'); }
+    else g.played = 299.5;
+    let seekAt = null, upAt = null, cheer = false;
+    for (let k = 0; k < 900 && G.parkGame === g && g.phase !== 'out'; k++) {
+      step(0.1); rounds.add(g.round);
+      if (g.phase === 'seek' && seekAt == null) seekAt = G.time;
+      if (g.timeUp && upAt == null) upAt = G.time;
+      if (g.phase === 'cheer' && (when === 'home' || g.round === 2)) cheer = true;
+    }
+    H.until(() => G.mode === 'play' && !G.parkGame, 30); step(0.6);
+    const sg = G.table.lastSig;
+    br[when] = { rounds: [...rounds], search: seekAt != null && upAt != null ? +(upAt - seekAt).toFixed(1) : null, cheer, sig: { left: sg?.left, done: sg?.done, rounds: sg?.rounds, progress: sg?.progress, quit: sg?.quit }, clean: isClean(clean(G)) };
+  }
+  br.ok = br.home.rounds.join() === '1' && br.home.cheer && br.home.sig.left === 'long' && !br.home.sig.done && br.home.sig.rounds === 1 && Math.abs(br.home.sig.progress - 0.33) < 0.011 && br.home.clean
+    && br.count.rounds.join() === '2' && br.count.search >= 15 && br.count.search <= 16.5 && br.count.cheer && br.count.sig.left === 'long' && !br.count.sig.done && br.count.clean
+    && br.x.sig.left === 'long' && !br.x.sig.done && !br.x.sig.quit && br.x.clean;
+  check('hide and seek: the five minutes running out between rounds: in a round\'s party no next round (the big party, then the park, \'long\' from a whole round); in the next round\'s count, that round still gets 15 s of search before the ones hidden pop up; the ✕ during the pops is the time\'s ending (\'long\'), not his quitting',
+    br.ok, br);
 
   // how a search ends (the reviews of 537a271 and 858cfa6): a search is empty covers, so the game counts them against
   // what it expects, 2 + rung/2 a hider (rung 2: 2.5 in the warm-up round, 3 after). Not doing well: more than that for

@@ -940,7 +940,7 @@ export class Table {
       if (P.linger && this.root && (look < LINGER || this.held.size) && (waited += 0.5) < 60) { this._after(0.5, go); return; }
       delete this.root.dataset.result; this.showMenu(k);
     };
-    this._afterPrize(Math.max(END_T - 1, 2.6 + extra), go);
+    this._afterPrize(Math.max(END_T - 1, 2.6 + extra, P?.endT ? P.endT(this) : 0), go); // (a game's own end, memory's count of his pairs: a game he won with the friend's step, _end)
   }
 
   /**

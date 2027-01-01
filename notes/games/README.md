@@ -154,7 +154,7 @@ the prizes since #217 (the link's last element: babies, levels, mark, counts; `s
   is never his own for the first-time hands (a song tune it helped with teaches no hand, nor a difference it found).
   A turn game the step won for him (his winning mark, counter or pair was the friend's step: `Table.friendLast`, cleared
   when the dinosaur's turn starts) ends as one played together (`_endTogether`: confetti for both, the friend cheers, its
-  losses in a row unchanged, no "again?" tilt at the menu); it was sad that "it lost" a game it had just won for him (the
+  losses in a row unchanged, no "again?" tilt at the menu, the game's own end in full: memory's count of his pairs, `P.endT`); it was sad that "it lost" a game it had just won for him (the
   check of the games for moments that confuse, after #238). Still counted as his win, held (helped).
   Checked in node: `tools/sim/table-ladder.test.mjs`, `tools/sim/table-help.test.mjs`.
 - **The opponents** (#189, `pt3/levels.md` sections 1, 2, 8): a bot per game that **knows the rules at every rung**

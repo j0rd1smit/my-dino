@@ -116,16 +116,17 @@ check('the hint ladder\'s last rung in spot the difference, copy the song, conne
     A.play = (n, ...a) => { emotes.push([n, T.root?.dataset.phase]); return play(n, ...a); }; // (what it plays, and when: the game, its end, the menu)
     if (how !== 'friend' && k !== 'memory') { const e = T.plugin.nudge(T); T.palmUntil = 0; press(L, e); step(0.3); }
     until(() => T.root?.dataset.phase === 'end', 100);
+    const e0 = G.time; r.endT = +(T.plugin.endT?.(T) ?? 0).toFixed(2); // (a game's own end: memory counts his pairs, the review of 21cdacc)
     r.result = T.root?.dataset.result; r.helped = !!T.lastSig?.helped; r.won = T.rec.won - won0; r.lost = (T.itLost ?? 0) - lost0;
-    until(() => T.root?.dataset.phase !== 'end', 20); step(0.5); // (and the menu after it)
+    until(() => T.root?.dataset.phase !== 'end', 20); r.endDur = +(G.time - e0).toFixed(2); step(0.5); // (and the menu after it)
     const at = (ph) => [...new Set(emotes.filter((e) => (ph === 'menu' ? e[1] !== 'end' && e[1] !== k : e[1] === ph)).map((e) => e[0]))];
     r.end = at('end'); r.menu = at('menu'); r.menuPhase = T.root?.dataset.phase;
     const sad = r.end.includes('sad') || r.end.includes('swoon');
-    r.ok = r.won === 1 && (how === 'friend' ? r.result === 'together' && r.helped && !sad && r.end.includes('cheer') && r.lost === 0 && !r.menu.includes('peek') && r.menu.includes('hop')
+    r.ok = r.won === 1 && r.endDur >= r.endT - 0.15 && (how === 'friend' ? r.result === 'together' && r.helped && !sad && r.end.includes('cheer') && r.lost === 0 && !r.menu.includes('peek') && r.menu.includes('hop')
       : r.result === 'me' && sad && r.lost === 1 && (how === 'own' ? !r.helped : r.helped));
     rows.push(r);
     await L.close?.();
   }
-  check('a game the friend\'s step (the hint ladder\'s last rung) won for him ends as one played together: confetti for both, the friend cheers (never sad), its losses in a row unchanged, no "again?" tilt at the menu; counted as his win, held (helped); his own winning move, also after a step of the friend\'s earlier in the game (memory: its pair, then the dinosaur\'s turn ends the game), is still his win over it (tic-tac-toe, connect four)',
+  check('a game the friend\'s step (the hint ladder\'s last rung) won for him ends as one played together: confetti for both, the friend cheers (never sad), its losses in a row unchanged, no "again?" tilt at the menu; counted as his win, held (helped), the game\'s own end in full (memory\'s count of his pairs); his own winning move, also after a step of the friend\'s earlier in the game (memory: its pair, then the dinosaur\'s turn ends the game), is still his win over it (tic-tac-toe, connect four)',
     rows.every((x) => !x.missing && x.ok), rows);
 }
