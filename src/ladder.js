@@ -44,7 +44,7 @@ import { isPrize } from './prizes.js';
  *   a thing for the park take turns, never three of a kind in a row). The design and its checks: notes/game-loop.md,
  *   "The gift ladder's order"; tools/save-compat.mjs checks every rule above.
  * The species' favourite things (the pond among them) are not in here: those are earned by a dinosaur growing up
- * (dino/favourites.js). The games are a track of their own (GAME_ORDER below), in a fixed order.
+ * (dino/favourites.js). The games are a track of their own (GAME_STEPS below), in steps too.
  */
 export const STEPS = [
   ['look'], ['cowboy'], ['flowerbed'], ['trampoline'],
@@ -74,6 +74,18 @@ export const STEPS = [
  */
 export const UNLOCK_ORDER = STEPS.flat();
 
+/**
+ * Toys that trade rungs (owner, 1 January 2027, #236: "let similar toys swap"): each park fills a group's rungs with the
+ * group's toys in its own order; the rungs stay (spread out, never two side by side). Alike in what they need (the
+ * designer's pools): the trampoline and the sandpit need nobody; the drum and the seesaw work alone too (he is the
+ * other rider); the big ball and the stick are fetch and pass; the kite and the tug rope are for a bigger, grown-up
+ * family (each has a solo game); the longer ladder's four all need nobody. The frisbee stays alone, after the stick.
+ */
+export const TOY_SWAPS = [['trampoline', 'sandpit'], ['drum', 'seesaw'], ['bigball', 'stick'], ['kite', 'tugrope'], ['sprinkler', 'hulahoop', 'bowling', 'ballpit']];
+/** The written first hat (rung 2, it brings dress-up): a park's own first hat is any hat of the ladder (owner, #236: "that
+ *  can be any hat"); this one then takes that hat's place in its step. */
+export const FIRST_HAT = 'cowboy';
+
 /** What kind of gift (the steps let a hat and a thing for the park take turns): 'toy', 'outfit' or 'park' (a decoration or a place). */
 export const giftKind = (id) => (TOY_IDS.includes(id) ? 'toy' : OUTFITS[id] ? 'outfit' : 'park');
 
@@ -89,6 +101,32 @@ export function parkSeed(dinos) {
 const rng = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const shuffled = (list, r) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const orders = new Map();
+/**
+ * A park's steps: the steps with its swaps (parkSteps; swapsOf: id → the id that takes its rung): each group of TOY_SWAPS in its own order, and the first hat with any
+ * hat of the ladder (FIRST_HAT takes that hat's rung). Each from a random of the seed and the group's own ids (like a
+ * step's), so an edit of the steps changes no swap but one that touches it. A group with an id the steps do not hold is
+ * left as written (an edited ladder of the checks).
+ */
+export function parkSteps(seed, steps = STEPS) {
+  if (seed == null || !Number.isFinite(seed)) return steps;
+  const sub = swapsOf(seed >>> 0, steps);
+  return steps.map((st) => st.map((u) => sub.get(u) ?? u));
+}
+function swapsOf(key, steps) {
+  const all = new Set(steps.flat()), sub = new Map();
+  for (const g of TOY_SWAPS) {
+    if (!g.every((u) => all.has(u))) continue;
+    const mixed = shuffled(g, rng((key ^ textHash('toys ' + g.join())) >>> 0));
+    g.forEach((u, i) => sub.set(u, mixed[i]));
+  }
+  // (the hat whose own number for this park is highest: a hat added to or taken from the ladder changes no park's first
+  // hat but the few it wins or was)
+  let h = null, best = -1;
+  for (const u of all) if (OUTFITS[u]?.slot === 'hat') { const v = rng((key ^ textHash('first hat ' + u)) >>> 0)(); if (v > best) { best = v; h = u; } }
+  if (all.has(FIRST_HAT) && h && h !== FIRST_HAT) { sub.set(FIRST_HAT, h); sub.set(h, FIRST_HAT); }
+  return sub;
+}
+
 /** A number from a text (FNV-1a): a step's own key, so a step keeps its order when another step is added or moved. */
 const textHash = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return h >>> 0; };
 
@@ -107,10 +145,11 @@ export function parkOrder(seed, steps = STEPS) {
   if (seed == null || !Number.isFinite(seed)) return steps === STEPS ? UNLOCK_ORDER : steps.flat();
   const key = seed >>> 0, mine = steps === STEPS; // (other steps: the checks' edited ladders, not kept)
   if (mine && orders.has(key)) return orders.get(key);
-  const out = [];
-  for (const step of steps) {
+  const mixed = parkSteps(key, steps), out = [];
+  for (const [k, written] of steps.entries()) {
+    const step = mixed[k];
     if (step.length < 2) { out.push(...step); continue; }
-    const r = rng((key ^ textHash(step.join())) >>> 0);
+    const r = rng((key ^ textHash(written.join())) >>> 0); // (the step as written: the swaps do not reshuffle it)
     const O = shuffled(step.filter((u) => giftKind(u) === 'outfit'), r), P = shuffled(step.filter((u) => giftKind(u) !== 'outfit'), r);
     let kind = O.length !== P.length ? (O.length > P.length ? 'outfit' : 'park') : r() < 0.5 ? 'outfit' : 'park';
     while (O.length || P.length) {
@@ -164,11 +203,25 @@ export const boxPrice = (rewards, owned = rewards) => {
 //   With nothing else left (`allDone` before the release), only the play clock: the meter waits full until a game is due.
 // Pure (`nextGift`): Game._nextUnlock, tools/pace.mjs and the checks (tools/save-compat.mjs) all ask this one function.
 
-/** The games in the order they arrive (owner, 30 Dec 2026: memory first, then who is it, hide and seek, tic-tac-toe,
- *  jigsaw, spot the difference, copy the song, connect four). Gift ids: lower-case letters only (`save.fresh` carries
+/** The games in the order they arrive, in steps like the ladder's (owner, 30 Dec 2026: memory first, then who is it,
+ *  hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the song, connect four; 1 Jan 2027, #236: some swap). Gift ids: lower-case letters only (`save.fresh` carries
  *  them), never an outfit's, a toy's, a place's … (save-compat checks); appended to LINK_IDS. Taking one out later is
  *  fine: its id stays in `unlocked`, the table skips it, and it no longer counts as a game here. */
-export const GAME_ORDER = ['memory', 'whois', 'hideseek', 'tictactoe', 'jigsaw', 'spotdiff', 'song', 'fourrow'];
+export const GAME_STEPS = [['memory'], ['whois', 'hideseek'], ['tictactoe'], ['jigsaw', 'spotdiff', 'song'], ['fourrow']];
+/** The games in the written order (GAME_STEPS one after the other): what a park with no dinosaur gets, the checks' list. */
+export const GAME_ORDER = GAME_STEPS.flat();
+/**
+ * A park's own order of the games (owner, 1 January 2027, #236: "let some swap as you suggested but indeed some require
+ * roughly fixed order"): GAME_STEPS in their order, each shuffled by a random of the seed and its own games. Memory
+ * stays first (it brings the table and teaches taking turns), tic-tac-toe before connect four (the same rule on a bigger
+ * board), connect four last (the owner's choice); who is it and hide and seek swap, and the jigsaw, spot the difference
+ * and copy the song come in any order. No seed: the written order.
+ */
+export function parkGames(seed) {
+  if (seed == null || !Number.isFinite(seed)) return GAME_ORDER;
+  const key = seed >>> 0;
+  return GAME_STEPS.flatMap((st) => (st.length < 2 ? st : shuffled(st, rng((key ^ textHash('games ' + st.join())) >>> 0))));
+}
 /** A game gift → the table's own id for it (src/scenes/table.js, src/scenes/games/). */
 export const GAME_GIFTS = { memory: 'memory', whois: 'whois', hideseek: 'hide', tictactoe: 'ttt', jigsaw: 'jigsaw', spotdiff: 'spotdiff', song: 'song', fourrow: 'connect4' };
 /** The first game comes once the park has this many dinosaurs (hatched): between the second and the third (answer 1). */
@@ -194,8 +247,8 @@ export function nextLadder(unlocked, seed = null) {
   if (toy(missing[0]) && U.length >= 2 && toy(U[U.length - 1]) && toy(U[U.length - 2])) return missing.find((u) => !toy(u)) ?? missing[0];
   return missing[0];
 }
-/** The next game he has not got, or null. */
-export const nextGame = (unlocked) => GAME_ORDER.find((g) => !(unlocked ?? []).includes(g)) ?? null;
+/** The next game he has not got (the park's order, `parkGames(seed)`), or null. */
+export const nextGame = (unlocked, seed = null) => parkGames(seed).find((g) => !(unlocked ?? []).includes(g)) ?? null;
 
 /**
  * Is a game due now? (The park: `dinos` hatched, `playT` seconds of play, `gameAt` the playT the last game came at, or
@@ -217,7 +270,7 @@ export function gameDue(unlocked, { dinos = 0, playT = 0, gameAt = null } = {}, 
  * its dinosaurs, its own order; none: no game, the written ladder alone, as the tests that ask the ladder by itself call it).
  */
 export function nextGift(unlocked, park = {}) {
-  const U = Array.isArray(unlocked) ? unlocked : [], gift = nextLadder(U, park?.seed ?? null), game = nextGame(U);
+  const U = Array.isArray(unlocked) ? unlocked : [], gift = nextLadder(U, park?.seed ?? null), game = nextGame(U, park?.seed ?? null);
   if (game && gameDue(U, park, !!gift)) return game;
   return gift;
 }

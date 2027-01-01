@@ -619,9 +619,27 @@ between the stick, rung 10, and the frisbee, rung 35: 2¾ hours of keen play):
     checks it for a step taken out, one put in and a gift added, and at the digger's step, which has no toy after
     it, a gift taken out and a step put in after it; the focused review found that step's neighbour reordered while a step's first kind hung on the gift before
     it).
-  - **The games** stay a fixed track (below): memory must come first (it brings the table and teaches taking turns),
-    tic-tac-toe before connect four. The designer's questions for the owner (toys swapping within pairs, the games in
-    small groups, places pinned or not, a choice of first hat) are #236.
+  - **More that varies** (the designer's questions, #236; owner, 1 January 2027: "let similar toys swap"; the games:
+    "let some swap as you suggested but indeed some require roughly fixed order"; the places: "there can be swapped if
+    needed", the nest opens one anyway when the dinosaurs need room; the first hat: "that can be any hat"; and "this
+    randomness is nice to have: if it becomes too complicated it is ok if it is not done in certain places"). In
+    `parkSteps(seed)` (src/ladder.js), before a step is shuffled:
+    - **toys trade rungs inside a group** (`TOY_SWAPS`): the trampoline and the sandpit (both need nobody: either can
+      be his first toy), the drum and the seesaw (each works alone too), the big ball and the stick (fetch and pass),
+      the kite and the tug rope (a bigger family; each has a solo game), and the sprinkler, the hula hoop, the bowling
+      pins and the ball pit (any order). The frisbee stays alone after the stick. The rungs stay, so the toys keep their
+      spacing and never come two side by side;
+    - **the first hat is any hat of the ladder**: the one with the highest number of the park's random (a random of the
+      seed and the hat's own id, so a hat added to the ladder changes only the parks it wins); the cowboy hat then takes
+      that hat's place in its step. Any hat opens dress-up (`applyUnlock` goes by the kind), and nothing in the game
+      asks for the cowboy hat or the trampoline by name (the trampoline's own code runs only when one is out);
+    - each swap is a random of the seed and its own group's ids, like a step's, so an edit of the ladder changes only
+      what it touches (save-compat checks it, with the first hat);
+    - **the places** needed nothing more: each stays in its stretch, in the order of the areas.
+  - **The games** come in steps too (`GAME_STEPS`, `parkGames(seed)`): memory first (it brings the table and teaches
+    taking turns), then who is it and hide and seek in either order, tic-tac-toe, then the jigsaw, spot the difference
+    and copy the song in any order, connect four last (tic-tac-toe before it: the same rule on a bigger board). 12
+    orders. The parents' page lists the games in the written order (a list to look up, not the order they came).
 - **A park from before the reorder** goes on with the first gift of the new order it has not got, so a mid-game park
   first catches up on the toys it missed (the sandpit, the drum, the seesaw, the big ball); `_nextUnlock` never gives a
   third toy in a row (after two toys the first missing outfit, decoration or place comes first), so they come two at
@@ -640,8 +658,8 @@ before: a game counts as a gift, `giftCount`), but *when* is the play clock's an
   other gift is still missing. It rides the next box. With nothing else left, only the play clock: the meter waits full
   (its stars stop at one box's price meanwhile, so a later version never pays a row of boxes) until the next is due.
 - The order: memory, who is it, hide and seek, tic-tac-toe, jigsaw, spot the difference, copy the song, connect four
-  (`GAME_ORDER` in `src/ladder.js`; the gift ids `memory whois hideseek tictactoe jigsaw spotdiff song fourrow`, mapped to
-  the table's own ids by `GAME_GIFTS`). The rule is one pure function, `nextGift(unlocked, { dinos, playT, gameAt })`,
+  (`GAME_ORDER` in `src/ladder.js`, the written order; since #236 each park its own inside the steps of `GAME_STEPS`, above; the gift ids `memory whois hideseek tictactoe jigsaw spotdiff song fourrow`, mapped to
+  the table's own ids by `GAME_GIFTS`). The rule is one pure function, `nextGift(unlocked, { dinos, playT, gameAt, seed })`,
   which `Game._nextUnlock`, `tools/pace.mjs` and the checks (`tools/save-compat.mjs`) all ask.
 - **Old parks need no migration.** A park from before has no game and no `gameAt`: its next box after the second
   dinosaur (for his park: the next box) is memory and the table; then the same rule. A park with everything of its day

@@ -7,17 +7,16 @@
 import { makeGame, hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { seeds, reloadFrom } from './lib-story.mjs';
-import { STEPS, parkOrder, parkSeed, GAME_ORDER } from '../../src/ladder.js';
+import { parkOrder, parkSteps, parkSeed, GAME_ORDER } from '../../src/ladder.js';
 
 hushConsole();
 
-// a park of the scenario "a gift box waits" (the binoculars, the hat, the flower bed and the trampoline: the fifth step
-// next, the beach, the shades and the pinwheel in the park's order), its first dinosaur with `first` as its seed; every
-// game given already, so only the ladder comes
-const park = (first, seed, unlocked = null) => makeGame({ scenario: 'gift-waiting', seed, params: 'calm=weather,games&still=0',
-  edit: (s) => { s.dinos[0].seed = first; if (unlocked) s.unlocked = [...unlocked]; s.unlocked.push(...GAME_ORDER); } });
-// (the first eight steps: the park stands at the start of the ninth)
-const at9 = STEPS.slice(0, 8).flat();
+// a park of the scenario "a gift box waits", its first dinosaur with `first` as its seed, with the first `steps` steps of
+// its own (the binoculars, its first hat, the flower bed and its first toy: the fifth step next, the beach, the shades
+// and the pinwheel in the park's order; #236: the hat and the toy are the park's own); every game given already, so
+// only the ladder comes
+const park = (first, seed, steps = 4) => makeGame({ scenario: 'gift-waiting', seed, params: 'calm=weather,games&still=0',
+  edit: (s) => { s.dinos[0].seed = first; s.unlocked = [...parkSteps(first).slice(0, steps).flat(), ...GAME_ORDER]; } });
 
 /** Opens the box waiting in the park, and runs its scene to the end: the gift it gave (null: no box, or none came). */
 const openBox = (H) => {
@@ -55,7 +54,7 @@ for (const seed of seeds()) {
   //    save: it is worked out again from what the park has, and that did not change). At the start of a step of six
   //    (the medal, the top hat, the sand castle, the stars, the snow and the snowman: many orders), three parks
   for (const first of [1, 2, 10]) { // (their first gifts there: the sand castle, the snowman, the medal)
-    const H = await park(first, seed, at9), G = H.G;
+    const H = await park(first, seed, 8), G = H.G; // (the first eight steps: the park stands at the start of the ninth)
     G.wishes.off = true;
     H.until(() => G.present?.prop.landed && G.mode === 'play', 30);
     G.openPresent();
@@ -64,7 +63,7 @@ for (const seed of seeds()) {
     const H2 = await reloadFrom(H, { seed: seed + 1 }), G2 = H2.G; // (another random stream after the reload: the gift must not care)
     G2.wishes.off = true;
     const gift = openBox(H2);
-    R2.push({ seed, first, opened, gift, want: parkOrder(first)[at9.length] });
+    R2.push({ seed, first, opened, gift, want: parkOrder(first)[parkSteps(first).slice(0, 8).flat().length] });
   }
 
   // 3. the save keeps nothing of the order: opening a box adds no key to it, and a park's order is the same after a trip
@@ -82,11 +81,11 @@ for (const seed of seeds()) {
   }
 }
 
-const stepOf = (id) => STEPS.findIndex((st) => st.includes(id));
-check('a park\'s gift boxes follow its own order, a step at a time (the beach, the shades and the pinwheel, then the sand pit, then the next four)',
-  R1.every((r) => r.own === r.first && r.got.join() === r.want.join() && r.got.every((id, k) => k === 0 || stepOf(id) >= stepOf(r.got[k - 1]))), R1);
-check('…another first dinosaur, another order of the same gifts',
-  seeds().every((seed) => { const [a, b] = R1.filter((r) => r.seed === seed); return a && b && a.got.join() !== b.got.join() && [...a.got].sort().join() === [...b.got].sort().join(); }), { A, B, R1 });
+const stepOf = (own, id) => parkSteps(own).findIndex((st) => st.includes(id));
+check('a park\'s gift boxes follow its own order, a step at a time (the beach, the shades and the pinwheel, then its second toy, then the next four)',
+  R1.every((r) => r.own === r.first && r.got.join() === r.want.join() && r.got.every((id, k) => k === 0 || stepOf(r.own, id) >= stepOf(r.own, r.got[k - 1]))), R1);
+check('…another first dinosaur, another order',
+  seeds().every((seed) => { const [a, b] = R1.filter((r) => r.seed === seed); return a && b && a.got.join() !== b.got.join(); }), { A, B, R1 });
 check('a reload in the middle of the reveal: the same box comes back and gives the same gift', R2.every((r) => r.opened === r.want && r.gift === r.want), R2);
 check('…three parks, three first gifts of that step of six (their own orders)', new Set(R2.filter((r) => r.seed === seeds()[0]).map((r) => r.want)).size === 3, R2);
 check('opening a box adds nothing new to the save (the same keys), and the transfer link carries the seed the order comes from', R3.every((r) => r.same && r.link), R3);

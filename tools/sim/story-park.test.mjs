@@ -282,7 +282,9 @@ for (const seed of seeds()) {
     G3.hud.closeTray();
     H3.until(() => G3.mode === 'play' && G3.arrivals.length === 0, 20);
     const first = { unlocked: G3.save.unlocked, dress: !G3.hud.cats.dress.hidden, place: !G3.hud.cats.place.hidden, album: !G3.hud.albumBtn.hidden };
-    note('the first gift box (the binoculars came by the clock) is a hat: dress-up arrives', first.unlocked.includes('cowboy') && first.dress && !first.place && !first.album, { seed, ...first });
+    const { OUTFITS } = await mod('src/dino/outfits.js'), { parkOrder, parkSeed } = await mod('src/ladder.js');
+    const hat = parkOrder(parkSeed(G3.save.dinos))[1]; // (his park's own first hat: any hat of the ladder, #236)
+    note('the first gift box (the binoculars came by the clock) is a hat, his park\'s own: dress-up arrives', OUTFITS[hat]?.slot === 'hat' && first.unlocked.includes(hat) && first.dress && !first.place && !first.album, { seed, hat, ...first });
     const { UNLOCK_ORDER } = await mod('src/game.js');
     note('his binoculars and the dinosaurs\' pair are one thing: no second binoculars gift (#48)', G3.save.unlocked.includes('look') && G3.outfitsOwned.includes('binocs') && !UNLOCK_ORDER.includes('binocs'), { seed, owned: G3.outfitsOwned });
   }

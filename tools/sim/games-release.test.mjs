@@ -11,7 +11,7 @@ import { seeds } from './lib-play.mjs';
 import { tapEl, reloadFrom } from './lib-story.mjs';
 import { readFileSync } from 'node:fs';
 hushConsole();
-const { GAME_ORDER, GAME_EVERY, isGame, nextLadder, parkSeed, STEPS } = await import('../../src/ladder.js');
+const { GAME_ORDER, GAME_GIFTS, GAME_EVERY, isGame, nextLadder, parkSeed, parkGames } = await import('../../src/ladder.js');
 const { encodeSave, decodeSave } = await import('../../src/engine/save.js');
 
 /** The park at rest for a gift box: no wish asking, nobody about to grow, no box or nest lying there. */
@@ -87,12 +87,12 @@ for (const seed of seeds()) {
     const again = { glow: G.hud.gamesBtn.classList.contains('fresh'), skill: G.hud.fresh?.get('games')?.skill ?? null };
     const m2 = await menu(H);
     shut(H);
-    R.next.push({ seed, seq, t0, t1, again, m2 });
+    R.next.push({ seed, seq, t0, t1, again, m2, second: parkGames(parkSeed(G.save.dinos))[1] }); // (his park's second game: who is it or hide and seek, #236)
     // 3. the link: his games in their order, the button, what he learned; and a park opened from it plays on with them
     const moved = await decodeSave(await encodeSave(G.save));
     const H2 = await makeGame({ save: moved, seed });
     const m3 = await menu(H2);
-    R.link.push({ seed, unlocked: moved.unlocked.filter(isGame), order: moved.unlocked.join() === G.save.unlocked.join(), open: moved.open.games, learn: [moved.learn.table, moved.learn.gamePick], was: [G.save.learn.table, G.save.learn.gamePick], gameAt: moved.gameAt, btn: !H2.G.hud.gamesBtn.hidden, m3 });
+    R.link.push({ seed, second: parkGames(parkSeed(G.save.dinos))[1], unlocked: moved.unlocked.filter(isGame), order: moved.unlocked.join() === G.save.unlocked.join(), open: moved.open.games, learn: [moved.learn.table, moved.learn.gamePick], was: [G.save.learn.table, G.save.learn.gamePick], gameAt: moved.gameAt, btn: !H2.G.hud.gamesBtn.hidden, m3 });
   }
 }
 
@@ -163,7 +163,7 @@ for (const v of [1, 2, 3, 4, 5, 6]) {
   }
   G.save.unlocked.push(...GAME_ORDER.filter((g) => !G.save.unlocked.includes(g)));
   G.director.let('games'); G.save.playT += 1e5; G.save.stars = 500; step(20);
-  R.all.push({ cut, seq, extra, clamp, last: { present: !!G.present, pending: !!G.here.pending, allDone: G.save.allDone } });
+  R.all.push({ first3: parkGames(parkSeed(G.save.dinos)).slice(0, 3), cut, seq, extra, clamp, last: { present: !!G.present, pending: !!G.here.pending, allDone: G.save.allDone } });
 }
 
 // 9. a reload anywhere: a box waiting unopened, the scene half way, after memory came (before he opened the table)
@@ -234,18 +234,18 @@ check('…then nothing lands for the minute after it (a full meter waits) until 
 check('…the table opens from his own park with exactly one picture, memory, twinkling, a hand on it; picking it starts memory, and the twinkles go',
   R.first.every((r) => r.m?.join() === 'memory*' && r.table.mode === 'table' && r.table.learned === 1 && r.table.hand === 'memory' && r.table.state.join() === 'memory' && r.picked.kind === 'memory' && !r.picked.fresh && r.picked.pick === 1 && !r.picked.twinkle),
   R.first.map((r) => ({ seed: r.seed, m: r.m, table: r.table, picked: r.picked })));
-check('the next game: never before two other gifts, never before 15 minutes of play after the last; then who is it, the button glows again',
-  R.next.every((r) => r.seq.slice(0, 3).every((x) => x && !isGame(x) && x !== '(nothing)' && x !== '(stuck)') && r.seq[3] === 'whois' && r.t1 - r.t0 >= GAME_EVERY * 60 && r.again.glow && r.again.skill === 'table' && r.m2?.join() === 'memory,whois*'),
+check('the next game: never before two other gifts, never before 15 minutes of play after the last; then his park\'s second game (who is it or hide and seek), the button glows again',
+  R.next.every((r) => r.seq.slice(0, 3).every((x) => x && !isGame(x) && x !== '(nothing)' && x !== '(stuck)') && r.seq[3] === r.second && ['whois', 'hideseek'].includes(r.second) && r.t1 - r.t0 >= GAME_EVERY * 60 && r.again.glow && r.again.skill === 'table' && r.m2?.join() === `memory,${GAME_GIFTS[r.second]}*`),
   R.next);
-check('one dinosaur: the box holds the ladder\'s next gift; no game, no button, no table', R.one.every((r) => r.got === r.want && STEPS[4].includes(r.got) && !r.btn && !r.opens && !r.games.length), R.one);
+check('one dinosaur: the box holds the ladder\'s next gift; no game, no button, no table', R.one.every((r) => r.got === r.want && r.got && !isGame(r.got) && !r.btn && !r.opens && !r.games.length), R.one);
 check('a park from before the games (the old formats): its next gift box is memory, the button with it', R.old.every((r) => r.dinos < 2 || (r.got === 'memory' && r.games.join() === 'memory' && r.btn)), R.old);
 check('a save written back by an older copy (memory in it, the button\'s flag gone): the button is back, quietly, and the table opens with memory', R.heal.every((r) => r.open && r.btn && !r.arrive && r.m?.join() === 'memory'), R.heal);
 check('the lab stays a lab: a save and an address asking for it outside a test slot get his own games only (no button without one)',
   !R.lab[0].lab && R.lab[0].btn && R.lab[0].m?.map((x) => x.replace('*', '')).join() === 'memory,whois,hide' && R.lab[0].labs === '["games"]' && !R.lab[1].btn && !R.lab[1].opens, R.lab);
 check('a transfer link keeps his games in their order, the button and what he learned (not the play clock of the last game); the park it opens has them on the table',
-  R.link.every((r) => r.unlocked.join() === 'memory,whois' && r.order && r.open && r.learn.join() === r.was.join() && r.gameAt === undefined && r.btn && r.m3?.map((x) => x.replace('*', '')).join() === 'memory,whois'), R.link);
+  R.link.every((r) => r.unlocked.join() === `memory,${r.second}` && r.order && r.open && r.learn.join() === r.was.join() && r.gameAt === undefined && r.btn && r.m3?.map((x) => x.replace('*', '')).join() === `memory,${GAME_GIFTS[r.second]}`), R.link);
 check('a park with everything of its day: its stars cut to one box, memory at once; one box each time a game is due and none between; with every game in, nothing',
-  R.all.every((r) => r.cut && r.seq.join() === 'memory,whois,hideseek' && r.extra === 0 && r.clamp && !r.last.present && !r.last.pending && r.last.allDone === true), R.all);
+  R.all.every((r) => r.cut && r.seq.join() === r.first3.join() && r.first3[0] === 'memory' && r.extra === 0 && r.clamp && !r.last.present && !r.last.pending && r.last.allDone === true), R.all);
 check('a reload with the box waiting, half way through its scene and after memory came: the same box, memory, the button, the twinkle, the play clock',
   R.reload.every((r) => r.landed && r.back && r.mid.pending === 'gift' && !r.mid.games.length && r.again && r.got === 'memory' && r.after.games.join() === 'memory' && r.after.btn && r.after.twinkle && r.after.gameAt && r.after.m?.join() === 'memory*'), R.reload);
 check('at night a full meter sends no box and the table stays shut; in the morning the box comes', R.night.every((r) => !r.dark.present && !r.dark.pending && !r.dark.opens && r.day), R.night);

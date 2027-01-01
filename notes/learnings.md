@@ -3571,3 +3571,9 @@ adversarial reviewer checked the idea before any code; what they found shaped it
   same leak one level down: a step with as many hats as park things started with "the other kind than the gift before
   it", so an edit of the digger's step reordered the step after it (no toy between to reset it). The check of "an
   edit touches only its step" had only tried edits between toy steps; it now also edits there.
+- **A pick from a list: give each item its own number, not an index into the list** (#236, the first hat). "Hat number
+  ⌊r·n⌋ of the ladder's hats" changes most parks' first hat when one hat is added; "the hat whose own number (a random
+  of the seed and its id) is highest" changes only the parks the new hat wins. save-compat's step-edit check now also
+  asks that the first hat changes only to the hat the edit added (a mutant that mixed the list's size into the number
+  fails it). And check the spread of a new random choice over many seeds before trusting a handful: five parks all
+  swapping the drum and the seesaw looked like a stuck coin (it was chance: 1960 to 2040 over 4000 seeds).

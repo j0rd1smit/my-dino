@@ -17,7 +17,7 @@ const { SKILLS } = await import(resolve(root, 'src/ui/coach.js'));
 const { stageForXp } = await import(resolve(root, 'src/dino/growth.js'));
 const { knownTricks, tricksOf } = await import(resolve(root, 'src/dino/tricks.js'));
 const { SPECIES } = await import(resolve(root, 'src/dino/species.js'));
-const { UNLOCK_ORDER, STEPS, parkOrder, parkSeed, giftKind, FIRST_LADDER, expandLadder, boxPrice, RAMP_TOP, GAME_ORDER, GAME_GIFTS, GAME_DINOS, GAME_EVERY, GAME_GAP, isGame, nextGift, nextLadder, hasAll, giftCount } = await import(resolve(root, 'src/ladder.js'));
+const { UNLOCK_ORDER, STEPS, parkOrder, parkSteps, parkGames, GAME_STEPS, TOY_SWAPS, FIRST_HAT, parkSeed, giftKind, FIRST_LADDER, expandLadder, boxPrice, RAMP_TOP, GAME_ORDER, GAME_GIFTS, GAME_DINOS, GAME_EVERY, GAME_GAP, isGame, nextGift, nextLadder, hasAll, giftCount } = await import(resolve(root, 'src/ladder.js'));
 const { TOY_IDS } = await import(resolve(root, 'src/world/items.js'));
 const { OUTFITS } = await import(resolve(root, 'src/dino/outfits.js'));
 const { DECOR_IDS } = await import(resolve(root, 'src/world/decor.js'));
@@ -661,8 +661,15 @@ for (const file of files) {
   for (const sd of seeds) {
     const o = parkOrder(sd), say = (m) => bad.length < 12 && bad.push(`seed ${sd}: ${m}`);
     if (!same([...o].sort(), [...UNLOCK_ORDER].sort())) { say('its order is not the whole ladder, each gift once'); continue; }
+    // (its steps: the written ones with its swaps, #236: a toy with another of its group, the first hat with any hat)
     let i = 0;
-    for (const st of STEPS) { if (!same(o.slice(i, i + st.length).sort(), [...st].sort())) say(`step ${st.join(' ')} is not together at rungs ${i + 1}–${i + st.length}`); i += st.length; }
+    const mine = parkSteps(sd);
+    for (const st of mine) { if (!same(o.slice(i, i + st.length).sort(), [...st].sort())) say(`step ${st.join(' ')} is not together at rungs ${i + 1}–${i + st.length}`); i += st.length; }
+    if (o[0] !== 'look' || OUTFITS[o[1]]?.slot !== 'hat' || o[2] !== 'flowerbed') say(`it starts ${o.slice(0, 3)}: the binoculars, a hat, the flower bed (each opens its button)`);
+    const moved = mine.flatMap((st, k) => st.map((u, j) => [u, STEPS[k][j]])).filter(([a, b]) => a !== b);
+    for (const [a, b] of moved) if (!(TOY_SWAPS.some((g) => g.includes(a) && g.includes(b)) || (OUTFITS[a]?.slot === 'hat' && OUTFITS[b]?.slot === 'hat' && [a, b].includes(o[1]) && [a, b].includes(FIRST_HAT)))) say(`${a} took ${b}'s rung: only a toy of its group (TOY_SWAPS) or the first hat may`);
+    const g = parkGames(sd);
+    if (!same([...g].sort(), [...GAME_ORDER].sort()) || GAME_STEPS.some((st, k) => !same(g.slice(GAME_STEPS.slice(0, k).flat().length, GAME_STEPS.slice(0, k + 1).flat().length).sort(), [...st].sort()))) say(`its games are not the game steps in order: ${g}`);
     const places = o.filter(place);
     if (!same(places, AREA_IDS.filter((a) => places.includes(a)))) say(`places out of order: ${places}`);
     const T = o.map((u, j) => (toy(u) ? j : -1)).filter((j) => j >= 0);
@@ -672,6 +679,17 @@ for (const file of files) {
   }
   check(!bad.length, `every park's order must keep the ladder's rules: ${bad.join('; ')}`);
   check(new Set(starts).size > seeds.length * 0.9, `parks should get different orders: ${new Set(starts).size} of ${seeds.length}`);
+  // every choice of #236 happens in some parks: each toy of a group at each of the group's rungs, many first hats, each
+  // game of a game step first in it
+  const toyAt = new Set(), hats = new Set(), gameAt = new Set();
+  for (const sd of seeds) {
+    const o = parkOrder(sd), g = parkGames(sd);
+    o.forEach((u, j) => TOY_IDS.includes(u) && toyAt.add(`${u}@${j}`)); hats.add(o[1]); g.forEach((u, j) => gameAt.add(`${u}@${j}`));
+  }
+  const rungOf = (u) => UNLOCK_ORDER.indexOf(u);
+  check(TOY_SWAPS.every((grp) => grp.every((u) => grp.every((v) => toyAt.has(`${u}@${rungOf(v)}`)))), 'every toy of a TOY_SWAPS group must come at each rung of its group in some parks');
+  check(hats.size >= 10, `parks should start with many different hats: ${hats.size}`);
+  check(GAME_STEPS.every((st, k) => st.every((u) => gameAt.has(`${u}@${GAME_STEPS.slice(0, k).flat().length}`))), 'every game of a game step must come first in it in some parks');
   // the next gift for any park (a seed, random gifts owned in a random order, prizes and games among them): a gift of the
   // ladder whenever one is missing, never one he has, null only when he has them all; the first step with one missing,
   // unless the toy rule (his last two gifts toys) sends the first missing non-toy
@@ -682,7 +700,7 @@ for (const file of files) {
     const sd = seeds[n % seeds.length], U = UNLOCK_ORDER.filter(() => r() < (n % 7) / 6).sort(() => r() - 0.5);
     if (r() < 0.3) U.push('memory', 'starmedal', 'xmastree');
     const g = nextLadder(U, sd), miss = UNLOCK_ORDER.filter((u) => !U.includes(u));
-    const step = STEPS.find((st) => st.some((u) => !U.includes(u))), L2 = U.filter((u) => UNLOCK_ORDER.includes(u)).slice(-2);
+    const step = parkSteps(sd).find((st) => st.some((u) => !U.includes(u))), L2 = U.filter((u) => UNLOCK_ORDER.includes(u)).slice(-2);
     const ok = miss.length ? typeof g === 'string' && !U.includes(g) && (step.includes(g) || (L2.length === 2 && L2.every(toy) && !toy(g))) : g === null;
     if (!ok && bad2.length < 6) bad2.push(`seed ${sd}, ${miss.length} missing: ${g}`);
   }
@@ -714,7 +732,11 @@ for (const file of files) {
       STEPS.map((st, k) => (k === dig ? st.filter((u) => u !== 'island') : st)), [...STEPS.slice(0, dig + 1), [hat, 'newthing'], ...STEPS.slice(dig + 1)]];
     for (const [e, S2] of edits.entries()) {
       const o2 = parkOrder(sd, S2);
-      for (const [k, st] of STEPS.entries()) if (st.length > 1 && S2.includes(st) && within(o, st) !== within(o2, st) && bad4.length < 6) bad4.push(`seed ${sd}, edit ${e + 1}: step ${k + 1} changed`);
+      // (a hat added can win a park's first hat, #236: then the step of its old first hat changes too, as the cowboy hat
+      // leaves it)
+      for (const [k, st] of STEPS.entries()) if (st.length > 1 && S2.includes(st) && !st.includes(o[1]) && !st.includes(o2[1]) && within(o, st) !== within(o2, st) && bad4.length < 6) bad4.push(`seed ${sd}, edit ${e + 1}: step ${k + 1} changed`);
+      // (and the first hat itself changes only for the hat the edit added, or because the edit took it out)
+      if (o2[1] !== o[1] && o2[1] !== hat && S2.flat().includes(o[1]) && bad4.length < 6) bad4.push(`seed ${sd}, edit ${e + 1}: the first hat went from ${o[1]} to ${o2[1]}`);
     }
   }
   check(!bad4.length, `an edit of one step must leave the other steps' order in every park: ${bad4.join('; ')}`);
@@ -795,7 +817,7 @@ for (const file of files) {
     const say = (m) => bad.push(`${name}: ${m}`);
     if (got.some((x) => x.twice)) say('a gift came twice');
     if (!hasAll(U)) say(`never got everything (${U.length})`);
-    if (!same(games.map((x) => x.id), GAME_ORDER.filter((g) => !start.includes(g)))) say(`the games came in another order: ${games.map((x) => x.id)}`);
+    if (!same(games.map((x) => x.id), parkGames(opt?.seed ?? null).filter((g) => !start.includes(g)))) say(`the games came in another order: ${games.map((x) => x.id)}`);
     if (!start.some(isGame) && got[0]?.id !== GAME_ORDER[0] && (opt?.dinos ?? 3) >= GAME_DINOS) say(`the next box after the release is not ${GAME_ORDER[0]}: ${got[0]?.id}`);
     for (let k = 1; k < games.length; k++) {
       const a = got.indexOf(games[k - 1]), b = got.indexOf(games[k]);

@@ -12,7 +12,7 @@ import { hushConsole } from './harness.mjs';
 import { check } from './t.mjs';
 import { makeGame, seeds, tapEl, reloadFrom } from './lib-story.mjs';
 import { SPECIES } from '../../src/dino/species.js';
-import { UNLOCK_ORDER as L, FIRST_LADDER as F, nextLadder, parkSeed } from '../../src/ladder.js';
+import { UNLOCK_ORDER as L, FIRST_LADDER as F, nextLadder, parkSeed, parkSteps } from '../../src/ladder.js';
 import { TOY_IDS } from '../../src/world/items.js';
 import { SIGHTS } from '../../src/world/sights.js';
 import { makePuddle } from '../../src/world/decor.js';
@@ -35,7 +35,9 @@ const group = async (seed, name, fn) => { try { await fn(); } catch (e) { R.err.
 for (const seed of seeds()) {
   // 1. a full valley (four, the youngest about to be a kid) and no beach yet: the nest opens the beach and waits there
   await group(seed, 'one', async () => {
-    const H = await makeGame({ scenario: 'valley-full', seed }), G = H.G;
+    // (its first four steps its own: its own first hat and toy, #236; the written ones in the scenario)
+    const own = (s) => { const mine = parkSteps(parkSeed(s.dinos)).slice(0, 4).flat(), w = L.slice(0, 4); s.unlocked = [...mine, ...s.unlocked.filter((u) => !w.includes(u) && !mine.includes(u))]; };
+    const H = await makeGame({ scenario: 'valley-full', seed, edit: own }), G = H.G;
     H.until(() => G.started && G.mode === 'play' && G.actors.length === 4, 60);
     calm(G);
     // (one point more makes the youngest a kid; a later baby grows at BABY_RATE, so it starts just under 20)
